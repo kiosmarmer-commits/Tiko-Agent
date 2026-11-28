@@ -120,5 +120,217 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsScopeDevice": "Perangkat — tersimpan lokal di perangkat ini (shared_preferences)",
+  "sectionAppearance": "Tampilan",
+  "themeModeLabel": "Mode tema",
+  "themeSystem": "Sistem",
+  "themeDark": "Gelap",
+  "themeLight": "Terang",
+  "accentColor": "Warna aksen",
+  "settingsScopeCredentials": "Kredensial — hanya di memori sesi, tidak pernah dipersist",
+  "sectionConnection": "Koneksi",
+  "invalidUrl": "Masukkan URL HTTP(S) yang valid.",
+  "bearerTokenOptional": "Bearer token (opsional)",
+  "bearerTokenHelper": "Tidak diperlukan saat UI ini dilayani langsung oleh daemon (sama-origin) — koneksi memakai sesi cookie otomatis. Hanya di memori sesi; tidak disimpan ke penyimpanan perangkat.",
+  "hide": "Sembunyikan",
+  "show": "Tampilkan",
+  "connecting": "Menghubungkan ke daemon…",
+  "configUpdated": "Konfigurasi diperbarui. Status sedang diperiksa…",
+  "connectFailed": "Gagal menghubungkan: {error}",
+  "@connectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "saveAndConnect": "Simpan & hubungkan",
+  "settingsScopeDeviceShort": "Perangkat — tersimpan lokal",
+  "sectionBehavior": "Perilaku",
+  "ollamaHost": "Host Ollama",
+  "vaultPath": "Path vault",
+  "notSet": "(belum diatur)",
+  "autoLockLabel": "Auto-lock (menit, 0 = mati)",
+  "powerSaverTitle": "Mode hemat daya (AI-U04)",
+  "powerSaverSubtitle": "AI (embedding/LLM) hanya berjalan saat perangkat dicolokkan.",
+  "multiPaneTitle": "Multi-pane workspace (GUI-P2-03)",
+  "multiPaneSubtitle": "Layar lebar: pane sesi + chat + inspector berdampingan.",
+  "advancedModeTitle": "Mode Advanced (GUI-P2-01)",
+  "advancedModeSubtitle": "Simple: Chat, Workspace, Activity, Approvals, Chat history, Tasks, Memory, dan Settings. Advanced: semua modul.",
+  "voiceReplyTitle": "Balasan suara (Voice UI)",
+  "voiceReplySubtitle": "Bacakan balasan Tiko dengan TTS perangkat; dikte tersedia via tombol mic.",
+  "daemonScopeCaption": "Daemon — status runtime, read-only (config immutable: ubah config + restart)",
+  "sectionDaemon": "Daemon",
+  "daemonScopeCaptionShort": "Daemon — status runtime, read-only",
+  "daemonStatusSection": "Daemon — status runtime",
+  "daemonConfigTitle": "Konfigurasi daemon",
+  "daemonConfigSubtitle": "Config immutable saat daemon hidup — ubah file config lalu restart; override provider per sesi ada di halaman Providers.",
+  "hooksScopeCaption": "Event hooks webhook/script — read/write via API",
+  "manageHooks": "Kelola hooks",
+  "manageHooksSubtitle": "Lihat hook aktif, webhook/script, statistik sukses/gagal, dan test fire.",
+  "footerNote": "GUI-P1-08: tiga scope terpisah — preferensi perangkat (tersimpan lokal), kredensial (memori sesi saja), dan status daemon (read-only dari API). Bearer token tidak pernah ditulis ke shared_preferences atau localStorage.",
+  "accentSelected": "Warna aksen #{hex} dipilih",
+  "@accentSelected": {
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "accentPick": "Pilih warna aksen #{hex}",
+  "@accentPick": {
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Simpan",
+  "daemonVersion": "Versi",
+  "daemonDefaultProvider": "Provider default",
+  "daemonMemoryBackend": "Backend memori",
+  "safeMode": "Safe mode",
+  "sandbox": "Sandbox",
+  "resourceProfile": "Profil resource",
+  "sectionHooks": "Hooks",
+  "back": "Kembali",
+  "statusOnline": "Online",
+  "statusOffline": "Offline",
+  "connectionStatus": "Status koneksi",
+  "selectedCount": "{count} dipilih",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTitle": "History",
+  "visibleConversations": "{count} percakapan terlihat",
+  "@visibleConversations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savedConversations": "{count} percakapan tersimpan",
+  "@savedConversations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deselectTooltip": "Batal pilih",
+  "selectConversationsTooltip": "Pilih percakapan",
+  "deleteSelectedTooltip": "Hapus yang dipilih",
+  "newChatButton": "Chat baru",
+  "refreshHistoryTooltip": "Muat ulang history",
+  "searchHistoryHint": "Cari percakapan…",
+  "clearSearchTooltip": "Hapus pencarian",
+  "searchResults": "{count} hasil untuk “{query}”",
+  "@searchResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "pinnedGroup": "Disematkan",
+  "allFilter": "Semua",
+  "archivedFilter": "Arsip",
+  "allChannelsFilter": "Semua channel",
+  "allProviderModelFilter": "Semua provider/model",
+  "resetFilters": "Reset filter",
+  "deleteSelectedTitle": "Hapus {count} percakapan?",
+  "@deleteSelectedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteSelectedBody": "Percakapan yang dipilih akan dihapus permanen dari history.",
+  "delete": "Hapus",
+  "renameConversationTitle": "Beri nama percakapan",
+  "renameHint": "Contoh: Riset produk",
+  "deleteConversationTitle": "Hapus percakapan?",
+  "deleteConversationBody": "\"{title}\" akan dihapus dari history.",
+  "@deleteConversationBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "untitledConversation": "Percakapan tanpa judul",
+  "localChannel": "lokal",
+  "activeStatus": "Aktif",
+  "failedStatus": "gagal",
+  "turnCount": "{count} turn",
+  "@turnCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activeSessionSemantic": "{title}, sesi aktif",
+  "@activeSessionSemantic": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationOptions": "Opsi percakapan",
+  "renameAction": "Beri nama",
+  "unpinAction": "Lepas sematan",
+  "pinAction": "Sematkan (pin)",
+  "unarchiveAction": "Keluarkan dari arsip",
+  "archiveAction": "Arsipkan",
+  "duplicateForkAction": "Duplikat fork",
+  "exportMdAction": "Ekspor Markdown",
+  "exportJsonAction": "Ekspor JSON",
+  "exportTxtAction": "Ekspor teks",
+  "emptyHistory": "Belum ada percakapan",
+  "noResults": "Tidak ditemukan",
+  "emptyHistoryDetail": "Mulai chat baru untuk melihatnya di sini.",
+  "noResultsDetail": "Coba kata kunci lain.",
+  "unknownTime": "Waktu tidak diketahui",
+  "justNow": "Baru saja",
+  "minutesAgo": "{count} m lalu",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count} j lalu",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count} hari lalu",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noDateGroup": "Tanpa tanggal",
+  "todayGroup": "Hari ini",
+  "yesterdayGroup": "Kemarin",
+  "thisWeekGroup": "Minggu ini",
+  "olderGroup": "Lebih lama"
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'session_history_view.dart';
 import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -87,7 +88,7 @@ class SessionsPane extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             subtitle: Text(
-                              '${sessionAgeLabel(session.updatedAt)} · '
+                              '${sessionAgeLabel(AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('id')), session.updatedAt)} · '
                               '${session.channel.isEmpty ? 'lokal' : session.channel}'
                               ' · ${session.turns} turn',
                               maxLines: 1,

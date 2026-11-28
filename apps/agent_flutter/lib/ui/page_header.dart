@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import 'theme.dart';
 
 /// Header halaman bersama (GUI-P1): judul + subjudul + status runtime.
@@ -20,6 +21,8 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final backLabel = loc?.back ?? 'Kembali';
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
       decoration: BoxDecoration(
@@ -30,7 +33,7 @@ class PageHeader extends StatelessWidget {
         children: [
           if (Navigator.of(context).canPop())
             IconButton(
-              tooltip: 'Kembali',
+              tooltip: backLabel,
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const Icon(Icons.arrow_back),
             ),
@@ -56,7 +59,9 @@ class PageHeader extends StatelessWidget {
           ),
           LayoutBuilder(
             builder: (context, constraints) {
-              final label = online ? 'Online' : 'Offline';
+              final label = online
+                  ? (loc?.statusOnline ?? 'Online')
+                  : (loc?.statusOffline ?? 'Offline');
               final status = Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 9,
@@ -100,7 +105,8 @@ class PageHeader extends StatelessWidget {
                 ),
               );
               return Semantics(
-                label: 'Status koneksi: $label',
+                label:
+                    '${loc?.connectionStatus ?? 'Status koneksi'}: $label',
                 child: Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: status,
