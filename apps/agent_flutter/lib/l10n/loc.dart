@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import 'generated/app_localizations.dart';
 
 /// Resolve [AppLocalizations] untuk [context]; fallback ke locale template

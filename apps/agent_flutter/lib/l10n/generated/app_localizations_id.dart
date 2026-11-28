@@ -1098,4 +1098,172 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get hookEnvInvalid => 'Env harus format KEY=VALUE per baris';
+
+  @override
+  String get botsTitle => 'Bots';
+
+  @override
+  String botsSubtitle(int count) {
+    return '$count bot · CRUD & binding sesi';
+  }
+
+  @override
+  String get createBotTooltip => 'Buat bot baru';
+
+  @override
+  String get filterBotsHint => 'Saring id, nama, atau model…';
+
+  @override
+  String get noBotsYet => 'Belum ada bot. Buat bot pertama lewat tombol +';
+
+  @override
+  String get noBotsMatch => 'Tidak ada bot yang cocok.';
+
+  @override
+  String botCreated(String id) {
+    return 'Bot $id dibuat.';
+  }
+
+  @override
+  String botCreateFailed(String error) {
+    return 'Gagal membuat bot: $error';
+  }
+
+  @override
+  String botUpdated(String id) {
+    return 'Bot $id diperbarui.';
+  }
+
+  @override
+  String botUpdateFailed(String id, String error) {
+    return 'Gagal memperbarui $id: $error';
+  }
+
+  @override
+  String deleteBotTitle(String id) {
+    return 'Hapus bot $id?';
+  }
+
+  @override
+  String deleteBotBody(String id) {
+    return 'Profil dihapus dan semua sesi yang ter-bind ke $id akan dilepas. Tindakan ini tidak bisa dibatalkan.';
+  }
+
+  @override
+  String botDeleted(String id) {
+    return 'Bot $id dihapus.';
+  }
+
+  @override
+  String botNotFound(String id) {
+    return 'Bot $id tidak ditemukan.';
+  }
+
+  @override
+  String botDeleteFailed(String id, String error) {
+    return 'Gagal menghapus $id: $error';
+  }
+
+  @override
+  String bindingsSheetTitle(String name) {
+    return 'Binding sesi — $name';
+  }
+
+  @override
+  String get boundToThis => 'ter-bind ke bot ini';
+
+  @override
+  String boundToBot(String bot) {
+    return 'ter-bind ke $bot';
+  }
+
+  @override
+  String get notBound => 'belum ter-bind';
+
+  @override
+  String get unbindButton => 'Unbind';
+
+  @override
+  String get bindButton => 'Bind';
+
+  @override
+  String get noBindableSessions => 'Belum ada sesi yang bisa di-bind.';
+
+  @override
+  String boundReport(String session, String bot) {
+    return '$session ter-bind ke $bot.';
+  }
+
+  @override
+  String unboundReport(String session, String bot) {
+    return '$session dilepas dari $bot.';
+  }
+
+  @override
+  String bindFailed(String session, String bot) {
+    return 'Gagal bind $session ke $bot.';
+  }
+
+  @override
+  String unbindFailed(String session, String bot) {
+    return 'Gagal unbind $session dari $bot.';
+  }
+
+  @override
+  String allowlistToolCount(int count) {
+    return 'allowlist $count tool';
+  }
+
+  @override
+  String boundSessionCount(int count) {
+    return '$count sesi ter-bind';
+  }
+
+  @override
+  String get greetingPresent => 'greeting ada';
+
+  @override
+  String get bindingsTooltip => 'Binding sesi';
+
+  @override
+  String get editProfileTooltip => 'Edit profil';
+
+  @override
+  String get deleteBotTooltip => 'Hapus bot';
+
+  @override
+  String get createBotTitle => 'Buat bot baru';
+
+  @override
+  String editBotTitle(String id) {
+    return 'Edit bot $id';
+  }
+
+  @override
+  String get botIdHint => 'asisten-riset';
+
+  @override
+  String get botNameLabel => 'Nama';
+
+  @override
+  String get botModelLabel => 'Model (opsional)';
+
+  @override
+  String get botModelHint => 'kosongkan untuk memakai model default';
+
+  @override
+  String get botGreetingLabel => 'Greeting (opsional)';
+
+  @override
+  String get botPersonaLabel => 'Persona (opsional)';
+
+  @override
+  String get botAllowlistLabel => 'Tool allowlist (pisah koma)';
+
+  @override
+  String get botIdInvalid =>
+      'Huruf kecil/angka, \"-\" atau \"_\", mulai huruf/angka, maks 64.';
+
+  @override
+  String get createButton => 'Buat';
 }

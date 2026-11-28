@@ -1957,6 +1957,264 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Env harus format KEY=VALUE per baris'**
   String get hookEnvInvalid;
+
+  /// No description provided for @botsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Bots'**
+  String get botsTitle;
+
+  /// No description provided for @botsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} bot · CRUD & binding sesi'**
+  String botsSubtitle(int count);
+
+  /// No description provided for @createBotTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat bot baru'**
+  String get createBotTooltip;
+
+  /// No description provided for @filterBotsHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Saring id, nama, atau model…'**
+  String get filterBotsHint;
+
+  /// No description provided for @noBotsYet.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada bot. Buat bot pertama lewat tombol +'**
+  String get noBotsYet;
+
+  /// No description provided for @noBotsMatch.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada bot yang cocok.'**
+  String get noBotsMatch;
+
+  /// No description provided for @botCreated.
+  ///
+  /// In id, this message translates to:
+  /// **'Bot {id} dibuat.'**
+  String botCreated(String id);
+
+  /// No description provided for @botCreateFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal membuat bot: {error}'**
+  String botCreateFailed(String error);
+
+  /// No description provided for @botUpdated.
+  ///
+  /// In id, this message translates to:
+  /// **'Bot {id} diperbarui.'**
+  String botUpdated(String id);
+
+  /// No description provided for @botUpdateFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memperbarui {id}: {error}'**
+  String botUpdateFailed(String id, String error);
+
+  /// No description provided for @deleteBotTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus bot {id}?'**
+  String deleteBotTitle(String id);
+
+  /// No description provided for @deleteBotBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil dihapus dan semua sesi yang ter-bind ke {id} akan dilepas. Tindakan ini tidak bisa dibatalkan.'**
+  String deleteBotBody(String id);
+
+  /// No description provided for @botDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Bot {id} dihapus.'**
+  String botDeleted(String id);
+
+  /// No description provided for @botNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Bot {id} tidak ditemukan.'**
+  String botNotFound(String id);
+
+  /// No description provided for @botDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menghapus {id}: {error}'**
+  String botDeleteFailed(String id, String error);
+
+  /// No description provided for @bindingsSheetTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Binding sesi — {name}'**
+  String bindingsSheetTitle(String name);
+
+  /// No description provided for @boundToThis.
+  ///
+  /// In id, this message translates to:
+  /// **'ter-bind ke bot ini'**
+  String get boundToThis;
+
+  /// No description provided for @boundToBot.
+  ///
+  /// In id, this message translates to:
+  /// **'ter-bind ke {bot}'**
+  String boundToBot(String bot);
+
+  /// No description provided for @notBound.
+  ///
+  /// In id, this message translates to:
+  /// **'belum ter-bind'**
+  String get notBound;
+
+  /// No description provided for @unbindButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Unbind'**
+  String get unbindButton;
+
+  /// No description provided for @bindButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Bind'**
+  String get bindButton;
+
+  /// No description provided for @noBindableSessions.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada sesi yang bisa di-bind.'**
+  String get noBindableSessions;
+
+  /// No description provided for @boundReport.
+  ///
+  /// In id, this message translates to:
+  /// **'{session} ter-bind ke {bot}.'**
+  String boundReport(String session, String bot);
+
+  /// No description provided for @unboundReport.
+  ///
+  /// In id, this message translates to:
+  /// **'{session} dilepas dari {bot}.'**
+  String unboundReport(String session, String bot);
+
+  /// No description provided for @bindFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal bind {session} ke {bot}.'**
+  String bindFailed(String session, String bot);
+
+  /// No description provided for @unbindFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal unbind {session} dari {bot}.'**
+  String unbindFailed(String session, String bot);
+
+  /// No description provided for @allowlistToolCount.
+  ///
+  /// In id, this message translates to:
+  /// **'allowlist {count} tool'**
+  String allowlistToolCount(int count);
+
+  /// No description provided for @boundSessionCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} sesi ter-bind'**
+  String boundSessionCount(int count);
+
+  /// No description provided for @greetingPresent.
+  ///
+  /// In id, this message translates to:
+  /// **'greeting ada'**
+  String get greetingPresent;
+
+  /// No description provided for @bindingsTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Binding sesi'**
+  String get bindingsTooltip;
+
+  /// No description provided for @editProfileTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Edit profil'**
+  String get editProfileTooltip;
+
+  /// No description provided for @deleteBotTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus bot'**
+  String get deleteBotTooltip;
+
+  /// No description provided for @createBotTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat bot baru'**
+  String get createBotTitle;
+
+  /// No description provided for @editBotTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Edit bot {id}'**
+  String editBotTitle(String id);
+
+  /// No description provided for @botIdHint.
+  ///
+  /// In id, this message translates to:
+  /// **'asisten-riset'**
+  String get botIdHint;
+
+  /// No description provided for @botNameLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama'**
+  String get botNameLabel;
+
+  /// No description provided for @botModelLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Model (opsional)'**
+  String get botModelLabel;
+
+  /// No description provided for @botModelHint.
+  ///
+  /// In id, this message translates to:
+  /// **'kosongkan untuk memakai model default'**
+  String get botModelHint;
+
+  /// No description provided for @botGreetingLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Greeting (opsional)'**
+  String get botGreetingLabel;
+
+  /// No description provided for @botPersonaLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Persona (opsional)'**
+  String get botPersonaLabel;
+
+  /// No description provided for @botAllowlistLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tool allowlist (pisah koma)'**
+  String get botAllowlistLabel;
+
+  /// No description provided for @botIdInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Huruf kecil/angka, \"-\" atau \"_\", mulai huruf/angka, maks 64.'**
+  String get botIdInvalid;
+
+  /// No description provided for @createButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat'**
+  String get createButton;
 }
 
 class _AppLocalizationsDelegate

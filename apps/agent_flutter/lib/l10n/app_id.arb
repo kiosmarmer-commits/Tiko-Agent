@@ -834,5 +834,199 @@
   "envLabel": "Env (opsional)",
   "hookEventRequired": "Event dan target wajib diisi",
   "hookTimeoutInvalid": "Timeout 1-120 detik",
-  "hookEnvInvalid": "Env harus format KEY=VALUE per baris"
+  "hookEnvInvalid": "Env harus format KEY=VALUE per baris",
+  "botsTitle": "Bots",
+  "botsSubtitle": "{count} bot · CRUD & binding sesi",
+  "@botsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "createBotTooltip": "Buat bot baru",
+  "filterBotsHint": "Saring id, nama, atau model…",
+  "noBotsYet": "Belum ada bot. Buat bot pertama lewat tombol +",
+  "noBotsMatch": "Tidak ada bot yang cocok.",
+  "botCreated": "Bot {id} dibuat.",
+  "@botCreated": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botCreateFailed": "Gagal membuat bot: {error}",
+  "@botCreateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "botUpdated": "Bot {id} diperbarui.",
+  "@botUpdated": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botUpdateFailed": "Gagal memperbarui {id}: {error}",
+  "@botUpdateFailed": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteBotTitle": "Hapus bot {id}?",
+  "@deleteBotTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteBotBody": "Profil dihapus dan semua sesi yang ter-bind ke {id} akan dilepas. Tindakan ini tidak bisa dibatalkan.",
+  "@deleteBotBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botDeleted": "Bot {id} dihapus.",
+  "@botDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botNotFound": "Bot {id} tidak ditemukan.",
+  "@botNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botDeleteFailed": "Gagal menghapus {id}: {error}",
+  "@botDeleteFailed": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "bindingsSheetTitle": "Binding sesi — {name}",
+  "@bindingsSheetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "boundToThis": "ter-bind ke bot ini",
+  "boundToBot": "ter-bind ke {bot}",
+  "@boundToBot": {
+    "placeholders": {
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "notBound": "belum ter-bind",
+  "unbindButton": "Unbind",
+  "bindButton": "Bind",
+  "noBindableSessions": "Belum ada sesi yang bisa di-bind.",
+  "boundReport": "{session} ter-bind ke {bot}.",
+  "@boundReport": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "unboundReport": "{session} dilepas dari {bot}.",
+  "@unboundReport": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "bindFailed": "Gagal bind {session} ke {bot}.",
+  "@bindFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "unbindFailed": "Gagal unbind {session} dari {bot}.",
+  "@unbindFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "allowlistToolCount": "allowlist {count} tool",
+  "@allowlistToolCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "boundSessionCount": "{count} sesi ter-bind",
+  "@boundSessionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "greetingPresent": "greeting ada",
+  "bindingsTooltip": "Binding sesi",
+  "editProfileTooltip": "Edit profil",
+  "deleteBotTooltip": "Hapus bot",
+  "createBotTitle": "Buat bot baru",
+  "editBotTitle": "Edit bot {id}",
+  "@editBotTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botIdHint": "asisten-riset",
+  "botNameLabel": "Nama",
+  "botModelLabel": "Model (opsional)",
+  "botModelHint": "kosongkan untuk memakai model default",
+  "botGreetingLabel": "Greeting (opsional)",
+  "botPersonaLabel": "Persona (opsional)",
+  "botAllowlistLabel": "Tool allowlist (pisah koma)",
+  "botIdInvalid": "Huruf kecil/angka, \"-\" atau \"_\", mulai huruf/angka, maks 64.",
+  "createButton": "Buat"
 }

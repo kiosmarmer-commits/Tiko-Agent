@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
-import '../l10n/generated/app_localizations.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -55,7 +55,7 @@ class _HooksPageState extends State<HooksPage> {
     setState(() => _testingIndex = index);
     try {
       final result = await callback(index);
-      final loc = _locOf(context);
+      final loc = locOf(context);
       final results = result['results'] as List? ?? const [];
       final failed = results
           .whereType<Map>()
@@ -73,7 +73,7 @@ class _HooksPageState extends State<HooksPage> {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(_locOf(context).hooksTestError(index, '$e')),
+        content: Text(locOf(context).hooksTestError(index, '$e')),
       ));
     } finally {
       if (mounted) setState(() => _testingIndex = -1);
@@ -86,7 +86,7 @@ class _HooksPageState extends State<HooksPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
-    final loc = _locOf(context);
+    final loc = locOf(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -110,13 +110,13 @@ class _HooksPageState extends State<HooksPage> {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text(_locOf(context).hookDeleted(index)),
+        content: Text(locOf(context).hookDeleted(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(_locOf(context).hookDeleteFailed(index, '$e')),
+        content: Text(locOf(context).hookDeleteFailed(index, '$e')),
       ));
     }
   }
@@ -140,21 +140,21 @@ class _HooksPageState extends State<HooksPage> {
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
         content: Text(index == null
-            ? _locOf(context).hookAdded(rule.event)
-            : _locOf(context).hookUpdated(index)),
+            ? locOf(context).hookAdded(rule.event)
+            : locOf(context).hookUpdated(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(_locOf(context).hookSaveFailed('$e')),
+        content: Text(locOf(context).hookSaveFailed('$e')),
       ));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final loc = _locOf(context);
+    final loc = locOf(context);
     final snapshot = widget.snapshot;
     return Column(
       children: [

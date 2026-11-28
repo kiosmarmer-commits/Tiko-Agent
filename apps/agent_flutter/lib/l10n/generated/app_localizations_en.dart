@@ -1095,4 +1095,172 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hookEnvInvalid => 'Env must be KEY=VALUE per line';
+
+  @override
+  String get botsTitle => 'Bots';
+
+  @override
+  String botsSubtitle(int count) {
+    return '$count bots · session CRUD & binding';
+  }
+
+  @override
+  String get createBotTooltip => 'Create new bot';
+
+  @override
+  String get filterBotsHint => 'Filter by id, name, or model…';
+
+  @override
+  String get noBotsYet => 'No bots yet. Create the first one with the + button';
+
+  @override
+  String get noBotsMatch => 'No matching bots.';
+
+  @override
+  String botCreated(String id) {
+    return 'Bot $id created.';
+  }
+
+  @override
+  String botCreateFailed(String error) {
+    return 'Failed to create bot: $error';
+  }
+
+  @override
+  String botUpdated(String id) {
+    return 'Bot $id updated.';
+  }
+
+  @override
+  String botUpdateFailed(String id, String error) {
+    return 'Failed to update $id: $error';
+  }
+
+  @override
+  String deleteBotTitle(String id) {
+    return 'Delete bot $id?';
+  }
+
+  @override
+  String deleteBotBody(String id) {
+    return 'The profile is deleted and all sessions bound to $id will be unbound. This action cannot be undone.';
+  }
+
+  @override
+  String botDeleted(String id) {
+    return 'Bot $id deleted.';
+  }
+
+  @override
+  String botNotFound(String id) {
+    return 'Bot $id not found.';
+  }
+
+  @override
+  String botDeleteFailed(String id, String error) {
+    return 'Failed to delete $id: $error';
+  }
+
+  @override
+  String bindingsSheetTitle(String name) {
+    return 'Session bindings — $name';
+  }
+
+  @override
+  String get boundToThis => 'bound to this bot';
+
+  @override
+  String boundToBot(String bot) {
+    return 'bound to $bot';
+  }
+
+  @override
+  String get notBound => 'not bound';
+
+  @override
+  String get unbindButton => 'Unbind';
+
+  @override
+  String get bindButton => 'Bind';
+
+  @override
+  String get noBindableSessions => 'No sessions available to bind.';
+
+  @override
+  String boundReport(String session, String bot) {
+    return '$session bound to $bot.';
+  }
+
+  @override
+  String unboundReport(String session, String bot) {
+    return '$session unbound from $bot.';
+  }
+
+  @override
+  String bindFailed(String session, String bot) {
+    return 'Failed to bind $session to $bot.';
+  }
+
+  @override
+  String unbindFailed(String session, String bot) {
+    return 'Failed to unbind $session from $bot.';
+  }
+
+  @override
+  String allowlistToolCount(int count) {
+    return 'allowlist of $count tools';
+  }
+
+  @override
+  String boundSessionCount(int count) {
+    return '$count sessions bound';
+  }
+
+  @override
+  String get greetingPresent => 'greeting set';
+
+  @override
+  String get bindingsTooltip => 'Session bindings';
+
+  @override
+  String get editProfileTooltip => 'Edit profile';
+
+  @override
+  String get deleteBotTooltip => 'Delete bot';
+
+  @override
+  String get createBotTitle => 'Create new bot';
+
+  @override
+  String editBotTitle(String id) {
+    return 'Edit bot $id';
+  }
+
+  @override
+  String get botIdHint => 'my-assistant';
+
+  @override
+  String get botNameLabel => 'Name';
+
+  @override
+  String get botModelLabel => 'Model (optional)';
+
+  @override
+  String get botModelHint => 'leave empty to use the default model';
+
+  @override
+  String get botGreetingLabel => 'Greeting (optional)';
+
+  @override
+  String get botPersonaLabel => 'Persona (optional)';
+
+  @override
+  String get botAllowlistLabel => 'Tool allowlist (comma-separated)';
+
+  @override
+  String get botIdInvalid =>
+      'Lowercase letters/digits, \"-\" or \"_\", starts with a letter/digit, max 64.';
+
+  @override
+  String get createButton => 'Create';
 }

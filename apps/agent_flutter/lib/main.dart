@@ -24,6 +24,7 @@ import 'ui/draft_store.dart';
 import 'ui/global_shortcuts.dart';
 import 'ui/logs_view.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'l10n/loc.dart';
 import 'ui/page_header.dart';
 import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';
@@ -55,8 +56,7 @@ import 'ui/events_view.dart';
 import 'ui/voice_service.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
-AppLocalizations _locOf(BuildContext context) =>
-    AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('id'));
+AppLocalizations _locOf(BuildContext context) => locOf(context);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
