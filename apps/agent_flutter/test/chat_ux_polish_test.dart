@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:agent_flutter/main.dart';
 import 'package:agent_flutter/ui/settings_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   // Harness AgentApp memakai AgentApiClient nyata yang gagal terhubung di
@@ -110,6 +111,35 @@ void main() {
       }
 
       expect(find.textContaining('Gagal mengekspor'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'draft composer tersimpan ke storage dan dimuat ulang saat restart',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await pumpApp(tester);
+
+      await tester.enterText(find.byType(TextField).last, 'draft tersimpan');
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('chat.drafts'), contains('draft tersimpan'));
+
+      // "Restart": app baru (key berbeda → tree dibangun ulang) membaca
+      // draft dari storage yang sama.
+      await tester.pumpWidget(
+        AgentApp(
+          key: UniqueKey(),
+          initialBaseUrl: 'http://localhost:8787',
+          initialToken: 'test-token',
+          initialSettings: AppSettings(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('draft tersimpan'), findsOneWidget);
     },
   );
 }

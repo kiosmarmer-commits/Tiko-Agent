@@ -442,7 +442,7 @@ void main() {
     expect(controller.messages, isEmpty);
   });
 
-  test('draft composer per sesi: disimpan, dibersihkan setelah kirim',
+  test('draft composer per sesi: dibersihkan setelah teks yang sama dikirim',
       () async {
     final client = _FakeAgentApiClient()
       ..streamHandler = (_) async* {
@@ -452,10 +452,54 @@ void main() {
     final controller = ChatController(HttpAgentRepository(client));
     addTearDown(controller.dispose);
 
-    controller.drafts['flutter:default'] = 'teks draf';
+    controller.drafts['flutter:default'] = 'pesan nyata';
     await controller.send('pesan nyata');
 
     expect(controller.drafts['flutter:default'], '');
+  });
+
+  test('draft baru yang diketik saat turn berjalan tidak terhapus saat turn selesai',
+      () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'text', 'text': 'ok'};
+        yield {'type': 'done'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    controller.drafts['flutter:default'] = 'ketikan baru saat turn';
+    await controller.send('pesan lama');
+
+    expect(controller.drafts['flutter:default'], 'ketikan baru saat turn');
+  });
+
+  test('regenerateLast menumpuk varian jawaban di pesan user', () async {
+    final answers = <String>['pertama', 'kedua', 'ketiga'];
+    var call = 0;
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'text', 'text': answers[call.clamp(0, 2)]};
+        yield {'type': 'done'};
+        call++;
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('tanya');
+    expect(controller.messages.last['text'], 'pertama');
+    expect(controller.messages.first.containsKey('variants'), isFalse);
+
+    await controller.regenerateLast();
+    expect(controller.messages.last['text'], 'kedua');
+
+    await controller.regenerateLast();
+    expect(controller.messages.last['text'], 'ketiga');
+
+    final variants = jsonDecode(
+      controller.messages.first['variants']!,
+    ) as List;
+    expect(variants, ['pertama', 'kedua', 'ketiga']);
   });
 
   test('frame chat.usage tersimpan ke lastTurnUsage dan direset turn baru',

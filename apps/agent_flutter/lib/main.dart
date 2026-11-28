@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, LogicalKeyboardKey;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'agent_api_client.dart';
 import 'app/app_routes.dart';
@@ -19,6 +20,7 @@ import 'shell/desktop_shell.dart';
 import 'shell/mobile_shell.dart';
 import 'ui/chat_controller.dart';
 import 'ui/command_palette.dart';
+import 'ui/draft_store.dart';
 import 'ui/global_shortcuts.dart';
 import 'ui/logs_view.dart';
 import 'ui/page_header.dart';
@@ -181,6 +183,7 @@ class _AgentAppState extends State<AgentApp> {
     client = AgentApiClient(baseUrl: baseUrl, token: token);
     repo = HttpAgentRepository(client);
     chat = ChatController(repo);
+    unawaited(_initDrafts());
     chat.checkOnline();
     statusTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       chat.checkOnline();
@@ -189,6 +192,22 @@ class _AgentAppState extends State<AgentApp> {
       }
     });
     unawaited(refreshAdmin());
+  }
+
+  /// Muat draft composer yang tersimpan (lintas restart) dan pasang store
+  /// persistensi. Fail-soft: tanpa storage, draft tetap berjalan in-memory.
+  Future<void> _initDrafts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final store = DraftStore(prefs);
+      chat.drafts.addEntries(
+        store.load().entries.map((e) => MapEntry(e.key, e.value)),
+      );
+      chat.draftStore = store;
+      if (mounted) setState(() {});
+    } catch (_) {
+      // best-effort
+    }
   }
 
   /// Live push WS (GUI-P2-06): event runtime memicu refresh admin segera
@@ -2208,6 +2227,7 @@ class _ChatPageState extends State<_ChatPage> {
           sessionKey: widget.sessionKey,
           voice: widget.voice,
           onListWorkspace: widget.onListWorkspace,
+          onDraftChanged: widget.chat.notifyDraftsChanged,
         ),
       ],
     );
@@ -2596,6 +2616,53 @@ class _ChatPageState extends State<_ChatPage> {
                 style: TextStyle(fontSize: 11, color: context.simpulMuted),
               ),
             ),
+          if (isAssistant &&
+              isLastAssistant &&
+              !isPlaceholder &&
+              !chat.busy &&
+              hasPromptBefore &&
+              _variantsOf(chat.messages[i - 1]).length > 1)
+            Builder(
+              builder: (context) {
+                final variants = _variantsOf(chat.messages[i - 1]);
+                final index = _variantIndexOf(chat.messages[i], variants);
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: const Key('btn-variant-prev'),
+                      tooltip: 'Jawaban sebelumnya',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 14,
+                      color: context.simpulMuted,
+                      onPressed: index <= 0
+                          ? null
+                          : () => _cycleVariant(i, -1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text(
+                      '${index + 1}/${variants.length}',
+                      key: const Key('text-variant-pos'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.simpulMuted,
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('btn-variant-next'),
+                      tooltip: 'Jawaban berikutnya',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 14,
+                      color: context.simpulMuted,
+                      onPressed: index >= variants.length - 1
+                          ? null
+                          : () => _cycleVariant(i, 1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                );
+              },
+            ),
           if (_feedbackSent != null &&
               isAssistant &&
               isLastAssistant &&
@@ -2609,6 +2676,44 @@ class _ChatPageState extends State<_ChatPage> {
         ],
       ),
     );
+  }
+
+  /// Varian jawaban turn: daftar seluruh jawaban yang pernah dihasilkan
+  /// untuk prompt user ini (JSON dititipkan di pesan user oleh controller).
+  List<String> _variantsOf(Map<String, String> user) {
+    final raw = user['variants'];
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      return [for (final v in jsonDecode(raw) as List<dynamic>) '$v'];
+    } catch (_) {
+      // best-effort
+      return const [];
+    }
+  }
+
+  int _variantIndexOf(Map<String, String> assistant, List<String> variants) {
+    final parsed = int.tryParse(assistant['variantIndex'] ?? '');
+    if (parsed != null && parsed >= 0 && parsed < variants.length) {
+      return parsed;
+    }
+    final text = (assistant['text'] ?? '').toString();
+    final byText = variants.indexOf(text);
+    return byText >= 0 ? byText : variants.length - 1;
+  }
+
+  /// Navigasi carousel varian jawaban: tampilkan varian lain tanpa mengirim
+  /// ulang prompt. Index aktif disimpan di pesan assistant.
+  void _cycleVariant(int assistantIndex, int delta) {
+    final chat = widget.chat;
+    if (assistantIndex < 1 || chat.busy) return;
+    final variants = _variantsOf(chat.messages[assistantIndex - 1]);
+    if (variants.isEmpty) return;
+    final current = _variantIndexOf(chat.messages[assistantIndex], variants);
+    final next = (current + delta).clamp(0, variants.length - 1);
+    setState(() {
+      chat.messages[assistantIndex]['text'] = variants[next];
+      chat.messages[assistantIndex]['variantIndex'] = '$next';
+    });
   }
 
   /// Ringkasan usage token turn terakhir: total + rincian prompt/completion
@@ -2695,12 +2800,17 @@ class _Composer extends StatefulWidget {
     required this.sessionKey,
     this.voice,
     this.onListWorkspace,
+    this.onDraftChanged,
   });
   final Future<void> Function(String, List<ChatAttachmentPayload>) onSend;
   final Map<String, String> drafts;
   final String sessionKey;
   final VoiceService? voice;
   final Future<List<String>> Function(String dir)? onListWorkspace;
+
+  /// Dipanggil tiap draft berubah (setelah ditulis ke [drafts]) agar host
+  /// dapat memicu persistensi.
+  final VoidCallback? onDraftChanged;
   @override
   State<_Composer> createState() => _ComposerState();
 }
@@ -2734,15 +2844,22 @@ class _ComposerState extends State<_Composer> {
   @override
   void didUpdateWidget(_Composer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final draft = widget.drafts[widget.sessionKey] ?? '';
     if (oldWidget.sessionKey != widget.sessionKey) {
-      c.text = widget.drafts[widget.sessionKey] ?? '';
+      c.text = draft;
       c.selection = TextSelection.collapsed(offset: c.text.length);
       _onTextChanged();
+    } else if (draft != c.text && draft.isNotEmpty) {
+      // Draft dimuat asinkron dari storage: sinkronkan field. Draft kosong
+      // tidak pernah menghapus teks yang sedang diketik pengguna.
+      c.text = draft;
+      c.selection = TextSelection.collapsed(offset: c.text.length);
     }
   }
 
   void _onTextChanged() {
     widget.drafts[widget.sessionKey] = c.text;
+    widget.onDraftChanged?.call();
     final caret = c.selection.baseOffset;
     final text = c.text;
     setState(() {
@@ -2988,7 +3105,10 @@ class _ComposerState extends State<_Composer> {
     try {
       await widget.onSend(text, List.of(attachments));
       if (!mounted) return;
-      c.clear();
+      // Field dibersihkan hanya bila isinya masih persis teks yang
+      // dikirim — teks baru yang diketik pengguna saat turn berjalan
+      // tidak boleh hilang.
+      if (c.text.trim() == text) c.clear();
       setState(attachments.clear);
     } catch (error) {
       if (mounted) {
