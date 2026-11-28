@@ -2179,5 +2179,56 @@
   "@channelsSubtitleEmpty": {},
   "@noChannelData": {},
   "@setupTitle": {},
-  "@channelsSetupBody": {}
+  "@channelsSetupBody": {},
+  "auditSubtitle": "{total} entri cocok · menampilkan {shown}",
+  "noAuditQuery": "Belum ada query audit — tekan cari.",
+  "noAuditMatches": "Tidak ada entri yang cocok.",
+  "searchTooltip": "Cari",
+  "searchButton": "Cari",
+  "auditToolHint": "tool (mis. shell)",
+  "auditSessionHint": "session (mis. web:default)",
+  "auditRiskAll": "risk semua",
+  "auditVerdictAll": "verdict semua",
+  "taintOnlyLabel": "taint saja",
+  "loadMore": "Muat selanjutnya",
+  "tasksSubtitle": "{count} tugas · read-only",
+  "kanbanEmpty": "(kosong)",
+  "claimedBy": "by {who}",
+  "@auditSubtitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "shown": {
+        "type": "int"
+      }
+    }
+  },
+  "@tasksSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@claimedBy": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "@noAuditQuery": {},
+  "@noAuditMatches": {},
+  "@searchTooltip": {},
+  "@searchButton": {},
+  "@auditToolHint": {},
+  "@auditSessionHint": {},
+  "@auditRiskAll": {},
+  "@auditVerdictAll": {},
+  "@taintOnlyLabel": {},
+  "@loadMore": {},
+  "@kanbanEmpty": {},
+  "auditSubtitleEmpty": "Query entri audit runtime (lebih detail dari ringkasan Security)",
+  "@auditSubtitleEmpty": {}
 }

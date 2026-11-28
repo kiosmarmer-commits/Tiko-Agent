@@ -2395,4 +2395,56 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsSetupBody =>
       'Channels are configured through environment variables when the daemon starts (telegram/discord/email/whatsapp/slack/signal/matrix/openai). The GUI is read-only: change the env and restart the daemon to apply.';
+
+  @override
+  String auditSubtitle(int total, int shown) {
+    return '$total matching entries · showing $shown';
+  }
+
+  @override
+  String get noAuditQuery => 'No audit query yet — press search.';
+
+  @override
+  String get noAuditMatches => 'No matching entries.';
+
+  @override
+  String get searchTooltip => 'Search';
+
+  @override
+  String get searchButton => 'Search';
+
+  @override
+  String get auditToolHint => 'tool (e.g. shell)';
+
+  @override
+  String get auditSessionHint => 'session (e.g. web:default)';
+
+  @override
+  String get auditRiskAll => 'all risk';
+
+  @override
+  String get auditVerdictAll => 'all verdicts';
+
+  @override
+  String get taintOnlyLabel => 'taint only';
+
+  @override
+  String get loadMore => 'Load next';
+
+  @override
+  String tasksSubtitle(int count) {
+    return '$count tasks · read-only';
+  }
+
+  @override
+  String get kanbanEmpty => '(empty)';
+
+  @override
+  String claimedBy(String who) {
+    return 'by $who';
+  }
+
+  @override
+  String get auditSubtitleEmpty =>
+      'Query runtime audit entries (more detailed than the Security summary)';
 }

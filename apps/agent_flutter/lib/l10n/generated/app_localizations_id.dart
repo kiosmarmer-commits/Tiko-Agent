@@ -2399,4 +2399,56 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get channelsSetupBody =>
       'Channel dikonfigurasi lewat variabel environment saat daemon start (telegram/discord/email/whatsapp/slack/signal/matrix/openai). GUI bersifat read-only: ubah env lalu restart daemon untuk menerapkan.';
+
+  @override
+  String auditSubtitle(int total, int shown) {
+    return '$total entri cocok · menampilkan $shown';
+  }
+
+  @override
+  String get noAuditQuery => 'Belum ada query audit — tekan cari.';
+
+  @override
+  String get noAuditMatches => 'Tidak ada entri yang cocok.';
+
+  @override
+  String get searchTooltip => 'Cari';
+
+  @override
+  String get searchButton => 'Cari';
+
+  @override
+  String get auditToolHint => 'tool (mis. shell)';
+
+  @override
+  String get auditSessionHint => 'session (mis. web:default)';
+
+  @override
+  String get auditRiskAll => 'risk semua';
+
+  @override
+  String get auditVerdictAll => 'verdict semua';
+
+  @override
+  String get taintOnlyLabel => 'taint saja';
+
+  @override
+  String get loadMore => 'Muat selanjutnya';
+
+  @override
+  String tasksSubtitle(int count) {
+    return '$count tugas · read-only';
+  }
+
+  @override
+  String get kanbanEmpty => '(kosong)';
+
+  @override
+  String claimedBy(String who) {
+    return 'by $who';
+  }
+
+  @override
+  String get auditSubtitleEmpty =>
+      'Query entri audit runtime (lebih detail dari ringkasan Security)';
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -65,26 +66,26 @@ class _AuditPageState extends State<AuditPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final result = widget.result;
     return Column(
       children: [
         PageHeader(
           title: 'Audit',
           subtitle: result == null
-              ? 'Query entri audit runtime (lebih detail dari ringkasan Security)'
-              : '${result.total} entri cocok \u00b7 menampilkan '
-                  '${result.entries.length}',
+              ? loc.auditSubtitleEmpty
+              : loc.auditSubtitle(result.total, result.entries.length),
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onQuery != null)
                 IconButton(
-                    tooltip: 'Cari',
+                    tooltip: loc.searchTooltip,
                     onPressed: _submit, icon: const Icon(Icons.search)),
               if (widget.onRefresh != null)
                 IconButton(
-                    tooltip: 'Muat ulang',
+                    tooltip: loc.reloadTooltip,
                     onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
             ],
           ),
@@ -111,9 +112,9 @@ class _AuditPageState extends State<AuditPage> {
         ),
         Expanded(
           child: result == null
-              ? StatusViews.empty(context, message: 'Belum ada query audit \u2014 tekan cari.')
+              ? StatusViews.empty(context, message: loc.noAuditQuery)
               : result.entries.isEmpty
-                  ? StatusViews.empty(context, message: 'Tidak ada entri yang cocok.')
+                  ? StatusViews.empty(context, message: loc.noAuditMatches)
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 16),
                       itemCount: result.entries.length +
@@ -127,7 +128,7 @@ class _AuditPageState extends State<AuditPage> {
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: FilledButton.tonal(
                               onPressed: widget.onNext,
-                              child: const Text('Muat selanjutnya'),
+                              child: Text(loc.loadMore),
                             ),
                           );
                         }
@@ -169,6 +170,7 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       padding: const EdgeInsets.all(12),
@@ -185,8 +187,8 @@ class _FilterBar extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: tool,
-                  decoration: const InputDecoration(
-                      hintText: 'tool (mis. shell)', isDense: true),
+                  decoration: InputDecoration(
+                      hintText: loc.auditToolHint, isDense: true),
                   onSubmitted: (_) => onSubmit(),
                 ),
               ),
@@ -194,8 +196,8 @@ class _FilterBar extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: session,
-                  decoration: const InputDecoration(
-                      hintText: 'session (mis. web:default)', isDense: true),
+                  decoration: InputDecoration(
+                      hintText: loc.auditSessionHint, isDense: true),
                   onSubmitted: (_) => onSubmit(),
                 ),
               ),
@@ -211,7 +213,7 @@ class _FilterBar extends StatelessWidget {
                   for (final o in riskOptions)
                     DropdownMenuItem(
                         value: o,
-                        child: Text(o.isEmpty ? 'risk semua' : o,
+                        child: Text(o.isEmpty ? loc.auditRiskAll : o,
                             style: const TextStyle(fontSize: 12))),
                 ],
               ),
@@ -223,19 +225,20 @@ class _FilterBar extends StatelessWidget {
                   for (final o in verdictOptions)
                     DropdownMenuItem(
                         value: o,
-                        child: Text(o.isEmpty ? 'verdict semua' : o,
+                        child: Text(o.isEmpty ? loc.auditVerdictAll : o,
                             style: const TextStyle(fontSize: 12))),
                 ],
               ),
               const Spacer(),
-              Text('taint saja',
+              Text(loc.taintOnlyLabel,
                   style: TextStyle(
                       fontSize: 12, color: context.simpulMuted)),
               Checkbox(value: taintOnly, onChanged: (v) => onTaintOnly(v ?? false)),
               const SizedBox(width: 6),
               FilledButton.tonal(
                 onPressed: onSubmit,
-                child: const Text('Cari', style: TextStyle(fontSize: 12)),
+                child: Text(loc.searchButton,
+                    style: const TextStyle(fontSize: 12)),
               ),
             ],
           ),

@@ -1149,5 +1149,20 @@
   "channelsSubtitle": "{total} channels · {active} active · setup via env + restart",
   "noChannelData": "No channel data yet.",
   "setupTitle": "Setup",
-  "channelsSetupBody": "Channels are configured through environment variables when the daemon starts (telegram/discord/email/whatsapp/slack/signal/matrix/openai). The GUI is read-only: change the env and restart the daemon to apply."
+  "channelsSetupBody": "Channels are configured through environment variables when the daemon starts (telegram/discord/email/whatsapp/slack/signal/matrix/openai). The GUI is read-only: change the env and restart the daemon to apply.",
+  "auditSubtitle": "{total} matching entries · showing {shown}",
+  "noAuditQuery": "No audit query yet — press search.",
+  "noAuditMatches": "No matching entries.",
+  "searchTooltip": "Search",
+  "searchButton": "Search",
+  "auditToolHint": "tool (e.g. shell)",
+  "auditSessionHint": "session (e.g. web:default)",
+  "auditRiskAll": "all risk",
+  "auditVerdictAll": "all verdicts",
+  "taintOnlyLabel": "taint only",
+  "loadMore": "Load next",
+  "tasksSubtitle": "{count} tasks · read-only",
+  "kanbanEmpty": "(empty)",
+  "claimedBy": "by {who}",
+  "auditSubtitleEmpty": "Query runtime audit entries (more detailed than the Security summary)"
 }

@@ -4051,6 +4051,96 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Channel dikonfigurasi lewat variabel environment saat daemon start (telegram/discord/email/whatsapp/slack/signal/matrix/openai). GUI bersifat read-only: ubah env lalu restart daemon untuk menerapkan.'**
   String get channelsSetupBody;
+
+  /// No description provided for @auditSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{total} entri cocok · menampilkan {shown}'**
+  String auditSubtitle(int total, int shown);
+
+  /// No description provided for @noAuditQuery.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada query audit — tekan cari.'**
+  String get noAuditQuery;
+
+  /// No description provided for @noAuditMatches.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada entri yang cocok.'**
+  String get noAuditMatches;
+
+  /// No description provided for @searchTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari'**
+  String get searchTooltip;
+
+  /// No description provided for @searchButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari'**
+  String get searchButton;
+
+  /// No description provided for @auditToolHint.
+  ///
+  /// In id, this message translates to:
+  /// **'tool (mis. shell)'**
+  String get auditToolHint;
+
+  /// No description provided for @auditSessionHint.
+  ///
+  /// In id, this message translates to:
+  /// **'session (mis. web:default)'**
+  String get auditSessionHint;
+
+  /// No description provided for @auditRiskAll.
+  ///
+  /// In id, this message translates to:
+  /// **'risk semua'**
+  String get auditRiskAll;
+
+  /// No description provided for @auditVerdictAll.
+  ///
+  /// In id, this message translates to:
+  /// **'verdict semua'**
+  String get auditVerdictAll;
+
+  /// No description provided for @taintOnlyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'taint saja'**
+  String get taintOnlyLabel;
+
+  /// No description provided for @loadMore.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat selanjutnya'**
+  String get loadMore;
+
+  /// No description provided for @tasksSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} tugas · read-only'**
+  String tasksSubtitle(int count);
+
+  /// No description provided for @kanbanEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'(kosong)'**
+  String get kanbanEmpty;
+
+  /// No description provided for @claimedBy.
+  ///
+  /// In id, this message translates to:
+  /// **'by {who}'**
+  String claimedBy(String who);
+
+  /// No description provided for @auditSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Query entri audit runtime (lebih detail dari ringkasan Security)'**
+  String get auditSubtitleEmpty;
 }
 
 class _AppLocalizationsDelegate
