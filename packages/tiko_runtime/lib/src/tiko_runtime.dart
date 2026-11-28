@@ -68,6 +68,7 @@ part 'research_pdf.dart';
 part 'scheduler_extended.dart';
 part 'a2ui_research.dart';
 part 'cost_ledger.dart';
+part 'usage_report_tool.dart';
 part 'insights.dart';
 part 'eval_gate.dart';
 part 'benchmark_replay.dart';
@@ -1346,6 +1347,17 @@ class TikoRuntime {
       ..register(GitDiffTool(runner: gitRunner))
       ..register(GitLogTool(runner: gitRunner))
       ..register(GitCommitTool(runner: gitRunner));
+    // Agent-ops (opsi 2/3/5/8/10 riset eksternal): guardrail pre-flight,
+    // validasi pasca-aksi, harness evaluasi tool, klien A2A, laporan usage,
+    // dan self-editing memory ops. Semua fail-closed dan tanpa API key.
+    registry
+      ..register(const GuardrailCheckTool())
+      ..register(const ActionValidateTool())
+      ..register(ToolEvalTool(registry: registry))
+      ..register(A2aSendTaskTool())
+      ..register(UsageReportTool(costLedger: costLedger, config: cfg))
+      ..register(MemoryUpdateTool(memory))
+      ..register(MemoryForgetTool(memory));
     // S22 — tool `code_semantic` terdaftar bila `code.index.enabled` (default
     // true). Read-only; satu-satunya tulisan adalah file indeks sendiri.
     if (codeIndexer != null) {

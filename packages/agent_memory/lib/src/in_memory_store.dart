@@ -4,7 +4,7 @@ import 'package:uuid/uuid.dart';
 /// In-memory MemoryStore with simple token FTS + optional embeddings (M2 foundation).
 ///
 /// Production path will swap to drift + SQLite FTS5 (see schema.sql).
-class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
+class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
   InMemoryStore({this.vectorIndex, this.embedder});
 
   final VectorIndex? vectorIndex;
@@ -148,6 +148,7 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
 
   Future<List<Fact>> listFacts() async => facts.values.toList();
 
+  @override
   Future<void> deleteFact(String id) async {
     facts.remove(id);
   }

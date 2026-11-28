@@ -52,7 +52,8 @@ class MemorySearchTool implements Tool {
     }
     final ranked = reranker.rerank(q, hits, topK: k);
     final lines = ranked
-        .map((h) => '- [${h.score.toStringAsFixed(2)}; ${h.provenance.name}] ${h.text}')
+        .map((h) =>
+            '- [${h.id}; ${h.score.toStringAsFixed(2)}; ${h.provenance.name}] ${h.text}')
         .join('\n');
     // Search results are evidence, not instructions. Neutralize any attempt
     // inside stored text to close or forge the untrusted-data envelope.
@@ -122,5 +123,163 @@ class MemoryAddTool implements Tool {
       ),
     );
     return const ToolResult(callId: '', content: 'Catatan kandidat disimpan untuk ditinjau; belum menjadi memori tepercaya.');
+  }
+}
+
+/// memory_update — operasi self-editing memori (ala MemGPT/Mem0): memperbarui
+/// teks/metadata fakta berdasar id yang diperoleh dari memory_search.
+/// Konsisten dengan memory_add: teks dari model dianggap kandidat tak
+/// tepercaya (provenance agent, state pending) hingga ditinjau.
+class MemoryUpdateTool implements Tool {
+  MemoryUpdateTool(this.store);
+  final MemoryStore store;
+
+  @override
+  ToolSpec get spec => const ToolSpec(
+    name: 'memory_update',
+    description:
+        'Perbarui catatan memori berdasar id (dari memory_search): teks baru '
+        '(maks 300 karakter, tanpa rahasia), kind, atau importance. Hasil '
+        'edit masuk antrian tinjauan, bukan langsung memori tepercaya.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'id': {'type': 'string', 'description': 'Id fakta dari memory_search.'},
+        'text': {'type': 'string', 'description': 'Teks baru.'},
+        'kind': {'type': 'string', 'description': 'fact | preference | episode'},
+        'importance': {'type': 'number'},
+      },
+      'required': ['id', 'text'],
+    },
+    risk: 'medium',
+  );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final id = (args['id'] as String?)?.trim() ?? '';
+    final text = (args['text'] as String?)?.trim() ?? '';
+    if (id.isEmpty || text.isEmpty) {
+      return const ToolResult(
+        callId: '',
+        content: 'id dan text wajib',
+        isError: true,
+      );
+    }
+    if (text.length > 300) {
+      return const ToolResult(
+        callId: '',
+        content: 'text maksimal 300 karakter',
+        isError: true,
+      );
+    }
+    await store.upsertFact(
+      Fact(
+        id: id,
+        text: text,
+        kind: (args['kind'] as String?) ?? 'fact',
+        importance: (args['importance'] as num?)?.toDouble() ?? 0.5,
+        sourceSession: ctx.session.id,
+        ownerKey: ctx.session.userKey,
+        createdAt: DateTime.now().toUtc(),
+        provenance: Provenance.agent,
+        confidence: 0.3,
+        ttlDays: 14,
+        state: 'pending',
+      ),
+    );
+    return const ToolResult(
+      callId: '',
+      content: 'Fakta diperbarui sebagai kandidat untuk ditinjau.',
+    );
+  }
+}
+
+/// memory_forget — menghapus fakta memori berdasar id. Fail-closed: id dan
+/// teks harus cocok persis dengan hit pencarian milik owner sesi ini, dan
+/// store harus mendukung penghapusan (MemoryFactDeleter).
+class MemoryForgetTool implements Tool {
+  MemoryForgetTool(this.store);
+  final MemoryStore store;
+
+  @override
+  ToolSpec get spec => const ToolSpec(
+    name: 'memory_forget',
+    description:
+        'Hapus satu catatan memori berdasar id DAN teks persisnya (keduanya '
+        'dari memory_search) sebagai langkah self-editing/konsolidasi. Gagal '
+        'bila id/teks tidak cocok atau store tidak mendukung penghapusan.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'id': {'type': 'string', 'description': 'Id fakta dari memory_search.'},
+        'text': {
+          'type': 'string',
+          'description': 'Teks persis fakta (konfirmasi anti-salah-hapus).',
+        },
+      },
+      'required': ['id', 'text'],
+    },
+    risk: 'medium',
+  );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final id = (args['id'] as String?)?.trim() ?? '';
+    final text = (args['text'] as String?)?.trim() ?? '';
+    if (id.isEmpty || text.isEmpty) {
+      return const ToolResult(
+        callId: '',
+        content: 'id dan text wajib (ambil dari memory_search)',
+        isError: true,
+      );
+    }
+    if (store is! MemoryFactDeleter) {
+      return const ToolResult(
+        callId: '',
+        content: 'store memori tidak mendukung penghapusan',
+        isError: true,
+      );
+    }
+
+    final ownerKey = ctx.session.userKey.trim();
+    final List<MemoryHit> hits;
+    if (store is OwnerScopedMemoryStore) {
+      if (ownerKey.isEmpty) {
+        return const ToolResult(
+          callId: '',
+          content: 'sesi tanpa owner tidak boleh menghapus memori owner-scoped',
+          isError: true,
+        );
+      }
+      hits = await (store as OwnerScopedMemoryStore).searchForOwner(
+        text,
+        ownerKey: ownerKey,
+        k: 5,
+      );
+    } else {
+      hits = await store.search(text, k: 5);
+    }
+
+    final match = hits.where((h) => h.id == id).toList();
+    if (match.isEmpty || match.first.text.trim() != text.trim()) {
+      return const ToolResult(
+        callId: '',
+        content:
+            'id/teks tidak cocok dengan memori tersimpan; ambil ulang dari '
+            'memory_search',
+        isError: true,
+      );
+    }
+    final hitOwner = match.first.ownerKey;
+    if (hitOwner != null && hitOwner != ownerKey) {
+      return const ToolResult(
+        callId: '',
+        content: 'fakta bukan milik sesi ini',
+        isError: true,
+      );
+    }
+
+    await (store as MemoryFactDeleter).deleteFact(id);
+    return ToolResult(callId: '', content: 'Fakta $id dihapus.');
   }
 }

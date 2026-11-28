@@ -31,6 +31,16 @@ void main() {
     expect(rankToolSpecs(specs, '   ', k: 1).single.name, 'a_tool');
   });
 
+  test('rankToolSpecs expands Indonesian synonyms to English tools', () {
+    final specs = [
+      _spec('list_dir', 'Daftar file di direktori'),
+      _spec('web_fetch', 'Unduh halaman web'),
+      _spec('calc', 'Kalkulasi angka'),
+    ];
+    final ranked = rankToolSpecs(specs, 'unduh halaman', k: 3);
+    expect(ranked.first.name, 'web_fetch');
+  });
+
   test('ToolSearchTool returns matching schemas as JSON', () async {
     final specs = [
       _spec('read_file', 'Baca isi file'),

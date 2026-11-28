@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
 
@@ -7,13 +8,58 @@ import 'package:agent_core/agent_core.dart';
 /// `tool_search` meta-tool so the model can pull additional schemas on
 /// demand.
 ///
-/// Scoring is deterministic keyword matching over name and description:
+/// Scoring is deterministic keyword matching over name and description,
+/// weighted by IDF (rare tokens dominate) plus light ID/EN synonym
+/// expansion:
 /// - exact tool-name match in the query: +10
-/// - name token match: +4 per token
-/// - description token match: +1 per token (capped at 5)
+/// - query contains tool name: +6
+/// - name token match: +4 x IDF
+/// - description token match: +1 x IDF (extra hits beyond 5: +1 each)
 /// Ties break by name ascending.
 
+/// Ekspansi sinonim ID/EN ringan: kata kunci Indonesia dipetakan ke padanan
+/// Inggris yang lazim muncul di nama/deskripsi tool (dua arah untuk beberapa
+/// pasangan umum). Deterministik; hanya menambah kandidat skor, tidak
+/// mengubah aturan skor dasar.
+const Map<String, List<String>> _synonyms = {
+  'cari': ['search', 'find', 'lookup', 'query'],
+  'search': ['cari'],
+  'buat': ['create', 'make', 'new'],
+  'create': ['buat'],
+  'hapus': ['delete', 'remove'],
+  'delete': ['hapus'],
+  'lihat': ['read', 'view', 'show', 'list'],
+  'simpan': ['write', 'save', 'store'],
+  'tulis': ['write', 'save'],
+  'hitung': ['calc', 'calculate', 'compute'],
+  'calc': ['hitung'],
+  'unduh': ['download', 'fetch'],
+  'download': ['unduh'],
+  'jalan': ['run', 'exec', 'execute'],
+  'jalankan': ['run', 'exec', 'execute'],
+  'memori': ['memory'],
+  'memory': ['memori'],
+  'alat': ['tool'],
+  'jadwal': ['schedule', 'cron'],
+  'schedule': ['jadwal'],
+  'prediksi': ['forecast', 'predict'],
+  'forecast': ['prediksi'],
+  'gambar': ['image'],
+  'image': ['gambar'],
+  'surel': ['email'],
+  'web': ['internet'],
+  'file': ['berkas'],
+  'update': ['edit', 'perbarui'],
+  'perbarui': ['update', 'edit'],
+  'kirim': ['send'],
+  'send': ['kirim'],
+};
+
 /// Ranks [specs] against [query] and returns the top [k] most relevant.
+///
+/// Skoring memakai IDF agar token langka (spesifik) lebih menentukan
+/// daripada token yang muncul di hampir semua deskripsi; sinonim ID/EN
+/// diperlakukan setara token asalnya.
 List<ToolSpec> rankToolSpecs(
   List<ToolSpec> specs,
   String query, {
@@ -23,6 +69,33 @@ List<ToolSpec> rankToolSpecs(
   if (tokens.isEmpty) {
     return specs.take(k).toList();
   }
+
+  // Kandidat termasuk sinonimnya; bobot setengah dari token asli.
+  final expanded = <String, double>{
+    for (final t in tokens) t: 1.0,
+  };
+  for (final t in tokens) {
+    for (final syn in _synonyms[t] ?? const <String>[]) {
+      if (!expanded.containsKey(syn)) expanded[syn] = 0.5;
+    }
+  }
+
+  // IDF dari korpus name+description (smoothing +1).
+  final df = <String, int>{};
+  for (final spec in specs) {
+    final doc = _tokenize('${spec.name} ${spec.description}').join(' ');
+    for (final term in expanded.keys) {
+      if (doc.contains(term)) {
+        df[term] = (df[term] ?? 0) + 1;
+      }
+    }
+  }
+  double idf(String term) {
+    final n = specs.length;
+    final d = df[term] ?? 0;
+    return math.log(1 + n / (1 + d));
+  }
+
   final scored = <(ToolSpec, double)>[];
   for (final spec in specs) {
     final nameLower = spec.name.toLowerCase();
@@ -30,12 +103,14 @@ List<ToolSpec> rankToolSpecs(
     var score = 0.0;
     if (nameLower == query.trim().toLowerCase()) score += 10;
     if (query.trim().toLowerCase().contains(nameLower)) score += 6;
-    for (final token in tokens) {
-      if (nameLower.contains(token)) score += 4;
+    for (final entry in expanded.entries) {
+      final token = entry.key;
+      final weight = entry.value * idf(token);
+      if (nameLower.contains(token)) score += 4 * weight;
       var descHits = 0;
       if (descLower.contains(token)) {
         descHits++;
-        score += 1;
+        score += 1 * weight;
       }
       if (descHits > 5) score += descHits - 5;
     }

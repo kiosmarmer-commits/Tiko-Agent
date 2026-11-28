@@ -231,6 +231,13 @@ abstract interface class OwnerScopedMemoryStore {
   });
 }
 
+/// Kontrak opsional untuk store yang mendukung penghapusan fakta berdasar
+/// id. Dipakai tool self-editing memory (memory_forget); tool harus
+/// fail-closed bila store tidak mengimplementasikan kontrak ini.
+abstract interface class MemoryFactDeleter {
+  Future<void> deleteFact(String id);
+}
+
 /// Vector index (brute-force first, sqlite-vec later).
 abstract class VectorIndex {
   Future<void> upsert(String id, List<double> v, Map<String, Object?> meta);
