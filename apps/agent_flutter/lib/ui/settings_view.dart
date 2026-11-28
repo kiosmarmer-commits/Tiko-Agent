@@ -122,6 +122,26 @@ class _SettingsViewState extends State<SettingsView> {
                   ],
                 ),
               ),
+              ListTile(
+                key: const Key('settings-language'),
+                leading: const Icon(Icons.language),
+                title: const Text('Bahasa'),
+                trailing: DropdownButton<String>(
+                  value: settings.language,
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'id',
+                      child: Text('Bahasa Indonesia'),
+                    ),
+                    DropdownMenuItem(value: 'en', child: Text('English')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      _update(settings.copyWith(language: value));
+                    }
+                  },
+                ),
+              ),
             ],
           ),
         ),

@@ -17,6 +17,7 @@ class AppSettings {
     this.multiPane = false,
     this.advancedMode = true,
     this.voiceReply = false,
+    this.language = 'id',
   });
 
   final ThemeMode themeMode;
@@ -44,6 +45,10 @@ class AppSettings {
   /// setting ini.
   final bool voiceReply;
 
+  /// Bahasa UI ('id' default, 'en'). Locale aplikasi dipaksa mengikuti
+  /// pilihan ini — bukan locale sistem — agar terjemahan deterministik.
+  final String language;
+
   static const _kThemeMode = 'ui.themeMode';
   static const _kAccent = 'ui.accent';
   static const _kOllamaHost = 'ui.ollamaHost';
@@ -53,6 +58,7 @@ class AppSettings {
   static const _kMultiPane = 'ui.multiPane';
   static const _kAdvancedMode = 'ui.advancedMode';
   static const _kVoiceReply = 'ui.voiceReply';
+  static const _kLanguage = 'ui.language';
 
   static const accents = [
     Color(0xFF2A9D8F),
@@ -72,6 +78,7 @@ class AppSettings {
     bool? multiPane,
     bool? advancedMode,
     bool? voiceReply,
+    String? language,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -83,6 +90,7 @@ class AppSettings {
       multiPane: multiPane ?? this.multiPane,
       advancedMode: advancedMode ?? this.advancedMode,
       voiceReply: voiceReply ?? this.voiceReply,
+      language: language ?? this.language,
     );
   }
 
@@ -111,6 +119,7 @@ class AppSettings {
       multiPane: prefs.getBool(_kMultiPane) ?? false,
       advancedMode: prefs.getBool(_kAdvancedMode) ?? true,
       voiceReply: prefs.getBool(_kVoiceReply) ?? false,
+      language: prefs.getString(_kLanguage) ?? 'id',
     );
   }
 
@@ -125,5 +134,6 @@ class AppSettings {
     await prefs.setBool(_kMultiPane, multiPane);
     await prefs.setBool(_kAdvancedMode, advancedMode);
     await prefs.setBool(_kVoiceReply, voiceReply);
+    await prefs.setString(_kLanguage, language);
   }
 }

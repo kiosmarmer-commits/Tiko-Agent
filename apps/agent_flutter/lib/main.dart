@@ -23,6 +23,7 @@ import 'ui/command_palette.dart';
 import 'ui/draft_store.dart';
 import 'ui/global_shortcuts.dart';
 import 'ui/logs_view.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'ui/page_header.dart';
 import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';
@@ -879,6 +880,9 @@ class _AgentAppState extends State<AgentApp> {
     return MaterialApp(
       title: 'Tiko',
       debugShowCheckedModeBanner: false,
+      locale: Locale(settings.language),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: TikoTheme.theme(Brightness.light, settings.accent),
       darkTheme: TikoTheme.theme(Brightness.dark, settings.accent),
       themeMode: settings.themeMode,
@@ -1724,6 +1728,7 @@ class _ChatPageState extends State<_ChatPage> {
   /// sama dengan ekspor di halaman Sessions: dialog pratinjau + salin.
   Future<void> _exportCurrentSession() async {
     final messenger = ScaffoldMessenger.of(context);
+    final loc = AppLocalizations.of(context)!;
     try {
       final content = await widget.chat.repo.exportSession(
         widget.sessionKey,
@@ -1733,7 +1738,7 @@ class _ChatPageState extends State<_ChatPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Ekspor percakapan (md)'),
+          title: Text(loc.exportTitleMd),
           content: SizedBox(
             width: 480,
             child: SingleChildScrollView(
@@ -1748,18 +1753,18 @@ class _ChatPageState extends State<_ChatPage> {
               key: const Key('btn-chat-export-copy'),
               onPressed: () => Clipboard.setData(ClipboardData(text: content)),
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Salin ke clipboard'),
+              label: Text(loc.copyToClipboard),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Tutup'),
+              child: Text(loc.close),
             ),
           ],
         ),
       );
     } catch (error) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Gagal mengekspor sesi: $error')),
+        SnackBar(content: Text(loc.exportFailed('$error'))),
       );
     }
   }
@@ -1768,9 +1773,9 @@ class _ChatPageState extends State<_ChatPage> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Pesan tersalin'),
-        duration: Duration(seconds: 1),
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.copiedMessage),
+        duration: const Duration(seconds: 1),
       ),
     );
   }
@@ -2079,6 +2084,7 @@ class _ChatPageState extends State<_ChatPage> {
   /// C3 Chat-UX: chat dapat memakai panel file di kanan (lebar ≥1100px) atau
   /// overlay penuh (layar sempit). Panel read-only dari data nama yang sama.
   Widget _layoutWithPanel(BuildContext context, ChatController chat) {
+    final loc = AppLocalizations.of(context)!;
     final chatColumn = Column(
       children: [
         PageHeader(
@@ -2090,14 +2096,14 @@ class _ChatPageState extends State<_ChatPage> {
             children: [
               IconButton(
                 key: const Key('btn-chat-export'),
-                tooltip: 'Ekspor percakapan',
+                tooltip: loc.exportConversationTooltip,
                 icon: const Icon(Icons.ios_share_outlined),
                 onPressed: () => unawaited(_exportCurrentSession()),
               ),
               if (widget.onNewChat != null)
                 IconButton(
                   key: const Key('btn-chat-new-session'),
-                  tooltip: 'Chat baru',
+                  tooltip: loc.newChatTooltip,
                   icon: const Icon(Icons.add_comment_outlined),
                   onPressed: widget.onNewChat,
                 ),
@@ -2105,8 +2111,8 @@ class _ChatPageState extends State<_ChatPage> {
                 IconButton(
                   key: const Key('btn-chat-files'),
                   tooltip: _filesOpen
-                      ? 'Tutup panel file workspace'
-                      : 'Buka panel file workspace',
+                      ? loc.closeFilesPanel
+                      : loc.openFilesPanel,
                   icon: Icon(
                     _filesOpen ? Icons.close : Icons.folder_open_outlined,
                   ),
@@ -2118,8 +2124,8 @@ class _ChatPageState extends State<_ChatPage> {
               if (widget.multiPane)
                 IconButton(
                   tooltip: widget.inspectorVisible
-                      ? 'Tutup inspector'
-                      : 'Buka inspector (GUI-P2-03)',
+                      ? loc.closeInspector
+                      : loc.openInspector,
                   icon: Icon(
                     widget.inspectorVisible
                         ? Icons.chevron_right
@@ -2151,7 +2157,7 @@ class _ChatPageState extends State<_ChatPage> {
                         bottom: 12,
                         child: FloatingActionButton.small(
                           key: const Key('btn-scroll-bottom'),
-                          tooltip: 'Ke pesan terakhir',
+                          tooltip: loc.jumpToLastMessage,
                           onPressed: _jumpToBottom,
                           child: const Icon(Icons.arrow_downward_rounded),
                         ),
@@ -2178,8 +2184,7 @@ class _ChatPageState extends State<_ChatPage> {
                   ),
                   child: Semantics(
                     liveRegion: true,
-                    label:
-                        'Menunggu persetujuan: ${chat.pendingConfirm!.prompt}',
+                    label: loc.approvalWaiting(chat.pendingConfirm!.prompt),
                     child: Row(
                       children: [
                         Icon(
@@ -2190,17 +2195,17 @@ class _ChatPageState extends State<_ChatPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Konfirmasi: ${chat.pendingConfirm!.prompt}',
+                            loc.confirmPrompt(chat.pendingConfirm!.prompt),
                             style: TextStyle(color: context.simpulWarn),
                           ),
                         ),
                         TextButton(
                           onPressed: () => chat.respondConfirm(true),
-                          child: const Text('Izinkan'),
+                          child: Text(loc.allow),
                         ),
                         TextButton(
                           onPressed: () => chat.respondConfirm(false),
-                          child: const Text('Tolak'),
+                          child: Text(loc.deny),
                         ),
                       ],
                     ),
@@ -2282,6 +2287,7 @@ class _ChatPageState extends State<_ChatPage> {
   /// terjangkau" (bukan starter prompt yang tidak bisa jalan); saat online,
   /// tampilkan starter prompt spesifik (pola empty-state produk AI modern).
   Widget _buildEmptyChat(BuildContext context, ChatController chat) {
+    final loc = AppLocalizations.of(context)!;
     if (!chat.online) {
       return Center(
         child: Column(
@@ -2290,12 +2296,12 @@ class _ChatPageState extends State<_ChatPage> {
             Icon(Icons.cloud_off_outlined, size: 44, color: context.simpulMuted),
             const SizedBox(height: 14),
             Text(
-              'Daemon tidak terjangkau',
+              loc.daemonUnreachable,
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(
-              'Periksa daemon agentd atau pengaturan koneksi, lalu coba lagi.',
+              loc.daemonUnreachableHint,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: context.simpulMuted),
             ),
@@ -2304,7 +2310,7 @@ class _ChatPageState extends State<_ChatPage> {
               key: const Key('btn-check-online'),
               onPressed: () => unawaited(chat.checkOnline()),
               icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('Periksa koneksi'),
+              label: Text(loc.checkConnection),
             ),
           ],
         ),
@@ -2328,17 +2334,17 @@ class _ChatPageState extends State<_ChatPage> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Mulai percakapan dengan Tiko',
+                loc.startConversation,
                 style: TextStyle(color: context.simpulMuted),
               ),
               const SizedBox(height: 4),
               Text(
-                'Tool berisiko akan meminta approval Anda',
+                loc.riskyToolApproval,
                 style: TextStyle(fontSize: 12, color: context.simpulMuted),
               ),
               const SizedBox(height: 20),
               Text(
-                'Coba mulai dari sini',
+                loc.tryStartHere,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -2351,23 +2357,23 @@ class _ChatPageState extends State<_ChatPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _starterPrompt(context, 'Ringkas workspace saya'),
+                  _starterPrompt(context, loc.starterSummarizeWorkspace),
                   _starterPrompt(
                     context,
-                    'Bantu saya memahami project ini',
+                    loc.starterUnderstandProject,
                   ),
-                  _starterPrompt(context, 'Tampilkan status agent'),
+                  _starterPrompt(context, loc.starterAgentStatus),
                   _starterPrompt(
                     context,
-                    'Audit keamanan config saya',
-                  ),
-                  _starterPrompt(
-                    context,
-                    'Rangkum perubahan terakhir di repo',
+                    loc.starterSecurityAudit,
                   ),
                   _starterPrompt(
                     context,
-                    'Buat tugas harian untuk proyek saya',
+                    loc.starterRecentChanges,
+                  ),
+                  _starterPrompt(
+                    context,
+                    loc.starterDailyTasks,
                   ),
                 ],
               ),
@@ -2384,6 +2390,7 @@ class _ChatPageState extends State<_ChatPage> {
   /// (P0 atribusi); timestamp subtle selalu tampak di bawah bubble;
   /// marker "Dihentikan pengguna" untuk turn yang di-stop.
   Widget _buildMessageItem(BuildContext context, ChatController chat, int i) {
+    final loc = AppLocalizations.of(context)!;
     final message = chat.messages[i];
     final user = message['role'] == 'user';
     final isAssistant = message['role'] == 'assistant';
@@ -2411,7 +2418,7 @@ class _ChatPageState extends State<_ChatPage> {
           speakable.isNotEmpty)
         IconButton(
           key: Key('btn-speak-msg-$i'),
-          tooltip: widget.voice.speaking ? 'Hentikan audio' : 'Dengarkan',
+          tooltip: widget.voice.speaking ? loc.stopAudio : loc.listen,
           visualDensity: VisualDensity.compact,
           iconSize: 16,
           color: context.simpulMuted,
@@ -2423,7 +2430,7 @@ class _ChatPageState extends State<_ChatPage> {
       if (user && messageText.trim().isNotEmpty)
         IconButton(
           key: Key('btn-edit-msg-$i'),
-          tooltip: 'Edit & kirim ulang',
+          tooltip: loc.editResend,
           visualDensity: VisualDensity.compact,
           iconSize: 16,
           color: context.simpulMuted,
@@ -2433,7 +2440,7 @@ class _ChatPageState extends State<_ChatPage> {
       if (isAssistant && messageText.startsWith('Gagal:'))
         IconButton(
           key: Key('btn-retry-msg-$i'),
-          tooltip: 'Coba lagi',
+          tooltip: loc.retry,
           visualDensity: VisualDensity.compact,
           iconSize: 16,
           color: context.simpulMuted,
@@ -2452,7 +2459,7 @@ class _ChatPageState extends State<_ChatPage> {
           !chat.busy)
         IconButton(
           key: const Key('btn-chat-regenerate'),
-          tooltip: 'Regenerate jawaban',
+          tooltip: loc.regenerateAnswer,
           visualDensity: VisualDensity.compact,
           iconSize: 16,
           color: context.simpulMuted,
@@ -2464,7 +2471,7 @@ class _ChatPageState extends State<_ChatPage> {
       if (isAssistant && !isPlaceholder && messageText.isNotEmpty)
         IconButton(
           key: Key('btn-copy-msg-$i'),
-          tooltip: 'Salin pesan',
+          tooltip: loc.copyMessage,
           visualDensity: VisualDensity.compact,
           iconSize: 16,
           color: context.simpulMuted,
@@ -2479,7 +2486,7 @@ class _ChatPageState extends State<_ChatPage> {
           messageText.isNotEmpty) ...[
         IconButton(
           key: Key('btn-feedback-up-$i'),
-          tooltip: 'Feedback: bagus',
+          tooltip: loc.feedbackGood,
           visualDensity: VisualDensity.compact,
           iconSize: 16,
           color: context.simpulMuted,
@@ -2488,7 +2495,7 @@ class _ChatPageState extends State<_ChatPage> {
         ),
         IconButton(
           key: Key('btn-feedback-down-$i'),
-          tooltip: 'Feedback: kurang',
+          tooltip: loc.feedbackBad,
           visualDensity: VisualDensity.compact,
           iconSize: 16,
           color: context.simpulMuted,
@@ -2571,7 +2578,7 @@ class _ChatPageState extends State<_ChatPage> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'Dihentikan pengguna',
+                    loc.stoppedByUser,
                     style: TextStyle(fontSize: 11, color: context.simpulWarn),
                   ),
                 ],
@@ -2611,7 +2618,7 @@ class _ChatPageState extends State<_ChatPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
               child: Text(
-                _formatUsage(chat.lastTurnUsage!),
+                _formatUsage(loc, chat.lastTurnUsage!),
                 key: const Key('text-turn-usage'),
                 style: TextStyle(fontSize: 11, color: context.simpulMuted),
               ),
@@ -2631,7 +2638,7 @@ class _ChatPageState extends State<_ChatPage> {
                   children: [
                     IconButton(
                       key: const Key('btn-variant-prev'),
-                      tooltip: 'Jawaban sebelumnya',
+                      tooltip: loc.variantPrev,
                       visualDensity: VisualDensity.compact,
                       iconSize: 14,
                       color: context.simpulMuted,
@@ -2650,7 +2657,7 @@ class _ChatPageState extends State<_ChatPage> {
                     ),
                     IconButton(
                       key: const Key('btn-variant-next'),
-                      tooltip: 'Jawaban berikutnya',
+                      tooltip: loc.variantNext,
                       visualDensity: VisualDensity.compact,
                       iconSize: 14,
                       color: context.simpulMuted,
@@ -2668,9 +2675,7 @@ class _ChatPageState extends State<_ChatPage> {
               isLastAssistant &&
               !chat.busy)
             Text(
-              _feedbackSent!
-                  ? 'Feedback terkirim: bagus'
-                  : 'Feedback terkirim: kurang',
+              _feedbackSent! ? loc.feedbackSentGood : loc.feedbackSentBad,
               style: TextStyle(fontSize: 11, color: context.simpulMuted),
             ),
         ],
@@ -2718,8 +2723,8 @@ class _ChatPageState extends State<_ChatPage> {
 
   /// Ringkasan usage token turn terakhir: total + rincian prompt/completion
   /// bila daemon mengirimkannya (frame `chat.usage`).
-  String _formatUsage(Map<String, int> usage) {
-    final buffer = StringBuffer('${usage['tokens']} token');
+  String _formatUsage(AppLocalizations loc, Map<String, int> usage) {
+    final buffer = StringBuffer(loc.tokenCount(usage['tokens'] ?? 0));
     final prompt = usage['prompt'];
     final completion = usage['completion'];
     if (prompt != null && completion != null) {
@@ -2769,24 +2774,25 @@ class _EditPromptDialogState extends State<_EditPromptDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: const Text('Edit prompt'),
+      title: Text(loc.editPromptTitle),
       content: TextField(
         controller: _controller,
         autofocus: true,
         minLines: 2,
         maxLines: 6,
-        decoration: const InputDecoration(hintText: 'Tulis ulang prompt…'),
+        decoration: InputDecoration(hintText: loc.rewritePromptHint),
         onSubmitted: (value) => Navigator.pop(context, value),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(loc.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('Kirim ulang'),
+          child: Text(loc.resend),
         ),
       ],
     );
@@ -2997,6 +3003,7 @@ class _ComposerState extends State<_Composer> {
 
   Widget? _buildSuggestionRow(BuildContext context) {
     if (busy) return null;
+    final loc = AppLocalizations.of(context)!;
     final builtins = _suggestion.builtins;
     final entries = _entrySuggestions;
     if (builtins.isEmpty && entries.isEmpty) return null;
@@ -3013,7 +3020,7 @@ class _ComposerState extends State<_Composer> {
                 child: ActionChip(
                   key: Key('chip-suggest-builtin-$b'),
                   label: Text(b, style: const TextStyle(fontSize: 12)),
-                  tooltip: 'Sisipkan $b',
+                  tooltip: loc.insertFormat(b),
                   onPressed: () => _insertBuiltin(b),
                 ),
               ),
@@ -3123,6 +3130,7 @@ class _ComposerState extends State<_Composer> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
@@ -3202,16 +3210,15 @@ class _ComposerState extends State<_Composer> {
                       children: [
                         IconButton(
                           key: const Key('btn-attach'),
-                          tooltip:
-                              'Lampirkan file (maks 4, 2 MiB; teks dan gambar)',
+                          tooltip: loc.attachTooltip,
                           onPressed: busy ? null : _pickAttachments,
                           icon: const Icon(Icons.attach_file),
                         ),
                         IconButton(
                           key: const Key('btn-voice-mic'),
                           tooltip: voice.listening
-                              ? 'Hentikan dikte'
-                              : 'Dikte suara (GUI Voice UI)',
+                              ? loc.dictationStop
+                              : loc.dictationStart,
                           onPressed: _toggleMic,
                           icon: Icon(
                             voice.listening ? Icons.mic : Icons.mic_none,
@@ -3250,8 +3257,8 @@ class _ComposerState extends State<_Composer> {
                               maxLines: 4,
                               decoration: InputDecoration(
                                 hintText: voice.listening
-                                    ? 'Mendengarkan… (bicara sekarang)'
-                                    : 'Pesan ke Tiko…',
+                                    ? loc.listeningHint
+                                    : loc.messageHint,
                                 helperText:
                                     voice.listening && voice.partial.isNotEmpty
                                     ? voice.partial
@@ -3268,7 +3275,7 @@ class _ComposerState extends State<_Composer> {
                         ),
                         const SizedBox(width: 4),
                         IconButton.filled(
-                          tooltip: 'Kirim pesan',
+                          tooltip: loc.sendMessage,
                           onPressed: busy ? null : () => _submit(c.text),
                           icon: busy
                               ? const SizedBox(
@@ -3926,19 +3933,20 @@ class _TurnProgressStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
     final reduceMotion = prefersReducedMotion(context);
     if (chat.busy) {
       final tool = chat.activeTool;
       final label = switch (chat.activityPhase) {
-        AgentActivityPhase.submitting => 'Mengirim permintaan…',
-        AgentActivityPhase.processing => 'Memproses permintaan…',
-        AgentActivityPhase.writing => 'Menulis jawaban…',
+        AgentActivityPhase.submitting => loc.sendingRequest,
+        AgentActivityPhase.processing => loc.processingRequest,
+        AgentActivityPhase.writing => loc.writingAnswer,
         AgentActivityPhase.tool => chat.activeToolCount > 1
-            ? 'Menjalankan ${chat.activeToolCount} tool secara paralel…'
-            : 'Menjalankan ${_friendlyToolName(tool ?? '')}…',
-        AgentActivityPhase.approval => 'Menunggu persetujuan…',
-        AgentActivityPhase.stopping => 'Menghentikan…',
-        _ => 'Memproses permintaan…',
+            ? loc.runningToolsParallel(chat.activeToolCount)
+            : loc.runningTool(_friendlyToolName(tool ?? '')),
+        AgentActivityPhase.approval => loc.waitingApproval,
+        AgentActivityPhase.stopping => loc.stopping,
+        _ => loc.processingRequest,
       };
       final icon = switch (chat.activityPhase) {
         AgentActivityPhase.submitting => Icons.outbound_rounded,
@@ -3951,7 +3959,7 @@ class _TurnProgressStrip extends StatelessWidget {
       };
       return Semantics(
         liveRegion: true,
-        label: 'Status agent: $label',
+        label: loc.agentStatus(label),
         child: AnimatedSize(
           duration: reduceMotion
               ? Duration.zero
@@ -4019,8 +4027,8 @@ class _TurnProgressStrip extends StatelessWidget {
                     IconButton(
                       key: const Key('btn-chat-stop'),
                       tooltip: chat.stopRequested
-                          ? 'Menunggu agent berhenti'
-                          : 'Hentikan proses agent',
+                          ? loc.waitingAgentStop
+                          : loc.stopAgent,
                       icon: Icon(
                         Icons.stop_circle_outlined,
                         size: 20,

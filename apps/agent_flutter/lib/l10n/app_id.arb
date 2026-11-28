@@ -1,0 +1,124 @@
+{
+  "@@locale": "id",
+  "daemonUnreachable": "Daemon tidak terjangkau",
+  "daemonUnreachableHint": "Periksa daemon agentd atau pengaturan koneksi, lalu coba lagi.",
+  "checkConnection": "Periksa koneksi",
+  "startConversation": "Mulai percakapan dengan Tiko",
+  "riskyToolApproval": "Tool berisiko akan meminta approval Anda",
+  "tryStartHere": "Coba mulai dari sini",
+  "starterSummarizeWorkspace": "Ringkas workspace saya",
+  "starterUnderstandProject": "Bantu saya memahami project ini",
+  "starterAgentStatus": "Tampilkan status agent",
+  "starterSecurityAudit": "Audit keamanan config saya",
+  "starterRecentChanges": "Rangkum perubahan terakhir di repo",
+  "starterDailyTasks": "Buat tugas harian untuk proyek saya",
+  "newChatTooltip": "Chat baru",
+  "exportConversationTooltip": "Ekspor percakapan",
+  "openFilesPanel": "Buka panel file workspace",
+  "closeFilesPanel": "Tutup panel file workspace",
+  "openInspector": "Buka inspector",
+  "closeInspector": "Tutup inspector",
+  "modelPickerTooltip": "Pilih model AI untuk sesi ini",
+  "jumpToLastMessage": "Ke pesan terakhir",
+  "attachTooltip": "Lampirkan file (maks 4, 2 MiB; teks dan gambar)",
+  "dictationStop": "Hentikan dikte",
+  "dictationStart": "Dikte suara",
+  "listeningHint": "Mendengarkan… (bicara sekarang)",
+  "messageHint": "Pesan ke Tiko…",
+  "sendMessage": "Kirim pesan",
+  "sendingRequest": "Mengirim permintaan…",
+  "processingRequest": "Memproses permintaan…",
+  "writingAnswer": "Menulis jawaban…",
+  "runningToolsParallel": "Menjalankan {count} tool secara paralel…",
+  "@runningToolsParallel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runningTool": "Menjalankan {tool}…",
+  "@runningTool": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingApproval": "Menunggu persetujuan…",
+  "stopping": "Menghentikan…",
+  "waitingAgentStop": "Menunggu agent berhenti",
+  "stopAgent": "Hentikan proses agent",
+  "agentStatus": "Status agent: {label}",
+  "@agentStatus": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalWaiting": "Menunggu persetujuan: {prompt}",
+  "@approvalWaiting": {
+    "placeholders": {
+      "prompt": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmPrompt": "Konfirmasi: {prompt}",
+  "@confirmPrompt": {
+    "placeholders": {
+      "prompt": {
+        "type": "String"
+      }
+    }
+  },
+  "allow": "Izinkan",
+  "deny": "Tolak",
+  "stoppedByUser": "Dihentikan pengguna",
+  "listen": "Dengarkan",
+  "stopAudio": "Hentikan audio",
+  "editResend": "Edit & kirim ulang",
+  "retry": "Coba lagi",
+  "regenerateAnswer": "Regenerate jawaban",
+  "copyMessage": "Salin pesan",
+  "feedbackGood": "Feedback: bagus",
+  "feedbackBad": "Feedback: kurang",
+  "feedbackSentGood": "Feedback terkirim: bagus",
+  "feedbackSentBad": "Feedback terkirim: kurang",
+  "variantPrev": "Jawaban sebelumnya",
+  "variantNext": "Jawaban berikutnya",
+  "tokenCount": "{count} token",
+  "@tokenCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportTitleMd": "Ekspor percakapan (md)",
+  "copyToClipboard": "Salin ke clipboard",
+  "close": "Tutup",
+  "exportFailed": "Gagal mengekspor sesi: {error}",
+  "@exportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "copiedMessage": "Pesan tersalin",
+  "editPromptTitle": "Edit prompt",
+  "rewritePromptHint": "Tulis ulang prompt…",
+  "cancel": "Batal",
+  "resend": "Kirim ulang",
+  "language": "Bahasa",
+  "insertFormat": "Sisipkan {format}",
+  "@insertFormat": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  }
+}
