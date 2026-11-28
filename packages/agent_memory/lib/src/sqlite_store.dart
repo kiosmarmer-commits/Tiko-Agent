@@ -392,6 +392,30 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
   }
 
   @override
+  Future<Fact?> factById(String id) async {
+    final rows = db.select(
+      '''SELECT id, text, kind, importance, provenance, confidence,
+                ttl_days, state, owner_key, created_at
+         FROM facts WHERE id = ? LIMIT 1''',
+      [id],
+    );
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    return Fact(
+      id: r['id'] as String,
+      text: r['text'] as String,
+      kind: r['kind'] as String? ?? 'fact',
+      importance: (r['importance'] as num?)?.toDouble() ?? 0.5,
+      provenance: Fact.provenanceFromName(r['provenance']),
+      confidence: (r['confidence'] as num?)?.toDouble() ?? 0.7,
+      ttlDays: r['ttl_days'] as int?,
+      state: r['state'] as String? ?? 'active',
+      ownerKey: r['owner_key'] as String?,
+      createdAt: DateTime.tryParse(r['created_at']?.toString() ?? '')?.toUtc(),
+    );
+  }
+
+  @override
   Future<bool> deleteFact(String id) async {
     final rows = db.select(
       'SELECT rowid, text FROM facts WHERE id = ? LIMIT 1',

@@ -172,19 +172,42 @@ void main() {
       expect(json['failed'], 2);
     });
 
-    test('refuses high-risk tools by default', () async {
-      final registry = ToolRegistry()..register(_HighRiskTool());
+    test('refuses high- and medium-risk tools unconditionally', () async {
+      final registry = ToolRegistry()
+        ..register(_HighRiskTool())
+        ..register(_MediumRiskTool());
       final tool = ToolEvalTool(registry: registry);
       final r = await tool.run({
         'cases': [
           {'tool': 'risky'},
+          {'tool': 'medium'},
+        ],
+      }, ctx);
+      final json = jsonOf(r);
+      expect(json['all_passed'], isFalse);
+      final errors = (json['results'] as List)
+          .map((e) => (e as Map)['error'] as String)
+          .join('\n');
+      expect(errors, contains('hanya risk low'));
+      expect(errors, contains('medium'));
+    });
+
+    test('validates args against schema before running', () async {
+      final registry = ToolRegistry()..register(_EchoTool());
+      final tool = ToolEvalTool(registry: registry);
+      final r = await tool.run({
+        'cases': [
+          {
+            'tool': 'echo',
+            'args': {'wrong_field': 'x'},
+          },
         ],
       }, ctx);
       final json = jsonOf(r);
       expect(json['all_passed'], isFalse);
       expect(
         ((json['results'] as List).first as Map)['error'],
-        contains('allow_high_risk'),
+        contains('Invalid arguments'),
       );
     });
 
@@ -244,6 +267,21 @@ class _HighRiskTool implements Tool {
   }
 }
 
+class _MediumRiskTool implements Tool {
+  @override
+  ToolSpec get spec => const ToolSpec(
+    name: 'medium',
+    description: 'tool ber-risk medium untuk uji guard',
+    inputSchema: {'type': 'object'},
+    risk: 'medium',
+  );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    return const ToolResult(callId: '', content: 'ok');
+  }
+}
+
 class _EchoTool implements Tool {
   @override
   ToolSpec get spec => const ToolSpec(
@@ -252,6 +290,8 @@ class _EchoTool implements Tool {
     inputSchema: {
       'type': 'object',
       'properties': {'text': {'type': 'string'}},
+      'required': ['text'],
+      'additionalProperties': false,
     },
     risk: 'low',
     parallelSafe: true,

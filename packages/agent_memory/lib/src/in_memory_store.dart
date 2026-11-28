@@ -149,6 +149,9 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
   Future<List<Fact>> listFacts() async => facts.values.toList();
 
   @override
+  Future<Fact?> factById(String id) async => facts[id];
+
+  @override
   Future<void> deleteFact(String id) async {
     facts.remove(id);
   }

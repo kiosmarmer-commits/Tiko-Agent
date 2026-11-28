@@ -187,16 +187,25 @@ class MemoryUpdateTool implements Tool {
         state: 'pending',
       ),
     );
-    return const ToolResult(
+    final effective = store is MemoryFactDeleter
+        ? await (store as MemoryFactDeleter).factById(id)
+        : null;
+    final retargeted = effective == null ||
+        effective.text.trim() != text.trim();
+    return ToolResult(
       callId: '',
-      content: 'Fakta diperbarui sebagai kandidat untuk ditinjau.',
+      content: retargeted
+          ? 'Upsert dikirim, tetapi store menduplikasi teks ke fakta lain '
+              '(dedup mirip). Fakta $id TIDAK berubah — verifikasi dengan '
+              'memory_search sebelum mengedit lagi.'
+          : 'Fakta $id diperbarui sebagai kandidat untuk ditinjau.',
     );
   }
 }
 
-/// memory_forget — menghapus fakta memori berdasar id. Fail-closed: id dan
-/// teks harus cocok persis dengan hit pencarian milik owner sesi ini, dan
-/// store harus mendukung penghapusan (MemoryFactDeleter).
+/// memory_forget — menghapus fakta memori berdasar id. Fail-closed: fakta
+/// harus ditemukan lewat lookup by-id (MemoryFactDeleter), teks persisnya
+/// harus cocok, dan pemiliknya harus sesi ini.
 class MemoryForgetTool implements Tool {
   MemoryForgetTool(this.store);
   final MemoryStore store;
@@ -241,45 +250,51 @@ class MemoryForgetTool implements Tool {
       );
     }
 
-    final ownerKey = ctx.session.userKey.trim();
-    final List<MemoryHit> hits;
-    if (store is OwnerScopedMemoryStore) {
-      if (ownerKey.isEmpty) {
+    final deleter = store as MemoryFactDeleter;
+    final Fact fact;
+    try {
+      final found = await deleter.factById(id);
+      if (found == null) {
         return const ToolResult(
           callId: '',
-          content: 'sesi tanpa owner tidak boleh menghapus memori owner-scoped',
+          content:
+              'fakta tidak ditemukan; ambil ulang id dari memory_search',
           isError: true,
         );
       }
-      hits = await (store as OwnerScopedMemoryStore).searchForOwner(
-        text,
-        ownerKey: ownerKey,
-        k: 5,
-      );
-    } else {
-      hits = await store.search(text, k: 5);
-    }
-
-    final match = hits.where((h) => h.id == id).toList();
-    if (match.isEmpty || match.first.text.trim() != text.trim()) {
-      return const ToolResult(
+      fact = found;
+    } catch (e) {
+      return ToolResult(
         callId: '',
-        content:
-            'id/teks tidak cocok dengan memori tersimpan; ambil ulang dari '
-            'memory_search',
+        content: 'lookup gagal: $e',
         isError: true,
       );
     }
-    final hitOwner = match.first.ownerKey;
-    if (hitOwner != null && hitOwner != ownerKey) {
+
+    final ownerKey = ctx.session.userKey.trim();
+    final factOwner = fact.ownerKey?.trim() ?? '';
+    if (factOwner != ownerKey) {
       return const ToolResult(
         callId: '',
         content: 'fakta bukan milik sesi ini',
         isError: true,
       );
     }
+    if (fact.text.trim() != text.trim()) {
+      return const ToolResult(
+        callId: '',
+        content:
+            'teks tidak cocok dengan memori tersimpan; ambil ulang dari '
+            'memory_search',
+        isError: true,
+      );
+    }
 
-    await (store as MemoryFactDeleter).deleteFact(id);
+    try {
+      await deleter.deleteFact(id);
+    } catch (e) {
+      return ToolResult(callId: '', content: 'hapus gagal: $e', isError: true);
+    }
     return ToolResult(callId: '', content: 'Fakta $id dihapus.');
   }
 }

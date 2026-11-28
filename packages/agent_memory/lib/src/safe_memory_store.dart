@@ -2,7 +2,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:agent_security/agent_security.dart';
 
 /// Wraps any [MemoryStore] with secret redaction + provenance hygiene.
-class SafeMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
+class SafeMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
   SafeMemoryStore(this.inner, {ContentSanitizer? sanitizer})
       : sanitizer = sanitizer ?? SecuritySanitizer();
 
@@ -67,6 +67,36 @@ class SafeMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
               createdAt: hit.createdAt,
             ))
         .toList();
+  }
+
+  @override
+  Future<Fact?> factById(String id) async {
+    final innerDeleter = inner;
+    if (innerDeleter is! MemoryFactDeleter) return null;
+    final fact = await (innerDeleter as MemoryFactDeleter).factById(id);
+    if (fact == null) return null;
+    return Fact(
+      id: fact.id,
+      text: _redactor.redact(fact.text),
+      kind: fact.kind,
+      importance: fact.importance,
+      sourceSession: fact.sourceSession,
+      ownerKey: fact.ownerKey,
+      createdAt: fact.createdAt,
+      provenance: fact.provenance,
+      confidence: fact.confidence,
+      ttlDays: fact.ttlDays,
+      state: fact.state,
+    );
+  }
+
+  @override
+  Future<void> deleteFact(String id) async {
+    final innerDeleter = inner;
+    if (innerDeleter is! MemoryFactDeleter) {
+      throw StateError('store memori tidak mendukung penghapusan');
+    }
+    await (innerDeleter as MemoryFactDeleter).deleteFact(id);
   }
 
   @override

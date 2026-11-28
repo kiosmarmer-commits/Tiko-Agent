@@ -21,9 +21,11 @@ class ToolEvalTool implements Tool {
   ToolSpec get spec => const ToolSpec(
     name: 'tool_eval',
     description: 'Uji tool secara stateful: jalankan daftar test case '
-        'berurutan terhadap tool terdaftar; hasil case sebelumnya bisa '
-        'dipakai case berikutnya via {{nama_var}} (dari save.var) atau '
-        '{{steps.N.field}} (dari output JSON case ke-N). Laporkan pass/fail.',
+        'berurutan terhadap tool terdaftar ber-risk low; hasil case '
+        'sebelumnya bisa dipakai case berikutnya via {{nama_var}} (dari '
+        'save.var) atau {{steps.N.field}} (dari output JSON case ke-N). '
+        'Laporkan pass/fail. Tool ber-risk medium ke atas TIDAK bisa '
+        'dievaluasi lewat sini — gunakan verifikasi manual.',
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -61,11 +63,6 @@ class ToolEvalTool implements Tool {
             'required': ['tool'],
           },
         },
-        'allow_high_risk': {
-          'type': 'boolean',
-          'description':
-              'Izinkan tool ber-risk high/critical (default false).',
-        },
       },
       'required': ['cases'],
     },
@@ -90,8 +87,6 @@ class ToolEvalTool implements Tool {
         isError: true,
       );
     }
-    final allowHighRisk = args['allow_high_risk'] as bool? ?? false;
-
     final vars = <String, Object?>{};
     final stepOutputs = <Map<String, dynamic>>[];
     final results = <Map<String, dynamic>>[];
@@ -118,16 +113,17 @@ class ToolEvalTool implements Tool {
         });
         continue;
       }
-      if (!allowHighRisk &&
-          (tool.spec.risk == 'high' || tool.spec.risk == 'critical')) {
+      // Fail-closed: hanya tool ber-risk low yang boleh dieksekusi di
+      // sini — eksekusi nested tidak melewati PermissionGate/Tirith,
+      // jadi tool dengan efek samping tidak boleh dicapai dari meta-tool.
+      if (tool.spec.risk != 'low') {
         results.add({
           'step': i,
           'name': label,
           'tool': toolName,
           'ok': false,
-          'error':
-              'tool ber-risk ${tool.spec.risk}; set allow_high_risk=true '
-              'bila memang disengaja',
+          'error': 'tool ber-risk ${tool.spec.risk} tidak dapat dievaluasi '
+              'lewat tool_eval (hanya risk low)',
         });
         continue;
       }
@@ -149,6 +145,18 @@ class ToolEvalTool implements Tool {
         continue;
       }
       final substituted = _substitute(resolvedArgs, vars, stepOutputs);
+
+      final validationError = registry.validateArgs(toolName, substituted);
+      if (validationError != null) {
+        results.add({
+          'step': i,
+          'name': label,
+          'tool': toolName,
+          'ok': false,
+          'error': 'Invalid arguments: $validationError',
+        });
+        continue;
+      }
 
       ToolResult out;
       try {
