@@ -962,4 +962,137 @@ class AppLocalizationsEn extends AppLocalizations {
   String pendingCountSubtitle(int count) {
     return '$count pending';
   }
+
+  @override
+  String hooksTestSuccess(int index, int count) {
+    return 'Hook #$index test succeeded ($count targets)';
+  }
+
+  @override
+  String hooksTestFailed(int index, String errors) {
+    return 'Hook #$index test failed: $errors';
+  }
+
+  @override
+  String hooksTestError(int index, String error) {
+    return 'Failed to test hook #$index: $error';
+  }
+
+  @override
+  String get deleteHookTitle => 'Delete hook?';
+
+  @override
+  String deleteHookBody(int index) {
+    return 'Hook #$index will be removed from config and runtime.';
+  }
+
+  @override
+  String hookDeleted(int index) {
+    return 'Hook #$index deleted';
+  }
+
+  @override
+  String hookDeleteFailed(int index, String error) {
+    return 'Failed to delete hook #$index: $error';
+  }
+
+  @override
+  String hookAdded(String event) {
+    return 'Hook $event added';
+  }
+
+  @override
+  String hookUpdated(int index) {
+    return 'Hook #$index updated';
+  }
+
+  @override
+  String hookSaveFailed(String error) {
+    return 'Failed to save hook: $error';
+  }
+
+  @override
+  String get hooksTitle => 'Hooks';
+
+  @override
+  String get hooksSubtitleEmpty => 'Webhook/script event hooks';
+
+  @override
+  String hooksSubtitle(int rules, int fires, int failures) {
+    return '$rules active hooks · $fires fires · $failures failures';
+  }
+
+  @override
+  String get addHookTooltip => 'Add hook';
+
+  @override
+  String get noHooksData => 'No hooks data yet.';
+
+  @override
+  String get noHooksInstalled => 'No hooks installed.';
+
+  @override
+  String get hooksEmptyHint =>
+      'Add a webhook or script for events such as `model.switched`, or `*`.';
+
+  @override
+  String get editHookTooltip => 'Edit hook';
+
+  @override
+  String get statFires => 'fires';
+
+  @override
+  String lastFireAt(String at) {
+    return 'last: $at';
+  }
+
+  @override
+  String get neverFired => 'never fired';
+
+  @override
+  String get addHookTitle => 'Add hook';
+
+  @override
+  String editHookTitle(String event) {
+    return 'Edit hook $event';
+  }
+
+  @override
+  String get hookEventLabel => 'Event';
+
+  @override
+  String get hookEventHint => 'model.switched or *';
+
+  @override
+  String get webhookSegment => 'Webhook';
+
+  @override
+  String get scriptSegment => 'Script';
+
+  @override
+  String get webhookUrlLabel => 'Webhook URL';
+
+  @override
+  String get scriptPathLabel => 'Script path';
+
+  @override
+  String get webhookHelper => 'http/https only';
+
+  @override
+  String get scriptHelper => 'Workspace-relative path, no ../ or ~';
+
+  @override
+  String get timeoutLabel => 'Timeout (seconds)';
+
+  @override
+  String get envLabel => 'Env (optional)';
+
+  @override
+  String get hookEventRequired => 'Event and target are required';
+
+  @override
+  String get hookTimeoutInvalid => 'Timeout must be 1-120 seconds';
+
+  @override
+  String get hookEnvInvalid => 'Env must be KEY=VALUE per line';
 }

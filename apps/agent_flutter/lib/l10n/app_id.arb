@@ -696,5 +696,143 @@
         "type": "int"
       }
     }
-  }
+  },
+  "hooksTestSuccess": "Test hook #{index} berhasil ({count} target)",
+  "@hooksTestSuccess": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hooksTestFailed": "Test hook #{index} gagal: {errors}",
+  "@hooksTestFailed": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "errors": {
+        "type": "String"
+      }
+    }
+  },
+  "hooksTestError": "Gagal test hook #{index}: {error}",
+  "@hooksTestError": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteHookTitle": "Hapus hook?",
+  "deleteHookBody": "Hook #{index} akan dihapus dari config dan runtime.",
+  "@deleteHookBody": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hookDeleted": "Hook #{index} dihapus",
+  "@hookDeleted": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hookDeleteFailed": "Gagal hapus hook #{index}: {error}",
+  "@hookDeleteFailed": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hookAdded": "Hook {event} ditambahkan",
+  "@hookAdded": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "hookUpdated": "Hook #{index} diperbarui",
+  "@hookUpdated": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hookSaveFailed": "Gagal menyimpan hook: {error}",
+  "@hookSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hooksTitle": "Hooks",
+  "hooksSubtitleEmpty": "Event hooks webhook/script",
+  "hooksSubtitle": "{rules} hook aktif · {fires} fire · {failures} gagal",
+  "@hooksSubtitle": {
+    "placeholders": {
+      "rules": {
+        "type": "int"
+      },
+      "fires": {
+        "type": "int"
+      },
+      "failures": {
+        "type": "int"
+      }
+    }
+  },
+  "addHookTooltip": "Tambah hook",
+  "noHooksData": "Belum ada data hooks.",
+  "noHooksInstalled": "Belum ada hook terpasang.",
+  "hooksEmptyHint": "Tambahkan webhook atau script untuk event seperti `model.switched`, atau `*`.",
+  "editHookTooltip": "Ubah hook",
+  "statFires": "fire",
+  "lastFireAt": "terakhir: {at}",
+  "@lastFireAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "neverFired": "belum pernah fire",
+  "addHookTitle": "Tambah hook",
+  "editHookTitle": "Ubah hook {event}",
+  "@editHookTitle": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "hookEventLabel": "Event",
+  "hookEventHint": "model.switched atau *",
+  "webhookSegment": "Webhook",
+  "scriptSegment": "Script",
+  "webhookUrlLabel": "URL webhook",
+  "scriptPathLabel": "Path script",
+  "webhookHelper": "Hanya http/https",
+  "scriptHelper": "Path relatif workspace, tanpa ../ atau ~",
+  "timeoutLabel": "Timeout (detik)",
+  "envLabel": "Env (opsional)",
+  "hookEventRequired": "Event dan target wajib diisi",
+  "hookTimeoutInvalid": "Timeout 1-120 detik",
+  "hookEnvInvalid": "Env harus format KEY=VALUE per baris"
 }

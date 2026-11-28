@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -54,6 +55,7 @@ class _HooksPageState extends State<HooksPage> {
     setState(() => _testingIndex = index);
     try {
       final result = await callback(index);
+      final loc = _locOf(context);
       final results = result['results'] as List? ?? const [];
       final failed = results
           .whereType<Map>()
@@ -64,14 +66,14 @@ class _HooksPageState extends State<HooksPage> {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failed.isEmpty ? okColor : failColor,
         content: Text(failed.isEmpty
-            ? 'Test hook #$index berhasil (${results.length} target)'
-            : 'Test hook #$index gagal: ${failed.join('; ')}'),
+            ? loc.hooksTestSuccess(index, results.length)
+            : loc.hooksTestFailed(index, failed.join('; '))),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal test hook #$index: $e'),
+        content: Text(_locOf(context).hooksTestError(index, '$e')),
       ));
     } finally {
       if (mounted) setState(() => _testingIndex = -1);
@@ -84,19 +86,20 @@ class _HooksPageState extends State<HooksPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = _locOf(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus hook?'),
-        content: Text('Hook #$index akan dihapus dari config dan runtime.'),
+        title: Text(loc.deleteHookTitle),
+        content: Text(loc.deleteHookBody(index)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -107,13 +110,13 @@ class _HooksPageState extends State<HooksPage> {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text('Hook #$index dihapus'),
+        content: Text(_locOf(context).hookDeleted(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal hapus hook #$index: $e'),
+        content: Text(_locOf(context).hookDeleteFailed(index, '$e')),
       ));
     }
   }
@@ -137,30 +140,33 @@ class _HooksPageState extends State<HooksPage> {
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
         content: Text(index == null
-            ? 'Hook ${rule.event} ditambahkan'
-            : 'Hook #$index diperbarui'),
+            ? _locOf(context).hookAdded(rule.event)
+            : _locOf(context).hookUpdated(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal menyimpan hook: $e'),
+        content: Text(_locOf(context).hookSaveFailed('$e')),
       ));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = _locOf(context);
     final snapshot = widget.snapshot;
     return Column(
       children: [
         PageHeader(
-          title: 'Hooks',
+          title: loc.hooksTitle,
           subtitle: snapshot == null
-              ? 'Event hooks webhook/script'
-              : '${snapshot.rules.length} hook aktif \u00b7 '
-                  '${snapshot.stats.values.fold<int>(0, (a, s) => a + s.fires)} fire \u00b7 '
-                  '${snapshot.stats.values.fold<int>(0, (a, s) => a + s.failures)} gagal',
+              ? loc.hooksSubtitleEmpty
+              : loc.hooksSubtitle(
+                  snapshot.rules.length,
+                  snapshot.stats.values.fold<int>(0, (a, s) => a + s.fires),
+                  snapshot.stats.values.fold<int>(0, (a, s) => a + s.failures),
+                ),
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -168,14 +174,14 @@ class _HooksPageState extends State<HooksPage> {
               if (widget.onAdd != null)
                 IconButton(
                   key: const Key('hooks-add'),
-                  tooltip: 'Tambah hook',
+                  tooltip: loc.addHookTooltip,
                   onPressed: () => _openForm(context),
                   icon: const Icon(Icons.add),
                 ),
               if (widget.onRefresh != null)
                 IconButton(
                   key: const Key('hooks-refresh'),
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -191,7 +197,7 @@ class _HooksPageState extends State<HooksPage> {
             ),
         Expanded(
           child: snapshot == null
-              ? StatusViews.empty(context, message: 'Belum ada data hooks.')
+              ? StatusViews.empty(context, message: loc.noHooksData)
               : snapshot.rules.isEmpty
                   ? ListView(
                       padding: const EdgeInsets.all(16),
@@ -209,12 +215,11 @@ class _HooksPageState extends State<HooksPage> {
                               Icon(Icons.bolt_outlined,
                                   size: 32, color: context.simpulMuted),
                               const SizedBox(height: SimpulTheme.m),
-                              Text('Belum ada hook terpasang.',
+                              Text(loc.noHooksInstalled,
                                   style:
                                       TextStyle(color: context.simpulMuted)),
                               Text(
-                                'Tambahkan webhook atau script untuk event '
-                                'seperti `model.switched`, atau `*`.',
+                                loc.hooksEmptyHint,
                                 style: TextStyle(
                                     color: context.simpulMuted, fontSize: 12),
                               ),

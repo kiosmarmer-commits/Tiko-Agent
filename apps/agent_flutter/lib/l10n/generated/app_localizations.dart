@@ -1741,6 +1741,222 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'{count} pending'**
   String pendingCountSubtitle(int count);
+
+  /// No description provided for @hooksTestSuccess.
+  ///
+  /// In id, this message translates to:
+  /// **'Test hook #{index} berhasil ({count} target)'**
+  String hooksTestSuccess(int index, int count);
+
+  /// No description provided for @hooksTestFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Test hook #{index} gagal: {errors}'**
+  String hooksTestFailed(int index, String errors);
+
+  /// No description provided for @hooksTestError.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal test hook #{index}: {error}'**
+  String hooksTestError(int index, String error);
+
+  /// No description provided for @deleteHookTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus hook?'**
+  String get deleteHookTitle;
+
+  /// No description provided for @deleteHookBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Hook #{index} akan dihapus dari config dan runtime.'**
+  String deleteHookBody(int index);
+
+  /// No description provided for @hookDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Hook #{index} dihapus'**
+  String hookDeleted(int index);
+
+  /// No description provided for @hookDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal hapus hook #{index}: {error}'**
+  String hookDeleteFailed(int index, String error);
+
+  /// No description provided for @hookAdded.
+  ///
+  /// In id, this message translates to:
+  /// **'Hook {event} ditambahkan'**
+  String hookAdded(String event);
+
+  /// No description provided for @hookUpdated.
+  ///
+  /// In id, this message translates to:
+  /// **'Hook #{index} diperbarui'**
+  String hookUpdated(int index);
+
+  /// No description provided for @hookSaveFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menyimpan hook: {error}'**
+  String hookSaveFailed(String error);
+
+  /// No description provided for @hooksTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hooks'**
+  String get hooksTitle;
+
+  /// No description provided for @hooksSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Event hooks webhook/script'**
+  String get hooksSubtitleEmpty;
+
+  /// No description provided for @hooksSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{rules} hook aktif · {fires} fire · {failures} gagal'**
+  String hooksSubtitle(int rules, int fires, int failures);
+
+  /// No description provided for @addHookTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah hook'**
+  String get addHookTooltip;
+
+  /// No description provided for @noHooksData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data hooks.'**
+  String get noHooksData;
+
+  /// No description provided for @noHooksInstalled.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada hook terpasang.'**
+  String get noHooksInstalled;
+
+  /// No description provided for @hooksEmptyHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambahkan webhook atau script untuk event seperti `model.switched`, atau `*`.'**
+  String get hooksEmptyHint;
+
+  /// No description provided for @editHookTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah hook'**
+  String get editHookTooltip;
+
+  /// No description provided for @statFires.
+  ///
+  /// In id, this message translates to:
+  /// **'fire'**
+  String get statFires;
+
+  /// No description provided for @lastFireAt.
+  ///
+  /// In id, this message translates to:
+  /// **'terakhir: {at}'**
+  String lastFireAt(String at);
+
+  /// No description provided for @neverFired.
+  ///
+  /// In id, this message translates to:
+  /// **'belum pernah fire'**
+  String get neverFired;
+
+  /// No description provided for @addHookTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah hook'**
+  String get addHookTitle;
+
+  /// No description provided for @editHookTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah hook {event}'**
+  String editHookTitle(String event);
+
+  /// No description provided for @hookEventLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Event'**
+  String get hookEventLabel;
+
+  /// No description provided for @hookEventHint.
+  ///
+  /// In id, this message translates to:
+  /// **'model.switched atau *'**
+  String get hookEventHint;
+
+  /// No description provided for @webhookSegment.
+  ///
+  /// In id, this message translates to:
+  /// **'Webhook'**
+  String get webhookSegment;
+
+  /// No description provided for @scriptSegment.
+  ///
+  /// In id, this message translates to:
+  /// **'Script'**
+  String get scriptSegment;
+
+  /// No description provided for @webhookUrlLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'URL webhook'**
+  String get webhookUrlLabel;
+
+  /// No description provided for @scriptPathLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Path script'**
+  String get scriptPathLabel;
+
+  /// No description provided for @webhookHelper.
+  ///
+  /// In id, this message translates to:
+  /// **'Hanya http/https'**
+  String get webhookHelper;
+
+  /// No description provided for @scriptHelper.
+  ///
+  /// In id, this message translates to:
+  /// **'Path relatif workspace, tanpa ../ atau ~'**
+  String get scriptHelper;
+
+  /// No description provided for @timeoutLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Timeout (detik)'**
+  String get timeoutLabel;
+
+  /// No description provided for @envLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Env (opsional)'**
+  String get envLabel;
+
+  /// No description provided for @hookEventRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Event dan target wajib diisi'**
+  String get hookEventRequired;
+
+  /// No description provided for @hookTimeoutInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Timeout 1-120 detik'**
+  String get hookTimeoutInvalid;
+
+  /// No description provided for @hookEnvInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Env harus format KEY=VALUE per baris'**
+  String get hookEnvInvalid;
 }
 
 class _AppLocalizationsDelegate

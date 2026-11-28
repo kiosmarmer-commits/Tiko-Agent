@@ -965,4 +965,137 @@ class AppLocalizationsId extends AppLocalizations {
   String pendingCountSubtitle(int count) {
     return '$count pending';
   }
+
+  @override
+  String hooksTestSuccess(int index, int count) {
+    return 'Test hook #$index berhasil ($count target)';
+  }
+
+  @override
+  String hooksTestFailed(int index, String errors) {
+    return 'Test hook #$index gagal: $errors';
+  }
+
+  @override
+  String hooksTestError(int index, String error) {
+    return 'Gagal test hook #$index: $error';
+  }
+
+  @override
+  String get deleteHookTitle => 'Hapus hook?';
+
+  @override
+  String deleteHookBody(int index) {
+    return 'Hook #$index akan dihapus dari config dan runtime.';
+  }
+
+  @override
+  String hookDeleted(int index) {
+    return 'Hook #$index dihapus';
+  }
+
+  @override
+  String hookDeleteFailed(int index, String error) {
+    return 'Gagal hapus hook #$index: $error';
+  }
+
+  @override
+  String hookAdded(String event) {
+    return 'Hook $event ditambahkan';
+  }
+
+  @override
+  String hookUpdated(int index) {
+    return 'Hook #$index diperbarui';
+  }
+
+  @override
+  String hookSaveFailed(String error) {
+    return 'Gagal menyimpan hook: $error';
+  }
+
+  @override
+  String get hooksTitle => 'Hooks';
+
+  @override
+  String get hooksSubtitleEmpty => 'Event hooks webhook/script';
+
+  @override
+  String hooksSubtitle(int rules, int fires, int failures) {
+    return '$rules hook aktif · $fires fire · $failures gagal';
+  }
+
+  @override
+  String get addHookTooltip => 'Tambah hook';
+
+  @override
+  String get noHooksData => 'Belum ada data hooks.';
+
+  @override
+  String get noHooksInstalled => 'Belum ada hook terpasang.';
+
+  @override
+  String get hooksEmptyHint =>
+      'Tambahkan webhook atau script untuk event seperti `model.switched`, atau `*`.';
+
+  @override
+  String get editHookTooltip => 'Ubah hook';
+
+  @override
+  String get statFires => 'fire';
+
+  @override
+  String lastFireAt(String at) {
+    return 'terakhir: $at';
+  }
+
+  @override
+  String get neverFired => 'belum pernah fire';
+
+  @override
+  String get addHookTitle => 'Tambah hook';
+
+  @override
+  String editHookTitle(String event) {
+    return 'Ubah hook $event';
+  }
+
+  @override
+  String get hookEventLabel => 'Event';
+
+  @override
+  String get hookEventHint => 'model.switched atau *';
+
+  @override
+  String get webhookSegment => 'Webhook';
+
+  @override
+  String get scriptSegment => 'Script';
+
+  @override
+  String get webhookUrlLabel => 'URL webhook';
+
+  @override
+  String get scriptPathLabel => 'Path script';
+
+  @override
+  String get webhookHelper => 'Hanya http/https';
+
+  @override
+  String get scriptHelper => 'Path relatif workspace, tanpa ../ atau ~';
+
+  @override
+  String get timeoutLabel => 'Timeout (detik)';
+
+  @override
+  String get envLabel => 'Env (opsional)';
+
+  @override
+  String get hookEventRequired => 'Event dan target wajib diisi';
+
+  @override
+  String get hookTimeoutInvalid => 'Timeout 1-120 detik';
+
+  @override
+  String get hookEnvInvalid => 'Env harus format KEY=VALUE per baris';
 }
