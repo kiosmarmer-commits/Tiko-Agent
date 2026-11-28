@@ -186,7 +186,7 @@
   "filesTab": "Files",
   "inspectorTitle": "Inspector",
   "noSnapshotYet": "No snapshot yet — press reload.",
-  "noRunsRecorded": "No runs recorded.",
+  "noRunsRecorded": "No runs recorded yet.",
   "noArtifactsLoaded": "No artifact files loaded.",
   "listTruncatedHint": "List truncated — open the Artifacts page.",
   "badgeRunning": "RUNNING",
@@ -773,5 +773,183 @@
   "noArtifactData": "No artifact data yet.",
   "upDirectory": ".. (up)",
   "devFrameTooltip": "Frame developer mode (NFR-O01)",
-  "noPluginsRegistered": "No plugins registered."
+  "noPluginsRegistered": "No plugins registered.",
+  "runsSubtitleEmpty": "Inspect agent turns: active, tool steps, subagents",
+  "runsSubtitle": "{active} active · {recent} history{truncated} · {total} runs",
+  "@runsSubtitle": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "recent": {
+        "type": "int"
+      },
+      "truncated": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionActive": "ACTIVE",
+  "sectionHistory": "HISTORY",
+  "sectionCost": "COST/TOKEN ({days} DAYS)",
+  "@sectionCost": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionTeamRuns": "TEAM RUNS (Phase C)",
+  "noTeamRuns": "No team runs recorded yet.",
+  "costSummaryLine": "{turns} turns · {tokens} tokens · {tools} tools · success {rate}",
+  "@costSummaryLine": {
+    "placeholders": {
+      "turns": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "noActivityWindow": "No activity in the last {days} days.",
+  "@noActivityWindow": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "costHeaderTurn": "TURNS",
+  "costHeaderToken": "TOKENS",
+  "costHeaderSuccess": "SUCCESS",
+  "badgeSuccess": "SUCCESS",
+  "subagentFrom": "subagent of {parent}",
+  "@subagentFrom": {
+    "placeholders": {
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "@stepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokensSuffix": "{n} tokens",
+  "@tokensSuffix": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "noAnswerYet": "No answer/error yet.",
+  "noToolCalls": "No tool calls in this run.",
+  "toolStepsTitle": "Tool steps {count}:",
+  "@toolStepsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noGoal": "(no goal)",
+  "teamRunSubtitle": "{runId} · plan of {plan} tasks · {tokens} tokens",
+  "@teamRunSubtitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      },
+      "plan": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "dagRunTitle": "DAG run {runId}",
+  "@dagRunTitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "closeButton": "Close",
+  "dagHeaderLine": "{goal} · plan: {source}",
+  "@dagHeaderLine": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "noDagPlan": "DAG plan not available in this report.",
+  "taskOk": "ok",
+  "taskFailed": "failed",
+  "synthesisTitle": "Synthesis",
+  "emptySynthesis": "(empty synthesis)",
+  "reviewTitle": "Review",
+  "surfacesSubtitleEmpty": "Generative A2UI: refresh to load",
+  "surfacesSubtitle": "{count} stored surfaces · fail-closed",
+  "@surfacesSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noSurfaces": "No surfaces yet. Ask the agent to render UI with the render_a2ui tool.",
+  "deleteSurfaceTitle": "Delete surface?",
+  "deleteSurfaceBody": "{id} and its on-disk snapshot will be deleted.",
+  "@deleteSurfaceBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteSurfaceTooltip": "Delete surface",
+  "noSurfaceId": "(no id)",
+  "surfaceNotFound": "Surface \"{id}\" not found.",
+  "@surfaceNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "surfaceDetailTitle": "Surface {id}",
+  "@surfaceDetailTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "componentCount": "{count} components",
+  "@componentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

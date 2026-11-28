@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -34,6 +35,7 @@ class RunsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final snap = snapshot;
     final total = snap == null ? 0 : snap.active.length + snap.recent.length;
     return Column(
@@ -41,14 +43,18 @@ class RunsPage extends StatelessWidget {
         PageHeader(
           title: 'Runs',
           subtitle: snap == null
-              ? 'Inspeksi turn agent: aktif, langkah tool, subagent'
-              : '${snap.active.length} aktif · ${snap.recent.length} riwayat'
-                  '${snap.truncated ? '(terpotong)' : ''} · $total run',
+              ? loc.runsSubtitleEmpty
+              : loc.runsSubtitle(
+                  snap.active.length,
+                  snap.recent.length,
+                  snap.truncated ? loc.truncatedSuffix : '',
+                  total,
+                ),
           online: online,
           trailing: onRefresh == null
               ? null
               : IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: onRefresh, icon: const Icon(Icons.refresh)),
         ),
         if (surfaceSection != null) surfaceSection!,
@@ -60,33 +66,33 @@ class RunsPage extends StatelessWidget {
               ? StatusViews.empty(
                   context,
                   message: snap == null
-                      ? 'Belum ada snapshot \u2014 tekan refresh.'
-                      : 'Belum ada run terekam.',
+                      ? locOf(context).noSnapshot
+                      : locOf(context).noRunsRecorded,
                 )
               : ListView(
                       padding: const EdgeInsets.only(bottom: 16),
                       children: [
                         if (snap != null && snap.active.isNotEmpty) ...[
-                          _SectionLabel('AKTIF'),
+                          _SectionLabel(loc.sectionActive),
                           for (final run in snap.active)
                             _RunTile(run: run, active: true),
                         ],
                         if (snap != null && snap.recent.isNotEmpty) ...[
-                          _SectionLabel('RIWAYAT'),
+                          _SectionLabel(loc.sectionHistory),
                           for (final run in snap.recent)
                             _RunTile(run: run, active: false),
                         ],
                         if (snap?.cost != null) ...[
                           _SectionLabel(
-                              'BIAYA/TOKEN (${snap!.cost!.days} HARI)'),
+                              loc.sectionCost(snap!.cost!.days)),
                           _CostCard(summary: snap.cost!),
                         ],
                         if (teamRuns != null) ...[
-                          _SectionLabel('RUN TEAM (Fase C)'),
+                          _SectionLabel(loc.sectionTeamRuns),
                           if (teamRuns!.isEmpty)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                              child: Text('Belum ada run tim terekam.',
+                              child: Text(locOf(context).noTeamRuns,
                                   style: TextStyle(
                                       color: context.simpulMuted)),
                             ),
@@ -118,20 +124,24 @@ class _CostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${summary.totalTurns} turn · ${summary.totalTokensUsed} token · '
-                '${summary.totalToolCalls} tool · sukses '
-                '${_successRate(summary.totalSuccess, summary.totalTurns)}',
+            loc.costSummaryLine(
+              summary.totalTurns,
+              summary.totalTokensUsed,
+              summary.totalToolCalls,
+              _successRate(summary.totalSuccess, summary.totalTurns),
+            ),
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
           const SizedBox(height: 6),
           if (summary.buckets.isEmpty)
-            Text('Belum ada aktivitas dalam jendela ${summary.days} hari.',
+            Text(loc.noActivityWindow(summary.days),
                 style: TextStyle(color: context.simpulMuted, fontSize: 12))
           else
             Table(
@@ -146,11 +156,11 @@ class _CostCard extends StatelessWidget {
                 TableRow(
                   decoration: BoxDecoration(
                       color: context.simpulMuted.withValues(alpha: 0.08)),
-                  children: const [
-                    _CostHeader('CHART'),
-                    _CostHeader('TURN'),
-                    _CostHeader('TOKEN'),
-                    _CostHeader('SUKSES'),
+                  children: [
+                    const _CostHeader('CHART'),
+                    _CostHeader(loc.costHeaderTurn),
+                    _CostHeader(loc.costHeaderToken),
+                    _CostHeader(loc.costHeaderSuccess),
                   ],
                 ),
                 for (final b in summary.buckets.take(10))
@@ -217,21 +227,22 @@ class _RunTile extends StatelessWidget {
         : danger
             ? context.simpulDanger
             : context.simpulSuccess;
+    final loc = locOf(context);
     final badgeText = active
         ? 'RUNNING'
         : run.state == 'error'
             ? 'ERROR'
-            : (run.success == false ? 'GAGAL' : 'SELESAI');
+            : (run.success == false ? loc.badgeFailed : loc.badgeDone);
     return ExpansionTile(
       tilePadding: const EdgeInsets.symmetric(horizontal: 16),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      title: Text(run.input.isEmpty ? '(tanpa input)' : run.input,
+      title: Text(run.input.isEmpty ? loc.noInput : run.input,
           maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         '${run.session} \u00b7 ${run.channel}'
-        '${run.subagent && run.parent != null ? ' \u00b7 subagent dari ${run.parent}' : ''}'
-        ' \u00b7 ${run.steps.length} langkah'
-        '${run.tokensUsed > 0 ? ' \u00b7 ${run.tokensUsed} token' : ''}',
+        '${run.subagent && run.parent != null ? ' \u00b7 ${loc.subagentFrom(run.parent!)}' : ''}'
+        ' \u00b7 ${loc.stepsCount(run.steps.length)}'
+        '${run.tokensUsed > 0 ? ' \u00b7 ${loc.tokensSuffix(run.tokensUsed)}' : ''}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: context.simpulMuted, fontSize: 12),
@@ -255,13 +266,13 @@ class _RunTile extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: Text(run.answer == null && run.error == null
-              ? 'Jawaban/kesalahan belum ada.'
+              ? loc.noAnswerYet
               : (run.error ?? run.answer ?? '')),
         ),
         if (run.steps.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('Tidak ada panggilan tool dalam run ini.',
+            child: Text(loc.noToolCalls,
                 style: TextStyle(color: context.simpulMuted)),
           )
         else
@@ -270,7 +281,7 @@ class _RunTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Langkah tool ${run.steps.length}:',
+                Text(loc.toolStepsTitle(run.steps.length),
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -318,6 +329,7 @@ class _TeamRunTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final success = report['success'] == true;
     final badgeColor = success ? context.simpulSuccess : context.simpulDanger;
     final plan = (report['plan'] as List? ?? const []).length;
@@ -326,14 +338,17 @@ class _TeamRunTile extends StatelessWidget {
       leading: const Icon(Icons.account_tree_outlined),
       title: Text(
         report['goal']?.toString().isEmpty ?? true
-            ? '(tanpa tujuan)'
+            ? loc.noGoal
             : report['goal'].toString(),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '${report['run_id'] ?? '-'} · rencana $plan tugas · '
-        '${report['tokens_used'] ?? 0} token',
+        loc.teamRunSubtitle(
+          '${report['run_id'] ?? '-'}',
+          plan,
+          '${report['tokens_used'] ?? 0}',
+        ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: context.simpulMuted, fontSize: 12),
@@ -345,7 +360,7 @@ class _TeamRunTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
-          success ? 'SUKSES' : 'GAGAL',
+          success ? loc.badgeSuccess : loc.badgeFailed,
           style: TextStyle(
               color: badgeColor, fontSize: 10, fontWeight: FontWeight.w700),
         ),
@@ -377,6 +392,7 @@ class _TeamRunDagSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final tasks = teamRunPlanTasks(report);
     final danger = context.simpulDanger;
     final success = context.simpulSuccess;
@@ -391,13 +407,13 @@ class _TeamRunDagSheet extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'DAG run ${report['run_id'] ?? '-'}',
+                  loc.dagRunTitle('${report['run_id'] ?? '-'}'),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(
-                tooltip: 'Tutup',
+                tooltip: loc.closeButton,
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -405,8 +421,10 @@ class _TeamRunDagSheet extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${report['goal'] ?? '-'} · rencana: '
-            '${report['plan_source'] ?? '-'}',
+            loc.dagHeaderLine(
+              '${report['goal'] ?? '-'}',
+              '${report['plan_source'] ?? '-'}',
+            ),
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
           const SizedBox(height: 12),
@@ -461,7 +479,7 @@ class _TeamRunDagSheet extends StatelessWidget {
                           const Spacer(),
                           if (task.ok != null)
                             Text(
-                              task.ok == true ? 'ok' : 'gagal',
+                              task.ok == true ? loc.taskOk : loc.taskFailed,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: task.ok == true ? success : danger,
@@ -495,7 +513,7 @@ class _TeamRunDagSheet extends StatelessWidget {
                       ),
                   ],
                 const Divider(height: 24),
-                Text('Sintesis',
+                Text(loc.synthesisTitle,
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -503,13 +521,13 @@ class _TeamRunDagSheet extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   (report['synthesis'] as String?)?.trim().isEmpty ?? true
-                      ? '(synthesis kosong)'
+                      ? loc.emptySynthesis
                       : report['synthesis'].toString(),
                 ),
                 if (report['review'] != null &&
                     (report['review'] as String).trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text('Review',
+                  Text(loc.reviewTitle,
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

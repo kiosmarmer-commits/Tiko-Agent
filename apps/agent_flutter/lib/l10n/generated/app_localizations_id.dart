@@ -2031,4 +2031,154 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get noPluginsRegistered => 'Tidak ada plugin terdaftar.';
+
+  @override
+  String get runsSubtitleEmpty =>
+      'Inspeksi turn agent: aktif, langkah tool, subagent';
+
+  @override
+  String runsSubtitle(int active, int recent, String truncated, int total) {
+    return '$active aktif · $recent riwayat$truncated · $total run';
+  }
+
+  @override
+  String get sectionActive => 'AKTIF';
+
+  @override
+  String get sectionHistory => 'RIWAYAT';
+
+  @override
+  String sectionCost(int days) {
+    return 'BIAYA/TOKEN ($days HARI)';
+  }
+
+  @override
+  String get sectionTeamRuns => 'RUN TEAM (Fase C)';
+
+  @override
+  String get noTeamRuns => 'Belum ada run tim terekam.';
+
+  @override
+  String costSummaryLine(int turns, int tokens, int tools, String rate) {
+    return '$turns turn · $tokens token · $tools tool · sukses $rate';
+  }
+
+  @override
+  String noActivityWindow(int days) {
+    return 'Belum ada aktivitas dalam jendela $days hari.';
+  }
+
+  @override
+  String get costHeaderTurn => 'TURN';
+
+  @override
+  String get costHeaderToken => 'TOKEN';
+
+  @override
+  String get costHeaderSuccess => 'SUKSES';
+
+  @override
+  String get badgeSuccess => 'SUKSES';
+
+  @override
+  String subagentFrom(String parent) {
+    return 'subagent dari $parent';
+  }
+
+  @override
+  String tokensSuffix(int n) {
+    return '$n token';
+  }
+
+  @override
+  String get noAnswerYet => 'Jawaban/kesalahan belum ada.';
+
+  @override
+  String get noToolCalls => 'Tidak ada panggilan tool dalam run ini.';
+
+  @override
+  String toolStepsTitle(int count) {
+    return 'Langkah tool $count:';
+  }
+
+  @override
+  String get noGoal => '(tanpa tujuan)';
+
+  @override
+  String teamRunSubtitle(String runId, int plan, String tokens) {
+    return '$runId · rencana $plan tugas · $tokens token';
+  }
+
+  @override
+  String dagRunTitle(String runId) {
+    return 'DAG run $runId';
+  }
+
+  @override
+  String get closeButton => 'Tutup';
+
+  @override
+  String dagHeaderLine(String goal, String source) {
+    return '$goal · rencana: $source';
+  }
+
+  @override
+  String get noDagPlan => 'Rencana DAG tidak tersedia pada laporan ini.';
+
+  @override
+  String get taskOk => 'ok';
+
+  @override
+  String get taskFailed => 'gagal';
+
+  @override
+  String get synthesisTitle => 'Sintesis';
+
+  @override
+  String get emptySynthesis => '(synthesis kosong)';
+
+  @override
+  String get reviewTitle => 'Review';
+
+  @override
+  String get surfacesSubtitleEmpty =>
+      'UI generatif A2UI: perlu refresh untuk memuat';
+
+  @override
+  String surfacesSubtitle(int count) {
+    return '$count surface tersimpan · fail-closed';
+  }
+
+  @override
+  String get noSurfaces =>
+      'Belum ada surface. Minta agent merender UI dengan tool render_a2ui.';
+
+  @override
+  String get deleteSurfaceTitle => 'Hapus surface?';
+
+  @override
+  String deleteSurfaceBody(String id) {
+    return '$id beserta snapshot disk-nya akan dihapus.';
+  }
+
+  @override
+  String get deleteSurfaceTooltip => 'Hapus surface';
+
+  @override
+  String get noSurfaceId => '(tanpa id)';
+
+  @override
+  String surfaceNotFound(String id) {
+    return 'Surface \"$id\" tidak ditemukan.';
+  }
+
+  @override
+  String surfaceDetailTitle(String id) {
+    return 'Surface $id';
+  }
+
+  @override
+  String componentCount(int count) {
+    return '$count komponen';
+  }
 }

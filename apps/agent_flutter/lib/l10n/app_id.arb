@@ -1784,5 +1784,176 @@
   "noArtifactData": "Belum ada data artifacts.",
   "upDirectory": ".. (naik)",
   "devFrameTooltip": "Mode pengembang frame (NFR-O01)",
-  "noPluginsRegistered": "Tidak ada plugin terdaftar."
+  "noPluginsRegistered": "Tidak ada plugin terdaftar.",
+  "runsSubtitleEmpty": "Inspeksi turn agent: aktif, langkah tool, subagent",
+  "runsSubtitle": "{active} aktif · {recent} riwayat{truncated} · {total} run",
+  "@runsSubtitle": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "recent": {
+        "type": "int"
+      },
+      "truncated": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionActive": "AKTIF",
+  "sectionHistory": "RIWAYAT",
+  "sectionCost": "BIAYA/TOKEN ({days} HARI)",
+  "@sectionCost": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionTeamRuns": "RUN TEAM (Fase C)",
+  "noTeamRuns": "Belum ada run tim terekam.",
+  "costSummaryLine": "{turns} turn · {tokens} token · {tools} tool · sukses {rate}",
+  "@costSummaryLine": {
+    "placeholders": {
+      "turns": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "noActivityWindow": "Belum ada aktivitas dalam jendela {days} hari.",
+  "@noActivityWindow": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "costHeaderTurn": "TURN",
+  "costHeaderToken": "TOKEN",
+  "costHeaderSuccess": "SUKSES",
+  "badgeSuccess": "SUKSES",
+  "subagentFrom": "subagent dari {parent}",
+  "@subagentFrom": {
+    "placeholders": {
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "tokensSuffix": "{n} token",
+  "@tokensSuffix": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "noAnswerYet": "Jawaban/kesalahan belum ada.",
+  "noToolCalls": "Tidak ada panggilan tool dalam run ini.",
+  "toolStepsTitle": "Langkah tool {count}:",
+  "@toolStepsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noGoal": "(tanpa tujuan)",
+  "teamRunSubtitle": "{runId} · rencana {plan} tugas · {tokens} token",
+  "@teamRunSubtitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      },
+      "plan": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "dagRunTitle": "DAG run {runId}",
+  "@dagRunTitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "closeButton": "Tutup",
+  "dagHeaderLine": "{goal} · rencana: {source}",
+  "@dagHeaderLine": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "noDagPlan": "Rencana DAG tidak tersedia pada laporan ini.",
+  "taskOk": "ok",
+  "taskFailed": "gagal",
+  "synthesisTitle": "Sintesis",
+  "emptySynthesis": "(synthesis kosong)",
+  "reviewTitle": "Review",
+  "surfacesSubtitleEmpty": "UI generatif A2UI: perlu refresh untuk memuat",
+  "surfacesSubtitle": "{count} surface tersimpan · fail-closed",
+  "@surfacesSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noSurfaces": "Belum ada surface. Minta agent merender UI dengan tool render_a2ui.",
+  "deleteSurfaceTitle": "Hapus surface?",
+  "deleteSurfaceBody": "{id} beserta snapshot disk-nya akan dihapus.",
+  "@deleteSurfaceBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteSurfaceTooltip": "Hapus surface",
+  "noSurfaceId": "(tanpa id)",
+  "surfaceNotFound": "Surface \"{id}\" tidak ditemukan.",
+  "@surfaceNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "surfaceDetailTitle": "Surface {id}",
+  "@surfaceDetailTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "componentCount": "{count} komponen",
+  "@componentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

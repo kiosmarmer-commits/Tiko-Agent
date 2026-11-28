@@ -3463,6 +3463,240 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Tidak ada plugin terdaftar.'**
   String get noPluginsRegistered;
+
+  /// No description provided for @runsSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Inspeksi turn agent: aktif, langkah tool, subagent'**
+  String get runsSubtitleEmpty;
+
+  /// No description provided for @runsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{active} aktif · {recent} riwayat{truncated} · {total} run'**
+  String runsSubtitle(int active, int recent, String truncated, int total);
+
+  /// No description provided for @sectionActive.
+  ///
+  /// In id, this message translates to:
+  /// **'AKTIF'**
+  String get sectionActive;
+
+  /// No description provided for @sectionHistory.
+  ///
+  /// In id, this message translates to:
+  /// **'RIWAYAT'**
+  String get sectionHistory;
+
+  /// No description provided for @sectionCost.
+  ///
+  /// In id, this message translates to:
+  /// **'BIAYA/TOKEN ({days} HARI)'**
+  String sectionCost(int days);
+
+  /// No description provided for @sectionTeamRuns.
+  ///
+  /// In id, this message translates to:
+  /// **'RUN TEAM (Fase C)'**
+  String get sectionTeamRuns;
+
+  /// No description provided for @noTeamRuns.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada run tim terekam.'**
+  String get noTeamRuns;
+
+  /// No description provided for @costSummaryLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{turns} turn · {tokens} token · {tools} tool · sukses {rate}'**
+  String costSummaryLine(int turns, int tokens, int tools, String rate);
+
+  /// No description provided for @noActivityWindow.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada aktivitas dalam jendela {days} hari.'**
+  String noActivityWindow(int days);
+
+  /// No description provided for @costHeaderTurn.
+  ///
+  /// In id, this message translates to:
+  /// **'TURN'**
+  String get costHeaderTurn;
+
+  /// No description provided for @costHeaderToken.
+  ///
+  /// In id, this message translates to:
+  /// **'TOKEN'**
+  String get costHeaderToken;
+
+  /// No description provided for @costHeaderSuccess.
+  ///
+  /// In id, this message translates to:
+  /// **'SUKSES'**
+  String get costHeaderSuccess;
+
+  /// No description provided for @badgeSuccess.
+  ///
+  /// In id, this message translates to:
+  /// **'SUKSES'**
+  String get badgeSuccess;
+
+  /// No description provided for @subagentFrom.
+  ///
+  /// In id, this message translates to:
+  /// **'subagent dari {parent}'**
+  String subagentFrom(String parent);
+
+  /// No description provided for @tokensSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'{n} token'**
+  String tokensSuffix(int n);
+
+  /// No description provided for @noAnswerYet.
+  ///
+  /// In id, this message translates to:
+  /// **'Jawaban/kesalahan belum ada.'**
+  String get noAnswerYet;
+
+  /// No description provided for @noToolCalls.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada panggilan tool dalam run ini.'**
+  String get noToolCalls;
+
+  /// No description provided for @toolStepsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Langkah tool {count}:'**
+  String toolStepsTitle(int count);
+
+  /// No description provided for @noGoal.
+  ///
+  /// In id, this message translates to:
+  /// **'(tanpa tujuan)'**
+  String get noGoal;
+
+  /// No description provided for @teamRunSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{runId} · rencana {plan} tugas · {tokens} token'**
+  String teamRunSubtitle(String runId, int plan, String tokens);
+
+  /// No description provided for @dagRunTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'DAG run {runId}'**
+  String dagRunTitle(String runId);
+
+  /// No description provided for @closeButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup'**
+  String get closeButton;
+
+  /// No description provided for @dagHeaderLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{goal} · rencana: {source}'**
+  String dagHeaderLine(String goal, String source);
+
+  /// No description provided for @noDagPlan.
+  ///
+  /// In id, this message translates to:
+  /// **'Rencana DAG tidak tersedia pada laporan ini.'**
+  String get noDagPlan;
+
+  /// No description provided for @taskOk.
+  ///
+  /// In id, this message translates to:
+  /// **'ok'**
+  String get taskOk;
+
+  /// No description provided for @taskFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'gagal'**
+  String get taskFailed;
+
+  /// No description provided for @synthesisTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Sintesis'**
+  String get synthesisTitle;
+
+  /// No description provided for @emptySynthesis.
+  ///
+  /// In id, this message translates to:
+  /// **'(synthesis kosong)'**
+  String get emptySynthesis;
+
+  /// No description provided for @reviewTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Review'**
+  String get reviewTitle;
+
+  /// No description provided for @surfacesSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'UI generatif A2UI: perlu refresh untuk memuat'**
+  String get surfacesSubtitleEmpty;
+
+  /// No description provided for @surfacesSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} surface tersimpan · fail-closed'**
+  String surfacesSubtitle(int count);
+
+  /// No description provided for @noSurfaces.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada surface. Minta agent merender UI dengan tool render_a2ui.'**
+  String get noSurfaces;
+
+  /// No description provided for @deleteSurfaceTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus surface?'**
+  String get deleteSurfaceTitle;
+
+  /// No description provided for @deleteSurfaceBody.
+  ///
+  /// In id, this message translates to:
+  /// **'{id} beserta snapshot disk-nya akan dihapus.'**
+  String deleteSurfaceBody(String id);
+
+  /// No description provided for @deleteSurfaceTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus surface'**
+  String get deleteSurfaceTooltip;
+
+  /// No description provided for @noSurfaceId.
+  ///
+  /// In id, this message translates to:
+  /// **'(tanpa id)'**
+  String get noSurfaceId;
+
+  /// No description provided for @surfaceNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Surface \"{id}\" tidak ditemukan.'**
+  String surfaceNotFound(String id);
+
+  /// No description provided for @surfaceDetailTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Surface {id}'**
+  String surfaceDetailTitle(String id);
+
+  /// No description provided for @componentCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} komponen'**
+  String componentCount(int count);
 }
 
 class _AppLocalizationsDelegate

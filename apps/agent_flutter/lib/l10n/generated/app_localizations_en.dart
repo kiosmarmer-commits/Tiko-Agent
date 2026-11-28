@@ -625,7 +625,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSnapshotYet => 'No snapshot yet — press reload.';
 
   @override
-  String get noRunsRecorded => 'No runs recorded.';
+  String get noRunsRecorded => 'No runs recorded yet.';
 
   @override
   String get noArtifactsLoaded => 'No artifact files loaded.';
@@ -2028,4 +2028,153 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noPluginsRegistered => 'No plugins registered.';
+
+  @override
+  String get runsSubtitleEmpty =>
+      'Inspect agent turns: active, tool steps, subagents';
+
+  @override
+  String runsSubtitle(int active, int recent, String truncated, int total) {
+    return '$active active · $recent history$truncated · $total runs';
+  }
+
+  @override
+  String get sectionActive => 'ACTIVE';
+
+  @override
+  String get sectionHistory => 'HISTORY';
+
+  @override
+  String sectionCost(int days) {
+    return 'COST/TOKEN ($days DAYS)';
+  }
+
+  @override
+  String get sectionTeamRuns => 'TEAM RUNS (Phase C)';
+
+  @override
+  String get noTeamRuns => 'No team runs recorded yet.';
+
+  @override
+  String costSummaryLine(int turns, int tokens, int tools, String rate) {
+    return '$turns turns · $tokens tokens · $tools tools · success $rate';
+  }
+
+  @override
+  String noActivityWindow(int days) {
+    return 'No activity in the last $days days.';
+  }
+
+  @override
+  String get costHeaderTurn => 'TURNS';
+
+  @override
+  String get costHeaderToken => 'TOKENS';
+
+  @override
+  String get costHeaderSuccess => 'SUCCESS';
+
+  @override
+  String get badgeSuccess => 'SUCCESS';
+
+  @override
+  String subagentFrom(String parent) {
+    return 'subagent of $parent';
+  }
+
+  @override
+  String tokensSuffix(int n) {
+    return '$n tokens';
+  }
+
+  @override
+  String get noAnswerYet => 'No answer/error yet.';
+
+  @override
+  String get noToolCalls => 'No tool calls in this run.';
+
+  @override
+  String toolStepsTitle(int count) {
+    return 'Tool steps $count:';
+  }
+
+  @override
+  String get noGoal => '(no goal)';
+
+  @override
+  String teamRunSubtitle(String runId, int plan, String tokens) {
+    return '$runId · plan of $plan tasks · $tokens tokens';
+  }
+
+  @override
+  String dagRunTitle(String runId) {
+    return 'DAG run $runId';
+  }
+
+  @override
+  String get closeButton => 'Close';
+
+  @override
+  String dagHeaderLine(String goal, String source) {
+    return '$goal · plan: $source';
+  }
+
+  @override
+  String get noDagPlan => 'DAG plan not available in this report.';
+
+  @override
+  String get taskOk => 'ok';
+
+  @override
+  String get taskFailed => 'failed';
+
+  @override
+  String get synthesisTitle => 'Synthesis';
+
+  @override
+  String get emptySynthesis => '(empty synthesis)';
+
+  @override
+  String get reviewTitle => 'Review';
+
+  @override
+  String get surfacesSubtitleEmpty => 'Generative A2UI: refresh to load';
+
+  @override
+  String surfacesSubtitle(int count) {
+    return '$count stored surfaces · fail-closed';
+  }
+
+  @override
+  String get noSurfaces =>
+      'No surfaces yet. Ask the agent to render UI with the render_a2ui tool.';
+
+  @override
+  String get deleteSurfaceTitle => 'Delete surface?';
+
+  @override
+  String deleteSurfaceBody(String id) {
+    return '$id and its on-disk snapshot will be deleted.';
+  }
+
+  @override
+  String get deleteSurfaceTooltip => 'Delete surface';
+
+  @override
+  String get noSurfaceId => '(no id)';
+
+  @override
+  String surfaceNotFound(String id) {
+    return 'Surface \"$id\" not found.';
+  }
+
+  @override
+  String surfaceDetailTitle(String id) {
+    return 'Surface $id';
+  }
+
+  @override
+  String componentCount(int count) {
+    return '$count components';
+  }
 }
