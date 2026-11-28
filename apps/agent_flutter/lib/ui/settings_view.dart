@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import 'settings_store.dart';
 import 'theme.dart';
 
@@ -68,6 +69,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final settings = widget.settings;
     return Center(
@@ -78,32 +80,32 @@ class _SettingsViewState extends State<SettingsView> {
           children: [
         _scopeCaption(
           context,
-          'Perangkat \u2014 tersimpan lokal di perangkat ini (shared_preferences)',
+          loc.settingsScopeDevice,
         ),
-        _sectionTitle(context, 'Tampilan'),
+        _sectionTitle(context, loc.sectionAppearance),
         _panel(
           brightness,
           child: Column(
             children: [
               ListTile(
                 leading: const Icon(Icons.brightness_6_outlined),
-                title: const Text('Mode tema'),
+                title: Text(loc.themeModeLabel),
                 trailing: SegmentedButton<ThemeMode>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: ThemeMode.system,
                       icon: Icon(Icons.settings_suggest_outlined),
-                      label: Text('Sistem'),
+                      label: Text(loc.themeSystem),
                     ),
                     ButtonSegment(
                       value: ThemeMode.dark,
                       icon: Icon(Icons.dark_mode_outlined),
-                      label: Text('Gelap'),
+                      label: Text(loc.themeDark),
                     ),
                     ButtonSegment(
                       value: ThemeMode.light,
                       icon: Icon(Icons.light_mode_outlined),
-                      label: Text('Terang'),
+                      label: Text(loc.themeLight),
                     ),
                   ],
                   selected: {settings.themeMode},
@@ -113,7 +115,7 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               ListTile(
                 leading: const Icon(Icons.color_lens_outlined),
-                title: const Text('Warna aksen'),
+                title: Text(loc.accentColor),
                 subtitle: Wrap(
                   spacing: SimpulTheme.m,
                   children: [
@@ -125,7 +127,7 @@ class _SettingsViewState extends State<SettingsView> {
               ListTile(
                 key: const Key('settings-language'),
                 leading: const Icon(Icons.language),
-                title: const Text('Bahasa'),
+                title: Text(loc.language),
                 trailing: DropdownButton<String>(
                   value: settings.language,
                   items: const [
@@ -148,9 +150,9 @@ class _SettingsViewState extends State<SettingsView> {
         const SizedBox(height: SimpulTheme.xxl),
         _scopeCaption(
           context,
-          'Kredensial \u2014 hanya di memori sesi, tidak pernah dipersist',
+          loc.settingsScopeCredentials,
         ),
-        _sectionTitle(context, 'Koneksi'),
+        _sectionTitle(context, loc.sectionConnection),
         _panel(
           brightness,
           child: Form(
@@ -175,7 +177,7 @@ class _SettingsViewState extends State<SettingsView> {
                         uri.userInfo.isNotEmpty ||
                         uri.hasQuery ||
                         uri.hasFragment) {
-                      return 'Masukkan URL HTTP(S) yang valid.';
+                      return loc.invalidUrl;
                     }
                     return null;
                   },
@@ -187,15 +189,11 @@ class _SettingsViewState extends State<SettingsView> {
                   enableSuggestions: false,
                   obscureText: !_tokenVisible,
                   decoration: InputDecoration(
-                    labelText: 'Bearer token (opsional)',
+                    labelText: loc.bearerTokenOptional,
                     border: const OutlineInputBorder(),
-                    helperText:
-                        'Tidak diperlukan saat UI ini dilayani langsung oleh '
-                        'daemon (sama-origin) — koneksi memakai sesi cookie '
-                        'otomatis. Hanya di memori sesi; tidak disimpan ke '
-                        'penyimpanan perangkat.',
+                    helperText: loc.bearerTokenHelper,
                     suffixIcon: IconButton(
-                      tooltip: _tokenVisible ? 'Sembunyikan' : 'Tampilkan',
+                      tooltip: _tokenVisible ? loc.hide : loc.show,
                       onPressed: () =>
                           setState(() => _tokenVisible = !_tokenVisible),
                       icon: Icon(
@@ -218,7 +216,7 @@ class _SettingsViewState extends State<SettingsView> {
                       setState(() {
                         _connecting = true;
                         _connectionFailed = false;
-                        _connectionFeedback = 'Menghubungkan ke daemon…';
+                        _connectionFeedback = loc.connecting;
                       });
                       try {
                         await widget.onConnect(
@@ -230,16 +228,14 @@ class _SettingsViewState extends State<SettingsView> {
                         );
                         if (mounted) {
                           setState(() {
-                            _connectionFeedback =
-                                'Konfigurasi diperbarui. Status sedang diperiksa…';
+                            _connectionFeedback = loc.configUpdated;
                           });
                         }
                       } catch (error) {
                         if (mounted) {
                           setState(() {
                             _connectionFailed = true;
-                            _connectionFeedback =
-                                'Gagal menghubungkan: $error';
+                            _connectionFeedback = loc.connectFailed('$error');
                           });
                         }
                       } finally {
@@ -252,7 +248,7 @@ class _SettingsViewState extends State<SettingsView> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Simpan & hubungkan'),
+                        : Text(loc.saveAndConnect),
                   ),
                 ),
                 if (_connectionFeedback != null) ...[
@@ -288,22 +284,22 @@ class _SettingsViewState extends State<SettingsView> {
           ),
         ),
         const SizedBox(height: SimpulTheme.xxl),
-        _scopeCaption(context, 'Perangkat \u2014 tersimpan lokal'),
-        _sectionTitle(context, 'Perilaku'),
+        _scopeCaption(context, loc.settingsScopeDeviceShort),
+        _sectionTitle(context, loc.sectionBehavior),
         _panel(
           brightness,
           child: Column(
             children: [
               ListTile(
                 leading: const Icon(Icons.dns_outlined),
-                title: const Text('Host Ollama'),
+                title: Text(loc.ollamaHost),
                 subtitle: Text(
                   settings.ollamaHost,
                   style: TextStyle(color: SimpulTheme.mutedText(brightness)),
                 ),
                 trailing: const Icon(Icons.edit_outlined, size: 18),
                 onTap: () => _editText(
-                  title: 'Host Ollama',
+                  title: loc.ollamaHost,
                   initial: settings.ollamaHost,
                   onSubmit: (value) =>
                       _update(settings.copyWith(ollamaHost: value)),
@@ -311,16 +307,16 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               ListTile(
                 leading: const Icon(Icons.folder_outlined),
-                title: const Text('Path vault'),
+                title: Text(loc.vaultPath),
                 subtitle: Text(
                   settings.vaultPath.isEmpty
-                      ? '(belum diatur)'
+                      ? loc.notSet
                       : settings.vaultPath,
                   style: TextStyle(color: SimpulTheme.mutedText(brightness)),
                 ),
                 trailing: const Icon(Icons.edit_outlined, size: 18),
                 onTap: () => _editText(
-                  title: 'Path vault',
+                  title: loc.vaultPath,
                   initial: settings.vaultPath,
                   onSubmit: (value) =>
                       _update(settings.copyWith(vaultPath: value)),
@@ -328,7 +324,7 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               ListTile(
                 leading: const Icon(Icons.lock_clock_outlined),
-                title: const Text('Auto-lock (menit, 0 = mati)'),
+                title: Text(loc.autoLockLabel),
                 trailing: SizedBox(
                   width: 96,
                   child: TextFormField(
@@ -348,9 +344,9 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.battery_saver_outlined),
-                title: const Text('Mode hemat daya (AI-U04)'),
+                title: Text(loc.powerSaverTitle),
                 subtitle: Text(
-                  'AI (embedding/LLM) hanya berjalan saat perangkat dicolokkan.',
+                  loc.powerSaverSubtitle,
                   style: TextStyle(color: SimpulTheme.mutedText(brightness)),
                 ),
                 value: settings.powerSaver,
@@ -359,9 +355,9 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.view_column_outlined),
-                title: const Text('Multi-pane workspace (GUI-P2-03)'),
+                title: Text(loc.multiPaneTitle),
                 subtitle: Text(
-                  'Layar lebar: pane sesi + chat + inspector berdampingan.',
+                  loc.multiPaneSubtitle,
                   style: TextStyle(color: SimpulTheme.mutedText(brightness)),
                 ),
                 value: settings.multiPane,
@@ -370,9 +366,9 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.tune),
-                title: const Text('Mode Advanced (GUI-P2-01)'),
+                title: Text(loc.advancedModeTitle),
                 subtitle: Text(
-        'Simple: Chat, Workspace, Activity, Approvals, Chat history, Tasks, Memory, dan Settings. Advanced: semua modul.',
+        loc.advancedModeSubtitle,
                   style: TextStyle(color: SimpulTheme.mutedText(brightness)),
                 ),
                 value: settings.advancedMode,
@@ -381,9 +377,9 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               SwitchListTile(
                 secondary: const Icon(Icons.record_voice_over_outlined),
-                title: const Text('Balasan suara (Voice UI)'),
+                title: Text(loc.voiceReplyTitle),
                 subtitle: Text(
-                  'Bacakan balasan Tiko dengan TTS perangkat; dikte tersedia via tombol mic.',
+                  loc.voiceReplySubtitle,
                   style: TextStyle(color: SimpulTheme.mutedText(brightness)),
                 ),
                 value: settings.voiceReply,
@@ -397,20 +393,20 @@ class _SettingsViewState extends State<SettingsView> {
           const SizedBox(height: SimpulTheme.xxl),
           _scopeCaption(
             context,
-            'Daemon \u2014 status runtime, read-only (config immutable: ubah config + restart)',
+            loc.daemonScopeCaption,
           ),
-          _sectionTitle(context, 'Daemon'),
+          _sectionTitle(context, loc.sectionDaemon),
           widget.daemonCard!,
         ],
         if (widget.daemonStatus != null) ...[
           const SizedBox(height: SimpulTheme.xxl),
-          _scopeCaption(context, 'Daemon \u2014 status runtime, read-only'),
-          _sectionTitle(context, 'Daemon \u2014 status runtime'),
+          _scopeCaption(context, loc.daemonScopeCaptionShort),
+          _sectionTitle(context, loc.daemonStatusSection),
           _panel(
             brightness,
             child: Column(
               children: [
-                for (final row in _daemonStatusRows(widget.daemonStatus!))
+                for (final row in _daemonStatusRows(widget.daemonStatus!, loc))
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
@@ -427,11 +423,9 @@ class _SettingsViewState extends State<SettingsView> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.lock_outline, size: 18),
-                  title: const Text('Konfigurasi daemon'),
+                  title: Text(loc.daemonConfigTitle),
                   subtitle: Text(
-                    'Config immutable saat daemon hidup \u2014 ubah file config '
-                    'lalu restart; override provider per sesi ada di '
-                    'halaman Providers.',
+                    loc.daemonConfigSubtitle,
                     style: TextStyle(color: SimpulTheme.mutedText(brightness)),
                   ),
                 ),
@@ -441,8 +435,8 @@ class _SettingsViewState extends State<SettingsView> {
         ],
         if (widget.onOpenHooks != null) ...[
           const SizedBox(height: SimpulTheme.xxl),
-          _scopeCaption(context, 'Event hooks webhook/script \u2014 read/write via API'),
-          _sectionTitle(context, 'Hooks'),
+          _scopeCaption(context, loc.hooksScopeCaption),
+          _sectionTitle(context, loc.sectionHooks),
           _panel(
             brightness,
             child: ListTile(
@@ -450,10 +444,9 @@ class _SettingsViewState extends State<SettingsView> {
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.webhook_outlined, size: 18),
-              title: const Text('Kelola hooks'),
+              title: Text(loc.manageHooks),
               subtitle: Text(
-                'Lihat hook aktif, webhook/script, statistik sukses/gagal, '
-                'dan test fire.',
+                loc.manageHooksSubtitle,
                 style: TextStyle(color: SimpulTheme.mutedText(brightness)),
               ),
               trailing: const Icon(Icons.chevron_right),
@@ -463,10 +456,7 @@ class _SettingsViewState extends State<SettingsView> {
         ],
         const SizedBox(height: SimpulTheme.xl),
         Text(
-          'GUI-P1-08: tiga scope terpisah \u2014 preferensi perangkat '
-          '(tersimpan lokal), kredensial (memori sesi saja), dan status '
-          'daemon (read-only dari API). Bearer token tidak pernah ditulis ke '
-          'shared_preferences atau localStorage.',
+          loc.footerNote,
           style: TextStyle(
             color: SimpulTheme.mutedText(brightness),
             height: 1.5,
@@ -480,13 +470,16 @@ class _SettingsViewState extends State<SettingsView> {
 
   Widget _accentDot(Color current, Color accent) {
     final selected = current.toARGB32() == accent.toARGB32();
+    final loc = AppLocalizations.of(context)!;
     final hex = accent.toARGB32().toRadixString(16).padLeft(8, '0').substring(2);
     return Tooltip(
       excludeFromSemantics: true,
-      message: selected ? 'Warna aksen #$hex dipilih' : 'Pilih warna aksen #$hex',
+      message: selected
+          ? loc.accentSelected(hex)
+          : loc.accentPick(hex),
       child: Semantics(
         selected: selected,
-        label: 'Warna aksen #$hex',
+        label: loc.accentSelected(hex),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: () => _update(widget.settings.copyWith(accent: accent)),
@@ -519,6 +512,7 @@ class _SettingsViewState extends State<SettingsView> {
     required String initial,
     required void Function(String) onSubmit,
   }) async {
+    final loc = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: initial);
     final value = await showDialog<String>(
       context: context,
@@ -532,11 +526,11 @@ class _SettingsViewState extends State<SettingsView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('Simpan'),
+            child: Text(loc.save),
           ),
         ],
       ),
@@ -587,14 +581,17 @@ class _SettingsViewState extends State<SettingsView> {
 
 /// Rows read-only untuk section "Daemon — status runtime" (GUI-P1-08),
 /// diambil dari payload `GET /v1/status` yang sudah tersedia.
-List<MapEntry<String, String>> _daemonStatusRows(Map<String, dynamic> status) {
+List<MapEntry<String, String>> _daemonStatusRows(
+  Map<String, dynamic> status,
+  AppLocalizations loc,
+) {
   String value(Object? key) => '${status[key] ?? '-'}';
   return [
-    MapEntry('Versi', value('version')),
-    MapEntry('Provider default', value('provider')),
-    MapEntry('Backend memori', value('memory')),
-    MapEntry('Safe mode', '${status['safe_mode'] == true}'),
-    MapEntry('Sandbox', value('sandbox')),
-    MapEntry('Profil resource', value('resource_profile')),
+    MapEntry(loc.daemonVersion, value('version')),
+    MapEntry(loc.daemonDefaultProvider, value('provider')),
+    MapEntry(loc.daemonMemoryBackend, value('memory')),
+    MapEntry(loc.safeMode, '${status['safe_mode'] == true}'),
+    MapEntry(loc.sandbox, value('sandbox')),
+    MapEntry(loc.resourceProfile, value('resource_profile')),
   ];
 }

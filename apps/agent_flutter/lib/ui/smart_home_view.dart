@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/agent_repository.dart';
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -73,6 +74,7 @@ class _SmartHomePageState extends State<SmartHomePage> {
   }
 
   Future<void> _executeDevice(SmartDeviceInfo device) async {
+    final loc = locOf(context);
     final command = await _askCommand(device);
     if (command == null || !mounted) return;
     setState(() {
@@ -87,14 +89,14 @@ class _SmartHomePageState extends State<SmartHomePage> {
       );
       if (!mounted) return;
       setState(() {
-        _lastResult = 'Eksekusi ${device.name}: $result';
+        _lastResult = loc.smartHomeExecResult(device.name, result.toString());
       });
       await _refresh();
     } catch (e) {
       if (mounted) {
         setState(() {
           _lastResult = null;
-          _error = 'Gagal eksekusi: $e';
+          _error = loc.smartHomeExecFailed(e.toString());
         });
       }
     } finally {
@@ -103,6 +105,7 @@ class _SmartHomePageState extends State<SmartHomePage> {
   }
 
   Future<Map<String, dynamic>?> _askCommand(SmartDeviceInfo device) {
+    final loc = locOf(context);
     final controller = TextEditingController(
       text: device.capabilities.contains('switch')
           ? '{"action": "on"}'
@@ -111,21 +114,21 @@ class _SmartHomePageState extends State<SmartHomePage> {
     return showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Eksekusi: ${device.name}'),
+        title: Text(loc.smartHomeExecTitle(device.name)),
         content: TextField(
           controller: controller,
           autofocus: true,
           minLines: 1,
           maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Perintah (JSON objek)',
+          decoration: InputDecoration(
+            labelText: loc.commandLabel,
             hintText: '{"action": "on"}',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -144,7 +147,7 @@ class _SmartHomePageState extends State<SmartHomePage> {
                 // JSON invalid: dialog tetap terbuka agar user memperbaiki.
               }
             },
-            child: const Text('Kirim'),
+            child: Text(loc.sendButton),
           ),
         ],
       ),
@@ -153,21 +156,21 @@ class _SmartHomePageState extends State<SmartHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final providers = _providers?.providers ?? const <String>[];
     return Column(
       children: [
         PageHeader(
           title: 'Smart home',
           subtitle: _providers == null
-              ? 'Perangkat Home Assistant / Tuya / eWeLink via agentd'
-              : '${providers.length} provider \u00b7 ${_devices.length} perangkat'
-                  ' \u00b7 eksekusi lewat approval gate',
+              ? loc.smartHomeSubtitleEmpty
+              : loc.smartHomeSubtitle(providers.length, _devices.length),
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                tooltip: 'Muat ulang',
+                tooltip: loc.reloadTooltip,
                 onPressed: _loading ? null : _refresh,
                 icon: const Icon(Icons.refresh),
               ),
@@ -201,10 +204,8 @@ class _SmartHomePageState extends State<SmartHomePage> {
               ? StatusViews.empty(
                   context,
                   message: _error != null
-                      ? 'Smart-home tidak tersedia.'
-                      : 'Tidak ada perangkat. Pastikan env provider '
-                          '(TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, '
-                          'TIKO_EWELINK_*) terpasang di daemon.',
+                      ? loc.smartHomeUnavailable
+                      : loc.smartHomeNoDevices,
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),

@@ -57,12 +57,1151 @@
   "exportTitleMd": "Export conversation (md)",
   "copyToClipboard": "Copy to clipboard",
   "close": "Close",
-  "exportFailed": "Failed to export session: {error}",
+  "exportFailed": "Failed to export: {error}",
   "copiedMessage": "Message copied",
   "editPromptTitle": "Edit prompt",
   "rewritePromptHint": "Rewrite prompt…",
   "cancel": "Cancel",
   "resend": "Resend",
   "language": "Language",
-  "insertFormat": "Insert {format}"
+  "insertFormat": "Insert {format}",
+  "settingsScopeDevice": "Device — stored locally on this device (shared_preferences)",
+  "sectionAppearance": "Appearance",
+  "themeModeLabel": "Theme mode",
+  "themeSystem": "System",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "accentColor": "Accent color",
+  "settingsScopeCredentials": "Credentials — session memory only, never persisted",
+  "sectionConnection": "Connection",
+  "invalidUrl": "Enter a valid HTTP(S) URL.",
+  "bearerTokenOptional": "Bearer token (optional)",
+  "bearerTokenHelper": "Not needed when this UI is served directly by the daemon (same-origin) — the connection uses the automatic cookie session. Session memory only; never written to device storage.",
+  "hide": "Hide",
+  "show": "Show",
+  "connecting": "Connecting to daemon…",
+  "configUpdated": "Configuration updated. Checking status…",
+  "connectFailed": "Failed to connect: {error}",
+  "saveAndConnect": "Save & connect",
+  "settingsScopeDeviceShort": "Device — stored locally",
+  "sectionBehavior": "Behavior",
+  "ollamaHost": "Ollama host",
+  "vaultPath": "Vault path",
+  "notSet": "(not set)",
+  "autoLockLabel": "Auto-lock (minutes, 0 = off)",
+  "powerSaverTitle": "Power saver mode (AI-U04)",
+  "powerSaverSubtitle": "AI (embedding/LLM) runs only while the device is plugged in.",
+  "multiPaneTitle": "Multi-pane workspace (GUI-P2-03)",
+  "multiPaneSubtitle": "Wide screens: sessions pane + chat + inspector side by side.",
+  "advancedModeTitle": "Advanced mode (GUI-P2-01)",
+  "advancedModeSubtitle": "Simple: Chat, Workspace, Activity, Approvals, Chat history, Tasks, Memory, and Settings. Advanced: all modules.",
+  "voiceReplyTitle": "Voice reply (Voice UI)",
+  "voiceReplySubtitle": "Read Tiko replies with device TTS; dictation available via the mic button.",
+  "daemonScopeCaption": "Daemon — runtime status, read-only (immutable config: change config + restart)",
+  "sectionDaemon": "Daemon",
+  "daemonScopeCaptionShort": "Daemon — runtime status, read-only",
+  "daemonStatusSection": "Daemon — runtime status",
+  "daemonConfigTitle": "Daemon configuration",
+  "daemonConfigSubtitle": "Config is immutable while the daemon is running — edit the config file then restart; per-session provider overrides live in the Providers page.",
+  "hooksScopeCaption": "Webhook/script event hooks — read/write via API",
+  "manageHooks": "Manage hooks",
+  "manageHooksSubtitle": "View active hooks, webhooks/scripts, success/failure stats, and test fires.",
+  "footerNote": "GUI-P1-08: three separate scopes — device preferences (stored locally), credentials (session memory only), and daemon status (read-only from the API). The bearer token is never written to shared_preferences or localStorage.",
+  "accentSelected": "Accent color #{hex} selected",
+  "accentPick": "Pick accent color #{hex}",
+  "save": "Save",
+  "daemonVersion": "Version",
+  "daemonDefaultProvider": "Default provider",
+  "daemonMemoryBackend": "Memory backend",
+  "safeMode": "Safe mode",
+  "sandbox": "Sandbox",
+  "resourceProfile": "Resource profile",
+  "sectionHooks": "Hooks",
+  "back": "Back",
+  "statusOnline": "Online",
+  "statusOffline": "Offline",
+  "connectionStatus": "Connection status",
+  "selectedCount": "{count} selected",
+  "historyTitle": "History",
+  "visibleConversations": "{count} conversations visible",
+  "savedConversations": "{count} conversations saved",
+  "deselectTooltip": "Cancel selection",
+  "selectConversationsTooltip": "Select conversations",
+  "deleteSelectedTooltip": "Delete selected",
+  "newChatButton": "New chat",
+  "refreshHistoryTooltip": "Reload history",
+  "searchHistoryHint": "Search conversations…",
+  "clearSearchTooltip": "Clear search",
+  "searchResults": "{count} results for “{query}”",
+  "pinnedGroup": "Pinned",
+  "allFilter": "All",
+  "archivedFilter": "Archive",
+  "allChannelsFilter": "All channels",
+  "allProviderModelFilter": "All providers/models",
+  "resetFilters": "Reset filters",
+  "deleteSelectedTitle": "Delete {count} conversations?",
+  "deleteSelectedBody": "Selected conversations will be permanently removed from history.",
+  "delete": "Delete",
+  "renameConversationTitle": "Rename conversation",
+  "renameHint": "Example: Product research",
+  "deleteConversationTitle": "Delete conversation?",
+  "deleteConversationBody": "\"{title}\" will be removed from history.",
+  "untitledConversation": "Untitled conversation",
+  "localChannel": "local",
+  "activeStatus": "Active",
+  "failedStatus": "failed",
+  "turnCount": "{count} turns",
+  "activeSessionSemantic": "{title}, active session",
+  "conversationOptions": "Conversation options",
+  "renameAction": "Rename",
+  "unpinAction": "Unpin",
+  "pinAction": "Pin",
+  "unarchiveAction": "Unarchive",
+  "archiveAction": "Archive",
+  "duplicateForkAction": "Duplicate fork",
+  "exportMdAction": "Export Markdown",
+  "exportJsonAction": "Export JSON",
+  "exportTxtAction": "Export text",
+  "emptyHistory": "No conversations yet",
+  "noResults": "No results",
+  "emptyHistoryDetail": "Start a new chat to see it here.",
+  "noResultsDetail": "Try different keywords.",
+  "unknownTime": "Unknown time",
+  "justNow": "Just now",
+  "minutesAgo": "{count} m ago",
+  "hoursAgo": "{count} h ago",
+  "daysAgo": "{count} days ago",
+  "noDateGroup": "No date",
+  "todayGroup": "Today",
+  "yesterdayGroup": "Yesterday",
+  "thisWeekGroup": "This week",
+  "olderGroup": "Older",
+  "loadingLabel": "Loading…",
+  "retryLabel": "Retry",
+  "errorPrefix": "Error",
+  "reloadSessionsTooltip": "Reload sessions",
+  "noSessionsYet": "No sessions yet.",
+  "reloadRunsTooltip": "Reload runs",
+  "runsTab": "Runs",
+  "filesTab": "Files",
+  "inspectorTitle": "Inspector",
+  "noSnapshotYet": "No snapshot yet — press reload.",
+  "noRunsRecorded": "No runs recorded yet.",
+  "noArtifactsLoaded": "No artifact files loaded.",
+  "listTruncatedHint": "List truncated — open the Artifacts page.",
+  "badgeRunning": "RUNNING",
+  "badgeError": "ERROR",
+  "badgeFailed": "FAILED",
+  "badgeDone": "DONE",
+  "noInput": "(no input)",
+  "stepsCount": "{count} steps",
+  "actionSent": "Action \"{action}\" sent{preview}",
+  "surfaceActionFailed": "Failed to send surface action: {error}",
+  "fileDownloaded": "File downloaded: {name}",
+  "downloadFileFailed": "Failed to download file: {error}",
+  "artifactPublishedTitle": "Artifact published",
+  "artifactPublishedBody": "A read-only copy is saved in the daemon workspace:",
+  "copyShareMessage": "Copy share message",
+  "publishFailed": "Failed to publish: {error}",
+  "layerEntryDeleteFailed": "Layer entry not found or failed to delete.",
+  "modelAvailableTitle": "Available models — {provider}",
+  "providerNotFound": "Provider \"{provider}\" not found.",
+  "providerSwitchFailed": "Failed to switch provider: {error}",
+  "openPageHint": "Open the {page} page",
+  "reloadAdminData": "Reload admin data",
+  "reloadAdminHint": "All dashboard GETs are re-issued",
+  "approvalStale": "Approval {id} is no longer pending or has expired.",
+  "approvalDecisionFailed": "Failed to send approval decision: {error}",
+  "sessionRenameNotFound": "Session not found or failed to rename.",
+  "sessionRenameFailed": "Failed to rename session: {error}",
+  "sessionDeleteNotFound": "Session not found or failed to delete.",
+  "sessionDeleteFailed": "Failed to delete session: {error}",
+  "sessionPinFailed": "Failed to update session pin: {error}",
+  "sessionArchiveFailed": "Failed to update session archive: {error}",
+  "sessionDuplicateFailed": "Failed to duplicate session: {error}",
+  "exportConversationTitle": "Export conversation ({format})",
+  "emptyContent": "(empty)",
+  "sessionExportFailed": "Failed to export session: {error}",
+  "bulkDeletePartial": "Some sessions failed to delete ({deleted}/{total}).",
+  "bulkDeleteFailed": "Failed to delete selected sessions: {error}",
+  "memoryDeleteNotFound": "Memory not found or failed to delete.",
+  "memoryDeleteFailed": "Failed to delete memory: {error}",
+  "ttsUnavailable": "TTS unavailable: {error}",
+  "voiceUnavailable": "Voice unavailable: {error}",
+  "sendMessageFailed": "Failed to send message: {error}",
+  "pickModelTooltip": "Choose the AI model for this session",
+  "contextRefTooltip": "Context reference {kind}: {target}",
+  "reloadTooltip": "Reload",
+  "noHealthData": "no health data yet",
+  "healthy": "healthy",
+  "circuitOpen": "circuit open",
+  "failuresCount": "{count} failures",
+  "mcpActive": "active",
+  "mcpInactive": "inactive",
+  "noMcpServers": "No MCP servers configured.",
+  "noPendingApprovals": "Nothing pending",
+  "pendingDecisionCount": "{count} awaiting decision",
+  "recentEvents": "Recent events",
+  "noApprovalRequests": "No approval requests.",
+  "historySection": "History",
+  "dashboardTitle": "Dashboard",
+  "runtimeCard": "Runtime",
+  "routingCard": "Routing",
+  "mcpCard": "MCP",
+  "approvalsCard": "Approvals",
+  "doctorCard": "Doctor",
+  "moreTitle": "More",
+  "daemonManualDetail": "The daemon is not auto-bootstrapped; use the manual connection above.",
+  "daemonReused": "daemon running (reused)",
+  "daemonReusedDetail": "Connected to an already healthy daemon at {url}. Home: {home}",
+  "daemonSpawned": "daemon auto-spawned",
+  "daemonSpawnedDetail": "Agentd launched from the bundled binary (pid {pid}). Home: {home}. Log: {log}",
+  "daemonLabel": "Daemon: {mode}",
+  "approvalsNeedReview": "Approvals need review",
+  "approvalsWaitingCount": "{count} approvals waiting",
+  "approvalsStaleCount": "Update failed · showing the last known count",
+  "approvalsStatusUnavailable": "Approval status unavailable",
+  "approvalsSubtitle": "Review actions that request permission",
+  "searchMenuHint": "Search menu",
+  "cannotRefreshCount": "Cannot refresh; showing the last known count",
+  "statusUnavailable": "Status unavailable",
+  "loadingApprovalStatus": "Loading approval status…",
+  "noActionsWaiting": "No actions waiting",
+  "actionsWaitingCount": "{count} actions waiting",
+  "menuNotFound": "Menu not found.",
+  "turnSummaryTitle": "{count} agent steps completed (total {seconds}s)",
+  "fileChanged": "changed",
+  "openFileInPanel": "View file contents in the panel",
+  "viewDiffBackup": "View diff vs .bak",
+  "pendingCountSubtitle": "{count} pending",
+  "hooksTestSuccess": "Hook #{index} test succeeded ({count} targets)",
+  "hooksTestFailed": "Hook #{index} test failed: {errors}",
+  "hooksTestError": "Failed to test hook #{index}: {error}",
+  "deleteHookTitle": "Delete hook?",
+  "deleteHookBody": "Hook #{index} will be removed from config and runtime.",
+  "hookDeleted": "Hook #{index} deleted",
+  "hookDeleteFailed": "Failed to delete hook #{index}: {error}",
+  "hookAdded": "Hook {event} added",
+  "hookUpdated": "Hook #{index} updated",
+  "hookSaveFailed": "Failed to save hook: {error}",
+  "hooksTitle": "Hooks",
+  "hooksSubtitleEmpty": "Webhook/script event hooks",
+  "hooksSubtitle": "{rules} active hooks · {fires} fires · {failures} failures",
+  "addHookTooltip": "Add hook",
+  "noHooksData": "No hooks data yet.",
+  "noHooksInstalled": "No hooks installed.",
+  "hooksEmptyHint": "Add a webhook or script for events such as `model.switched`, or `*`.",
+  "editHookTooltip": "Edit hook",
+  "statFires": "fires",
+  "lastFireAt": "last: {at}",
+  "neverFired": "never fired",
+  "addHookTitle": "Add hook",
+  "editHookTitle": "Edit hook {event}",
+  "hookEventLabel": "Event",
+  "hookEventHint": "model.switched or *",
+  "webhookSegment": "Webhook",
+  "scriptSegment": "Script",
+  "webhookUrlLabel": "Webhook URL",
+  "scriptPathLabel": "Script path",
+  "webhookHelper": "http/https only",
+  "scriptHelper": "Workspace-relative path, no ../ or ~",
+  "timeoutLabel": "Timeout (seconds)",
+  "envLabel": "Env (optional)",
+  "hookEventRequired": "Event and target are required",
+  "hookTimeoutInvalid": "Timeout must be 1-120 seconds",
+  "hookEnvInvalid": "Env must be KEY=VALUE per line",
+  "botsTitle": "Bots",
+  "botsSubtitle": "{count} bots · session CRUD & binding",
+  "createBotTooltip": "Create new bot",
+  "filterBotsHint": "Filter by id, name, or model…",
+  "noBotsYet": "No bots yet. Create the first one with the + button",
+  "noBotsMatch": "No matching bots.",
+  "botCreated": "Bot {id} created.",
+  "botCreateFailed": "Failed to create bot: {error}",
+  "botUpdated": "Bot {id} updated.",
+  "botUpdateFailed": "Failed to update {id}: {error}",
+  "deleteBotTitle": "Delete bot {id}?",
+  "deleteBotBody": "The profile is deleted and all sessions bound to {id} will be unbound. This action cannot be undone.",
+  "botDeleted": "Bot {id} deleted.",
+  "botNotFound": "Bot {id} not found.",
+  "botDeleteFailed": "Failed to delete {id}: {error}",
+  "bindingsSheetTitle": "Session bindings — {name}",
+  "boundToThis": "bound to this bot",
+  "boundToBot": "bound to {bot}",
+  "notBound": "not bound",
+  "unbindButton": "Unbind",
+  "bindButton": "Bind",
+  "noBindableSessions": "No sessions available to bind.",
+  "boundReport": "{session} bound to {bot}.",
+  "unboundReport": "{session} unbound from {bot}.",
+  "bindFailed": "Failed to bind {session} to {bot}.",
+  "unbindFailed": "Failed to unbind {session} from {bot}.",
+  "allowlistToolCount": "allowlist of {count} tools",
+  "boundSessionCount": "{count} sessions bound",
+  "greetingPresent": "greeting set",
+  "bindingsTooltip": "Session bindings",
+  "editProfileTooltip": "Edit profile",
+  "deleteBotTooltip": "Delete bot",
+  "createBotTitle": "Create new bot",
+  "editBotTitle": "Edit bot {id}",
+  "botIdHint": "my-assistant",
+  "botNameLabel": "Name",
+  "botModelLabel": "Model (optional)",
+  "botModelHint": "leave empty to use the default model",
+  "botGreetingLabel": "Greeting (optional)",
+  "botPersonaLabel": "Persona (optional)",
+  "botAllowlistLabel": "Tool allowlist (comma-separated)",
+  "botIdInvalid": "Lowercase letters/digits, \"-\" or \"_\", starts with a letter/digit, max 64.",
+  "createButton": "Create",
+  "automationTitle": "Automation",
+  "automationSubtitleEmpty": "Daemon cron job scheduler",
+  "automationSubtitle": "{count} jobs · {active} active · stored durably in jobs.json",
+  "createJobTooltip": "Create new job",
+  "noJobsData": "No jobs data yet.",
+  "jobsEmptyGuide": "No scheduled jobs yet. Create a cron (e.g. 0 9 * * *) and a prompt; the daemon runs the prompt on schedule using any available credentials. Tap the + icon to create the first job.",
+  "jobsGuide": "A job is a scheduled prompt run by the daemon scheduler (tick ≈ 20s). missed_policy controls behavior while the daemon is down: skip does not resend, run_once runs once after startup, catch_up catches up all missed schedules.",
+  "jobToggleFailed": "Failed to update job",
+  "jobTriggerFailed": "Failed to trigger job",
+  "jobNotFoundPending": "job not found or delivery-pending",
+  "createJobTitle": "Create cron job",
+  "cronLabel": "Cron (5 fields)",
+  "cronInvalid": "a 5-field cron expression is required",
+  "promptLabel": "Prompt",
+  "promptHint": "Summarize today's tech news",
+  "promptRequired": "prompt is required",
+  "channelLabel": "Channel (default http)",
+  "channelRequired": "channel is required",
+  "timezoneLabel": "IANA timezone (default UTC)",
+  "jobCreateFailed": "Failed to create job",
+  "deleteJobTitle": "Delete job?",
+  "deleteJobBody": "Job \"{id}\" and its schedule will be permanently deleted.",
+  "jobNotFound": "job not found",
+  "jobDeleteFailed": "Failed to delete job",
+  "missedAgo": "missed {duration} ago",
+  "withinDuration": "in {duration}",
+  "lastRunAt": "· last {time}",
+  "durDays": "{n} d",
+  "durHours": "{n} h {m} m",
+  "durMinutes": "{n} m",
+  "durSeconds": "{n} s",
+  "noteOpenFailed": "Failed to open note: {error}",
+  "savedToast": "Saved.",
+  "saveFailed": "Failed to save: {error}",
+  "paletteTogglePreview": "Toggle preview",
+  "paletteSaveNote": "Save note",
+  "paletteShowLinks": "Show links panel (FR-20/21)",
+  "paletteOpen": "Open: {path}",
+  "noTemplates": "No templates yet (.simpul/templates/*.md).",
+  "pickTemplateTitle": "Pick a template (FR-43)",
+  "noteTitleFor": "Note title ({name})",
+  "noteExists": "Note already exists: {name}",
+  "noteCreated": "Note created: {name}",
+  "noteCreateFailed": "Failed to create note: {error}",
+  "htmlSaved": "HTML saved: {path}",
+  "editorTitle": "Note Editor",
+  "tooltipSplit": "Split editor + preview (FR-15)",
+  "tooltipFocus": "Focus mode (FR-15)",
+  "tooltipNoteChat": "AI chat for this note (AI-U01)",
+  "tooltipIndexStatus": "Index status (NFR-O03)",
+  "tooltipPalette": "Command palette (Ctrl+K, FR-44)",
+  "tooltipNewFromTemplate": "New note from template (FR-43)",
+  "tooltipExportHtml": "Export HTML (FR-71)",
+  "tooltipUndo": "Undo (FR-16)",
+  "tooltipRedo": "Redo (FR-16)",
+  "tooltipEditMode": "Edit mode (FR-10)",
+  "tooltipPreview": "Preview (FR-10)",
+  "tooltipSave": "Atomic save (FR-17)",
+  "vaultPathHint": "Local vault path (e.g. ~/vault)",
+  "openButton": "Open",
+  "openToEdit": "Open a note to start editing.",
+  "markdownHint": "Write markdown here…",
+  "linksPanel": "Links (FR-20/21): {backlinks} backlinks, {outgoing} outgoing, {broken} broken",
+  "backlinksLabel": "Backlinks",
+  "outgoingLabel": "Outgoing links",
+  "curatedSaved": "Curation of {file} saved",
+  "addLayerEntry": "Add layer entry",
+  "layerFieldLabel": "Layer",
+  "textLabel": "Text",
+  "tagsLabel": "Tags (comma separated)",
+  "addButton": "Add",
+  "layerEntryAdded": "Layer entry added",
+  "memorySubtitle": "{facts} facts · {layerEntries} layer entries · {ragChunks} RAG chunks",
+  "factsTab": "Facts",
+  "curatedTab": "Curation",
+  "layersTab": "Layers",
+  "ragTab": "RAG",
+  "timelineTab": "Timeline",
+  "emptyLabel": "Empty",
+  "deleteMemoryTooltip": "Delete memory",
+  "deleteMemoryTitle": "Delete memory?",
+  "deleteMemoryBody": "This fact will be removed from Tiko's storage.",
+  "noSnapshot": "No snapshot yet — press refresh.",
+  "charsBudget": "{used}/{budget} characters",
+  "curatedMemoryHint": "Curated facts",
+  "curatedUserHint": "User profile",
+  "saveButton": "Save",
+  "noLayerEntries": "No layer entries yet.",
+  "layerStatsEntry": "{layer}: {count} entries",
+  "ragSummary": "{chunks} chunks in {docs} documents",
+  "truncatedSuffix": " (truncated)",
+  "docChunks": "{chunks} chunks · {chars} characters",
+  "deleteLayerTitle": "Delete layer entry?",
+  "deleteLayerBody": "The entry will be removed from layered memory.",
+  "layerEntryDeleted": "Layer entry deleted",
+  "noText": "(no text)",
+  "createdAtLabel": "created {time}",
+  "accessSuffix": "· accessed {count}x",
+  "ownerSuffix": "· owner {owner}",
+  "sessionSuffix": "· session {session}",
+  "layerEpisodic": "episodic",
+  "layerProcedural": "procedural",
+  "layerSemantic": "semantic",
+  "providersSubtitleEmpty": "Providers & models",
+  "providersSubtitle": "{count} providers · default: {defaultId} · {overrides} session overrides",
+  "setSessionOverrideTooltip": "Set session override",
+  "noProviderData": "No provider data yet.",
+  "tierRoutingTitle": "Tier routing",
+  "tierRoute": "tier {tier} → {target}",
+  "sessionOverridesTitle": "Session overrides ({count})",
+  "noOverrides": "No overrides — every session uses the router's default provider.",
+  "overrideSuffix": "override → {value}",
+  "resetDefault": "Reset default",
+  "overridableSessionsTitle": "Sessions that can be overridden",
+  "setOverrideTitle": "Set session override",
+  "sessionIdLabel": "Session id",
+  "providerLabel": "Provider",
+  "sessionResetToast": "Session {session} is back on the default provider.",
+  "sessionProviderToast": "Session {session} now uses provider: {provider}.",
+  "unknownProviderToast": "Unknown provider: {provider}.",
+  "setProviderFailed": "Failed to set provider for session {session}: {error}",
+  "resetFailedToast": "Failed to reset session {session}.",
+  "resetProviderFailed": "Failed to reset session {session}: {error}",
+  "powerSaverPaused": "Power saver: AI paused until the device is plugged in.",
+  "askFailed": "Failed: {error}",
+  "approvalTitle": "AI approval (AI-41)",
+  "denyButton": "Deny",
+  "allowOnceButton": "Allow once",
+  "ramUsageTooltip": "Process RAM usage (AI-U03)",
+  "resumeAiTooltip": "Resume AI",
+  "pauseAiTooltip": "Pause AI (AI-U03)",
+  "aiPaused": "AI paused (AI-U03).",
+  "contextScopeLabel": "Context scope (AI-U01)",
+  "scopeThisNote": "This note",
+  "scopeThisFolder": "This note's folder",
+  "scopeVault": "Entire vault",
+  "askHint": "Ask about this note...",
+  "aiPausedShort": "AI paused",
+  "powerSaverActiveTooltip": "Power saver active",
+  "askLocalAi": "Ask local AI",
+  "localAiHint": "Local AI (Ollama) will answer using the note's context. Sources and token counts are shown below the answer (AI-U02).",
+  "contextTokens": "Context: ~{tokens} tokens (AI-U02)",
+  "scoreSuffix": "• score {score}",
+  "insertToNote": "Insert into note (AI-U05)",
+  "skillsSubtitle": "{count} skills · lifecycle & feedback",
+  "filterSkillsHint": "Filter by slug, name, or status…",
+  "noSkillsRegistered": "No skills registered yet.",
+  "noSkillsMatch": "No matching skills.",
+  "actionOkToast": "{slug}: {stage} OK{message}",
+  "@actionOkToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "actionFailToast": "{slug}: failed — {message}",
+  "@actionFailToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "lifecycleActionFailed": "Failed to {action} {slug}: {error}",
+  "@lifecycleActionFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "slug": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "approvedBy": "approved by {by}",
+  "@approvedBy": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "usesCount": "uses {n}",
+  "@usesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "successPct": "success {rate}%",
+  "@successPct": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "positiveCount": "👍 {n}",
+  "@positiveCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "negativeCount": "👎 {n}",
+  "@negativeCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gateHistoryTitle": "Gate history: {slug}",
+  "@gateHistoryTitle": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "noGateHistory": "No gate history yet.",
+  "feedbackPositiveTooltip": "👍 Feedback for {slug}",
+  "@feedbackPositiveTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNegativeTooltip": "👎 Feedback for {slug}",
+  "@feedbackNegativeTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNotAllowedTooltip": "Feedback only for trial/approved skills",
+  "lifecycleActionsTooltip": "Lifecycle actions",
+  "evaluateAction": "Evaluate (scan + golden)",
+  "approveAction": "Approve (promote)",
+  "rollbackAction": "Rollback to draft",
+  "graphTitle": "Vault Graph (Simpul)",
+  "loadingGraph": "Loading graph...",
+  "vaultNotLoaded": "Vault not loaded",
+  "loadButton": "Load",
+  "filterGraphHint": "Filter: free text or tag:x (GRA-03)",
+  "timelineTooltip": "Note timeline (GRA-05)",
+  "nodeListTooltip": "Node list (GRA-R07)",
+  "jumpHint": "Search a node then jump (GRA-I03)",
+  "jumpButton": "Jump",
+  "physicsTitle": "Layout Physics (GRA-17)",
+  "repulsionLabel": "Repulsion: {value}",
+  "@repulsionLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "springLengthLabel": "Spring length: {value}",
+  "@springLengthLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "degreeSuffix": "degree {degree}",
+  "@degreeSuffix": {
+    "placeholders": {
+      "degree": {
+        "type": "int"
+      }
+    }
+  },
+  "nodeNotFoundToast": "Node not found: {query}",
+  "@nodeNotFoundToast": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "statusLoading": "Loading...",
+  "statusNoGraph": "No graph yet — enter a vault path then Load.",
+  "statusGraph": "nodes: {nodes} | edges: {edges} | iterations: {iterations} | warm start: {warm}",
+  "@statusGraph": {
+    "placeholders": {
+      "nodes": {
+        "type": "int"
+      },
+      "edges": {
+        "type": "int"
+      },
+      "iterations": {
+        "type": "int"
+      },
+      "warm": {
+        "type": "String"
+      }
+    }
+  },
+  "securitySubtitleEmpty": "Runtime security status",
+  "securitySubtitle": "{label} · {plugins} plugins · {sessions} active sessions",
+  "@securitySubtitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "plugins": {
+        "type": "int"
+      },
+      "sessions": {
+        "type": "int"
+      }
+    }
+  },
+  "noSecurityData": "No security data yet.",
+  "panicPill": "PANIC active",
+  "stopRequestPill": "stop request active",
+  "credsEncrypted": "credentials encrypted at-rest",
+  "credsPlaintext": "credentials plaintext (chmod 600)",
+  "activeSessionsLine": "Active sessions: {count}",
+  "@activeSessionsLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyActive": "Detector active · quarantined today {used}/{max} skills with token spikes (per-skill statistical baseline)",
+  "@anomalyActive": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyInactive": "Detector inactive (opt-in via config security.token_anomaly)",
+  "baselineSamples": "{slug}: {samples} baseline samples",
+  "@baselineSamples": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "samples": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingConsent": "awaiting consent",
+  "grantedCount": "{count} grants",
+  "@grantedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notRegistered": "not registered",
+  "guardRateLine": "PromptGuard: {blocked} turns blocked, {sanitized} turns sanitized (since start) · rate anomaly: >{max} messages/{window}s per user is anomalous",
+  "@guardRateLine": {
+    "placeholders": {
+      "blocked": {
+        "type": "int"
+      },
+      "sanitized": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "window": {
+        "type": "int"
+      }
+    }
+  },
+  "lastAuditTitle": "Recent audit ({total} entries in memory)",
+  "@lastAuditTitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noAuditEntries": "No audit entries yet.",
+  "artifactsSubtitleEmpty": "Workspace file browser (read-only)",
+  "filesCount": "{count} files",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rootDir": "root",
+  "sessionLabel": "Session",
+  "allSessions": "All sessions",
+  "noArtifactData": "No artifact data yet.",
+  "upDirectory": ".. (up)",
+  "devFrameTooltip": "Frame developer mode (NFR-O01)",
+  "noPluginsRegistered": "No plugins registered.",
+  "runsSubtitleEmpty": "Inspect agent turns: active, tool steps, subagents",
+  "runsSubtitle": "{active} active · {recent} history{truncated} · {total} runs",
+  "@runsSubtitle": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "recent": {
+        "type": "int"
+      },
+      "truncated": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionActive": "ACTIVE",
+  "sectionHistory": "HISTORY",
+  "sectionCost": "COST/TOKEN ({days} DAYS)",
+  "@sectionCost": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionTeamRuns": "TEAM RUNS (Phase C)",
+  "noTeamRuns": "No team runs recorded yet.",
+  "costSummaryLine": "{turns} turns · {tokens} tokens · {tools} tools · success {rate}",
+  "@costSummaryLine": {
+    "placeholders": {
+      "turns": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "noActivityWindow": "No activity in the last {days} days.",
+  "@noActivityWindow": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "costHeaderTurn": "TURNS",
+  "costHeaderToken": "TOKENS",
+  "costHeaderSuccess": "SUCCESS",
+  "badgeSuccess": "SUCCESS",
+  "subagentFrom": "subagent of {parent}",
+  "@subagentFrom": {
+    "placeholders": {
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "@stepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokensSuffix": "{n} tokens",
+  "@tokensSuffix": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "noAnswerYet": "No answer/error yet.",
+  "noToolCalls": "No tool calls in this run.",
+  "toolStepsTitle": "Tool steps {count}:",
+  "@toolStepsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noGoal": "(no goal)",
+  "teamRunSubtitle": "{runId} · plan of {plan} tasks · {tokens} tokens",
+  "@teamRunSubtitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      },
+      "plan": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "dagRunTitle": "DAG run {runId}",
+  "@dagRunTitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "closeButton": "Close",
+  "dagHeaderLine": "{goal} · plan: {source}",
+  "@dagHeaderLine": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "noDagPlan": "DAG plan not available in this report.",
+  "taskOk": "ok",
+  "taskFailed": "failed",
+  "synthesisTitle": "Synthesis",
+  "emptySynthesis": "(empty synthesis)",
+  "reviewTitle": "Review",
+  "surfacesSubtitleEmpty": "Generative A2UI: refresh to load",
+  "surfacesSubtitle": "{count} stored surfaces · fail-closed",
+  "@surfacesSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noSurfaces": "No surfaces yet. Ask the agent to render UI with the render_a2ui tool.",
+  "deleteSurfaceTitle": "Delete surface?",
+  "deleteSurfaceBody": "{id} and its on-disk snapshot will be deleted.",
+  "@deleteSurfaceBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteSurfaceTooltip": "Delete surface",
+  "noSurfaceId": "(no id)",
+  "surfaceNotFound": "Surface \"{id}\" not found.",
+  "@surfaceNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "surfaceDetailTitle": "Surface {id}",
+  "@surfaceDetailTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "componentCount": "{count} components",
+  "@componentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smartHomeExecResult": "Executed {device}: {result}",
+  "@smartHomeExecResult": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecFailed": "Execution failed: {error}",
+  "@smartHomeExecFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecTitle": "Execute: {device}",
+  "@smartHomeExecTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "commandLabel": "Command (JSON object)",
+  "sendButton": "Send",
+  "smartHomeSubtitleEmpty": "Home Assistant / Tuya / eWeLink devices via agentd",
+  "smartHomeSubtitle": "{providers} providers · {devices} devices · execution via approval gate",
+  "@smartHomeSubtitle": {
+    "placeholders": {
+      "providers": {
+        "type": "int"
+      },
+      "devices": {
+        "type": "int"
+      }
+    }
+  },
+  "smartHomeUnavailable": "Smart home unavailable.",
+  "smartHomeNoDevices": "No devices. Make sure provider env (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) is set on the daemon.",
+  "pluginsSubtitleEmpty": "Plugins, tools, MCP",
+  "pluginsSubtitle": "{plugins} plugins ({pending} awaiting consent) · {tools} tools · {mcp} MCP servers",
+  "@pluginsSubtitle": {
+    "placeholders": {
+      "plugins": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "mcp": {
+        "type": "int"
+      }
+    }
+  },
+  "noPluginData": "No plugin data yet.",
+  "toolsRegisteredTitle": "Registered tools ({count})",
+  "@toolsRegisteredTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyToolRegistry": "Host registry is empty.",
+  "toolTimeoutSuffix": "timeout {sec}s",
+  "@toolTimeoutSuffix": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "toolDescriptionWithTimeout": "{description} · timeout {sec}s",
+  "@toolDescriptionWithTimeout": {
+    "placeholders": {
+      "description": {
+        "type": "String"
+      },
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpServersTitle": "MCP servers ({count})",
+  "@mcpServersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentPluginEventsTitle": "Recent plugin events",
+  "consentFailed": "Failed to {action} consent for {plugin}: {error}",
+  "@consentFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "plugin": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "grantedBadge": "ok·{perm}",
+  "@grantedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "requestedBadge": "requested·{perm}",
+  "@requestedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "approveButton": "Approve",
+  "revokeConsentButton": "Revoke consent",
+  "statePlanning": "PLANNING",
+  "stateRunning": "RUNNING",
+  "stateCancelling": "CANCELLING",
+  "stateCancelled": "CANCELLED",
+  "stateFinished": "FINISHED",
+  "stateFailed": "FAILED",
+  "stateOk": "OK",
+  "statePending": "QUEUED",
+  "missionRunNotFound": "Run {runId} not found or already finished",
+  "@missionRunNotFound": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "stopSignalSent": "Stop signal sent to run {runId}",
+  "@stopSignalSent": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "missionTitleActive": "{count} active runs",
+  "@missionTitleActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "missionTitleIdle": "No active runs",
+  "missionEmptySnapshot": "No snapshot yet — press refresh. Run a team from the Bots page or the CLI `tiko team run`.",
+  "noTeamRunsRecorded": "No active/recorded team runs.",
+  "progressLine": "Progress: {done}/{total} nodes done",
+  "@progressLine": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stopTooltip": "Stop (cooperative)",
+  "withoutAgent": "no agent",
+  "indexStatusTitle": "Index Status (NFR-O03)",
+  "rowVault": "Vault",
+  "rowIndexedNotes": "Indexed notes",
+  "rowTotalWords": "Total words",
+  "rowOutgoingLinks": "Outgoing links",
+  "rowBrokenLinks": "Broken links",
+  "rowUniqueTags": "Unique tags",
+  "rowScanDuration": "Scan duration",
+  "pluginStatusPending": "awaiting consent",
+  "pluginStatusRegistered": "registered",
+  "pluginStatusInactive": "inactive",
+  "eventsSubtitle": "{count} runtime events",
+  "eventsFeedNote": "The feed refreshes every 15 seconds; approval decisions from all clients appear here.",
+  "noEvents": "No events yet.",
+  "channelsSubtitleEmpty": "Gateway channel status",
+  "channelsSubtitle": "{total} channels · {active} active · setup via env + restart",
+  "noChannelData": "No channel data yet.",
+  "setupTitle": "Setup",
+  "channelsSetupBody": "Channels are configured through environment variables when the daemon starts (telegram/discord/email/whatsapp/slack/signal/matrix/openai). The GUI is read-only: change the env and restart the daemon to apply.",
+  "auditSubtitle": "{total} matching entries · showing {shown}",
+  "noAuditQuery": "No audit query yet — press search.",
+  "noAuditMatches": "No matching entries.",
+  "searchTooltip": "Search",
+  "searchButton": "Search",
+  "auditToolHint": "tool (e.g. shell)",
+  "auditSessionHint": "session (e.g. web:default)",
+  "auditRiskAll": "all risk",
+  "auditVerdictAll": "all verdicts",
+  "taintOnlyLabel": "taint only",
+  "loadMore": "Load next",
+  "tasksSubtitle": "{count} tasks · read-only",
+  "kanbanEmpty": "(empty)",
+  "claimedBy": "by {who}",
+  "auditSubtitleEmpty": "Query runtime audit entries (more detailed than the Security summary)",
+  "paletteHint": "Type a command or note name...",
+  "paletteNoMatch": "No matching commands.",
+  "logsSubtitle": "{count} log files",
+  "logsSearchHint": "Search file names or log contents…",
+  "logsPickFile": "Select a log file.",
+  "logsTruncated": "[truncated, last {bytes} B]",
+  "noMemoryLayers": "No layered memory to plot yet — add via the Layers tab.",
+  "memoryTimelineHeader": "Timeline of {count} entries",
+  "memoryTruncatedSuffix": "(truncated from {total})",
+  "memorySortedNewest": "newest first",
+  "dateEntries": "{date} · {count} entries",
+  "accessCount": "accesses {count}",
+  "sourceSessionLabel": "session {session}",
+  "lastAccessedLabel": "last {time}",
+  "importanceLabel": "importance {value}",
+  "deleteEntryTooltip": "Delete entry",
+  "noTimeLabel": "(no time)",
+  "workspaceFilesTitle": "Workspace files",
+  "filesTruncatedSuffix": "(truncated)",
+  "rootLabel": "root",
+  "refreshFilesTooltip": "Reload file list",
+  "closePanelTooltip": "Close file panel",
+  "sessionThis": "This session",
+  "noArtifactListing": "No artifacts listing yet.",
+  "upOneLevel": ".. (up)",
+  "chatTyping": "Writing…",
+  "chatComposing": "Composing…",
+  "chatTurnStopped": "(turn stopped)",
+  "chatTurnDone": "(done)",
+  "chatDaemonNotStopped": "Daemon has not confirmed the stop. The turn is still running.",
+  "failedPrefix2": "Failed",
+  "chatFailedConnection": "Failed: connection closed before the turn finished.",
+  "chatDecideSendFailed": "Failed to send decision: {error}",
+  "chatUiActionSendFailed": "Failed to send UI action: {error}",
+  "chatTranscriptLoadFailed": "Failed to load session transcript: {error}",
+  "chatApprovalState": "Approval {id}: {state}.",
+  "chatApprovalExpired": "Approval {id} is no longer pending or has expired.",
+  "chatStatusOnline": "online",
+  "chatStatusOffline": "offline"
 }

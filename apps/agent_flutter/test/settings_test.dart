@@ -1,3 +1,4 @@
+import 'package:agent_flutter/l10n/generated/app_localizations.dart';
 import 'package:agent_flutter/ui/settings_store.dart';
 import 'package:agent_flutter/ui/settings_view.dart';
 import 'package:agent_flutter/ui/theme.dart';
@@ -70,6 +71,9 @@ void main() {
     var latest = AppSettings();
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: SettingsView(
             settings: latest,
@@ -103,6 +107,9 @@ void main() {
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: SettingsView(
             settings: AppSettings(),
@@ -127,6 +134,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: SettingsView(
             settings: AppSettings(),
@@ -184,6 +194,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: SettingsView(
             settings: AppSettings(),

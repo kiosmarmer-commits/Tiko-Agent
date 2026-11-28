@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -70,26 +71,26 @@ class _BotsPageState extends State<BotsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final bots = _filtered;
     return Column(
       children: [
         PageHeader(
-          title: 'Bots',
-          subtitle:
-              '${widget.bots.length} bot \u00b7 CRUD & binding sesi',
+          title: loc.botsTitle,
+          subtitle: loc.botsSubtitle(widget.bots.length),
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onCreate != null)
                 IconButton(
-                  tooltip: 'Buat bot baru',
+                  tooltip: loc.createBotTooltip,
                   onPressed: () => _openCreateDialog(context),
                   icon: const Icon(Icons.add),
                 ),
               if (widget.onRefresh != null)
                 IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -107,11 +108,11 @@ class _BotsPageState extends State<BotsPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Saring id, nama, atau model\u2026',
-              border: OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.search),
+              hintText: loc.filterBotsHint,
+              border: const OutlineInputBorder(),
             ),
             onChanged: (v) => setState(() => _query = v),
           ),
@@ -121,8 +122,8 @@ class _BotsPageState extends State<BotsPage> {
               ? StatusViews.empty(
                   context,
                   message: _query.isEmpty
-                      ? 'Belum ada bot. Buat bot pertama lewat tombol +'
-                      : 'Tidak ada bot yang cocok.',
+                      ? loc.noBotsYet
+                      : loc.noBotsMatch,
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 16),
@@ -153,6 +154,7 @@ class _BotsPageState extends State<BotsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     final created = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => const _BotDialog(),
@@ -162,12 +164,12 @@ class _BotsPageState extends State<BotsPage> {
       await widget.onCreate!(created);
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text('Bot ${created['id']} dibuat.'),
+        content: Text(loc.botCreated(created['id'] as String)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal membuat bot: $e'),
+        content: Text(loc.botCreateFailed('$e')),
       ));
     }
   }
@@ -176,6 +178,7 @@ class _BotsPageState extends State<BotsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     final updated = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _BotDialog(existing: bot),
@@ -185,12 +188,12 @@ class _BotsPageState extends State<BotsPage> {
       await widget.onUpdate!(bot.id, updated);
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text('Bot ${bot.id} diperbarui.'),
+        content: Text(loc.botUpdated(bot.id)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal memperbarui ${bot.id}: $e'),
+        content: Text(loc.botUpdateFailed(bot.id, '$e')),
       ));
     }
   }
@@ -199,22 +202,20 @@ class _BotsPageState extends State<BotsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Hapus bot ${bot.id}?'),
-        content: Text(
-          'Profil dihapus dan semua sesi yang ter-bind ke ${bot.id} akan '
-          'dilepas. Tindakan ini tidak bisa dibatalkan.',
-        ),
+        title: Text(loc.deleteBotTitle(bot.id)),
+        content: Text(loc.deleteBotBody(bot.id)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -224,17 +225,20 @@ class _BotsPageState extends State<BotsPage> {
       final ok = await widget.onDelete!(bot.id);
       messenger.showSnackBar(SnackBar(
         backgroundColor: ok ? okColor : failColor,
-        content: Text(ok ? 'Bot ${bot.id} dihapus.' : 'Bot ${bot.id} tidak ditemukan.'),
+        content: Text(
+          ok ? loc.botDeleted(bot.id) : loc.botNotFound(bot.id),
+        ),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal menghapus ${bot.id}: $e'),
+        content: Text(loc.botDeleteFailed(bot.id, '$e')),
       ));
     }
   }
 
   Future<void> _openBindingsSheet(BuildContext context, BotProfileItem bot) async {
+    final loc = locOf(context);
     await showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -242,8 +246,12 @@ class _BotsPageState extends State<BotsPage> {
           padding: const EdgeInsets.all(16),
           shrinkWrap: true,
           children: [
-            Text('Binding sesi \u2014 ${bot.name.isEmpty ? bot.id : bot.name}',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              loc.bindingsSheetTitle(
+                bot.name.isEmpty ? bot.id : bot.name,
+              ),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 8),
             ...widget.availableSessions.map((session) {
               final boundBot = widget.bindings[session];
@@ -266,10 +274,10 @@ class _BotsPageState extends State<BotsPage> {
                 title: Text(session),
                 subtitle: Text(
                   boundToThis
-                      ? 'ter-bind ke bot ini'
+                      ? loc.boundToThis
                       : boundBot != null
-                          ? 'ter-bind ke $boundBot'
-                          : 'belum ter-bind',
+                          ? loc.boundToBot(boundBot)
+                          : loc.notBound,
                 ),
                 trailing: boundToThis
                     ? TextButton(
@@ -280,7 +288,7 @@ class _BotsPageState extends State<BotsPage> {
                           }
                           _reportBinding(bot.id, session, bind: false, ok: ok);
                         },
-                        child: const Text('Unbind'),
+                        child: Text(loc.unbindButton),
                       )
                     : (boundBot == null
                         ? TextButton(
@@ -291,7 +299,7 @@ class _BotsPageState extends State<BotsPage> {
                               }
                               _reportBinding(bot.id, session, bind: true, ok: ok);
                             },
-                            child: const Text('Bind'),
+                            child: Text(loc.bindButton),
                           )
                         : null),
               );
@@ -300,7 +308,7 @@ class _BotsPageState extends State<BotsPage> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Belum ada sesi yang bisa di-bind.',
+                  loc.noBindableSessions,
                   style: TextStyle(color: context.simpulMuted, fontSize: 12),
                 ),
               ),
@@ -315,14 +323,17 @@ class _BotsPageState extends State<BotsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     messenger.showSnackBar(SnackBar(
       backgroundColor: ok ? okColor : failColor,
       content: Text(
         ok
             ? (bind
-                ? '$session ter-bind ke $botId.'
-                : '$session dilepas dari $botId.')
-            : 'Gagal ${bind ? 'bind' : 'unbind'} $session ${bind ? 'ke' : 'dari'} $botId.',
+                ? loc.boundReport(session, botId)
+                : loc.unboundReport(session, botId))
+            : (bind
+                ? loc.bindFailed(session, botId)
+                : loc.unbindFailed(session, botId)),
       ),
     ));
   }
@@ -345,6 +356,7 @@ class _BotCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -377,10 +389,10 @@ class _BotCard extends StatelessWidget {
           Text(
             [
               if (bot.model != null && bot.model!.isNotEmpty) bot.model!,
-              'allowlist ${bot.toolAllowlist.length} tool',
-              '$boundCount sesi ter-bind',
-              if (bot.greeting.isNotEmpty) 'greeting ada',
-            ].join(' \u00b7 '),
+              loc.allowlistToolCount(bot.toolAllowlist.length),
+              loc.boundSessionCount(boundCount),
+              if (bot.greeting.isNotEmpty) loc.greetingPresent,
+            ].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
@@ -399,18 +411,18 @@ class _BotCard extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: 'Binding sesi',
+                tooltip: loc.bindingsTooltip,
                 onPressed: onBindings,
                 icon: const Icon(Icons.link, size: 18),
               ),
               IconButton(
-                tooltip: 'Edit profil',
+                tooltip: loc.editProfileTooltip,
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 18),
               ),
               const Spacer(),
               IconButton(
-                tooltip: 'Hapus bot',
+                tooltip: loc.deleteBotTooltip,
                 onPressed: onDelete,
                 icon: Icon(Icons.delete_outline,
                     size: 18, color: context.simpulDanger),
@@ -467,8 +479,7 @@ class _BotDialogState extends State<_BotDialog> {
     final name = _name.text.trim();
     var valid = true;
     if (widget.existing == null && !_botIdPattern.hasMatch(id)) {
-      setState(() => _idError =
-          'Huruf kecil/angka, "-" atau "_", mulai huruf/angka, maks 64.');
+      setState(() => _idError = locOf(context).botIdInvalid);
       valid = false;
     }
     if (name.isEmpty) valid = false;
@@ -492,9 +503,12 @@ class _BotDialogState extends State<_BotDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final isCreate = widget.existing == null;
     return AlertDialog(
-      title: Text(isCreate ? 'Buat bot baru' : 'Edit bot ${widget.existing!.id}'),
+      title: Text(
+        isCreate ? loc.createBotTitle : loc.editBotTitle(widget.existing!.id),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -504,7 +518,7 @@ class _BotDialogState extends State<_BotDialog> {
                 controller: _id,
                 decoration: InputDecoration(
                   labelText: 'id',
-                  hintText: 'helper',
+                  hintText: loc.botIdHint,
                   errorText: _idError,
                   border: const OutlineInputBorder(),
                 ),
@@ -521,44 +535,44 @@ class _BotDialogState extends State<_BotDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'Nama',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.botNameLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _model,
-              decoration: const InputDecoration(
-                labelText: 'Model (opsional)',
-                hintText: 'kosongkan untuk memakai model default',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.botModelLabel,
+                hintText: loc.botModelHint,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _greeting,
-              decoration: const InputDecoration(
-                labelText: 'Greeting (opsional)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.botGreetingLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _persona,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Persona (opsional)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.botPersonaLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _allowlist,
-              decoration: const InputDecoration(
-                labelText: 'Tool allowlist (pisah koma)',
+              decoration: InputDecoration(
+                labelText: loc.botAllowlistLabel,
                 hintText: 'read_file, shell',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -567,14 +581,14 @@ class _BotDialogState extends State<_BotDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: Text(loc.cancel),
         ),
         FilledButton(
           onPressed: () {
             final body = _submit();
             if (body != null) Navigator.of(context).pop(body);
           },
-          child: Text(isCreate ? 'Buat' : 'Simpan'),
+          child: Text(isCreate ? loc.createButton : loc.save),
         ),
       ],
     );

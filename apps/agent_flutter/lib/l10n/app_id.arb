@@ -99,7 +99,7 @@
   "exportTitleMd": "Ekspor percakapan (md)",
   "copyToClipboard": "Salin ke clipboard",
   "close": "Tutup",
-  "exportFailed": "Gagal mengekspor sesi: {error}",
+  "exportFailed": "Gagal mengekspor: {error}",
   "@exportFailed": {
     "placeholders": {
       "error": {
@@ -120,5 +120,2283 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsScopeDevice": "Perangkat — tersimpan lokal di perangkat ini (shared_preferences)",
+  "sectionAppearance": "Tampilan",
+  "themeModeLabel": "Mode tema",
+  "themeSystem": "Sistem",
+  "themeDark": "Gelap",
+  "themeLight": "Terang",
+  "accentColor": "Warna aksen",
+  "settingsScopeCredentials": "Kredensial — hanya di memori sesi, tidak pernah dipersist",
+  "sectionConnection": "Koneksi",
+  "invalidUrl": "Masukkan URL HTTP(S) yang valid.",
+  "bearerTokenOptional": "Bearer token (opsional)",
+  "bearerTokenHelper": "Tidak diperlukan saat UI ini dilayani langsung oleh daemon (sama-origin) — koneksi memakai sesi cookie otomatis. Hanya di memori sesi; tidak disimpan ke penyimpanan perangkat.",
+  "hide": "Sembunyikan",
+  "show": "Tampilkan",
+  "connecting": "Menghubungkan ke daemon…",
+  "configUpdated": "Konfigurasi diperbarui. Status sedang diperiksa…",
+  "connectFailed": "Gagal menghubungkan: {error}",
+  "@connectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "saveAndConnect": "Simpan & hubungkan",
+  "settingsScopeDeviceShort": "Perangkat — tersimpan lokal",
+  "sectionBehavior": "Perilaku",
+  "ollamaHost": "Host Ollama",
+  "vaultPath": "Path vault",
+  "notSet": "(belum diatur)",
+  "autoLockLabel": "Auto-lock (menit, 0 = mati)",
+  "powerSaverTitle": "Mode hemat daya (AI-U04)",
+  "powerSaverSubtitle": "AI (embedding/LLM) hanya berjalan saat perangkat dicolokkan.",
+  "multiPaneTitle": "Multi-pane workspace (GUI-P2-03)",
+  "multiPaneSubtitle": "Layar lebar: pane sesi + chat + inspector berdampingan.",
+  "advancedModeTitle": "Mode Advanced (GUI-P2-01)",
+  "advancedModeSubtitle": "Simple: Chat, Workspace, Activity, Approvals, Chat history, Tasks, Memory, dan Settings. Advanced: semua modul.",
+  "voiceReplyTitle": "Balasan suara (Voice UI)",
+  "voiceReplySubtitle": "Bacakan balasan Tiko dengan TTS perangkat; dikte tersedia via tombol mic.",
+  "daemonScopeCaption": "Daemon — status runtime, read-only (config immutable: ubah config + restart)",
+  "sectionDaemon": "Daemon",
+  "daemonScopeCaptionShort": "Daemon — status runtime, read-only",
+  "daemonStatusSection": "Daemon — status runtime",
+  "daemonConfigTitle": "Konfigurasi daemon",
+  "daemonConfigSubtitle": "Config immutable saat daemon hidup — ubah file config lalu restart; override provider per sesi ada di halaman Providers.",
+  "hooksScopeCaption": "Event hooks webhook/script — read/write via API",
+  "manageHooks": "Kelola hooks",
+  "manageHooksSubtitle": "Lihat hook aktif, webhook/script, statistik sukses/gagal, dan test fire.",
+  "footerNote": "GUI-P1-08: tiga scope terpisah — preferensi perangkat (tersimpan lokal), kredensial (memori sesi saja), dan status daemon (read-only dari API). Bearer token tidak pernah ditulis ke shared_preferences atau localStorage.",
+  "accentSelected": "Warna aksen #{hex} dipilih",
+  "@accentSelected": {
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "accentPick": "Pilih warna aksen #{hex}",
+  "@accentPick": {
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Simpan",
+  "daemonVersion": "Versi",
+  "daemonDefaultProvider": "Provider default",
+  "daemonMemoryBackend": "Backend memori",
+  "safeMode": "Safe mode",
+  "sandbox": "Sandbox",
+  "resourceProfile": "Profil resource",
+  "sectionHooks": "Hooks",
+  "back": "Kembali",
+  "statusOnline": "Online",
+  "statusOffline": "Offline",
+  "connectionStatus": "Status koneksi",
+  "selectedCount": "{count} dipilih",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTitle": "History",
+  "visibleConversations": "{count} percakapan terlihat",
+  "@visibleConversations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savedConversations": "{count} percakapan tersimpan",
+  "@savedConversations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deselectTooltip": "Batal pilih",
+  "selectConversationsTooltip": "Pilih percakapan",
+  "deleteSelectedTooltip": "Hapus yang dipilih",
+  "newChatButton": "Chat baru",
+  "refreshHistoryTooltip": "Muat ulang history",
+  "searchHistoryHint": "Cari percakapan…",
+  "clearSearchTooltip": "Hapus pencarian",
+  "searchResults": "{count} hasil untuk “{query}”",
+  "@searchResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "pinnedGroup": "Disematkan",
+  "allFilter": "Semua",
+  "archivedFilter": "Arsip",
+  "allChannelsFilter": "Semua channel",
+  "allProviderModelFilter": "Semua provider/model",
+  "resetFilters": "Reset filter",
+  "deleteSelectedTitle": "Hapus {count} percakapan?",
+  "@deleteSelectedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteSelectedBody": "Percakapan yang dipilih akan dihapus permanen dari history.",
+  "delete": "Hapus",
+  "renameConversationTitle": "Beri nama percakapan",
+  "renameHint": "Contoh: Riset produk",
+  "deleteConversationTitle": "Hapus percakapan?",
+  "deleteConversationBody": "\"{title}\" akan dihapus dari history.",
+  "@deleteConversationBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "untitledConversation": "Percakapan tanpa judul",
+  "localChannel": "lokal",
+  "activeStatus": "Aktif",
+  "failedStatus": "gagal",
+  "turnCount": "{count} turn",
+  "@turnCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activeSessionSemantic": "{title}, sesi aktif",
+  "@activeSessionSemantic": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationOptions": "Opsi percakapan",
+  "renameAction": "Beri nama",
+  "unpinAction": "Lepas sematan",
+  "pinAction": "Sematkan (pin)",
+  "unarchiveAction": "Keluarkan dari arsip",
+  "archiveAction": "Arsipkan",
+  "duplicateForkAction": "Duplikat fork",
+  "exportMdAction": "Ekspor Markdown",
+  "exportJsonAction": "Ekspor JSON",
+  "exportTxtAction": "Ekspor teks",
+  "emptyHistory": "Belum ada percakapan",
+  "noResults": "Tidak ditemukan",
+  "emptyHistoryDetail": "Mulai chat baru untuk melihatnya di sini.",
+  "noResultsDetail": "Coba kata kunci lain.",
+  "unknownTime": "Waktu tidak diketahui",
+  "justNow": "Baru saja",
+  "minutesAgo": "{count} m lalu",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count} j lalu",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count} hari lalu",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noDateGroup": "Tanpa tanggal",
+  "todayGroup": "Hari ini",
+  "yesterdayGroup": "Kemarin",
+  "thisWeekGroup": "Minggu ini",
+  "olderGroup": "Lebih lama",
+  "loadingLabel": "Memuat…",
+  "retryLabel": "Coba lagi",
+  "errorPrefix": "Error",
+  "reloadSessionsTooltip": "Muat ulang sesi",
+  "noSessionsYet": "Belum ada sesi.",
+  "reloadRunsTooltip": "Muat ulang runs",
+  "runsTab": "Runs",
+  "filesTab": "Files",
+  "inspectorTitle": "Inspector",
+  "noSnapshotYet": "Belum ada snapshot — tekan muat ulang.",
+  "noRunsRecorded": "Belum ada run terekam.",
+  "noArtifactsLoaded": "Belum ada file artifacts yang dimuat.",
+  "listTruncatedHint": "Daftar terpotong — buka halaman Artifacts.",
+  "badgeRunning": "RUNNING",
+  "badgeError": "ERROR",
+  "badgeFailed": "GAGAL",
+  "badgeDone": "SELESAI",
+  "noInput": "(tanpa input)",
+  "stepsCount": "{count} langkah",
+  "@stepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionSent": "Aksi \"{action}\" terkirim{preview}",
+  "@actionSent": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "preview": {
+        "type": "String"
+      }
+    }
+  },
+  "surfaceActionFailed": "Gagal mengirim aksi surface: {error}",
+  "@surfaceActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "fileDownloaded": "File terunduh: {name}",
+  "@fileDownloaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFileFailed": "Gagal mengunduh file: {error}",
+  "@downloadFileFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "artifactPublishedTitle": "Artifact dipublikasikan",
+  "artifactPublishedBody": "Salinan read-only tersimpan di workspace daemon:",
+  "copyShareMessage": "Salin pesan share",
+  "publishFailed": "Gagal mempublikasikan: {error}",
+  "@publishFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "layerEntryDeleteFailed": "Entri lapisan tidak ditemukan atau gagal dihapus.",
+  "modelAvailableTitle": "Model tersedia — {provider}",
+  "@modelAvailableTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerNotFound": "Provider \"{provider}\" tidak ditemukan.",
+  "@providerNotFound": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerSwitchFailed": "Gagal mengganti provider: {error}",
+  "@providerSwitchFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "openPageHint": "Buka halaman {page}",
+  "@openPageHint": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "reloadAdminData": "Muat ulang data admin",
+  "reloadAdminHint": "Semua GET dashboard dipanggil ulang",
+  "approvalStale": "Approval {id} tidak lagi pending atau sudah kedaluwarsa.",
+  "@approvalStale": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalDecisionFailed": "Gagal mengirim keputusan approval: {error}",
+  "@approvalDecisionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRenameNotFound": "Sesi tidak ditemukan atau gagal diubah.",
+  "sessionRenameFailed": "Gagal mengubah nama sesi: {error}",
+  "@sessionRenameFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionDeleteNotFound": "Sesi tidak ditemukan atau gagal dihapus.",
+  "sessionDeleteFailed": "Gagal menghapus sesi: {error}",
+  "@sessionDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionPinFailed": "Gagal mengubah sematan sesi: {error}",
+  "@sessionPinFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionArchiveFailed": "Gagal mengubah arsip sesi: {error}",
+  "@sessionArchiveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionDuplicateFailed": "Gagal menduplikat sesi: {error}",
+  "@sessionDuplicateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "exportConversationTitle": "Ekspor percakapan ({format})",
+  "@exportConversationTitle": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyContent": "(kosong)",
+  "sessionExportFailed": "Gagal mengekspor sesi: {error}",
+  "@sessionExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkDeletePartial": "Sebagian sesi gagal dihapus ({deleted}/{total}).",
+  "@bulkDeletePartial": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkDeleteFailed": "Gagal menghapus sesi terpilih: {error}",
+  "@bulkDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryDeleteNotFound": "Memori tidak ditemukan atau gagal dihapus.",
+  "memoryDeleteFailed": "Gagal menghapus memori: {error}",
+  "@memoryDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsUnavailable": "TTS tidak tersedia: {error}",
+  "@ttsUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceUnavailable": "Suara tidak tersedia: {error}",
+  "@voiceUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sendMessageFailed": "Gagal mengirim pesan: {error}",
+  "@sendMessageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pickModelTooltip": "Pilih model AI untuk sesi ini",
+  "contextRefTooltip": "Context reference {kind}: {target}",
+  "@contextRefTooltip": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "reloadTooltip": "Muat ulang",
+  "noHealthData": "belum ada data kesehatan",
+  "healthy": "sehat",
+  "circuitOpen": "circuit open",
+  "failuresCount": "{count} gagal",
+  "@failuresCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpActive": "aktif",
+  "mcpInactive": "nonaktif",
+  "noMcpServers": "Tidak ada server MCP dikonfigurasi.",
+  "noPendingApprovals": "Tidak ada pending",
+  "pendingDecisionCount": "{count} menunggu keputusan",
+  "@pendingDecisionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentEvents": "Events terbaru",
+  "noApprovalRequests": "Tidak ada permintaan izin.",
+  "historySection": "Riwayat",
+  "dashboardTitle": "Dashboard",
+  "runtimeCard": "Runtime",
+  "routingCard": "Routing",
+  "mcpCard": "MCP",
+  "approvalsCard": "Approvals",
+  "doctorCard": "Doctor",
+  "moreTitle": "More",
+  "daemonManualDetail": "Daemon tidak di-bootstrap otomatis; gunakan koneksi manual di atas.",
+  "daemonReused": "daemon berjalan (reuse)",
+  "daemonReusedDetail": "Terhubung ke daemon yang sudah sehat di {url}. Home: {home}",
+  "@daemonReusedDetail": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      },
+      "home": {
+        "type": "String"
+      }
+    }
+  },
+  "daemonSpawned": "daemon di-spawn otomatis",
+  "daemonSpawnedDetail": "Agentd diluncurkan dari binary bundled (pid {pid}). Home: {home}. Log: {log}",
+  "@daemonSpawnedDetail": {
+    "placeholders": {
+      "pid": {
+        "type": "String"
+      },
+      "home": {
+        "type": "String"
+      },
+      "log": {
+        "type": "String"
+      }
+    }
+  },
+  "daemonLabel": "Daemon: {mode}",
+  "@daemonLabel": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalsNeedReview": "Approval perlu diperiksa",
+  "approvalsWaitingCount": "{count} approval menunggu",
+  "@approvalsWaitingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalsStaleCount": "Gagal diperbarui · menampilkan jumlah terakhir yang diketahui",
+  "approvalsStatusUnavailable": "Status approval belum tersedia",
+  "approvalsSubtitle": "Tinjau tindakan yang meminta izin",
+  "searchMenuHint": "Cari menu",
+  "cannotRefreshCount": "Tidak dapat diperbarui; jumlah terakhir ditampilkan",
+  "statusUnavailable": "Status belum tersedia",
+  "loadingApprovalStatus": "Memuat status approval…",
+  "noActionsWaiting": "Tidak ada tindakan menunggu",
+  "actionsWaitingCount": "{count} tindakan menunggu",
+  "@actionsWaitingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "menuNotFound": "Menu tidak ditemukan.",
+  "turnSummaryTitle": "{count} langkah agent selesai (total {seconds}s)",
+  "@turnSummaryTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "fileChanged": "berubah",
+  "openFileInPanel": "Lihat isi file di panel",
+  "viewDiffBackup": "Lihat diff vs .bak",
+  "pendingCountSubtitle": "{count} pending",
+  "@pendingCountSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hooksTestSuccess": "Test hook #{index} berhasil ({count} target)",
+  "@hooksTestSuccess": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hooksTestFailed": "Test hook #{index} gagal: {errors}",
+  "@hooksTestFailed": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "errors": {
+        "type": "String"
+      }
+    }
+  },
+  "hooksTestError": "Gagal test hook #{index}: {error}",
+  "@hooksTestError": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteHookTitle": "Hapus hook?",
+  "deleteHookBody": "Hook #{index} akan dihapus dari config dan runtime.",
+  "@deleteHookBody": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hookDeleted": "Hook #{index} dihapus",
+  "@hookDeleted": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hookDeleteFailed": "Gagal hapus hook #{index}: {error}",
+  "@hookDeleteFailed": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hookAdded": "Hook {event} ditambahkan",
+  "@hookAdded": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "hookUpdated": "Hook #{index} diperbarui",
+  "@hookUpdated": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "hookSaveFailed": "Gagal menyimpan hook: {error}",
+  "@hookSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hooksTitle": "Hooks",
+  "hooksSubtitleEmpty": "Event hooks webhook/script",
+  "hooksSubtitle": "{rules} hook aktif · {fires} fire · {failures} gagal",
+  "@hooksSubtitle": {
+    "placeholders": {
+      "rules": {
+        "type": "int"
+      },
+      "fires": {
+        "type": "int"
+      },
+      "failures": {
+        "type": "int"
+      }
+    }
+  },
+  "addHookTooltip": "Tambah hook",
+  "noHooksData": "Belum ada data hooks.",
+  "noHooksInstalled": "Belum ada hook terpasang.",
+  "hooksEmptyHint": "Tambahkan webhook atau script untuk event seperti `model.switched`, atau `*`.",
+  "editHookTooltip": "Ubah hook",
+  "statFires": "fire",
+  "lastFireAt": "terakhir: {at}",
+  "@lastFireAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "neverFired": "belum pernah fire",
+  "addHookTitle": "Tambah hook",
+  "editHookTitle": "Ubah hook {event}",
+  "@editHookTitle": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "hookEventLabel": "Event",
+  "hookEventHint": "model.switched atau *",
+  "webhookSegment": "Webhook",
+  "scriptSegment": "Script",
+  "webhookUrlLabel": "URL webhook",
+  "scriptPathLabel": "Path script",
+  "webhookHelper": "Hanya http/https",
+  "scriptHelper": "Path relatif workspace, tanpa ../ atau ~",
+  "timeoutLabel": "Timeout (detik)",
+  "envLabel": "Env (opsional)",
+  "hookEventRequired": "Event dan target wajib diisi",
+  "hookTimeoutInvalid": "Timeout 1-120 detik",
+  "hookEnvInvalid": "Env harus format KEY=VALUE per baris",
+  "botsTitle": "Bots",
+  "botsSubtitle": "{count} bot · CRUD & binding sesi",
+  "@botsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "createBotTooltip": "Buat bot baru",
+  "filterBotsHint": "Saring id, nama, atau model…",
+  "noBotsYet": "Belum ada bot. Buat bot pertama lewat tombol +",
+  "noBotsMatch": "Tidak ada bot yang cocok.",
+  "botCreated": "Bot {id} dibuat.",
+  "@botCreated": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botCreateFailed": "Gagal membuat bot: {error}",
+  "@botCreateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "botUpdated": "Bot {id} diperbarui.",
+  "@botUpdated": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botUpdateFailed": "Gagal memperbarui {id}: {error}",
+  "@botUpdateFailed": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteBotTitle": "Hapus bot {id}?",
+  "@deleteBotTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteBotBody": "Profil dihapus dan semua sesi yang ter-bind ke {id} akan dilepas. Tindakan ini tidak bisa dibatalkan.",
+  "@deleteBotBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botDeleted": "Bot {id} dihapus.",
+  "@botDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botNotFound": "Bot {id} tidak ditemukan.",
+  "@botNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botDeleteFailed": "Gagal menghapus {id}: {error}",
+  "@botDeleteFailed": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "bindingsSheetTitle": "Binding sesi — {name}",
+  "@bindingsSheetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "boundToThis": "ter-bind ke bot ini",
+  "boundToBot": "ter-bind ke {bot}",
+  "@boundToBot": {
+    "placeholders": {
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "notBound": "belum ter-bind",
+  "unbindButton": "Unbind",
+  "bindButton": "Bind",
+  "noBindableSessions": "Belum ada sesi yang bisa di-bind.",
+  "boundReport": "{session} ter-bind ke {bot}.",
+  "@boundReport": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "unboundReport": "{session} dilepas dari {bot}.",
+  "@unboundReport": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "bindFailed": "Gagal bind {session} ke {bot}.",
+  "@bindFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "unbindFailed": "Gagal unbind {session} dari {bot}.",
+  "@unbindFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "allowlistToolCount": "allowlist {count} tool",
+  "@allowlistToolCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "boundSessionCount": "{count} sesi ter-bind",
+  "@boundSessionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "greetingPresent": "greeting ada",
+  "bindingsTooltip": "Binding sesi",
+  "editProfileTooltip": "Edit profil",
+  "deleteBotTooltip": "Hapus bot",
+  "createBotTitle": "Buat bot baru",
+  "editBotTitle": "Edit bot {id}",
+  "@editBotTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "botIdHint": "asisten-riset",
+  "botNameLabel": "Nama",
+  "botModelLabel": "Model (opsional)",
+  "botModelHint": "kosongkan untuk memakai model default",
+  "botGreetingLabel": "Greeting (opsional)",
+  "botPersonaLabel": "Persona (opsional)",
+  "botAllowlistLabel": "Tool allowlist (pisah koma)",
+  "botIdInvalid": "Huruf kecil/angka, \"-\" atau \"_\", mulai huruf/angka, maks 64.",
+  "createButton": "Buat",
+  "automationTitle": "Automation",
+  "automationSubtitleEmpty": "Cron job scheduler daemon",
+  "automationSubtitle": "{count} job · {active} aktif · disimpan durabel di jobs.json",
+  "@automationSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "active": {
+        "type": "int"
+      }
+    }
+  },
+  "createJobTooltip": "Buat job baru",
+  "noJobsData": "Belum ada data job.",
+  "jobsEmptyGuide": "Belum ada job terjadwal. Buat cron (mis. 0 9 * * *) dan prompt; daemon menjalankan prompt pada jadwal persetujuan lewat kredensial siapa pun. Klik ikon + untuk membuat job pertama.",
+  "jobsGuide": "Job adalah prompt terjadwal yang berjalan pada scheduler daemon (tick ≈ 20 detik). missed_policy menentukan perilaku saat daemon mati: skip tidak mengirim ulang, run_once menjalankan sekali setelah hidup, catch_up mengejar semua jadwal terlewat.",
+  "jobToggleFailed": "Gagal mengubah job",
+  "jobTriggerFailed": "Gagal memicu job",
+  "jobNotFoundPending": "job tidak ditemukan atau sedang delivery-pending",
+  "createJobTitle": "Buat cron job",
+  "cronLabel": "Cron (5 field)",
+  "cronInvalid": "wajib ekspresi cron 5 field",
+  "promptLabel": "Prompt",
+  "promptHint": "Ringkas berita teknologi hari ini",
+  "promptRequired": "prompt wajib diisi",
+  "channelLabel": "Channel (default http)",
+  "channelRequired": "channel wajib diisi",
+  "timezoneLabel": "Timezone IANA (default UTC)",
+  "jobCreateFailed": "Gagal membuat job",
+  "deleteJobTitle": "Hapus job?",
+  "deleteJobBody": "Job \"{id}\" beserta jadwalnya dihapus permanen.",
+  "@deleteJobBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "jobNotFound": "job tidak ditemukan",
+  "jobDeleteFailed": "Gagal menghapus job",
+  "missedAgo": "terlewat {duration} lalu",
+  "@missedAgo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "withinDuration": "dalam {duration}",
+  "@withinDuration": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "lastRunAt": "· terakhir {time}",
+  "@lastRunAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "durDays": "{n} hr",
+  "@durDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "durHours": "{n} j {m} m",
+  "@durHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "durMinutes": "{n} m",
+  "@durMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "durSeconds": "{n} s",
+  "@durSeconds": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "noteOpenFailed": "Gagal membuka catatan: {error}",
+  "@noteOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "savedToast": "Tersimpan.",
+  "saveFailed": "Gagal menyimpan: {error}",
+  "@saveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "paletteTogglePreview": "Toggle pratinjau",
+  "paletteSaveNote": "Simpan catatan",
+  "paletteShowLinks": "Tampilkan panel tautan (FR-20/21)",
+  "paletteOpen": "Buka: {path}",
+  "@paletteOpen": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "noTemplates": "Belum ada template (.simpul/templates/*.md).",
+  "pickTemplateTitle": "Pilih template (FR-43)",
+  "noteTitleFor": "Judul catatan ({name})",
+  "@noteTitleFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteExists": "Catatan sudah ada: {name}",
+  "@noteExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteCreated": "Catatan dibuat: {name}",
+  "@noteCreated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteCreateFailed": "Gagal membuat catatan: {error}",
+  "@noteCreateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "htmlSaved": "HTML tersimpan: {path}",
+  "@htmlSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "editorTitle": "Editor Catatan",
+  "tooltipSplit": "Bagi layar editor + pratinjau (FR-15)",
+  "tooltipFocus": "Mode fokus (FR-15)",
+  "tooltipNoteChat": "Chat AI konteks catatan (AI-U01)",
+  "tooltipIndexStatus": "Status indeks (NFR-O03)",
+  "tooltipPalette": "Command palette (Ctrl+K, FR-44)",
+  "tooltipNewFromTemplate": "Catatan baru dari template (FR-43)",
+  "tooltipExportHtml": "Ekspor HTML (FR-71)",
+  "tooltipUndo": "Undo (FR-16)",
+  "tooltipRedo": "Redo (FR-16)",
+  "tooltipEditMode": "Mode edit (FR-10)",
+  "tooltipPreview": "Pratinjau (FR-10)",
+  "tooltipSave": "Simpan atomik (FR-17)",
+  "vaultPathHint": "Path vault lokal (mis. ~/vault)",
+  "openButton": "Buka",
+  "openToEdit": "Buka catatan untuk mulai mengedit.",
+  "markdownHint": "Tulis markdown di sini…",
+  "linksPanel": "Tautan (FR-20/21): {backlinks} backlink, {outgoing} keluar, {broken} rusak",
+  "@linksPanel": {
+    "placeholders": {
+      "backlinks": {
+        "type": "int"
+      },
+      "outgoing": {
+        "type": "int"
+      },
+      "broken": {
+        "type": "int"
+      }
+    }
+  },
+  "backlinksLabel": "Backlink",
+  "outgoingLabel": "Tautan keluar",
+  "curatedSaved": "Kurasi {file} tersimpan",
+  "@curatedSaved": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "addLayerEntry": "Tambah entri lapisan",
+  "layerFieldLabel": "Lapisan",
+  "textLabel": "Teks",
+  "tagsLabel": "Tag (pisahkan koma)",
+  "addButton": "Tambah",
+  "layerEntryAdded": "Entri lapisan ditambahkan",
+  "memorySubtitle": "{facts} fakta · {layerEntries} entri berlapis · {ragChunks} chunk RAG",
+  "@memorySubtitle": {
+    "placeholders": {
+      "facts": {
+        "type": "int"
+      },
+      "layerEntries": {
+        "type": "int"
+      },
+      "ragChunks": {
+        "type": "int"
+      }
+    }
+  },
+  "factsTab": "Fakta",
+  "curatedTab": "Kurasi",
+  "layersTab": "Lapisan",
+  "ragTab": "RAG",
+  "timelineTab": "Timeline",
+  "emptyLabel": "Kosong",
+  "deleteMemoryTooltip": "Hapus memori",
+  "deleteMemoryTitle": "Hapus memori?",
+  "deleteMemoryBody": "Fakta ini akan dihapus dari penyimpanan Tiko.",
+  "noSnapshot": "Belum ada snapshot — tekan refresh.",
+  "charsBudget": "{used}/{budget} karakter",
+  "@charsBudget": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "budget": {
+        "type": "int"
+      }
+    }
+  },
+  "curatedMemoryHint": "Fakta kurasi",
+  "curatedUserHint": "Profil pengguna",
+  "saveButton": "Simpan",
+  "noLayerEntries": "Belum ada entri berlapis.",
+  "layerStatsEntry": "{layer}: {count} entri",
+  "@layerStatsEntry": {
+    "placeholders": {
+      "layer": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ragSummary": "{chunks} chunk dalam {docs} dokumen",
+  "@ragSummary": {
+    "placeholders": {
+      "chunks": {
+        "type": "int"
+      },
+      "docs": {
+        "type": "int"
+      }
+    }
+  },
+  "truncatedSuffix": " (terpotong)",
+  "docChunks": "{chunks} chunk · {chars} karakter",
+  "@docChunks": {
+    "placeholders": {
+      "chunks": {
+        "type": "int"
+      },
+      "chars": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteLayerTitle": "Hapus entri lapisan?",
+  "deleteLayerBody": "Entri akan dihapus dari memori berlapis.",
+  "layerEntryDeleted": "Entri lapisan dihapus",
+  "noText": "(tanpa teks)",
+  "createdAtLabel": "dibuat {time}",
+  "@createdAtLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "accessSuffix": "· akses {count}x",
+  "@accessSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ownerSuffix": "· owner {owner}",
+  "@ownerSuffix": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionSuffix": "· sesi {session}",
+  "@sessionSuffix": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "layerEpisodic": "episodik",
+  "layerProcedural": "prosedral",
+  "layerSemantic": "semantik",
+  "providersSubtitleEmpty": "Provider & model",
+  "providersSubtitle": "{count} provider · default: {defaultId} · {overrides} override sesi",
+  "@providersSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "defaultId": {
+        "type": "String"
+      },
+      "overrides": {
+        "type": "int"
+      }
+    }
+  },
+  "setSessionOverrideTooltip": "Set override sesi",
+  "noProviderData": "Belum ada data provider.",
+  "tierRoutingTitle": "Tier routing",
+  "tierRoute": "tier {tier} → {target}",
+  "@tierRoute": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionOverridesTitle": "Override sesi ({count})",
+  "@sessionOverridesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noOverrides": "Tidak ada override — semua sesi memakai provider default router.",
+  "overrideSuffix": "override → {value}",
+  "@overrideSuffix": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "resetDefault": "Reset default",
+  "overridableSessionsTitle": "Sesi yang bisa di-override",
+  "setOverrideTitle": "Set override sesi",
+  "sessionIdLabel": "Session id",
+  "providerLabel": "Provider",
+  "sessionResetToast": "Sesi {session} kembali memakai provider default.",
+  "@sessionResetToast": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionProviderToast": "Sesi {session} memakai provider: {provider}.",
+  "@sessionProviderToast": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownProviderToast": "Provider {provider} tidak dikenal.",
+  "@unknownProviderToast": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "setProviderFailed": "Gagal set provider sesi {session}: {error}",
+  "@setProviderFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "resetFailedToast": "Gagal mereset sesi {session}.",
+  "@resetFailedToast": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "resetProviderFailed": "Gagal mereset sesi {session}: {error}",
+  "@resetProviderFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "powerSaverPaused": "Mode hemat daya: AI dijeda sampai perangkat dicolokkan.",
+  "askFailed": "Gagal: {error}",
+  "@askFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalTitle": "Persetujuan AI (AI-41)",
+  "denyButton": "Tolak",
+  "allowOnceButton": "Izinkan sekali ini",
+  "ramUsageTooltip": "Penggunaan RAM proses (AI-U03)",
+  "resumeAiTooltip": "Lanjutkan AI",
+  "pauseAiTooltip": "Jeda AI (AI-U03)",
+  "aiPaused": "AI dijeda (AI-U03).",
+  "contextScopeLabel": "Cakupan konteks (AI-U01)",
+  "scopeThisNote": "Catatan ini",
+  "scopeThisFolder": "Folder catatan ini",
+  "scopeVault": "Seluruh vault",
+  "askHint": "Tanya tentang catatan ini...",
+  "aiPausedShort": "AI dijeda",
+  "powerSaverActiveTooltip": "Mode hemat daya aktif",
+  "askLocalAi": "Tanya AI lokal",
+  "localAiHint": "AI lokal (Ollama) akan menjawab memakai konteks catatan. Sumber dan jumlah token ditampilkan di bawah jawaban (AI-U02).",
+  "contextTokens": "Konteks: ~{tokens} token (AI-U02)",
+  "@contextTokens": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      }
+    }
+  },
+  "scoreSuffix": "• skor {score}",
+  "@scoreSuffix": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "insertToNote": "Sisipkan ke catatan (AI-U05)",
+  "skillsSubtitle": "{count} skill · lifecycle & feedback",
+  "filterSkillsHint": "Saring slug, nama, atau status…",
+  "noSkillsRegistered": "Belum ada skill terdaftar.",
+  "noSkillsMatch": "Tidak ada skill yang cocok.",
+  "actionOkToast": "{slug}: {stage} OK{message}",
+  "@actionOkToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "actionFailToast": "{slug}: gagal — {message}",
+  "@actionFailToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "lifecycleActionFailed": "Gagal {action} {slug}: {error}",
+  "@lifecycleActionFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "slug": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "approvedBy": "disetujui oleh {by}",
+  "@approvedBy": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "usesCount": "uses {n}",
+  "@usesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "successPct": "sukses {rate}%",
+  "@successPct": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "positiveCount": "👍 {n}",
+  "@positiveCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "negativeCount": "👎 {n}",
+  "@negativeCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gateHistoryTitle": "Riwayat gate {slug}",
+  "@gateHistoryTitle": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "noGateHistory": "Belum ada riwayat gate.",
+  "feedbackPositiveTooltip": "Feedback 👍 untuk {slug}",
+  "@feedbackPositiveTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNegativeTooltip": "Feedback 👎 untuk {slug}",
+  "@feedbackNegativeTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNotAllowedTooltip": "Feedback hanya untuk skill trial/approved",
+  "lifecycleActionsTooltip": "Aksi lifecycle",
+  "evaluateAction": "Evaluate (scan + golden)",
+  "approveAction": "Approve (promosikan)",
+  "rollbackAction": "Rollback ke draft",
+  "graphTitle": "Graf Vault (Simpul)",
+  "loadingGraph": "Memuat graf...",
+  "vaultNotLoaded": "Vault belum dimuat",
+  "loadButton": "Muat",
+  "filterGraphHint": "Filter: teks bebas atau tag:x (GRA-03)",
+  "timelineTooltip": "Garis waktu catatan (GRA-05)",
+  "nodeListTooltip": "Daftar node (GRA-R07)",
+  "jumpHint": "Cari node lalu lompat (GRA-I03)",
+  "jumpButton": "Lompat",
+  "physicsTitle": "Fisika Layout (GRA-17)",
+  "repulsionLabel": "Repulsi: {value}",
+  "@repulsionLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "springLengthLabel": "Panjang pegas: {value}",
+  "@springLengthLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "degreeSuffix": "derajat {degree}",
+  "@degreeSuffix": {
+    "placeholders": {
+      "degree": {
+        "type": "int"
+      }
+    }
+  },
+  "nodeNotFoundToast": "Node tidak ditemukan: {query}",
+  "@nodeNotFoundToast": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "statusLoading": "Memuat...",
+  "statusNoGraph": "Belum ada graf — isi path vault lalu Muat.",
+  "statusGraph": "node: {nodes} | edge: {edges} | iterasi: {iterations} | warm start: {warm}",
+  "@statusGraph": {
+    "placeholders": {
+      "nodes": {
+        "type": "int"
+      },
+      "edges": {
+        "type": "int"
+      },
+      "iterations": {
+        "type": "int"
+      },
+      "warm": {
+        "type": "String"
+      }
+    }
+  },
+  "securitySubtitleEmpty": "Status keamanan runtime",
+  "securitySubtitle": "{label} · {plugins} plugin · {sessions} sesi aktif",
+  "@securitySubtitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "plugins": {
+        "type": "int"
+      },
+      "sessions": {
+        "type": "int"
+      }
+    }
+  },
+  "noSecurityData": "Belum ada data keamanan.",
+  "panicPill": "PANIC aktif",
+  "stopRequestPill": "stop request aktif",
+  "credsEncrypted": "kredensial terenkripsi at-rest",
+  "credsPlaintext": "kredensial plaintext (chmod 600)",
+  "activeSessionsLine": "Sesi aktif: {count}",
+  "@activeSessionsLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyActive": "Detektor aktif · karantina hari ini {used}/{max} skill dengan lonjakan token (baseline statistik per skill)",
+  "@anomalyActive": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyInactive": "Detektor nonaktif (opt-in via config security.token_anomaly)",
+  "baselineSamples": "{slug}: {samples} sampel baseline",
+  "@baselineSamples": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "samples": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingConsent": "menunggu consent",
+  "grantedCount": "{count} izin",
+  "@grantedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notRegistered": "tidak terdaftar",
+  "guardRateLine": "PromptGuard: {blocked} turn diblokir, {sanitized} turn disanitasi (sejak start) · rate anomaly: >{max} pesan/{window}s per user dianggap anomali",
+  "@guardRateLine": {
+    "placeholders": {
+      "blocked": {
+        "type": "int"
+      },
+      "sanitized": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "window": {
+        "type": "int"
+      }
+    }
+  },
+  "lastAuditTitle": "Audit terakhir ({total} entri di memori)",
+  "@lastAuditTitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noAuditEntries": "Belum ada entri audit.",
+  "artifactsSubtitleEmpty": "Browser file workspace (read-only)",
+  "filesCount": "{count} file",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rootDir": "root",
+  "sessionLabel": "Sesi",
+  "allSessions": "Semua sesi",
+  "noArtifactData": "Belum ada data artifacts.",
+  "upDirectory": ".. (naik)",
+  "devFrameTooltip": "Mode pengembang frame (NFR-O01)",
+  "noPluginsRegistered": "Tidak ada plugin terdaftar.",
+  "runsSubtitleEmpty": "Inspeksi turn agent: aktif, langkah tool, subagent",
+  "runsSubtitle": "{active} aktif · {recent} riwayat{truncated} · {total} run",
+  "@runsSubtitle": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "recent": {
+        "type": "int"
+      },
+      "truncated": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionActive": "AKTIF",
+  "sectionHistory": "RIWAYAT",
+  "sectionCost": "BIAYA/TOKEN ({days} HARI)",
+  "@sectionCost": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionTeamRuns": "RUN TEAM (Fase C)",
+  "noTeamRuns": "Belum ada run tim terekam.",
+  "costSummaryLine": "{turns} turn · {tokens} token · {tools} tool · sukses {rate}",
+  "@costSummaryLine": {
+    "placeholders": {
+      "turns": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "noActivityWindow": "Belum ada aktivitas dalam jendela {days} hari.",
+  "@noActivityWindow": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "costHeaderTurn": "TURN",
+  "costHeaderToken": "TOKEN",
+  "costHeaderSuccess": "SUKSES",
+  "badgeSuccess": "SUKSES",
+  "subagentFrom": "subagent dari {parent}",
+  "@subagentFrom": {
+    "placeholders": {
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "tokensSuffix": "{n} token",
+  "@tokensSuffix": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "noAnswerYet": "Jawaban/kesalahan belum ada.",
+  "noToolCalls": "Tidak ada panggilan tool dalam run ini.",
+  "toolStepsTitle": "Langkah tool {count}:",
+  "@toolStepsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noGoal": "(tanpa tujuan)",
+  "teamRunSubtitle": "{runId} · rencana {plan} tugas · {tokens} token",
+  "@teamRunSubtitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      },
+      "plan": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "dagRunTitle": "DAG run {runId}",
+  "@dagRunTitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "closeButton": "Tutup",
+  "dagHeaderLine": "{goal} · rencana: {source}",
+  "@dagHeaderLine": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "noDagPlan": "Rencana DAG tidak tersedia pada laporan ini.",
+  "taskOk": "ok",
+  "taskFailed": "gagal",
+  "synthesisTitle": "Sintesis",
+  "emptySynthesis": "(synthesis kosong)",
+  "reviewTitle": "Review",
+  "surfacesSubtitleEmpty": "UI generatif A2UI: perlu refresh untuk memuat",
+  "surfacesSubtitle": "{count} surface tersimpan · fail-closed",
+  "@surfacesSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noSurfaces": "Belum ada surface. Minta agent merender UI dengan tool render_a2ui.",
+  "deleteSurfaceTitle": "Hapus surface?",
+  "deleteSurfaceBody": "{id} beserta snapshot disk-nya akan dihapus.",
+  "@deleteSurfaceBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteSurfaceTooltip": "Hapus surface",
+  "noSurfaceId": "(tanpa id)",
+  "surfaceNotFound": "Surface \"{id}\" tidak ditemukan.",
+  "@surfaceNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "surfaceDetailTitle": "Surface {id}",
+  "@surfaceDetailTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "componentCount": "{count} komponen",
+  "@componentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smartHomeExecResult": "Eksekusi {device}: {result}",
+  "@smartHomeExecResult": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecFailed": "Gagal eksekusi: {error}",
+  "@smartHomeExecFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecTitle": "Eksekusi: {device}",
+  "@smartHomeExecTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "commandLabel": "Perintah (JSON objek)",
+  "sendButton": "Kirim",
+  "smartHomeSubtitleEmpty": "Perangkat Home Assistant / Tuya / eWeLink via agentd",
+  "smartHomeSubtitle": "{providers} provider · {devices} perangkat · eksekusi lewat approval gate",
+  "@smartHomeSubtitle": {
+    "placeholders": {
+      "providers": {
+        "type": "int"
+      },
+      "devices": {
+        "type": "int"
+      }
+    }
+  },
+  "smartHomeUnavailable": "Smart-home tidak tersedia.",
+  "smartHomeNoDevices": "Tidak ada perangkat. Pastikan env provider (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) terpasang di daemon.",
+  "pluginsSubtitleEmpty": "Plugin, tools, MCP",
+  "pluginsSubtitle": "{plugins} plugin ({pending} menunggu consent) · {tools} tools · {mcp} server MCP",
+  "@pluginsSubtitle": {
+    "placeholders": {
+      "plugins": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "mcp": {
+        "type": "int"
+      }
+    }
+  },
+  "noPluginData": "Belum ada data plugin.",
+  "toolsRegisteredTitle": "Tools terdaftar ({count})",
+  "@toolsRegisteredTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyToolRegistry": "Registry host kosong.",
+  "toolTimeoutSuffix": "timeout {sec}s",
+  "@toolTimeoutSuffix": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "toolDescriptionWithTimeout": "{description} · timeout {sec}s",
+  "@toolDescriptionWithTimeout": {
+    "placeholders": {
+      "description": {
+        "type": "String"
+      },
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpServersTitle": "Server MCP ({count})",
+  "@mcpServersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentPluginEventsTitle": "Event plugin terakhir",
+  "consentFailed": "Gagal consent {action} untuk {plugin}: {error}",
+  "@consentFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "plugin": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "grantedBadge": "ok·{perm}",
+  "@grantedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "requestedBadge": "diminta·{perm}",
+  "@requestedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "approveButton": "Setujui",
+  "revokeConsentButton": "Cabut consent",
+  "statePlanning": "MERENCANAKAN",
+  "stateRunning": "BERJALAN",
+  "stateCancelling": "MEMBATALKAN",
+  "stateCancelled": "DIBATALKAN",
+  "stateFinished": "SELESAI",
+  "stateFailed": "GAGAL",
+  "stateOk": "OK",
+  "statePending": "ANTRI",
+  "missionRunNotFound": "Run {runId} tidak ditemukan atau sudah selesai",
+  "@missionRunNotFound": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "stopSignalSent": "Sinyal stop dikirim ke run {runId}",
+  "@stopSignalSent": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "missionTitleActive": "{count} run aktif",
+  "@missionTitleActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "missionTitleIdle": "Tidak ada run aktif",
+  "missionEmptySnapshot": "Belum ada snapshot — tekan refresh. Jalankan tim dari halaman Bots atau CLI `tiko team run`.",
+  "noTeamRunsRecorded": "Belum ada run tim aktif/terekam.",
+  "progressLine": "Progress: {done}/{total} node selesai",
+  "@progressLine": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stopTooltip": "Stop (kooperatif)",
+  "withoutAgent": "tanpa agent",
+  "indexStatusTitle": "Status Indeks (NFR-O03)",
+  "rowVault": "Vault",
+  "rowIndexedNotes": "Catatan terindeks",
+  "rowTotalWords": "Total kata",
+  "rowOutgoingLinks": "Tautan keluar",
+  "rowBrokenLinks": "Tautan rusak",
+  "rowUniqueTags": "Tag unik",
+  "rowScanDuration": "Durasi scan",
+  "pluginStatusPending": "menunggu consent",
+  "pluginStatusRegistered": "terdaftar",
+  "pluginStatusInactive": "tidak aktif",
+  "@pluginStatusPending": {},
+  "@pluginStatusRegistered": {},
+  "@pluginStatusInactive": {},
+  "eventsSubtitle": "{count} event runtime",
+  "eventsFeedNote": "Feed diperbarui tiap 15 detik; keputusan approval muncul di sini dari semua client.",
+  "noEvents": "Belum ada event.",
+  "channelsSubtitleEmpty": "Status channel gateway",
+  "channelsSubtitle": "{total} channel · {active} aktif · setup via env + restart",
+  "noChannelData": "Belum ada data channel.",
+  "setupTitle": "Setup",
+  "channelsSetupBody": "Channel dikonfigurasi lewat variabel environment saat daemon start (telegram/discord/email/whatsapp/slack/signal/matrix/openai). GUI bersifat read-only: ubah env lalu restart daemon untuk menerapkan.",
+  "@eventsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@channelsSubtitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "active": {
+        "type": "int"
+      }
+    }
+  },
+  "@eventsFeedNote": {},
+  "@noEvents": {},
+  "@channelsSubtitleEmpty": {},
+  "@noChannelData": {},
+  "@setupTitle": {},
+  "@channelsSetupBody": {},
+  "auditSubtitle": "{total} entri cocok · menampilkan {shown}",
+  "noAuditQuery": "Belum ada query audit — tekan cari.",
+  "noAuditMatches": "Tidak ada entri yang cocok.",
+  "searchTooltip": "Cari",
+  "searchButton": "Cari",
+  "auditToolHint": "tool (mis. shell)",
+  "auditSessionHint": "session (mis. web:default)",
+  "auditRiskAll": "risk semua",
+  "auditVerdictAll": "verdict semua",
+  "taintOnlyLabel": "taint saja",
+  "loadMore": "Muat selanjutnya",
+  "tasksSubtitle": "{count} tugas · read-only",
+  "kanbanEmpty": "(kosong)",
+  "claimedBy": "by {who}",
+  "@auditSubtitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "shown": {
+        "type": "int"
+      }
+    }
+  },
+  "@tasksSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@claimedBy": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "@noAuditQuery": {},
+  "@noAuditMatches": {},
+  "@searchTooltip": {},
+  "@searchButton": {},
+  "@auditToolHint": {},
+  "@auditSessionHint": {},
+  "@auditRiskAll": {},
+  "@auditVerdictAll": {},
+  "@taintOnlyLabel": {},
+  "@loadMore": {},
+  "@kanbanEmpty": {},
+  "auditSubtitleEmpty": "Query entri audit runtime (lebih detail dari ringkasan Security)",
+  "@auditSubtitleEmpty": {},
+  "paletteHint": "Ketik perintah atau nama catatan...",
+  "paletteNoMatch": "Tidak ada perintah yang cocok.",
+  "logsSubtitle": "{count} file log",
+  "logsSearchHint": "Cari nama file atau isi log…",
+  "logsPickFile": "Pilih file log.",
+  "logsTruncated": "[dipotong, terakhir {bytes} B]",
+  "noMemoryLayers": "Belum ada memori berlapis untuk digambarkan — tambah lewat tab Lapisan.",
+  "memoryTimelineHeader": "Timeline {count} entri",
+  "memoryTruncatedSuffix": "(terpotong dari {total})",
+  "memorySortedNewest": "diurutkan terbaru",
+  "dateEntries": "{date} · {count} entri",
+  "accessCount": "akses {count}",
+  "sourceSessionLabel": "sesi {session}",
+  "lastAccessedLabel": "terakhir {time}",
+  "importanceLabel": "importance {value}",
+  "deleteEntryTooltip": "Hapus entri",
+  "noTimeLabel": "(tanpa waktu)",
+  "workspaceFilesTitle": "File workspace",
+  "filesTruncatedSuffix": "(terpotong)",
+  "rootLabel": "root",
+  "refreshFilesTooltip": "Muat ulang daftar file",
+  "closePanelTooltip": "Tutup panel file",
+  "sessionThis": "Sesi ini",
+  "noArtifactListing": "Belum ada daftar file artifacts.",
+  "upOneLevel": ".. (naik)",
+  "@logsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@logsTruncated": {
+    "placeholders": {
+      "bytes": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTimelineHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTruncatedSuffix": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@dateEntries": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@accessCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@sourceSessionLabel": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "@lastAccessedLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@importanceLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@paletteHint": {},
+  "@paletteNoMatch": {},
+  "@logsSearchHint": {},
+  "@logsPickFile": {},
+  "@noMemoryLayers": {},
+  "@memorySortedNewest": {},
+  "@deleteEntryTooltip": {},
+  "@noTimeLabel": {},
+  "@workspaceFilesTitle": {},
+  "@filesTruncatedSuffix": {},
+  "@rootLabel": {},
+  "@refreshFilesTooltip": {},
+  "@closePanelTooltip": {},
+  "@sessionThis": {},
+  "@noArtifactListing": {},
+  "@upOneLevel": {},
+  "chatTyping": "Menulis…",
+  "chatComposing": "Menyusun…",
+  "chatTurnStopped": "(turn dihentikan)",
+  "chatTurnDone": "(selesai)",
+  "chatDaemonNotStopped": "Daemon belum mengonfirmasi penghentian. Turn masih berjalan.",
+  "failedPrefix2": "Gagal",
+  "chatFailedConnection": "Gagal: koneksi ditutup sebelum turn selesai.",
+  "chatDecideSendFailed": "Gagal mengirim keputusan: {error}",
+  "chatUiActionSendFailed": "Gagal mengirim aksi UI: {error}",
+  "chatTranscriptLoadFailed": "Gagal memuat transcript sesi: {error}",
+  "chatApprovalState": "Persetujuan {id}: {state}.",
+  "chatApprovalExpired": "Persetujuan {id} tidak lagi pending atau sudah kedaluwarsa.",
+  "chatStatusOnline": "online",
+  "chatStatusOffline": "offline",
+  "@chatDecideSendFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatUiActionSendFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatTranscriptLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatApprovalState": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatApprovalExpired": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatTyping": {},
+  "@chatComposing": {},
+  "@chatTurnStopped": {},
+  "@chatTurnDone": {},
+  "@chatDaemonNotStopped": {},
+  "@failedPrefix2": {},
+  "@chatFailedConnection": {},
+  "@chatStatusOnline": {},
+  "@chatStatusOffline": {}
 }

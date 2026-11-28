@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:simpul_core/simpul_core.dart';
 
+import '../l10n/loc.dart';
 import 'theme.dart';
 
 /// Computed index status snapshot (NFR-O03). Pure computation over a scan
@@ -59,34 +60,35 @@ Future<void> showIndexDashboard(
 ) async {
   final summary = await computeSummary(vault);
   if (!context.mounted) return;
+  final loc = locOf(context);
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Status Indeks (NFR-O03)'),
+      title: Text(loc.indexStatusTitle),
       content: SizedBox(
         width: 320,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _row('Vault', vault),
-            _row('Catatan terindeks', '${summary.noteCount}'),
-            _row('Total kata', '${summary.totalWords}'),
-            _row('Tautan keluar', '${summary.linkCount}'),
+            _row(loc.rowVault, vault),
+            _row(loc.rowIndexedNotes, '${summary.noteCount}'),
+            _row(loc.rowTotalWords, '${summary.totalWords}'),
+            _row(loc.rowOutgoingLinks, '${summary.linkCount}'),
             _row(
-              'Tautan rusak',
+              loc.rowBrokenLinks,
               '${summary.brokenLinkCount}',
               danger: summary.brokenLinkCount > 0,
             ),
-            _row('Tag unik', '${summary.tagCount}'),
-            _row('Durasi scan', '${summary.scanMs} ms'),
+            _row(loc.rowUniqueTags, '${summary.tagCount}'),
+            _row(loc.rowScanDuration, '${summary.scanMs} ms'),
           ],
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Tutup'),
+          child: Text(loc.closeButton),
         ),
       ],
     ),

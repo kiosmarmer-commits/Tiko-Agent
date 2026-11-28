@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -25,16 +26,17 @@ class EventsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final newestFirst = events.reversed.toList();
     return Column(
       children: [
         PageHeader(
           title: 'Events',
-          subtitle: '${events.length} event runtime',
+          subtitle: loc.eventsSubtitle(events.length),
           online: online,
           trailing:
               onRefresh == null ? null : IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: onRefresh, icon: const Icon(Icons.refresh)),
         ),
         if (loading) StatusViews.loadingBanner(context),
@@ -43,13 +45,13 @@ class EventsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Text(
-            'Feed diperbarui tiap 15 detik; keputusan approval muncul di sini dari semua client.',
+            loc.eventsFeedNote,
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
         ),
         Expanded(
           child: newestFirst.isEmpty
-              ? StatusViews.empty(context, message: 'Belum ada event.')
+              ? StatusViews.empty(context, message: loc.noEvents)
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 16),
                   itemCount: newestFirst.length,

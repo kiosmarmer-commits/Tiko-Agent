@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -101,16 +102,17 @@ class _LogsPageState extends State<LogsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final files = filtered;
     final lines = filteredLines;
     return Column(
       children: [
         PageHeader(
           title: 'Logs',
-          subtitle: '${widget.logs.length} file log',
+          subtitle: loc.logsSubtitle(widget.logs.length),
           online: widget.online,
           trailing: IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: loc.reloadTooltip,
             onPressed: () async {
               await widget.onRefresh();
               if (mounted && selected != null) load(selected!);
@@ -131,7 +133,7 @@ class _LogsPageState extends State<LogsPage> {
             decoration: InputDecoration(
               isDense: true,
               prefixIcon: const Icon(Icons.search),
-              hintText: 'Cari nama file atau isi log…',
+              hintText: loc.logsSearchHint,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
               ),
@@ -175,7 +177,7 @@ class _LogsPageState extends State<LogsPage> {
                                     TextStyle(color: context.simpulDanger)),
                           )
                         : content == null
-                            ? StatusViews.empty(context, message: 'Pilih file log.')
+                            ? StatusViews.empty(context, message: loc.logsPickFile)
                             : Column(
                                 crossAxisAlignment:
                                     CrossAxisAlignment.start,
@@ -184,7 +186,7 @@ class _LogsPageState extends State<LogsPage> {
                                     Padding(
                                       padding: const EdgeInsets.all(8),
                                       child: Text(
-                                        '[dipotong, terakhir ${content!.bytes} B]',
+                                        loc.logsTruncated(content!.bytes),
                                         style: TextStyle(
                                             color: context.simpulWarn,
                                             fontSize: 12),

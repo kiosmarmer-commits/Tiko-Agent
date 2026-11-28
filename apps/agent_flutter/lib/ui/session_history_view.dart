@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'page_header.dart';
 import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -117,13 +118,15 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final query = search.text.trim().toLowerCase();
     final filtered = _filtered;
     final grouped = <String, List<SessionSummary>>{};
     for (final session in filtered) {
       grouped
           .putIfAbsent(
-            _groupLabelFor(session),
+            _groupLabelFor(loc, session),
             () => [],
           )
           .add(session);
@@ -140,10 +143,12 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
       children: [
         if (!widget.embedded)
           PageHeader(
-            title: selectingNow ? '${selectedIds.length} dipilih' : 'History',
+            title: selectingNow
+                ? loc.selectedCount(selectedIds.length)
+                : loc.historyTitle,
             subtitle: selectingNow
-                ? '${filtered.length} percakapan terlihat'
-                : '${widget.sessions.length} percakapan tersimpan',
+                ? loc.visibleConversations(filtered.length)
+                : loc.savedConversations(widget.sessions.length),
             online: widget.online,
             trailing: Wrap(
               spacing: 4,
@@ -153,8 +158,8 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                   IconButton(
                     key: const Key('btn-history-select'),
                     tooltip: selectingNow
-                        ? 'Batal pilih'
-                        : 'Pilih percakapan',
+                        ? loc.deselectTooltip
+                        : loc.selectConversationsTooltip,
                     onPressed: () => setState(() {
                       selecting = !selecting;
                       selectedIds.clear();
@@ -166,7 +171,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                 if (selectingNow && selectedIds.isNotEmpty)
                   IconButton(
                     key: const Key('btn-history-bulk-delete'),
-                    tooltip: 'Hapus yang dipilih',
+                    tooltip: loc.deleteSelectedTooltip,
                     onPressed: () => _confirmBulkDelete(context),
                     icon: Icon(
                       Icons.delete_sweep,
@@ -178,10 +183,10 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                     key: const Key('btn-history-new-chat'),
                     onPressed: widget.onNewChat,
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Chat baru'),
+                    label: Text(loc.newChatButton),
                   ),
                 IconButton(
-                  tooltip: 'Muat ulang history',
+                  tooltip: loc.refreshHistoryTooltip,
                   onPressed: widget.onRefresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -200,12 +205,12 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: 'Cari percakapan…',
+              hintText: loc.searchHistoryHint,
               isDense: true,
               suffixIcon: query.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Hapus pencarian',
+                      tooltip: loc.clearSearchTooltip,
                       onPressed: () {
                         search.clear();
                         setState(() {});
@@ -233,7 +238,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
               child: Text(
-                '${filtered.length} hasil untuk “${search.text.trim()}”',
+                loc.searchResults(filtered.length, search.text.trim()),
                 style: TextStyle(color: context.simpulMuted, fontSize: 12),
               ),
             ),
@@ -259,7 +264,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                   ),
                   children: [
                     for (final entry in grouped.entries)
-                      _group(context, entry.key, entry.value),
+                      _group(context, loc, entry.key, entry.value),
                   ],
                 ),
         ),
@@ -268,11 +273,11 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
     return content;
   }
 
-  String _groupLabelFor(SessionSummary session) {
+  String _groupLabelFor(AppLocalizations loc, SessionSummary session) {
     if (!session.archived && session.pinned && viewFilter == 'all') {
-      return 'Disematkan';
+      return loc.pinnedGroup;
     }
-    return _sessionGroupLabel(session.updatedAt);
+    return _sessionGroupLabel(loc, session.updatedAt);
   }
 
   int _compareSessions(SessionSummary a, SessionSummary b) {
@@ -287,6 +292,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
 
   Widget _group(
     BuildContext context,
+    AppLocalizations loc,
     String label,
     List<SessionSummary> sessions,
   ) {
@@ -308,6 +314,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
         ),
         for (final session in sessions)
           _HistoryTile(
+            loc: loc,
             session: session,
             selected: !selecting && session.id == widget.current,
             checking: selecting && selectedIds.contains(session.id),
@@ -344,22 +351,22 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
   }
 
   Future<void> _confirmBulkDelete(BuildContext context) async {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Hapus ${selectedIds.length} percakapan?'),
-        content: const Text(
-          'Percakapan yang dipilih akan dihapus permanen dari history.',
-        ),
+        title: Text(loc.deleteSelectedTitle(selectedIds.length)),
+        content: Text(loc.deleteSelectedBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             key: const Key('btn-history-bulk-delete-confirm'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -376,25 +383,27 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
   }
 
   Future<void> _rename(BuildContext context, SessionSummary session) async {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final controller = TextEditingController(text: session.displayTitle);
     final title = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Beri nama percakapan'),
+        title: Text(loc.renameConversationTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Contoh: Riset produk'),
+          decoration: InputDecoration(hintText: loc.renameHint),
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Simpan'),
+            child: Text(loc.save),
           ),
         ],
       ),
@@ -407,19 +416,21 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
   }
 
   Future<void> _delete(BuildContext context, SessionSummary session) async {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus percakapan?'),
-        content: Text('"${session.displayTitle}" akan dihapus dari history.'),
+        title: Text(loc.deleteConversationTitle),
+        content: Text(loc.deleteConversationBody(session.displayTitle)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -455,6 +466,8 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final hasFilters = channelFilter != null || metaFilter != null;
     return Padding(
       padding: EdgeInsets.fromLTRB(embedded ? 12.0 : 20.0, 0, 12, 8),
@@ -465,19 +478,19 @@ class _FilterBar extends StatelessWidget {
         children: [
           ChoiceChip(
             key: const Key('chip-history-view-all'),
-            label: const Text('Semua'),
+            label: Text(loc.allFilter),
             selected: viewFilter == 'all',
             onSelected: enabled ? (_) => onViewChanged('all') : null,
           ),
           ChoiceChip(
             key: const Key('chip-history-view-pinned'),
-            label: const Text('Disematkan'),
+            label: Text(loc.pinnedGroup),
             selected: viewFilter == 'pinned',
             onSelected: enabled ? (_) => onViewChanged('pinned') : null,
           ),
           ChoiceChip(
             key: const Key('chip-history-view-archived'),
-            label: const Text('Arsip'),
+            label: Text(loc.archivedFilter),
             selected: viewFilter == 'archived',
             onSelected: enabled ? (_) => onViewChanged('archived') : null,
           ),
@@ -486,7 +499,7 @@ class _FilterBar extends StatelessWidget {
               width: 190,
               filterKey: 'filter-history-channel',
               value: channelFilter,
-              allLabel: 'Semua channel',
+              allLabel: loc.allChannelsFilter,
               options: [
                 for (final channel in channels) (value: channel, label: channel),
               ],
@@ -498,7 +511,7 @@ class _FilterBar extends StatelessWidget {
               width: 210,
               filterKey: 'filter-history-meta',
               value: metaFilter,
-              allLabel: 'Semua provider/model',
+              allLabel: loc.allProviderModelFilter,
               options: [for (final meta in metas) (value: meta, label: meta)],
               enabled: enabled,
               onChanged: onMetaChanged,
@@ -512,7 +525,7 @@ class _FilterBar extends StatelessWidget {
                     }
                   : null,
               icon: const Icon(Icons.filter_alt_off, size: 16),
-              label: const Text('Reset filter'),
+              label: Text(loc.resetFilters),
             ),
         ],
       ),
@@ -583,6 +596,7 @@ class _DropdownFilter extends StatelessWidget {
 
 class _HistoryTile extends StatelessWidget {
   const _HistoryTile({
+    required this.loc,
     required this.session,
     required this.selected,
     required this.checking,
@@ -597,6 +611,7 @@ class _HistoryTile extends StatelessWidget {
     this.onLongPress,
   });
 
+  final AppLocalizations loc;
   final SessionSummary session;
   final bool selected;
   final bool checking;
@@ -612,27 +627,30 @@ class _HistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = this.loc;
     final title = session.title.trim().isEmpty || session.title == session.id
-        ? 'Percakapan tanpa judul'
+        ? loc.untitledConversation
         : session.title.trim();
-    final channel = session.channel.trim().isEmpty ? 'lokal' : session.channel;
+    final channel = session.channel.trim().isEmpty
+        ? loc.localChannel
+        : session.channel;
     final statusParts = <String>[];
-    if (selected && !selectionMode) statusParts.add('Aktif');
-    if (session.lastFailed) statusParts.add('gagal');
+    if (selected && !selectionMode) statusParts.add(loc.activeStatus);
+    if (session.lastFailed) statusParts.add(loc.failedStatus);
     final meta = session.model.trim().isEmpty
         ? session.provider.trim()
         : '${session.provider.trim()} · ${session.model.trim()}';
     final subtitleParts = <String>[
       if (statusParts.isNotEmpty) statusParts.join(' · '),
-      sessionAgeLabel(session.updatedAt),
+      sessionAgeLabel(loc, session.updatedAt),
       channel,
-      '${session.turns} turn',
+      loc.turnCount(session.turns),
       if (meta.isNotEmpty) meta,
     ];
     return Semantics(
       selected: selected || checking,
       button: true,
-      label: selected ? '$title, sesi aktif' : title,
+      label: selected ? loc.activeSessionSemantic(title) : title,
       child: ListTile(
         selected: selected,
         selectedTileColor: context.simpulSurfaceSelected,
@@ -688,7 +706,7 @@ class _HistoryTile extends StatelessWidget {
         trailing: selectionMode
             ? null
             : PopupMenuButton<String>(
-                tooltip: 'Opsi percakapan',
+                tooltip: loc.conversationOptions,
                 onSelected: (action) {
                   switch (action) {
                     case 'rename':
@@ -710,42 +728,42 @@ class _HistoryTile extends StatelessWidget {
                   }
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(value: 'rename', child: Text('Beri nama')),
+                  PopupMenuItem(value: 'rename', child: Text(loc.renameAction)),
                   if (onTogglePin != null)
                     PopupMenuItem(
                       value: 'toggle_pin',
                       child: Text(session.pinned
-                          ? 'Lepas sematan'
-                          : 'Sematkan (pin)'),
+                          ? loc.unpinAction
+                          : loc.pinAction),
                     ),
                   if (onToggleArchive != null)
                     PopupMenuItem(
                       value: 'toggle_archive',
                       child: Text(session.archived
-                          ? 'Keluarkan dari arsip'
-                          : 'Arsipkan'),
+                          ? loc.unarchiveAction
+                          : loc.archiveAction),
                     ),
                   if (onDuplicate != null)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'duplicate',
-                      child: Text('Duplikat fork'),
+                      child: Text(loc.duplicateForkAction),
                     ),
                   if (onExport != null) ...[
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'export_md',
-                      child: Text('Ekspor Markdown'),
+                      child: Text(loc.exportMdAction),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'export_json',
-                      child: Text('Ekspor JSON'),
+                      child: Text(loc.exportJsonAction),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'export_txt',
-                      child: Text('Ekspor teks'),
+                      child: Text(loc.exportTxtAction),
                     ),
                   ],
                   const PopupMenuDivider(),
-                  const PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                  PopupMenuItem(value: 'delete', child: Text(loc.delete)),
                 ],
               ),
         onTap: onTap,
@@ -761,36 +779,38 @@ class _EmptyHistory extends StatelessWidget {
   final String query;
 
   @override
-  Widget build(BuildContext context) => StatusViews.empty(
-    context,
-    message: query.isEmpty ? 'Belum ada percakapan' : 'Tidak ditemukan',
-    detail: query.isEmpty
-        ? 'Mulai chat baru untuk melihatnya di sini.'
-        : 'Coba kata kunci lain.',
-    icon: Icons.forum_outlined,
-  );
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
+    return StatusViews.empty(
+      context,
+      message: query.isEmpty ? loc.emptyHistory : loc.noResults,
+      detail: query.isEmpty ? loc.emptyHistoryDetail : loc.noResultsDetail,
+      icon: Icons.forum_outlined,
+    );
+  }
 }
 
-String sessionAgeLabel(String raw) {
+String sessionAgeLabel(AppLocalizations loc, String raw) {
   final parsed = DateTime.tryParse(raw)?.toLocal();
-  if (parsed == null) return 'Waktu tidak diketahui';
+  if (parsed == null) return loc.unknownTime;
   final delta = DateTime.now().difference(parsed);
-  if (delta.isNegative || delta.inMinutes < 1) return 'Baru saja';
-  if (delta.inHours < 1) return '${delta.inMinutes} m lalu';
-  if (delta.inDays < 1) return '${delta.inHours} j lalu';
-  if (delta.inDays < 7) return '${delta.inDays} hari lalu';
+  if (delta.isNegative || delta.inMinutes < 1) return loc.justNow;
+  if (delta.inHours < 1) return loc.minutesAgo(delta.inMinutes);
+  if (delta.inDays < 1) return loc.hoursAgo(delta.inHours);
+  if (delta.inDays < 7) return loc.daysAgo(delta.inDays);
   return '${parsed.day.toString().padLeft(2, '0')}/${parsed.month.toString().padLeft(2, '0')}/${parsed.year}';
 }
 
-String _sessionGroupLabel(String raw) {
+String _sessionGroupLabel(AppLocalizations loc, String raw) {
   final parsed = DateTime.tryParse(raw)?.toLocal();
-  if (parsed == null) return 'Tanpa tanggal';
+  if (parsed == null) return loc.noDateGroup;
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final date = DateTime(parsed.year, parsed.month, parsed.day);
   final days = today.difference(date).inDays;
-  if (days <= 0) return 'Hari ini';
-  if (days == 1) return 'Kemarin';
-  if (days < 7) return 'Minggu ini';
-  return 'Lebih lama';
+  if (days <= 0) return loc.todayGroup;
+  if (days == 1) return loc.yesterdayGroup;
+  if (days < 7) return loc.thisWeekGroup;
+  return loc.olderGroup;
 }

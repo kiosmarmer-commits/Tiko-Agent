@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -71,29 +73,29 @@ class _AutomationPageState extends State<AutomationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final snapshot = widget.snapshot;
     final activeCount = snapshot?.jobs.where((j) => j.enabled).length ?? 0;
     return Column(
       children: [
         PageHeader(
-          title: 'Automation',
+          title: loc.automationTitle,
           subtitle: snapshot == null
-              ? 'Cron job scheduler daemon'
-              : '${snapshot.jobs.length} job \u00b7 $activeCount aktif \u00b7 '
-                  'disimpan durabel di jobs.json',
+              ? loc.automationSubtitleEmpty
+              : loc.automationSubtitle(snapshot.jobs.length, activeCount),
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onCreate != null && widget.online)
                 IconButton(
-                  tooltip: 'Buat job baru',
+                  tooltip: loc.createJobTooltip,
                   onPressed: () => _showCreateDialog(context),
                   icon: const Icon(Icons.add),
                 ),
               if (widget.onRefresh != null)
                 IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
             ],
           ),
@@ -108,16 +110,13 @@ class _AutomationPageState extends State<AutomationPage> {
             ),
         Expanded(
           child: snapshot == null
-              ? StatusViews.empty(context, message: 'Belum ada data job.')
+              ? StatusViews.empty(context, message: loc.noJobsData)
               : snapshot.jobs.isEmpty
                   ? ListView(
                       children: [
                         _GuideCard(
                           child: Text(
-                            'Belum ada job terjadwal. Buat cron (mis. 0 9 * * *) '
-                            'dan prompt; daemon menjalankan prompt pada jadwal '
-                            'persetujuan lewat kredensial siapa pun. Klik ikon + '
-                            'untuk membuat job pertama.',
+                            loc.jobsEmptyGuide,
                             style: TextStyle(
                                 color: context.simpulMuted, fontSize: 12),
                           ),
@@ -129,11 +128,7 @@ class _AutomationPageState extends State<AutomationPage> {
                       children: [
                         _GuideCard(
                           child: Text(
-                            'Job adalah prompt terjadwal yang berjalan pada '
-                            'scheduler daemon (tick \u2248 20 detik). missed_policy '
-                            'menentukan perilaku saat daemon mati: skip tidak '
-                            'mengirim ulang, run_once menjalankan sekali setelah '
-                            'hidup, catch_up mengejar semua jadwal terlewat.',
+                            loc.jobsGuide,
                             style: TextStyle(
                                 color: context.simpulMuted, fontSize: 12),
                           ),
@@ -151,7 +146,7 @@ class _AutomationPageState extends State<AutomationPage> {
                                             j.id, {'enabled': enabled});
                                         await widget.onRefresh?.call();
                                       },
-                                      'Gagal mengubah job',
+                                      loc.jobToggleFailed,
                                     ),
                             onDelete: widget.onDelete == null
                                 ? null
@@ -164,12 +159,11 @@ class _AutomationPageState extends State<AutomationPage> {
                                         final result = await widget.onRunNow!(j.id);
                                         if (result == null) {
                                           throw StateError(
-                                              'job tidak ditemukan atau sedang '
-                                              'delivery-pending');
+                                              loc.jobNotFoundPending);
                                         }
                                         await widget.onRefresh?.call();
                                       },
-                                      'Gagal memicu job',
+                                      loc.jobTriggerFailed,
                                     ),
                           ),
                         ),
@@ -181,6 +175,7 @@ class _AutomationPageState extends State<AutomationPage> {
   }
 
   Future<void> _showCreateDialog(BuildContext context) async {
+    final loc = locOf(context);
     final cronController = TextEditingController();
     final promptController = TextEditingController();
     final channelController = TextEditingController(text: 'http');
@@ -189,7 +184,7 @@ class _AutomationPageState extends State<AutomationPage> {
     final created = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Buat cron job'),
+        title: Text(loc.createJobTitle),
         content: Form(
           key: formKey,
           child: SizedBox(
@@ -199,13 +194,13 @@ class _AutomationPageState extends State<AutomationPage> {
               children: [
                 TextFormField(
                   controller: cronController,
-                  decoration: const InputDecoration(
-                    labelText: 'Cron (5 field)',
+                  decoration: InputDecoration(
+                    labelText: loc.cronLabel,
                     hintText: '*/5 * * * *',
                   ),
                   validator: (value) =>
                       value == null || value.trim().length < 9
-                          ? 'wajib ekspresi cron 5 field'
+                          ? loc.cronInvalid
                           : null,
                 ),
                 const SizedBox(height: 8),
@@ -213,31 +208,31 @@ class _AutomationPageState extends State<AutomationPage> {
                   controller: promptController,
                   maxLines: 3,
                   maxLength: 10000,
-                  decoration: const InputDecoration(
-                    labelText: 'Prompt',
-                    hintText: 'Ringkas berita teknologi hari ini',
+                  decoration: InputDecoration(
+                    labelText: loc.promptLabel,
+                    hintText: loc.promptHint,
                   ),
                   validator: (value) =>
                       value == null || value.trim().isEmpty
-                          ? 'prompt wajib diisi'
+                          ? loc.promptRequired
                           : null,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: channelController,
-                  decoration: const InputDecoration(
-                    labelText: 'Channel (default http)',
+                  decoration: InputDecoration(
+                    labelText: loc.channelLabel,
                   ),
                   validator: (value) =>
                       value == null || value.trim().isEmpty
-                          ? 'channel wajib diisi'
+                          ? loc.channelRequired
                           : null,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: timezoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'Timezone IANA (default UTC)',
+                  decoration: InputDecoration(
+                    labelText: loc.timezoneLabel,
                     hintText: 'Asia/Jakarta',
                   ),
                 ),
@@ -248,7 +243,7 @@ class _AutomationPageState extends State<AutomationPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -262,7 +257,7 @@ class _AutomationPageState extends State<AutomationPage> {
                     : timezoneController.text.trim(),
               });
             },
-            child: const Text('Buat'),
+            child: Text(loc.createButton),
           ),
         ],
       ),
@@ -273,24 +268,25 @@ class _AutomationPageState extends State<AutomationPage> {
         await widget.onCreate!(created);
         await widget.onRefresh?.call();
       },
-      'Gagal membuat job',
+      loc.jobCreateFailed,
     );
   }
 
   Future<void> _confirmDelete(BuildContext context, JobInfo job) async {
+    final loc = locOf(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus job?'),
-        content: Text('Job "${job.id}" beserta jadwalnya dihapus permanen.'),
+        title: Text(loc.deleteJobTitle),
+        content: Text(loc.deleteJobBody(job.id)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context, rootNavigator: true).pop(false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -299,10 +295,10 @@ class _AutomationPageState extends State<AutomationPage> {
     await _runAction(
       () async {
         final ok = await widget.onDelete!(job.id);
-        if (!ok) throw StateError('job tidak ditemukan');
+        if (!ok) throw StateError(loc.jobNotFound);
         await widget.onRefresh?.call();
       },
-      'Gagal menghapus job',
+      loc.jobDeleteFailed,
     );
   }
 }
@@ -342,26 +338,29 @@ class _JobCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onRunNow;
 
-  String _formatTime(String iso) {
+  String _formatTime(String iso, AppLocalizations loc) {
     final parsed = DateTime.tryParse(iso)?.toUtc();
     if (parsed == null) return iso.isEmpty ? '-' : iso;
     final duration = parsed.difference(DateTime.now().toUtc());
     if (duration.inSeconds < 0) {
       final ago = -duration;
-      return 'terlewat ${_formatDuration(ago)} lalu';
+      return loc.missedAgo(_formatDuration(ago, loc));
     }
-    return 'dalam ${_formatDuration(duration)}';
+    return loc.withinDuration(_formatDuration(duration, loc));
   }
 
-  String _formatDuration(Duration duration) {
-    if (duration.inDays > 0) return '${duration.inDays}h';
-    if (duration.inHours > 0) return '${duration.inHours}j ${duration.inMinutes % 60}m';
-    if (duration.inMinutes > 0) return '${duration.inMinutes}m';
-    return '${duration.inSeconds}s';
+  String _formatDuration(Duration duration, AppLocalizations loc) {
+    if (duration.inDays > 0) return loc.durDays(duration.inDays);
+    if (duration.inHours > 0) {
+      return loc.durHours(duration.inHours, duration.inMinutes % 60);
+    }
+    if (duration.inMinutes > 0) return loc.durMinutes(duration.inMinutes);
+    return loc.durSeconds(duration.inSeconds);
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final enabledColor =
         job.enabled ? context.simpulSuccess : context.simpulMuted;
     final deliveryColor = switch (job.deliveryState) {
@@ -413,8 +412,8 @@ class _JobCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'next ${_formatTime(job.nextRun)}'
-            '${job.lastRun == null ? '' : ' \u00b7 terakhir ${_formatTime(job.lastRun!)}'}',
+            'next ${_formatTime(job.nextRun, loc)}'
+            '${job.lastRun == null ? '' : ' ${loc.lastRunAt(_formatTime(job.lastRun!, loc))}'}',
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
           const SizedBox(height: 8),
@@ -463,7 +462,7 @@ class _JobCard extends StatelessWidget {
                   onPressed: busy ? null : onDelete,
                   icon: Icon(Icons.delete_outline,
                       size: 18, color: context.simpulDanger),
-                  label: Text('Hapus',
+                  label: Text(loc.delete,
                       style: TextStyle(color: context.simpulDanger)),
                 ),
             ],

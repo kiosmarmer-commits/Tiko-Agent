@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -36,16 +37,17 @@ class TaskBoardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Column(
       children: [
         PageHeader(
           title: 'Tasks',
-          subtitle: '${tasks.length} tugas · read-only',
+          subtitle: loc.tasksSubtitle(tasks.length),
           online: online,
           trailing: onRefresh == null
               ? null
               : IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: onRefresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -86,6 +88,7 @@ class _KanbanColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -104,7 +107,7 @@ class _KanbanColumn extends StatelessWidget {
           Expanded(
             child: tasks.isEmpty
                 ? Text(
-                    '(kosong)',
+                    loc.kanbanEmpty,
                     style: TextStyle(color: context.simpulMuted, fontSize: 12),
                   )
                 : ListView.builder(
@@ -138,7 +141,7 @@ class _KanbanColumn extends StatelessWidget {
                               [
                                 task.id,
                                 if (task.claimedBy.isNotEmpty)
-                                  'by ${task.claimedBy}',
+                                  loc.claimedBy(task.claimedBy),
                                 if (task.result.isNotEmpty) task.result,
                               ].join(' · '),
                               maxLines: 3,

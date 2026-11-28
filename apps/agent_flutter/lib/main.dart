@@ -24,6 +24,7 @@ import 'ui/draft_store.dart';
 import 'ui/global_shortcuts.dart';
 import 'ui/logs_view.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'l10n/loc.dart';
 import 'ui/page_header.dart';
 import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';
@@ -54,6 +55,25 @@ import 'ui/tasks_view.dart';
 import 'ui/events_view.dart';
 import 'ui/voice_service.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
+
+AppLocalizations _locOf(BuildContext context) => locOf(context);
+
+ChatLabels _chatLabels(AppLocalizations loc) => ChatLabels(
+      typing: loc.chatTyping,
+      composing: loc.chatComposing,
+      turnStopped: loc.chatTurnStopped,
+      turnDone: loc.chatTurnDone,
+      daemonNotStopped: loc.chatDaemonNotStopped,
+      failedPrefix: loc.failedPrefix2,
+      failedConnection: loc.chatFailedConnection,
+      decideSendFailed: (error) => loc.chatDecideSendFailed('$error'),
+      uiActionSendFailed: (error) => loc.chatUiActionSendFailed('$error'),
+      transcriptLoadFailed: (error) => loc.chatTranscriptLoadFailed('$error'),
+      approvalState: (id, state) => loc.chatApprovalState(id, state),
+      approvalExpired: (id) => loc.chatApprovalExpired(id),
+      statusOnline: loc.chatStatusOnline,
+      statusOffline: loc.chatStatusOffline,
+    );
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -369,7 +389,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('File terunduh: ${file.filename}'),
+          content: Text(_locOf(context).fileDownloaded(file.filename)),
           duration: const Duration(seconds: 1),
         ),
       );
@@ -377,7 +397,9 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mengunduh file: $error')));
+      ).showSnackBar(
+        SnackBar(content: Text(_locOf(context).downloadFileFailed('$error'))),
+      );
     }
   }
 
@@ -392,12 +414,12 @@ class _AgentAppState extends State<AgentApp> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Artifact dipublikasikan'),
+          title: Text(_locOf(context).artifactPublishedTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Salinan read-only tersimpan di workspace daemon:'),
+              Text(_locOf(context).artifactPublishedBody),
               const SizedBox(height: 8),
               SelectableText(
                 '${published['published_path'] ?? path}',
@@ -411,20 +433,20 @@ class _AgentAppState extends State<AgentApp> {
               onPressed: () =>
                   Clipboard.setData(ClipboardData(text: shareText)),
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Salin pesan share'),
+              label: Text(_locOf(context).copyShareMessage),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Tutup'),
+              child: Text(_locOf(context).close),
             ),
           ],
         ),
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mempublikasikan: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_locOf(context).publishFailed('$error'))),
+      );
     }
   }
 
@@ -513,9 +535,12 @@ class _AgentAppState extends State<AgentApp> {
   }
 
   Future<String?> _deleteLayerEntry(String id) async {
+    final loc = _locOf(context);
     try {
       final ok = await repo.deleteLayerEntry(id);
-      if (!ok) return 'Entri lapisan tidak ditemukan atau gagal dihapus.';
+      if (!ok) {
+        return loc.layerEntryDeleteFailed;
+      }
       await _loadMemoryExplorer();
       return null;
     } catch (e) {
@@ -654,13 +679,17 @@ class _AgentAppState extends State<AgentApp> {
           ? ''
           : ' — ${reply.length > 120 ? '${reply.substring(0, 120)}…' : reply}';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Aksi "$actionName" terkirim$preview')),
+        SnackBar(
+          content: Text(
+            _locOf(context).actionSent(actionName, preview),
+          ),
+        ),
       );
       await _loadSurfaces();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengirim aksi surface: $e')),
+        SnackBar(content: Text(_locOf(context).surfaceActionFailed('$e'))),
       );
     }
   }
@@ -779,7 +808,7 @@ class _AgentAppState extends State<AgentApp> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Text(
-                    'Model tersedia — $providerId',
+                    _locOf(context).modelAvailableTitle(providerId),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -806,14 +835,18 @@ class _AgentAppState extends State<AgentApp> {
         model: model,
       );
       if (!ok && mounted) {
-        setState(() => adminError = 'Provider "$providerId" tidak ditemukan.');
+        setState(
+          () => adminError = _locOf(context).providerNotFound(providerId),
+        );
         return;
       }
       if (mounted) setState(() => adminError = null);
       await refreshAdmin(force: true);
     } catch (error) {
       if (mounted) {
-        setState(() => adminError = 'Gagal mengganti provider: $error');
+        setState(
+          () => adminError = _locOf(context).providerSwitchFailed('$error'),
+        );
       }
     }
   }
@@ -860,12 +893,12 @@ class _AgentAppState extends State<AgentApp> {
         PaletteAction(
           entry.label,
           () => _selectRoute(entry.route),
-          hint: 'Buka halaman ${entry.label}',
+          hint: _locOf(context).openPageHint(entry.label),
         ),
       PaletteAction(
-        'Muat ulang data admin',
+        _locOf(context).reloadAdminData,
         () => refreshAdmin(force: true),
-        hint: 'Semua GET dashboard dipanggil ulang',
+        hint: _locOf(context).reloadAdminHint,
       ),
     ];
     if (!mounted) return;
@@ -886,6 +919,18 @@ class _AgentAppState extends State<AgentApp> {
       theme: TikoTheme.theme(Brightness.light, settings.accent),
       darkTheme: TikoTheme.theme(Brightness.dark, settings.accent),
       themeMode: settings.themeMode,
+      builder: (context, child) {
+        final loc = _locOf(context);
+        chat.labels = _chatLabels(loc);
+        return StatusLabelsScope(
+          labels: StatusLabels(
+            loading: loc.loadingLabel,
+            retry: loc.retryLabel,
+            errorPrefix: loc.errorPrefix,
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: GlobalShortcuts(
         onPalette: _openCommandPalette,
         onNewChat: _newChatSession,
@@ -1085,15 +1130,15 @@ class _AgentAppState extends State<AgentApp> {
               await refreshAdmin();
               if (!decided && mounted) {
                 setState(
-                  () => adminError =
-                      'Approval $id tidak lagi pending atau sudah kedaluwarsa.',
+                  () => adminError = _locOf(context).approvalStale(id),
                 );
               }
             } catch (error) {
               if (mounted) {
                 setState(
-                  () =>
-                      adminError = 'Gagal mengirim keputusan approval: $error',
+                  () => adminError = _locOf(
+                    context,
+                  ).approvalDecisionFailed('$error'),
                 );
               }
             }
@@ -1117,23 +1162,27 @@ class _AgentAppState extends State<AgentApp> {
             unawaited(chat.openSession(id));
           },
           onRename: (id, title) async {
+            final loc = _locOf(context);
             try {
               final ok = await repo.renameSession(id, title);
               if (!ok) {
-                throw StateError('Sesi tidak ditemukan atau gagal diubah.');
+                throw StateError(loc.sessionRenameNotFound);
               }
               await refreshAdmin(force: true);
             } catch (error) {
               if (mounted) {
-                setState(() => adminError = 'Gagal mengubah nama sesi: $error');
+                setState(
+                  () => adminError = loc.sessionRenameFailed('$error'),
+                );
               }
             }
           },
           onDelete: (id) async {
+            final loc = _locOf(context);
             try {
               final deleted = await repo.deleteSession(id);
               if (!deleted) {
-                throw StateError('Sesi tidak ditemukan atau gagal dihapus.');
+                throw StateError(loc.sessionDeleteNotFound);
               }
               if (id == sessionKey) {
                 setState(() => sessionKey = 'flutter:default');
@@ -1142,7 +1191,11 @@ class _AgentAppState extends State<AgentApp> {
               await refreshAdmin(force: true);
             } catch (error) {
               if (mounted) {
-                setState(() => adminError = 'Gagal menghapus sesi: $error');
+                setState(
+                  () => adminError = _locOf(context).sessionDeleteFailed(
+                    '$error',
+                  ),
+                );
               }
             }
           },
@@ -1153,7 +1206,9 @@ class _AgentAppState extends State<AgentApp> {
             } catch (error) {
               if (mounted) {
                 setState(
-                  () => adminError = 'Gagal mengubah sematan sesi: $error',
+                  () => adminError = _locOf(context).sessionPinFailed(
+                    '$error',
+                  ),
                 );
               }
             }
@@ -1165,7 +1220,9 @@ class _AgentAppState extends State<AgentApp> {
             } catch (error) {
               if (mounted) {
                 setState(
-                  () => adminError = 'Gagal mengubah arsip sesi: $error',
+                  () => adminError = _locOf(context).sessionArchiveFailed(
+                    '$error',
+                  ),
                 );
               }
             }
@@ -1184,7 +1241,11 @@ class _AgentAppState extends State<AgentApp> {
               }
             } catch (error) {
               if (mounted) {
-                setState(() => adminError = 'Gagal menduplikat sesi: $error');
+                setState(
+                  () => adminError = _locOf(context).sessionDuplicateFailed(
+                    '$error',
+                  ),
+                );
               }
             }
           },
@@ -1195,12 +1256,14 @@ class _AgentAppState extends State<AgentApp> {
               await showDialog<void>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
-                  title: Text('Ekspor percakapan ($format)'),
+                  title: Text(
+                    _locOf(context).exportConversationTitle(format),
+                  ),
                   content: SizedBox(
                     width: 480,
                     child: SingleChildScrollView(
                       child: SelectableText(
-                        content.isEmpty ? '(kosong)' : content,
+                        content.isEmpty ? _locOf(context).emptyContent : content,
                         style: const TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 12,
@@ -1214,18 +1277,22 @@ class _AgentAppState extends State<AgentApp> {
                       onPressed: () =>
                           Clipboard.setData(ClipboardData(text: content)),
                       icon: const Icon(Icons.copy, size: 16),
-                      label: const Text('Salin ke clipboard'),
+                      label: Text(_locOf(context).copyToClipboard),
                     ),
                     FilledButton(
                       onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('Tutup'),
+                      child: Text(_locOf(context).close),
                     ),
                   ],
                 ),
               );
             } catch (error) {
               if (mounted) {
-                setState(() => adminError = 'Gagal mengekspor sesi: $error');
+                setState(
+                  () => adminError = _locOf(context).sessionExportFailed(
+                    '$error',
+                  ),
+                );
               }
             }
           },
@@ -1240,15 +1307,16 @@ class _AgentAppState extends State<AgentApp> {
                 setState(
                   () => adminError = deleted == ids.length
                       ? null
-                      : 'Sebagian sesi gagal dihapus '
-                            '($deleted/${ids.length}).',
+                      : _locOf(context).bulkDeletePartial(deleted, ids.length),
                 );
               }
               await refreshAdmin(force: true);
             } catch (error) {
               if (mounted) {
                 setState(
-                  () => adminError = 'Gagal menghapus sesi terpilih: $error',
+                  () => adminError = _locOf(context).bulkDeleteFailed(
+                    '$error',
+                  ),
                 );
               }
             }
@@ -1468,15 +1536,18 @@ class _AgentAppState extends State<AgentApp> {
             await _loadMemoryExplorer();
           },
           onDelete: (id) async {
+            final loc = _locOf(context);
             try {
               final deleted = await repo.deleteMemory(id);
               if (!deleted) {
-                throw StateError('Memori tidak ditemukan atau gagal dihapus.');
+                throw StateError(loc.memoryDeleteNotFound);
               }
               await refreshAdmin();
             } catch (error) {
               if (mounted) {
-                setState(() => adminError = 'Gagal menghapus memori: $error');
+                setState(
+                  () => adminError = loc.memoryDeleteFailed('$error'),
+                );
               }
             }
           },
@@ -1718,7 +1789,11 @@ class _ChatPageState extends State<_ChatPage> {
     setState(() => _feedbackSent = positive);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(positive ? 'Feedback terkirim: bagus' : 'Feedback terkirim: kurang'),
+        content: Text(
+          positive
+              ? _locOf(context).feedbackSentGood
+              : _locOf(context).feedbackSentBad,
+        ),
         duration: const Duration(seconds: 1),
       ),
     );
@@ -1743,7 +1818,7 @@ class _ChatPageState extends State<_ChatPage> {
             width: 480,
             child: SingleChildScrollView(
               child: SelectableText(
-                content.isEmpty ? '(kosong)' : content,
+                content.isEmpty ? loc.emptyContent : content,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               ),
             ),
@@ -1837,7 +1912,9 @@ class _ChatPageState extends State<_ChatPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('TTS tidak tersedia: $error')));
+        ).showSnackBar(
+          SnackBar(content: Text(_locOf(context).ttsUnavailable('$error'))),
+        );
       }),
     );
   }
@@ -2010,7 +2087,7 @@ class _ChatPageState extends State<_ChatPage> {
     final current = _chatProviderLabel();
     return PopupMenuButton<String>(
       key: const Key('btn-chat-provider-picker'),
-      tooltip: 'Pilih model AI untuk sesi ini',
+      tooltip: _locOf(context).pickModelTooltip,
       onSelected: (id) {
         if (id != current) unawaited(widget.onSelectProvider!(id));
       },
@@ -3089,7 +3166,9 @@ class _ComposerState extends State<_Composer> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Suara tidak tersedia: $error')));
+        ).showSnackBar(
+          SnackBar(content: Text(_locOf(context).voiceUnavailable('$error'))),
+        );
       }
     }
   }
@@ -3121,7 +3200,9 @@ class _ComposerState extends State<_Composer> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Gagal mengirim pesan: $error')));
+        ).showSnackBar(
+          SnackBar(content: Text(_locOf(context).sendMessageFailed('$error'))),
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -3193,9 +3274,10 @@ class _ComposerState extends State<_Composer> {
                                   _contextRefs[i].fullLabel,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                tooltip:
-                                    'Context reference ${_contextRefs[i].kind}'
-                                    ': ${_contextRefs[i].target}',
+                                tooltip: _locOf(context).contextRefTooltip(
+                                  _contextRefs[i].kind,
+                                  _contextRefs[i].target,
+                                ),
                                 onDeleted: () =>
                                     _removeContextRef(_contextRefs[i]),
                               ),
@@ -3326,16 +3408,17 @@ class _DashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = _locOf(context);
     final pending = approvals.where((a) => a.isPending).length;
     final routing = RoutingSummary.fromStatus(status);
     return Column(
       children: [
         PageHeader(
-          title: 'Dashboard',
+          title: loc.dashboardTitle,
           subtitle: online ? 'online' : 'offline',
           online: online,
           trailing: IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: loc.reloadTooltip,
             onPressed: onRefresh,
             icon: const Icon(Icons.refresh),
           ),
@@ -3352,7 +3435,7 @@ class _DashboardPage extends StatelessWidget {
                 runSpacing: 12,
                 children: [
                   _Card(
-                    title: 'Runtime',
+                    title: loc.runtimeCard,
                     child: Text(
                       'provider: ${status?['provider'] ?? caps?['provider'] ?? '—'}\n'
                       'memory: ${status?['memory'] ?? caps?['memory'] ?? '—'}\n'
@@ -3363,7 +3446,7 @@ class _DashboardPage extends StatelessWidget {
                     ),
                   ),
                   _Card(
-                    title: 'Routing',
+                    title: loc.routingCard,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -3372,13 +3455,13 @@ class _DashboardPage extends StatelessWidget {
                           Text('tier $tier → ${routing.providerForTier(tier)}'),
                         if (routing.health.isEmpty)
                           Text(
-                            'belum ada data kesehatan',
+                            loc.noHealthData,
                             style: TextStyle(color: context.simpulMuted),
                           ),
                         for (final e in routing.health.entries)
                           Text(
-                            '${e.key}: ${e.value['open'] == true ? 'circuit open' : 'sehat'}'
-                            ' (${e.value['failures'] ?? 0} gagal)',
+                            '${e.key}: ${e.value['open'] == true ? loc.circuitOpen : loc.healthy}'
+                            ' (${loc.failuresCount((e.value['failures'] ?? 0) as int)})',
                             style: TextStyle(
                               color: e.value['open'] == true
                                   ? context.simpulDanger
@@ -3389,10 +3472,10 @@ class _DashboardPage extends StatelessWidget {
                     ),
                   ),
                   _Card(
-                    title: 'MCP',
+                    title: loc.mcpCard,
                     child: routing.mcpServers.isEmpty
                         ? Text(
-                            'Tidak ada server MCP.',
+                            loc.noMcpServers,
                             style: TextStyle(color: context.simpulMuted),
                           )
                         : Column(
@@ -3401,7 +3484,7 @@ class _DashboardPage extends StatelessWidget {
                               for (final s in routing.mcpServers)
                                 Text(
                                   '${s['id']} · ${s['type']} · '
-                                  '${s['enabled'] == true ? 'aktif' : 'nonaktif'}',
+                                  '${s['enabled'] == true ? loc.mcpActive : loc.mcpInactive}',
                                   style: TextStyle(
                                     color: s['enabled'] == true
                                         ? null
@@ -3412,11 +3495,11 @@ class _DashboardPage extends StatelessWidget {
                           ),
                   ),
                   _Card(
-                    title: 'Approvals',
+                    title: loc.approvalsCard,
                     child: Text(
                       pending == 0
-                          ? 'Tidak ada pending'
-                          : '$pending menunggu keputusan',
+                          ? loc.noPendingApprovals
+                          : loc.pendingDecisionCount(pending),
                       style: TextStyle(
                         color: pending > 0
                             ? context.simpulWarn
@@ -3426,7 +3509,7 @@ class _DashboardPage extends StatelessWidget {
                     ),
                   ),
                   _Card(
-                    title: 'Doctor',
+                    title: loc.doctorCard,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: doctor.isEmpty
@@ -3456,9 +3539,9 @@ class _DashboardPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Events terbaru',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              Text(
+                loc.recentEvents,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               ...events
@@ -3496,16 +3579,17 @@ class _ApprovalsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = _locOf(context);
     final pending = approvals.where((a) => a.isPending).toList();
     final rest = approvals.where((a) => !a.isPending).toList();
     return Column(
       children: [
         PageHeader(
-          title: 'Approvals',
-          subtitle: '${pending.length} pending',
+          title: loc.approvalsCard,
+          subtitle: loc.pendingCountSubtitle(pending.length),
           online: online,
           trailing: IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: loc.reloadTooltip,
             onPressed: onRefresh,
             icon: const Icon(Icons.refresh),
           ),
@@ -3519,7 +3603,7 @@ class _ApprovalsPage extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Tidak ada permintaan izin.',
+                    loc.noApprovalRequests,
                     style: TextStyle(color: context.simpulMuted),
                   ),
                 ),
@@ -3560,11 +3644,11 @@ class _ApprovalsPage extends StatelessWidget {
                 ),
               ),
               if (rest.isNotEmpty) ...[
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(8, 16, 8, 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
                   child: Text(
-                    'Riwayat',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    loc.historySection,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
                 ...rest
@@ -3660,20 +3744,18 @@ class _DaemonStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = conn;
+    final loc = _locOf(context);
     final String modeText;
     final String detail;
     if (c == null) {
       modeText = 'manual';
-      detail =
-          'Daemon tidak di-bootstrap otomatis; gunakan koneksi manual di atas.';
+      detail = loc.daemonManualDetail;
     } else if (c.mode == 'reuse') {
-      modeText = 'daemon berjalan (reuse)';
-      detail =
-          'Terhubung ke daemon yang sudah sehat di ${c.baseUrl}. Home: ${c.home}';
+      modeText = loc.daemonReused;
+      detail = loc.daemonReusedDetail(c.baseUrl, c.home ?? '');
     } else if (c.mode == 'started') {
-      modeText = 'daemon di-spawn otomatis';
-      detail =
-          'Agentd diluncurkan dari binary bundled (pid ${c.pid}). Home: ${c.home}. Log: ${c.logPath}';
+      modeText = loc.daemonSpawned;
+      detail = loc.daemonSpawnedDetail('${c.pid}', c.home ?? '', c.logPath ?? '');
     } else {
       modeText = c.mode;
       detail = c.home ?? '';
@@ -3690,7 +3772,7 @@ class _DaemonStatusCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Daemon: $modeText',
+            loc.daemonLabel(modeText),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
@@ -3753,10 +3835,11 @@ class _MorePageState extends State<_MorePage> {
               _query.isEmpty || entry.label.toLowerCase().contains(_query),
         )
         .toList();
+    final loc = _locOf(context);
     return Column(
       children: [
         PageHeader(
-          title: 'More',
+          title: loc.moreTitle,
           subtitle: 'Knowledge, connections, and controls',
           online: widget.online,
         ),
@@ -3779,15 +3862,15 @@ class _MorePageState extends State<_MorePage> {
                 ),
                 title: Text(
                   widget.approvalStatusUnavailable
-                      ? 'Approval perlu diperiksa'
-                      : '${widget.pendingApprovals} approval menunggu',
+                      ? loc.approvalsNeedReview
+                      : loc.approvalsWaitingCount(widget.pendingApprovals),
                 ),
                 subtitle: Text(
                   widget.approvalStatusUnavailable
                       ? widget.approvalsLoaded
-                            ? 'Gagal diperbarui · menampilkan jumlah terakhir yang diketahui'
-                            : 'Status approval belum tersedia'
-                      : 'Tinjau tindakan yang meminta izin',
+                            ? loc.approvalsStaleCount
+                            : loc.approvalsStatusUnavailable
+                      : loc.approvalsSubtitle,
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => widget.onOpenRoute(AppRoute.approvals),
@@ -3802,12 +3885,12 @@ class _MorePageState extends State<_MorePage> {
                 setState(() => _query = value.trim().toLowerCase()),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Cari menu',
+              hintText: loc.searchMenuHint,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _query.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Hapus pencarian',
+                      tooltip: loc.clearSearchTooltip,
                       onPressed: () {
                         _searchController.clear();
                         setState(() => _query = '');
@@ -3861,20 +3944,22 @@ class _MorePageState extends State<_MorePage> {
                           ? Text(
                               widget.approvalStatusUnavailable
                                   ? widget.approvalsLoaded
-                                        ? 'Tidak dapat diperbarui; jumlah terakhir ditampilkan'
-                                        : 'Status belum tersedia'
+                                        ? loc.cannotRefreshCount
+                                        : loc.statusUnavailable
                                   : !widget.approvalsLoaded
-                                  ? 'Memuat status approval…'
+                                  ? loc.loadingApprovalStatus
                                   : widget.pendingApprovals == 0
-                                  ? 'Tidak ada tindakan menunggu'
-                                  : '${widget.pendingApprovals} tindakan menunggu',
+                                  ? loc.noActionsWaiting
+                                  : loc.actionsWaitingCount(
+                                      widget.pendingApprovals,
+                                    ),
                             )
                           : null,
                       onTap: () => widget.onOpenRoute(entry.route),
                     ),
                 ],
               if (menuEntries.isEmpty)
-                StatusViews.empty(context, message: 'Menu tidak ditemukan.'),
+                StatusViews.empty(context, message: loc.menuNotFound),
             ],
           ),
         ),
@@ -4106,8 +4191,14 @@ class _TurnProgressStrip extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         dense: true,
         title: Text(
-          '${chat.lastTurnTrace.where((t) => t['status'] == 'complete' || t['status'] == 'failed').length} langkah agent selesai '
-          '(total ${(totalMs / 1000).toStringAsFixed(1)}s)'
+          '${_locOf(context).turnSummaryTitle(
+            chat.lastTurnTrace
+                .where(
+                  (t) => t['status'] == 'complete' || t['status'] == 'failed',
+                )
+                .length,
+            (totalMs / 1000).toStringAsFixed(1),
+          )}'
           '${errCount > 0 ? ' · $errCount error' : ''}',
           style: TextStyle(fontSize: 12, color: context.simpulMuted),
         ),
@@ -4214,19 +4305,19 @@ class _FileCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: Text(
-                'berubah',
+                _locOf(context).fileChanged,
                 style: TextStyle(fontSize: 10, color: context.simpulWarn),
               ),
             ),
           if (onOpen != null)
             IconButton(
-              tooltip: 'Lihat isi file di panel',
+              tooltip: _locOf(context).openFileInPanel,
               icon: const Icon(Icons.visibility_outlined, size: 16),
               onPressed: onOpen,
             ),
           if (onOpenDiff != null)
             IconButton(
-              tooltip: 'Lihat diff vs .bak',
+              tooltip: _locOf(context).viewDiffBackup,
               icon: const Icon(Icons.difference_outlined, size: 16),
               onPressed: onOpenDiff,
             ),

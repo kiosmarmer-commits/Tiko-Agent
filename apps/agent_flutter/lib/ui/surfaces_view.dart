@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 
@@ -29,19 +30,20 @@ class SurfacesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final list = surfaces;
     return Column(
       children: [
         PageHeader(
           title: 'Surface',
           subtitle: list == null
-              ? 'UI generatif A2UI: perlu refresh untuk memuat'
-              : '${list.length} surface tersimpan · fail-closed',
+              ? loc.surfacesSubtitleEmpty
+              : loc.surfacesSubtitle(list.length),
           online: online,
           trailing: onRefresh == null
               ? null
               : IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: onRefresh, icon: const Icon(Icons.refresh)),
         ),
         if (loading) StatusViews.loadingBanner(context),
@@ -49,9 +51,9 @@ class SurfacesPage extends StatelessWidget {
             StatusViews.errorBanner(context, error!, onRetry: onRefresh),
         Expanded(
           child: list == null
-              ? StatusViews.empty(context, message: 'Belum ada snapshot — tekan refresh.')
+              ? StatusViews.empty(context, message: locOf(context).noSnapshot)
               : list.isEmpty
-                  ? StatusViews.empty(context, message: 'Belum ada surface. Minta agent merender UI dengan tool render_a2ui.')
+                  ? StatusViews.empty(context, message: locOf(context).noSurfaces)
                   : ListView(
                       padding: const EdgeInsets.only(bottom: 16),
                       children: [
@@ -93,20 +95,21 @@ class _SurfaceTile extends StatelessWidget {
   Future<void> _confirmDelete(BuildContext context) async {
     final deleter = page.onDelete;
     if (deleter == null) return;
+    final loc = locOf(context);
     final id = s['surfaceId']?.toString() ?? '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus surface?'),
-        content: Text('$id beserta snapshot disk-nya akan dihapus.'),
+        title: Text(loc.deleteSurfaceTitle),
+        content: Text(loc.deleteSurfaceBody(id)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -116,7 +119,7 @@ class _SurfaceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final id = s['surfaceId']?.toString() ?? '(tanpa id)';
+    final id = s['surfaceId']?.toString() ?? locOf(context).noSurfaceId;
     final updated = s['updatedAt']?.toString() ?? '';
     return ListTile(
       dense: true,
@@ -126,7 +129,7 @@ class _SurfaceTile extends StatelessWidget {
       isThreeLine: true,
       onTap: () => _showDetail(context),
       trailing: IconButton(
-        tooltip: 'Hapus surface',
+        tooltip: locOf(context).deleteSurfaceTooltip,
         icon: Icon(Icons.delete_outline, color: context.simpulDanger),
         onPressed: () => _confirmDelete(context),
       ),
@@ -165,7 +168,9 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
       final doc = await widget.loader(widget.surfaceId);
       if (doc == null) {
         if (mounted) {
-          setState(() => error = 'Surface "${widget.surfaceId}" tidak ditemukan.');
+          setState(
+            () => error = locOf(context).surfaceNotFound(widget.surfaceId),
+          );
         }
         return;
       }
@@ -177,6 +182,7 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final rec = record;
     final body = rec?['body'];
     final actions = body is Map ? body['components'] : null;
@@ -201,18 +207,18 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
           children: [
             Expanded(
               child: Text(
-                'Surface ${widget.surfaceId}',
+                loc.surfaceDetailTitle(widget.surfaceId),
                 style: const TextStyle(
                     fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
             IconButton(
-              tooltip: 'Muat ulang',
+              tooltip: loc.reloadTooltip,
               onPressed: _load,
               icon: const Icon(Icons.refresh),
             ),
             IconButton(
-              tooltip: 'Tutup',
+              tooltip: loc.closeButton,
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
@@ -237,7 +243,7 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
             padding: const EdgeInsets.only(top: 12),
             child: Text(
               'catalogId: $catalogId'
-              ' · ${actions is List ? actions.length : 0} komponen',
+              ' · ${loc.componentCount(actions is List ? actions.length : 0)}',
               style: TextStyle(
                   fontSize: 11, color: Theme.of(context).hintColor),
             ),

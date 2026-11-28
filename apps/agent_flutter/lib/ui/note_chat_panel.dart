@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:simpul_core/simpul_core.dart';
 
+import '../l10n/loc.dart';
 import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -116,11 +117,12 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
   }
 
   Future<void> _send({bool confirmAsk = false}) async {
+    final loc = locOf(context);
     final q = question.text.trim();
     if (q.isEmpty || busy || paused) return;
     if (_powerSaverBlocked) {
       setState(() {
-        error = 'Mode hemat daya: AI dijeda sampai perangkat dicolokkan.';
+        error = loc.powerSaverPaused;
       });
       return;
     }
@@ -163,26 +165,27 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = 'Gagal: $e';
+          error = loc.askFailed(e.toString());
         });
       }
     }
   }
 
   Future<bool> _confirmDialog(String message) async {
+    final loc = locOf(context);
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Persetujuan AI (AI-41)'),
+        title: Text(loc.approvalTitle),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Tolak'),
+            child: Text(loc.denyButton),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Izinkan sekali ini'),
+            child: Text(loc.allowOnceButton),
           ),
         ],
       ),
@@ -192,6 +195,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       width: 320,
       decoration: BoxDecoration(
@@ -209,7 +213,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Tooltip(
-                      message: 'Penggunaan RAM proses (AI-U03)',
+                      message: loc.ramUsageTooltip,
                       child: Text(
                         'RAM ~${ramMb!.round()} MB'
                         '${cpuPercent == null ? '' : ' \u2022 CPU ~${cpuPercent!.round()}%'}',
@@ -222,7 +226,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
                   ),
                 const Spacer(),
                 Tooltip(
-                  message: paused ? 'Lanjutkan AI' : 'Jeda AI (AI-U03)',
+                  message: paused ? loc.resumeAiTooltip : loc.pauseAiTooltip,
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
                     iconSize: 18,
@@ -239,7 +243,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
               child: Text(
-                'AI dijeda (AI-U03).',
+                loc.aiPaused,
                 style: TextStyle(fontSize: 11, color: context.simpulMuted),
               ),
             ),
@@ -247,7 +251,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
               child: Text(
-                'Mode hemat daya: AI dijeda sampai perangkat dicolokkan.',
+                loc.powerSaverPaused,
                 style: TextStyle(fontSize: 11, color: context.simpulDanger),
               ),
             ),
@@ -256,23 +260,23 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
             child: DropdownButtonFormField<NoteChatScope>(
               initialValue: scope,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Cakupan konteks (AI-U01)',
+              decoration: InputDecoration(
+                labelText: loc.contextScopeLabel,
                 isDense: true,
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
-              items: const [
+              items: [
                 DropdownMenuItem(
                   value: NoteChatScope.note,
-                  child: Text('Catatan ini'),
+                  child: Text(loc.scopeThisNote),
                 ),
                 DropdownMenuItem(
                   value: NoteChatScope.folder,
-                  child: Text('Folder catatan ini'),
+                  child: Text(loc.scopeThisFolder),
                 ),
                 DropdownMenuItem(
                   value: NoteChatScope.vault,
-                  child: Text('Seluruh vault'),
+                  child: Text(loc.scopeVault),
                 ),
               ],
               onChanged: (v) => setState(() => scope = v ?? NoteChatScope.note),
@@ -284,10 +288,10 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
               controller: question,
               minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Tanya tentang catatan ini...',
+              decoration: InputDecoration(
+                hintText: loc.askHint,
                 isDense: true,
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               onSubmitted: (_) => _send(),
             ),
@@ -296,11 +300,11 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: paused || _powerSaverBlocked
                 ? Tooltip(
-                    message: paused ? 'AI dijeda' : 'Mode hemat daya aktif',
+                    message: paused ? loc.aiPausedShort : loc.powerSaverActiveTooltip,
                     child: FilledButton.icon(
                       onPressed: null,
                       icon: const Icon(Icons.send, size: 16),
-                      label: const Text('Tanya AI lokal'),
+                      label: Text(loc.askLocalAi),
                     ),
                   )
                 : FilledButton.icon(
@@ -312,7 +316,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.send, size: 16),
-                    label: const Text('Tanya AI lokal'),
+                    label: Text(loc.askLocalAi),
                   ),
           ),
           if (error != null)
@@ -324,15 +328,15 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
   }
 
   Widget _answerView() {
+    final loc = locOf(context);
     final a = answer;
     if (a == null) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
           child: Text(
-            'AI lokal (Ollama) akan menjawab memakai konteks catatan. '
-            'Sumber dan jumlah token ditampilkan di bawah jawaban (AI-U02).',
-            style: TextStyle(fontSize: 12),
+            loc.localAiHint,
+            style: const TextStyle(fontSize: 12),
           ),
         ),
       );
@@ -343,7 +347,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
         SelectableText(a.answer, style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 8),
         Text(
-          'Konteks: ~${a.contextTokens} token (AI-U02)',
+          loc.contextTokens(a.contextTokens),
           style: TextStyle(fontSize: 11, color: context.simpulMuted),
         ),
         const SizedBox(height: 4),
@@ -355,7 +359,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
             title: Text(source.path,
                 style: const TextStyle(fontSize: 12)),
             subtitle: Text(
-              '${source.headingPath} \u2022 skor ${source.score.toStringAsFixed(1)}',
+              '${source.headingPath} ${loc.scoreSuffix(source.score.toStringAsFixed(1))}',
               style: TextStyle(fontSize: 10, color: context.simpulMuted),
             ),
           ),
@@ -369,7 +373,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
             ));
           },
           icon: const Icon(Icons.playlist_add, size: 16),
-          label: const Text('Sisipkan ke catatan (AI-U05)'),
+          label: Text(loc.insertToNote),
         ),
       ],
     );

@@ -194,7 +194,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String exportFailed(String error) {
-    return 'Failed to export session: $error';
+    return 'Failed to export: $error';
   }
 
   @override
@@ -219,4 +219,2380 @@ class AppLocalizationsEn extends AppLocalizations {
   String insertFormat(String format) {
     return 'Insert $format';
   }
+
+  @override
+  String get settingsScopeDevice =>
+      'Device — stored locally on this device (shared_preferences)';
+
+  @override
+  String get sectionAppearance => 'Appearance';
+
+  @override
+  String get themeModeLabel => 'Theme mode';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get accentColor => 'Accent color';
+
+  @override
+  String get settingsScopeCredentials =>
+      'Credentials — session memory only, never persisted';
+
+  @override
+  String get sectionConnection => 'Connection';
+
+  @override
+  String get invalidUrl => 'Enter a valid HTTP(S) URL.';
+
+  @override
+  String get bearerTokenOptional => 'Bearer token (optional)';
+
+  @override
+  String get bearerTokenHelper =>
+      'Not needed when this UI is served directly by the daemon (same-origin) — the connection uses the automatic cookie session. Session memory only; never written to device storage.';
+
+  @override
+  String get hide => 'Hide';
+
+  @override
+  String get show => 'Show';
+
+  @override
+  String get connecting => 'Connecting to daemon…';
+
+  @override
+  String get configUpdated => 'Configuration updated. Checking status…';
+
+  @override
+  String connectFailed(String error) {
+    return 'Failed to connect: $error';
+  }
+
+  @override
+  String get saveAndConnect => 'Save & connect';
+
+  @override
+  String get settingsScopeDeviceShort => 'Device — stored locally';
+
+  @override
+  String get sectionBehavior => 'Behavior';
+
+  @override
+  String get ollamaHost => 'Ollama host';
+
+  @override
+  String get vaultPath => 'Vault path';
+
+  @override
+  String get notSet => '(not set)';
+
+  @override
+  String get autoLockLabel => 'Auto-lock (minutes, 0 = off)';
+
+  @override
+  String get powerSaverTitle => 'Power saver mode (AI-U04)';
+
+  @override
+  String get powerSaverSubtitle =>
+      'AI (embedding/LLM) runs only while the device is plugged in.';
+
+  @override
+  String get multiPaneTitle => 'Multi-pane workspace (GUI-P2-03)';
+
+  @override
+  String get multiPaneSubtitle =>
+      'Wide screens: sessions pane + chat + inspector side by side.';
+
+  @override
+  String get advancedModeTitle => 'Advanced mode (GUI-P2-01)';
+
+  @override
+  String get advancedModeSubtitle =>
+      'Simple: Chat, Workspace, Activity, Approvals, Chat history, Tasks, Memory, and Settings. Advanced: all modules.';
+
+  @override
+  String get voiceReplyTitle => 'Voice reply (Voice UI)';
+
+  @override
+  String get voiceReplySubtitle =>
+      'Read Tiko replies with device TTS; dictation available via the mic button.';
+
+  @override
+  String get daemonScopeCaption =>
+      'Daemon — runtime status, read-only (immutable config: change config + restart)';
+
+  @override
+  String get sectionDaemon => 'Daemon';
+
+  @override
+  String get daemonScopeCaptionShort => 'Daemon — runtime status, read-only';
+
+  @override
+  String get daemonStatusSection => 'Daemon — runtime status';
+
+  @override
+  String get daemonConfigTitle => 'Daemon configuration';
+
+  @override
+  String get daemonConfigSubtitle =>
+      'Config is immutable while the daemon is running — edit the config file then restart; per-session provider overrides live in the Providers page.';
+
+  @override
+  String get hooksScopeCaption =>
+      'Webhook/script event hooks — read/write via API';
+
+  @override
+  String get manageHooks => 'Manage hooks';
+
+  @override
+  String get manageHooksSubtitle =>
+      'View active hooks, webhooks/scripts, success/failure stats, and test fires.';
+
+  @override
+  String get footerNote =>
+      'GUI-P1-08: three separate scopes — device preferences (stored locally), credentials (session memory only), and daemon status (read-only from the API). The bearer token is never written to shared_preferences or localStorage.';
+
+  @override
+  String accentSelected(String hex) {
+    return 'Accent color #$hex selected';
+  }
+
+  @override
+  String accentPick(String hex) {
+    return 'Pick accent color #$hex';
+  }
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get daemonVersion => 'Version';
+
+  @override
+  String get daemonDefaultProvider => 'Default provider';
+
+  @override
+  String get daemonMemoryBackend => 'Memory backend';
+
+  @override
+  String get safeMode => 'Safe mode';
+
+  @override
+  String get sandbox => 'Sandbox';
+
+  @override
+  String get resourceProfile => 'Resource profile';
+
+  @override
+  String get sectionHooks => 'Hooks';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get statusOnline => 'Online';
+
+  @override
+  String get statusOffline => 'Offline';
+
+  @override
+  String get connectionStatus => 'Connection status';
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String visibleConversations(int count) {
+    return '$count conversations visible';
+  }
+
+  @override
+  String savedConversations(int count) {
+    return '$count conversations saved';
+  }
+
+  @override
+  String get deselectTooltip => 'Cancel selection';
+
+  @override
+  String get selectConversationsTooltip => 'Select conversations';
+
+  @override
+  String get deleteSelectedTooltip => 'Delete selected';
+
+  @override
+  String get newChatButton => 'New chat';
+
+  @override
+  String get refreshHistoryTooltip => 'Reload history';
+
+  @override
+  String get searchHistoryHint => 'Search conversations…';
+
+  @override
+  String get clearSearchTooltip => 'Clear search';
+
+  @override
+  String searchResults(int count, String query) {
+    return '$count results for “$query”';
+  }
+
+  @override
+  String get pinnedGroup => 'Pinned';
+
+  @override
+  String get allFilter => 'All';
+
+  @override
+  String get archivedFilter => 'Archive';
+
+  @override
+  String get allChannelsFilter => 'All channels';
+
+  @override
+  String get allProviderModelFilter => 'All providers/models';
+
+  @override
+  String get resetFilters => 'Reset filters';
+
+  @override
+  String deleteSelectedTitle(int count) {
+    return 'Delete $count conversations?';
+  }
+
+  @override
+  String get deleteSelectedBody =>
+      'Selected conversations will be permanently removed from history.';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get renameConversationTitle => 'Rename conversation';
+
+  @override
+  String get renameHint => 'Example: Product research';
+
+  @override
+  String get deleteConversationTitle => 'Delete conversation?';
+
+  @override
+  String deleteConversationBody(String title) {
+    return '\"$title\" will be removed from history.';
+  }
+
+  @override
+  String get untitledConversation => 'Untitled conversation';
+
+  @override
+  String get localChannel => 'local';
+
+  @override
+  String get activeStatus => 'Active';
+
+  @override
+  String get failedStatus => 'failed';
+
+  @override
+  String turnCount(int count) {
+    return '$count turns';
+  }
+
+  @override
+  String activeSessionSemantic(String title) {
+    return '$title, active session';
+  }
+
+  @override
+  String get conversationOptions => 'Conversation options';
+
+  @override
+  String get renameAction => 'Rename';
+
+  @override
+  String get unpinAction => 'Unpin';
+
+  @override
+  String get pinAction => 'Pin';
+
+  @override
+  String get unarchiveAction => 'Unarchive';
+
+  @override
+  String get archiveAction => 'Archive';
+
+  @override
+  String get duplicateForkAction => 'Duplicate fork';
+
+  @override
+  String get exportMdAction => 'Export Markdown';
+
+  @override
+  String get exportJsonAction => 'Export JSON';
+
+  @override
+  String get exportTxtAction => 'Export text';
+
+  @override
+  String get emptyHistory => 'No conversations yet';
+
+  @override
+  String get noResults => 'No results';
+
+  @override
+  String get emptyHistoryDetail => 'Start a new chat to see it here.';
+
+  @override
+  String get noResultsDetail => 'Try different keywords.';
+
+  @override
+  String get unknownTime => 'Unknown time';
+
+  @override
+  String get justNow => 'Just now';
+
+  @override
+  String minutesAgo(int count) {
+    return '$count m ago';
+  }
+
+  @override
+  String hoursAgo(int count) {
+    return '$count h ago';
+  }
+
+  @override
+  String daysAgo(int count) {
+    return '$count days ago';
+  }
+
+  @override
+  String get noDateGroup => 'No date';
+
+  @override
+  String get todayGroup => 'Today';
+
+  @override
+  String get yesterdayGroup => 'Yesterday';
+
+  @override
+  String get thisWeekGroup => 'This week';
+
+  @override
+  String get olderGroup => 'Older';
+
+  @override
+  String get loadingLabel => 'Loading…';
+
+  @override
+  String get retryLabel => 'Retry';
+
+  @override
+  String get errorPrefix => 'Error';
+
+  @override
+  String get reloadSessionsTooltip => 'Reload sessions';
+
+  @override
+  String get noSessionsYet => 'No sessions yet.';
+
+  @override
+  String get reloadRunsTooltip => 'Reload runs';
+
+  @override
+  String get runsTab => 'Runs';
+
+  @override
+  String get filesTab => 'Files';
+
+  @override
+  String get inspectorTitle => 'Inspector';
+
+  @override
+  String get noSnapshotYet => 'No snapshot yet — press reload.';
+
+  @override
+  String get noRunsRecorded => 'No runs recorded yet.';
+
+  @override
+  String get noArtifactsLoaded => 'No artifact files loaded.';
+
+  @override
+  String get listTruncatedHint => 'List truncated — open the Artifacts page.';
+
+  @override
+  String get badgeRunning => 'RUNNING';
+
+  @override
+  String get badgeError => 'ERROR';
+
+  @override
+  String get badgeFailed => 'FAILED';
+
+  @override
+  String get badgeDone => 'DONE';
+
+  @override
+  String get noInput => '(no input)';
+
+  @override
+  String stepsCount(int count) {
+    return '$count steps';
+  }
+
+  @override
+  String actionSent(String action, String preview) {
+    return 'Action \"$action\" sent$preview';
+  }
+
+  @override
+  String surfaceActionFailed(String error) {
+    return 'Failed to send surface action: $error';
+  }
+
+  @override
+  String fileDownloaded(String name) {
+    return 'File downloaded: $name';
+  }
+
+  @override
+  String downloadFileFailed(String error) {
+    return 'Failed to download file: $error';
+  }
+
+  @override
+  String get artifactPublishedTitle => 'Artifact published';
+
+  @override
+  String get artifactPublishedBody =>
+      'A read-only copy is saved in the daemon workspace:';
+
+  @override
+  String get copyShareMessage => 'Copy share message';
+
+  @override
+  String publishFailed(String error) {
+    return 'Failed to publish: $error';
+  }
+
+  @override
+  String get layerEntryDeleteFailed =>
+      'Layer entry not found or failed to delete.';
+
+  @override
+  String modelAvailableTitle(String provider) {
+    return 'Available models — $provider';
+  }
+
+  @override
+  String providerNotFound(String provider) {
+    return 'Provider \"$provider\" not found.';
+  }
+
+  @override
+  String providerSwitchFailed(String error) {
+    return 'Failed to switch provider: $error';
+  }
+
+  @override
+  String openPageHint(String page) {
+    return 'Open the $page page';
+  }
+
+  @override
+  String get reloadAdminData => 'Reload admin data';
+
+  @override
+  String get reloadAdminHint => 'All dashboard GETs are re-issued';
+
+  @override
+  String approvalStale(String id) {
+    return 'Approval $id is no longer pending or has expired.';
+  }
+
+  @override
+  String approvalDecisionFailed(String error) {
+    return 'Failed to send approval decision: $error';
+  }
+
+  @override
+  String get sessionRenameNotFound => 'Session not found or failed to rename.';
+
+  @override
+  String sessionRenameFailed(String error) {
+    return 'Failed to rename session: $error';
+  }
+
+  @override
+  String get sessionDeleteNotFound => 'Session not found or failed to delete.';
+
+  @override
+  String sessionDeleteFailed(String error) {
+    return 'Failed to delete session: $error';
+  }
+
+  @override
+  String sessionPinFailed(String error) {
+    return 'Failed to update session pin: $error';
+  }
+
+  @override
+  String sessionArchiveFailed(String error) {
+    return 'Failed to update session archive: $error';
+  }
+
+  @override
+  String sessionDuplicateFailed(String error) {
+    return 'Failed to duplicate session: $error';
+  }
+
+  @override
+  String exportConversationTitle(String format) {
+    return 'Export conversation ($format)';
+  }
+
+  @override
+  String get emptyContent => '(empty)';
+
+  @override
+  String sessionExportFailed(String error) {
+    return 'Failed to export session: $error';
+  }
+
+  @override
+  String bulkDeletePartial(int deleted, int total) {
+    return 'Some sessions failed to delete ($deleted/$total).';
+  }
+
+  @override
+  String bulkDeleteFailed(String error) {
+    return 'Failed to delete selected sessions: $error';
+  }
+
+  @override
+  String get memoryDeleteNotFound => 'Memory not found or failed to delete.';
+
+  @override
+  String memoryDeleteFailed(String error) {
+    return 'Failed to delete memory: $error';
+  }
+
+  @override
+  String ttsUnavailable(String error) {
+    return 'TTS unavailable: $error';
+  }
+
+  @override
+  String voiceUnavailable(String error) {
+    return 'Voice unavailable: $error';
+  }
+
+  @override
+  String sendMessageFailed(String error) {
+    return 'Failed to send message: $error';
+  }
+
+  @override
+  String get pickModelTooltip => 'Choose the AI model for this session';
+
+  @override
+  String contextRefTooltip(String kind, String target) {
+    return 'Context reference $kind: $target';
+  }
+
+  @override
+  String get reloadTooltip => 'Reload';
+
+  @override
+  String get noHealthData => 'no health data yet';
+
+  @override
+  String get healthy => 'healthy';
+
+  @override
+  String get circuitOpen => 'circuit open';
+
+  @override
+  String failuresCount(int count) {
+    return '$count failures';
+  }
+
+  @override
+  String get mcpActive => 'active';
+
+  @override
+  String get mcpInactive => 'inactive';
+
+  @override
+  String get noMcpServers => 'No MCP servers configured.';
+
+  @override
+  String get noPendingApprovals => 'Nothing pending';
+
+  @override
+  String pendingDecisionCount(int count) {
+    return '$count awaiting decision';
+  }
+
+  @override
+  String get recentEvents => 'Recent events';
+
+  @override
+  String get noApprovalRequests => 'No approval requests.';
+
+  @override
+  String get historySection => 'History';
+
+  @override
+  String get dashboardTitle => 'Dashboard';
+
+  @override
+  String get runtimeCard => 'Runtime';
+
+  @override
+  String get routingCard => 'Routing';
+
+  @override
+  String get mcpCard => 'MCP';
+
+  @override
+  String get approvalsCard => 'Approvals';
+
+  @override
+  String get doctorCard => 'Doctor';
+
+  @override
+  String get moreTitle => 'More';
+
+  @override
+  String get daemonManualDetail =>
+      'The daemon is not auto-bootstrapped; use the manual connection above.';
+
+  @override
+  String get daemonReused => 'daemon running (reused)';
+
+  @override
+  String daemonReusedDetail(String url, String home) {
+    return 'Connected to an already healthy daemon at $url. Home: $home';
+  }
+
+  @override
+  String get daemonSpawned => 'daemon auto-spawned';
+
+  @override
+  String daemonSpawnedDetail(String pid, String home, String log) {
+    return 'Agentd launched from the bundled binary (pid $pid). Home: $home. Log: $log';
+  }
+
+  @override
+  String daemonLabel(String mode) {
+    return 'Daemon: $mode';
+  }
+
+  @override
+  String get approvalsNeedReview => 'Approvals need review';
+
+  @override
+  String approvalsWaitingCount(int count) {
+    return '$count approvals waiting';
+  }
+
+  @override
+  String get approvalsStaleCount =>
+      'Update failed · showing the last known count';
+
+  @override
+  String get approvalsStatusUnavailable => 'Approval status unavailable';
+
+  @override
+  String get approvalsSubtitle => 'Review actions that request permission';
+
+  @override
+  String get searchMenuHint => 'Search menu';
+
+  @override
+  String get cannotRefreshCount =>
+      'Cannot refresh; showing the last known count';
+
+  @override
+  String get statusUnavailable => 'Status unavailable';
+
+  @override
+  String get loadingApprovalStatus => 'Loading approval status…';
+
+  @override
+  String get noActionsWaiting => 'No actions waiting';
+
+  @override
+  String actionsWaitingCount(int count) {
+    return '$count actions waiting';
+  }
+
+  @override
+  String get menuNotFound => 'Menu not found.';
+
+  @override
+  String turnSummaryTitle(int count, String seconds) {
+    return '$count agent steps completed (total ${seconds}s)';
+  }
+
+  @override
+  String get fileChanged => 'changed';
+
+  @override
+  String get openFileInPanel => 'View file contents in the panel';
+
+  @override
+  String get viewDiffBackup => 'View diff vs .bak';
+
+  @override
+  String pendingCountSubtitle(int count) {
+    return '$count pending';
+  }
+
+  @override
+  String hooksTestSuccess(int index, int count) {
+    return 'Hook #$index test succeeded ($count targets)';
+  }
+
+  @override
+  String hooksTestFailed(int index, String errors) {
+    return 'Hook #$index test failed: $errors';
+  }
+
+  @override
+  String hooksTestError(int index, String error) {
+    return 'Failed to test hook #$index: $error';
+  }
+
+  @override
+  String get deleteHookTitle => 'Delete hook?';
+
+  @override
+  String deleteHookBody(int index) {
+    return 'Hook #$index will be removed from config and runtime.';
+  }
+
+  @override
+  String hookDeleted(int index) {
+    return 'Hook #$index deleted';
+  }
+
+  @override
+  String hookDeleteFailed(int index, String error) {
+    return 'Failed to delete hook #$index: $error';
+  }
+
+  @override
+  String hookAdded(String event) {
+    return 'Hook $event added';
+  }
+
+  @override
+  String hookUpdated(int index) {
+    return 'Hook #$index updated';
+  }
+
+  @override
+  String hookSaveFailed(String error) {
+    return 'Failed to save hook: $error';
+  }
+
+  @override
+  String get hooksTitle => 'Hooks';
+
+  @override
+  String get hooksSubtitleEmpty => 'Webhook/script event hooks';
+
+  @override
+  String hooksSubtitle(int rules, int fires, int failures) {
+    return '$rules active hooks · $fires fires · $failures failures';
+  }
+
+  @override
+  String get addHookTooltip => 'Add hook';
+
+  @override
+  String get noHooksData => 'No hooks data yet.';
+
+  @override
+  String get noHooksInstalled => 'No hooks installed.';
+
+  @override
+  String get hooksEmptyHint =>
+      'Add a webhook or script for events such as `model.switched`, or `*`.';
+
+  @override
+  String get editHookTooltip => 'Edit hook';
+
+  @override
+  String get statFires => 'fires';
+
+  @override
+  String lastFireAt(String at) {
+    return 'last: $at';
+  }
+
+  @override
+  String get neverFired => 'never fired';
+
+  @override
+  String get addHookTitle => 'Add hook';
+
+  @override
+  String editHookTitle(String event) {
+    return 'Edit hook $event';
+  }
+
+  @override
+  String get hookEventLabel => 'Event';
+
+  @override
+  String get hookEventHint => 'model.switched or *';
+
+  @override
+  String get webhookSegment => 'Webhook';
+
+  @override
+  String get scriptSegment => 'Script';
+
+  @override
+  String get webhookUrlLabel => 'Webhook URL';
+
+  @override
+  String get scriptPathLabel => 'Script path';
+
+  @override
+  String get webhookHelper => 'http/https only';
+
+  @override
+  String get scriptHelper => 'Workspace-relative path, no ../ or ~';
+
+  @override
+  String get timeoutLabel => 'Timeout (seconds)';
+
+  @override
+  String get envLabel => 'Env (optional)';
+
+  @override
+  String get hookEventRequired => 'Event and target are required';
+
+  @override
+  String get hookTimeoutInvalid => 'Timeout must be 1-120 seconds';
+
+  @override
+  String get hookEnvInvalid => 'Env must be KEY=VALUE per line';
+
+  @override
+  String get botsTitle => 'Bots';
+
+  @override
+  String botsSubtitle(int count) {
+    return '$count bots · session CRUD & binding';
+  }
+
+  @override
+  String get createBotTooltip => 'Create new bot';
+
+  @override
+  String get filterBotsHint => 'Filter by id, name, or model…';
+
+  @override
+  String get noBotsYet => 'No bots yet. Create the first one with the + button';
+
+  @override
+  String get noBotsMatch => 'No matching bots.';
+
+  @override
+  String botCreated(String id) {
+    return 'Bot $id created.';
+  }
+
+  @override
+  String botCreateFailed(String error) {
+    return 'Failed to create bot: $error';
+  }
+
+  @override
+  String botUpdated(String id) {
+    return 'Bot $id updated.';
+  }
+
+  @override
+  String botUpdateFailed(String id, String error) {
+    return 'Failed to update $id: $error';
+  }
+
+  @override
+  String deleteBotTitle(String id) {
+    return 'Delete bot $id?';
+  }
+
+  @override
+  String deleteBotBody(String id) {
+    return 'The profile is deleted and all sessions bound to $id will be unbound. This action cannot be undone.';
+  }
+
+  @override
+  String botDeleted(String id) {
+    return 'Bot $id deleted.';
+  }
+
+  @override
+  String botNotFound(String id) {
+    return 'Bot $id not found.';
+  }
+
+  @override
+  String botDeleteFailed(String id, String error) {
+    return 'Failed to delete $id: $error';
+  }
+
+  @override
+  String bindingsSheetTitle(String name) {
+    return 'Session bindings — $name';
+  }
+
+  @override
+  String get boundToThis => 'bound to this bot';
+
+  @override
+  String boundToBot(String bot) {
+    return 'bound to $bot';
+  }
+
+  @override
+  String get notBound => 'not bound';
+
+  @override
+  String get unbindButton => 'Unbind';
+
+  @override
+  String get bindButton => 'Bind';
+
+  @override
+  String get noBindableSessions => 'No sessions available to bind.';
+
+  @override
+  String boundReport(String session, String bot) {
+    return '$session bound to $bot.';
+  }
+
+  @override
+  String unboundReport(String session, String bot) {
+    return '$session unbound from $bot.';
+  }
+
+  @override
+  String bindFailed(String session, String bot) {
+    return 'Failed to bind $session to $bot.';
+  }
+
+  @override
+  String unbindFailed(String session, String bot) {
+    return 'Failed to unbind $session from $bot.';
+  }
+
+  @override
+  String allowlistToolCount(int count) {
+    return 'allowlist of $count tools';
+  }
+
+  @override
+  String boundSessionCount(int count) {
+    return '$count sessions bound';
+  }
+
+  @override
+  String get greetingPresent => 'greeting set';
+
+  @override
+  String get bindingsTooltip => 'Session bindings';
+
+  @override
+  String get editProfileTooltip => 'Edit profile';
+
+  @override
+  String get deleteBotTooltip => 'Delete bot';
+
+  @override
+  String get createBotTitle => 'Create new bot';
+
+  @override
+  String editBotTitle(String id) {
+    return 'Edit bot $id';
+  }
+
+  @override
+  String get botIdHint => 'my-assistant';
+
+  @override
+  String get botNameLabel => 'Name';
+
+  @override
+  String get botModelLabel => 'Model (optional)';
+
+  @override
+  String get botModelHint => 'leave empty to use the default model';
+
+  @override
+  String get botGreetingLabel => 'Greeting (optional)';
+
+  @override
+  String get botPersonaLabel => 'Persona (optional)';
+
+  @override
+  String get botAllowlistLabel => 'Tool allowlist (comma-separated)';
+
+  @override
+  String get botIdInvalid =>
+      'Lowercase letters/digits, \"-\" or \"_\", starts with a letter/digit, max 64.';
+
+  @override
+  String get createButton => 'Create';
+
+  @override
+  String get automationTitle => 'Automation';
+
+  @override
+  String get automationSubtitleEmpty => 'Daemon cron job scheduler';
+
+  @override
+  String automationSubtitle(int count, int active) {
+    return '$count jobs · $active active · stored durably in jobs.json';
+  }
+
+  @override
+  String get createJobTooltip => 'Create new job';
+
+  @override
+  String get noJobsData => 'No jobs data yet.';
+
+  @override
+  String get jobsEmptyGuide =>
+      'No scheduled jobs yet. Create a cron (e.g. 0 9 * * *) and a prompt; the daemon runs the prompt on schedule using any available credentials. Tap the + icon to create the first job.';
+
+  @override
+  String get jobsGuide =>
+      'A job is a scheduled prompt run by the daemon scheduler (tick ≈ 20s). missed_policy controls behavior while the daemon is down: skip does not resend, run_once runs once after startup, catch_up catches up all missed schedules.';
+
+  @override
+  String get jobToggleFailed => 'Failed to update job';
+
+  @override
+  String get jobTriggerFailed => 'Failed to trigger job';
+
+  @override
+  String get jobNotFoundPending => 'job not found or delivery-pending';
+
+  @override
+  String get createJobTitle => 'Create cron job';
+
+  @override
+  String get cronLabel => 'Cron (5 fields)';
+
+  @override
+  String get cronInvalid => 'a 5-field cron expression is required';
+
+  @override
+  String get promptLabel => 'Prompt';
+
+  @override
+  String get promptHint => 'Summarize today\'s tech news';
+
+  @override
+  String get promptRequired => 'prompt is required';
+
+  @override
+  String get channelLabel => 'Channel (default http)';
+
+  @override
+  String get channelRequired => 'channel is required';
+
+  @override
+  String get timezoneLabel => 'IANA timezone (default UTC)';
+
+  @override
+  String get jobCreateFailed => 'Failed to create job';
+
+  @override
+  String get deleteJobTitle => 'Delete job?';
+
+  @override
+  String deleteJobBody(String id) {
+    return 'Job \"$id\" and its schedule will be permanently deleted.';
+  }
+
+  @override
+  String get jobNotFound => 'job not found';
+
+  @override
+  String get jobDeleteFailed => 'Failed to delete job';
+
+  @override
+  String missedAgo(String duration) {
+    return 'missed $duration ago';
+  }
+
+  @override
+  String withinDuration(String duration) {
+    return 'in $duration';
+  }
+
+  @override
+  String lastRunAt(String time) {
+    return '· last $time';
+  }
+
+  @override
+  String durDays(int n) {
+    return '$n d';
+  }
+
+  @override
+  String durHours(int n, int m) {
+    return '$n h $m m';
+  }
+
+  @override
+  String durMinutes(int n) {
+    return '$n m';
+  }
+
+  @override
+  String durSeconds(int n) {
+    return '$n s';
+  }
+
+  @override
+  String noteOpenFailed(String error) {
+    return 'Failed to open note: $error';
+  }
+
+  @override
+  String get savedToast => 'Saved.';
+
+  @override
+  String saveFailed(String error) {
+    return 'Failed to save: $error';
+  }
+
+  @override
+  String get paletteTogglePreview => 'Toggle preview';
+
+  @override
+  String get paletteSaveNote => 'Save note';
+
+  @override
+  String get paletteShowLinks => 'Show links panel (FR-20/21)';
+
+  @override
+  String paletteOpen(String path) {
+    return 'Open: $path';
+  }
+
+  @override
+  String get noTemplates => 'No templates yet (.simpul/templates/*.md).';
+
+  @override
+  String get pickTemplateTitle => 'Pick a template (FR-43)';
+
+  @override
+  String noteTitleFor(String name) {
+    return 'Note title ($name)';
+  }
+
+  @override
+  String noteExists(String name) {
+    return 'Note already exists: $name';
+  }
+
+  @override
+  String noteCreated(String name) {
+    return 'Note created: $name';
+  }
+
+  @override
+  String noteCreateFailed(String error) {
+    return 'Failed to create note: $error';
+  }
+
+  @override
+  String htmlSaved(String path) {
+    return 'HTML saved: $path';
+  }
+
+  @override
+  String get editorTitle => 'Note Editor';
+
+  @override
+  String get tooltipSplit => 'Split editor + preview (FR-15)';
+
+  @override
+  String get tooltipFocus => 'Focus mode (FR-15)';
+
+  @override
+  String get tooltipNoteChat => 'AI chat for this note (AI-U01)';
+
+  @override
+  String get tooltipIndexStatus => 'Index status (NFR-O03)';
+
+  @override
+  String get tooltipPalette => 'Command palette (Ctrl+K, FR-44)';
+
+  @override
+  String get tooltipNewFromTemplate => 'New note from template (FR-43)';
+
+  @override
+  String get tooltipExportHtml => 'Export HTML (FR-71)';
+
+  @override
+  String get tooltipUndo => 'Undo (FR-16)';
+
+  @override
+  String get tooltipRedo => 'Redo (FR-16)';
+
+  @override
+  String get tooltipEditMode => 'Edit mode (FR-10)';
+
+  @override
+  String get tooltipPreview => 'Preview (FR-10)';
+
+  @override
+  String get tooltipSave => 'Atomic save (FR-17)';
+
+  @override
+  String get vaultPathHint => 'Local vault path (e.g. ~/vault)';
+
+  @override
+  String get openButton => 'Open';
+
+  @override
+  String get openToEdit => 'Open a note to start editing.';
+
+  @override
+  String get markdownHint => 'Write markdown here…';
+
+  @override
+  String linksPanel(int backlinks, int outgoing, int broken) {
+    return 'Links (FR-20/21): $backlinks backlinks, $outgoing outgoing, $broken broken';
+  }
+
+  @override
+  String get backlinksLabel => 'Backlinks';
+
+  @override
+  String get outgoingLabel => 'Outgoing links';
+
+  @override
+  String curatedSaved(String file) {
+    return 'Curation of $file saved';
+  }
+
+  @override
+  String get addLayerEntry => 'Add layer entry';
+
+  @override
+  String get layerFieldLabel => 'Layer';
+
+  @override
+  String get textLabel => 'Text';
+
+  @override
+  String get tagsLabel => 'Tags (comma separated)';
+
+  @override
+  String get addButton => 'Add';
+
+  @override
+  String get layerEntryAdded => 'Layer entry added';
+
+  @override
+  String memorySubtitle(int facts, int layerEntries, int ragChunks) {
+    return '$facts facts · $layerEntries layer entries · $ragChunks RAG chunks';
+  }
+
+  @override
+  String get factsTab => 'Facts';
+
+  @override
+  String get curatedTab => 'Curation';
+
+  @override
+  String get layersTab => 'Layers';
+
+  @override
+  String get ragTab => 'RAG';
+
+  @override
+  String get timelineTab => 'Timeline';
+
+  @override
+  String get emptyLabel => 'Empty';
+
+  @override
+  String get deleteMemoryTooltip => 'Delete memory';
+
+  @override
+  String get deleteMemoryTitle => 'Delete memory?';
+
+  @override
+  String get deleteMemoryBody =>
+      'This fact will be removed from Tiko\'s storage.';
+
+  @override
+  String get noSnapshot => 'No snapshot yet — press refresh.';
+
+  @override
+  String charsBudget(int used, int budget) {
+    return '$used/$budget characters';
+  }
+
+  @override
+  String get curatedMemoryHint => 'Curated facts';
+
+  @override
+  String get curatedUserHint => 'User profile';
+
+  @override
+  String get saveButton => 'Save';
+
+  @override
+  String get noLayerEntries => 'No layer entries yet.';
+
+  @override
+  String layerStatsEntry(String layer, int count) {
+    return '$layer: $count entries';
+  }
+
+  @override
+  String ragSummary(int chunks, int docs) {
+    return '$chunks chunks in $docs documents';
+  }
+
+  @override
+  String get truncatedSuffix => ' (truncated)';
+
+  @override
+  String docChunks(int chunks, int chars) {
+    return '$chunks chunks · $chars characters';
+  }
+
+  @override
+  String get deleteLayerTitle => 'Delete layer entry?';
+
+  @override
+  String get deleteLayerBody =>
+      'The entry will be removed from layered memory.';
+
+  @override
+  String get layerEntryDeleted => 'Layer entry deleted';
+
+  @override
+  String get noText => '(no text)';
+
+  @override
+  String createdAtLabel(String time) {
+    return 'created $time';
+  }
+
+  @override
+  String accessSuffix(int count) {
+    return '· accessed ${count}x';
+  }
+
+  @override
+  String ownerSuffix(String owner) {
+    return '· owner $owner';
+  }
+
+  @override
+  String sessionSuffix(String session) {
+    return '· session $session';
+  }
+
+  @override
+  String get layerEpisodic => 'episodic';
+
+  @override
+  String get layerProcedural => 'procedural';
+
+  @override
+  String get layerSemantic => 'semantic';
+
+  @override
+  String get providersSubtitleEmpty => 'Providers & models';
+
+  @override
+  String providersSubtitle(int count, String defaultId, int overrides) {
+    return '$count providers · default: $defaultId · $overrides session overrides';
+  }
+
+  @override
+  String get setSessionOverrideTooltip => 'Set session override';
+
+  @override
+  String get noProviderData => 'No provider data yet.';
+
+  @override
+  String get tierRoutingTitle => 'Tier routing';
+
+  @override
+  String tierRoute(String tier, String target) {
+    return 'tier $tier → $target';
+  }
+
+  @override
+  String sessionOverridesTitle(int count) {
+    return 'Session overrides ($count)';
+  }
+
+  @override
+  String get noOverrides =>
+      'No overrides — every session uses the router\'s default provider.';
+
+  @override
+  String overrideSuffix(String value) {
+    return 'override → $value';
+  }
+
+  @override
+  String get resetDefault => 'Reset default';
+
+  @override
+  String get overridableSessionsTitle => 'Sessions that can be overridden';
+
+  @override
+  String get setOverrideTitle => 'Set session override';
+
+  @override
+  String get sessionIdLabel => 'Session id';
+
+  @override
+  String get providerLabel => 'Provider';
+
+  @override
+  String sessionResetToast(String session) {
+    return 'Session $session is back on the default provider.';
+  }
+
+  @override
+  String sessionProviderToast(String session, String provider) {
+    return 'Session $session now uses provider: $provider.';
+  }
+
+  @override
+  String unknownProviderToast(String provider) {
+    return 'Unknown provider: $provider.';
+  }
+
+  @override
+  String setProviderFailed(String session, String error) {
+    return 'Failed to set provider for session $session: $error';
+  }
+
+  @override
+  String resetFailedToast(String session) {
+    return 'Failed to reset session $session.';
+  }
+
+  @override
+  String resetProviderFailed(String session, String error) {
+    return 'Failed to reset session $session: $error';
+  }
+
+  @override
+  String get powerSaverPaused =>
+      'Power saver: AI paused until the device is plugged in.';
+
+  @override
+  String askFailed(String error) {
+    return 'Failed: $error';
+  }
+
+  @override
+  String get approvalTitle => 'AI approval (AI-41)';
+
+  @override
+  String get denyButton => 'Deny';
+
+  @override
+  String get allowOnceButton => 'Allow once';
+
+  @override
+  String get ramUsageTooltip => 'Process RAM usage (AI-U03)';
+
+  @override
+  String get resumeAiTooltip => 'Resume AI';
+
+  @override
+  String get pauseAiTooltip => 'Pause AI (AI-U03)';
+
+  @override
+  String get aiPaused => 'AI paused (AI-U03).';
+
+  @override
+  String get contextScopeLabel => 'Context scope (AI-U01)';
+
+  @override
+  String get scopeThisNote => 'This note';
+
+  @override
+  String get scopeThisFolder => 'This note\'s folder';
+
+  @override
+  String get scopeVault => 'Entire vault';
+
+  @override
+  String get askHint => 'Ask about this note...';
+
+  @override
+  String get aiPausedShort => 'AI paused';
+
+  @override
+  String get powerSaverActiveTooltip => 'Power saver active';
+
+  @override
+  String get askLocalAi => 'Ask local AI';
+
+  @override
+  String get localAiHint =>
+      'Local AI (Ollama) will answer using the note\'s context. Sources and token counts are shown below the answer (AI-U02).';
+
+  @override
+  String contextTokens(int tokens) {
+    return 'Context: ~$tokens tokens (AI-U02)';
+  }
+
+  @override
+  String scoreSuffix(String score) {
+    return '• score $score';
+  }
+
+  @override
+  String get insertToNote => 'Insert into note (AI-U05)';
+
+  @override
+  String skillsSubtitle(Object count) {
+    return '$count skills · lifecycle & feedback';
+  }
+
+  @override
+  String get filterSkillsHint => 'Filter by slug, name, or status…';
+
+  @override
+  String get noSkillsRegistered => 'No skills registered yet.';
+
+  @override
+  String get noSkillsMatch => 'No matching skills.';
+
+  @override
+  String actionOkToast(String slug, String stage, String message) {
+    return '$slug: $stage OK$message';
+  }
+
+  @override
+  String actionFailToast(String slug, String message) {
+    return '$slug: failed — $message';
+  }
+
+  @override
+  String lifecycleActionFailed(String action, String slug, String error) {
+    return 'Failed to $action $slug: $error';
+  }
+
+  @override
+  String approvedBy(String by) {
+    return 'approved by $by';
+  }
+
+  @override
+  String usesCount(int n) {
+    return 'uses $n';
+  }
+
+  @override
+  String successPct(String rate) {
+    return 'success $rate%';
+  }
+
+  @override
+  String positiveCount(int n) {
+    return '👍 $n';
+  }
+
+  @override
+  String negativeCount(int n) {
+    return '👎 $n';
+  }
+
+  @override
+  String gateHistoryTitle(String slug) {
+    return 'Gate history: $slug';
+  }
+
+  @override
+  String get noGateHistory => 'No gate history yet.';
+
+  @override
+  String feedbackPositiveTooltip(String slug) {
+    return '👍 Feedback for $slug';
+  }
+
+  @override
+  String feedbackNegativeTooltip(String slug) {
+    return '👎 Feedback for $slug';
+  }
+
+  @override
+  String get feedbackNotAllowedTooltip =>
+      'Feedback only for trial/approved skills';
+
+  @override
+  String get lifecycleActionsTooltip => 'Lifecycle actions';
+
+  @override
+  String get evaluateAction => 'Evaluate (scan + golden)';
+
+  @override
+  String get approveAction => 'Approve (promote)';
+
+  @override
+  String get rollbackAction => 'Rollback to draft';
+
+  @override
+  String get graphTitle => 'Vault Graph (Simpul)';
+
+  @override
+  String get loadingGraph => 'Loading graph...';
+
+  @override
+  String get vaultNotLoaded => 'Vault not loaded';
+
+  @override
+  String get loadButton => 'Load';
+
+  @override
+  String get filterGraphHint => 'Filter: free text or tag:x (GRA-03)';
+
+  @override
+  String get timelineTooltip => 'Note timeline (GRA-05)';
+
+  @override
+  String get nodeListTooltip => 'Node list (GRA-R07)';
+
+  @override
+  String get jumpHint => 'Search a node then jump (GRA-I03)';
+
+  @override
+  String get jumpButton => 'Jump';
+
+  @override
+  String get physicsTitle => 'Layout Physics (GRA-17)';
+
+  @override
+  String repulsionLabel(String value) {
+    return 'Repulsion: $value';
+  }
+
+  @override
+  String springLengthLabel(String value) {
+    return 'Spring length: $value';
+  }
+
+  @override
+  String degreeSuffix(int degree) {
+    return 'degree $degree';
+  }
+
+  @override
+  String nodeNotFoundToast(String query) {
+    return 'Node not found: $query';
+  }
+
+  @override
+  String get statusLoading => 'Loading...';
+
+  @override
+  String get statusNoGraph => 'No graph yet — enter a vault path then Load.';
+
+  @override
+  String statusGraph(int nodes, int edges, int iterations, String warm) {
+    return 'nodes: $nodes | edges: $edges | iterations: $iterations | warm start: $warm';
+  }
+
+  @override
+  String get securitySubtitleEmpty => 'Runtime security status';
+
+  @override
+  String securitySubtitle(String label, int plugins, int sessions) {
+    return '$label · $plugins plugins · $sessions active sessions';
+  }
+
+  @override
+  String get noSecurityData => 'No security data yet.';
+
+  @override
+  String get panicPill => 'PANIC active';
+
+  @override
+  String get stopRequestPill => 'stop request active';
+
+  @override
+  String get credsEncrypted => 'credentials encrypted at-rest';
+
+  @override
+  String get credsPlaintext => 'credentials plaintext (chmod 600)';
+
+  @override
+  String activeSessionsLine(int count) {
+    return 'Active sessions: $count';
+  }
+
+  @override
+  String anomalyActive(int used, int max) {
+    return 'Detector active · quarantined today $used/$max skills with token spikes (per-skill statistical baseline)';
+  }
+
+  @override
+  String get anomalyInactive =>
+      'Detector inactive (opt-in via config security.token_anomaly)';
+
+  @override
+  String baselineSamples(String slug, int samples) {
+    return '$slug: $samples baseline samples';
+  }
+
+  @override
+  String get pendingConsent => 'awaiting consent';
+
+  @override
+  String grantedCount(int count) {
+    return '$count grants';
+  }
+
+  @override
+  String get notRegistered => 'not registered';
+
+  @override
+  String guardRateLine(int blocked, int sanitized, int max, int window) {
+    return 'PromptGuard: $blocked turns blocked, $sanitized turns sanitized (since start) · rate anomaly: >$max messages/${window}s per user is anomalous';
+  }
+
+  @override
+  String lastAuditTitle(int total) {
+    return 'Recent audit ($total entries in memory)';
+  }
+
+  @override
+  String get noAuditEntries => 'No audit entries yet.';
+
+  @override
+  String get artifactsSubtitleEmpty => 'Workspace file browser (read-only)';
+
+  @override
+  String filesCount(int count) {
+    return '$count files';
+  }
+
+  @override
+  String get rootDir => 'root';
+
+  @override
+  String get sessionLabel => 'Session';
+
+  @override
+  String get allSessions => 'All sessions';
+
+  @override
+  String get noArtifactData => 'No artifact data yet.';
+
+  @override
+  String get upDirectory => '.. (up)';
+
+  @override
+  String get devFrameTooltip => 'Frame developer mode (NFR-O01)';
+
+  @override
+  String get noPluginsRegistered => 'No plugins registered.';
+
+  @override
+  String get runsSubtitleEmpty =>
+      'Inspect agent turns: active, tool steps, subagents';
+
+  @override
+  String runsSubtitle(int active, int recent, String truncated, int total) {
+    return '$active active · $recent history$truncated · $total runs';
+  }
+
+  @override
+  String get sectionActive => 'ACTIVE';
+
+  @override
+  String get sectionHistory => 'HISTORY';
+
+  @override
+  String sectionCost(int days) {
+    return 'COST/TOKEN ($days DAYS)';
+  }
+
+  @override
+  String get sectionTeamRuns => 'TEAM RUNS (Phase C)';
+
+  @override
+  String get noTeamRuns => 'No team runs recorded yet.';
+
+  @override
+  String costSummaryLine(int turns, int tokens, int tools, String rate) {
+    return '$turns turns · $tokens tokens · $tools tools · success $rate';
+  }
+
+  @override
+  String noActivityWindow(int days) {
+    return 'No activity in the last $days days.';
+  }
+
+  @override
+  String get costHeaderTurn => 'TURNS';
+
+  @override
+  String get costHeaderToken => 'TOKENS';
+
+  @override
+  String get costHeaderSuccess => 'SUCCESS';
+
+  @override
+  String get badgeSuccess => 'SUCCESS';
+
+  @override
+  String subagentFrom(String parent) {
+    return 'subagent of $parent';
+  }
+
+  @override
+  String tokensSuffix(int n) {
+    return '$n tokens';
+  }
+
+  @override
+  String get noAnswerYet => 'No answer/error yet.';
+
+  @override
+  String get noToolCalls => 'No tool calls in this run.';
+
+  @override
+  String toolStepsTitle(int count) {
+    return 'Tool steps $count:';
+  }
+
+  @override
+  String get noGoal => '(no goal)';
+
+  @override
+  String teamRunSubtitle(String runId, int plan, String tokens) {
+    return '$runId · plan of $plan tasks · $tokens tokens';
+  }
+
+  @override
+  String dagRunTitle(String runId) {
+    return 'DAG run $runId';
+  }
+
+  @override
+  String get closeButton => 'Close';
+
+  @override
+  String dagHeaderLine(String goal, String source) {
+    return '$goal · plan: $source';
+  }
+
+  @override
+  String get noDagPlan => 'DAG plan not available in this report.';
+
+  @override
+  String get taskOk => 'ok';
+
+  @override
+  String get taskFailed => 'failed';
+
+  @override
+  String get synthesisTitle => 'Synthesis';
+
+  @override
+  String get emptySynthesis => '(empty synthesis)';
+
+  @override
+  String get reviewTitle => 'Review';
+
+  @override
+  String get surfacesSubtitleEmpty => 'Generative A2UI: refresh to load';
+
+  @override
+  String surfacesSubtitle(int count) {
+    return '$count stored surfaces · fail-closed';
+  }
+
+  @override
+  String get noSurfaces =>
+      'No surfaces yet. Ask the agent to render UI with the render_a2ui tool.';
+
+  @override
+  String get deleteSurfaceTitle => 'Delete surface?';
+
+  @override
+  String deleteSurfaceBody(String id) {
+    return '$id and its on-disk snapshot will be deleted.';
+  }
+
+  @override
+  String get deleteSurfaceTooltip => 'Delete surface';
+
+  @override
+  String get noSurfaceId => '(no id)';
+
+  @override
+  String surfaceNotFound(String id) {
+    return 'Surface \"$id\" not found.';
+  }
+
+  @override
+  String surfaceDetailTitle(String id) {
+    return 'Surface $id';
+  }
+
+  @override
+  String componentCount(int count) {
+    return '$count components';
+  }
+
+  @override
+  String smartHomeExecResult(String device, String result) {
+    return 'Executed $device: $result';
+  }
+
+  @override
+  String smartHomeExecFailed(String error) {
+    return 'Execution failed: $error';
+  }
+
+  @override
+  String smartHomeExecTitle(String device) {
+    return 'Execute: $device';
+  }
+
+  @override
+  String get commandLabel => 'Command (JSON object)';
+
+  @override
+  String get sendButton => 'Send';
+
+  @override
+  String get smartHomeSubtitleEmpty =>
+      'Home Assistant / Tuya / eWeLink devices via agentd';
+
+  @override
+  String smartHomeSubtitle(int providers, int devices) {
+    return '$providers providers · $devices devices · execution via approval gate';
+  }
+
+  @override
+  String get smartHomeUnavailable => 'Smart home unavailable.';
+
+  @override
+  String get smartHomeNoDevices =>
+      'No devices. Make sure provider env (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) is set on the daemon.';
+
+  @override
+  String get pluginsSubtitleEmpty => 'Plugins, tools, MCP';
+
+  @override
+  String pluginsSubtitle(int plugins, int pending, int tools, int mcp) {
+    return '$plugins plugins ($pending awaiting consent) · $tools tools · $mcp MCP servers';
+  }
+
+  @override
+  String get noPluginData => 'No plugin data yet.';
+
+  @override
+  String toolsRegisteredTitle(int count) {
+    return 'Registered tools ($count)';
+  }
+
+  @override
+  String get emptyToolRegistry => 'Host registry is empty.';
+
+  @override
+  String toolTimeoutSuffix(int sec) {
+    return 'timeout ${sec}s';
+  }
+
+  @override
+  String toolDescriptionWithTimeout(String description, int sec) {
+    return '$description · timeout ${sec}s';
+  }
+
+  @override
+  String mcpServersTitle(int count) {
+    return 'MCP servers ($count)';
+  }
+
+  @override
+  String get recentPluginEventsTitle => 'Recent plugin events';
+
+  @override
+  String consentFailed(String action, String plugin, String error) {
+    return 'Failed to $action consent for $plugin: $error';
+  }
+
+  @override
+  String grantedBadge(String perm) {
+    return 'ok·$perm';
+  }
+
+  @override
+  String requestedBadge(String perm) {
+    return 'requested·$perm';
+  }
+
+  @override
+  String get approveButton => 'Approve';
+
+  @override
+  String get revokeConsentButton => 'Revoke consent';
+
+  @override
+  String get statePlanning => 'PLANNING';
+
+  @override
+  String get stateRunning => 'RUNNING';
+
+  @override
+  String get stateCancelling => 'CANCELLING';
+
+  @override
+  String get stateCancelled => 'CANCELLED';
+
+  @override
+  String get stateFinished => 'FINISHED';
+
+  @override
+  String get stateFailed => 'FAILED';
+
+  @override
+  String get stateOk => 'OK';
+
+  @override
+  String get statePending => 'QUEUED';
+
+  @override
+  String missionRunNotFound(String runId) {
+    return 'Run $runId not found or already finished';
+  }
+
+  @override
+  String stopSignalSent(String runId) {
+    return 'Stop signal sent to run $runId';
+  }
+
+  @override
+  String missionTitleActive(int count) {
+    return '$count active runs';
+  }
+
+  @override
+  String get missionTitleIdle => 'No active runs';
+
+  @override
+  String get missionEmptySnapshot =>
+      'No snapshot yet — press refresh. Run a team from the Bots page or the CLI `tiko team run`.';
+
+  @override
+  String get noTeamRunsRecorded => 'No active/recorded team runs.';
+
+  @override
+  String progressLine(int done, int total) {
+    return 'Progress: $done/$total nodes done';
+  }
+
+  @override
+  String get stopTooltip => 'Stop (cooperative)';
+
+  @override
+  String get withoutAgent => 'no agent';
+
+  @override
+  String get indexStatusTitle => 'Index Status (NFR-O03)';
+
+  @override
+  String get rowVault => 'Vault';
+
+  @override
+  String get rowIndexedNotes => 'Indexed notes';
+
+  @override
+  String get rowTotalWords => 'Total words';
+
+  @override
+  String get rowOutgoingLinks => 'Outgoing links';
+
+  @override
+  String get rowBrokenLinks => 'Broken links';
+
+  @override
+  String get rowUniqueTags => 'Unique tags';
+
+  @override
+  String get rowScanDuration => 'Scan duration';
+
+  @override
+  String get pluginStatusPending => 'awaiting consent';
+
+  @override
+  String get pluginStatusRegistered => 'registered';
+
+  @override
+  String get pluginStatusInactive => 'inactive';
+
+  @override
+  String eventsSubtitle(int count) {
+    return '$count runtime events';
+  }
+
+  @override
+  String get eventsFeedNote =>
+      'The feed refreshes every 15 seconds; approval decisions from all clients appear here.';
+
+  @override
+  String get noEvents => 'No events yet.';
+
+  @override
+  String get channelsSubtitleEmpty => 'Gateway channel status';
+
+  @override
+  String channelsSubtitle(int total, int active) {
+    return '$total channels · $active active · setup via env + restart';
+  }
+
+  @override
+  String get noChannelData => 'No channel data yet.';
+
+  @override
+  String get setupTitle => 'Setup';
+
+  @override
+  String get channelsSetupBody =>
+      'Channels are configured through environment variables when the daemon starts (telegram/discord/email/whatsapp/slack/signal/matrix/openai). The GUI is read-only: change the env and restart the daemon to apply.';
+
+  @override
+  String auditSubtitle(int total, int shown) {
+    return '$total matching entries · showing $shown';
+  }
+
+  @override
+  String get noAuditQuery => 'No audit query yet — press search.';
+
+  @override
+  String get noAuditMatches => 'No matching entries.';
+
+  @override
+  String get searchTooltip => 'Search';
+
+  @override
+  String get searchButton => 'Search';
+
+  @override
+  String get auditToolHint => 'tool (e.g. shell)';
+
+  @override
+  String get auditSessionHint => 'session (e.g. web:default)';
+
+  @override
+  String get auditRiskAll => 'all risk';
+
+  @override
+  String get auditVerdictAll => 'all verdicts';
+
+  @override
+  String get taintOnlyLabel => 'taint only';
+
+  @override
+  String get loadMore => 'Load next';
+
+  @override
+  String tasksSubtitle(int count) {
+    return '$count tasks · read-only';
+  }
+
+  @override
+  String get kanbanEmpty => '(empty)';
+
+  @override
+  String claimedBy(String who) {
+    return 'by $who';
+  }
+
+  @override
+  String get auditSubtitleEmpty =>
+      'Query runtime audit entries (more detailed than the Security summary)';
+
+  @override
+  String get paletteHint => 'Type a command or note name...';
+
+  @override
+  String get paletteNoMatch => 'No matching commands.';
+
+  @override
+  String logsSubtitle(int count) {
+    return '$count log files';
+  }
+
+  @override
+  String get logsSearchHint => 'Search file names or log contents…';
+
+  @override
+  String get logsPickFile => 'Select a log file.';
+
+  @override
+  String logsTruncated(int bytes) {
+    return '[truncated, last $bytes B]';
+  }
+
+  @override
+  String get noMemoryLayers =>
+      'No layered memory to plot yet — add via the Layers tab.';
+
+  @override
+  String memoryTimelineHeader(int count) {
+    return 'Timeline of $count entries';
+  }
+
+  @override
+  String memoryTruncatedSuffix(int total) {
+    return '(truncated from $total)';
+  }
+
+  @override
+  String get memorySortedNewest => 'newest first';
+
+  @override
+  String dateEntries(String date, int count) {
+    return '$date · $count entries';
+  }
+
+  @override
+  String accessCount(int count) {
+    return 'accesses $count';
+  }
+
+  @override
+  String sourceSessionLabel(String session) {
+    return 'session $session';
+  }
+
+  @override
+  String lastAccessedLabel(String time) {
+    return 'last $time';
+  }
+
+  @override
+  String importanceLabel(String value) {
+    return 'importance $value';
+  }
+
+  @override
+  String get deleteEntryTooltip => 'Delete entry';
+
+  @override
+  String get noTimeLabel => '(no time)';
+
+  @override
+  String get workspaceFilesTitle => 'Workspace files';
+
+  @override
+  String get filesTruncatedSuffix => '(truncated)';
+
+  @override
+  String get rootLabel => 'root';
+
+  @override
+  String get refreshFilesTooltip => 'Reload file list';
+
+  @override
+  String get closePanelTooltip => 'Close file panel';
+
+  @override
+  String get sessionThis => 'This session';
+
+  @override
+  String get noArtifactListing => 'No artifacts listing yet.';
+
+  @override
+  String get upOneLevel => '.. (up)';
+
+  @override
+  String get chatTyping => 'Writing…';
+
+  @override
+  String get chatComposing => 'Composing…';
+
+  @override
+  String get chatTurnStopped => '(turn stopped)';
+
+  @override
+  String get chatTurnDone => '(done)';
+
+  @override
+  String get chatDaemonNotStopped =>
+      'Daemon has not confirmed the stop. The turn is still running.';
+
+  @override
+  String get failedPrefix2 => 'Failed';
+
+  @override
+  String get chatFailedConnection =>
+      'Failed: connection closed before the turn finished.';
+
+  @override
+  String chatDecideSendFailed(String error) {
+    return 'Failed to send decision: $error';
+  }
+
+  @override
+  String chatUiActionSendFailed(String error) {
+    return 'Failed to send UI action: $error';
+  }
+
+  @override
+  String chatTranscriptLoadFailed(String error) {
+    return 'Failed to load session transcript: $error';
+  }
+
+  @override
+  String chatApprovalState(String id, String state) {
+    return 'Approval $id: $state.';
+  }
+
+  @override
+  String chatApprovalExpired(String id) {
+    return 'Approval $id is no longer pending or has expired.';
+  }
+
+  @override
+  String get chatStatusOnline => 'online';
+
+  @override
+  String get chatStatusOffline => 'offline';
 }

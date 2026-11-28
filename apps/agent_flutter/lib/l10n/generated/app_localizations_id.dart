@@ -194,7 +194,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String exportFailed(String error) {
-    return 'Gagal mengekspor sesi: $error';
+    return 'Gagal mengekspor: $error';
   }
 
   @override
@@ -219,4 +219,2384 @@ class AppLocalizationsId extends AppLocalizations {
   String insertFormat(String format) {
     return 'Sisipkan $format';
   }
+
+  @override
+  String get settingsScopeDevice =>
+      'Perangkat — tersimpan lokal di perangkat ini (shared_preferences)';
+
+  @override
+  String get sectionAppearance => 'Tampilan';
+
+  @override
+  String get themeModeLabel => 'Mode tema';
+
+  @override
+  String get themeSystem => 'Sistem';
+
+  @override
+  String get themeDark => 'Gelap';
+
+  @override
+  String get themeLight => 'Terang';
+
+  @override
+  String get accentColor => 'Warna aksen';
+
+  @override
+  String get settingsScopeCredentials =>
+      'Kredensial — hanya di memori sesi, tidak pernah dipersist';
+
+  @override
+  String get sectionConnection => 'Koneksi';
+
+  @override
+  String get invalidUrl => 'Masukkan URL HTTP(S) yang valid.';
+
+  @override
+  String get bearerTokenOptional => 'Bearer token (opsional)';
+
+  @override
+  String get bearerTokenHelper =>
+      'Tidak diperlukan saat UI ini dilayani langsung oleh daemon (sama-origin) — koneksi memakai sesi cookie otomatis. Hanya di memori sesi; tidak disimpan ke penyimpanan perangkat.';
+
+  @override
+  String get hide => 'Sembunyikan';
+
+  @override
+  String get show => 'Tampilkan';
+
+  @override
+  String get connecting => 'Menghubungkan ke daemon…';
+
+  @override
+  String get configUpdated =>
+      'Konfigurasi diperbarui. Status sedang diperiksa…';
+
+  @override
+  String connectFailed(String error) {
+    return 'Gagal menghubungkan: $error';
+  }
+
+  @override
+  String get saveAndConnect => 'Simpan & hubungkan';
+
+  @override
+  String get settingsScopeDeviceShort => 'Perangkat — tersimpan lokal';
+
+  @override
+  String get sectionBehavior => 'Perilaku';
+
+  @override
+  String get ollamaHost => 'Host Ollama';
+
+  @override
+  String get vaultPath => 'Path vault';
+
+  @override
+  String get notSet => '(belum diatur)';
+
+  @override
+  String get autoLockLabel => 'Auto-lock (menit, 0 = mati)';
+
+  @override
+  String get powerSaverTitle => 'Mode hemat daya (AI-U04)';
+
+  @override
+  String get powerSaverSubtitle =>
+      'AI (embedding/LLM) hanya berjalan saat perangkat dicolokkan.';
+
+  @override
+  String get multiPaneTitle => 'Multi-pane workspace (GUI-P2-03)';
+
+  @override
+  String get multiPaneSubtitle =>
+      'Layar lebar: pane sesi + chat + inspector berdampingan.';
+
+  @override
+  String get advancedModeTitle => 'Mode Advanced (GUI-P2-01)';
+
+  @override
+  String get advancedModeSubtitle =>
+      'Simple: Chat, Workspace, Activity, Approvals, Chat history, Tasks, Memory, dan Settings. Advanced: semua modul.';
+
+  @override
+  String get voiceReplyTitle => 'Balasan suara (Voice UI)';
+
+  @override
+  String get voiceReplySubtitle =>
+      'Bacakan balasan Tiko dengan TTS perangkat; dikte tersedia via tombol mic.';
+
+  @override
+  String get daemonScopeCaption =>
+      'Daemon — status runtime, read-only (config immutable: ubah config + restart)';
+
+  @override
+  String get sectionDaemon => 'Daemon';
+
+  @override
+  String get daemonScopeCaptionShort => 'Daemon — status runtime, read-only';
+
+  @override
+  String get daemonStatusSection => 'Daemon — status runtime';
+
+  @override
+  String get daemonConfigTitle => 'Konfigurasi daemon';
+
+  @override
+  String get daemonConfigSubtitle =>
+      'Config immutable saat daemon hidup — ubah file config lalu restart; override provider per sesi ada di halaman Providers.';
+
+  @override
+  String get hooksScopeCaption =>
+      'Event hooks webhook/script — read/write via API';
+
+  @override
+  String get manageHooks => 'Kelola hooks';
+
+  @override
+  String get manageHooksSubtitle =>
+      'Lihat hook aktif, webhook/script, statistik sukses/gagal, dan test fire.';
+
+  @override
+  String get footerNote =>
+      'GUI-P1-08: tiga scope terpisah — preferensi perangkat (tersimpan lokal), kredensial (memori sesi saja), dan status daemon (read-only dari API). Bearer token tidak pernah ditulis ke shared_preferences atau localStorage.';
+
+  @override
+  String accentSelected(String hex) {
+    return 'Warna aksen #$hex dipilih';
+  }
+
+  @override
+  String accentPick(String hex) {
+    return 'Pilih warna aksen #$hex';
+  }
+
+  @override
+  String get save => 'Simpan';
+
+  @override
+  String get daemonVersion => 'Versi';
+
+  @override
+  String get daemonDefaultProvider => 'Provider default';
+
+  @override
+  String get daemonMemoryBackend => 'Backend memori';
+
+  @override
+  String get safeMode => 'Safe mode';
+
+  @override
+  String get sandbox => 'Sandbox';
+
+  @override
+  String get resourceProfile => 'Profil resource';
+
+  @override
+  String get sectionHooks => 'Hooks';
+
+  @override
+  String get back => 'Kembali';
+
+  @override
+  String get statusOnline => 'Online';
+
+  @override
+  String get statusOffline => 'Offline';
+
+  @override
+  String get connectionStatus => 'Status koneksi';
+
+  @override
+  String selectedCount(int count) {
+    return '$count dipilih';
+  }
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String visibleConversations(int count) {
+    return '$count percakapan terlihat';
+  }
+
+  @override
+  String savedConversations(int count) {
+    return '$count percakapan tersimpan';
+  }
+
+  @override
+  String get deselectTooltip => 'Batal pilih';
+
+  @override
+  String get selectConversationsTooltip => 'Pilih percakapan';
+
+  @override
+  String get deleteSelectedTooltip => 'Hapus yang dipilih';
+
+  @override
+  String get newChatButton => 'Chat baru';
+
+  @override
+  String get refreshHistoryTooltip => 'Muat ulang history';
+
+  @override
+  String get searchHistoryHint => 'Cari percakapan…';
+
+  @override
+  String get clearSearchTooltip => 'Hapus pencarian';
+
+  @override
+  String searchResults(int count, String query) {
+    return '$count hasil untuk “$query”';
+  }
+
+  @override
+  String get pinnedGroup => 'Disematkan';
+
+  @override
+  String get allFilter => 'Semua';
+
+  @override
+  String get archivedFilter => 'Arsip';
+
+  @override
+  String get allChannelsFilter => 'Semua channel';
+
+  @override
+  String get allProviderModelFilter => 'Semua provider/model';
+
+  @override
+  String get resetFilters => 'Reset filter';
+
+  @override
+  String deleteSelectedTitle(int count) {
+    return 'Hapus $count percakapan?';
+  }
+
+  @override
+  String get deleteSelectedBody =>
+      'Percakapan yang dipilih akan dihapus permanen dari history.';
+
+  @override
+  String get delete => 'Hapus';
+
+  @override
+  String get renameConversationTitle => 'Beri nama percakapan';
+
+  @override
+  String get renameHint => 'Contoh: Riset produk';
+
+  @override
+  String get deleteConversationTitle => 'Hapus percakapan?';
+
+  @override
+  String deleteConversationBody(String title) {
+    return '\"$title\" akan dihapus dari history.';
+  }
+
+  @override
+  String get untitledConversation => 'Percakapan tanpa judul';
+
+  @override
+  String get localChannel => 'lokal';
+
+  @override
+  String get activeStatus => 'Aktif';
+
+  @override
+  String get failedStatus => 'gagal';
+
+  @override
+  String turnCount(int count) {
+    return '$count turn';
+  }
+
+  @override
+  String activeSessionSemantic(String title) {
+    return '$title, sesi aktif';
+  }
+
+  @override
+  String get conversationOptions => 'Opsi percakapan';
+
+  @override
+  String get renameAction => 'Beri nama';
+
+  @override
+  String get unpinAction => 'Lepas sematan';
+
+  @override
+  String get pinAction => 'Sematkan (pin)';
+
+  @override
+  String get unarchiveAction => 'Keluarkan dari arsip';
+
+  @override
+  String get archiveAction => 'Arsipkan';
+
+  @override
+  String get duplicateForkAction => 'Duplikat fork';
+
+  @override
+  String get exportMdAction => 'Ekspor Markdown';
+
+  @override
+  String get exportJsonAction => 'Ekspor JSON';
+
+  @override
+  String get exportTxtAction => 'Ekspor teks';
+
+  @override
+  String get emptyHistory => 'Belum ada percakapan';
+
+  @override
+  String get noResults => 'Tidak ditemukan';
+
+  @override
+  String get emptyHistoryDetail => 'Mulai chat baru untuk melihatnya di sini.';
+
+  @override
+  String get noResultsDetail => 'Coba kata kunci lain.';
+
+  @override
+  String get unknownTime => 'Waktu tidak diketahui';
+
+  @override
+  String get justNow => 'Baru saja';
+
+  @override
+  String minutesAgo(int count) {
+    return '$count m lalu';
+  }
+
+  @override
+  String hoursAgo(int count) {
+    return '$count j lalu';
+  }
+
+  @override
+  String daysAgo(int count) {
+    return '$count hari lalu';
+  }
+
+  @override
+  String get noDateGroup => 'Tanpa tanggal';
+
+  @override
+  String get todayGroup => 'Hari ini';
+
+  @override
+  String get yesterdayGroup => 'Kemarin';
+
+  @override
+  String get thisWeekGroup => 'Minggu ini';
+
+  @override
+  String get olderGroup => 'Lebih lama';
+
+  @override
+  String get loadingLabel => 'Memuat…';
+
+  @override
+  String get retryLabel => 'Coba lagi';
+
+  @override
+  String get errorPrefix => 'Error';
+
+  @override
+  String get reloadSessionsTooltip => 'Muat ulang sesi';
+
+  @override
+  String get noSessionsYet => 'Belum ada sesi.';
+
+  @override
+  String get reloadRunsTooltip => 'Muat ulang runs';
+
+  @override
+  String get runsTab => 'Runs';
+
+  @override
+  String get filesTab => 'Files';
+
+  @override
+  String get inspectorTitle => 'Inspector';
+
+  @override
+  String get noSnapshotYet => 'Belum ada snapshot — tekan muat ulang.';
+
+  @override
+  String get noRunsRecorded => 'Belum ada run terekam.';
+
+  @override
+  String get noArtifactsLoaded => 'Belum ada file artifacts yang dimuat.';
+
+  @override
+  String get listTruncatedHint => 'Daftar terpotong — buka halaman Artifacts.';
+
+  @override
+  String get badgeRunning => 'RUNNING';
+
+  @override
+  String get badgeError => 'ERROR';
+
+  @override
+  String get badgeFailed => 'GAGAL';
+
+  @override
+  String get badgeDone => 'SELESAI';
+
+  @override
+  String get noInput => '(tanpa input)';
+
+  @override
+  String stepsCount(int count) {
+    return '$count langkah';
+  }
+
+  @override
+  String actionSent(String action, String preview) {
+    return 'Aksi \"$action\" terkirim$preview';
+  }
+
+  @override
+  String surfaceActionFailed(String error) {
+    return 'Gagal mengirim aksi surface: $error';
+  }
+
+  @override
+  String fileDownloaded(String name) {
+    return 'File terunduh: $name';
+  }
+
+  @override
+  String downloadFileFailed(String error) {
+    return 'Gagal mengunduh file: $error';
+  }
+
+  @override
+  String get artifactPublishedTitle => 'Artifact dipublikasikan';
+
+  @override
+  String get artifactPublishedBody =>
+      'Salinan read-only tersimpan di workspace daemon:';
+
+  @override
+  String get copyShareMessage => 'Salin pesan share';
+
+  @override
+  String publishFailed(String error) {
+    return 'Gagal mempublikasikan: $error';
+  }
+
+  @override
+  String get layerEntryDeleteFailed =>
+      'Entri lapisan tidak ditemukan atau gagal dihapus.';
+
+  @override
+  String modelAvailableTitle(String provider) {
+    return 'Model tersedia — $provider';
+  }
+
+  @override
+  String providerNotFound(String provider) {
+    return 'Provider \"$provider\" tidak ditemukan.';
+  }
+
+  @override
+  String providerSwitchFailed(String error) {
+    return 'Gagal mengganti provider: $error';
+  }
+
+  @override
+  String openPageHint(String page) {
+    return 'Buka halaman $page';
+  }
+
+  @override
+  String get reloadAdminData => 'Muat ulang data admin';
+
+  @override
+  String get reloadAdminHint => 'Semua GET dashboard dipanggil ulang';
+
+  @override
+  String approvalStale(String id) {
+    return 'Approval $id tidak lagi pending atau sudah kedaluwarsa.';
+  }
+
+  @override
+  String approvalDecisionFailed(String error) {
+    return 'Gagal mengirim keputusan approval: $error';
+  }
+
+  @override
+  String get sessionRenameNotFound => 'Sesi tidak ditemukan atau gagal diubah.';
+
+  @override
+  String sessionRenameFailed(String error) {
+    return 'Gagal mengubah nama sesi: $error';
+  }
+
+  @override
+  String get sessionDeleteNotFound =>
+      'Sesi tidak ditemukan atau gagal dihapus.';
+
+  @override
+  String sessionDeleteFailed(String error) {
+    return 'Gagal menghapus sesi: $error';
+  }
+
+  @override
+  String sessionPinFailed(String error) {
+    return 'Gagal mengubah sematan sesi: $error';
+  }
+
+  @override
+  String sessionArchiveFailed(String error) {
+    return 'Gagal mengubah arsip sesi: $error';
+  }
+
+  @override
+  String sessionDuplicateFailed(String error) {
+    return 'Gagal menduplikat sesi: $error';
+  }
+
+  @override
+  String exportConversationTitle(String format) {
+    return 'Ekspor percakapan ($format)';
+  }
+
+  @override
+  String get emptyContent => '(kosong)';
+
+  @override
+  String sessionExportFailed(String error) {
+    return 'Gagal mengekspor sesi: $error';
+  }
+
+  @override
+  String bulkDeletePartial(int deleted, int total) {
+    return 'Sebagian sesi gagal dihapus ($deleted/$total).';
+  }
+
+  @override
+  String bulkDeleteFailed(String error) {
+    return 'Gagal menghapus sesi terpilih: $error';
+  }
+
+  @override
+  String get memoryDeleteNotFound =>
+      'Memori tidak ditemukan atau gagal dihapus.';
+
+  @override
+  String memoryDeleteFailed(String error) {
+    return 'Gagal menghapus memori: $error';
+  }
+
+  @override
+  String ttsUnavailable(String error) {
+    return 'TTS tidak tersedia: $error';
+  }
+
+  @override
+  String voiceUnavailable(String error) {
+    return 'Suara tidak tersedia: $error';
+  }
+
+  @override
+  String sendMessageFailed(String error) {
+    return 'Gagal mengirim pesan: $error';
+  }
+
+  @override
+  String get pickModelTooltip => 'Pilih model AI untuk sesi ini';
+
+  @override
+  String contextRefTooltip(String kind, String target) {
+    return 'Context reference $kind: $target';
+  }
+
+  @override
+  String get reloadTooltip => 'Muat ulang';
+
+  @override
+  String get noHealthData => 'belum ada data kesehatan';
+
+  @override
+  String get healthy => 'sehat';
+
+  @override
+  String get circuitOpen => 'circuit open';
+
+  @override
+  String failuresCount(int count) {
+    return '$count gagal';
+  }
+
+  @override
+  String get mcpActive => 'aktif';
+
+  @override
+  String get mcpInactive => 'nonaktif';
+
+  @override
+  String get noMcpServers => 'Tidak ada server MCP dikonfigurasi.';
+
+  @override
+  String get noPendingApprovals => 'Tidak ada pending';
+
+  @override
+  String pendingDecisionCount(int count) {
+    return '$count menunggu keputusan';
+  }
+
+  @override
+  String get recentEvents => 'Events terbaru';
+
+  @override
+  String get noApprovalRequests => 'Tidak ada permintaan izin.';
+
+  @override
+  String get historySection => 'Riwayat';
+
+  @override
+  String get dashboardTitle => 'Dashboard';
+
+  @override
+  String get runtimeCard => 'Runtime';
+
+  @override
+  String get routingCard => 'Routing';
+
+  @override
+  String get mcpCard => 'MCP';
+
+  @override
+  String get approvalsCard => 'Approvals';
+
+  @override
+  String get doctorCard => 'Doctor';
+
+  @override
+  String get moreTitle => 'More';
+
+  @override
+  String get daemonManualDetail =>
+      'Daemon tidak di-bootstrap otomatis; gunakan koneksi manual di atas.';
+
+  @override
+  String get daemonReused => 'daemon berjalan (reuse)';
+
+  @override
+  String daemonReusedDetail(String url, String home) {
+    return 'Terhubung ke daemon yang sudah sehat di $url. Home: $home';
+  }
+
+  @override
+  String get daemonSpawned => 'daemon di-spawn otomatis';
+
+  @override
+  String daemonSpawnedDetail(String pid, String home, String log) {
+    return 'Agentd diluncurkan dari binary bundled (pid $pid). Home: $home. Log: $log';
+  }
+
+  @override
+  String daemonLabel(String mode) {
+    return 'Daemon: $mode';
+  }
+
+  @override
+  String get approvalsNeedReview => 'Approval perlu diperiksa';
+
+  @override
+  String approvalsWaitingCount(int count) {
+    return '$count approval menunggu';
+  }
+
+  @override
+  String get approvalsStaleCount =>
+      'Gagal diperbarui · menampilkan jumlah terakhir yang diketahui';
+
+  @override
+  String get approvalsStatusUnavailable => 'Status approval belum tersedia';
+
+  @override
+  String get approvalsSubtitle => 'Tinjau tindakan yang meminta izin';
+
+  @override
+  String get searchMenuHint => 'Cari menu';
+
+  @override
+  String get cannotRefreshCount =>
+      'Tidak dapat diperbarui; jumlah terakhir ditampilkan';
+
+  @override
+  String get statusUnavailable => 'Status belum tersedia';
+
+  @override
+  String get loadingApprovalStatus => 'Memuat status approval…';
+
+  @override
+  String get noActionsWaiting => 'Tidak ada tindakan menunggu';
+
+  @override
+  String actionsWaitingCount(int count) {
+    return '$count tindakan menunggu';
+  }
+
+  @override
+  String get menuNotFound => 'Menu tidak ditemukan.';
+
+  @override
+  String turnSummaryTitle(int count, String seconds) {
+    return '$count langkah agent selesai (total ${seconds}s)';
+  }
+
+  @override
+  String get fileChanged => 'berubah';
+
+  @override
+  String get openFileInPanel => 'Lihat isi file di panel';
+
+  @override
+  String get viewDiffBackup => 'Lihat diff vs .bak';
+
+  @override
+  String pendingCountSubtitle(int count) {
+    return '$count pending';
+  }
+
+  @override
+  String hooksTestSuccess(int index, int count) {
+    return 'Test hook #$index berhasil ($count target)';
+  }
+
+  @override
+  String hooksTestFailed(int index, String errors) {
+    return 'Test hook #$index gagal: $errors';
+  }
+
+  @override
+  String hooksTestError(int index, String error) {
+    return 'Gagal test hook #$index: $error';
+  }
+
+  @override
+  String get deleteHookTitle => 'Hapus hook?';
+
+  @override
+  String deleteHookBody(int index) {
+    return 'Hook #$index akan dihapus dari config dan runtime.';
+  }
+
+  @override
+  String hookDeleted(int index) {
+    return 'Hook #$index dihapus';
+  }
+
+  @override
+  String hookDeleteFailed(int index, String error) {
+    return 'Gagal hapus hook #$index: $error';
+  }
+
+  @override
+  String hookAdded(String event) {
+    return 'Hook $event ditambahkan';
+  }
+
+  @override
+  String hookUpdated(int index) {
+    return 'Hook #$index diperbarui';
+  }
+
+  @override
+  String hookSaveFailed(String error) {
+    return 'Gagal menyimpan hook: $error';
+  }
+
+  @override
+  String get hooksTitle => 'Hooks';
+
+  @override
+  String get hooksSubtitleEmpty => 'Event hooks webhook/script';
+
+  @override
+  String hooksSubtitle(int rules, int fires, int failures) {
+    return '$rules hook aktif · $fires fire · $failures gagal';
+  }
+
+  @override
+  String get addHookTooltip => 'Tambah hook';
+
+  @override
+  String get noHooksData => 'Belum ada data hooks.';
+
+  @override
+  String get noHooksInstalled => 'Belum ada hook terpasang.';
+
+  @override
+  String get hooksEmptyHint =>
+      'Tambahkan webhook atau script untuk event seperti `model.switched`, atau `*`.';
+
+  @override
+  String get editHookTooltip => 'Ubah hook';
+
+  @override
+  String get statFires => 'fire';
+
+  @override
+  String lastFireAt(String at) {
+    return 'terakhir: $at';
+  }
+
+  @override
+  String get neverFired => 'belum pernah fire';
+
+  @override
+  String get addHookTitle => 'Tambah hook';
+
+  @override
+  String editHookTitle(String event) {
+    return 'Ubah hook $event';
+  }
+
+  @override
+  String get hookEventLabel => 'Event';
+
+  @override
+  String get hookEventHint => 'model.switched atau *';
+
+  @override
+  String get webhookSegment => 'Webhook';
+
+  @override
+  String get scriptSegment => 'Script';
+
+  @override
+  String get webhookUrlLabel => 'URL webhook';
+
+  @override
+  String get scriptPathLabel => 'Path script';
+
+  @override
+  String get webhookHelper => 'Hanya http/https';
+
+  @override
+  String get scriptHelper => 'Path relatif workspace, tanpa ../ atau ~';
+
+  @override
+  String get timeoutLabel => 'Timeout (detik)';
+
+  @override
+  String get envLabel => 'Env (opsional)';
+
+  @override
+  String get hookEventRequired => 'Event dan target wajib diisi';
+
+  @override
+  String get hookTimeoutInvalid => 'Timeout 1-120 detik';
+
+  @override
+  String get hookEnvInvalid => 'Env harus format KEY=VALUE per baris';
+
+  @override
+  String get botsTitle => 'Bots';
+
+  @override
+  String botsSubtitle(int count) {
+    return '$count bot · CRUD & binding sesi';
+  }
+
+  @override
+  String get createBotTooltip => 'Buat bot baru';
+
+  @override
+  String get filterBotsHint => 'Saring id, nama, atau model…';
+
+  @override
+  String get noBotsYet => 'Belum ada bot. Buat bot pertama lewat tombol +';
+
+  @override
+  String get noBotsMatch => 'Tidak ada bot yang cocok.';
+
+  @override
+  String botCreated(String id) {
+    return 'Bot $id dibuat.';
+  }
+
+  @override
+  String botCreateFailed(String error) {
+    return 'Gagal membuat bot: $error';
+  }
+
+  @override
+  String botUpdated(String id) {
+    return 'Bot $id diperbarui.';
+  }
+
+  @override
+  String botUpdateFailed(String id, String error) {
+    return 'Gagal memperbarui $id: $error';
+  }
+
+  @override
+  String deleteBotTitle(String id) {
+    return 'Hapus bot $id?';
+  }
+
+  @override
+  String deleteBotBody(String id) {
+    return 'Profil dihapus dan semua sesi yang ter-bind ke $id akan dilepas. Tindakan ini tidak bisa dibatalkan.';
+  }
+
+  @override
+  String botDeleted(String id) {
+    return 'Bot $id dihapus.';
+  }
+
+  @override
+  String botNotFound(String id) {
+    return 'Bot $id tidak ditemukan.';
+  }
+
+  @override
+  String botDeleteFailed(String id, String error) {
+    return 'Gagal menghapus $id: $error';
+  }
+
+  @override
+  String bindingsSheetTitle(String name) {
+    return 'Binding sesi — $name';
+  }
+
+  @override
+  String get boundToThis => 'ter-bind ke bot ini';
+
+  @override
+  String boundToBot(String bot) {
+    return 'ter-bind ke $bot';
+  }
+
+  @override
+  String get notBound => 'belum ter-bind';
+
+  @override
+  String get unbindButton => 'Unbind';
+
+  @override
+  String get bindButton => 'Bind';
+
+  @override
+  String get noBindableSessions => 'Belum ada sesi yang bisa di-bind.';
+
+  @override
+  String boundReport(String session, String bot) {
+    return '$session ter-bind ke $bot.';
+  }
+
+  @override
+  String unboundReport(String session, String bot) {
+    return '$session dilepas dari $bot.';
+  }
+
+  @override
+  String bindFailed(String session, String bot) {
+    return 'Gagal bind $session ke $bot.';
+  }
+
+  @override
+  String unbindFailed(String session, String bot) {
+    return 'Gagal unbind $session dari $bot.';
+  }
+
+  @override
+  String allowlistToolCount(int count) {
+    return 'allowlist $count tool';
+  }
+
+  @override
+  String boundSessionCount(int count) {
+    return '$count sesi ter-bind';
+  }
+
+  @override
+  String get greetingPresent => 'greeting ada';
+
+  @override
+  String get bindingsTooltip => 'Binding sesi';
+
+  @override
+  String get editProfileTooltip => 'Edit profil';
+
+  @override
+  String get deleteBotTooltip => 'Hapus bot';
+
+  @override
+  String get createBotTitle => 'Buat bot baru';
+
+  @override
+  String editBotTitle(String id) {
+    return 'Edit bot $id';
+  }
+
+  @override
+  String get botIdHint => 'asisten-riset';
+
+  @override
+  String get botNameLabel => 'Nama';
+
+  @override
+  String get botModelLabel => 'Model (opsional)';
+
+  @override
+  String get botModelHint => 'kosongkan untuk memakai model default';
+
+  @override
+  String get botGreetingLabel => 'Greeting (opsional)';
+
+  @override
+  String get botPersonaLabel => 'Persona (opsional)';
+
+  @override
+  String get botAllowlistLabel => 'Tool allowlist (pisah koma)';
+
+  @override
+  String get botIdInvalid =>
+      'Huruf kecil/angka, \"-\" atau \"_\", mulai huruf/angka, maks 64.';
+
+  @override
+  String get createButton => 'Buat';
+
+  @override
+  String get automationTitle => 'Automation';
+
+  @override
+  String get automationSubtitleEmpty => 'Cron job scheduler daemon';
+
+  @override
+  String automationSubtitle(int count, int active) {
+    return '$count job · $active aktif · disimpan durabel di jobs.json';
+  }
+
+  @override
+  String get createJobTooltip => 'Buat job baru';
+
+  @override
+  String get noJobsData => 'Belum ada data job.';
+
+  @override
+  String get jobsEmptyGuide =>
+      'Belum ada job terjadwal. Buat cron (mis. 0 9 * * *) dan prompt; daemon menjalankan prompt pada jadwal persetujuan lewat kredensial siapa pun. Klik ikon + untuk membuat job pertama.';
+
+  @override
+  String get jobsGuide =>
+      'Job adalah prompt terjadwal yang berjalan pada scheduler daemon (tick ≈ 20 detik). missed_policy menentukan perilaku saat daemon mati: skip tidak mengirim ulang, run_once menjalankan sekali setelah hidup, catch_up mengejar semua jadwal terlewat.';
+
+  @override
+  String get jobToggleFailed => 'Gagal mengubah job';
+
+  @override
+  String get jobTriggerFailed => 'Gagal memicu job';
+
+  @override
+  String get jobNotFoundPending =>
+      'job tidak ditemukan atau sedang delivery-pending';
+
+  @override
+  String get createJobTitle => 'Buat cron job';
+
+  @override
+  String get cronLabel => 'Cron (5 field)';
+
+  @override
+  String get cronInvalid => 'wajib ekspresi cron 5 field';
+
+  @override
+  String get promptLabel => 'Prompt';
+
+  @override
+  String get promptHint => 'Ringkas berita teknologi hari ini';
+
+  @override
+  String get promptRequired => 'prompt wajib diisi';
+
+  @override
+  String get channelLabel => 'Channel (default http)';
+
+  @override
+  String get channelRequired => 'channel wajib diisi';
+
+  @override
+  String get timezoneLabel => 'Timezone IANA (default UTC)';
+
+  @override
+  String get jobCreateFailed => 'Gagal membuat job';
+
+  @override
+  String get deleteJobTitle => 'Hapus job?';
+
+  @override
+  String deleteJobBody(String id) {
+    return 'Job \"$id\" beserta jadwalnya dihapus permanen.';
+  }
+
+  @override
+  String get jobNotFound => 'job tidak ditemukan';
+
+  @override
+  String get jobDeleteFailed => 'Gagal menghapus job';
+
+  @override
+  String missedAgo(String duration) {
+    return 'terlewat $duration lalu';
+  }
+
+  @override
+  String withinDuration(String duration) {
+    return 'dalam $duration';
+  }
+
+  @override
+  String lastRunAt(String time) {
+    return '· terakhir $time';
+  }
+
+  @override
+  String durDays(int n) {
+    return '$n hr';
+  }
+
+  @override
+  String durHours(int n, int m) {
+    return '$n j $m m';
+  }
+
+  @override
+  String durMinutes(int n) {
+    return '$n m';
+  }
+
+  @override
+  String durSeconds(int n) {
+    return '$n s';
+  }
+
+  @override
+  String noteOpenFailed(String error) {
+    return 'Gagal membuka catatan: $error';
+  }
+
+  @override
+  String get savedToast => 'Tersimpan.';
+
+  @override
+  String saveFailed(String error) {
+    return 'Gagal menyimpan: $error';
+  }
+
+  @override
+  String get paletteTogglePreview => 'Toggle pratinjau';
+
+  @override
+  String get paletteSaveNote => 'Simpan catatan';
+
+  @override
+  String get paletteShowLinks => 'Tampilkan panel tautan (FR-20/21)';
+
+  @override
+  String paletteOpen(String path) {
+    return 'Buka: $path';
+  }
+
+  @override
+  String get noTemplates => 'Belum ada template (.simpul/templates/*.md).';
+
+  @override
+  String get pickTemplateTitle => 'Pilih template (FR-43)';
+
+  @override
+  String noteTitleFor(String name) {
+    return 'Judul catatan ($name)';
+  }
+
+  @override
+  String noteExists(String name) {
+    return 'Catatan sudah ada: $name';
+  }
+
+  @override
+  String noteCreated(String name) {
+    return 'Catatan dibuat: $name';
+  }
+
+  @override
+  String noteCreateFailed(String error) {
+    return 'Gagal membuat catatan: $error';
+  }
+
+  @override
+  String htmlSaved(String path) {
+    return 'HTML tersimpan: $path';
+  }
+
+  @override
+  String get editorTitle => 'Editor Catatan';
+
+  @override
+  String get tooltipSplit => 'Bagi layar editor + pratinjau (FR-15)';
+
+  @override
+  String get tooltipFocus => 'Mode fokus (FR-15)';
+
+  @override
+  String get tooltipNoteChat => 'Chat AI konteks catatan (AI-U01)';
+
+  @override
+  String get tooltipIndexStatus => 'Status indeks (NFR-O03)';
+
+  @override
+  String get tooltipPalette => 'Command palette (Ctrl+K, FR-44)';
+
+  @override
+  String get tooltipNewFromTemplate => 'Catatan baru dari template (FR-43)';
+
+  @override
+  String get tooltipExportHtml => 'Ekspor HTML (FR-71)';
+
+  @override
+  String get tooltipUndo => 'Undo (FR-16)';
+
+  @override
+  String get tooltipRedo => 'Redo (FR-16)';
+
+  @override
+  String get tooltipEditMode => 'Mode edit (FR-10)';
+
+  @override
+  String get tooltipPreview => 'Pratinjau (FR-10)';
+
+  @override
+  String get tooltipSave => 'Simpan atomik (FR-17)';
+
+  @override
+  String get vaultPathHint => 'Path vault lokal (mis. ~/vault)';
+
+  @override
+  String get openButton => 'Buka';
+
+  @override
+  String get openToEdit => 'Buka catatan untuk mulai mengedit.';
+
+  @override
+  String get markdownHint => 'Tulis markdown di sini…';
+
+  @override
+  String linksPanel(int backlinks, int outgoing, int broken) {
+    return 'Tautan (FR-20/21): $backlinks backlink, $outgoing keluar, $broken rusak';
+  }
+
+  @override
+  String get backlinksLabel => 'Backlink';
+
+  @override
+  String get outgoingLabel => 'Tautan keluar';
+
+  @override
+  String curatedSaved(String file) {
+    return 'Kurasi $file tersimpan';
+  }
+
+  @override
+  String get addLayerEntry => 'Tambah entri lapisan';
+
+  @override
+  String get layerFieldLabel => 'Lapisan';
+
+  @override
+  String get textLabel => 'Teks';
+
+  @override
+  String get tagsLabel => 'Tag (pisahkan koma)';
+
+  @override
+  String get addButton => 'Tambah';
+
+  @override
+  String get layerEntryAdded => 'Entri lapisan ditambahkan';
+
+  @override
+  String memorySubtitle(int facts, int layerEntries, int ragChunks) {
+    return '$facts fakta · $layerEntries entri berlapis · $ragChunks chunk RAG';
+  }
+
+  @override
+  String get factsTab => 'Fakta';
+
+  @override
+  String get curatedTab => 'Kurasi';
+
+  @override
+  String get layersTab => 'Lapisan';
+
+  @override
+  String get ragTab => 'RAG';
+
+  @override
+  String get timelineTab => 'Timeline';
+
+  @override
+  String get emptyLabel => 'Kosong';
+
+  @override
+  String get deleteMemoryTooltip => 'Hapus memori';
+
+  @override
+  String get deleteMemoryTitle => 'Hapus memori?';
+
+  @override
+  String get deleteMemoryBody =>
+      'Fakta ini akan dihapus dari penyimpanan Tiko.';
+
+  @override
+  String get noSnapshot => 'Belum ada snapshot — tekan refresh.';
+
+  @override
+  String charsBudget(int used, int budget) {
+    return '$used/$budget karakter';
+  }
+
+  @override
+  String get curatedMemoryHint => 'Fakta kurasi';
+
+  @override
+  String get curatedUserHint => 'Profil pengguna';
+
+  @override
+  String get saveButton => 'Simpan';
+
+  @override
+  String get noLayerEntries => 'Belum ada entri berlapis.';
+
+  @override
+  String layerStatsEntry(String layer, int count) {
+    return '$layer: $count entri';
+  }
+
+  @override
+  String ragSummary(int chunks, int docs) {
+    return '$chunks chunk dalam $docs dokumen';
+  }
+
+  @override
+  String get truncatedSuffix => ' (terpotong)';
+
+  @override
+  String docChunks(int chunks, int chars) {
+    return '$chunks chunk · $chars karakter';
+  }
+
+  @override
+  String get deleteLayerTitle => 'Hapus entri lapisan?';
+
+  @override
+  String get deleteLayerBody => 'Entri akan dihapus dari memori berlapis.';
+
+  @override
+  String get layerEntryDeleted => 'Entri lapisan dihapus';
+
+  @override
+  String get noText => '(tanpa teks)';
+
+  @override
+  String createdAtLabel(String time) {
+    return 'dibuat $time';
+  }
+
+  @override
+  String accessSuffix(int count) {
+    return '· akses ${count}x';
+  }
+
+  @override
+  String ownerSuffix(String owner) {
+    return '· owner $owner';
+  }
+
+  @override
+  String sessionSuffix(String session) {
+    return '· sesi $session';
+  }
+
+  @override
+  String get layerEpisodic => 'episodik';
+
+  @override
+  String get layerProcedural => 'prosedral';
+
+  @override
+  String get layerSemantic => 'semantik';
+
+  @override
+  String get providersSubtitleEmpty => 'Provider & model';
+
+  @override
+  String providersSubtitle(int count, String defaultId, int overrides) {
+    return '$count provider · default: $defaultId · $overrides override sesi';
+  }
+
+  @override
+  String get setSessionOverrideTooltip => 'Set override sesi';
+
+  @override
+  String get noProviderData => 'Belum ada data provider.';
+
+  @override
+  String get tierRoutingTitle => 'Tier routing';
+
+  @override
+  String tierRoute(String tier, String target) {
+    return 'tier $tier → $target';
+  }
+
+  @override
+  String sessionOverridesTitle(int count) {
+    return 'Override sesi ($count)';
+  }
+
+  @override
+  String get noOverrides =>
+      'Tidak ada override — semua sesi memakai provider default router.';
+
+  @override
+  String overrideSuffix(String value) {
+    return 'override → $value';
+  }
+
+  @override
+  String get resetDefault => 'Reset default';
+
+  @override
+  String get overridableSessionsTitle => 'Sesi yang bisa di-override';
+
+  @override
+  String get setOverrideTitle => 'Set override sesi';
+
+  @override
+  String get sessionIdLabel => 'Session id';
+
+  @override
+  String get providerLabel => 'Provider';
+
+  @override
+  String sessionResetToast(String session) {
+    return 'Sesi $session kembali memakai provider default.';
+  }
+
+  @override
+  String sessionProviderToast(String session, String provider) {
+    return 'Sesi $session memakai provider: $provider.';
+  }
+
+  @override
+  String unknownProviderToast(String provider) {
+    return 'Provider $provider tidak dikenal.';
+  }
+
+  @override
+  String setProviderFailed(String session, String error) {
+    return 'Gagal set provider sesi $session: $error';
+  }
+
+  @override
+  String resetFailedToast(String session) {
+    return 'Gagal mereset sesi $session.';
+  }
+
+  @override
+  String resetProviderFailed(String session, String error) {
+    return 'Gagal mereset sesi $session: $error';
+  }
+
+  @override
+  String get powerSaverPaused =>
+      'Mode hemat daya: AI dijeda sampai perangkat dicolokkan.';
+
+  @override
+  String askFailed(String error) {
+    return 'Gagal: $error';
+  }
+
+  @override
+  String get approvalTitle => 'Persetujuan AI (AI-41)';
+
+  @override
+  String get denyButton => 'Tolak';
+
+  @override
+  String get allowOnceButton => 'Izinkan sekali ini';
+
+  @override
+  String get ramUsageTooltip => 'Penggunaan RAM proses (AI-U03)';
+
+  @override
+  String get resumeAiTooltip => 'Lanjutkan AI';
+
+  @override
+  String get pauseAiTooltip => 'Jeda AI (AI-U03)';
+
+  @override
+  String get aiPaused => 'AI dijeda (AI-U03).';
+
+  @override
+  String get contextScopeLabel => 'Cakupan konteks (AI-U01)';
+
+  @override
+  String get scopeThisNote => 'Catatan ini';
+
+  @override
+  String get scopeThisFolder => 'Folder catatan ini';
+
+  @override
+  String get scopeVault => 'Seluruh vault';
+
+  @override
+  String get askHint => 'Tanya tentang catatan ini...';
+
+  @override
+  String get aiPausedShort => 'AI dijeda';
+
+  @override
+  String get powerSaverActiveTooltip => 'Mode hemat daya aktif';
+
+  @override
+  String get askLocalAi => 'Tanya AI lokal';
+
+  @override
+  String get localAiHint =>
+      'AI lokal (Ollama) akan menjawab memakai konteks catatan. Sumber dan jumlah token ditampilkan di bawah jawaban (AI-U02).';
+
+  @override
+  String contextTokens(int tokens) {
+    return 'Konteks: ~$tokens token (AI-U02)';
+  }
+
+  @override
+  String scoreSuffix(String score) {
+    return '• skor $score';
+  }
+
+  @override
+  String get insertToNote => 'Sisipkan ke catatan (AI-U05)';
+
+  @override
+  String skillsSubtitle(Object count) {
+    return '$count skill · lifecycle & feedback';
+  }
+
+  @override
+  String get filterSkillsHint => 'Saring slug, nama, atau status…';
+
+  @override
+  String get noSkillsRegistered => 'Belum ada skill terdaftar.';
+
+  @override
+  String get noSkillsMatch => 'Tidak ada skill yang cocok.';
+
+  @override
+  String actionOkToast(String slug, String stage, String message) {
+    return '$slug: $stage OK$message';
+  }
+
+  @override
+  String actionFailToast(String slug, String message) {
+    return '$slug: gagal — $message';
+  }
+
+  @override
+  String lifecycleActionFailed(String action, String slug, String error) {
+    return 'Gagal $action $slug: $error';
+  }
+
+  @override
+  String approvedBy(String by) {
+    return 'disetujui oleh $by';
+  }
+
+  @override
+  String usesCount(int n) {
+    return 'uses $n';
+  }
+
+  @override
+  String successPct(String rate) {
+    return 'sukses $rate%';
+  }
+
+  @override
+  String positiveCount(int n) {
+    return '👍 $n';
+  }
+
+  @override
+  String negativeCount(int n) {
+    return '👎 $n';
+  }
+
+  @override
+  String gateHistoryTitle(String slug) {
+    return 'Riwayat gate $slug';
+  }
+
+  @override
+  String get noGateHistory => 'Belum ada riwayat gate.';
+
+  @override
+  String feedbackPositiveTooltip(String slug) {
+    return 'Feedback 👍 untuk $slug';
+  }
+
+  @override
+  String feedbackNegativeTooltip(String slug) {
+    return 'Feedback 👎 untuk $slug';
+  }
+
+  @override
+  String get feedbackNotAllowedTooltip =>
+      'Feedback hanya untuk skill trial/approved';
+
+  @override
+  String get lifecycleActionsTooltip => 'Aksi lifecycle';
+
+  @override
+  String get evaluateAction => 'Evaluate (scan + golden)';
+
+  @override
+  String get approveAction => 'Approve (promosikan)';
+
+  @override
+  String get rollbackAction => 'Rollback ke draft';
+
+  @override
+  String get graphTitle => 'Graf Vault (Simpul)';
+
+  @override
+  String get loadingGraph => 'Memuat graf...';
+
+  @override
+  String get vaultNotLoaded => 'Vault belum dimuat';
+
+  @override
+  String get loadButton => 'Muat';
+
+  @override
+  String get filterGraphHint => 'Filter: teks bebas atau tag:x (GRA-03)';
+
+  @override
+  String get timelineTooltip => 'Garis waktu catatan (GRA-05)';
+
+  @override
+  String get nodeListTooltip => 'Daftar node (GRA-R07)';
+
+  @override
+  String get jumpHint => 'Cari node lalu lompat (GRA-I03)';
+
+  @override
+  String get jumpButton => 'Lompat';
+
+  @override
+  String get physicsTitle => 'Fisika Layout (GRA-17)';
+
+  @override
+  String repulsionLabel(String value) {
+    return 'Repulsi: $value';
+  }
+
+  @override
+  String springLengthLabel(String value) {
+    return 'Panjang pegas: $value';
+  }
+
+  @override
+  String degreeSuffix(int degree) {
+    return 'derajat $degree';
+  }
+
+  @override
+  String nodeNotFoundToast(String query) {
+    return 'Node tidak ditemukan: $query';
+  }
+
+  @override
+  String get statusLoading => 'Memuat...';
+
+  @override
+  String get statusNoGraph => 'Belum ada graf — isi path vault lalu Muat.';
+
+  @override
+  String statusGraph(int nodes, int edges, int iterations, String warm) {
+    return 'node: $nodes | edge: $edges | iterasi: $iterations | warm start: $warm';
+  }
+
+  @override
+  String get securitySubtitleEmpty => 'Status keamanan runtime';
+
+  @override
+  String securitySubtitle(String label, int plugins, int sessions) {
+    return '$label · $plugins plugin · $sessions sesi aktif';
+  }
+
+  @override
+  String get noSecurityData => 'Belum ada data keamanan.';
+
+  @override
+  String get panicPill => 'PANIC aktif';
+
+  @override
+  String get stopRequestPill => 'stop request aktif';
+
+  @override
+  String get credsEncrypted => 'kredensial terenkripsi at-rest';
+
+  @override
+  String get credsPlaintext => 'kredensial plaintext (chmod 600)';
+
+  @override
+  String activeSessionsLine(int count) {
+    return 'Sesi aktif: $count';
+  }
+
+  @override
+  String anomalyActive(int used, int max) {
+    return 'Detektor aktif · karantina hari ini $used/$max skill dengan lonjakan token (baseline statistik per skill)';
+  }
+
+  @override
+  String get anomalyInactive =>
+      'Detektor nonaktif (opt-in via config security.token_anomaly)';
+
+  @override
+  String baselineSamples(String slug, int samples) {
+    return '$slug: $samples sampel baseline';
+  }
+
+  @override
+  String get pendingConsent => 'menunggu consent';
+
+  @override
+  String grantedCount(int count) {
+    return '$count izin';
+  }
+
+  @override
+  String get notRegistered => 'tidak terdaftar';
+
+  @override
+  String guardRateLine(int blocked, int sanitized, int max, int window) {
+    return 'PromptGuard: $blocked turn diblokir, $sanitized turn disanitasi (sejak start) · rate anomaly: >$max pesan/${window}s per user dianggap anomali';
+  }
+
+  @override
+  String lastAuditTitle(int total) {
+    return 'Audit terakhir ($total entri di memori)';
+  }
+
+  @override
+  String get noAuditEntries => 'Belum ada entri audit.';
+
+  @override
+  String get artifactsSubtitleEmpty => 'Browser file workspace (read-only)';
+
+  @override
+  String filesCount(int count) {
+    return '$count file';
+  }
+
+  @override
+  String get rootDir => 'root';
+
+  @override
+  String get sessionLabel => 'Sesi';
+
+  @override
+  String get allSessions => 'Semua sesi';
+
+  @override
+  String get noArtifactData => 'Belum ada data artifacts.';
+
+  @override
+  String get upDirectory => '.. (naik)';
+
+  @override
+  String get devFrameTooltip => 'Mode pengembang frame (NFR-O01)';
+
+  @override
+  String get noPluginsRegistered => 'Tidak ada plugin terdaftar.';
+
+  @override
+  String get runsSubtitleEmpty =>
+      'Inspeksi turn agent: aktif, langkah tool, subagent';
+
+  @override
+  String runsSubtitle(int active, int recent, String truncated, int total) {
+    return '$active aktif · $recent riwayat$truncated · $total run';
+  }
+
+  @override
+  String get sectionActive => 'AKTIF';
+
+  @override
+  String get sectionHistory => 'RIWAYAT';
+
+  @override
+  String sectionCost(int days) {
+    return 'BIAYA/TOKEN ($days HARI)';
+  }
+
+  @override
+  String get sectionTeamRuns => 'RUN TEAM (Fase C)';
+
+  @override
+  String get noTeamRuns => 'Belum ada run tim terekam.';
+
+  @override
+  String costSummaryLine(int turns, int tokens, int tools, String rate) {
+    return '$turns turn · $tokens token · $tools tool · sukses $rate';
+  }
+
+  @override
+  String noActivityWindow(int days) {
+    return 'Belum ada aktivitas dalam jendela $days hari.';
+  }
+
+  @override
+  String get costHeaderTurn => 'TURN';
+
+  @override
+  String get costHeaderToken => 'TOKEN';
+
+  @override
+  String get costHeaderSuccess => 'SUKSES';
+
+  @override
+  String get badgeSuccess => 'SUKSES';
+
+  @override
+  String subagentFrom(String parent) {
+    return 'subagent dari $parent';
+  }
+
+  @override
+  String tokensSuffix(int n) {
+    return '$n token';
+  }
+
+  @override
+  String get noAnswerYet => 'Jawaban/kesalahan belum ada.';
+
+  @override
+  String get noToolCalls => 'Tidak ada panggilan tool dalam run ini.';
+
+  @override
+  String toolStepsTitle(int count) {
+    return 'Langkah tool $count:';
+  }
+
+  @override
+  String get noGoal => '(tanpa tujuan)';
+
+  @override
+  String teamRunSubtitle(String runId, int plan, String tokens) {
+    return '$runId · rencana $plan tugas · $tokens token';
+  }
+
+  @override
+  String dagRunTitle(String runId) {
+    return 'DAG run $runId';
+  }
+
+  @override
+  String get closeButton => 'Tutup';
+
+  @override
+  String dagHeaderLine(String goal, String source) {
+    return '$goal · rencana: $source';
+  }
+
+  @override
+  String get noDagPlan => 'Rencana DAG tidak tersedia pada laporan ini.';
+
+  @override
+  String get taskOk => 'ok';
+
+  @override
+  String get taskFailed => 'gagal';
+
+  @override
+  String get synthesisTitle => 'Sintesis';
+
+  @override
+  String get emptySynthesis => '(synthesis kosong)';
+
+  @override
+  String get reviewTitle => 'Review';
+
+  @override
+  String get surfacesSubtitleEmpty =>
+      'UI generatif A2UI: perlu refresh untuk memuat';
+
+  @override
+  String surfacesSubtitle(int count) {
+    return '$count surface tersimpan · fail-closed';
+  }
+
+  @override
+  String get noSurfaces =>
+      'Belum ada surface. Minta agent merender UI dengan tool render_a2ui.';
+
+  @override
+  String get deleteSurfaceTitle => 'Hapus surface?';
+
+  @override
+  String deleteSurfaceBody(String id) {
+    return '$id beserta snapshot disk-nya akan dihapus.';
+  }
+
+  @override
+  String get deleteSurfaceTooltip => 'Hapus surface';
+
+  @override
+  String get noSurfaceId => '(tanpa id)';
+
+  @override
+  String surfaceNotFound(String id) {
+    return 'Surface \"$id\" tidak ditemukan.';
+  }
+
+  @override
+  String surfaceDetailTitle(String id) {
+    return 'Surface $id';
+  }
+
+  @override
+  String componentCount(int count) {
+    return '$count komponen';
+  }
+
+  @override
+  String smartHomeExecResult(String device, String result) {
+    return 'Eksekusi $device: $result';
+  }
+
+  @override
+  String smartHomeExecFailed(String error) {
+    return 'Gagal eksekusi: $error';
+  }
+
+  @override
+  String smartHomeExecTitle(String device) {
+    return 'Eksekusi: $device';
+  }
+
+  @override
+  String get commandLabel => 'Perintah (JSON objek)';
+
+  @override
+  String get sendButton => 'Kirim';
+
+  @override
+  String get smartHomeSubtitleEmpty =>
+      'Perangkat Home Assistant / Tuya / eWeLink via agentd';
+
+  @override
+  String smartHomeSubtitle(int providers, int devices) {
+    return '$providers provider · $devices perangkat · eksekusi lewat approval gate';
+  }
+
+  @override
+  String get smartHomeUnavailable => 'Smart-home tidak tersedia.';
+
+  @override
+  String get smartHomeNoDevices =>
+      'Tidak ada perangkat. Pastikan env provider (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) terpasang di daemon.';
+
+  @override
+  String get pluginsSubtitleEmpty => 'Plugin, tools, MCP';
+
+  @override
+  String pluginsSubtitle(int plugins, int pending, int tools, int mcp) {
+    return '$plugins plugin ($pending menunggu consent) · $tools tools · $mcp server MCP';
+  }
+
+  @override
+  String get noPluginData => 'Belum ada data plugin.';
+
+  @override
+  String toolsRegisteredTitle(int count) {
+    return 'Tools terdaftar ($count)';
+  }
+
+  @override
+  String get emptyToolRegistry => 'Registry host kosong.';
+
+  @override
+  String toolTimeoutSuffix(int sec) {
+    return 'timeout ${sec}s';
+  }
+
+  @override
+  String toolDescriptionWithTimeout(String description, int sec) {
+    return '$description · timeout ${sec}s';
+  }
+
+  @override
+  String mcpServersTitle(int count) {
+    return 'Server MCP ($count)';
+  }
+
+  @override
+  String get recentPluginEventsTitle => 'Event plugin terakhir';
+
+  @override
+  String consentFailed(String action, String plugin, String error) {
+    return 'Gagal consent $action untuk $plugin: $error';
+  }
+
+  @override
+  String grantedBadge(String perm) {
+    return 'ok·$perm';
+  }
+
+  @override
+  String requestedBadge(String perm) {
+    return 'diminta·$perm';
+  }
+
+  @override
+  String get approveButton => 'Setujui';
+
+  @override
+  String get revokeConsentButton => 'Cabut consent';
+
+  @override
+  String get statePlanning => 'MERENCANAKAN';
+
+  @override
+  String get stateRunning => 'BERJALAN';
+
+  @override
+  String get stateCancelling => 'MEMBATALKAN';
+
+  @override
+  String get stateCancelled => 'DIBATALKAN';
+
+  @override
+  String get stateFinished => 'SELESAI';
+
+  @override
+  String get stateFailed => 'GAGAL';
+
+  @override
+  String get stateOk => 'OK';
+
+  @override
+  String get statePending => 'ANTRI';
+
+  @override
+  String missionRunNotFound(String runId) {
+    return 'Run $runId tidak ditemukan atau sudah selesai';
+  }
+
+  @override
+  String stopSignalSent(String runId) {
+    return 'Sinyal stop dikirim ke run $runId';
+  }
+
+  @override
+  String missionTitleActive(int count) {
+    return '$count run aktif';
+  }
+
+  @override
+  String get missionTitleIdle => 'Tidak ada run aktif';
+
+  @override
+  String get missionEmptySnapshot =>
+      'Belum ada snapshot — tekan refresh. Jalankan tim dari halaman Bots atau CLI `tiko team run`.';
+
+  @override
+  String get noTeamRunsRecorded => 'Belum ada run tim aktif/terekam.';
+
+  @override
+  String progressLine(int done, int total) {
+    return 'Progress: $done/$total node selesai';
+  }
+
+  @override
+  String get stopTooltip => 'Stop (kooperatif)';
+
+  @override
+  String get withoutAgent => 'tanpa agent';
+
+  @override
+  String get indexStatusTitle => 'Status Indeks (NFR-O03)';
+
+  @override
+  String get rowVault => 'Vault';
+
+  @override
+  String get rowIndexedNotes => 'Catatan terindeks';
+
+  @override
+  String get rowTotalWords => 'Total kata';
+
+  @override
+  String get rowOutgoingLinks => 'Tautan keluar';
+
+  @override
+  String get rowBrokenLinks => 'Tautan rusak';
+
+  @override
+  String get rowUniqueTags => 'Tag unik';
+
+  @override
+  String get rowScanDuration => 'Durasi scan';
+
+  @override
+  String get pluginStatusPending => 'menunggu consent';
+
+  @override
+  String get pluginStatusRegistered => 'terdaftar';
+
+  @override
+  String get pluginStatusInactive => 'tidak aktif';
+
+  @override
+  String eventsSubtitle(int count) {
+    return '$count event runtime';
+  }
+
+  @override
+  String get eventsFeedNote =>
+      'Feed diperbarui tiap 15 detik; keputusan approval muncul di sini dari semua client.';
+
+  @override
+  String get noEvents => 'Belum ada event.';
+
+  @override
+  String get channelsSubtitleEmpty => 'Status channel gateway';
+
+  @override
+  String channelsSubtitle(int total, int active) {
+    return '$total channel · $active aktif · setup via env + restart';
+  }
+
+  @override
+  String get noChannelData => 'Belum ada data channel.';
+
+  @override
+  String get setupTitle => 'Setup';
+
+  @override
+  String get channelsSetupBody =>
+      'Channel dikonfigurasi lewat variabel environment saat daemon start (telegram/discord/email/whatsapp/slack/signal/matrix/openai). GUI bersifat read-only: ubah env lalu restart daemon untuk menerapkan.';
+
+  @override
+  String auditSubtitle(int total, int shown) {
+    return '$total entri cocok · menampilkan $shown';
+  }
+
+  @override
+  String get noAuditQuery => 'Belum ada query audit — tekan cari.';
+
+  @override
+  String get noAuditMatches => 'Tidak ada entri yang cocok.';
+
+  @override
+  String get searchTooltip => 'Cari';
+
+  @override
+  String get searchButton => 'Cari';
+
+  @override
+  String get auditToolHint => 'tool (mis. shell)';
+
+  @override
+  String get auditSessionHint => 'session (mis. web:default)';
+
+  @override
+  String get auditRiskAll => 'risk semua';
+
+  @override
+  String get auditVerdictAll => 'verdict semua';
+
+  @override
+  String get taintOnlyLabel => 'taint saja';
+
+  @override
+  String get loadMore => 'Muat selanjutnya';
+
+  @override
+  String tasksSubtitle(int count) {
+    return '$count tugas · read-only';
+  }
+
+  @override
+  String get kanbanEmpty => '(kosong)';
+
+  @override
+  String claimedBy(String who) {
+    return 'by $who';
+  }
+
+  @override
+  String get auditSubtitleEmpty =>
+      'Query entri audit runtime (lebih detail dari ringkasan Security)';
+
+  @override
+  String get paletteHint => 'Ketik perintah atau nama catatan...';
+
+  @override
+  String get paletteNoMatch => 'Tidak ada perintah yang cocok.';
+
+  @override
+  String logsSubtitle(int count) {
+    return '$count file log';
+  }
+
+  @override
+  String get logsSearchHint => 'Cari nama file atau isi log…';
+
+  @override
+  String get logsPickFile => 'Pilih file log.';
+
+  @override
+  String logsTruncated(int bytes) {
+    return '[dipotong, terakhir $bytes B]';
+  }
+
+  @override
+  String get noMemoryLayers =>
+      'Belum ada memori berlapis untuk digambarkan — tambah lewat tab Lapisan.';
+
+  @override
+  String memoryTimelineHeader(int count) {
+    return 'Timeline $count entri';
+  }
+
+  @override
+  String memoryTruncatedSuffix(int total) {
+    return '(terpotong dari $total)';
+  }
+
+  @override
+  String get memorySortedNewest => 'diurutkan terbaru';
+
+  @override
+  String dateEntries(String date, int count) {
+    return '$date · $count entri';
+  }
+
+  @override
+  String accessCount(int count) {
+    return 'akses $count';
+  }
+
+  @override
+  String sourceSessionLabel(String session) {
+    return 'sesi $session';
+  }
+
+  @override
+  String lastAccessedLabel(String time) {
+    return 'terakhir $time';
+  }
+
+  @override
+  String importanceLabel(String value) {
+    return 'importance $value';
+  }
+
+  @override
+  String get deleteEntryTooltip => 'Hapus entri';
+
+  @override
+  String get noTimeLabel => '(tanpa waktu)';
+
+  @override
+  String get workspaceFilesTitle => 'File workspace';
+
+  @override
+  String get filesTruncatedSuffix => '(terpotong)';
+
+  @override
+  String get rootLabel => 'root';
+
+  @override
+  String get refreshFilesTooltip => 'Muat ulang daftar file';
+
+  @override
+  String get closePanelTooltip => 'Tutup panel file';
+
+  @override
+  String get sessionThis => 'Sesi ini';
+
+  @override
+  String get noArtifactListing => 'Belum ada daftar file artifacts.';
+
+  @override
+  String get upOneLevel => '.. (naik)';
+
+  @override
+  String get chatTyping => 'Menulis…';
+
+  @override
+  String get chatComposing => 'Menyusun…';
+
+  @override
+  String get chatTurnStopped => '(turn dihentikan)';
+
+  @override
+  String get chatTurnDone => '(selesai)';
+
+  @override
+  String get chatDaemonNotStopped =>
+      'Daemon belum mengonfirmasi penghentian. Turn masih berjalan.';
+
+  @override
+  String get failedPrefix2 => 'Gagal';
+
+  @override
+  String get chatFailedConnection =>
+      'Gagal: koneksi ditutup sebelum turn selesai.';
+
+  @override
+  String chatDecideSendFailed(String error) {
+    return 'Gagal mengirim keputusan: $error';
+  }
+
+  @override
+  String chatUiActionSendFailed(String error) {
+    return 'Gagal mengirim aksi UI: $error';
+  }
+
+  @override
+  String chatTranscriptLoadFailed(String error) {
+    return 'Gagal memuat transcript sesi: $error';
+  }
+
+  @override
+  String chatApprovalState(String id, String state) {
+    return 'Persetujuan $id: $state.';
+  }
+
+  @override
+  String chatApprovalExpired(String id) {
+    return 'Persetujuan $id tidak lagi pending atau sudah kedaluwarsa.';
+  }
+
+  @override
+  String get chatStatusOnline => 'online';
+
+  @override
+  String get chatStatusOffline => 'offline';
 }
