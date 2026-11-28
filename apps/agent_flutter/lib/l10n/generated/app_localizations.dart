@@ -4291,6 +4291,90 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'.. (naik)'**
   String get upOneLevel;
+
+  /// No description provided for @chatTyping.
+  ///
+  /// In id, this message translates to:
+  /// **'Menulis…'**
+  String get chatTyping;
+
+  /// No description provided for @chatComposing.
+  ///
+  /// In id, this message translates to:
+  /// **'Menyusun…'**
+  String get chatComposing;
+
+  /// No description provided for @chatTurnStopped.
+  ///
+  /// In id, this message translates to:
+  /// **'(turn dihentikan)'**
+  String get chatTurnStopped;
+
+  /// No description provided for @chatTurnDone.
+  ///
+  /// In id, this message translates to:
+  /// **'(selesai)'**
+  String get chatTurnDone;
+
+  /// No description provided for @chatDaemonNotStopped.
+  ///
+  /// In id, this message translates to:
+  /// **'Daemon belum mengonfirmasi penghentian. Turn masih berjalan.'**
+  String get chatDaemonNotStopped;
+
+  /// No description provided for @failedPrefix2.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal'**
+  String get failedPrefix2;
+
+  /// No description provided for @chatFailedConnection.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal: koneksi ditutup sebelum turn selesai.'**
+  String get chatFailedConnection;
+
+  /// No description provided for @chatDecideSendFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengirim keputusan: {error}'**
+  String chatDecideSendFailed(String error);
+
+  /// No description provided for @chatUiActionSendFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengirim aksi UI: {error}'**
+  String chatUiActionSendFailed(String error);
+
+  /// No description provided for @chatTranscriptLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memuat transcript sesi: {error}'**
+  String chatTranscriptLoadFailed(String error);
+
+  /// No description provided for @chatApprovalState.
+  ///
+  /// In id, this message translates to:
+  /// **'Persetujuan {id}: {state}.'**
+  String chatApprovalState(String id, String state);
+
+  /// No description provided for @chatApprovalExpired.
+  ///
+  /// In id, this message translates to:
+  /// **'Persetujuan {id} tidak lagi pending atau sudah kedaluwarsa.'**
+  String chatApprovalExpired(String id);
+
+  /// No description provided for @chatStatusOnline.
+  ///
+  /// In id, this message translates to:
+  /// **'online'**
+  String get chatStatusOnline;
+
+  /// No description provided for @chatStatusOffline.
+  ///
+  /// In id, this message translates to:
+  /// **'offline'**
+  String get chatStatusOffline;
 }
 
 class _AppLocalizationsDelegate

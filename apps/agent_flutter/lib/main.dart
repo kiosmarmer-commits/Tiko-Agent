@@ -58,6 +58,23 @@ import 'package:tiko_widgets/tiko_widgets.dart';
 
 AppLocalizations _locOf(BuildContext context) => locOf(context);
 
+ChatLabels _chatLabels(AppLocalizations loc) => ChatLabels(
+      typing: loc.chatTyping,
+      composing: loc.chatComposing,
+      turnStopped: loc.chatTurnStopped,
+      turnDone: loc.chatTurnDone,
+      daemonNotStopped: loc.chatDaemonNotStopped,
+      failedPrefix: loc.failedPrefix2,
+      failedConnection: loc.chatFailedConnection,
+      decideSendFailed: (error) => loc.chatDecideSendFailed('$error'),
+      uiActionSendFailed: (error) => loc.chatUiActionSendFailed('$error'),
+      transcriptLoadFailed: (error) => loc.chatTranscriptLoadFailed('$error'),
+      approvalState: (id, state) => loc.chatApprovalState(id, state),
+      approvalExpired: (id) => loc.chatApprovalExpired(id),
+      statusOnline: loc.chatStatusOnline,
+      statusOffline: loc.chatStatusOffline,
+    );
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   var token = const String.fromEnvironment('API_TOKEN', defaultValue: '');
@@ -904,6 +921,7 @@ class _AgentAppState extends State<AgentApp> {
       themeMode: settings.themeMode,
       builder: (context, child) {
         final loc = _locOf(context);
+        chat.labels = _chatLabels(loc);
         return StatusLabelsScope(
           labels: StatusLabels(
             loading: loc.loadingLabel,

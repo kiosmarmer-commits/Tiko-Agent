@@ -2545,4 +2545,58 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get upOneLevel => '.. (naik)';
+
+  @override
+  String get chatTyping => 'Menulis…';
+
+  @override
+  String get chatComposing => 'Menyusun…';
+
+  @override
+  String get chatTurnStopped => '(turn dihentikan)';
+
+  @override
+  String get chatTurnDone => '(selesai)';
+
+  @override
+  String get chatDaemonNotStopped =>
+      'Daemon belum mengonfirmasi penghentian. Turn masih berjalan.';
+
+  @override
+  String get failedPrefix2 => 'Gagal';
+
+  @override
+  String get chatFailedConnection =>
+      'Gagal: koneksi ditutup sebelum turn selesai.';
+
+  @override
+  String chatDecideSendFailed(String error) {
+    return 'Gagal mengirim keputusan: $error';
+  }
+
+  @override
+  String chatUiActionSendFailed(String error) {
+    return 'Gagal mengirim aksi UI: $error';
+  }
+
+  @override
+  String chatTranscriptLoadFailed(String error) {
+    return 'Gagal memuat transcript sesi: $error';
+  }
+
+  @override
+  String chatApprovalState(String id, String state) {
+    return 'Persetujuan $id: $state.';
+  }
+
+  @override
+  String chatApprovalExpired(String id) {
+    return 'Persetujuan $id tidak lagi pending atau sudah kedaluwarsa.';
+  }
+
+  @override
+  String get chatStatusOnline => 'online';
+
+  @override
+  String get chatStatusOffline => 'offline';
 }

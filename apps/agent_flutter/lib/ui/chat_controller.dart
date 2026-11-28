@@ -36,11 +36,64 @@ enum AgentActivityPhase {
   cancelled,
 }
 
+/// Label user-facing yang dipakai ChatController. Karena controller berada
+/// di luar widget tree (tanpa BuildContext), label diinjeksi dari lapisan UI
+/// saat locale berubah; default memakai bahasa Indonesia (locale template).
+class ChatLabels {
+  ChatLabels({
+    this.typing = 'Menulis…',
+    this.composing = 'Menyusun…',
+    this.turnStopped = '(turn dihentikan)',
+    this.turnDone = '(selesai)',
+    this.daemonNotStopped =
+        'Daemon belum mengonfirmasi penghentian. Turn masih berjalan.',
+    this.failedPrefix = 'Gagal',
+    this.failedConnection =
+        'Gagal: koneksi ditutup sebelum turn selesai.',
+    String Function(Object error)? decideSendFailed,
+    String Function(Object error)? uiActionSendFailed,
+    String Function(Object error)? transcriptLoadFailed,
+    String Function(String id, String state)? approvalState,
+    String Function(String id)? approvalExpired,
+    this.statusOnline = 'online',
+    this.statusOffline = 'offline',
+  })  : decideSendFailed = decideSendFailed ??
+            ((error) => 'Gagal mengirim keputusan: $error'),
+        uiActionSendFailed = uiActionSendFailed ??
+            ((error) => 'Gagal mengirim aksi UI: $error'),
+        transcriptLoadFailed = transcriptLoadFailed ??
+            ((error) => 'Gagal memuat transcript sesi: $error'),
+        approvalState = approvalState ??
+            ((id, state) => 'Persetujuan $id: $state.'),
+        approvalExpired = approvalExpired ??
+            ((id) => 'Persetujuan $id tidak lagi pending atau sudah kedaluwarsa.');
+
+  final String typing;
+  final String composing;
+  final String turnStopped;
+  final String turnDone;
+  final String daemonNotStopped;
+  final String failedPrefix;
+  final String failedConnection;
+  final String Function(Object error) decideSendFailed;
+  final String Function(Object error) uiActionSendFailed;
+  final String Function(Object error) transcriptLoadFailed;
+  final String Function(String id, String state) approvalState;
+  final String Function(String id) approvalExpired;
+  final String statusOnline;
+  final String statusOffline;
+
+  String failed(Object error) => '$failedPrefix: $error';
+}
+
 class ChatController extends ChangeNotifier {
   ChatController(this.repo, {this.sessionKey = 'flutter:default'});
 
   AgentRepository repo;
   String sessionKey;
+
+  /// Label terlokalisasi; di-assign ulang oleh UI saat locale berubah.
+  ChatLabels labels = ChatLabels();
 
   final messages = <Map<String, String>>[];
   bool busy = false;
@@ -126,7 +179,7 @@ class ChatController extends ChangeNotifier {
     }
     messages.add({
       'role': 'system',
-      'text': 'Daemon belum mengonfirmasi penghentian. Turn masih berjalan.',
+      'text': labels.daemonNotStopped,
     });
     notifyListeners();
   }
@@ -137,12 +190,14 @@ class ChatController extends ChangeNotifier {
       try {
         final s = await repo.status();
         final p = s['provider'];
-        statusLabel = p != null ? 'online · $p' : 'online';
+        statusLabel = p != null
+            ? '${labels.statusOnline} · $p'
+            : labels.statusOnline;
       } catch (_) {
-        statusLabel = 'online';
+        statusLabel = labels.statusOnline;
       }
     } else {
-      statusLabel = 'offline';
+      statusLabel = labels.statusOffline;
     }
     notifyListeners();
   }
@@ -202,13 +257,13 @@ class ChatController extends ChangeNotifier {
           final type = ev['type'] as String? ?? '';
           if (type == 'typing') {
             activityPhase = AgentActivityPhase.writing;
-            messages[aiIndex]['text'] = 'Menulis…';
+            messages[aiIndex]['text'] = labels.typing;
             notifyListeners();
           } else if (type == 'chat.status') {
             final state = ev['state'] as String? ?? '';
             if (state == 'running') {
               activityPhase = AgentActivityPhase.processing;
-              messages[aiIndex]['text'] = 'Menyusun…';
+              messages[aiIndex]['text'] = labels.composing;
               notifyListeners();
             }
           } else if (type == 'chat.delta') {
@@ -216,8 +271,9 @@ class ChatController extends ChangeNotifier {
             if (d.isNotEmpty) {
               activityPhase = AgentActivityPhase.writing;
               final cur = messages[aiIndex]['text'] ?? '';
-              final placeholder =
-                  cur == '…' || cur == 'Menulis…' || cur == 'Menyusun…';
+              final placeholder = cur == '…' ||
+                  cur == labels.typing ||
+                  cur == labels.composing;
               messages[aiIndex]['text'] = placeholder ? d : cur + d;
               notifyListeners();
             }
@@ -306,7 +362,7 @@ class ChatController extends ChangeNotifier {
                 if (state != 'approved') {
                   messages.add({
                     'role': 'system',
-                    'text': 'Persetujuan $eventId: $state.',
+                    'text': labels.approvalState(eventId, state),
                   });
                 }
                 notifyListeners();
@@ -330,7 +386,7 @@ class ChatController extends ChangeNotifier {
             activityPhase = AgentActivityPhase.failed;
             retryText = t;
             retryAttachments = List.of(attachments);
-            messages[aiIndex]['text'] = 'Gagal: ${ev['message']}';
+            messages[aiIndex]['text'] = labels.failed(ev['message']);
             notifyListeners();
           } else if (type == 'done') {
             receivedTerminalFrame = true;
@@ -340,10 +396,12 @@ class ChatController extends ChangeNotifier {
                 ? AgentActivityPhase.cancelled
                 : AgentActivityPhase.complete;
             final cur = messages[aiIndex]['text'];
-            if (cur == '…' || cur == 'Menulis…' || cur == 'Menyusun…') {
+            if (cur == '…' ||
+                cur == labels.typing ||
+                cur == labels.composing) {
               messages[aiIndex]['text'] = stopRequested
-                  ? '(turn dihentikan)'
-                  : '(selesai)';
+                  ? labels.turnStopped
+                  : labels.turnDone;
             }
             if (stopRequested) messages[aiIndex]['interrupted'] = '1';
             if (!failed && !stopRequested) _stashVariant(aiIndex);
@@ -359,8 +417,7 @@ class ChatController extends ChangeNotifier {
           activityPhase = AgentActivityPhase.failed;
           retryText = t;
           retryAttachments = List.of(attachments);
-          messages[aiIndex]['text'] =
-              'Gagal: koneksi ditutup sebelum turn selesai.';
+          messages[aiIndex]['text'] = labels.failedConnection;
           notifyListeners();
         }
       } else {
@@ -379,7 +436,7 @@ class ChatController extends ChangeNotifier {
       // Do not replay the same prompt over HTTP after a WebSocket failure:
       // the server may already have accepted it and started side effects.
       // The user can explicitly retry after checking the session state.
-      messages[aiIndex]['text'] = 'Gagal: $e';
+      messages[aiIndex]['text'] = labels.failed(e);
       activityPhase = AgentActivityPhase.failed;
       retryText = t;
       retryAttachments = List.of(attachments);
@@ -536,8 +593,7 @@ class ChatController extends ChangeNotifier {
       if (!decided) {
         messages.add({
           'role': 'system',
-          'text':
-              'Persetujuan ${request.id} tidak lagi pending atau sudah kedaluwarsa.',
+          'text': labels.approvalExpired(request.id),
         });
       }
     } catch (error) {
@@ -545,7 +601,7 @@ class ChatController extends ChangeNotifier {
       // does not prove whether the daemon received the decision.
       messages.add({
         'role': 'system',
-        'text': 'Gagal mengirim keputusan: $error',
+        'text': labels.decideSendFailed('$error'),
       });
     } finally {
       if (settled && pendingConfirm?.id == request.id) pendingConfirm = null;
@@ -604,7 +660,10 @@ class ChatController extends ChangeNotifier {
       if (e is ApiError && e.statusCode == 501) {
         await send('/ui $echo', sessionKey: sk);
       } else {
-        messages.add({'role': 'system', 'text': 'Gagal mengirim aksi UI: $e'});
+        messages.add({
+          'role': 'system',
+          'text': labels.uiActionSendFailed('$e'),
+        });
         notifyListeners();
       }
       return;
@@ -646,7 +705,10 @@ class ChatController extends ChangeNotifier {
     } catch (e) {
       messages
         ..clear()
-        ..add({'role': 'system', 'text': 'Gagal memuat transcript sesi: $e'});
+        ..add({
+          'role': 'system',
+          'text': labels.transcriptLoadFailed('$e'),
+        });
     }
     notifyListeners();
   }

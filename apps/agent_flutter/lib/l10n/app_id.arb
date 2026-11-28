@@ -2337,5 +2337,66 @@
   "@closePanelTooltip": {},
   "@sessionThis": {},
   "@noArtifactListing": {},
-  "@upOneLevel": {}
+  "@upOneLevel": {},
+  "chatTyping": "Menulis…",
+  "chatComposing": "Menyusun…",
+  "chatTurnStopped": "(turn dihentikan)",
+  "chatTurnDone": "(selesai)",
+  "chatDaemonNotStopped": "Daemon belum mengonfirmasi penghentian. Turn masih berjalan.",
+  "failedPrefix2": "Gagal",
+  "chatFailedConnection": "Gagal: koneksi ditutup sebelum turn selesai.",
+  "chatDecideSendFailed": "Gagal mengirim keputusan: {error}",
+  "chatUiActionSendFailed": "Gagal mengirim aksi UI: {error}",
+  "chatTranscriptLoadFailed": "Gagal memuat transcript sesi: {error}",
+  "chatApprovalState": "Persetujuan {id}: {state}.",
+  "chatApprovalExpired": "Persetujuan {id} tidak lagi pending atau sudah kedaluwarsa.",
+  "chatStatusOnline": "online",
+  "chatStatusOffline": "offline",
+  "@chatDecideSendFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatUiActionSendFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatTranscriptLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatApprovalState": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatApprovalExpired": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@chatTyping": {},
+  "@chatComposing": {},
+  "@chatTurnStopped": {},
+  "@chatTurnDone": {},
+  "@chatDaemonNotStopped": {},
+  "@failedPrefix2": {},
+  "@chatFailedConnection": {},
+  "@chatStatusOnline": {},
+  "@chatStatusOffline": {}
 }

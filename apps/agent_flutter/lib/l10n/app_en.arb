@@ -1189,5 +1189,19 @@
   "closePanelTooltip": "Close file panel",
   "sessionThis": "This session",
   "noArtifactListing": "No artifacts listing yet.",
-  "upOneLevel": ".. (up)"
+  "upOneLevel": ".. (up)",
+  "chatTyping": "Writing…",
+  "chatComposing": "Composing…",
+  "chatTurnStopped": "(turn stopped)",
+  "chatTurnDone": "(done)",
+  "chatDaemonNotStopped": "Daemon has not confirmed the stop. The turn is still running.",
+  "failedPrefix2": "Failed",
+  "chatFailedConnection": "Failed: connection closed before the turn finished.",
+  "chatDecideSendFailed": "Failed to send decision: {error}",
+  "chatUiActionSendFailed": "Failed to send UI action: {error}",
+  "chatTranscriptLoadFailed": "Failed to load session transcript: {error}",
+  "chatApprovalState": "Approval {id}: {state}.",
+  "chatApprovalExpired": "Approval {id} is no longer pending or has expired.",
+  "chatStatusOnline": "online",
+  "chatStatusOffline": "offline"
 }

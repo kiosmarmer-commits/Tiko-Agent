@@ -2541,4 +2541,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get upOneLevel => '.. (up)';
+
+  @override
+  String get chatTyping => 'Writing…';
+
+  @override
+  String get chatComposing => 'Composing…';
+
+  @override
+  String get chatTurnStopped => '(turn stopped)';
+
+  @override
+  String get chatTurnDone => '(done)';
+
+  @override
+  String get chatDaemonNotStopped =>
+      'Daemon has not confirmed the stop. The turn is still running.';
+
+  @override
+  String get failedPrefix2 => 'Failed';
+
+  @override
+  String get chatFailedConnection =>
+      'Failed: connection closed before the turn finished.';
+
+  @override
+  String chatDecideSendFailed(String error) {
+    return 'Failed to send decision: $error';
+  }
+
+  @override
+  String chatUiActionSendFailed(String error) {
+    return 'Failed to send UI action: $error';
+  }
+
+  @override
+  String chatTranscriptLoadFailed(String error) {
+    return 'Failed to load session transcript: $error';
+  }
+
+  @override
+  String chatApprovalState(String id, String state) {
+    return 'Approval $id: $state.';
+  }
+
+  @override
+  String chatApprovalExpired(String id) {
+    return 'Approval $id is no longer pending or has expired.';
+  }
+
+  @override
+  String get chatStatusOnline => 'online';
+
+  @override
+  String get chatStatusOffline => 'offline';
 }
