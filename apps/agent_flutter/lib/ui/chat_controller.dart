@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../agent_api_client.dart' show ChatAttachmentPayload;
 import '../data/agent_repository.dart';
 import '../data/api_error.dart';
+import 'draft_store.dart';
 
 class ChatMessageVm {
   ChatMessageVm({required this.role, required this.text, DateTime? at})
@@ -70,6 +72,12 @@ class ChatController extends ChangeNotifier {
   String? retryText;
   List<ChatAttachmentPayload> retryAttachments = const [];
 
+  /// Akumulasi jawaban lama yang menunggu dititipkan sebagai varian turn
+  /// (dari [regenerateLast]); ditulis ke pesan user (`variants`) saat
+  /// jawaban baru selesai, dibuang saat turn gagal/dihentikan. Dibawa
+  /// lintas regenerate karena pesan user lama ikut dibuang.
+  List<String>? _pendingVariants;
+
   /// Draft composer per sesi (in-memory): teks yang sedang diketik tidak
   /// hilang saat pindah sesi/route. Bersih otomatis setelah pesan terkirim.
   final Map<String, String> drafts = {};
@@ -78,6 +86,15 @@ class ChatController extends ChangeNotifier {
   /// `tokens` + rincian `prompt`/`completion` bila tersedia. Null bila
   /// daemon tidak mengirim usage untuk turn tersebut.
   Map<String, int>? lastTurnUsage;
+
+  /// Persistensi draft (opsional): dipasang host setelah storage siap.
+  DraftStore? draftStore;
+
+  /// Memicu penyimpanan draft tanpa notifyListeners — draft tidak dirender
+  /// widget lain, jadi tiap ketikan tidak boleh memicu rebuild chat penuh.
+  void notifyDraftsChanged() {
+    unawaited(draftStore?.save(drafts));
+  }
 
   /// C4: minta daemon menghentikan turn aktif (kooperatif via cancel token
   /// runtime). Tidak ada jaminan langsung; UI menampilkan "Menghentikan…"
@@ -329,6 +346,7 @@ class ChatController extends ChangeNotifier {
                   : '(selesai)';
             }
             if (stopRequested) messages[aiIndex]['interrupted'] = '1';
+            if (!failed && !stopRequested) _stashVariant(aiIndex);
             _applyTurnFiles(aiIndex);
             _activeToolCalls.clear();
             activeTool = null;
@@ -388,7 +406,14 @@ class ChatController extends ChangeNotifier {
       _activeSessionKey = null;
       _activeToolCalls.clear();
       activeTool = null;
-      if (!failed) drafts[sk] = '';
+      _pendingVariants = null;
+      // Draft hanya dibersihkan bila masih persis teks yang dikirim: teks
+      // baru yang diketik pengguna saat turn berjalan (atau draft sesi lain
+      // saat kirim programatik) tidak boleh hilang.
+      if (!failed && drafts[sk] == t) {
+        drafts[sk] = '';
+        notifyDraftsChanged();
+      }
       notifyListeners();
     }
   }
@@ -421,6 +446,22 @@ class ChatController extends ChangeNotifier {
     if (user['role'] != 'user') return;
     final text = (user['text'] ?? '').trim();
     if (text.isEmpty) return;
+    final answer = (messages[ai]['text'] ?? '').toString();
+    final existing = <String>[];
+    final raw = user['variants'];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        for (final v in jsonDecode(raw) as List<dynamic>) {
+          existing.add('$v');
+        }
+      } catch (_) {
+        // best-effort
+      }
+    }
+    _pendingVariants = [
+      ...existing,
+      if (answer.isNotEmpty && !existing.contains(answer)) answer,
+    ];
     final attachments = attachmentsFromRaw(user['attachments']);
     messages.removeRange(ai - 1, messages.length);
     notifyListeners();
@@ -465,6 +506,24 @@ class ChatController extends ChangeNotifier {
     if (files.isNotEmpty) {
       messages[aiIndex]['files'] = jsonEncode(files);
     }
+  }
+
+  /// Simpan jawaban selesai sebagai varian turn: daftar seluruh jawaban
+  /// yang pernah dihasilkan untuk prompt user ini, dititipkan sebagai JSON
+  /// di pesan user (`variants`) agar UI dapat menampilkan carousel.
+  void _stashVariant(int aiIndex) {
+    final previous = _pendingVariants;
+    _pendingVariants = null;
+    if (aiIndex < 1 || previous == null || previous.isEmpty) return;
+    final user = messages[aiIndex - 1];
+    if (user['role'] != 'user') return;
+    final current = (messages[aiIndex]['text'] ?? '').toString();
+    final variants = [
+      ...previous,
+      if (current.isNotEmpty && !previous.contains(current)) current,
+    ];
+    if (variants.length < 2) return;
+    user['variants'] = jsonEncode(variants);
   }
 
   Future<void> respondConfirm(bool allow) async {
