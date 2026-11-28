@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -41,29 +42,32 @@ class ProviderManagerPage extends StatefulWidget {
 class _ProviderManagerPageState extends State<ProviderManagerPage> {
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final snapshot = widget.snapshot;
     return Column(
       children: [
         PageHeader(
           title: 'Providers',
           subtitle: snapshot == null
-              ? 'Provider & model'
-              : '${snapshot.providers.length} provider \u00b7 '
-                  'default: ${snapshot.defaultId ?? '-'} \u00b7 '
-                  '${snapshot.sessionOverrides.length} override sesi',
+              ? loc.providersSubtitleEmpty
+              : loc.providersSubtitle(
+                  snapshot.providers.length,
+                  snapshot.defaultId ?? '-',
+                  snapshot.sessionOverrides.length,
+                ),
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onSetSessionProvider != null)
                 IconButton(
-                  tooltip: 'Set override sesi',
+                  tooltip: loc.setSessionOverrideTooltip,
                   onPressed: () => _openOverrideDialog(context),
                   icon: const Icon(Icons.add),
                 ),
               if (widget.onRefresh != null)
                 IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -79,7 +83,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
             ),
         Expanded(
           child: snapshot == null
-              ? StatusViews.empty(context, message: 'Belum ada data provider.')
+              ? StatusViews.empty(context, message: loc.noProviderData)
               : ListView(
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
@@ -87,13 +91,13 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                         (p) => _ProviderCard(provider: p, isDefault: p.id == snapshot.defaultId)),
                     if (snapshot.tiers.isNotEmpty)
                       _SectionCard(
-                        title: 'Tier routing',
+                        title: loc.tierRoutingTitle,
                         child: Wrap(
                           spacing: 8,
                           runSpacing: 4,
                           children: [
                             for (final e in snapshot.tiers.entries)
-                              Text('tier ${e.key} \u2192 ${e.value}',
+                              Text(loc.tierRoute(e.key, e.value),
                                   style: TextStyle(
                                       color: context.simpulMuted,
                                       fontSize: 12)),
@@ -101,11 +105,11 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                         ),
                       ),
                     _SectionCard(
-                      title:
-                          'Override sesi (${snapshot.sessionOverrides.length})',
+                      title: loc.sessionOverridesTitle(
+                          snapshot.sessionOverrides.length),
                       child: snapshot.sessionOverrides.isEmpty
                           ? Text(
-                              'Tidak ada override \u2014 semua sesi memakai provider default router.',
+                              loc.noOverrides,
                               style: TextStyle(
                                   color: context.simpulMuted, fontSize: 12),
                             )
@@ -119,13 +123,13 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                                     leading: const Icon(Icons.model_training,
                                         size: 18),
                                     title: Text(e.key),
-                                    subtitle: Text('override \u2192 ${e.value}'),
+                                    subtitle: Text(loc.overrideSuffix(e.value)),
                                     trailing: widget.onSetSessionProvider == null
                                         ? null
                                         : TextButton(
                                             onPressed: () =>
                                                 _setProvider(e.key, 'default'),
-                                            child: const Text('Reset default'),
+                                            child: Text(loc.resetDefault),
                                           ),
                                   ),
                               ],
@@ -133,7 +137,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                     ),
                     if (widget.availableSessions.isNotEmpty)
                       _SectionCard(
-                        title: 'Sesi yang bisa di-override',
+                        title: loc.overridableSessionsTitle,
                         child: Wrap(
                           spacing: 8,
                           children: [
@@ -159,6 +163,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
 
   Future<void> _openOverrideDialog(BuildContext context,
       {String? initialSession}) async {
+    final loc = locOf(context);
     final snapshot = widget.snapshot;
     if (snapshot == null) return;
     final setter = widget.onSetSessionProvider;
@@ -174,24 +179,24 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final result = await showDialog<(String, String)?>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Set override sesi'),
+        title: Text(loc.setOverrideTitle),
         content: StatefulBuilder(
           builder: (context, setDialogState) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: sessionController,
-                decoration: const InputDecoration(
-                  labelText: 'Session id',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.sessionIdLabel,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: providerArg,
-                decoration: const InputDecoration(
-                  labelText: 'Provider',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.providerLabel,
+                  border: const OutlineInputBorder(),
                 ),
                 items: [
                   if (snapshot.defaultId != null)
@@ -215,7 +220,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -223,7 +228,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
               if (session.isEmpty) return;
               Navigator.of(dialogContext).pop((session, providerArg));
             },
-            child: const Text('Simpan'),
+            child: Text(loc.saveButton),
           ),
         ],
       ),
@@ -236,19 +241,20 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
         backgroundColor: ok ? okColor : failColor,
         content: Text(ok
             ? (arg == 'default'
-                ? 'Sesi $session kembali memakai provider default.'
-                : 'Sesi $session memakai provider: $arg.')
-            : 'Provider $arg tidak dikenal.'),
+                ? loc.sessionResetToast(session)
+                : loc.sessionProviderToast(session, arg))
+            : loc.unknownProviderToast(arg)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal set provider sesi $session: $e'),
+        content: Text(loc.setProviderFailed(session, e.toString())),
       ));
     }
   }
 
   Future<void> _setProvider(String sessionId, String arg) async {
+    final loc = locOf(context);
     final setter = widget.onSetSessionProvider;
     if (setter == null) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -259,13 +265,13 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
       messenger.showSnackBar(SnackBar(
         backgroundColor: ok ? okColor : failColor,
         content: Text(ok
-            ? 'Sesi $sessionId kembali memakai provider default.'
-            : 'Gagal mereset sesi $sessionId.'),
+            ? loc.sessionResetToast(sessionId)
+            : loc.resetFailedToast(sessionId)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal mereset sesi $sessionId: $e'),
+        content: Text(loc.resetProviderFailed(sessionId, e.toString())),
       ));
     }
   }

@@ -1632,4 +1632,156 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get layerSemantic => 'semantic';
+
+  @override
+  String get providersSubtitleEmpty => 'Providers & models';
+
+  @override
+  String providersSubtitle(int count, String defaultId, int overrides) {
+    return '$count providers · default: $defaultId · $overrides session overrides';
+  }
+
+  @override
+  String get setSessionOverrideTooltip => 'Set session override';
+
+  @override
+  String get noProviderData => 'No provider data yet.';
+
+  @override
+  String get tierRoutingTitle => 'Tier routing';
+
+  @override
+  String tierRoute(String tier, String target) {
+    return 'tier $tier → $target';
+  }
+
+  @override
+  String sessionOverridesTitle(int count) {
+    return 'Session overrides ($count)';
+  }
+
+  @override
+  String get noOverrides =>
+      'No overrides — every session uses the router\'s default provider.';
+
+  @override
+  String overrideSuffix(String value) {
+    return 'override → $value';
+  }
+
+  @override
+  String get resetDefault => 'Reset default';
+
+  @override
+  String get overridableSessionsTitle => 'Sessions that can be overridden';
+
+  @override
+  String get setOverrideTitle => 'Set session override';
+
+  @override
+  String get sessionIdLabel => 'Session id';
+
+  @override
+  String get providerLabel => 'Provider';
+
+  @override
+  String sessionResetToast(String session) {
+    return 'Session $session is back on the default provider.';
+  }
+
+  @override
+  String sessionProviderToast(String session, String provider) {
+    return 'Session $session now uses provider: $provider.';
+  }
+
+  @override
+  String unknownProviderToast(String provider) {
+    return 'Unknown provider: $provider.';
+  }
+
+  @override
+  String setProviderFailed(String session, String error) {
+    return 'Failed to set provider for session $session: $error';
+  }
+
+  @override
+  String resetFailedToast(String session) {
+    return 'Failed to reset session $session.';
+  }
+
+  @override
+  String resetProviderFailed(String session, String error) {
+    return 'Failed to reset session $session: $error';
+  }
+
+  @override
+  String get powerSaverPaused =>
+      'Power saver: AI paused until the device is plugged in.';
+
+  @override
+  String askFailed(String error) {
+    return 'Failed: $error';
+  }
+
+  @override
+  String get approvalTitle => 'AI approval (AI-41)';
+
+  @override
+  String get denyButton => 'Deny';
+
+  @override
+  String get allowOnceButton => 'Allow once';
+
+  @override
+  String get ramUsageTooltip => 'Process RAM usage (AI-U03)';
+
+  @override
+  String get resumeAiTooltip => 'Resume AI';
+
+  @override
+  String get pauseAiTooltip => 'Pause AI (AI-U03)';
+
+  @override
+  String get aiPaused => 'AI paused (AI-U03).';
+
+  @override
+  String get contextScopeLabel => 'Context scope (AI-U01)';
+
+  @override
+  String get scopeThisNote => 'This note';
+
+  @override
+  String get scopeThisFolder => 'This note\'s folder';
+
+  @override
+  String get scopeVault => 'Entire vault';
+
+  @override
+  String get askHint => 'Ask about this note...';
+
+  @override
+  String get aiPausedShort => 'AI paused';
+
+  @override
+  String get powerSaverActiveTooltip => 'Power saver active';
+
+  @override
+  String get askLocalAi => 'Ask local AI';
+
+  @override
+  String get localAiHint =>
+      'Local AI (Ollama) will answer using the note\'s context. Sources and token counts are shown below the answer (AI-U02).';
+
+  @override
+  String contextTokens(int tokens) {
+    return 'Context: ~$tokens tokens (AI-U02)';
+  }
+
+  @override
+  String scoreSuffix(String score) {
+    return '• score $score';
+  }
+
+  @override
+  String get insertToNote => 'Insert into note (AI-U05)';
 }

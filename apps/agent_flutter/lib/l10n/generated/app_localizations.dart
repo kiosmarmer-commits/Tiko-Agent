@@ -2833,6 +2833,252 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'semantik'**
   String get layerSemantic;
+
+  /// No description provided for @providersSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider & model'**
+  String get providersSubtitleEmpty;
+
+  /// No description provided for @providersSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} provider · default: {defaultId} · {overrides} override sesi'**
+  String providersSubtitle(int count, String defaultId, int overrides);
+
+  /// No description provided for @setSessionOverrideTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Set override sesi'**
+  String get setSessionOverrideTooltip;
+
+  /// No description provided for @noProviderData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data provider.'**
+  String get noProviderData;
+
+  /// No description provided for @tierRoutingTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tier routing'**
+  String get tierRoutingTitle;
+
+  /// No description provided for @tierRoute.
+  ///
+  /// In id, this message translates to:
+  /// **'tier {tier} → {target}'**
+  String tierRoute(String tier, String target);
+
+  /// No description provided for @sessionOverridesTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Override sesi ({count})'**
+  String sessionOverridesTitle(int count);
+
+  /// No description provided for @noOverrides.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada override — semua sesi memakai provider default router.'**
+  String get noOverrides;
+
+  /// No description provided for @overrideSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'override → {value}'**
+  String overrideSuffix(String value);
+
+  /// No description provided for @resetDefault.
+  ///
+  /// In id, this message translates to:
+  /// **'Reset default'**
+  String get resetDefault;
+
+  /// No description provided for @overridableSessionsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi yang bisa di-override'**
+  String get overridableSessionsTitle;
+
+  /// No description provided for @setOverrideTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Set override sesi'**
+  String get setOverrideTitle;
+
+  /// No description provided for @sessionIdLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Session id'**
+  String get sessionIdLabel;
+
+  /// No description provided for @providerLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider'**
+  String get providerLabel;
+
+  /// No description provided for @sessionResetToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi {session} kembali memakai provider default.'**
+  String sessionResetToast(String session);
+
+  /// No description provided for @sessionProviderToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi {session} memakai provider: {provider}.'**
+  String sessionProviderToast(String session, String provider);
+
+  /// No description provided for @unknownProviderToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider {provider} tidak dikenal.'**
+  String unknownProviderToast(String provider);
+
+  /// No description provided for @setProviderFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal set provider sesi {session}: {error}'**
+  String setProviderFailed(String session, String error);
+
+  /// No description provided for @resetFailedToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mereset sesi {session}.'**
+  String resetFailedToast(String session);
+
+  /// No description provided for @resetProviderFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mereset sesi {session}: {error}'**
+  String resetProviderFailed(String session, String error);
+
+  /// No description provided for @powerSaverPaused.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode hemat daya: AI dijeda sampai perangkat dicolokkan.'**
+  String get powerSaverPaused;
+
+  /// No description provided for @askFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal: {error}'**
+  String askFailed(String error);
+
+  /// No description provided for @approvalTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Persetujuan AI (AI-41)'**
+  String get approvalTitle;
+
+  /// No description provided for @denyButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Tolak'**
+  String get denyButton;
+
+  /// No description provided for @allowOnceButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Izinkan sekali ini'**
+  String get allowOnceButton;
+
+  /// No description provided for @ramUsageTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Penggunaan RAM proses (AI-U03)'**
+  String get ramUsageTooltip;
+
+  /// No description provided for @resumeAiTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjutkan AI'**
+  String get resumeAiTooltip;
+
+  /// No description provided for @pauseAiTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Jeda AI (AI-U03)'**
+  String get pauseAiTooltip;
+
+  /// No description provided for @aiPaused.
+  ///
+  /// In id, this message translates to:
+  /// **'AI dijeda (AI-U03).'**
+  String get aiPaused;
+
+  /// No description provided for @contextScopeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Cakupan konteks (AI-U01)'**
+  String get contextScopeLabel;
+
+  /// No description provided for @scopeThisNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan ini'**
+  String get scopeThisNote;
+
+  /// No description provided for @scopeThisFolder.
+  ///
+  /// In id, this message translates to:
+  /// **'Folder catatan ini'**
+  String get scopeThisFolder;
+
+  /// No description provided for @scopeVault.
+  ///
+  /// In id, this message translates to:
+  /// **'Seluruh vault'**
+  String get scopeVault;
+
+  /// No description provided for @askHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanya tentang catatan ini...'**
+  String get askHint;
+
+  /// No description provided for @aiPausedShort.
+  ///
+  /// In id, this message translates to:
+  /// **'AI dijeda'**
+  String get aiPausedShort;
+
+  /// No description provided for @powerSaverActiveTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode hemat daya aktif'**
+  String get powerSaverActiveTooltip;
+
+  /// No description provided for @askLocalAi.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanya AI lokal'**
+  String get askLocalAi;
+
+  /// No description provided for @localAiHint.
+  ///
+  /// In id, this message translates to:
+  /// **'AI lokal (Ollama) akan menjawab memakai konteks catatan. Sumber dan jumlah token ditampilkan di bawah jawaban (AI-U02).'**
+  String get localAiHint;
+
+  /// No description provided for @contextTokens.
+  ///
+  /// In id, this message translates to:
+  /// **'Konteks: ~{tokens} token (AI-U02)'**
+  String contextTokens(int tokens);
+
+  /// No description provided for @scoreSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'• skor {score}'**
+  String scoreSuffix(String score);
+
+  /// No description provided for @insertToNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Sisipkan ke catatan (AI-U05)'**
+  String get insertToNote;
 }
 
 class _AppLocalizationsDelegate

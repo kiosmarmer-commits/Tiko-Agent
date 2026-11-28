@@ -1365,5 +1365,155 @@
   },
   "layerEpisodic": "episodik",
   "layerProcedural": "prosedral",
-  "layerSemantic": "semantik"
+  "layerSemantic": "semantik",
+  "providersSubtitleEmpty": "Provider & model",
+  "providersSubtitle": "{count} provider \u00b7 default: {defaultId} \u00b7 {overrides} override sesi",
+  "@providersSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "defaultId": {
+        "type": "String"
+      },
+      "overrides": {
+        "type": "int"
+      }
+    }
+  },
+  "setSessionOverrideTooltip": "Set override sesi",
+  "noProviderData": "Belum ada data provider.",
+  "tierRoutingTitle": "Tier routing",
+  "tierRoute": "tier {tier} \u2192 {target}",
+  "@tierRoute": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionOverridesTitle": "Override sesi ({count})",
+  "@sessionOverridesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noOverrides": "Tidak ada override \u2014 semua sesi memakai provider default router.",
+  "overrideSuffix": "override \u2192 {value}",
+  "@overrideSuffix": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "resetDefault": "Reset default",
+  "overridableSessionsTitle": "Sesi yang bisa di-override",
+  "setOverrideTitle": "Set override sesi",
+  "sessionIdLabel": "Session id",
+  "providerLabel": "Provider",
+  "sessionResetToast": "Sesi {session} kembali memakai provider default.",
+  "@sessionResetToast": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionProviderToast": "Sesi {session} memakai provider: {provider}.",
+  "@sessionProviderToast": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownProviderToast": "Provider {provider} tidak dikenal.",
+  "@unknownProviderToast": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "setProviderFailed": "Gagal set provider sesi {session}: {error}",
+  "@setProviderFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "resetFailedToast": "Gagal mereset sesi {session}.",
+  "@resetFailedToast": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "resetProviderFailed": "Gagal mereset sesi {session}: {error}",
+  "@resetProviderFailed": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "powerSaverPaused": "Mode hemat daya: AI dijeda sampai perangkat dicolokkan.",
+  "askFailed": "Gagal: {error}",
+  "@askFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalTitle": "Persetujuan AI (AI-41)",
+  "denyButton": "Tolak",
+  "allowOnceButton": "Izinkan sekali ini",
+  "ramUsageTooltip": "Penggunaan RAM proses (AI-U03)",
+  "resumeAiTooltip": "Lanjutkan AI",
+  "pauseAiTooltip": "Jeda AI (AI-U03)",
+  "aiPaused": "AI dijeda (AI-U03).",
+  "contextScopeLabel": "Cakupan konteks (AI-U01)",
+  "scopeThisNote": "Catatan ini",
+  "scopeThisFolder": "Folder catatan ini",
+  "scopeVault": "Seluruh vault",
+  "askHint": "Tanya tentang catatan ini...",
+  "aiPausedShort": "AI dijeda",
+  "powerSaverActiveTooltip": "Mode hemat daya aktif",
+  "askLocalAi": "Tanya AI lokal",
+  "localAiHint": "AI lokal (Ollama) akan menjawab memakai konteks catatan. Sumber dan jumlah token ditampilkan di bawah jawaban (AI-U02).",
+  "contextTokens": "Konteks: ~{tokens} token (AI-U02)",
+  "@contextTokens": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      }
+    }
+  },
+  "scoreSuffix": "\u2022 skor {score}",
+  "@scoreSuffix": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "insertToNote": "Sisipkan ke catatan (AI-U05)"
 }

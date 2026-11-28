@@ -1635,4 +1635,156 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get layerSemantic => 'semantik';
+
+  @override
+  String get providersSubtitleEmpty => 'Provider & model';
+
+  @override
+  String providersSubtitle(int count, String defaultId, int overrides) {
+    return '$count provider · default: $defaultId · $overrides override sesi';
+  }
+
+  @override
+  String get setSessionOverrideTooltip => 'Set override sesi';
+
+  @override
+  String get noProviderData => 'Belum ada data provider.';
+
+  @override
+  String get tierRoutingTitle => 'Tier routing';
+
+  @override
+  String tierRoute(String tier, String target) {
+    return 'tier $tier → $target';
+  }
+
+  @override
+  String sessionOverridesTitle(int count) {
+    return 'Override sesi ($count)';
+  }
+
+  @override
+  String get noOverrides =>
+      'Tidak ada override — semua sesi memakai provider default router.';
+
+  @override
+  String overrideSuffix(String value) {
+    return 'override → $value';
+  }
+
+  @override
+  String get resetDefault => 'Reset default';
+
+  @override
+  String get overridableSessionsTitle => 'Sesi yang bisa di-override';
+
+  @override
+  String get setOverrideTitle => 'Set override sesi';
+
+  @override
+  String get sessionIdLabel => 'Session id';
+
+  @override
+  String get providerLabel => 'Provider';
+
+  @override
+  String sessionResetToast(String session) {
+    return 'Sesi $session kembali memakai provider default.';
+  }
+
+  @override
+  String sessionProviderToast(String session, String provider) {
+    return 'Sesi $session memakai provider: $provider.';
+  }
+
+  @override
+  String unknownProviderToast(String provider) {
+    return 'Provider $provider tidak dikenal.';
+  }
+
+  @override
+  String setProviderFailed(String session, String error) {
+    return 'Gagal set provider sesi $session: $error';
+  }
+
+  @override
+  String resetFailedToast(String session) {
+    return 'Gagal mereset sesi $session.';
+  }
+
+  @override
+  String resetProviderFailed(String session, String error) {
+    return 'Gagal mereset sesi $session: $error';
+  }
+
+  @override
+  String get powerSaverPaused =>
+      'Mode hemat daya: AI dijeda sampai perangkat dicolokkan.';
+
+  @override
+  String askFailed(String error) {
+    return 'Gagal: $error';
+  }
+
+  @override
+  String get approvalTitle => 'Persetujuan AI (AI-41)';
+
+  @override
+  String get denyButton => 'Tolak';
+
+  @override
+  String get allowOnceButton => 'Izinkan sekali ini';
+
+  @override
+  String get ramUsageTooltip => 'Penggunaan RAM proses (AI-U03)';
+
+  @override
+  String get resumeAiTooltip => 'Lanjutkan AI';
+
+  @override
+  String get pauseAiTooltip => 'Jeda AI (AI-U03)';
+
+  @override
+  String get aiPaused => 'AI dijeda (AI-U03).';
+
+  @override
+  String get contextScopeLabel => 'Cakupan konteks (AI-U01)';
+
+  @override
+  String get scopeThisNote => 'Catatan ini';
+
+  @override
+  String get scopeThisFolder => 'Folder catatan ini';
+
+  @override
+  String get scopeVault => 'Seluruh vault';
+
+  @override
+  String get askHint => 'Tanya tentang catatan ini...';
+
+  @override
+  String get aiPausedShort => 'AI dijeda';
+
+  @override
+  String get powerSaverActiveTooltip => 'Mode hemat daya aktif';
+
+  @override
+  String get askLocalAi => 'Tanya AI lokal';
+
+  @override
+  String get localAiHint =>
+      'AI lokal (Ollama) akan menjawab memakai konteks catatan. Sumber dan jumlah token ditampilkan di bawah jawaban (AI-U02).';
+
+  @override
+  String contextTokens(int tokens) {
+    return 'Konteks: ~$tokens token (AI-U02)';
+  }
+
+  @override
+  String scoreSuffix(String score) {
+    return '• skor $score';
+  }
+
+  @override
+  String get insertToNote => 'Sisipkan ke catatan (AI-U05)';
 }
