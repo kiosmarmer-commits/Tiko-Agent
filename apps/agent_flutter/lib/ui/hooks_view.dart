@@ -52,10 +52,10 @@ class _HooksPageState extends State<HooksPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     setState(() => _testingIndex = index);
     try {
       final result = await callback(index);
-      final loc = locOf(context);
       final results = result['results'] as List? ?? const [];
       final failed = results
           .whereType<Map>()
@@ -73,7 +73,7 @@ class _HooksPageState extends State<HooksPage> {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(locOf(context).hooksTestError(index, '$e')),
+        content: Text(loc.hooksTestError(index, '$e')),
       ));
     } finally {
       if (mounted) setState(() => _testingIndex = -1);
@@ -110,13 +110,13 @@ class _HooksPageState extends State<HooksPage> {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text(locOf(context).hookDeleted(index)),
+        content: Text(loc.hookDeleted(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(locOf(context).hookDeleteFailed(index, '$e')),
+        content: Text(loc.hookDeleteFailed(index, '$e')),
       ));
     }
   }
@@ -129,6 +129,7 @@ class _HooksPageState extends State<HooksPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     final rule = await showDialog<HookRuleInfo>(
       context: context,
       builder: (_) => _HookFormDialog(existing: existing),
@@ -140,14 +141,14 @@ class _HooksPageState extends State<HooksPage> {
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
         content: Text(index == null
-            ? locOf(context).hookAdded(rule.event)
-            : locOf(context).hookUpdated(index)),
+            ? loc.hookAdded(rule.event)
+            : loc.hookUpdated(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(locOf(context).hookSaveFailed('$e')),
+        content: Text(loc.hookSaveFailed('$e')),
       ));
     }
   }

@@ -154,6 +154,7 @@ class _BotsPageState extends State<BotsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     final created = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => const _BotDialog(),
@@ -163,12 +164,12 @@ class _BotsPageState extends State<BotsPage> {
       await widget.onCreate!(created);
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text(locOf(context).botCreated(created['id'] as String)),
+        content: Text(loc.botCreated(created['id'] as String)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(locOf(context).botCreateFailed('$e')),
+        content: Text(loc.botCreateFailed('$e')),
       ));
     }
   }
@@ -177,6 +178,7 @@ class _BotsPageState extends State<BotsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
+    final loc = locOf(context);
     final updated = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _BotDialog(existing: bot),
@@ -186,12 +188,12 @@ class _BotsPageState extends State<BotsPage> {
       await widget.onUpdate!(bot.id, updated);
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text(locOf(context).botUpdated(bot.id)),
+        content: Text(loc.botUpdated(bot.id)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(locOf(context).botUpdateFailed(bot.id, '$e')),
+        content: Text(loc.botUpdateFailed(bot.id, '$e')),
       ));
     }
   }
@@ -224,13 +226,13 @@ class _BotsPageState extends State<BotsPage> {
       messenger.showSnackBar(SnackBar(
         backgroundColor: ok ? okColor : failColor,
         content: Text(
-          ok ? locOf(context).botDeleted(bot.id) : locOf(context).botNotFound(bot.id),
+          ok ? loc.botDeleted(bot.id) : loc.botNotFound(bot.id),
         ),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text(locOf(context).botDeleteFailed(bot.id, '$e')),
+        content: Text(loc.botDeleteFailed(bot.id, '$e')),
       ));
     }
   }
