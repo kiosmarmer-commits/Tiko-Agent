@@ -194,7 +194,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String exportFailed(String error) {
-    return 'Failed to export session: $error';
+    return 'Failed to export: $error';
   }
 
   @override
@@ -1376,4 +1376,124 @@ class AppLocalizationsEn extends AppLocalizations {
   String durSeconds(int n) {
     return '$n s';
   }
+
+  @override
+  String noteOpenFailed(String error) {
+    return 'Failed to open note: $error';
+  }
+
+  @override
+  String get savedToast => 'Saved.';
+
+  @override
+  String saveFailed(String error) {
+    return 'Failed to save: $error';
+  }
+
+  @override
+  String get paletteTogglePreview => 'Toggle preview';
+
+  @override
+  String get paletteSaveNote => 'Save note';
+
+  @override
+  String get paletteShowLinks => 'Show links panel (FR-20/21)';
+
+  @override
+  String paletteOpen(String path) {
+    return 'Open: $path';
+  }
+
+  @override
+  String get noTemplates => 'No templates yet (.simpul/templates/*.md).';
+
+  @override
+  String get pickTemplateTitle => 'Pick a template (FR-43)';
+
+  @override
+  String noteTitleFor(String name) {
+    return 'Note title ($name)';
+  }
+
+  @override
+  String noteExists(String name) {
+    return 'Note already exists: $name';
+  }
+
+  @override
+  String noteCreated(String name) {
+    return 'Note created: $name';
+  }
+
+  @override
+  String noteCreateFailed(String error) {
+    return 'Failed to create note: $error';
+  }
+
+  @override
+  String htmlSaved(String path) {
+    return 'HTML saved: $path';
+  }
+
+  @override
+  String get editorTitle => 'Note Editor';
+
+  @override
+  String get tooltipSplit => 'Split editor + preview (FR-15)';
+
+  @override
+  String get tooltipFocus => 'Focus mode (FR-15)';
+
+  @override
+  String get tooltipNoteChat => 'AI chat for this note (AI-U01)';
+
+  @override
+  String get tooltipIndexStatus => 'Index status (NFR-O03)';
+
+  @override
+  String get tooltipPalette => 'Command palette (Ctrl+K, FR-44)';
+
+  @override
+  String get tooltipNewFromTemplate => 'New note from template (FR-43)';
+
+  @override
+  String get tooltipExportHtml => 'Export HTML (FR-71)';
+
+  @override
+  String get tooltipUndo => 'Undo (FR-16)';
+
+  @override
+  String get tooltipRedo => 'Redo (FR-16)';
+
+  @override
+  String get tooltipEditMode => 'Edit mode (FR-10)';
+
+  @override
+  String get tooltipPreview => 'Preview (FR-10)';
+
+  @override
+  String get tooltipSave => 'Atomic save (FR-17)';
+
+  @override
+  String get vaultPathHint => 'Local vault path (e.g. ~/vault)';
+
+  @override
+  String get openButton => 'Open';
+
+  @override
+  String get openToEdit => 'Open a note to start editing.';
+
+  @override
+  String get markdownHint => 'Write markdown here…';
+
+  @override
+  String linksPanel(int backlinks, int outgoing, int broken) {
+    return 'Links (FR-20/21): $backlinks backlinks, $outgoing outgoing, $broken broken';
+  }
+
+  @override
+  String get backlinksLabel => 'Backlinks';
+
+  @override
+  String get outgoingLabel => 'Outgoing links';
 }

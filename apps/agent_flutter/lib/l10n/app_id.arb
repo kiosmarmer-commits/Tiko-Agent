@@ -1128,5 +1128,116 @@
         "type": "int"
       }
     }
-  }
+  },
+  "noteOpenFailed": "Gagal membuka catatan: {error}",
+  "@noteOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "savedToast": "Tersimpan.",
+  "saveFailed": "Gagal menyimpan: {error}",
+  "@saveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "paletteTogglePreview": "Toggle pratinjau",
+  "paletteSaveNote": "Simpan catatan",
+  "paletteShowLinks": "Tampilkan panel tautan (FR-20/21)",
+  "paletteOpen": "Buka: {path}",
+  "@paletteOpen": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "noTemplates": "Belum ada template (.simpul/templates/*.md).",
+  "pickTemplateTitle": "Pilih template (FR-43)",
+  "noteTitleFor": "Judul catatan ({name})",
+  "@noteTitleFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteExists": "Catatan sudah ada: {name}",
+  "@noteExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteCreated": "Catatan dibuat: {name}",
+  "@noteCreated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteCreateFailed": "Gagal membuat catatan: {error}",
+  "@noteCreateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "htmlSaved": "HTML tersimpan: {path}",
+  "@htmlSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "exportFailed": "Gagal mengekspor: {error}",
+  "@exportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "editorTitle": "Editor Catatan",
+  "tooltipSplit": "Bagi layar editor + pratinjau (FR-15)",
+  "tooltipFocus": "Mode fokus (FR-15)",
+  "tooltipNoteChat": "Chat AI konteks catatan (AI-U01)",
+  "tooltipIndexStatus": "Status indeks (NFR-O03)",
+  "tooltipPalette": "Command palette (Ctrl+K, FR-44)",
+  "tooltipNewFromTemplate": "Catatan baru dari template (FR-43)",
+  "tooltipExportHtml": "Ekspor HTML (FR-71)",
+  "tooltipUndo": "Undo (FR-16)",
+  "tooltipRedo": "Redo (FR-16)",
+  "tooltipEditMode": "Mode edit (FR-10)",
+  "tooltipPreview": "Pratinjau (FR-10)",
+  "tooltipSave": "Simpan atomik (FR-17)",
+  "vaultPathHint": "Path vault lokal (mis. ~/vault)",
+  "openButton": "Buka",
+  "openToEdit": "Buka catatan untuk mulai mengedit.",
+  "markdownHint": "Tulis markdown di sini\u2026",
+  "linksPanel": "Tautan (FR-20/21): {backlinks} backlink, {outgoing} keluar, {broken} rusak",
+  "@linksPanel": {
+    "placeholders": {
+      "backlinks": {
+        "type": "int"
+      },
+      "outgoing": {
+        "type": "int"
+      },
+      "broken": {
+        "type": "int"
+      }
+    }
+  },
+  "backlinksLabel": "Backlink",
+  "outgoingLabel": "Tautan keluar"
 }

@@ -194,7 +194,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String exportFailed(String error) {
-    return 'Gagal mengekspor sesi: $error';
+    return 'Gagal mengekspor: $error';
   }
 
   @override
@@ -1380,4 +1380,124 @@ class AppLocalizationsId extends AppLocalizations {
   String durSeconds(int n) {
     return '$n s';
   }
+
+  @override
+  String noteOpenFailed(String error) {
+    return 'Gagal membuka catatan: $error';
+  }
+
+  @override
+  String get savedToast => 'Tersimpan.';
+
+  @override
+  String saveFailed(String error) {
+    return 'Gagal menyimpan: $error';
+  }
+
+  @override
+  String get paletteTogglePreview => 'Toggle pratinjau';
+
+  @override
+  String get paletteSaveNote => 'Simpan catatan';
+
+  @override
+  String get paletteShowLinks => 'Tampilkan panel tautan (FR-20/21)';
+
+  @override
+  String paletteOpen(String path) {
+    return 'Buka: $path';
+  }
+
+  @override
+  String get noTemplates => 'Belum ada template (.simpul/templates/*.md).';
+
+  @override
+  String get pickTemplateTitle => 'Pilih template (FR-43)';
+
+  @override
+  String noteTitleFor(String name) {
+    return 'Judul catatan ($name)';
+  }
+
+  @override
+  String noteExists(String name) {
+    return 'Catatan sudah ada: $name';
+  }
+
+  @override
+  String noteCreated(String name) {
+    return 'Catatan dibuat: $name';
+  }
+
+  @override
+  String noteCreateFailed(String error) {
+    return 'Gagal membuat catatan: $error';
+  }
+
+  @override
+  String htmlSaved(String path) {
+    return 'HTML tersimpan: $path';
+  }
+
+  @override
+  String get editorTitle => 'Editor Catatan';
+
+  @override
+  String get tooltipSplit => 'Bagi layar editor + pratinjau (FR-15)';
+
+  @override
+  String get tooltipFocus => 'Mode fokus (FR-15)';
+
+  @override
+  String get tooltipNoteChat => 'Chat AI konteks catatan (AI-U01)';
+
+  @override
+  String get tooltipIndexStatus => 'Status indeks (NFR-O03)';
+
+  @override
+  String get tooltipPalette => 'Command palette (Ctrl+K, FR-44)';
+
+  @override
+  String get tooltipNewFromTemplate => 'Catatan baru dari template (FR-43)';
+
+  @override
+  String get tooltipExportHtml => 'Ekspor HTML (FR-71)';
+
+  @override
+  String get tooltipUndo => 'Undo (FR-16)';
+
+  @override
+  String get tooltipRedo => 'Redo (FR-16)';
+
+  @override
+  String get tooltipEditMode => 'Mode edit (FR-10)';
+
+  @override
+  String get tooltipPreview => 'Pratinjau (FR-10)';
+
+  @override
+  String get tooltipSave => 'Simpan atomik (FR-17)';
+
+  @override
+  String get vaultPathHint => 'Path vault lokal (mis. ~/vault)';
+
+  @override
+  String get openButton => 'Buka';
+
+  @override
+  String get openToEdit => 'Buka catatan untuk mulai mengedit.';
+
+  @override
+  String get markdownHint => 'Tulis markdown di sini…';
+
+  @override
+  String linksPanel(int backlinks, int outgoing, int broken) {
+    return 'Tautan (FR-20/21): $backlinks backlink, $outgoing keluar, $broken rusak';
+  }
+
+  @override
+  String get backlinksLabel => 'Backlink';
+
+  @override
+  String get outgoingLabel => 'Tautan keluar';
 }

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:simpul_core/simpul_core.dart';
 
+import '../l10n/loc.dart';
 import 'command_palette.dart';
 import 'index_dashboard.dart';
 import 'note_chat_panel.dart';
@@ -101,6 +102,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
   }
 
   Future<void> _open() async {
+    final loc = locOf(context);
     final vault = vaultField.text.trim();
     final path = pathField.text.trim();
     if (vault.isEmpty || path.isEmpty) return;
@@ -129,7 +131,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
         preview = false;
       });
     } catch (e) {
-      setState(() => error = 'Gagal membuka catatan: $e');
+      setState(() => error = loc.noteOpenFailed(e.toString()));
     }
   }
 
@@ -193,6 +195,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
   }
 
   Future<void> _save() async {
+    final loc = locOf(context);
     final noteEditor = editor;
     if (noteEditor == null) return;
     try {
@@ -201,13 +204,13 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       setState(() => dirty = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tersimpan.')),
+          SnackBar(content: Text(loc.savedToast)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyimpan: $e')),
+          SnackBar(content: Text(loc.saveFailed(e.toString()))),
         );
       }
     }
@@ -244,16 +247,17 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
   }
 
   Future<void> _openPalette() async {
+    final loc = locOf(context);
     final vault = vaultField.text.trim();
     final actions = <PaletteAction>[
-      PaletteAction('Toggle pratinjau', () => setState(() {
+      PaletteAction(loc.paletteTogglePreview, () => setState(() {
             preview = !preview;
             completions = const [];
           })),
       if (editor != null)
-        PaletteAction('Simpan catatan', _save),
+        PaletteAction(loc.paletteSaveNote, _save),
       if (editor != null)
-        PaletteAction('Tampilkan panel tautan (FR-20/21)', () {
+        PaletteAction(loc.paletteShowLinks, () {
           setState(() => preview = false);
         }),
     ];
@@ -262,7 +266,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
         final notes = await VaultScanner.scan(vault);
         for (final note in notes) {
           actions.add(PaletteAction(
-            'Buka: ${note.path}',
+            loc.paletteOpen(note.path),
             () => _openPath(note.path),
             hint: note.parsed.title,
           ));
@@ -276,14 +280,15 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
   }
 
   Future<void> _newNoteFromTemplate() async {
+    final loc = locOf(context);
     final vault = vaultField.text.trim();
     if (vault.isEmpty) return;
     try {
       final templates = await TemplateStore.listTemplates(Directory(vault));
       if (templates.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Belum ada template (.simpul/templates/*.md).'),
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(loc.noTemplates),
           ));
         }
         return;
@@ -292,7 +297,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       final selected = await showDialog<TemplateFile>(
         context: context,
         builder: (dialogContext) => SimpleDialog(
-          title: const Text('Pilih template (FR-43)'),
+          title: Text(loc.pickTemplateTitle),
           children: [
             for (final t in templates)
               SimpleDialogOption(
@@ -308,7 +313,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
         builder: (dialogContext) {
           final controller = TextEditingController();
           return AlertDialog(
-            title: Text('Judul catatan (${selected.name})'),
+            title: Text(loc.noteTitleFor(selected.name)),
             content: TextField(
               controller: controller,
               autofocus: true,
@@ -317,12 +322,12 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Batal'),
+                child: Text(loc.cancel),
               ),
               FilledButton(
                 onPressed: () =>
                     Navigator.of(dialogContext).pop(controller.text),
-                child: const Text('Buat'),
+                child: Text(loc.createButton),
               ),
             ],
           );
@@ -337,7 +342,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       if (await target.exists()) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Catatan sudah ada: $fileName'),
+            content: Text(loc.noteExists(fileName)),
           ));
         }
         return;
@@ -353,19 +358,20 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       await tmp.rename(target.path);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Catatan dibuat: $fileName'),
+        content: Text(loc.noteCreated(fileName)),
       ));
       _openPath(fileName);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membuat catatan: $e')),
+          SnackBar(content: Text(loc.noteCreateFailed(e.toString()))),
         );
       }
     }
   }
 
   Future<void> _exportNoteHtml() async {
+    final loc = locOf(context);
     final noteEditor = editor;
     if (noteEditor == null) return;
     try {
@@ -378,13 +384,13 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       await target.writeAsString(html);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('HTML tersimpan: $outPath')),
+          SnackBar(content: Text(loc.htmlSaved(outPath))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengekspor: $e')),
+          SnackBar(content: Text(loc.exportFailed(e.toString()))),
         );
       }
     }
@@ -429,6 +435,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
   }
 
   Future<void> _closeTab(int i) async {
+    final loc = locOf(context);
     final tab = tabs[i];
     if (tab.dirty) {
       try {
@@ -436,7 +443,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Gagal menyimpan: $e')),
+            SnackBar(content: Text(loc.saveFailed(e.toString()))),
           );
         }
         return;
@@ -511,18 +518,19 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final loc = locOf(context);
     return PaletteShortcut(
       onPalette: _openPalette,
       child: Scaffold(
       backgroundColor: context.simpulBg,
       appBar: AppBar(
         title: Text(
-          (editor?.path.isNotEmpty ?? false) ? editor!.path : 'Editor Catatan',
+          (editor?.path.isNotEmpty ?? false) ? editor!.path : loc.editorTitle,
           style: const TextStyle(fontSize: 16),
         ),
         actions: [
           IconButton(
-            tooltip: 'Bagi layar editor + pratinjau (FR-15)',
+            tooltip: loc.tooltipSplit,
             icon: const Icon(Icons.splitscreen),
             isSelected: split,
             onPressed: editor == null
@@ -530,13 +538,13 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
                 : () => setState(() => split = !split),
           ),
           IconButton(
-            tooltip: 'Mode fokus (FR-15)',
+            tooltip: loc.tooltipFocus,
             icon: const Icon(Icons.center_focus_strong),
             isSelected: focusMode,
             onPressed: () => setState(() => focusMode = !focusMode),
           ),
           IconButton(
-            tooltip: 'Chat AI konteks catatan (AI-U01)',
+            tooltip: loc.tooltipNoteChat,
             icon: const Icon(Icons.forum_outlined),
             isSelected: chatOpen,
             onPressed: editor == null
@@ -544,38 +552,38 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
                 : () => setState(() => chatOpen = !chatOpen),
           ),
           IconButton(
-            tooltip: 'Status indeks (NFR-O03)',
+            tooltip: loc.tooltipIndexStatus,
             icon: const Icon(Icons.data_usage),
             onPressed: () =>
                 showIndexDashboard(context, vaultField.text.trim()),
           ),
           IconButton(
-            tooltip: 'Command palette (Ctrl+K, FR-44)',
+            tooltip: loc.tooltipPalette,
             icon: const Icon(Icons.search),
             onPressed: _openPalette,
           ),
           IconButton(
-            tooltip: 'Catatan baru dari template (FR-43)',
+            tooltip: loc.tooltipNewFromTemplate,
             icon: const Icon(Icons.note_add),
             onPressed: _newNoteFromTemplate,
           ),
           IconButton(
-            tooltip: 'Ekspor HTML (FR-71)',
+            tooltip: loc.tooltipExportHtml,
             icon: const Icon(Icons.html),
             onPressed: editor == null ? null : _exportNoteHtml,
           ),
           IconButton(
-            tooltip: 'Undo (FR-16)',
+            tooltip: loc.tooltipUndo,
             icon: const Icon(Icons.undo),
             onPressed: editor == null ? null : _undo,
           ),
           IconButton(
-            tooltip: 'Redo (FR-16)',
+            tooltip: loc.tooltipRedo,
             icon: const Icon(Icons.redo),
             onPressed: editor == null ? null : _redo,
           ),
           IconButton(
-            tooltip: preview ? 'Mode edit (FR-10)' : 'Pratinjau (FR-10)',
+            tooltip: preview ? loc.tooltipEditMode : loc.tooltipPreview,
             icon: Icon(preview ? Icons.edit : Icons.visibility),
             isSelected: preview,
             onPressed: editor == null
@@ -588,7 +596,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
           Stack(
             children: [
               IconButton(
-                tooltip: 'Simpan atomik (FR-17)',
+                tooltip: loc.tooltipSave,
                 icon: const Icon(Icons.save_outlined),
                 onPressed: editor == null ? null : _save,
               ),
@@ -617,8 +625,8 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
                 Expanded(
                   child: TextField(
                     controller: vaultField,
-                    decoration: const InputDecoration(
-                      hintText: 'Path vault lokal (mis. ~/vault)',
+                    decoration: InputDecoration(
+                      hintText: loc.vaultPathHint,
                       isDense: true,
                       border: OutlineInputBorder(),
                     ),
@@ -638,7 +646,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(onPressed: _open, child: const Text('Buka')),
+                FilledButton(onPressed: _open, child: Text(loc.openButton)),
               ],
             ),
             ),
@@ -681,9 +689,9 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
                       else if (editor != null)
                         Expanded(child: _editorPane())
                       else
-                        const Expanded(
+                        Expanded(
                           child: Center(
-                              child: Text('Buka catatan untuk mulai mengedit.')),
+                              child: Text(loc.openToEdit)),
                         ),
                       if (editor != null && !focusMode) _linksPanel(),
                     ],
@@ -720,9 +728,9 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
           fontSize: 14,
           height: 1.5,
         ),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           border: InputBorder.none,
-          hintText: 'Tulis markdown di sini\u2026',
+          hintText: locOf(context).markdownHint,
         ),
       ),
     );
@@ -755,6 +763,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
   }
 
   Widget _linksPanel() {
+    final loc = locOf(context);
     final noteEditor = editor!;
     final links = noteEditor.links();
     final outgoing = links.where((l) => l.link.target.isNotEmpty).toList();
@@ -763,8 +772,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
     return ExpansionTile(
       tilePadding: const EdgeInsets.symmetric(horizontal: 12),
       title: Text(
-        'Tautan (FR-20/21): ${backlinks.length} backlink, '
-        '${outgoing.length} keluar, ${broken.length} rusak',
+        loc.linksPanel(backlinks.length, outgoing.length, broken.length),
         style: const TextStyle(fontSize: 13),
       ),
       children: [
@@ -772,7 +780,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
           ListTile(
             dense: true,
             title: Text(
-              'Backlink',
+              loc.backlinksLabel,
               style: TextStyle(fontSize: 12, color: context.simpulMuted),
             ),
           ),
@@ -787,7 +795,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
           ListTile(
             dense: true,
             title: Text(
-              'Tautan keluar',
+              loc.outgoingLabel,
               style: TextStyle(fontSize: 12, color: context.simpulMuted),
             ),
           ),

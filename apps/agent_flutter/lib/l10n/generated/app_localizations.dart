@@ -443,7 +443,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportFailed.
   ///
   /// In id, this message translates to:
-  /// **'Gagal mengekspor sesi: {error}'**
+  /// **'Gagal mengekspor: {error}'**
   String exportFailed(String error);
 
   /// No description provided for @copiedMessage.
@@ -2401,6 +2401,210 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'{n} s'**
   String durSeconds(int n);
+
+  /// No description provided for @noteOpenFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal membuka catatan: {error}'**
+  String noteOpenFailed(String error);
+
+  /// No description provided for @savedToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Tersimpan.'**
+  String get savedToast;
+
+  /// No description provided for @saveFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menyimpan: {error}'**
+  String saveFailed(String error);
+
+  /// No description provided for @paletteTogglePreview.
+  ///
+  /// In id, this message translates to:
+  /// **'Toggle pratinjau'**
+  String get paletteTogglePreview;
+
+  /// No description provided for @paletteSaveNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan catatan'**
+  String get paletteSaveNote;
+
+  /// No description provided for @paletteShowLinks.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampilkan panel tautan (FR-20/21)'**
+  String get paletteShowLinks;
+
+  /// No description provided for @paletteOpen.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka: {path}'**
+  String paletteOpen(String path);
+
+  /// No description provided for @noTemplates.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada template (.simpul/templates/*.md).'**
+  String get noTemplates;
+
+  /// No description provided for @pickTemplateTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih template (FR-43)'**
+  String get pickTemplateTitle;
+
+  /// No description provided for @noteTitleFor.
+  ///
+  /// In id, this message translates to:
+  /// **'Judul catatan ({name})'**
+  String noteTitleFor(String name);
+
+  /// No description provided for @noteExists.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan sudah ada: {name}'**
+  String noteExists(String name);
+
+  /// No description provided for @noteCreated.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan dibuat: {name}'**
+  String noteCreated(String name);
+
+  /// No description provided for @noteCreateFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal membuat catatan: {error}'**
+  String noteCreateFailed(String error);
+
+  /// No description provided for @htmlSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'HTML tersimpan: {path}'**
+  String htmlSaved(String path);
+
+  /// No description provided for @editorTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Editor Catatan'**
+  String get editorTitle;
+
+  /// No description provided for @tooltipSplit.
+  ///
+  /// In id, this message translates to:
+  /// **'Bagi layar editor + pratinjau (FR-15)'**
+  String get tooltipSplit;
+
+  /// No description provided for @tooltipFocus.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode fokus (FR-15)'**
+  String get tooltipFocus;
+
+  /// No description provided for @tooltipNoteChat.
+  ///
+  /// In id, this message translates to:
+  /// **'Chat AI konteks catatan (AI-U01)'**
+  String get tooltipNoteChat;
+
+  /// No description provided for @tooltipIndexStatus.
+  ///
+  /// In id, this message translates to:
+  /// **'Status indeks (NFR-O03)'**
+  String get tooltipIndexStatus;
+
+  /// No description provided for @tooltipPalette.
+  ///
+  /// In id, this message translates to:
+  /// **'Command palette (Ctrl+K, FR-44)'**
+  String get tooltipPalette;
+
+  /// No description provided for @tooltipNewFromTemplate.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan baru dari template (FR-43)'**
+  String get tooltipNewFromTemplate;
+
+  /// No description provided for @tooltipExportHtml.
+  ///
+  /// In id, this message translates to:
+  /// **'Ekspor HTML (FR-71)'**
+  String get tooltipExportHtml;
+
+  /// No description provided for @tooltipUndo.
+  ///
+  /// In id, this message translates to:
+  /// **'Undo (FR-16)'**
+  String get tooltipUndo;
+
+  /// No description provided for @tooltipRedo.
+  ///
+  /// In id, this message translates to:
+  /// **'Redo (FR-16)'**
+  String get tooltipRedo;
+
+  /// No description provided for @tooltipEditMode.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode edit (FR-10)'**
+  String get tooltipEditMode;
+
+  /// No description provided for @tooltipPreview.
+  ///
+  /// In id, this message translates to:
+  /// **'Pratinjau (FR-10)'**
+  String get tooltipPreview;
+
+  /// No description provided for @tooltipSave.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan atomik (FR-17)'**
+  String get tooltipSave;
+
+  /// No description provided for @vaultPathHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Path vault lokal (mis. ~/vault)'**
+  String get vaultPathHint;
+
+  /// No description provided for @openButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka'**
+  String get openButton;
+
+  /// No description provided for @openToEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka catatan untuk mulai mengedit.'**
+  String get openToEdit;
+
+  /// No description provided for @markdownHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Tulis markdown di sini…'**
+  String get markdownHint;
+
+  /// No description provided for @linksPanel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tautan (FR-20/21): {backlinks} backlink, {outgoing} keluar, {broken} rusak'**
+  String linksPanel(int backlinks, int outgoing, int broken);
+
+  /// No description provided for @backlinksLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Backlink'**
+  String get backlinksLabel;
+
+  /// No description provided for @outgoingLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tautan keluar'**
+  String get outgoingLabel;
 }
 
 class _AppLocalizationsDelegate
