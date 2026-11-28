@@ -1787,4 +1787,248 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get insertToNote => 'Sisipkan ke catatan (AI-U05)';
+
+  @override
+  String skillsSubtitle(Object count) {
+    return '$count skill · lifecycle & feedback';
+  }
+
+  @override
+  String get filterSkillsHint => 'Saring slug, nama, atau status…';
+
+  @override
+  String get noSkillsRegistered => 'Belum ada skill terdaftar.';
+
+  @override
+  String get noSkillsMatch => 'Tidak ada skill yang cocok.';
+
+  @override
+  String actionOkToast(String slug, String stage, String message) {
+    return '$slug: $stage OK$message';
+  }
+
+  @override
+  String actionFailToast(String slug, String message) {
+    return '$slug: gagal — $message';
+  }
+
+  @override
+  String lifecycleActionFailed(String action, String slug, String error) {
+    return 'Gagal $action $slug: $error';
+  }
+
+  @override
+  String approvedBy(String by) {
+    return 'disetujui oleh $by';
+  }
+
+  @override
+  String usesCount(int n) {
+    return 'uses $n';
+  }
+
+  @override
+  String successPct(String rate) {
+    return 'sukses $rate%';
+  }
+
+  @override
+  String positiveCount(int n) {
+    return '👍 $n';
+  }
+
+  @override
+  String negativeCount(int n) {
+    return '👎 $n';
+  }
+
+  @override
+  String gateHistoryTitle(String slug) {
+    return 'Riwayat gate $slug';
+  }
+
+  @override
+  String get noGateHistory => 'Belum ada riwayat gate.';
+
+  @override
+  String feedbackPositiveTooltip(String slug) {
+    return 'Feedback 👍 untuk $slug';
+  }
+
+  @override
+  String feedbackNegativeTooltip(String slug) {
+    return 'Feedback 👎 untuk $slug';
+  }
+
+  @override
+  String get feedbackNotAllowedTooltip =>
+      'Feedback hanya untuk skill trial/approved';
+
+  @override
+  String get lifecycleActionsTooltip => 'Aksi lifecycle';
+
+  @override
+  String get evaluateAction => 'Evaluate (scan + golden)';
+
+  @override
+  String get approveAction => 'Approve (promosikan)';
+
+  @override
+  String get rollbackAction => 'Rollback ke draft';
+
+  @override
+  String get graphTitle => 'Graf Vault (Simpul)';
+
+  @override
+  String get loadingGraph => 'Memuat graf...';
+
+  @override
+  String get vaultNotLoaded => 'Vault belum dimuat';
+
+  @override
+  String get loadButton => 'Muat';
+
+  @override
+  String get filterGraphHint => 'Filter: teks bebas atau tag:x (GRA-03)';
+
+  @override
+  String get timelineTooltip => 'Garis waktu catatan (GRA-05)';
+
+  @override
+  String get nodeListTooltip => 'Daftar node (GRA-R07)';
+
+  @override
+  String get jumpHint => 'Cari node lalu lompat (GRA-I03)';
+
+  @override
+  String get jumpButton => 'Lompat';
+
+  @override
+  String get physicsTitle => 'Fisika Layout (GRA-17)';
+
+  @override
+  String repulsionLabel(String value) {
+    return 'Repulsi: $value';
+  }
+
+  @override
+  String springLengthLabel(String value) {
+    return 'Panjang pegas: $value';
+  }
+
+  @override
+  String degreeSuffix(int degree) {
+    return 'derajat $degree';
+  }
+
+  @override
+  String nodeNotFoundToast(String query) {
+    return 'Node tidak ditemukan: $query';
+  }
+
+  @override
+  String get statusLoading => 'Memuat...';
+
+  @override
+  String get statusNoGraph => 'Belum ada graf — isi path vault lalu Muat.';
+
+  @override
+  String statusGraph(int nodes, int edges, int iterations, String warm) {
+    return 'node: $nodes | edge: $edges | iterasi: $iterations | warm start: $warm';
+  }
+
+  @override
+  String get securitySubtitleEmpty => 'Status keamanan runtime';
+
+  @override
+  String securitySubtitle(String label, int plugins, int sessions) {
+    return '$label · $plugins plugin · $sessions sesi aktif';
+  }
+
+  @override
+  String get noSecurityData => 'Belum ada data keamanan.';
+
+  @override
+  String get panicPill => 'PANIC aktif';
+
+  @override
+  String get stopRequestPill => 'stop request aktif';
+
+  @override
+  String get credsEncrypted => 'kredensial terenkripsi at-rest';
+
+  @override
+  String get credsPlaintext => 'kredensial plaintext (chmod 600)';
+
+  @override
+  String activeSessionsLine(int count) {
+    return 'Sesi aktif: $count';
+  }
+
+  @override
+  String anomalyActive(int used, int max) {
+    return 'Detektor aktif · karantina hari ini $used/$max skill dengan lonjakan token (baseline statistik per skill)';
+  }
+
+  @override
+  String get anomalyInactive =>
+      'Detektor nonaktif (opt-in via config security.token_anomaly)';
+
+  @override
+  String baselineSamples(String slug, int samples) {
+    return '$slug: $samples sampel baseline';
+  }
+
+  @override
+  String get pendingConsent => 'menunggu consent';
+
+  @override
+  String grantedCount(int count) {
+    return '$count izin';
+  }
+
+  @override
+  String get notRegistered => 'tidak terdaftar';
+
+  @override
+  String guardRateLine(int blocked, int sanitized, int max, int window) {
+    return 'PromptGuard: $blocked turn diblokir, $sanitized turn disanitasi (sejak start) · rate anomaly: >$max pesan/${window}s per user dianggap anomali';
+  }
+
+  @override
+  String lastAuditTitle(int total) {
+    return 'Audit terakhir ($total entri di memori)';
+  }
+
+  @override
+  String get noAuditEntries => 'Belum ada entri audit.';
+
+  @override
+  String get artifactsSubtitleEmpty => 'Browser file workspace (read-only)';
+
+  @override
+  String filesCount(int count) {
+    return '$count file';
+  }
+
+  @override
+  String get rootDir => 'root';
+
+  @override
+  String get sessionLabel => 'Sesi';
+
+  @override
+  String get allSessions => 'Semua sesi';
+
+  @override
+  String get noArtifactData => 'Belum ada data artifacts.';
+
+  @override
+  String get upDirectory => '.. (naik)';
+
+  @override
+  String get devFrameTooltip => 'Mode pengembang frame (NFR-O01)';
+
+  @override
+  String get noPluginsRegistered => 'Tidak ada plugin terdaftar.';
 }

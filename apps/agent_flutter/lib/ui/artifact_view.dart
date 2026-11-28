@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -59,6 +60,7 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final listing = widget.listing;
     final content = widget.content;
     return Column(
@@ -66,9 +68,10 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
         PageHeader(
           title: 'Artifacts',
           subtitle: listing == null
-              ? 'Browser file workspace (read-only)'
-              : '${listing.files.length} file${listing.truncated ? ' (terpotong)' : ''}'
-                  '\u00b7 ${widget.dir.isEmpty ? 'root' : widget.dir}',
+              ? loc.artifactsSubtitleEmpty
+              : '${loc.filesCount(listing.files.length)}'
+                  '${listing.truncated ? loc.truncatedSuffix : ''}'
+                  '\u00b7 ${widget.dir.isEmpty ? loc.rootDir : widget.dir}',
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -77,11 +80,11 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                 DropdownButton<String>(
                   key: const Key('filter-artifacts-session'),
                   value: _sessionFilter.isEmpty ? null : _sessionFilter,
-                  hint: const Text('Sesi', style: TextStyle(fontSize: 12)),
+                  hint: Text(loc.sessionLabel, style: const TextStyle(fontSize: 12)),
                   isDense: true,
                   items: [
-                    const DropdownMenuItem(
-                        value: null, child: Text('Semua sesi')),
+                    DropdownMenuItem(
+                        value: null, child: Text(loc.allSessions)),
                     for (final session in widget.sessionOptions)
                       DropdownMenuItem(
                         value: session.id,
@@ -97,7 +100,7 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                 ),
               if (widget.onRefresh != null)
                 IconButton(
-                    tooltip: 'Muat ulang',
+                    tooltip: loc.reloadTooltip,
                     onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
             ],
           ),
@@ -112,7 +115,7 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
             ),
         Expanded(
           child: listing == null
-              ? StatusViews.empty(context, message: 'Belum ada data artifacts.')
+              ? StatusViews.empty(context, message: loc.noArtifactData)
               : ListView(
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
@@ -120,8 +123,8 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                       ListTile(
                         dense: true,
                         leading: const Icon(Icons.arrow_upward, size: 18),
-                        title: const Text('.. (naik)',
-                            style: TextStyle(fontSize: 13)),
+                        title: Text(loc.upDirectory,
+                            style: const TextStyle(fontSize: 13)),
                         onTap: () {
                           setState(() => _mode = 'preview');
                           final parent =

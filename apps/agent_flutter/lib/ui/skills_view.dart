@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -60,17 +61,18 @@ class _SkillsPageState extends State<SkillsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final skills = _filtered;
     return Column(
       children: [
         PageHeader(
           title: 'Skills',
-          subtitle: '${widget.skills.length} skill \u00b7 lifecycle & feedback',
+          subtitle: loc.skillsSubtitle(widget.skills.length),
           online: widget.online,
           trailing: widget.onRefresh == null
               ? null
               : IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
         ),
         if (widget.surfaceSection != null) widget.surfaceSection!,
@@ -84,11 +86,11 @@ class _SkillsPageState extends State<SkillsPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Saring slug, nama, atau status\u2026',
-              border: OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.search),
+              hintText: loc.filterSkillsHint,
+              border: const OutlineInputBorder(),
             ),
             onChanged: (v) => setState(() => _query = v),
           ),
@@ -98,8 +100,8 @@ class _SkillsPageState extends State<SkillsPage> {
               ? StatusViews.empty(
                   context,
                   message: _query.isEmpty
-                      ? 'Belum ada skill terdaftar.'
-                      : 'Tidak ada skill yang cocok.',
+                      ? loc.noSkillsRegistered
+                      : loc.noSkillsMatch,
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 16),
@@ -132,6 +134,7 @@ class _SkillsPageState extends State<SkillsPage> {
     };
     if (callback == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final loc = locOf(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
     try {
@@ -141,19 +144,24 @@ class _SkillsPageState extends State<SkillsPage> {
         backgroundColor: outcome.ok ? okColor : failColor,
         content: Text(
           outcome.ok
-              ? '${skill.slug}: ${outcome.stage} OK${outcome.message.isEmpty ? '' : ' \u2014 ${outcome.message}'}'
-              : '${skill.slug}: gagal \u2014 ${outcome.message}',
+              ? loc.actionOkToast(
+                  skill.slug,
+                  outcome.stage,
+                  outcome.message.isEmpty ? '' : ' \u2014 ${outcome.message}',
+                )
+              : loc.actionFailToast(skill.slug, outcome.message),
         ),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal $action ${skill.slug}: $e'),
+        content: Text(loc.lifecycleActionFailed(action, skill.slug, e.toString())),
       ));
     }
   }
 
   Future<void> _openDetail(BuildContext context, SkillItem skill) async {
+    final loc = locOf(context);
     final history = await widget.onLoadHistory?.call(skill.slug) ?? const <SkillHistoryEntry>[];
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
@@ -181,7 +189,7 @@ class _SkillsPageState extends State<SkillsPage> {
             Text(
               [
                 'v${skill.version}',
-                if (skill.approvedBy != null) 'disetujui oleh ${skill.approvedBy}',
+                if (skill.approvedBy != null) loc.approvedBy(skill.approvedBy!),
                 if (skill.triggers.isNotEmpty) 'triggers: ${skill.triggers.join(', ')}',
                 if (skill.tools.isNotEmpty) 'tools: ${skill.tools.join(', ')}',
               ].join(' \u00b7 '),
@@ -189,15 +197,15 @@ class _SkillsPageState extends State<SkillsPage> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Uses ${skill.uses} \u00b7 sukses ${(skill.successRate * 100).toStringAsFixed(0)}% \u00b7 \ud83d\udc4d ${skill.positive} \u00b7 \ud83d\udc4e ${skill.negative}',
+              '${loc.usesCount(skill.uses)} \u00b7 ${loc.successPct((skill.successRate * 100).toStringAsFixed(0))} \u00b7 ${loc.positiveCount(skill.positive)} \u00b7 ${loc.negativeCount(skill.negative)}',
             ),
             const SizedBox(height: 12),
-            Text('Riwayat gate ${skill.slug}',
+            Text(loc.gateHistoryTitle(skill.slug),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             if (history.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('Belum ada riwayat gate.',
+                child: Text(loc.noGateHistory,
                     style: TextStyle(color: context.simpulMuted, fontSize: 12)),
               )
             else
@@ -240,6 +248,7 @@ class _SkillCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -272,10 +281,10 @@ class _SkillCard extends StatelessWidget {
           Text(
             [
               'v${skill.version}',
-              'uses ${skill.uses}',
-              '\ud83d\udc4d ${skill.positive}',
-              '\ud83d\udc4e ${skill.negative}',
-              'sukses ${(skill.successRate * 100).toStringAsFixed(0)}%',
+              loc.usesCount(skill.uses),
+              loc.positiveCount(skill.positive),
+              loc.negativeCount(skill.negative),
+              loc.successPct((skill.successRate * 100).toStringAsFixed(0)),
             ].join(' \u00b7 '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -296,8 +305,8 @@ class _SkillCard extends StatelessWidget {
             children: [
               IconButton(
                 tooltip: skill.feedbackAllowed
-                    ? 'Feedback \ud83d\udc4d untuk ${skill.slug}'
-                    : 'Feedback hanya untuk skill trial/approved',
+                    ? loc.feedbackPositiveTooltip(skill.slug)
+                    : loc.feedbackNotAllowedTooltip,
                 onPressed: onFeedback == null
                     ? null
                     : (skill.feedbackAllowed
@@ -307,8 +316,8 @@ class _SkillCard extends StatelessWidget {
               ),
               IconButton(
                 tooltip: skill.feedbackAllowed
-                    ? 'Feedback \ud83d\udc4e untuk ${skill.slug}'
-                    : 'Feedback hanya untuk skill trial/approved',
+                    ? loc.feedbackNegativeTooltip(skill.slug)
+                    : loc.feedbackNotAllowedTooltip,
                 onPressed: onFeedback == null
                     ? null
                     : (skill.feedbackAllowed
@@ -318,20 +327,20 @@ class _SkillCard extends StatelessWidget {
               ),
               const Spacer(),
               PopupMenuButton<String>(
-                tooltip: 'Aksi lifecycle',
+                tooltip: loc.lifecycleActionsTooltip,
                 onSelected: (action) =>
                     onLifecycleAction(context, action, skill),
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'evaluate',
-                      child: Text('Evaluate (scan + golden)')),
+                      child: Text(loc.evaluateAction)),
                   if (skill.status != 'approved' && skill.status != 'retired')
-                    const PopupMenuItem(
+                    PopupMenuItem(
                         value: 'approve',
-                        child: Text('Approve (promosikan)')),
+                        child: Text(loc.approveAction)),
                   if (skill.status == 'approved')
-                    const PopupMenuItem(
-                        value: 'rollback', child: Text('Rollback ke draft')),
+                    PopupMenuItem(
+                        value: 'rollback', child: Text(loc.rollbackAction)),
                 ],
               ),
             ],

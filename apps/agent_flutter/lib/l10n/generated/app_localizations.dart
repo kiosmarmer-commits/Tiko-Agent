@@ -3079,6 +3079,390 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Sisipkan ke catatan (AI-U05)'**
   String get insertToNote;
+
+  /// No description provided for @skillsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} skill · lifecycle & feedback'**
+  String skillsSubtitle(Object count);
+
+  /// No description provided for @filterSkillsHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Saring slug, nama, atau status…'**
+  String get filterSkillsHint;
+
+  /// No description provided for @noSkillsRegistered.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada skill terdaftar.'**
+  String get noSkillsRegistered;
+
+  /// No description provided for @noSkillsMatch.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada skill yang cocok.'**
+  String get noSkillsMatch;
+
+  /// No description provided for @actionOkToast.
+  ///
+  /// In id, this message translates to:
+  /// **'{slug}: {stage} OK{message}'**
+  String actionOkToast(String slug, String stage, String message);
+
+  /// No description provided for @actionFailToast.
+  ///
+  /// In id, this message translates to:
+  /// **'{slug}: gagal — {message}'**
+  String actionFailToast(String slug, String message);
+
+  /// No description provided for @lifecycleActionFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal {action} {slug}: {error}'**
+  String lifecycleActionFailed(String action, String slug, String error);
+
+  /// No description provided for @approvedBy.
+  ///
+  /// In id, this message translates to:
+  /// **'disetujui oleh {by}'**
+  String approvedBy(String by);
+
+  /// No description provided for @usesCount.
+  ///
+  /// In id, this message translates to:
+  /// **'uses {n}'**
+  String usesCount(int n);
+
+  /// No description provided for @successPct.
+  ///
+  /// In id, this message translates to:
+  /// **'sukses {rate}%'**
+  String successPct(String rate);
+
+  /// No description provided for @positiveCount.
+  ///
+  /// In id, this message translates to:
+  /// **'👍 {n}'**
+  String positiveCount(int n);
+
+  /// No description provided for @negativeCount.
+  ///
+  /// In id, this message translates to:
+  /// **'👎 {n}'**
+  String negativeCount(int n);
+
+  /// No description provided for @gateHistoryTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Riwayat gate {slug}'**
+  String gateHistoryTitle(String slug);
+
+  /// No description provided for @noGateHistory.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada riwayat gate.'**
+  String get noGateHistory;
+
+  /// No description provided for @feedbackPositiveTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Feedback 👍 untuk {slug}'**
+  String feedbackPositiveTooltip(String slug);
+
+  /// No description provided for @feedbackNegativeTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Feedback 👎 untuk {slug}'**
+  String feedbackNegativeTooltip(String slug);
+
+  /// No description provided for @feedbackNotAllowedTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Feedback hanya untuk skill trial/approved'**
+  String get feedbackNotAllowedTooltip;
+
+  /// No description provided for @lifecycleActionsTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Aksi lifecycle'**
+  String get lifecycleActionsTooltip;
+
+  /// No description provided for @evaluateAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Evaluate (scan + golden)'**
+  String get evaluateAction;
+
+  /// No description provided for @approveAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Approve (promosikan)'**
+  String get approveAction;
+
+  /// No description provided for @rollbackAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Rollback ke draft'**
+  String get rollbackAction;
+
+  /// No description provided for @graphTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Graf Vault (Simpul)'**
+  String get graphTitle;
+
+  /// No description provided for @loadingGraph.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat graf...'**
+  String get loadingGraph;
+
+  /// No description provided for @vaultNotLoaded.
+  ///
+  /// In id, this message translates to:
+  /// **'Vault belum dimuat'**
+  String get vaultNotLoaded;
+
+  /// No description provided for @loadButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat'**
+  String get loadButton;
+
+  /// No description provided for @filterGraphHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Filter: teks bebas atau tag:x (GRA-03)'**
+  String get filterGraphHint;
+
+  /// No description provided for @timelineTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Garis waktu catatan (GRA-05)'**
+  String get timelineTooltip;
+
+  /// No description provided for @nodeListTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Daftar node (GRA-R07)'**
+  String get nodeListTooltip;
+
+  /// No description provided for @jumpHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari node lalu lompat (GRA-I03)'**
+  String get jumpHint;
+
+  /// No description provided for @jumpButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Lompat'**
+  String get jumpButton;
+
+  /// No description provided for @physicsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Fisika Layout (GRA-17)'**
+  String get physicsTitle;
+
+  /// No description provided for @repulsionLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Repulsi: {value}'**
+  String repulsionLabel(String value);
+
+  /// No description provided for @springLengthLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Panjang pegas: {value}'**
+  String springLengthLabel(String value);
+
+  /// No description provided for @degreeSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'derajat {degree}'**
+  String degreeSuffix(int degree);
+
+  /// No description provided for @nodeNotFoundToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Node tidak ditemukan: {query}'**
+  String nodeNotFoundToast(String query);
+
+  /// No description provided for @statusLoading.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat...'**
+  String get statusLoading;
+
+  /// No description provided for @statusNoGraph.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada graf — isi path vault lalu Muat.'**
+  String get statusNoGraph;
+
+  /// No description provided for @statusGraph.
+  ///
+  /// In id, this message translates to:
+  /// **'node: {nodes} | edge: {edges} | iterasi: {iterations} | warm start: {warm}'**
+  String statusGraph(int nodes, int edges, int iterations, String warm);
+
+  /// No description provided for @securitySubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Status keamanan runtime'**
+  String get securitySubtitleEmpty;
+
+  /// No description provided for @securitySubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{label} · {plugins} plugin · {sessions} sesi aktif'**
+  String securitySubtitle(String label, int plugins, int sessions);
+
+  /// No description provided for @noSecurityData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data keamanan.'**
+  String get noSecurityData;
+
+  /// No description provided for @panicPill.
+  ///
+  /// In id, this message translates to:
+  /// **'PANIC aktif'**
+  String get panicPill;
+
+  /// No description provided for @stopRequestPill.
+  ///
+  /// In id, this message translates to:
+  /// **'stop request aktif'**
+  String get stopRequestPill;
+
+  /// No description provided for @credsEncrypted.
+  ///
+  /// In id, this message translates to:
+  /// **'kredensial terenkripsi at-rest'**
+  String get credsEncrypted;
+
+  /// No description provided for @credsPlaintext.
+  ///
+  /// In id, this message translates to:
+  /// **'kredensial plaintext (chmod 600)'**
+  String get credsPlaintext;
+
+  /// No description provided for @activeSessionsLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi aktif: {count}'**
+  String activeSessionsLine(int count);
+
+  /// No description provided for @anomalyActive.
+  ///
+  /// In id, this message translates to:
+  /// **'Detektor aktif · karantina hari ini {used}/{max} skill dengan lonjakan token (baseline statistik per skill)'**
+  String anomalyActive(int used, int max);
+
+  /// No description provided for @anomalyInactive.
+  ///
+  /// In id, this message translates to:
+  /// **'Detektor nonaktif (opt-in via config security.token_anomaly)'**
+  String get anomalyInactive;
+
+  /// No description provided for @baselineSamples.
+  ///
+  /// In id, this message translates to:
+  /// **'{slug}: {samples} sampel baseline'**
+  String baselineSamples(String slug, int samples);
+
+  /// No description provided for @pendingConsent.
+  ///
+  /// In id, this message translates to:
+  /// **'menunggu consent'**
+  String get pendingConsent;
+
+  /// No description provided for @grantedCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} izin'**
+  String grantedCount(int count);
+
+  /// No description provided for @notRegistered.
+  ///
+  /// In id, this message translates to:
+  /// **'tidak terdaftar'**
+  String get notRegistered;
+
+  /// No description provided for @guardRateLine.
+  ///
+  /// In id, this message translates to:
+  /// **'PromptGuard: {blocked} turn diblokir, {sanitized} turn disanitasi (sejak start) · rate anomaly: >{max} pesan/{window}s per user dianggap anomali'**
+  String guardRateLine(int blocked, int sanitized, int max, int window);
+
+  /// No description provided for @lastAuditTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Audit terakhir ({total} entri di memori)'**
+  String lastAuditTitle(int total);
+
+  /// No description provided for @noAuditEntries.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada entri audit.'**
+  String get noAuditEntries;
+
+  /// No description provided for @artifactsSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Browser file workspace (read-only)'**
+  String get artifactsSubtitleEmpty;
+
+  /// No description provided for @filesCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} file'**
+  String filesCount(int count);
+
+  /// No description provided for @rootDir.
+  ///
+  /// In id, this message translates to:
+  /// **'root'**
+  String get rootDir;
+
+  /// No description provided for @sessionLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi'**
+  String get sessionLabel;
+
+  /// No description provided for @allSessions.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua sesi'**
+  String get allSessions;
+
+  /// No description provided for @noArtifactData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data artifacts.'**
+  String get noArtifactData;
+
+  /// No description provided for @upDirectory.
+  ///
+  /// In id, this message translates to:
+  /// **'.. (naik)'**
+  String get upDirectory;
+
+  /// No description provided for @devFrameTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode pengembang frame (NFR-O01)'**
+  String get devFrameTooltip;
+
+  /// No description provided for @noPluginsRegistered.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada plugin terdaftar.'**
+  String get noPluginsRegistered;
 }
 
 class _AppLocalizationsDelegate

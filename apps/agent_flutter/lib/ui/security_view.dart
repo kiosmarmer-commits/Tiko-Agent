@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -32,23 +33,26 @@ class SecurityPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final snapshot = this.snapshot;
     return Column(
       children: [
         PageHeader(
           title: 'Security',
           subtitle: snapshot == null
-              ? 'Status keamanan runtime'
-              : '${_statusLabel(snapshot)} \u00b7 '
-                  '${snapshot.plugins.length} plugin \u00b7 '
-                  '${snapshot.activeSessions} sesi aktif',
+              ? loc.securitySubtitleEmpty
+              : loc.securitySubtitle(
+                  _statusLabel(snapshot),
+                  snapshot.plugins.length,
+                  snapshot.activeSessions,
+                ),
           online: online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (onRefresh != null)
                 IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: onRefresh, icon: const Icon(Icons.refresh)),
             ],
           ),
@@ -59,7 +63,7 @@ class SecurityPage extends StatelessWidget {
             StatusViews.errorBanner(context, error!, onRetry: onRefresh),
         Expanded(
           child: snapshot == null
-              ? StatusViews.empty(context, message: 'Belum ada data keamanan.')
+              ? StatusViews.empty(context, message: loc.noSecurityData)
               : ListView(
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
@@ -92,6 +96,7 @@ class _SafetyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final danger = snapshot.panic || snapshot.stopRequested;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -118,20 +123,20 @@ class _SafetyCard extends StatelessWidget {
                 status: snapshot.safeMode,
               ),
               if (snapshot.panic)
-                const _Pill(label: 'PANIC aktif', status: false),
+                _Pill(label: loc.panicPill, status: false),
               if (snapshot.stopRequested)
-                const _Pill(label: 'stop request aktif', status: false),
+                _Pill(label: loc.stopRequestPill, status: false),
               _Pill(label: 'sandbox ${snapshot.sandbox}', status: true),
               _Pill(
                 label: snapshot.sealedStorage
-                    ? 'kredensial terenkripsi at-rest'
-                    : 'kredensial plaintext (chmod 600)',
+                    ? loc.credsEncrypted
+                    : loc.credsPlaintext,
                 status: snapshot.sealedStorage,
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text('Sesi aktif: ${snapshot.activeSessions}',
+          Text(loc.activeSessionsLine(snapshot.activeSessions),
               style: TextStyle(color: context.simpulMuted, fontSize: 12)),
         ],
       ),
@@ -146,6 +151,7 @@ class _TokenAnomalyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -162,10 +168,11 @@ class _TokenAnomalyCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             snapshot.tokenAnomalyEnabled
-                ? 'Detektor aktif \u00b7 karantina hari ini '
-                    '${snapshot.quarantinesToday}/${snapshot.maxQuarantinesPerDay} '
-                    'skill dengan lonjakan token (baseline statistik per skill)'
-                : 'Detektor nonaktif (opt-in via config security.token_anomaly)',
+                ? loc.anomalyActive(
+                    snapshot.quarantinesToday,
+                    snapshot.maxQuarantinesPerDay,
+                  )
+                : loc.anomalyInactive,
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
           if (snapshot.tokenSkillStats.isNotEmpty) ...[
@@ -174,7 +181,7 @@ class _TokenAnomalyCard extends StatelessWidget {
               (s) => Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  '${s.slug}: ${s.samples} sampel baseline',
+                  loc.baselineSamples(s.slug, s.samples),
                   style: TextStyle(color: context.simpulMuted, fontSize: 11),
                 ),
               ),
@@ -193,6 +200,7 @@ class _PluginConsentsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -208,7 +216,7 @@ class _PluginConsentsCard extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 6),
           if (plugins.isEmpty)
-            Text('Tidak ada plugin terdaftar.',
+            Text(loc.noPluginsRegistered,
                 style: TextStyle(color: context.simpulMuted, fontSize: 12))
           else
             ...plugins.map(
@@ -222,10 +230,10 @@ class _PluginConsentsCard extends StatelessWidget {
                     ),
                     Text(
                       plugin.pending
-                          ? 'menunggu consent'
+                          ? loc.pendingConsent
                           : plugin.registered
-                              ? '${plugin.grantedCount} izin'
-                              : 'tidak terdaftar',
+                              ? loc.grantedCount(plugin.grantedCount)
+                              : loc.notRegistered,
                       style: TextStyle(
                         color: plugin.pending
                             ? context.simpulWarn
@@ -250,6 +258,7 @@ class _GuardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -265,10 +274,12 @@ class _GuardCard extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 6),
           Text(
-            'PromptGuard: ${snapshot.guardBlockedTurns} turn diblokir, '
-            '${snapshot.guardSanitizedTurns} turn disanitasi (sejak start) \u00b7 '
-            'rate anomaly: >${snapshot.rateMaxEvents} pesan/'
-            '${snapshot.rateWindowSec}s per user dianggap anomali',
+            loc.guardRateLine(
+              snapshot.guardBlockedTurns,
+              snapshot.guardSanitizedTurns,
+              snapshot.rateMaxEvents,
+              snapshot.rateWindowSec,
+            ),
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
         ],
@@ -285,6 +296,7 @@ class _AuditCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -296,11 +308,11 @@ class _AuditCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Audit terakhir ($total entri di memori)',
+          Text(loc.lastAuditTitle(total),
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 6),
           if (recent.isEmpty)
-            Text('Belum ada entri audit.',
+            Text(loc.noAuditEntries,
                 style: TextStyle(color: context.simpulMuted, fontSize: 12))
           else
             ...recent.map(

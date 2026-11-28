@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:simpul_core/simpul_core.dart';
 
+import '../l10n/loc.dart';
 import 'command_palette.dart';
 import 'jank_monitor.dart';
 import 'note_editor.dart';
@@ -378,14 +379,15 @@ class _GraphViewState extends State<GraphView> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final controller = widget.controller;
     final graph = controller.graph;
     if (graph == null) {
       return Center(
         child: Text(
           controller.loading
-              ? 'Memuat graf...'
-              : (controller.error ?? 'Vault belum dimuat'),
+              ? loc.loadingGraph
+              : (controller.error ?? loc.vaultNotLoaded),
         ),
       );
     }
@@ -780,16 +782,17 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final graph = controller.graph;
     return PaletteShortcut(
       onPalette: () => _openGraphPalette(graph),
       child: Scaffold(
       appBar: AppBar(
-        title: const Text('Graf Vault (Simpul)'),
+        title: Text(loc.graphTitle),
         actions: [
           const JankBadge(),
           IconButton(
-            tooltip: 'Mode pengembang frame (NFR-O01)',
+            tooltip: loc.devFrameTooltip,
             icon: const Icon(Icons.speed),
             isSelected: JankMonitor.instance.listening,
             onPressed: () {
@@ -809,10 +812,10 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
                 Expanded(
                   child: TextField(
                     controller: vaultField,
-                    decoration: const InputDecoration(
-                      hintText: 'Path vault lokal (mis. ~/vault)',
+                    decoration: InputDecoration(
+                      hintText: loc.vaultPathHint,
                       isDense: true,
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) => _load(),
                   ),
@@ -820,7 +823,7 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: controller.loading ? null : _load,
-                  child: const Text('Muat'),
+                  child: Text(loc.loadButton),
                 ),
               ],
             ),
@@ -832,22 +835,22 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
                 Expanded(
                   child: TextField(
                     controller: filterField,
-                    decoration: const InputDecoration(
-                      hintText: 'Filter: teks bebas atau tag:x (GRA-03)',
+                    decoration: InputDecoration(
+                      hintText: loc.filterGraphHint,
                       isDense: true,
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                     onChanged: controller.setFilter,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Garis waktu catatan (GRA-05)',
+                  tooltip: loc.timelineTooltip,
                   icon: const Icon(Icons.history),
                   isSelected: showTimeline,
                   onPressed: () => setState(() => showTimeline = !showTimeline),
                 ),
                 IconButton(
-                  tooltip: 'Daftar node (GRA-R07)',
+                  tooltip: loc.nodeListTooltip,
                   icon: const Icon(Icons.list),
                   isSelected: showNodeList,
                   onPressed: () => setState(() => showNodeList = !showNodeList),
@@ -862,11 +865,11 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
                 Expanded(
                   child: TextField(
                     controller: searchField,
-                    decoration: const InputDecoration(
-                      hintText: 'Cari node lalu lompat (GRA-I03)',
+                    decoration: InputDecoration(
+                      hintText: loc.jumpHint,
                       isDense: true,
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.search),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.search),
                     ),
                     onSubmitted: (_) => _jumpToSearch(),
                   ),
@@ -874,7 +877,7 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
                 const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: _jumpToSearch,
-                  child: const Text('Lompat'),
+                  child: Text(loc.jumpButton),
                 ),
               ],
             ),
@@ -906,10 +909,10 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
             ),
           ),
           ExpansionTile(
-            title: const Text('Fisika Layout (GRA-17)'),
+            title: Text(loc.physicsTitle),
             children: [
               Slider(
-                label: 'Repulsi: ${controller.repulsion.round()}',
+                label: loc.repulsionLabel('${controller.repulsion.round()}'),
                 min: 200,
                 max: 8000,
                 value: controller.repulsion.clamp(200, 8000).toDouble(),
@@ -917,7 +920,7 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
                 onChangeEnd: (_) => _load(),
               ),
               Slider(
-                label: 'Panjang pegas: ${controller.springLength.round()}',
+                label: loc.springLengthLabel('${controller.springLength.round()}'),
                 min: 20,
                 max: 300,
                 value:
@@ -993,7 +996,7 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            trailing: Text('derajat ${controller.degrees[i]}'),
+            trailing: Text(locOf(context).degreeSuffix(controller.degrees[i])),
             onTap: () => _openNote(context, graph.paths[i]),
           );
         },
@@ -1006,7 +1009,11 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
     final id = controller.findNode(searchField.text);
     if (id == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Node tidak ditemukan: ${searchField.text}')),
+        SnackBar(
+          content: Text(
+            locOf(context).nodeNotFoundToast(searchField.text),
+          ),
+        ),
       );
       return;
     }
@@ -1014,10 +1021,15 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
   }
 
   String _status(GraphCsr? graph) {
-    if (controller.loading) return 'Memuat...';
-    if (graph == null) return 'Belum ada graf — isi path vault lalu Muat.';
-    return 'node: ${graph.nodeCount} | edge: ${graph.targets.length} | '
-        'iterasi: ${controller.ranIterations} | warm start: ${controller.warmStart}';
+    final loc = locOf(context);
+    if (controller.loading) return loc.statusLoading;
+    if (graph == null) return loc.statusNoGraph;
+    return loc.statusGraph(
+      graph.nodeCount,
+      graph.targets.length,
+      controller.ranIterations,
+      '${controller.warmStart}',
+    );
   }
 
   Future<void> _load() async {

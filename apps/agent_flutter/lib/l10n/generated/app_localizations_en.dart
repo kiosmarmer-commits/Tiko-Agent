@@ -1784,4 +1784,248 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get insertToNote => 'Insert into note (AI-U05)';
+
+  @override
+  String skillsSubtitle(Object count) {
+    return '$count skills · lifecycle & feedback';
+  }
+
+  @override
+  String get filterSkillsHint => 'Filter by slug, name, or status…';
+
+  @override
+  String get noSkillsRegistered => 'No skills registered yet.';
+
+  @override
+  String get noSkillsMatch => 'No matching skills.';
+
+  @override
+  String actionOkToast(String slug, String stage, String message) {
+    return '$slug: $stage OK$message';
+  }
+
+  @override
+  String actionFailToast(String slug, String message) {
+    return '$slug: failed — $message';
+  }
+
+  @override
+  String lifecycleActionFailed(String action, String slug, String error) {
+    return 'Failed to $action $slug: $error';
+  }
+
+  @override
+  String approvedBy(String by) {
+    return 'approved by $by';
+  }
+
+  @override
+  String usesCount(int n) {
+    return 'uses $n';
+  }
+
+  @override
+  String successPct(String rate) {
+    return 'success $rate%';
+  }
+
+  @override
+  String positiveCount(int n) {
+    return '👍 $n';
+  }
+
+  @override
+  String negativeCount(int n) {
+    return '👎 $n';
+  }
+
+  @override
+  String gateHistoryTitle(String slug) {
+    return 'Gate history: $slug';
+  }
+
+  @override
+  String get noGateHistory => 'No gate history yet.';
+
+  @override
+  String feedbackPositiveTooltip(String slug) {
+    return '👍 Feedback for $slug';
+  }
+
+  @override
+  String feedbackNegativeTooltip(String slug) {
+    return '👎 Feedback for $slug';
+  }
+
+  @override
+  String get feedbackNotAllowedTooltip =>
+      'Feedback only for trial/approved skills';
+
+  @override
+  String get lifecycleActionsTooltip => 'Lifecycle actions';
+
+  @override
+  String get evaluateAction => 'Evaluate (scan + golden)';
+
+  @override
+  String get approveAction => 'Approve (promote)';
+
+  @override
+  String get rollbackAction => 'Rollback to draft';
+
+  @override
+  String get graphTitle => 'Vault Graph (Simpul)';
+
+  @override
+  String get loadingGraph => 'Loading graph...';
+
+  @override
+  String get vaultNotLoaded => 'Vault not loaded';
+
+  @override
+  String get loadButton => 'Load';
+
+  @override
+  String get filterGraphHint => 'Filter: free text or tag:x (GRA-03)';
+
+  @override
+  String get timelineTooltip => 'Note timeline (GRA-05)';
+
+  @override
+  String get nodeListTooltip => 'Node list (GRA-R07)';
+
+  @override
+  String get jumpHint => 'Search a node then jump (GRA-I03)';
+
+  @override
+  String get jumpButton => 'Jump';
+
+  @override
+  String get physicsTitle => 'Layout Physics (GRA-17)';
+
+  @override
+  String repulsionLabel(String value) {
+    return 'Repulsion: $value';
+  }
+
+  @override
+  String springLengthLabel(String value) {
+    return 'Spring length: $value';
+  }
+
+  @override
+  String degreeSuffix(int degree) {
+    return 'degree $degree';
+  }
+
+  @override
+  String nodeNotFoundToast(String query) {
+    return 'Node not found: $query';
+  }
+
+  @override
+  String get statusLoading => 'Loading...';
+
+  @override
+  String get statusNoGraph => 'No graph yet — enter a vault path then Load.';
+
+  @override
+  String statusGraph(int nodes, int edges, int iterations, String warm) {
+    return 'nodes: $nodes | edges: $edges | iterations: $iterations | warm start: $warm';
+  }
+
+  @override
+  String get securitySubtitleEmpty => 'Runtime security status';
+
+  @override
+  String securitySubtitle(String label, int plugins, int sessions) {
+    return '$label · $plugins plugins · $sessions active sessions';
+  }
+
+  @override
+  String get noSecurityData => 'No security data yet.';
+
+  @override
+  String get panicPill => 'PANIC active';
+
+  @override
+  String get stopRequestPill => 'stop request active';
+
+  @override
+  String get credsEncrypted => 'credentials encrypted at-rest';
+
+  @override
+  String get credsPlaintext => 'credentials plaintext (chmod 600)';
+
+  @override
+  String activeSessionsLine(int count) {
+    return 'Active sessions: $count';
+  }
+
+  @override
+  String anomalyActive(int used, int max) {
+    return 'Detector active · quarantined today $used/$max skills with token spikes (per-skill statistical baseline)';
+  }
+
+  @override
+  String get anomalyInactive =>
+      'Detector inactive (opt-in via config security.token_anomaly)';
+
+  @override
+  String baselineSamples(String slug, int samples) {
+    return '$slug: $samples baseline samples';
+  }
+
+  @override
+  String get pendingConsent => 'awaiting consent';
+
+  @override
+  String grantedCount(int count) {
+    return '$count grants';
+  }
+
+  @override
+  String get notRegistered => 'not registered';
+
+  @override
+  String guardRateLine(int blocked, int sanitized, int max, int window) {
+    return 'PromptGuard: $blocked turns blocked, $sanitized turns sanitized (since start) · rate anomaly: >$max messages/${window}s per user is anomalous';
+  }
+
+  @override
+  String lastAuditTitle(int total) {
+    return 'Recent audit ($total entries in memory)';
+  }
+
+  @override
+  String get noAuditEntries => 'No audit entries yet.';
+
+  @override
+  String get artifactsSubtitleEmpty => 'Workspace file browser (read-only)';
+
+  @override
+  String filesCount(int count) {
+    return '$count files';
+  }
+
+  @override
+  String get rootDir => 'root';
+
+  @override
+  String get sessionLabel => 'Session';
+
+  @override
+  String get allSessions => 'All sessions';
+
+  @override
+  String get noArtifactData => 'No artifact data yet.';
+
+  @override
+  String get upDirectory => '.. (up)';
+
+  @override
+  String get devFrameTooltip => 'Frame developer mode (NFR-O01)';
+
+  @override
+  String get noPluginsRegistered => 'No plugins registered.';
 }

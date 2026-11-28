@@ -99,7 +99,7 @@
   "exportTitleMd": "Ekspor percakapan (md)",
   "copyToClipboard": "Salin ke clipboard",
   "close": "Tutup",
-  "exportFailed": "Gagal mengekspor sesi: {error}",
+  "exportFailed": "Gagal mengekspor: {error}",
   "@exportFailed": {
     "placeholders": {
       "error": {
@@ -1199,14 +1199,6 @@
       }
     }
   },
-  "exportFailed": "Gagal mengekspor: {error}",
-  "@exportFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "editorTitle": "Editor Catatan",
   "tooltipSplit": "Bagi layar editor + pratinjau (FR-15)",
   "tooltipFocus": "Mode fokus (FR-15)",
@@ -1223,7 +1215,7 @@
   "vaultPathHint": "Path vault lokal (mis. ~/vault)",
   "openButton": "Buka",
   "openToEdit": "Buka catatan untuk mulai mengedit.",
-  "markdownHint": "Tulis markdown di sini\u2026",
+  "markdownHint": "Tulis markdown di sini…",
   "linksPanel": "Tautan (FR-20/21): {backlinks} backlink, {outgoing} keluar, {broken} rusak",
   "@linksPanel": {
     "placeholders": {
@@ -1254,7 +1246,7 @@
   "tagsLabel": "Tag (pisahkan koma)",
   "addButton": "Tambah",
   "layerEntryAdded": "Entri lapisan ditambahkan",
-  "memorySubtitle": "{facts} fakta \u00b7 {layerEntries} entri berlapis \u00b7 {ragChunks} chunk RAG",
+  "memorySubtitle": "{facts} fakta · {layerEntries} entri berlapis · {ragChunks} chunk RAG",
   "@memorySubtitle": {
     "placeholders": {
       "facts": {
@@ -1277,7 +1269,7 @@
   "deleteMemoryTooltip": "Hapus memori",
   "deleteMemoryTitle": "Hapus memori?",
   "deleteMemoryBody": "Fakta ini akan dihapus dari penyimpanan Tiko.",
-  "noSnapshot": "Belum ada snapshot \u2014 tekan refresh.",
+  "noSnapshot": "Belum ada snapshot — tekan refresh.",
   "charsBudget": "{used}/{budget} karakter",
   "@charsBudget": {
     "placeholders": {
@@ -1316,7 +1308,7 @@
     }
   },
   "truncatedSuffix": " (terpotong)",
-  "docChunks": "{chunks} chunk \u00b7 {chars} karakter",
+  "docChunks": "{chunks} chunk · {chars} karakter",
   "@docChunks": {
     "placeholders": {
       "chunks": {
@@ -1339,7 +1331,7 @@
       }
     }
   },
-  "accessSuffix": "\u00b7 akses {count}x",
+  "accessSuffix": "· akses {count}x",
   "@accessSuffix": {
     "placeholders": {
       "count": {
@@ -1347,7 +1339,7 @@
       }
     }
   },
-  "ownerSuffix": "\u00b7 owner {owner}",
+  "ownerSuffix": "· owner {owner}",
   "@ownerSuffix": {
     "placeholders": {
       "owner": {
@@ -1355,7 +1347,7 @@
       }
     }
   },
-  "sessionSuffix": "\u00b7 sesi {session}",
+  "sessionSuffix": "· sesi {session}",
   "@sessionSuffix": {
     "placeholders": {
       "session": {
@@ -1367,7 +1359,7 @@
   "layerProcedural": "prosedral",
   "layerSemantic": "semantik",
   "providersSubtitleEmpty": "Provider & model",
-  "providersSubtitle": "{count} provider \u00b7 default: {defaultId} \u00b7 {overrides} override sesi",
+  "providersSubtitle": "{count} provider · default: {defaultId} · {overrides} override sesi",
   "@providersSubtitle": {
     "placeholders": {
       "count": {
@@ -1384,7 +1376,7 @@
   "setSessionOverrideTooltip": "Set override sesi",
   "noProviderData": "Belum ada data provider.",
   "tierRoutingTitle": "Tier routing",
-  "tierRoute": "tier {tier} \u2192 {target}",
+  "tierRoute": "tier {tier} → {target}",
   "@tierRoute": {
     "placeholders": {
       "tier": {
@@ -1403,8 +1395,8 @@
       }
     }
   },
-  "noOverrides": "Tidak ada override \u2014 semua sesi memakai provider default router.",
-  "overrideSuffix": "override \u2192 {value}",
+  "noOverrides": "Tidak ada override — semua sesi memakai provider default router.",
+  "overrideSuffix": "override → {value}",
   "@overrideSuffix": {
     "placeholders": {
       "value": {
@@ -1507,7 +1499,7 @@
       }
     }
   },
-  "scoreSuffix": "\u2022 skor {score}",
+  "scoreSuffix": "• skor {score}",
   "@scoreSuffix": {
     "placeholders": {
       "score": {
@@ -1515,5 +1507,282 @@
       }
     }
   },
-  "insertToNote": "Sisipkan ke catatan (AI-U05)"
+  "insertToNote": "Sisipkan ke catatan (AI-U05)",
+  "skillsSubtitle": "{count} skill · lifecycle & feedback",
+  "filterSkillsHint": "Saring slug, nama, atau status…",
+  "noSkillsRegistered": "Belum ada skill terdaftar.",
+  "noSkillsMatch": "Tidak ada skill yang cocok.",
+  "actionOkToast": "{slug}: {stage} OK{message}",
+  "@actionOkToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "actionFailToast": "{slug}: gagal — {message}",
+  "@actionFailToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "lifecycleActionFailed": "Gagal {action} {slug}: {error}",
+  "@lifecycleActionFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "slug": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "approvedBy": "disetujui oleh {by}",
+  "@approvedBy": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "usesCount": "uses {n}",
+  "@usesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "successPct": "sukses {rate}%",
+  "@successPct": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "positiveCount": "👍 {n}",
+  "@positiveCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "negativeCount": "👎 {n}",
+  "@negativeCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gateHistoryTitle": "Riwayat gate {slug}",
+  "@gateHistoryTitle": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "noGateHistory": "Belum ada riwayat gate.",
+  "feedbackPositiveTooltip": "Feedback 👍 untuk {slug}",
+  "@feedbackPositiveTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNegativeTooltip": "Feedback 👎 untuk {slug}",
+  "@feedbackNegativeTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNotAllowedTooltip": "Feedback hanya untuk skill trial/approved",
+  "lifecycleActionsTooltip": "Aksi lifecycle",
+  "evaluateAction": "Evaluate (scan + golden)",
+  "approveAction": "Approve (promosikan)",
+  "rollbackAction": "Rollback ke draft",
+  "graphTitle": "Graf Vault (Simpul)",
+  "loadingGraph": "Memuat graf...",
+  "vaultNotLoaded": "Vault belum dimuat",
+  "loadButton": "Muat",
+  "filterGraphHint": "Filter: teks bebas atau tag:x (GRA-03)",
+  "timelineTooltip": "Garis waktu catatan (GRA-05)",
+  "nodeListTooltip": "Daftar node (GRA-R07)",
+  "jumpHint": "Cari node lalu lompat (GRA-I03)",
+  "jumpButton": "Lompat",
+  "physicsTitle": "Fisika Layout (GRA-17)",
+  "repulsionLabel": "Repulsi: {value}",
+  "@repulsionLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "springLengthLabel": "Panjang pegas: {value}",
+  "@springLengthLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "degreeSuffix": "derajat {degree}",
+  "@degreeSuffix": {
+    "placeholders": {
+      "degree": {
+        "type": "int"
+      }
+    }
+  },
+  "nodeNotFoundToast": "Node tidak ditemukan: {query}",
+  "@nodeNotFoundToast": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "statusLoading": "Memuat...",
+  "statusNoGraph": "Belum ada graf — isi path vault lalu Muat.",
+  "statusGraph": "node: {nodes} | edge: {edges} | iterasi: {iterations} | warm start: {warm}",
+  "@statusGraph": {
+    "placeholders": {
+      "nodes": {
+        "type": "int"
+      },
+      "edges": {
+        "type": "int"
+      },
+      "iterations": {
+        "type": "int"
+      },
+      "warm": {
+        "type": "String"
+      }
+    }
+  },
+  "securitySubtitleEmpty": "Status keamanan runtime",
+  "securitySubtitle": "{label} · {plugins} plugin · {sessions} sesi aktif",
+  "@securitySubtitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "plugins": {
+        "type": "int"
+      },
+      "sessions": {
+        "type": "int"
+      }
+    }
+  },
+  "noSecurityData": "Belum ada data keamanan.",
+  "panicPill": "PANIC aktif",
+  "stopRequestPill": "stop request aktif",
+  "credsEncrypted": "kredensial terenkripsi at-rest",
+  "credsPlaintext": "kredensial plaintext (chmod 600)",
+  "activeSessionsLine": "Sesi aktif: {count}",
+  "@activeSessionsLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyActive": "Detektor aktif · karantina hari ini {used}/{max} skill dengan lonjakan token (baseline statistik per skill)",
+  "@anomalyActive": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyInactive": "Detektor nonaktif (opt-in via config security.token_anomaly)",
+  "baselineSamples": "{slug}: {samples} sampel baseline",
+  "@baselineSamples": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "samples": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingConsent": "menunggu consent",
+  "grantedCount": "{count} izin",
+  "@grantedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notRegistered": "tidak terdaftar",
+  "guardRateLine": "PromptGuard: {blocked} turn diblokir, {sanitized} turn disanitasi (sejak start) · rate anomaly: >{max} pesan/{window}s per user dianggap anomali",
+  "@guardRateLine": {
+    "placeholders": {
+      "blocked": {
+        "type": "int"
+      },
+      "sanitized": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "window": {
+        "type": "int"
+      }
+    }
+  },
+  "lastAuditTitle": "Audit terakhir ({total} entri di memori)",
+  "@lastAuditTitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noAuditEntries": "Belum ada entri audit.",
+  "artifactsSubtitleEmpty": "Browser file workspace (read-only)",
+  "filesCount": "{count} file",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rootDir": "root",
+  "sessionLabel": "Sesi",
+  "allSessions": "Semua sesi",
+  "noArtifactData": "Belum ada data artifacts.",
+  "upDirectory": ".. (naik)",
+  "devFrameTooltip": "Mode pengembang frame (NFR-O01)",
+  "noPluginsRegistered": "Tidak ada plugin terdaftar."
 }

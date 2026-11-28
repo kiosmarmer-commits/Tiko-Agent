@@ -57,7 +57,7 @@
   "exportTitleMd": "Export conversation (md)",
   "copyToClipboard": "Copy to clipboard",
   "close": "Close",
-  "exportFailed": "Failed to export session: {error}",
+  "exportFailed": "Failed to export: {error}",
   "copiedMessage": "Message copied",
   "editPromptTitle": "Edit prompt",
   "rewritePromptHint": "Rewrite prompt…",
@@ -398,7 +398,6 @@
   "noteCreated": "Note created: {name}",
   "noteCreateFailed": "Failed to create note: {error}",
   "htmlSaved": "HTML saved: {path}",
-  "exportFailed": "Failed to export: {error}",
   "editorTitle": "Note Editor",
   "tooltipSplit": "Split editor + preview (FR-15)",
   "tooltipFocus": "Focus mode (FR-15)",
@@ -415,7 +414,7 @@
   "vaultPathHint": "Local vault path (e.g. ~/vault)",
   "openButton": "Open",
   "openToEdit": "Open a note to start editing.",
-  "markdownHint": "Write markdown here\u2026",
+  "markdownHint": "Write markdown here…",
   "linksPanel": "Links (FR-20/21): {backlinks} backlinks, {outgoing} outgoing, {broken} broken",
   "backlinksLabel": "Backlinks",
   "outgoingLabel": "Outgoing links",
@@ -426,7 +425,7 @@
   "tagsLabel": "Tags (comma separated)",
   "addButton": "Add",
   "layerEntryAdded": "Layer entry added",
-  "memorySubtitle": "{facts} facts \u00b7 {layerEntries} layer entries \u00b7 {ragChunks} RAG chunks",
+  "memorySubtitle": "{facts} facts · {layerEntries} layer entries · {ragChunks} RAG chunks",
   "factsTab": "Facts",
   "curatedTab": "Curation",
   "layersTab": "Layers",
@@ -436,7 +435,7 @@
   "deleteMemoryTooltip": "Delete memory",
   "deleteMemoryTitle": "Delete memory?",
   "deleteMemoryBody": "This fact will be removed from Tiko's storage.",
-  "noSnapshot": "No snapshot yet \u2014 press refresh.",
+  "noSnapshot": "No snapshot yet — press refresh.",
   "charsBudget": "{used}/{budget} characters",
   "curatedMemoryHint": "Curated facts",
   "curatedUserHint": "User profile",
@@ -445,27 +444,27 @@
   "layerStatsEntry": "{layer}: {count} entries",
   "ragSummary": "{chunks} chunks in {docs} documents",
   "truncatedSuffix": " (truncated)",
-  "docChunks": "{chunks} chunks \u00b7 {chars} characters",
+  "docChunks": "{chunks} chunks · {chars} characters",
   "deleteLayerTitle": "Delete layer entry?",
   "deleteLayerBody": "The entry will be removed from layered memory.",
   "layerEntryDeleted": "Layer entry deleted",
   "noText": "(no text)",
   "createdAtLabel": "created {time}",
-  "accessSuffix": "\u00b7 accessed {count}x",
-  "ownerSuffix": "\u00b7 owner {owner}",
-  "sessionSuffix": "\u00b7 session {session}",
+  "accessSuffix": "· accessed {count}x",
+  "ownerSuffix": "· owner {owner}",
+  "sessionSuffix": "· session {session}",
   "layerEpisodic": "episodic",
   "layerProcedural": "procedural",
   "layerSemantic": "semantic",
   "providersSubtitleEmpty": "Providers & models",
-  "providersSubtitle": "{count} providers \u00b7 default: {defaultId} \u00b7 {overrides} session overrides",
+  "providersSubtitle": "{count} providers · default: {defaultId} · {overrides} session overrides",
   "setSessionOverrideTooltip": "Set session override",
   "noProviderData": "No provider data yet.",
   "tierRoutingTitle": "Tier routing",
-  "tierRoute": "tier {tier} \u2192 {target}",
+  "tierRoute": "tier {tier} → {target}",
   "sessionOverridesTitle": "Session overrides ({count})",
-  "noOverrides": "No overrides \u2014 every session uses the router's default provider.",
-  "overrideSuffix": "override \u2192 {value}",
+  "noOverrides": "No overrides — every session uses the router's default provider.",
+  "overrideSuffix": "override → {value}",
   "resetDefault": "Reset default",
   "overridableSessionsTitle": "Sessions that can be overridden",
   "setOverrideTitle": "Set session override",
@@ -496,6 +495,283 @@
   "askLocalAi": "Ask local AI",
   "localAiHint": "Local AI (Ollama) will answer using the note's context. Sources and token counts are shown below the answer (AI-U02).",
   "contextTokens": "Context: ~{tokens} tokens (AI-U02)",
-  "scoreSuffix": "\u2022 score {score}",
-  "insertToNote": "Insert into note (AI-U05)"
+  "scoreSuffix": "• score {score}",
+  "insertToNote": "Insert into note (AI-U05)",
+  "skillsSubtitle": "{count} skills · lifecycle & feedback",
+  "filterSkillsHint": "Filter by slug, name, or status…",
+  "noSkillsRegistered": "No skills registered yet.",
+  "noSkillsMatch": "No matching skills.",
+  "actionOkToast": "{slug}: {stage} OK{message}",
+  "@actionOkToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "actionFailToast": "{slug}: failed — {message}",
+  "@actionFailToast": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "lifecycleActionFailed": "Failed to {action} {slug}: {error}",
+  "@lifecycleActionFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "slug": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "approvedBy": "approved by {by}",
+  "@approvedBy": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "usesCount": "uses {n}",
+  "@usesCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "successPct": "success {rate}%",
+  "@successPct": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "positiveCount": "👍 {n}",
+  "@positiveCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "negativeCount": "👎 {n}",
+  "@negativeCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "gateHistoryTitle": "Gate history: {slug}",
+  "@gateHistoryTitle": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "noGateHistory": "No gate history yet.",
+  "feedbackPositiveTooltip": "👍 Feedback for {slug}",
+  "@feedbackPositiveTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNegativeTooltip": "👎 Feedback for {slug}",
+  "@feedbackNegativeTooltip": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNotAllowedTooltip": "Feedback only for trial/approved skills",
+  "lifecycleActionsTooltip": "Lifecycle actions",
+  "evaluateAction": "Evaluate (scan + golden)",
+  "approveAction": "Approve (promote)",
+  "rollbackAction": "Rollback to draft",
+  "graphTitle": "Vault Graph (Simpul)",
+  "loadingGraph": "Loading graph...",
+  "vaultNotLoaded": "Vault not loaded",
+  "loadButton": "Load",
+  "filterGraphHint": "Filter: free text or tag:x (GRA-03)",
+  "timelineTooltip": "Note timeline (GRA-05)",
+  "nodeListTooltip": "Node list (GRA-R07)",
+  "jumpHint": "Search a node then jump (GRA-I03)",
+  "jumpButton": "Jump",
+  "physicsTitle": "Layout Physics (GRA-17)",
+  "repulsionLabel": "Repulsion: {value}",
+  "@repulsionLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "springLengthLabel": "Spring length: {value}",
+  "@springLengthLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "degreeSuffix": "degree {degree}",
+  "@degreeSuffix": {
+    "placeholders": {
+      "degree": {
+        "type": "int"
+      }
+    }
+  },
+  "nodeNotFoundToast": "Node not found: {query}",
+  "@nodeNotFoundToast": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "statusLoading": "Loading...",
+  "statusNoGraph": "No graph yet — enter a vault path then Load.",
+  "statusGraph": "nodes: {nodes} | edges: {edges} | iterations: {iterations} | warm start: {warm}",
+  "@statusGraph": {
+    "placeholders": {
+      "nodes": {
+        "type": "int"
+      },
+      "edges": {
+        "type": "int"
+      },
+      "iterations": {
+        "type": "int"
+      },
+      "warm": {
+        "type": "String"
+      }
+    }
+  },
+  "securitySubtitleEmpty": "Runtime security status",
+  "securitySubtitle": "{label} · {plugins} plugins · {sessions} active sessions",
+  "@securitySubtitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "plugins": {
+        "type": "int"
+      },
+      "sessions": {
+        "type": "int"
+      }
+    }
+  },
+  "noSecurityData": "No security data yet.",
+  "panicPill": "PANIC active",
+  "stopRequestPill": "stop request active",
+  "credsEncrypted": "credentials encrypted at-rest",
+  "credsPlaintext": "credentials plaintext (chmod 600)",
+  "activeSessionsLine": "Active sessions: {count}",
+  "@activeSessionsLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyActive": "Detector active · quarantined today {used}/{max} skills with token spikes (per-skill statistical baseline)",
+  "@anomalyActive": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "anomalyInactive": "Detector inactive (opt-in via config security.token_anomaly)",
+  "baselineSamples": "{slug}: {samples} baseline samples",
+  "@baselineSamples": {
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      },
+      "samples": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingConsent": "awaiting consent",
+  "grantedCount": "{count} grants",
+  "@grantedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notRegistered": "not registered",
+  "guardRateLine": "PromptGuard: {blocked} turns blocked, {sanitized} turns sanitized (since start) · rate anomaly: >{max} messages/{window}s per user is anomalous",
+  "@guardRateLine": {
+    "placeholders": {
+      "blocked": {
+        "type": "int"
+      },
+      "sanitized": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "window": {
+        "type": "int"
+      }
+    }
+  },
+  "lastAuditTitle": "Recent audit ({total} entries in memory)",
+  "@lastAuditTitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noAuditEntries": "No audit entries yet.",
+  "artifactsSubtitleEmpty": "Workspace file browser (read-only)",
+  "filesCount": "{count} files",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rootDir": "root",
+  "sessionLabel": "Session",
+  "allSessions": "All sessions",
+  "noArtifactData": "No artifact data yet.",
+  "upDirectory": ".. (up)",
+  "devFrameTooltip": "Frame developer mode (NFR-O01)",
+  "noPluginsRegistered": "No plugins registered."
 }
