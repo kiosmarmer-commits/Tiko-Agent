@@ -1529,7 +1529,7 @@ abstract class AppLocalizations {
   /// No description provided for @noMcpServers.
   ///
   /// In id, this message translates to:
-  /// **'Tidak ada server MCP.'**
+  /// **'Tidak ada server MCP dikonfigurasi.'**
   String get noMcpServers;
 
   /// No description provided for @noPendingApprovals.
@@ -3697,6 +3697,312 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'{count} komponen'**
   String componentCount(int count);
+
+  /// No description provided for @smartHomeExecResult.
+  ///
+  /// In id, this message translates to:
+  /// **'Eksekusi {device}: {result}'**
+  String smartHomeExecResult(String device, String result);
+
+  /// No description provided for @smartHomeExecFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal eksekusi: {error}'**
+  String smartHomeExecFailed(String error);
+
+  /// No description provided for @smartHomeExecTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Eksekusi: {device}'**
+  String smartHomeExecTitle(String device);
+
+  /// No description provided for @commandLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Perintah (JSON objek)'**
+  String get commandLabel;
+
+  /// No description provided for @sendButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Kirim'**
+  String get sendButton;
+
+  /// No description provided for @smartHomeSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Perangkat Home Assistant / Tuya / eWeLink via agentd'**
+  String get smartHomeSubtitleEmpty;
+
+  /// No description provided for @smartHomeSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{providers} provider · {devices} perangkat · eksekusi lewat approval gate'**
+  String smartHomeSubtitle(int providers, int devices);
+
+  /// No description provided for @smartHomeUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Smart-home tidak tersedia.'**
+  String get smartHomeUnavailable;
+
+  /// No description provided for @smartHomeNoDevices.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada perangkat. Pastikan env provider (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) terpasang di daemon.'**
+  String get smartHomeNoDevices;
+
+  /// No description provided for @pluginsSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Plugin, tools, MCP'**
+  String get pluginsSubtitleEmpty;
+
+  /// No description provided for @pluginsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{plugins} plugin ({pending} menunggu consent) · {tools} tools · {mcp} server MCP'**
+  String pluginsSubtitle(int plugins, int pending, int tools, int mcp);
+
+  /// No description provided for @noPluginData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data plugin.'**
+  String get noPluginData;
+
+  /// No description provided for @toolsRegisteredTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tools terdaftar ({count})'**
+  String toolsRegisteredTitle(int count);
+
+  /// No description provided for @emptyToolRegistry.
+  ///
+  /// In id, this message translates to:
+  /// **'Registry host kosong.'**
+  String get emptyToolRegistry;
+
+  /// No description provided for @toolTimeoutSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'timeout {sec}s'**
+  String toolTimeoutSuffix(int sec);
+
+  /// No description provided for @toolDescriptionWithTimeout.
+  ///
+  /// In id, this message translates to:
+  /// **'{description} · timeout {sec}s'**
+  String toolDescriptionWithTimeout(String description, int sec);
+
+  /// No description provided for @mcpServersTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Server MCP ({count})'**
+  String mcpServersTitle(int count);
+
+  /// No description provided for @recentPluginEventsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Event plugin terakhir'**
+  String get recentPluginEventsTitle;
+
+  /// No description provided for @consentFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal consent {action} untuk {plugin}: {error}'**
+  String consentFailed(String action, String plugin, String error);
+
+  /// No description provided for @grantedBadge.
+  ///
+  /// In id, this message translates to:
+  /// **'ok·{perm}'**
+  String grantedBadge(String perm);
+
+  /// No description provided for @requestedBadge.
+  ///
+  /// In id, this message translates to:
+  /// **'diminta·{perm}'**
+  String requestedBadge(String perm);
+
+  /// No description provided for @approveButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Setujui'**
+  String get approveButton;
+
+  /// No description provided for @revokeConsentButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Cabut consent'**
+  String get revokeConsentButton;
+
+  /// No description provided for @statePlanning.
+  ///
+  /// In id, this message translates to:
+  /// **'MERENCANAKAN'**
+  String get statePlanning;
+
+  /// No description provided for @stateRunning.
+  ///
+  /// In id, this message translates to:
+  /// **'BERJALAN'**
+  String get stateRunning;
+
+  /// No description provided for @stateCancelling.
+  ///
+  /// In id, this message translates to:
+  /// **'MEMBATALKAN'**
+  String get stateCancelling;
+
+  /// No description provided for @stateCancelled.
+  ///
+  /// In id, this message translates to:
+  /// **'DIBATALKAN'**
+  String get stateCancelled;
+
+  /// No description provided for @stateFinished.
+  ///
+  /// In id, this message translates to:
+  /// **'SELESAI'**
+  String get stateFinished;
+
+  /// No description provided for @stateFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'GAGAL'**
+  String get stateFailed;
+
+  /// No description provided for @stateOk.
+  ///
+  /// In id, this message translates to:
+  /// **'OK'**
+  String get stateOk;
+
+  /// No description provided for @statePending.
+  ///
+  /// In id, this message translates to:
+  /// **'ANTRI'**
+  String get statePending;
+
+  /// No description provided for @missionRunNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Run {runId} tidak ditemukan atau sudah selesai'**
+  String missionRunNotFound(String runId);
+
+  /// No description provided for @stopSignalSent.
+  ///
+  /// In id, this message translates to:
+  /// **'Sinyal stop dikirim ke run {runId}'**
+  String stopSignalSent(String runId);
+
+  /// No description provided for @missionTitleActive.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} run aktif'**
+  String missionTitleActive(int count);
+
+  /// No description provided for @missionTitleIdle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada run aktif'**
+  String get missionTitleIdle;
+
+  /// No description provided for @missionEmptySnapshot.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada snapshot — tekan refresh. Jalankan tim dari halaman Bots atau CLI `tiko team run`.'**
+  String get missionEmptySnapshot;
+
+  /// No description provided for @noTeamRunsRecorded.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada run tim aktif/terekam.'**
+  String get noTeamRunsRecorded;
+
+  /// No description provided for @progressLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Progress: {done}/{total} node selesai'**
+  String progressLine(int done, int total);
+
+  /// No description provided for @stopTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Stop (kooperatif)'**
+  String get stopTooltip;
+
+  /// No description provided for @withoutAgent.
+  ///
+  /// In id, this message translates to:
+  /// **'tanpa agent'**
+  String get withoutAgent;
+
+  /// No description provided for @indexStatusTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Status Indeks (NFR-O03)'**
+  String get indexStatusTitle;
+
+  /// No description provided for @rowVault.
+  ///
+  /// In id, this message translates to:
+  /// **'Vault'**
+  String get rowVault;
+
+  /// No description provided for @rowIndexedNotes.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan terindeks'**
+  String get rowIndexedNotes;
+
+  /// No description provided for @rowTotalWords.
+  ///
+  /// In id, this message translates to:
+  /// **'Total kata'**
+  String get rowTotalWords;
+
+  /// No description provided for @rowOutgoingLinks.
+  ///
+  /// In id, this message translates to:
+  /// **'Tautan keluar'**
+  String get rowOutgoingLinks;
+
+  /// No description provided for @rowBrokenLinks.
+  ///
+  /// In id, this message translates to:
+  /// **'Tautan rusak'**
+  String get rowBrokenLinks;
+
+  /// No description provided for @rowUniqueTags.
+  ///
+  /// In id, this message translates to:
+  /// **'Tag unik'**
+  String get rowUniqueTags;
+
+  /// No description provided for @rowScanDuration.
+  ///
+  /// In id, this message translates to:
+  /// **'Durasi scan'**
+  String get rowScanDuration;
+
+  /// No description provided for @pluginStatusPending.
+  ///
+  /// In id, this message translates to:
+  /// **'menunggu consent'**
+  String get pluginStatusPending;
+
+  /// No description provided for @pluginStatusRegistered.
+  ///
+  /// In id, this message translates to:
+  /// **'terdaftar'**
+  String get pluginStatusRegistered;
+
+  /// No description provided for @pluginStatusInactive.
+  ///
+  /// In id, this message translates to:
+  /// **'tidak aktif'**
+  String get pluginStatusInactive;
 }
 
 class _AppLocalizationsDelegate

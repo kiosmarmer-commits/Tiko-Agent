@@ -593,7 +593,7 @@
   },
   "mcpActive": "aktif",
   "mcpInactive": "nonaktif",
-  "noMcpServers": "Tidak ada server MCP.",
+  "noMcpServers": "Tidak ada server MCP dikonfigurasi.",
   "noPendingApprovals": "Tidak ada pending",
   "pendingDecisionCount": "{count} menunggu keputusan",
   "@pendingDecisionCount": {
@@ -1955,5 +1955,198 @@
         "type": "int"
       }
     }
-  }
+  },
+  "smartHomeExecResult": "Eksekusi {device}: {result}",
+  "@smartHomeExecResult": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecFailed": "Gagal eksekusi: {error}",
+  "@smartHomeExecFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecTitle": "Eksekusi: {device}",
+  "@smartHomeExecTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "commandLabel": "Perintah (JSON objek)",
+  "sendButton": "Kirim",
+  "smartHomeSubtitleEmpty": "Perangkat Home Assistant / Tuya / eWeLink via agentd",
+  "smartHomeSubtitle": "{providers} provider · {devices} perangkat · eksekusi lewat approval gate",
+  "@smartHomeSubtitle": {
+    "placeholders": {
+      "providers": {
+        "type": "int"
+      },
+      "devices": {
+        "type": "int"
+      }
+    }
+  },
+  "smartHomeUnavailable": "Smart-home tidak tersedia.",
+  "smartHomeNoDevices": "Tidak ada perangkat. Pastikan env provider (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) terpasang di daemon.",
+  "pluginsSubtitleEmpty": "Plugin, tools, MCP",
+  "pluginsSubtitle": "{plugins} plugin ({pending} menunggu consent) · {tools} tools · {mcp} server MCP",
+  "@pluginsSubtitle": {
+    "placeholders": {
+      "plugins": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "mcp": {
+        "type": "int"
+      }
+    }
+  },
+  "noPluginData": "Belum ada data plugin.",
+  "toolsRegisteredTitle": "Tools terdaftar ({count})",
+  "@toolsRegisteredTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyToolRegistry": "Registry host kosong.",
+  "toolTimeoutSuffix": "timeout {sec}s",
+  "@toolTimeoutSuffix": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "toolDescriptionWithTimeout": "{description} · timeout {sec}s",
+  "@toolDescriptionWithTimeout": {
+    "placeholders": {
+      "description": {
+        "type": "String"
+      },
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpServersTitle": "Server MCP ({count})",
+  "@mcpServersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentPluginEventsTitle": "Event plugin terakhir",
+  "consentFailed": "Gagal consent {action} untuk {plugin}: {error}",
+  "@consentFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "plugin": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "grantedBadge": "ok·{perm}",
+  "@grantedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "requestedBadge": "diminta·{perm}",
+  "@requestedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "approveButton": "Setujui",
+  "revokeConsentButton": "Cabut consent",
+  "statePlanning": "MERENCANAKAN",
+  "stateRunning": "BERJALAN",
+  "stateCancelling": "MEMBATALKAN",
+  "stateCancelled": "DIBATALKAN",
+  "stateFinished": "SELESAI",
+  "stateFailed": "GAGAL",
+  "stateOk": "OK",
+  "statePending": "ANTRI",
+  "missionRunNotFound": "Run {runId} tidak ditemukan atau sudah selesai",
+  "@missionRunNotFound": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "stopSignalSent": "Sinyal stop dikirim ke run {runId}",
+  "@stopSignalSent": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "missionTitleActive": "{count} run aktif",
+  "@missionTitleActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "missionTitleIdle": "Tidak ada run aktif",
+  "missionEmptySnapshot": "Belum ada snapshot — tekan refresh. Jalankan tim dari halaman Bots atau CLI `tiko team run`.",
+  "noTeamRunsRecorded": "Belum ada run tim aktif/terekam.",
+  "progressLine": "Progress: {done}/{total} node selesai",
+  "@progressLine": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stopTooltip": "Stop (kooperatif)",
+  "withoutAgent": "tanpa agent",
+  "indexStatusTitle": "Status Indeks (NFR-O03)",
+  "rowVault": "Vault",
+  "rowIndexedNotes": "Catatan terindeks",
+  "rowTotalWords": "Total kata",
+  "rowOutgoingLinks": "Tautan keluar",
+  "rowBrokenLinks": "Tautan rusak",
+  "rowUniqueTags": "Tag unik",
+  "rowScanDuration": "Durasi scan",
+  "pluginStatusPending": "menunggu consent",
+  "pluginStatusRegistered": "terdaftar",
+  "pluginStatusInactive": "tidak aktif",
+  "@pluginStatusPending": {},
+  "@pluginStatusRegistered": {},
+  "@pluginStatusInactive": {}
 }

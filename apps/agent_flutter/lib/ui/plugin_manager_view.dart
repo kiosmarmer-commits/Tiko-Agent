@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -38,6 +39,7 @@ class PluginManagerPage extends StatefulWidget {
 class _PluginManagerPageState extends State<PluginManagerPage> {
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final snapshot = widget.snapshot;
     final pendingCount =
         snapshot?.plugins.where((p) => p.pending).length ?? 0;
@@ -46,17 +48,20 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
         PageHeader(
           title: 'Plugins',
           subtitle: snapshot == null
-              ? 'Plugin, tools, MCP'
-              : '${snapshot.plugins.length} plugin ($pendingCount menunggu consent) '
-                  '\u00b7 ${snapshot.tools.length} tools \u00b7 '
-                  '${snapshot.mcp?.configured.length ?? 0} server MCP',
+              ? loc.pluginsSubtitleEmpty
+              : loc.pluginsSubtitle(
+                  snapshot.plugins.length,
+                  pendingCount,
+                  snapshot.tools.length,
+                  snapshot.mcp?.configured.length ?? 0,
+                ),
           online: widget.online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onRefresh != null)
                 IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -72,17 +77,17 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
             ),
         Expanded(
           child: snapshot == null
-              ? StatusViews.empty(context, message: 'Belum ada data plugin.')
+              ? StatusViews.empty(context, message: loc.noPluginData)
               : ListView(
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     ...snapshot.plugins.map(
                         (p) => _PluginCard(plugin: p, onConsent: widget.onConsent)),
                     _SectionCard(
-                      title: 'Tools terdaftar (${snapshot.tools.length})',
+                      title: loc.toolsRegisteredTitle(snapshot.tools.length),
                       child: snapshot.tools.isEmpty
                           ? Text(
-                              'Registry host kosong.',
+                              loc.emptyToolRegistry,
                               style: TextStyle(
                                   color: context.simpulMuted, fontSize: 12),
                             )
@@ -107,8 +112,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                     ),
                                     subtitle: Text(
                                       t.description.isEmpty
-                                          ? 'timeout ${t.timeoutSec}s'
-                                          : '${t.description} \u00b7 timeout ${t.timeoutSec}s',
+                                          ? loc.toolTimeoutSuffix(t.timeoutSec)
+                                          : loc.toolDescriptionWithTimeout(
+                                              t.description, t.timeoutSec),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -120,10 +126,11 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                             ),
                     ),
                     _SectionCard(
-                      title: 'Server MCP (${snapshot.mcp?.configured.length ?? 0})',
+                      title: loc.mcpServersTitle(
+                          snapshot.mcp?.configured.length ?? 0),
                       child: (snapshot.mcp?.configured.isEmpty ?? true)
                           ? Text(
-                              'Tidak ada server MCP dikonfigurasi.',
+                              loc.noMcpServers,
                               style: TextStyle(
                                   color: context.simpulMuted, fontSize: 12),
                             )
@@ -136,7 +143,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                     ),
                     if (snapshot.events.isNotEmpty)
                       _SectionCard(
-                        title: 'Event plugin terakhir',
+                        title: loc.recentPluginEventsTitle,
                         child: Column(
                           children: [
                             for (final e in snapshot.events)
@@ -183,6 +190,7 @@ class _PluginCard extends StatelessWidget {
   Future<void> _submit(BuildContext context, String action) async {
     final callback = onConsent;
     if (callback == null) return;
+    final loc = locOf(context);
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
@@ -195,13 +203,15 @@ class _PluginCard extends StatelessWidget {
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal consent $action untuk ${plugin.id}: $e'),
+        content: Text(
+            loc.consentFailed(action, plugin.id, e.toString())),
       ));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -243,7 +253,7 @@ class _PluginCard extends StatelessWidget {
                       color: context.simpulSuccess.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text('ok\u00b7$p',
+                    child: Text(loc.grantedBadge(p),
                         style: TextStyle(
                             color: context.simpulSuccess, fontSize: 11)),
                   ),
@@ -256,7 +266,7 @@ class _PluginCard extends StatelessWidget {
                       color: context.simpulWarn.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text('diminta\u00b7$p',
+                    child: Text(loc.requestedBadge(p),
                         style: TextStyle(
                             color: context.simpulWarn, fontSize: 11)),
                   ),
@@ -271,12 +281,12 @@ class _PluginCard extends StatelessWidget {
                 if (plugin.pending)
                   FilledButton(
                     onPressed: () => _submit(context, 'grant'),
-                    child: const Text('Setujui'),
+                    child: Text(loc.approveButton),
                   )
                 else
                   TextButton(
                     onPressed: () => _submit(context, 'revoke'),
-                    child: const Text('Cabut consent'),
+                    child: Text(loc.revokeConsentButton),
                   ),
               ],
             ],
@@ -294,9 +304,12 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final (label, color) = plugin.pending
-        ? ('menunggu consent', context.simpulWarn)
-        : (plugin.registered ? 'terdaftar' : 'tidak aktif',
+        ? (loc.pluginStatusPending, context.simpulWarn)
+        : (plugin.registered
+            ? loc.pluginStatusRegistered
+            : loc.pluginStatusInactive,
             plugin.registered ? context.simpulSuccess : context.simpulMuted);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

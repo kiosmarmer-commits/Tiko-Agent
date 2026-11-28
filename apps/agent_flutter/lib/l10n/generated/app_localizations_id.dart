@@ -840,7 +840,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get mcpInactive => 'nonaktif';
 
   @override
-  String get noMcpServers => 'Tidak ada server MCP.';
+  String get noMcpServers => 'Tidak ada server MCP dikonfigurasi.';
 
   @override
   String get noPendingApprovals => 'Tidak ada pending';
@@ -2181,4 +2181,192 @@ class AppLocalizationsId extends AppLocalizations {
   String componentCount(int count) {
     return '$count komponen';
   }
+
+  @override
+  String smartHomeExecResult(String device, String result) {
+    return 'Eksekusi $device: $result';
+  }
+
+  @override
+  String smartHomeExecFailed(String error) {
+    return 'Gagal eksekusi: $error';
+  }
+
+  @override
+  String smartHomeExecTitle(String device) {
+    return 'Eksekusi: $device';
+  }
+
+  @override
+  String get commandLabel => 'Perintah (JSON objek)';
+
+  @override
+  String get sendButton => 'Kirim';
+
+  @override
+  String get smartHomeSubtitleEmpty =>
+      'Perangkat Home Assistant / Tuya / eWeLink via agentd';
+
+  @override
+  String smartHomeSubtitle(int providers, int devices) {
+    return '$providers provider · $devices perangkat · eksekusi lewat approval gate';
+  }
+
+  @override
+  String get smartHomeUnavailable => 'Smart-home tidak tersedia.';
+
+  @override
+  String get smartHomeNoDevices =>
+      'Tidak ada perangkat. Pastikan env provider (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) terpasang di daemon.';
+
+  @override
+  String get pluginsSubtitleEmpty => 'Plugin, tools, MCP';
+
+  @override
+  String pluginsSubtitle(int plugins, int pending, int tools, int mcp) {
+    return '$plugins plugin ($pending menunggu consent) · $tools tools · $mcp server MCP';
+  }
+
+  @override
+  String get noPluginData => 'Belum ada data plugin.';
+
+  @override
+  String toolsRegisteredTitle(int count) {
+    return 'Tools terdaftar ($count)';
+  }
+
+  @override
+  String get emptyToolRegistry => 'Registry host kosong.';
+
+  @override
+  String toolTimeoutSuffix(int sec) {
+    return 'timeout ${sec}s';
+  }
+
+  @override
+  String toolDescriptionWithTimeout(String description, int sec) {
+    return '$description · timeout ${sec}s';
+  }
+
+  @override
+  String mcpServersTitle(int count) {
+    return 'Server MCP ($count)';
+  }
+
+  @override
+  String get recentPluginEventsTitle => 'Event plugin terakhir';
+
+  @override
+  String consentFailed(String action, String plugin, String error) {
+    return 'Gagal consent $action untuk $plugin: $error';
+  }
+
+  @override
+  String grantedBadge(String perm) {
+    return 'ok·$perm';
+  }
+
+  @override
+  String requestedBadge(String perm) {
+    return 'diminta·$perm';
+  }
+
+  @override
+  String get approveButton => 'Setujui';
+
+  @override
+  String get revokeConsentButton => 'Cabut consent';
+
+  @override
+  String get statePlanning => 'MERENCANAKAN';
+
+  @override
+  String get stateRunning => 'BERJALAN';
+
+  @override
+  String get stateCancelling => 'MEMBATALKAN';
+
+  @override
+  String get stateCancelled => 'DIBATALKAN';
+
+  @override
+  String get stateFinished => 'SELESAI';
+
+  @override
+  String get stateFailed => 'GAGAL';
+
+  @override
+  String get stateOk => 'OK';
+
+  @override
+  String get statePending => 'ANTRI';
+
+  @override
+  String missionRunNotFound(String runId) {
+    return 'Run $runId tidak ditemukan atau sudah selesai';
+  }
+
+  @override
+  String stopSignalSent(String runId) {
+    return 'Sinyal stop dikirim ke run $runId';
+  }
+
+  @override
+  String missionTitleActive(int count) {
+    return '$count run aktif';
+  }
+
+  @override
+  String get missionTitleIdle => 'Tidak ada run aktif';
+
+  @override
+  String get missionEmptySnapshot =>
+      'Belum ada snapshot — tekan refresh. Jalankan tim dari halaman Bots atau CLI `tiko team run`.';
+
+  @override
+  String get noTeamRunsRecorded => 'Belum ada run tim aktif/terekam.';
+
+  @override
+  String progressLine(int done, int total) {
+    return 'Progress: $done/$total node selesai';
+  }
+
+  @override
+  String get stopTooltip => 'Stop (kooperatif)';
+
+  @override
+  String get withoutAgent => 'tanpa agent';
+
+  @override
+  String get indexStatusTitle => 'Status Indeks (NFR-O03)';
+
+  @override
+  String get rowVault => 'Vault';
+
+  @override
+  String get rowIndexedNotes => 'Catatan terindeks';
+
+  @override
+  String get rowTotalWords => 'Total kata';
+
+  @override
+  String get rowOutgoingLinks => 'Tautan keluar';
+
+  @override
+  String get rowBrokenLinks => 'Tautan rusak';
+
+  @override
+  String get rowUniqueTags => 'Tag unik';
+
+  @override
+  String get rowScanDuration => 'Durasi scan';
+
+  @override
+  String get pluginStatusPending => 'menunggu consent';
+
+  @override
+  String get pluginStatusRegistered => 'terdaftar';
+
+  @override
+  String get pluginStatusInactive => 'tidak aktif';
 }

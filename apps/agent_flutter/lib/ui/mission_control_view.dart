@@ -2,30 +2,32 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/loc.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Daftar state run/node yang dianggap aktif (boleh dibatalkan).
 const _activeNodeStates = {'running', 'pending'};
 
-String _statusLabel(String s) {
+String _statusLabel(BuildContext context, String s) {
+  final loc = locOf(context);
   switch (s) {
     case 'planning':
-      return 'MERENCANAKAN';
+      return loc.statePlanning;
     case 'running':
-      return 'BERJALAN';
+      return loc.stateRunning;
     case 'cancelling':
-      return 'MEMBATALKAN';
+      return loc.stateCancelling;
     case 'cancelled':
-      return 'DIBATALKAN';
+      return loc.stateCancelled;
     case 'finished':
-      return 'SELESAI';
+      return loc.stateFinished;
     case 'failed':
-      return 'GAGAL';
+      return loc.stateFailed;
     case 'ok':
-      return 'OK';
+      return loc.stateOk;
     case 'pending':
-      return 'ANTRI';
+      return loc.statePending;
     default:
       return s.toUpperCase();
   }
@@ -101,13 +103,14 @@ class _MissionControlViewState extends State<MissionControlView> {
   }
 
   Future<void> _cancel(String runId) async {
+    final loc = locOf(context);
     final ok = await widget.onCancelRun?.call(runId) ?? false;
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(ok
-            ? 'Sinyal stop dikirim ke run $runId'
-            : 'Run $runId tidak ditemukan atau sudah selesai'),
+            ? loc.stopSignalSent(runId)
+            : loc.missionRunNotFound(runId)),
       ),
     );
     unawaited(widget.onRefresh?.call());
@@ -115,9 +118,11 @@ class _MissionControlViewState extends State<MissionControlView> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final runs = widget.runs;
     final active = runs?.where(_isActiveRun).length ?? 0;
-    final title = active > 0 ? '$active run aktif' : 'Tidak ada run aktif';
+    final title =
+        active > 0 ? loc.missionTitleActive(active) : loc.missionTitleIdle;
     return Column(
       children: [
         PageHeader(
@@ -127,7 +132,7 @@ class _MissionControlViewState extends State<MissionControlView> {
           trailing: widget.onRefresh == null
               ? null
               : IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -144,8 +149,8 @@ class _MissionControlViewState extends State<MissionControlView> {
               ? StatusViews.empty(
                   context,
                   message: widget.runs == null
-                      ? 'Belum ada snapshot \u2014 tekan refresh. Jalankan tim dari halaman Bots atau CLI `tiko team run`.'
-                      : 'Belum ada run tim aktif/terekam.',
+                      ? loc.missionEmptySnapshot
+                      : loc.noTeamRunsRecorded,
                 )
               : RefreshIndicator(
                   onRefresh: () async => await widget.onRefresh?.call(),
@@ -189,6 +194,7 @@ class _RunCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final runId = run['run_id'] as String? ?? '?';
     final status = run['status'] as String? ?? '';
     final nodes = (run['nodes'] as List<dynamic>? ?? const [])
@@ -231,7 +237,7 @@ class _RunCard extends StatelessWidget {
             if (nodes.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                'Progress: $doneCount/${nodes.length} node selesai',
+                loc.progressLine(doneCount, nodes.length),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 6),
@@ -242,7 +248,7 @@ class _RunCard extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: Tooltip(
-                  message: 'Stop (kooperatif)',
+                  message: loc.stopTooltip,
                   child: OutlinedButton.icon(
                     onPressed: status == 'cancelling'
                         ? null
@@ -288,7 +294,7 @@ class _StatusChip extends StatelessWidget {
             const SizedBox(width: 6),
           ],
           Text(
-            _statusLabel(status),
+            _statusLabel(context, status),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: _statusColor(context, status),
                   fontWeight: FontWeight.w600,
@@ -317,6 +323,7 @@ class _NodeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final status = node['status'] as String? ?? 'pending';
     final outputTail = node['output_tail'] as String?;
     final error = node['error'] as String?;
@@ -342,7 +349,7 @@ class _NodeTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${node['id']} \u00b7 ${node['agent'] is String && (node['agent'] as String).isNotEmpty ? node['agent'] : 'tanpa agent'}'
+                  '${node['id']} \u00b7 ${node['agent'] is String && (node['agent'] as String).isNotEmpty ? node['agent'] : loc.withoutAgent}'
                   '${_duration()}',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),

@@ -837,7 +837,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpInactive => 'inactive';
 
   @override
-  String get noMcpServers => 'No MCP servers.';
+  String get noMcpServers => 'No MCP servers configured.';
 
   @override
   String get noPendingApprovals => 'Nothing pending';
@@ -2177,4 +2177,192 @@ class AppLocalizationsEn extends AppLocalizations {
   String componentCount(int count) {
     return '$count components';
   }
+
+  @override
+  String smartHomeExecResult(String device, String result) {
+    return 'Executed $device: $result';
+  }
+
+  @override
+  String smartHomeExecFailed(String error) {
+    return 'Execution failed: $error';
+  }
+
+  @override
+  String smartHomeExecTitle(String device) {
+    return 'Execute: $device';
+  }
+
+  @override
+  String get commandLabel => 'Command (JSON object)';
+
+  @override
+  String get sendButton => 'Send';
+
+  @override
+  String get smartHomeSubtitleEmpty =>
+      'Home Assistant / Tuya / eWeLink devices via agentd';
+
+  @override
+  String smartHomeSubtitle(int providers, int devices) {
+    return '$providers providers · $devices devices · execution via approval gate';
+  }
+
+  @override
+  String get smartHomeUnavailable => 'Smart home unavailable.';
+
+  @override
+  String get smartHomeNoDevices =>
+      'No devices. Make sure provider env (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) is set on the daemon.';
+
+  @override
+  String get pluginsSubtitleEmpty => 'Plugins, tools, MCP';
+
+  @override
+  String pluginsSubtitle(int plugins, int pending, int tools, int mcp) {
+    return '$plugins plugins ($pending awaiting consent) · $tools tools · $mcp MCP servers';
+  }
+
+  @override
+  String get noPluginData => 'No plugin data yet.';
+
+  @override
+  String toolsRegisteredTitle(int count) {
+    return 'Registered tools ($count)';
+  }
+
+  @override
+  String get emptyToolRegistry => 'Host registry is empty.';
+
+  @override
+  String toolTimeoutSuffix(int sec) {
+    return 'timeout ${sec}s';
+  }
+
+  @override
+  String toolDescriptionWithTimeout(String description, int sec) {
+    return '$description · timeout ${sec}s';
+  }
+
+  @override
+  String mcpServersTitle(int count) {
+    return 'MCP servers ($count)';
+  }
+
+  @override
+  String get recentPluginEventsTitle => 'Recent plugin events';
+
+  @override
+  String consentFailed(String action, String plugin, String error) {
+    return 'Failed to $action consent for $plugin: $error';
+  }
+
+  @override
+  String grantedBadge(String perm) {
+    return 'ok·$perm';
+  }
+
+  @override
+  String requestedBadge(String perm) {
+    return 'requested·$perm';
+  }
+
+  @override
+  String get approveButton => 'Approve';
+
+  @override
+  String get revokeConsentButton => 'Revoke consent';
+
+  @override
+  String get statePlanning => 'PLANNING';
+
+  @override
+  String get stateRunning => 'RUNNING';
+
+  @override
+  String get stateCancelling => 'CANCELLING';
+
+  @override
+  String get stateCancelled => 'CANCELLED';
+
+  @override
+  String get stateFinished => 'FINISHED';
+
+  @override
+  String get stateFailed => 'FAILED';
+
+  @override
+  String get stateOk => 'OK';
+
+  @override
+  String get statePending => 'QUEUED';
+
+  @override
+  String missionRunNotFound(String runId) {
+    return 'Run $runId not found or already finished';
+  }
+
+  @override
+  String stopSignalSent(String runId) {
+    return 'Stop signal sent to run $runId';
+  }
+
+  @override
+  String missionTitleActive(int count) {
+    return '$count active runs';
+  }
+
+  @override
+  String get missionTitleIdle => 'No active runs';
+
+  @override
+  String get missionEmptySnapshot =>
+      'No snapshot yet — press refresh. Run a team from the Bots page or the CLI `tiko team run`.';
+
+  @override
+  String get noTeamRunsRecorded => 'No active/recorded team runs.';
+
+  @override
+  String progressLine(int done, int total) {
+    return 'Progress: $done/$total nodes done';
+  }
+
+  @override
+  String get stopTooltip => 'Stop (cooperative)';
+
+  @override
+  String get withoutAgent => 'no agent';
+
+  @override
+  String get indexStatusTitle => 'Index Status (NFR-O03)';
+
+  @override
+  String get rowVault => 'Vault';
+
+  @override
+  String get rowIndexedNotes => 'Indexed notes';
+
+  @override
+  String get rowTotalWords => 'Total words';
+
+  @override
+  String get rowOutgoingLinks => 'Outgoing links';
+
+  @override
+  String get rowBrokenLinks => 'Broken links';
+
+  @override
+  String get rowUniqueTags => 'Unique tags';
+
+  @override
+  String get rowScanDuration => 'Scan duration';
+
+  @override
+  String get pluginStatusPending => 'awaiting consent';
+
+  @override
+  String get pluginStatusRegistered => 'registered';
+
+  @override
+  String get pluginStatusInactive => 'inactive';
 }

@@ -238,7 +238,7 @@
   "failuresCount": "{count} failures",
   "mcpActive": "active",
   "mcpInactive": "inactive",
-  "noMcpServers": "No MCP servers.",
+  "noMcpServers": "No MCP servers configured.",
   "noPendingApprovals": "Nothing pending",
   "pendingDecisionCount": "{count} awaiting decision",
   "recentEvents": "Recent events",
@@ -951,5 +951,195 @@
         "type": "int"
       }
     }
-  }
+  },
+  "smartHomeExecResult": "Executed {device}: {result}",
+  "@smartHomeExecResult": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecFailed": "Execution failed: {error}",
+  "@smartHomeExecFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeExecTitle": "Execute: {device}",
+  "@smartHomeExecTitle": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "commandLabel": "Command (JSON object)",
+  "sendButton": "Send",
+  "smartHomeSubtitleEmpty": "Home Assistant / Tuya / eWeLink devices via agentd",
+  "smartHomeSubtitle": "{providers} providers · {devices} devices · execution via approval gate",
+  "@smartHomeSubtitle": {
+    "placeholders": {
+      "providers": {
+        "type": "int"
+      },
+      "devices": {
+        "type": "int"
+      }
+    }
+  },
+  "smartHomeUnavailable": "Smart home unavailable.",
+  "smartHomeNoDevices": "No devices. Make sure provider env (TIKO_HOME_ASSISTANT_URL/TOKEN, TIKO_TUYA_*, TIKO_EWELINK_*) is set on the daemon.",
+  "pluginsSubtitleEmpty": "Plugins, tools, MCP",
+  "pluginsSubtitle": "{plugins} plugins ({pending} awaiting consent) · {tools} tools · {mcp} MCP servers",
+  "@pluginsSubtitle": {
+    "placeholders": {
+      "plugins": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      },
+      "mcp": {
+        "type": "int"
+      }
+    }
+  },
+  "noPluginData": "No plugin data yet.",
+  "toolsRegisteredTitle": "Registered tools ({count})",
+  "@toolsRegisteredTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyToolRegistry": "Host registry is empty.",
+  "toolTimeoutSuffix": "timeout {sec}s",
+  "@toolTimeoutSuffix": {
+    "placeholders": {
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "toolDescriptionWithTimeout": "{description} · timeout {sec}s",
+  "@toolDescriptionWithTimeout": {
+    "placeholders": {
+      "description": {
+        "type": "String"
+      },
+      "sec": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpServersTitle": "MCP servers ({count})",
+  "@mcpServersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentPluginEventsTitle": "Recent plugin events",
+  "consentFailed": "Failed to {action} consent for {plugin}: {error}",
+  "@consentFailed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "plugin": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "grantedBadge": "ok·{perm}",
+  "@grantedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "requestedBadge": "requested·{perm}",
+  "@requestedBadge": {
+    "placeholders": {
+      "perm": {
+        "type": "String"
+      }
+    }
+  },
+  "approveButton": "Approve",
+  "revokeConsentButton": "Revoke consent",
+  "statePlanning": "PLANNING",
+  "stateRunning": "RUNNING",
+  "stateCancelling": "CANCELLING",
+  "stateCancelled": "CANCELLED",
+  "stateFinished": "FINISHED",
+  "stateFailed": "FAILED",
+  "stateOk": "OK",
+  "statePending": "QUEUED",
+  "missionRunNotFound": "Run {runId} not found or already finished",
+  "@missionRunNotFound": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "stopSignalSent": "Stop signal sent to run {runId}",
+  "@stopSignalSent": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "missionTitleActive": "{count} active runs",
+  "@missionTitleActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "missionTitleIdle": "No active runs",
+  "missionEmptySnapshot": "No snapshot yet — press refresh. Run a team from the Bots page or the CLI `tiko team run`.",
+  "noTeamRunsRecorded": "No active/recorded team runs.",
+  "progressLine": "Progress: {done}/{total} nodes done",
+  "@progressLine": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stopTooltip": "Stop (cooperative)",
+  "withoutAgent": "no agent",
+  "indexStatusTitle": "Index Status (NFR-O03)",
+  "rowVault": "Vault",
+  "rowIndexedNotes": "Indexed notes",
+  "rowTotalWords": "Total words",
+  "rowOutgoingLinks": "Outgoing links",
+  "rowBrokenLinks": "Broken links",
+  "rowUniqueTags": "Unique tags",
+  "rowScanDuration": "Scan duration",
+  "pluginStatusPending": "awaiting consent",
+  "pluginStatusRegistered": "registered",
+  "pluginStatusInactive": "inactive"
 }
