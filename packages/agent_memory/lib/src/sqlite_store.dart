@@ -14,7 +14,7 @@ import 'sqlite_vec_index.dart';
 /// Retrieval fuses FTS5 BM25 and vector cosine rankings with Reciprocal Rank
 /// Fusion (FR-10 / ALG-03), matching the fusion already used by
 /// [InMemoryStore] and [PersistentMemoryStore].
-class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
+class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
   SqliteMemoryStore._(this.db, {this.vectorIndex, this.embedder});
 
   final Database db;
@@ -391,6 +391,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
         .toList();
   }
 
+  @override
   Future<bool> deleteFact(String id) async {
     final rows = db.select(
       'SELECT rowid, text FROM facts WHERE id = ? LIMIT 1',

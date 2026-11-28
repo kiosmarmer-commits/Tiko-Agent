@@ -8,7 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'fts_index.dart';
 
 /// Disk-backed MemoryStore (AGD-04). Messages + facts as JSON files.
-class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
+class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
   PersistentMemoryStore({
     required this.dataDir,
     this.vectorIndex,
@@ -344,6 +344,7 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
 
   /// Delete a fact from the JSON store and its text index atomically enough
   /// to recover from a process interruption on the next load.
+  @override
   Future<bool> deleteFact(String id) async {
     await _ready;
     if (facts.remove(id) == null) return false;
