@@ -14,6 +14,7 @@ void main() {
       ollamaHost: 'http://ollama:11434',
       vaultPath: '/vault',
       autoLockMinutes: 15,
+      language: 'en',
     );
     await settings.save();
 
@@ -23,6 +24,13 @@ void main() {
     expect(loaded.ollamaHost, 'http://ollama:11434');
     expect(loaded.vaultPath, '/vault');
     expect(loaded.autoLockMinutes, 15);
+    expect(loaded.language, 'en');
+  });
+
+  test('AppSettings default bahasa Indonesia', () async {
+    SharedPreferences.setMockInitialValues({});
+    final loaded = await AppSettings.load();
+    expect(loaded.language, 'id');
   });
 
   test('GUI-P0-05: AppSettings tidak menyimpan bearer token ke preferences', () async {
@@ -76,11 +84,19 @@ void main() {
     );
     expect(find.text('Tampilan'), findsOneWidget);
     expect(find.text('Koneksi'), findsOneWidget);
-    expect(find.text('Perilaku'), findsOneWidget);
 
     await tester.tap(find.text('Terang'));
     await tester.pump();
     expect(latest.themeMode, ThemeMode.light);
+
+    // Seksi 'Perilaku' ada di bawah baris bahasa baru — scroll sampai tampak.
+    await tester.scrollUntilVisible(
+      find.text('Perilaku'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.text('Perilaku'), findsOneWidget);
   });
 
   testWidgets('SettingsView menampilkan feedback saat koneksi diperbarui',

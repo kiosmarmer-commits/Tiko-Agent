@@ -142,4 +142,30 @@ void main() {
       expect(find.text('draft tersimpan'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'locale default id: empty state offline berbahasa Indonesia',
+    (tester) async {
+      await pumpApp(tester);
+
+      expect(find.text('Daemon tidak terjangkau'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'locale en: empty state offline berbahasa Inggris',
+    (tester) async {
+      final app = AgentApp(
+        initialBaseUrl: 'http://localhost:8787',
+        initialToken: 'test-token',
+        initialSettings: AppSettings(language: 'en'),
+      );
+      await tester.pumpWidget(app);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('Daemon unreachable'), findsOneWidget);
+      expect(find.text('Daemon tidak terjangkau'), findsNothing);
+      expect(find.text('Check connection'), findsOneWidget);
+    },
+  );
 }
