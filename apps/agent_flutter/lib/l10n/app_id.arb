@@ -332,5 +332,369 @@
   "todayGroup": "Hari ini",
   "yesterdayGroup": "Kemarin",
   "thisWeekGroup": "Minggu ini",
-  "olderGroup": "Lebih lama"
+  "olderGroup": "Lebih lama",
+  "loadingLabel": "Memuat…",
+  "retryLabel": "Coba lagi",
+  "errorPrefix": "Error",
+  "reloadSessionsTooltip": "Muat ulang sesi",
+  "noSessionsYet": "Belum ada sesi.",
+  "reloadRunsTooltip": "Muat ulang runs",
+  "runsTab": "Runs",
+  "filesTab": "Files",
+  "inspectorTitle": "Inspector",
+  "noSnapshotYet": "Belum ada snapshot — tekan muat ulang.",
+  "noRunsRecorded": "Belum ada run terekam.",
+  "noArtifactsLoaded": "Belum ada file artifacts yang dimuat.",
+  "listTruncatedHint": "Daftar terpotong — buka halaman Artifacts.",
+  "badgeRunning": "RUNNING",
+  "badgeError": "ERROR",
+  "badgeFailed": "GAGAL",
+  "badgeDone": "SELESAI",
+  "noInput": "(tanpa input)",
+  "stepsCount": "{count} langkah",
+  "@stepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionSent": "Aksi \"{action}\" terkirim{preview}",
+  "@actionSent": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "preview": {
+        "type": "String"
+      }
+    }
+  },
+  "surfaceActionFailed": "Gagal mengirim aksi surface: {error}",
+  "@surfaceActionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "fileDownloaded": "File terunduh: {name}",
+  "@fileDownloaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFileFailed": "Gagal mengunduh file: {error}",
+  "@downloadFileFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "artifactPublishedTitle": "Artifact dipublikasikan",
+  "artifactPublishedBody": "Salinan read-only tersimpan di workspace daemon:",
+  "copyShareMessage": "Salin pesan share",
+  "publishFailed": "Gagal mempublikasikan: {error}",
+  "@publishFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "layerEntryDeleteFailed": "Entri lapisan tidak ditemukan atau gagal dihapus.",
+  "modelAvailableTitle": "Model tersedia — {provider}",
+  "@modelAvailableTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerNotFound": "Provider \"{provider}\" tidak ditemukan.",
+  "@providerNotFound": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerSwitchFailed": "Gagal mengganti provider: {error}",
+  "@providerSwitchFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "openPageHint": "Buka halaman {page}",
+  "@openPageHint": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "reloadAdminData": "Muat ulang data admin",
+  "reloadAdminHint": "Semua GET dashboard dipanggil ulang",
+  "approvalStale": "Approval {id} tidak lagi pending atau sudah kedaluwarsa.",
+  "@approvalStale": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalDecisionFailed": "Gagal mengirim keputusan approval: {error}",
+  "@approvalDecisionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRenameNotFound": "Sesi tidak ditemukan atau gagal diubah.",
+  "sessionRenameFailed": "Gagal mengubah nama sesi: {error}",
+  "@sessionRenameFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionDeleteNotFound": "Sesi tidak ditemukan atau gagal dihapus.",
+  "sessionDeleteFailed": "Gagal menghapus sesi: {error}",
+  "@sessionDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionPinFailed": "Gagal mengubah sematan sesi: {error}",
+  "@sessionPinFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionArchiveFailed": "Gagal mengubah arsip sesi: {error}",
+  "@sessionArchiveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionDuplicateFailed": "Gagal menduplikat sesi: {error}",
+  "@sessionDuplicateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "exportConversationTitle": "Ekspor percakapan ({format})",
+  "@exportConversationTitle": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyContent": "(kosong)",
+  "sessionExportFailed": "Gagal mengekspor sesi: {error}",
+  "@sessionExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkDeletePartial": "Sebagian sesi gagal dihapus ({deleted}/{total}).",
+  "@bulkDeletePartial": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkDeleteFailed": "Gagal menghapus sesi terpilih: {error}",
+  "@bulkDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryDeleteNotFound": "Memori tidak ditemukan atau gagal dihapus.",
+  "memoryDeleteFailed": "Gagal menghapus memori: {error}",
+  "@memoryDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsUnavailable": "TTS tidak tersedia: {error}",
+  "@ttsUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceUnavailable": "Suara tidak tersedia: {error}",
+  "@voiceUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sendMessageFailed": "Gagal mengirim pesan: {error}",
+  "@sendMessageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pickModelTooltip": "Pilih model AI untuk sesi ini",
+  "contextRefTooltip": "Context reference {kind}: {target}",
+  "@contextRefTooltip": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "reloadTooltip": "Muat ulang",
+  "noHealthData": "belum ada data kesehatan",
+  "healthy": "sehat",
+  "circuitOpen": "circuit open",
+  "failuresCount": "{count} gagal",
+  "@failuresCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpActive": "aktif",
+  "mcpInactive": "nonaktif",
+  "noMcpServers": "Tidak ada server MCP.",
+  "noPendingApprovals": "Tidak ada pending",
+  "pendingDecisionCount": "{count} menunggu keputusan",
+  "@pendingDecisionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentEvents": "Events terbaru",
+  "noApprovalRequests": "Tidak ada permintaan izin.",
+  "historySection": "Riwayat",
+  "dashboardTitle": "Dashboard",
+  "runtimeCard": "Runtime",
+  "routingCard": "Routing",
+  "mcpCard": "MCP",
+  "approvalsCard": "Approvals",
+  "doctorCard": "Doctor",
+  "moreTitle": "More",
+  "daemonManualDetail": "Daemon tidak di-bootstrap otomatis; gunakan koneksi manual di atas.",
+  "daemonReused": "daemon berjalan (reuse)",
+  "daemonReusedDetail": "Terhubung ke daemon yang sudah sehat di {url}. Home: {home}",
+  "@daemonReusedDetail": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      },
+      "home": {
+        "type": "String"
+      }
+    }
+  },
+  "daemonSpawned": "daemon di-spawn otomatis",
+  "daemonSpawnedDetail": "Agentd diluncurkan dari binary bundled (pid {pid}). Home: {home}. Log: {log}",
+  "@daemonSpawnedDetail": {
+    "placeholders": {
+      "pid": {
+        "type": "String"
+      },
+      "home": {
+        "type": "String"
+      },
+      "log": {
+        "type": "String"
+      }
+    }
+  },
+  "daemonLabel": "Daemon: {mode}",
+  "@daemonLabel": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalsNeedReview": "Approval perlu diperiksa",
+  "approvalsWaitingCount": "{count} approval menunggu",
+  "@approvalsWaitingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalsStaleCount": "Gagal diperbarui · menampilkan jumlah terakhir yang diketahui",
+  "approvalsStatusUnavailable": "Status approval belum tersedia",
+  "approvalsSubtitle": "Tinjau tindakan yang meminta izin",
+  "searchMenuHint": "Cari menu",
+  "cannotRefreshCount": "Tidak dapat diperbarui; jumlah terakhir ditampilkan",
+  "statusUnavailable": "Status belum tersedia",
+  "loadingApprovalStatus": "Memuat status approval…",
+  "noActionsWaiting": "Tidak ada tindakan menunggu",
+  "actionsWaitingCount": "{count} tindakan menunggu",
+  "@actionsWaitingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "menuNotFound": "Menu tidak ditemukan.",
+  "turnSummaryTitle": "{count} langkah agent selesai (total {seconds}s)",
+  "@turnSummaryTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "fileChanged": "berubah",
+  "openFileInPanel": "Lihat isi file di panel",
+  "viewDiffBackup": "Lihat diff vs .bak",
+  "pendingCountSubtitle": "{count} pending",
+  "@pendingCountSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

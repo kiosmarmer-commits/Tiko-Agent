@@ -1153,6 +1153,594 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Lebih lama'**
   String get olderGroup;
+
+  /// No description provided for @loadingLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat…'**
+  String get loadingLabel;
+
+  /// No description provided for @retryLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Coba lagi'**
+  String get retryLabel;
+
+  /// No description provided for @errorPrefix.
+  ///
+  /// In id, this message translates to:
+  /// **'Error'**
+  String get errorPrefix;
+
+  /// No description provided for @reloadSessionsTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang sesi'**
+  String get reloadSessionsTooltip;
+
+  /// No description provided for @noSessionsYet.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada sesi.'**
+  String get noSessionsYet;
+
+  /// No description provided for @reloadRunsTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang runs'**
+  String get reloadRunsTooltip;
+
+  /// No description provided for @runsTab.
+  ///
+  /// In id, this message translates to:
+  /// **'Runs'**
+  String get runsTab;
+
+  /// No description provided for @filesTab.
+  ///
+  /// In id, this message translates to:
+  /// **'Files'**
+  String get filesTab;
+
+  /// No description provided for @inspectorTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Inspector'**
+  String get inspectorTitle;
+
+  /// No description provided for @noSnapshotYet.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada snapshot — tekan muat ulang.'**
+  String get noSnapshotYet;
+
+  /// No description provided for @noRunsRecorded.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada run terekam.'**
+  String get noRunsRecorded;
+
+  /// No description provided for @noArtifactsLoaded.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada file artifacts yang dimuat.'**
+  String get noArtifactsLoaded;
+
+  /// No description provided for @listTruncatedHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Daftar terpotong — buka halaman Artifacts.'**
+  String get listTruncatedHint;
+
+  /// No description provided for @badgeRunning.
+  ///
+  /// In id, this message translates to:
+  /// **'RUNNING'**
+  String get badgeRunning;
+
+  /// No description provided for @badgeError.
+  ///
+  /// In id, this message translates to:
+  /// **'ERROR'**
+  String get badgeError;
+
+  /// No description provided for @badgeFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'GAGAL'**
+  String get badgeFailed;
+
+  /// No description provided for @badgeDone.
+  ///
+  /// In id, this message translates to:
+  /// **'SELESAI'**
+  String get badgeDone;
+
+  /// No description provided for @noInput.
+  ///
+  /// In id, this message translates to:
+  /// **'(tanpa input)'**
+  String get noInput;
+
+  /// No description provided for @stepsCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} langkah'**
+  String stepsCount(int count);
+
+  /// No description provided for @actionSent.
+  ///
+  /// In id, this message translates to:
+  /// **'Aksi \"{action}\" terkirim{preview}'**
+  String actionSent(String action, String preview);
+
+  /// No description provided for @surfaceActionFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengirim aksi surface: {error}'**
+  String surfaceActionFailed(String error);
+
+  /// No description provided for @fileDownloaded.
+  ///
+  /// In id, this message translates to:
+  /// **'File terunduh: {name}'**
+  String fileDownloaded(String name);
+
+  /// No description provided for @downloadFileFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengunduh file: {error}'**
+  String downloadFileFailed(String error);
+
+  /// No description provided for @artifactPublishedTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Artifact dipublikasikan'**
+  String get artifactPublishedTitle;
+
+  /// No description provided for @artifactPublishedBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Salinan read-only tersimpan di workspace daemon:'**
+  String get artifactPublishedBody;
+
+  /// No description provided for @copyShareMessage.
+  ///
+  /// In id, this message translates to:
+  /// **'Salin pesan share'**
+  String get copyShareMessage;
+
+  /// No description provided for @publishFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mempublikasikan: {error}'**
+  String publishFailed(String error);
+
+  /// No description provided for @layerEntryDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Entri lapisan tidak ditemukan atau gagal dihapus.'**
+  String get layerEntryDeleteFailed;
+
+  /// No description provided for @modelAvailableTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Model tersedia — {provider}'**
+  String modelAvailableTitle(String provider);
+
+  /// No description provided for @providerNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider \"{provider}\" tidak ditemukan.'**
+  String providerNotFound(String provider);
+
+  /// No description provided for @providerSwitchFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengganti provider: {error}'**
+  String providerSwitchFailed(String error);
+
+  /// No description provided for @openPageHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka halaman {page}'**
+  String openPageHint(String page);
+
+  /// No description provided for @reloadAdminData.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang data admin'**
+  String get reloadAdminData;
+
+  /// No description provided for @reloadAdminHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua GET dashboard dipanggil ulang'**
+  String get reloadAdminHint;
+
+  /// No description provided for @approvalStale.
+  ///
+  /// In id, this message translates to:
+  /// **'Approval {id} tidak lagi pending atau sudah kedaluwarsa.'**
+  String approvalStale(String id);
+
+  /// No description provided for @approvalDecisionFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengirim keputusan approval: {error}'**
+  String approvalDecisionFailed(String error);
+
+  /// No description provided for @sessionRenameNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi tidak ditemukan atau gagal diubah.'**
+  String get sessionRenameNotFound;
+
+  /// No description provided for @sessionRenameFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengubah nama sesi: {error}'**
+  String sessionRenameFailed(String error);
+
+  /// No description provided for @sessionDeleteNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi tidak ditemukan atau gagal dihapus.'**
+  String get sessionDeleteNotFound;
+
+  /// No description provided for @sessionDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menghapus sesi: {error}'**
+  String sessionDeleteFailed(String error);
+
+  /// No description provided for @sessionPinFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengubah sematan sesi: {error}'**
+  String sessionPinFailed(String error);
+
+  /// No description provided for @sessionArchiveFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengubah arsip sesi: {error}'**
+  String sessionArchiveFailed(String error);
+
+  /// No description provided for @sessionDuplicateFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menduplikat sesi: {error}'**
+  String sessionDuplicateFailed(String error);
+
+  /// No description provided for @exportConversationTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Ekspor percakapan ({format})'**
+  String exportConversationTitle(String format);
+
+  /// No description provided for @emptyContent.
+  ///
+  /// In id, this message translates to:
+  /// **'(kosong)'**
+  String get emptyContent;
+
+  /// No description provided for @sessionExportFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengekspor sesi: {error}'**
+  String sessionExportFailed(String error);
+
+  /// No description provided for @bulkDeletePartial.
+  ///
+  /// In id, this message translates to:
+  /// **'Sebagian sesi gagal dihapus ({deleted}/{total}).'**
+  String bulkDeletePartial(int deleted, int total);
+
+  /// No description provided for @bulkDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menghapus sesi terpilih: {error}'**
+  String bulkDeleteFailed(String error);
+
+  /// No description provided for @memoryDeleteNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Memori tidak ditemukan atau gagal dihapus.'**
+  String get memoryDeleteNotFound;
+
+  /// No description provided for @memoryDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menghapus memori: {error}'**
+  String memoryDeleteFailed(String error);
+
+  /// No description provided for @ttsUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'TTS tidak tersedia: {error}'**
+  String ttsUnavailable(String error);
+
+  /// No description provided for @voiceUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Suara tidak tersedia: {error}'**
+  String voiceUnavailable(String error);
+
+  /// No description provided for @sendMessageFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengirim pesan: {error}'**
+  String sendMessageFailed(String error);
+
+  /// No description provided for @pickModelTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih model AI untuk sesi ini'**
+  String get pickModelTooltip;
+
+  /// No description provided for @contextRefTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Context reference {kind}: {target}'**
+  String contextRefTooltip(String kind, String target);
+
+  /// No description provided for @reloadTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang'**
+  String get reloadTooltip;
+
+  /// No description provided for @noHealthData.
+  ///
+  /// In id, this message translates to:
+  /// **'belum ada data kesehatan'**
+  String get noHealthData;
+
+  /// No description provided for @healthy.
+  ///
+  /// In id, this message translates to:
+  /// **'sehat'**
+  String get healthy;
+
+  /// No description provided for @circuitOpen.
+  ///
+  /// In id, this message translates to:
+  /// **'circuit open'**
+  String get circuitOpen;
+
+  /// No description provided for @failuresCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} gagal'**
+  String failuresCount(int count);
+
+  /// No description provided for @mcpActive.
+  ///
+  /// In id, this message translates to:
+  /// **'aktif'**
+  String get mcpActive;
+
+  /// No description provided for @mcpInactive.
+  ///
+  /// In id, this message translates to:
+  /// **'nonaktif'**
+  String get mcpInactive;
+
+  /// No description provided for @noMcpServers.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada server MCP.'**
+  String get noMcpServers;
+
+  /// No description provided for @noPendingApprovals.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada pending'**
+  String get noPendingApprovals;
+
+  /// No description provided for @pendingDecisionCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} menunggu keputusan'**
+  String pendingDecisionCount(int count);
+
+  /// No description provided for @recentEvents.
+  ///
+  /// In id, this message translates to:
+  /// **'Events terbaru'**
+  String get recentEvents;
+
+  /// No description provided for @noApprovalRequests.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada permintaan izin.'**
+  String get noApprovalRequests;
+
+  /// No description provided for @historySection.
+  ///
+  /// In id, this message translates to:
+  /// **'Riwayat'**
+  String get historySection;
+
+  /// No description provided for @dashboardTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Dashboard'**
+  String get dashboardTitle;
+
+  /// No description provided for @runtimeCard.
+  ///
+  /// In id, this message translates to:
+  /// **'Runtime'**
+  String get runtimeCard;
+
+  /// No description provided for @routingCard.
+  ///
+  /// In id, this message translates to:
+  /// **'Routing'**
+  String get routingCard;
+
+  /// No description provided for @mcpCard.
+  ///
+  /// In id, this message translates to:
+  /// **'MCP'**
+  String get mcpCard;
+
+  /// No description provided for @approvalsCard.
+  ///
+  /// In id, this message translates to:
+  /// **'Approvals'**
+  String get approvalsCard;
+
+  /// No description provided for @doctorCard.
+  ///
+  /// In id, this message translates to:
+  /// **'Doctor'**
+  String get doctorCard;
+
+  /// No description provided for @moreTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'More'**
+  String get moreTitle;
+
+  /// No description provided for @daemonManualDetail.
+  ///
+  /// In id, this message translates to:
+  /// **'Daemon tidak di-bootstrap otomatis; gunakan koneksi manual di atas.'**
+  String get daemonManualDetail;
+
+  /// No description provided for @daemonReused.
+  ///
+  /// In id, this message translates to:
+  /// **'daemon berjalan (reuse)'**
+  String get daemonReused;
+
+  /// No description provided for @daemonReusedDetail.
+  ///
+  /// In id, this message translates to:
+  /// **'Terhubung ke daemon yang sudah sehat di {url}. Home: {home}'**
+  String daemonReusedDetail(String url, String home);
+
+  /// No description provided for @daemonSpawned.
+  ///
+  /// In id, this message translates to:
+  /// **'daemon di-spawn otomatis'**
+  String get daemonSpawned;
+
+  /// No description provided for @daemonSpawnedDetail.
+  ///
+  /// In id, this message translates to:
+  /// **'Agentd diluncurkan dari binary bundled (pid {pid}). Home: {home}. Log: {log}'**
+  String daemonSpawnedDetail(String pid, String home, String log);
+
+  /// No description provided for @daemonLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Daemon: {mode}'**
+  String daemonLabel(String mode);
+
+  /// No description provided for @approvalsNeedReview.
+  ///
+  /// In id, this message translates to:
+  /// **'Approval perlu diperiksa'**
+  String get approvalsNeedReview;
+
+  /// No description provided for @approvalsWaitingCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} approval menunggu'**
+  String approvalsWaitingCount(int count);
+
+  /// No description provided for @approvalsStaleCount.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal diperbarui · menampilkan jumlah terakhir yang diketahui'**
+  String get approvalsStaleCount;
+
+  /// No description provided for @approvalsStatusUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Status approval belum tersedia'**
+  String get approvalsStatusUnavailable;
+
+  /// No description provided for @approvalsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tinjau tindakan yang meminta izin'**
+  String get approvalsSubtitle;
+
+  /// No description provided for @searchMenuHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari menu'**
+  String get searchMenuHint;
+
+  /// No description provided for @cannotRefreshCount.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak dapat diperbarui; jumlah terakhir ditampilkan'**
+  String get cannotRefreshCount;
+
+  /// No description provided for @statusUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Status belum tersedia'**
+  String get statusUnavailable;
+
+  /// No description provided for @loadingApprovalStatus.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat status approval…'**
+  String get loadingApprovalStatus;
+
+  /// No description provided for @noActionsWaiting.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada tindakan menunggu'**
+  String get noActionsWaiting;
+
+  /// No description provided for @actionsWaitingCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} tindakan menunggu'**
+  String actionsWaitingCount(int count);
+
+  /// No description provided for @menuNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Menu tidak ditemukan.'**
+  String get menuNotFound;
+
+  /// No description provided for @turnSummaryTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} langkah agent selesai (total {seconds}s)'**
+  String turnSummaryTitle(int count, String seconds);
+
+  /// No description provided for @fileChanged.
+  ///
+  /// In id, this message translates to:
+  /// **'berubah'**
+  String get fileChanged;
+
+  /// No description provided for @openFileInPanel.
+  ///
+  /// In id, this message translates to:
+  /// **'Lihat isi file di panel'**
+  String get openFileInPanel;
+
+  /// No description provided for @viewDiffBackup.
+  ///
+  /// In id, this message translates to:
+  /// **'Lihat diff vs .bak'**
+  String get viewDiffBackup;
+
+  /// No description provided for @pendingCountSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} pending'**
+  String pendingCountSubtitle(int count);
 }
 
 class _AppLocalizationsDelegate

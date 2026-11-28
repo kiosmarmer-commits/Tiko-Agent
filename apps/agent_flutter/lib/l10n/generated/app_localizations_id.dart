@@ -594,4 +594,375 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get olderGroup => 'Lebih lama';
+
+  @override
+  String get loadingLabel => 'Memuat…';
+
+  @override
+  String get retryLabel => 'Coba lagi';
+
+  @override
+  String get errorPrefix => 'Error';
+
+  @override
+  String get reloadSessionsTooltip => 'Muat ulang sesi';
+
+  @override
+  String get noSessionsYet => 'Belum ada sesi.';
+
+  @override
+  String get reloadRunsTooltip => 'Muat ulang runs';
+
+  @override
+  String get runsTab => 'Runs';
+
+  @override
+  String get filesTab => 'Files';
+
+  @override
+  String get inspectorTitle => 'Inspector';
+
+  @override
+  String get noSnapshotYet => 'Belum ada snapshot — tekan muat ulang.';
+
+  @override
+  String get noRunsRecorded => 'Belum ada run terekam.';
+
+  @override
+  String get noArtifactsLoaded => 'Belum ada file artifacts yang dimuat.';
+
+  @override
+  String get listTruncatedHint => 'Daftar terpotong — buka halaman Artifacts.';
+
+  @override
+  String get badgeRunning => 'RUNNING';
+
+  @override
+  String get badgeError => 'ERROR';
+
+  @override
+  String get badgeFailed => 'GAGAL';
+
+  @override
+  String get badgeDone => 'SELESAI';
+
+  @override
+  String get noInput => '(tanpa input)';
+
+  @override
+  String stepsCount(int count) {
+    return '$count langkah';
+  }
+
+  @override
+  String actionSent(String action, String preview) {
+    return 'Aksi \"$action\" terkirim$preview';
+  }
+
+  @override
+  String surfaceActionFailed(String error) {
+    return 'Gagal mengirim aksi surface: $error';
+  }
+
+  @override
+  String fileDownloaded(String name) {
+    return 'File terunduh: $name';
+  }
+
+  @override
+  String downloadFileFailed(String error) {
+    return 'Gagal mengunduh file: $error';
+  }
+
+  @override
+  String get artifactPublishedTitle => 'Artifact dipublikasikan';
+
+  @override
+  String get artifactPublishedBody =>
+      'Salinan read-only tersimpan di workspace daemon:';
+
+  @override
+  String get copyShareMessage => 'Salin pesan share';
+
+  @override
+  String publishFailed(String error) {
+    return 'Gagal mempublikasikan: $error';
+  }
+
+  @override
+  String get layerEntryDeleteFailed =>
+      'Entri lapisan tidak ditemukan atau gagal dihapus.';
+
+  @override
+  String modelAvailableTitle(String provider) {
+    return 'Model tersedia — $provider';
+  }
+
+  @override
+  String providerNotFound(String provider) {
+    return 'Provider \"$provider\" tidak ditemukan.';
+  }
+
+  @override
+  String providerSwitchFailed(String error) {
+    return 'Gagal mengganti provider: $error';
+  }
+
+  @override
+  String openPageHint(String page) {
+    return 'Buka halaman $page';
+  }
+
+  @override
+  String get reloadAdminData => 'Muat ulang data admin';
+
+  @override
+  String get reloadAdminHint => 'Semua GET dashboard dipanggil ulang';
+
+  @override
+  String approvalStale(String id) {
+    return 'Approval $id tidak lagi pending atau sudah kedaluwarsa.';
+  }
+
+  @override
+  String approvalDecisionFailed(String error) {
+    return 'Gagal mengirim keputusan approval: $error';
+  }
+
+  @override
+  String get sessionRenameNotFound => 'Sesi tidak ditemukan atau gagal diubah.';
+
+  @override
+  String sessionRenameFailed(String error) {
+    return 'Gagal mengubah nama sesi: $error';
+  }
+
+  @override
+  String get sessionDeleteNotFound =>
+      'Sesi tidak ditemukan atau gagal dihapus.';
+
+  @override
+  String sessionDeleteFailed(String error) {
+    return 'Gagal menghapus sesi: $error';
+  }
+
+  @override
+  String sessionPinFailed(String error) {
+    return 'Gagal mengubah sematan sesi: $error';
+  }
+
+  @override
+  String sessionArchiveFailed(String error) {
+    return 'Gagal mengubah arsip sesi: $error';
+  }
+
+  @override
+  String sessionDuplicateFailed(String error) {
+    return 'Gagal menduplikat sesi: $error';
+  }
+
+  @override
+  String exportConversationTitle(String format) {
+    return 'Ekspor percakapan ($format)';
+  }
+
+  @override
+  String get emptyContent => '(kosong)';
+
+  @override
+  String sessionExportFailed(String error) {
+    return 'Gagal mengekspor sesi: $error';
+  }
+
+  @override
+  String bulkDeletePartial(int deleted, int total) {
+    return 'Sebagian sesi gagal dihapus ($deleted/$total).';
+  }
+
+  @override
+  String bulkDeleteFailed(String error) {
+    return 'Gagal menghapus sesi terpilih: $error';
+  }
+
+  @override
+  String get memoryDeleteNotFound =>
+      'Memori tidak ditemukan atau gagal dihapus.';
+
+  @override
+  String memoryDeleteFailed(String error) {
+    return 'Gagal menghapus memori: $error';
+  }
+
+  @override
+  String ttsUnavailable(String error) {
+    return 'TTS tidak tersedia: $error';
+  }
+
+  @override
+  String voiceUnavailable(String error) {
+    return 'Suara tidak tersedia: $error';
+  }
+
+  @override
+  String sendMessageFailed(String error) {
+    return 'Gagal mengirim pesan: $error';
+  }
+
+  @override
+  String get pickModelTooltip => 'Pilih model AI untuk sesi ini';
+
+  @override
+  String contextRefTooltip(String kind, String target) {
+    return 'Context reference $kind: $target';
+  }
+
+  @override
+  String get reloadTooltip => 'Muat ulang';
+
+  @override
+  String get noHealthData => 'belum ada data kesehatan';
+
+  @override
+  String get healthy => 'sehat';
+
+  @override
+  String get circuitOpen => 'circuit open';
+
+  @override
+  String failuresCount(int count) {
+    return '$count gagal';
+  }
+
+  @override
+  String get mcpActive => 'aktif';
+
+  @override
+  String get mcpInactive => 'nonaktif';
+
+  @override
+  String get noMcpServers => 'Tidak ada server MCP.';
+
+  @override
+  String get noPendingApprovals => 'Tidak ada pending';
+
+  @override
+  String pendingDecisionCount(int count) {
+    return '$count menunggu keputusan';
+  }
+
+  @override
+  String get recentEvents => 'Events terbaru';
+
+  @override
+  String get noApprovalRequests => 'Tidak ada permintaan izin.';
+
+  @override
+  String get historySection => 'Riwayat';
+
+  @override
+  String get dashboardTitle => 'Dashboard';
+
+  @override
+  String get runtimeCard => 'Runtime';
+
+  @override
+  String get routingCard => 'Routing';
+
+  @override
+  String get mcpCard => 'MCP';
+
+  @override
+  String get approvalsCard => 'Approvals';
+
+  @override
+  String get doctorCard => 'Doctor';
+
+  @override
+  String get moreTitle => 'More';
+
+  @override
+  String get daemonManualDetail =>
+      'Daemon tidak di-bootstrap otomatis; gunakan koneksi manual di atas.';
+
+  @override
+  String get daemonReused => 'daemon berjalan (reuse)';
+
+  @override
+  String daemonReusedDetail(String url, String home) {
+    return 'Terhubung ke daemon yang sudah sehat di $url. Home: $home';
+  }
+
+  @override
+  String get daemonSpawned => 'daemon di-spawn otomatis';
+
+  @override
+  String daemonSpawnedDetail(String pid, String home, String log) {
+    return 'Agentd diluncurkan dari binary bundled (pid $pid). Home: $home. Log: $log';
+  }
+
+  @override
+  String daemonLabel(String mode) {
+    return 'Daemon: $mode';
+  }
+
+  @override
+  String get approvalsNeedReview => 'Approval perlu diperiksa';
+
+  @override
+  String approvalsWaitingCount(int count) {
+    return '$count approval menunggu';
+  }
+
+  @override
+  String get approvalsStaleCount =>
+      'Gagal diperbarui · menampilkan jumlah terakhir yang diketahui';
+
+  @override
+  String get approvalsStatusUnavailable => 'Status approval belum tersedia';
+
+  @override
+  String get approvalsSubtitle => 'Tinjau tindakan yang meminta izin';
+
+  @override
+  String get searchMenuHint => 'Cari menu';
+
+  @override
+  String get cannotRefreshCount =>
+      'Tidak dapat diperbarui; jumlah terakhir ditampilkan';
+
+  @override
+  String get statusUnavailable => 'Status belum tersedia';
+
+  @override
+  String get loadingApprovalStatus => 'Memuat status approval…';
+
+  @override
+  String get noActionsWaiting => 'Tidak ada tindakan menunggu';
+
+  @override
+  String actionsWaitingCount(int count) {
+    return '$count tindakan menunggu';
+  }
+
+  @override
+  String get menuNotFound => 'Menu tidak ditemukan.';
+
+  @override
+  String turnSummaryTitle(int count, String seconds) {
+    return '$count langkah agent selesai (total ${seconds}s)';
+  }
+
+  @override
+  String get fileChanged => 'berubah';
+
+  @override
+  String get openFileInPanel => 'Lihat isi file di panel';
+
+  @override
+  String get viewDiffBackup => 'Lihat diff vs .bak';
+
+  @override
+  String pendingCountSubtitle(int count) {
+    return '$count pending';
+  }
 }

@@ -593,4 +593,373 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get olderGroup => 'Older';
+
+  @override
+  String get loadingLabel => 'Loading…';
+
+  @override
+  String get retryLabel => 'Retry';
+
+  @override
+  String get errorPrefix => 'Error';
+
+  @override
+  String get reloadSessionsTooltip => 'Reload sessions';
+
+  @override
+  String get noSessionsYet => 'No sessions yet.';
+
+  @override
+  String get reloadRunsTooltip => 'Reload runs';
+
+  @override
+  String get runsTab => 'Runs';
+
+  @override
+  String get filesTab => 'Files';
+
+  @override
+  String get inspectorTitle => 'Inspector';
+
+  @override
+  String get noSnapshotYet => 'No snapshot yet — press reload.';
+
+  @override
+  String get noRunsRecorded => 'No runs recorded.';
+
+  @override
+  String get noArtifactsLoaded => 'No artifact files loaded.';
+
+  @override
+  String get listTruncatedHint => 'List truncated — open the Artifacts page.';
+
+  @override
+  String get badgeRunning => 'RUNNING';
+
+  @override
+  String get badgeError => 'ERROR';
+
+  @override
+  String get badgeFailed => 'FAILED';
+
+  @override
+  String get badgeDone => 'DONE';
+
+  @override
+  String get noInput => '(no input)';
+
+  @override
+  String stepsCount(int count) {
+    return '$count steps';
+  }
+
+  @override
+  String actionSent(String action, String preview) {
+    return 'Action \"$action\" sent$preview';
+  }
+
+  @override
+  String surfaceActionFailed(String error) {
+    return 'Failed to send surface action: $error';
+  }
+
+  @override
+  String fileDownloaded(String name) {
+    return 'File downloaded: $name';
+  }
+
+  @override
+  String downloadFileFailed(String error) {
+    return 'Failed to download file: $error';
+  }
+
+  @override
+  String get artifactPublishedTitle => 'Artifact published';
+
+  @override
+  String get artifactPublishedBody =>
+      'A read-only copy is saved in the daemon workspace:';
+
+  @override
+  String get copyShareMessage => 'Copy share message';
+
+  @override
+  String publishFailed(String error) {
+    return 'Failed to publish: $error';
+  }
+
+  @override
+  String get layerEntryDeleteFailed =>
+      'Layer entry not found or failed to delete.';
+
+  @override
+  String modelAvailableTitle(String provider) {
+    return 'Available models — $provider';
+  }
+
+  @override
+  String providerNotFound(String provider) {
+    return 'Provider \"$provider\" not found.';
+  }
+
+  @override
+  String providerSwitchFailed(String error) {
+    return 'Failed to switch provider: $error';
+  }
+
+  @override
+  String openPageHint(String page) {
+    return 'Open the $page page';
+  }
+
+  @override
+  String get reloadAdminData => 'Reload admin data';
+
+  @override
+  String get reloadAdminHint => 'All dashboard GETs are re-issued';
+
+  @override
+  String approvalStale(String id) {
+    return 'Approval $id is no longer pending or has expired.';
+  }
+
+  @override
+  String approvalDecisionFailed(String error) {
+    return 'Failed to send approval decision: $error';
+  }
+
+  @override
+  String get sessionRenameNotFound => 'Session not found or failed to rename.';
+
+  @override
+  String sessionRenameFailed(String error) {
+    return 'Failed to rename session: $error';
+  }
+
+  @override
+  String get sessionDeleteNotFound => 'Session not found or failed to delete.';
+
+  @override
+  String sessionDeleteFailed(String error) {
+    return 'Failed to delete session: $error';
+  }
+
+  @override
+  String sessionPinFailed(String error) {
+    return 'Failed to update session pin: $error';
+  }
+
+  @override
+  String sessionArchiveFailed(String error) {
+    return 'Failed to update session archive: $error';
+  }
+
+  @override
+  String sessionDuplicateFailed(String error) {
+    return 'Failed to duplicate session: $error';
+  }
+
+  @override
+  String exportConversationTitle(String format) {
+    return 'Export conversation ($format)';
+  }
+
+  @override
+  String get emptyContent => '(empty)';
+
+  @override
+  String sessionExportFailed(String error) {
+    return 'Failed to export session: $error';
+  }
+
+  @override
+  String bulkDeletePartial(int deleted, int total) {
+    return 'Some sessions failed to delete ($deleted/$total).';
+  }
+
+  @override
+  String bulkDeleteFailed(String error) {
+    return 'Failed to delete selected sessions: $error';
+  }
+
+  @override
+  String get memoryDeleteNotFound => 'Memory not found or failed to delete.';
+
+  @override
+  String memoryDeleteFailed(String error) {
+    return 'Failed to delete memory: $error';
+  }
+
+  @override
+  String ttsUnavailable(String error) {
+    return 'TTS unavailable: $error';
+  }
+
+  @override
+  String voiceUnavailable(String error) {
+    return 'Voice unavailable: $error';
+  }
+
+  @override
+  String sendMessageFailed(String error) {
+    return 'Failed to send message: $error';
+  }
+
+  @override
+  String get pickModelTooltip => 'Choose the AI model for this session';
+
+  @override
+  String contextRefTooltip(String kind, String target) {
+    return 'Context reference $kind: $target';
+  }
+
+  @override
+  String get reloadTooltip => 'Reload';
+
+  @override
+  String get noHealthData => 'no health data yet';
+
+  @override
+  String get healthy => 'healthy';
+
+  @override
+  String get circuitOpen => 'circuit open';
+
+  @override
+  String failuresCount(int count) {
+    return '$count failures';
+  }
+
+  @override
+  String get mcpActive => 'active';
+
+  @override
+  String get mcpInactive => 'inactive';
+
+  @override
+  String get noMcpServers => 'No MCP servers.';
+
+  @override
+  String get noPendingApprovals => 'Nothing pending';
+
+  @override
+  String pendingDecisionCount(int count) {
+    return '$count awaiting decision';
+  }
+
+  @override
+  String get recentEvents => 'Recent events';
+
+  @override
+  String get noApprovalRequests => 'No approval requests.';
+
+  @override
+  String get historySection => 'History';
+
+  @override
+  String get dashboardTitle => 'Dashboard';
+
+  @override
+  String get runtimeCard => 'Runtime';
+
+  @override
+  String get routingCard => 'Routing';
+
+  @override
+  String get mcpCard => 'MCP';
+
+  @override
+  String get approvalsCard => 'Approvals';
+
+  @override
+  String get doctorCard => 'Doctor';
+
+  @override
+  String get moreTitle => 'More';
+
+  @override
+  String get daemonManualDetail =>
+      'The daemon is not auto-bootstrapped; use the manual connection above.';
+
+  @override
+  String get daemonReused => 'daemon running (reused)';
+
+  @override
+  String daemonReusedDetail(String url, String home) {
+    return 'Connected to an already healthy daemon at $url. Home: $home';
+  }
+
+  @override
+  String get daemonSpawned => 'daemon auto-spawned';
+
+  @override
+  String daemonSpawnedDetail(String pid, String home, String log) {
+    return 'Agentd launched from the bundled binary (pid $pid). Home: $home. Log: $log';
+  }
+
+  @override
+  String daemonLabel(String mode) {
+    return 'Daemon: $mode';
+  }
+
+  @override
+  String get approvalsNeedReview => 'Approvals need review';
+
+  @override
+  String approvalsWaitingCount(int count) {
+    return '$count approvals waiting';
+  }
+
+  @override
+  String get approvalsStaleCount =>
+      'Update failed · showing the last known count';
+
+  @override
+  String get approvalsStatusUnavailable => 'Approval status unavailable';
+
+  @override
+  String get approvalsSubtitle => 'Review actions that request permission';
+
+  @override
+  String get searchMenuHint => 'Search menu';
+
+  @override
+  String get cannotRefreshCount =>
+      'Cannot refresh; showing the last known count';
+
+  @override
+  String get statusUnavailable => 'Status unavailable';
+
+  @override
+  String get loadingApprovalStatus => 'Loading approval status…';
+
+  @override
+  String get noActionsWaiting => 'No actions waiting';
+
+  @override
+  String actionsWaitingCount(int count) {
+    return '$count actions waiting';
+  }
+
+  @override
+  String get menuNotFound => 'Menu not found.';
+
+  @override
+  String turnSummaryTitle(int count, String seconds) {
+    return '$count agent steps completed (total ${seconds}s)';
+  }
+
+  @override
+  String get fileChanged => 'changed';
+
+  @override
+  String get openFileInPanel => 'View file contents in the panel';
+
+  @override
+  String get viewDiffBackup => 'View diff vs .bak';
+
+  @override
+  String pendingCountSubtitle(int count) {
+    return '$count pending';
+  }
 }

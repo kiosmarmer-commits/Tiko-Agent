@@ -33,6 +33,8 @@ class SessionsPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     return Container(
       width: 240,
       decoration: BoxDecoration(
@@ -43,14 +45,14 @@ class SessionsPane extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PaneHeader(
-            title: 'History',
+            title: loc.historyTitle,
             online: online,
             actions: [
               if (onRefresh != null)
                 IconButton(
                   onPressed: onRefresh,
                   icon: const Icon(Icons.refresh, size: 20),
-                  tooltip: 'Muat ulang sesi',
+                  tooltip: loc.reloadSessionsTooltip,
                 ),
             ],
           ),
@@ -65,7 +67,7 @@ class SessionsPane extends StatelessWidget {
             ),
           Expanded(
             child: sessions.isEmpty
-                ? StatusViews.empty(context, message: 'Belum ada sesi.')
+                ? StatusViews.empty(context, message: loc.noSessionsYet)
                 : Material(
                     color: Colors.transparent,
                     child: ListView(
@@ -82,15 +84,15 @@ class SessionsPane extends StatelessWidget {
                             title: Text(
                               session.title.trim().isEmpty ||
                                       session.title == session.id
-                                  ? 'Percakapan tanpa judul'
+                                  ? loc.untitledConversation
                                   : session.displayTitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             subtitle: Text(
-                              '${sessionAgeLabel(AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('id')), session.updatedAt)} · '
-                              '${session.channel.isEmpty ? 'lokal' : session.channel}'
-                              ' · ${session.turns} turn',
+                              '${sessionAgeLabel(loc, session.updatedAt)} · '
+                              '${session.channel.isEmpty ? loc.localChannel : session.channel}'
+                              ' · ${loc.turnCount(session.turns)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -147,6 +149,8 @@ class _InspectorPaneState extends State<InspectorPane> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     return Container(
       width: 320,
       decoration: BoxDecoration(
@@ -157,14 +161,14 @@ class _InspectorPaneState extends State<InspectorPane> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PaneHeader(
-            title: 'Inspector',
+            title: loc.inspectorTitle,
             online: widget.online,
             actions: [
               if (_showRuns && widget.onLoadRuns != null)
                 IconButton(
                   onPressed: widget.onLoadRuns,
                   icon: const Icon(Icons.refresh, size: 20),
-                  tooltip: 'Muat ulang runs',
+                  tooltip: loc.reloadRunsTooltip,
                 ),
               ToggleButtons(
                 isSelected: [_showRuns, !_showRuns],
@@ -181,14 +185,14 @@ class _InspectorPaneState extends State<InspectorPane> {
                 borderRadius: BorderRadius.circular(8),
                 constraints: const BoxConstraints(minHeight: 30, minWidth: 30),
                 textStyle: const TextStyle(fontSize: 11),
-                children: const [
+                children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('Runs'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(loc.runsTab),
                   ),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('Files'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(loc.filesTab),
                   ),
                 ],
               ),
@@ -196,7 +200,7 @@ class _InspectorPaneState extends State<InspectorPane> {
                 IconButton(
                   onPressed: widget.onClose,
                   icon: const Icon(Icons.close, size: 20),
-                  tooltip: 'Tutup inspector',
+                  tooltip: loc.closeInspector,
                 ),
             ],
           ),
@@ -210,6 +214,8 @@ class _InspectorPaneState extends State<InspectorPane> {
   }
 
   Widget _runsBody(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final snap = widget.runsSnapshot;
     final children = <Widget>[
       if (widget.runsError != null)
@@ -230,12 +236,12 @@ class _InspectorPaneState extends State<InspectorPane> {
       children.add(
         StatusViews.empty(
           context,
-          message: 'Belum ada snapshot \u2014 tekan muat ulang.',
+          message: loc.noSnapshotYet,
         ),
       );
     } else if (entries.isEmpty) {
       children.add(
-        StatusViews.empty(context, message: 'Belum ada run terekam.'),
+        StatusViews.empty(context, message: loc.noRunsRecorded),
       );
     } else {
       for (final entry in entries) {
@@ -249,6 +255,8 @@ class _InspectorPaneState extends State<InspectorPane> {
   }
 
   Widget _artifactsBody(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final listing = widget.artifactsListing;
     if (widget.artifactsError != null) {
       return StatusViews.errorBanner(
@@ -260,7 +268,7 @@ class _InspectorPaneState extends State<InspectorPane> {
     if (listing == null || listing.files.isEmpty) {
       return StatusViews.empty(
         context,
-        message: 'Belum ada file artifacts yang dimuat.',
+        message: loc.noArtifactsLoaded,
       );
     }
     return Material(
@@ -271,7 +279,7 @@ class _InspectorPaneState extends State<InspectorPane> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: Text(
-                'Daftar terpotong \u2014 buka halaman Artifacts.',
+                loc.listTruncatedHint,
                 style: TextStyle(color: context.simpulMuted),
               ),
             ),
@@ -307,6 +315,8 @@ class _RunTileCompact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
     final danger = (!active && run.success == false) || run.error != null;
     final badgeColor = active
         ? context.simpulInfo
@@ -314,10 +324,10 @@ class _RunTileCompact extends StatelessWidget {
         ? context.simpulDanger
         : context.simpulSuccess;
     final badgeText = active
-        ? 'RUNNING'
+        ? loc.badgeRunning
         : run.state == 'error'
-        ? 'ERROR'
-        : (run.success == false ? 'GAGAL' : 'SELESAI');
+        ? loc.badgeError
+        : (run.success == false ? loc.badgeFailed : loc.badgeDone);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Container(
@@ -333,7 +343,7 @@ class _RunTileCompact extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    run.input.isEmpty ? '(tanpa input)' : run.input,
+                    run.input.isEmpty ? loc.noInput : run.input,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -365,7 +375,7 @@ class _RunTileCompact extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${run.session} \u00b7 ${run.steps.length} langkah'
+              '${run.session} · ${loc.stepsCount(run.steps.length)}'
               '${run.tokensUsed > 0 ? ' \u00b7 ${run.tokensUsed} token' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
