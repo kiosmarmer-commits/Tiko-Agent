@@ -1141,5 +1141,13 @@
   "rowScanDuration": "Scan duration",
   "pluginStatusPending": "awaiting consent",
   "pluginStatusRegistered": "registered",
-  "pluginStatusInactive": "inactive"
+  "pluginStatusInactive": "inactive",
+  "eventsSubtitle": "{count} runtime events",
+  "eventsFeedNote": "The feed refreshes every 15 seconds; approval decisions from all clients appear here.",
+  "noEvents": "No events yet.",
+  "channelsSubtitleEmpty": "Gateway channel status",
+  "channelsSubtitle": "{total} channels · {active} active · setup via env + restart",
+  "noChannelData": "No channel data yet.",
+  "setupTitle": "Setup",
+  "channelsSetupBody": "Channels are configured through environment variables when the daemon starts (telegram/discord/email/whatsapp/slack/signal/matrix/openai). The GUI is read-only: change the env and restart the daemon to apply."
 }

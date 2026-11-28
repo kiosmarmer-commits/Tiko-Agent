@@ -2148,5 +2148,36 @@
   "pluginStatusInactive": "tidak aktif",
   "@pluginStatusPending": {},
   "@pluginStatusRegistered": {},
-  "@pluginStatusInactive": {}
+  "@pluginStatusInactive": {},
+  "eventsSubtitle": "{count} event runtime",
+  "eventsFeedNote": "Feed diperbarui tiap 15 detik; keputusan approval muncul di sini dari semua client.",
+  "noEvents": "Belum ada event.",
+  "channelsSubtitleEmpty": "Status channel gateway",
+  "channelsSubtitle": "{total} channel · {active} aktif · setup via env + restart",
+  "noChannelData": "Belum ada data channel.",
+  "setupTitle": "Setup",
+  "channelsSetupBody": "Channel dikonfigurasi lewat variabel environment saat daemon start (telegram/discord/email/whatsapp/slack/signal/matrix/openai). GUI bersifat read-only: ubah env lalu restart daemon untuk menerapkan.",
+  "@eventsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@channelsSubtitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "active": {
+        "type": "int"
+      }
+    }
+  },
+  "@eventsFeedNote": {},
+  "@noEvents": {},
+  "@channelsSubtitleEmpty": {},
+  "@noChannelData": {},
+  "@setupTitle": {},
+  "@channelsSetupBody": {}
 }

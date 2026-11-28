@@ -2369,4 +2369,34 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get pluginStatusInactive => 'tidak aktif';
+
+  @override
+  String eventsSubtitle(int count) {
+    return '$count event runtime';
+  }
+
+  @override
+  String get eventsFeedNote =>
+      'Feed diperbarui tiap 15 detik; keputusan approval muncul di sini dari semua client.';
+
+  @override
+  String get noEvents => 'Belum ada event.';
+
+  @override
+  String get channelsSubtitleEmpty => 'Status channel gateway';
+
+  @override
+  String channelsSubtitle(int total, int active) {
+    return '$total channel · $active aktif · setup via env + restart';
+  }
+
+  @override
+  String get noChannelData => 'Belum ada data channel.';
+
+  @override
+  String get setupTitle => 'Setup';
+
+  @override
+  String get channelsSetupBody =>
+      'Channel dikonfigurasi lewat variabel environment saat daemon start (telegram/discord/email/whatsapp/slack/signal/matrix/openai). GUI bersifat read-only: ubah env lalu restart daemon untuk menerapkan.';
 }

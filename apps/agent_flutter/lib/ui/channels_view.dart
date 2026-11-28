@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -29,6 +30,7 @@ class ChannelsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final snapshot = this.snapshot;
     final activeCount = snapshot?.channels.where((c) => c.active).length ?? 0;
     return Column(
@@ -36,16 +38,15 @@ class ChannelsPage extends StatelessWidget {
         PageHeader(
           title: 'Channels',
           subtitle: snapshot == null
-              ? 'Status channel gateway'
-              : '${snapshot.channels.length} channel \u00b7 $activeCount aktif '
-                  '\u00b7 setup via env + restart',
+              ? loc.channelsSubtitleEmpty
+              : loc.channelsSubtitle(snapshot.channels.length, activeCount),
           online: online,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (onRefresh != null)
                 IconButton(
-                  tooltip: 'Muat ulang',
+                  tooltip: loc.reloadTooltip,
                   onPressed: onRefresh, icon: const Icon(Icons.refresh)),
             ],
           ),
@@ -55,17 +56,14 @@ class ChannelsPage extends StatelessWidget {
             StatusViews.errorBanner(context, error!, onRetry: onRefresh),
         Expanded(
           child: snapshot == null
-              ? StatusViews.empty(context, message: 'Belum ada data channel.')
+              ? StatusViews.empty(context, message: loc.noChannelData)
               : ListView(
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     _SectionCard(
-                      title: 'Setup',
+                      title: loc.setupTitle,
                       child: Text(
-                        'Channel dikonfigurasi lewat variabel environment '
-                        'saat daemon start (telegram/discord/email/whatsapp/'
-                        'slack/signal/matrix/openai). GUI bersifat read-only: '
-                        'ubah env lalu restart daemon untuk menerapkan.',
+                        loc.channelsSetupBody,
                         style: TextStyle(
                             color: context.simpulMuted, fontSize: 12),
                       ),
@@ -120,7 +118,10 @@ class _ChannelCard extends StatelessWidget {
                   color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(channel.active ? 'aktif' : 'nonaktif',
+                child: Text(
+                    channel.active
+                        ? locOf(context).mcpActive
+                        : locOf(context).mcpInactive,
                     style: TextStyle(
                         color: color,
                         fontSize: 11,

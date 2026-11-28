@@ -4003,6 +4003,54 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'tidak aktif'**
   String get pluginStatusInactive;
+
+  /// No description provided for @eventsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} event runtime'**
+  String eventsSubtitle(int count);
+
+  /// No description provided for @eventsFeedNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Feed diperbarui tiap 15 detik; keputusan approval muncul di sini dari semua client.'**
+  String get eventsFeedNote;
+
+  /// No description provided for @noEvents.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada event.'**
+  String get noEvents;
+
+  /// No description provided for @channelsSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Status channel gateway'**
+  String get channelsSubtitleEmpty;
+
+  /// No description provided for @channelsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{total} channel · {active} aktif · setup via env + restart'**
+  String channelsSubtitle(int total, int active);
+
+  /// No description provided for @noChannelData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data channel.'**
+  String get noChannelData;
+
+  /// No description provided for @setupTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Setup'**
+  String get setupTitle;
+
+  /// No description provided for @channelsSetupBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Channel dikonfigurasi lewat variabel environment saat daemon start (telegram/discord/email/whatsapp/slack/signal/matrix/openai). GUI bersifat read-only: ubah env lalu restart daemon untuk menerapkan.'**
+  String get channelsSetupBody;
 }
 
 class _AppLocalizationsDelegate

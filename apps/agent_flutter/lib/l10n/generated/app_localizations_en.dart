@@ -2365,4 +2365,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginStatusInactive => 'inactive';
+
+  @override
+  String eventsSubtitle(int count) {
+    return '$count runtime events';
+  }
+
+  @override
+  String get eventsFeedNote =>
+      'The feed refreshes every 15 seconds; approval decisions from all clients appear here.';
+
+  @override
+  String get noEvents => 'No events yet.';
+
+  @override
+  String get channelsSubtitleEmpty => 'Gateway channel status';
+
+  @override
+  String channelsSubtitle(int total, int active) {
+    return '$total channels · $active active · setup via env + restart';
+  }
+
+  @override
+  String get noChannelData => 'No channel data yet.';
+
+  @override
+  String get setupTitle => 'Setup';
+
+  @override
+  String get channelsSetupBody =>
+      'Channels are configured through environment variables when the daemon starts (telegram/discord/email/whatsapp/slack/signal/matrix/openai). The GUI is read-only: change the env and restart the daemon to apply.';
 }
