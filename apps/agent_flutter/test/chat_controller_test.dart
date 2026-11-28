@@ -3,8 +3,27 @@ import 'dart:convert';
 
 import 'package:agent_flutter/agent_api_client.dart';
 import 'package:agent_flutter/data/agent_repository.dart';
+import 'package:agent_flutter/data/models.dart';
 import 'package:agent_flutter/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _FakeSessionRepo extends HttpAgentRepository {
+  _FakeSessionRepo(super.client);
+
+  @override
+  Future<List<SessionMessage>> sessionMessages(
+    String sessionId, {
+    int limit = 50,
+    int offset = 0,
+  }) async => [
+        const SessionMessage(
+          role: 'user',
+          content: 'hai',
+          at: '2025-01-01T08:00:00.000',
+        ),
+        const SessionMessage(role: 'assistant', content: 'halo juga'),
+      ];
+}
 
 class _FakeAgentApiClient extends AgentApiClient {
   _FakeAgentApiClient() : super(baseUrl: 'http://127.0.0.1:1', token: 'test');
@@ -437,5 +456,64 @@ void main() {
     await controller.send('pesan nyata');
 
     expect(controller.drafts['flutter:default'], '');
+  });
+
+  test('frame chat.usage tersimpan ke lastTurnUsage dan direset turn baru',
+      () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {
+          'type': 'chat.usage',
+          'tokens': 421,
+          'prompt': 100,
+          'completion': 321,
+        };
+        yield {'type': 'text', 'text': 'jawaban'};
+        yield {'type': 'done'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('hitung token');
+
+    expect(controller.lastTurnUsage, isNotNull);
+    expect(controller.lastTurnUsage!['tokens'], 421);
+    expect(controller.lastTurnUsage!['prompt'], 100);
+    expect(controller.lastTurnUsage!['completion'], 321);
+
+    client.streamHandler = (_) async* {
+      yield {'type': 'text', 'text': 'tanpa usage'};
+      yield {'type': 'done'};
+    };
+    await controller.send('lagi');
+    expect(controller.lastTurnUsage, isNull);
+  });
+
+  test('openSession memuat timestamp riwayat ke pesan', () async {
+    final controller = ChatController(_FakeSessionRepo(_FakeAgentApiClient()));
+    addTearDown(controller.dispose);
+
+    await controller.openSession('sesi-lama');
+
+    expect(controller.messages, hasLength(2));
+    expect(controller.messages[0]['text'], 'hai');
+    expect(controller.messages[0]['ts'], '2025-01-01T08:00:00.000');
+    expect(controller.messages[1]['text'], 'halo juga');
+    expect(controller.messages[1].containsKey('ts'), isFalse);
+  });
+
+  test('attachmentsFromRaw fail-soft pada JSON korup atau kosong', () {
+    expect(ChatController.attachmentsFromRaw(null), isEmpty);
+    expect(ChatController.attachmentsFromRaw(''), isEmpty);
+    expect(ChatController.attachmentsFromRaw('bukan json'), isEmpty);
+
+    final parsed = ChatController.attachmentsFromRaw(
+      jsonEncode([
+        {'name': 'a.txt', 'mime': 'text/plain', 'data_base64': 'aGk='},
+      ]),
+    );
+    expect(parsed, hasLength(1));
+    expect(parsed.single.name, 'a.txt');
+    expect(parsed.single.dataBase64, 'aGk=');
   });
 }
