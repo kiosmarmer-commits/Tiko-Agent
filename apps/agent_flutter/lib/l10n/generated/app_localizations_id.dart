@@ -1266,4 +1266,118 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get createButton => 'Buat';
+
+  @override
+  String get automationTitle => 'Automation';
+
+  @override
+  String get automationSubtitleEmpty => 'Cron job scheduler daemon';
+
+  @override
+  String automationSubtitle(int count, int active) {
+    return '$count job · $active aktif · disimpan durabel di jobs.json';
+  }
+
+  @override
+  String get createJobTooltip => 'Buat job baru';
+
+  @override
+  String get noJobsData => 'Belum ada data job.';
+
+  @override
+  String get jobsEmptyGuide =>
+      'Belum ada job terjadwal. Buat cron (mis. 0 9 * * *) dan prompt; daemon menjalankan prompt pada jadwal persetujuan lewat kredensial siapa pun. Klik ikon + untuk membuat job pertama.';
+
+  @override
+  String get jobsGuide =>
+      'Job adalah prompt terjadwal yang berjalan pada scheduler daemon (tick ≈ 20 detik). missed_policy menentukan perilaku saat daemon mati: skip tidak mengirim ulang, run_once menjalankan sekali setelah hidup, catch_up mengejar semua jadwal terlewat.';
+
+  @override
+  String get jobToggleFailed => 'Gagal mengubah job';
+
+  @override
+  String get jobTriggerFailed => 'Gagal memicu job';
+
+  @override
+  String get jobNotFoundPending =>
+      'job tidak ditemukan atau sedang delivery-pending';
+
+  @override
+  String get createJobTitle => 'Buat cron job';
+
+  @override
+  String get cronLabel => 'Cron (5 field)';
+
+  @override
+  String get cronInvalid => 'wajib ekspresi cron 5 field';
+
+  @override
+  String get promptLabel => 'Prompt';
+
+  @override
+  String get promptHint => 'Ringkas berita teknologi hari ini';
+
+  @override
+  String get promptRequired => 'prompt wajib diisi';
+
+  @override
+  String get channelLabel => 'Channel (default http)';
+
+  @override
+  String get channelRequired => 'channel wajib diisi';
+
+  @override
+  String get timezoneLabel => 'Timezone IANA (default UTC)';
+
+  @override
+  String get jobCreateFailed => 'Gagal membuat job';
+
+  @override
+  String get deleteJobTitle => 'Hapus job?';
+
+  @override
+  String deleteJobBody(String id) {
+    return 'Job \"$id\" beserta jadwalnya dihapus permanen.';
+  }
+
+  @override
+  String get jobNotFound => 'job tidak ditemukan';
+
+  @override
+  String get jobDeleteFailed => 'Gagal menghapus job';
+
+  @override
+  String missedAgo(String duration) {
+    return 'terlewat $duration lalu';
+  }
+
+  @override
+  String withinDuration(String duration) {
+    return 'dalam $duration';
+  }
+
+  @override
+  String lastRunAt(String time) {
+    return '· terakhir $time';
+  }
+
+  @override
+  String durDays(int n) {
+    return '$n hr';
+  }
+
+  @override
+  String durHours(int n, int m) {
+    return '$n j $m m';
+  }
+
+  @override
+  String durMinutes(int n) {
+    return '$n m';
+  }
+
+  @override
+  String durSeconds(int n) {
+    return '$n s';
+  }
 }

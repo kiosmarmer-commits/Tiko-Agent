@@ -1263,4 +1263,117 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createButton => 'Create';
+
+  @override
+  String get automationTitle => 'Automation';
+
+  @override
+  String get automationSubtitleEmpty => 'Daemon cron job scheduler';
+
+  @override
+  String automationSubtitle(int count, int active) {
+    return '$count jobs · $active active · stored durably in jobs.json';
+  }
+
+  @override
+  String get createJobTooltip => 'Create new job';
+
+  @override
+  String get noJobsData => 'No jobs data yet.';
+
+  @override
+  String get jobsEmptyGuide =>
+      'No scheduled jobs yet. Create a cron (e.g. 0 9 * * *) and a prompt; the daemon runs the prompt on schedule using any available credentials. Tap the + icon to create the first job.';
+
+  @override
+  String get jobsGuide =>
+      'A job is a scheduled prompt run by the daemon scheduler (tick ≈ 20s). missed_policy controls behavior while the daemon is down: skip does not resend, run_once runs once after startup, catch_up catches up all missed schedules.';
+
+  @override
+  String get jobToggleFailed => 'Failed to update job';
+
+  @override
+  String get jobTriggerFailed => 'Failed to trigger job';
+
+  @override
+  String get jobNotFoundPending => 'job not found or delivery-pending';
+
+  @override
+  String get createJobTitle => 'Create cron job';
+
+  @override
+  String get cronLabel => 'Cron (5 fields)';
+
+  @override
+  String get cronInvalid => 'a 5-field cron expression is required';
+
+  @override
+  String get promptLabel => 'Prompt';
+
+  @override
+  String get promptHint => 'Summarize today\'s tech news';
+
+  @override
+  String get promptRequired => 'prompt is required';
+
+  @override
+  String get channelLabel => 'Channel (default http)';
+
+  @override
+  String get channelRequired => 'channel is required';
+
+  @override
+  String get timezoneLabel => 'IANA timezone (default UTC)';
+
+  @override
+  String get jobCreateFailed => 'Failed to create job';
+
+  @override
+  String get deleteJobTitle => 'Delete job?';
+
+  @override
+  String deleteJobBody(String id) {
+    return 'Job \"$id\" and its schedule will be permanently deleted.';
+  }
+
+  @override
+  String get jobNotFound => 'job not found';
+
+  @override
+  String get jobDeleteFailed => 'Failed to delete job';
+
+  @override
+  String missedAgo(String duration) {
+    return 'missed $duration ago';
+  }
+
+  @override
+  String withinDuration(String duration) {
+    return 'in $duration';
+  }
+
+  @override
+  String lastRunAt(String time) {
+    return '· last $time';
+  }
+
+  @override
+  String durDays(int n) {
+    return '$n d';
+  }
+
+  @override
+  String durHours(int n, int m) {
+    return '$n h $m m';
+  }
+
+  @override
+  String durMinutes(int n) {
+    return '$n m';
+  }
+
+  @override
+  String durSeconds(int n) {
+    return '$n s';
+  }
 }

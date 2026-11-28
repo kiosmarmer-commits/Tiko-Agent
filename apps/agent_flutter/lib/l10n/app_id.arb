@@ -1028,5 +1028,105 @@
   "botPersonaLabel": "Persona (opsional)",
   "botAllowlistLabel": "Tool allowlist (pisah koma)",
   "botIdInvalid": "Huruf kecil/angka, \"-\" atau \"_\", mulai huruf/angka, maks 64.",
-  "createButton": "Buat"
+  "createButton": "Buat",
+  "automationTitle": "Automation",
+  "automationSubtitleEmpty": "Cron job scheduler daemon",
+  "automationSubtitle": "{count} job · {active} aktif · disimpan durabel di jobs.json",
+  "@automationSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "active": {
+        "type": "int"
+      }
+    }
+  },
+  "createJobTooltip": "Buat job baru",
+  "noJobsData": "Belum ada data job.",
+  "jobsEmptyGuide": "Belum ada job terjadwal. Buat cron (mis. 0 9 * * *) dan prompt; daemon menjalankan prompt pada jadwal persetujuan lewat kredensial siapa pun. Klik ikon + untuk membuat job pertama.",
+  "jobsGuide": "Job adalah prompt terjadwal yang berjalan pada scheduler daemon (tick ≈ 20 detik). missed_policy menentukan perilaku saat daemon mati: skip tidak mengirim ulang, run_once menjalankan sekali setelah hidup, catch_up mengejar semua jadwal terlewat.",
+  "jobToggleFailed": "Gagal mengubah job",
+  "jobTriggerFailed": "Gagal memicu job",
+  "jobNotFoundPending": "job tidak ditemukan atau sedang delivery-pending",
+  "createJobTitle": "Buat cron job",
+  "cronLabel": "Cron (5 field)",
+  "cronInvalid": "wajib ekspresi cron 5 field",
+  "promptLabel": "Prompt",
+  "promptHint": "Ringkas berita teknologi hari ini",
+  "promptRequired": "prompt wajib diisi",
+  "channelLabel": "Channel (default http)",
+  "channelRequired": "channel wajib diisi",
+  "timezoneLabel": "Timezone IANA (default UTC)",
+  "jobCreateFailed": "Gagal membuat job",
+  "deleteJobTitle": "Hapus job?",
+  "deleteJobBody": "Job \"{id}\" beserta jadwalnya dihapus permanen.",
+  "@deleteJobBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "jobNotFound": "job tidak ditemukan",
+  "jobDeleteFailed": "Gagal menghapus job",
+  "missedAgo": "terlewat {duration} lalu",
+  "@missedAgo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "withinDuration": "dalam {duration}",
+  "@withinDuration": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "lastRunAt": "· terakhir {time}",
+  "@lastRunAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "durDays": "{n} hr",
+  "@durDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "durHours": "{n} j {m} m",
+  "@durHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "durMinutes": "{n} m",
+  "@durMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "durSeconds": "{n} s",
+  "@durSeconds": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

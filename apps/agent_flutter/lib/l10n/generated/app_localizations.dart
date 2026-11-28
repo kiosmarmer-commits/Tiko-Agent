@@ -2215,6 +2215,192 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Buat'**
   String get createButton;
+
+  /// No description provided for @automationTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Automation'**
+  String get automationTitle;
+
+  /// No description provided for @automationSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Cron job scheduler daemon'**
+  String get automationSubtitleEmpty;
+
+  /// No description provided for @automationSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} job · {active} aktif · disimpan durabel di jobs.json'**
+  String automationSubtitle(int count, int active);
+
+  /// No description provided for @createJobTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat job baru'**
+  String get createJobTooltip;
+
+  /// No description provided for @noJobsData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data job.'**
+  String get noJobsData;
+
+  /// No description provided for @jobsEmptyGuide.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada job terjadwal. Buat cron (mis. 0 9 * * *) dan prompt; daemon menjalankan prompt pada jadwal persetujuan lewat kredensial siapa pun. Klik ikon + untuk membuat job pertama.'**
+  String get jobsEmptyGuide;
+
+  /// No description provided for @jobsGuide.
+  ///
+  /// In id, this message translates to:
+  /// **'Job adalah prompt terjadwal yang berjalan pada scheduler daemon (tick ≈ 20 detik). missed_policy menentukan perilaku saat daemon mati: skip tidak mengirim ulang, run_once menjalankan sekali setelah hidup, catch_up mengejar semua jadwal terlewat.'**
+  String get jobsGuide;
+
+  /// No description provided for @jobToggleFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengubah job'**
+  String get jobToggleFailed;
+
+  /// No description provided for @jobTriggerFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memicu job'**
+  String get jobTriggerFailed;
+
+  /// No description provided for @jobNotFoundPending.
+  ///
+  /// In id, this message translates to:
+  /// **'job tidak ditemukan atau sedang delivery-pending'**
+  String get jobNotFoundPending;
+
+  /// No description provided for @createJobTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat cron job'**
+  String get createJobTitle;
+
+  /// No description provided for @cronLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Cron (5 field)'**
+  String get cronLabel;
+
+  /// No description provided for @cronInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'wajib ekspresi cron 5 field'**
+  String get cronInvalid;
+
+  /// No description provided for @promptLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Prompt'**
+  String get promptLabel;
+
+  /// No description provided for @promptHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Ringkas berita teknologi hari ini'**
+  String get promptHint;
+
+  /// No description provided for @promptRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'prompt wajib diisi'**
+  String get promptRequired;
+
+  /// No description provided for @channelLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Channel (default http)'**
+  String get channelLabel;
+
+  /// No description provided for @channelRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'channel wajib diisi'**
+  String get channelRequired;
+
+  /// No description provided for @timezoneLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Timezone IANA (default UTC)'**
+  String get timezoneLabel;
+
+  /// No description provided for @jobCreateFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal membuat job'**
+  String get jobCreateFailed;
+
+  /// No description provided for @deleteJobTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus job?'**
+  String get deleteJobTitle;
+
+  /// No description provided for @deleteJobBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Job \"{id}\" beserta jadwalnya dihapus permanen.'**
+  String deleteJobBody(String id);
+
+  /// No description provided for @jobNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'job tidak ditemukan'**
+  String get jobNotFound;
+
+  /// No description provided for @jobDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menghapus job'**
+  String get jobDeleteFailed;
+
+  /// No description provided for @missedAgo.
+  ///
+  /// In id, this message translates to:
+  /// **'terlewat {duration} lalu'**
+  String missedAgo(String duration);
+
+  /// No description provided for @withinDuration.
+  ///
+  /// In id, this message translates to:
+  /// **'dalam {duration}'**
+  String withinDuration(String duration);
+
+  /// No description provided for @lastRunAt.
+  ///
+  /// In id, this message translates to:
+  /// **'· terakhir {time}'**
+  String lastRunAt(String time);
+
+  /// No description provided for @durDays.
+  ///
+  /// In id, this message translates to:
+  /// **'{n} hr'**
+  String durDays(int n);
+
+  /// No description provided for @durHours.
+  ///
+  /// In id, this message translates to:
+  /// **'{n} j {m} m'**
+  String durHours(int n, int m);
+
+  /// No description provided for @durMinutes.
+  ///
+  /// In id, this message translates to:
+  /// **'{n} m'**
+  String durMinutes(int n);
+
+  /// No description provided for @durSeconds.
+  ///
+  /// In id, this message translates to:
+  /// **'{n} s'**
+  String durSeconds(int n);
 }
 
 class _AppLocalizationsDelegate
