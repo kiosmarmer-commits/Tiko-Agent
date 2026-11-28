@@ -79,6 +79,25 @@ void main() {
       expect((blocks.single as MdQuote).text, 'baris satu baris dua');
     });
 
+    test('tabel lebih dari 6 kolom tidak dibuang oleh parser', () {
+      final header = List.generate(8, (i) => 'kolom${i + 1}').join(' | ');
+      final row = List.generate(8, (i) => 'v${i + 1}').join(' | ');
+      final blocks = parseMarkdownBlocks('$header\n--- | --- | --- | --- | --- | --- | --- | ---\n$row');
+      final table = blocks.single as MdTable;
+      expect(table.header, hasLength(8));
+      expect(table.rows.single, hasLength(8));
+    });
+
+    testWidgets('tabel 8 kolom dirender semua dengan scroll horizontal',
+        (tester) async {
+      final header = List.generate(8, (i) => 'kolom${i + 1}').join(' | ');
+      final row = List.generate(8, (i) => 'v${i + 1}').join(' | ');
+      await tester.pumpWidget(host('$header\n--- | --- | --- | --- | --- | --- | --- | ---\n$row'));
+      expect(find.text('kolom8'), findsOneWidget);
+      expect(find.text('v8'), findsOneWidget);
+      expect(find.byType(SelectableText), findsNWidgets(16));
+    });
+
     test('teks mentah tanpa throw', () {
       final blocks = parseMarkdownBlocks('[[[((( ))]]] \\\\ \\u0007');
       expect(blocks, isNotEmpty);

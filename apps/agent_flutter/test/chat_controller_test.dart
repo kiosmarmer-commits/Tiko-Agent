@@ -343,4 +343,99 @@ void main() {
 
     expect(controller.busy, isFalse);
   });
+
+  test('pesan user & assistant menyimpan timestamp (ts ISO8601)', () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'text', 'text': 'jawaban'};
+        yield {'type': 'done'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('halo');
+
+    final userTs = DateTime.tryParse(controller.messages[0]['ts'] ?? '');
+    final aiTs = DateTime.tryParse(controller.messages[1]['ts'] ?? '');
+    expect(userTs, isNotNull);
+    expect(aiTs, isNotNull);
+  });
+
+  test('turn di-stop menghasilkan marker interrupted di bubble assistant',
+      () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'chat.delta', 'text': 'jawaban parsial'};
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        yield {'type': 'done'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    final turn = controller.send('kerja panjang');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await controller.stop();
+    await turn;
+
+    expect(controller.messages.last['text'], 'jawaban parsial');
+    expect(controller.messages.last['interrupted'], '1');
+  });
+
+  test('regenerateLast membuang turn terakhir dan mengirim ulang prompt',
+      () async {
+    final answers = <String>['pertama', 'kedua'];
+    var call = 0;
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'text', 'text': answers[call.clamp(0, 1)]};
+        yield {'type': 'done'};
+        call++;
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('tanya', attachments: [
+      ChatAttachmentPayload(
+        name: 'catatan.txt',
+        mime: 'text/plain',
+        dataBase64: 'aGFsbw==',
+      ),
+    ]);
+    expect(controller.messages.last['text'], 'pertama');
+
+    await controller.regenerateLast();
+
+    expect(controller.messages.length, 2);
+    expect(controller.messages[0]['role'], 'user');
+    expect(controller.messages[0]['text'], contains('tanya'));
+    expect(controller.messages.last['text'], 'kedua');
+    expect(client.recordedAttachments.last, hasLength(1));
+    expect(client.recordedAttachments.last.first.name, 'catatan.txt');
+  });
+
+  test('regenerateLast diabaikan saat busy atau tanpa pasangan user',
+      () async {
+    final controller =
+        ChatController(HttpAgentRepository(_FakeAgentApiClient()));
+    addTearDown(controller.dispose);
+
+    await controller.regenerateLast();
+    expect(controller.messages, isEmpty);
+  });
+
+  test('draft composer per sesi: disimpan, dibersihkan setelah kirim',
+      () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'text', 'text': 'ok'};
+        yield {'type': 'done'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    controller.drafts['flutter:default'] = 'teks draf';
+    await controller.send('pesan nyata');
+
+    expect(controller.drafts['flutter:default'], '');
+  });
 }

@@ -70,6 +70,10 @@ class ChatController extends ChangeNotifier {
   String? retryText;
   List<ChatAttachmentPayload> retryAttachments = const [];
 
+  /// Draft composer per sesi (in-memory): teks yang sedang diketik tidak
+  /// hilang saat pindah sesi/route. Bersih otomatis setelah pesan terkirim.
+  final Map<String, String> drafts = {};
+
   /// C4: minta daemon menghentikan turn aktif (kooperatif via cancel token
   /// runtime). Tidak ada jaminan langsung; UI menampilkan "Menghentikan…"
   /// sampai frame akhir (done/error) datang.
@@ -142,13 +146,18 @@ class ChatController extends ChangeNotifier {
     messages.add({
       'role': 'user',
       'text': label,
+      'ts': DateTime.now().toIso8601String(),
       if (attachments.isNotEmpty)
         'attachments': jsonEncode([
           for (final a in attachments)
             {'name': a.name, 'mime': a.mime, 'data_base64': a.dataBase64},
         ]),
     });
-    messages.add({'role': 'assistant', 'text': '…'});
+    messages.add({
+      'role': 'assistant',
+      'text': '…',
+      'ts': DateTime.now().toIso8601String(),
+    });
     notifyListeners();
     final aiIndex = messages.length - 1;
     activeTool = null;
@@ -301,6 +310,7 @@ class ChatController extends ChangeNotifier {
                   ? '(turn dihentikan)'
                   : '(selesai)';
             }
+            if (stopRequested) messages[aiIndex]['interrupted'] = '1';
             _applyTurnFiles(aiIndex);
             _activeToolCalls.clear();
             activeTool = null;
@@ -360,6 +370,7 @@ class ChatController extends ChangeNotifier {
       _activeSessionKey = null;
       _activeToolCalls.clear();
       activeTool = null;
+      if (!failed) drafts[sk] = '';
       notifyListeners();
     }
   }
@@ -377,6 +388,40 @@ class ChatController extends ChangeNotifier {
     }
     retryText = null;
     retryAttachments = const [];
+    notifyListeners();
+    await send(text, sessionKey: sessionKey, attachments: attachments);
+  }
+
+  /// Regenerate: buang jawaban assistant terakhir beserta prompt user-nya
+  /// lalu kirim ulang prompt yang sama (termasuk lampiran yang tersimpan di
+  /// pesan). Tidak mengubah retryText turn lain.
+  Future<void> regenerateLast({String? sessionKey}) async {
+    if (busy) return;
+    final ai = messages.lastIndexWhere((m) => m['role'] == 'assistant');
+    if (ai < 1) return;
+    final user = messages[ai - 1];
+    if (user['role'] != 'user') return;
+    final text = (user['text'] ?? '').trim();
+    if (text.isEmpty) return;
+    var attachments = const <ChatAttachmentPayload>[];
+    final raw = user['attachments'];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final parsed = jsonDecode(raw) as List<dynamic>;
+        attachments = [
+          for (final e in parsed)
+            if (e is Map)
+              ChatAttachmentPayload(
+                name: '${e['name'] ?? ''}',
+                mime: '${e['mime'] ?? ''}',
+                dataBase64: '${e['data_base64'] ?? ''}',
+              ),
+        ];
+      } catch (_) {
+        attachments = const [];
+      }
+    }
+    messages.removeRange(ai - 1, messages.length);
     notifyListeners();
     await send(text, sessionKey: sessionKey, attachments: attachments);
   }
