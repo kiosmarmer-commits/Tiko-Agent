@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -30,24 +31,25 @@ class MemoryGraphTimeline extends StatelessWidget {
   final Future<void> Function(String id)? onDelete;
   final Future<void> Function()? onRefresh;
 
-  String _dateKeyOf(LayerEntry entry) {
+  String _dateKeyOf(LayerEntry entry, String noTimeLabel) {
     final raw = entry.createdAt.trim();
     if (raw.length >= 10) return raw.substring(0, 10);
-    return raw.isEmpty ? '(tanpa waktu)' : raw;
+    return raw.isEmpty ? noTimeLabel : raw;
   }
 
-  List<MapEntry<String, List<LayerEntry>>> _groupedByDate() {
+  List<MapEntry<String, List<LayerEntry>>> _groupedByDate(String noTimeLabel) {
     final sorted = [...entries]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final groups = <String, List<LayerEntry>>{};
     for (final entry in sorted) {
-      groups.putIfAbsent(_dateKeyOf(entry), () => []).add(entry);
+      groups.putIfAbsent(_dateKeyOf(entry, noTimeLabel), () => []).add(entry);
     }
     return groups.entries.toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     if (error != null) {
         return StatusViews.errorBanner(
           context,
@@ -56,9 +58,9 @@ class MemoryGraphTimeline extends StatelessWidget {
         );
     }
     if (entries.isEmpty) {
-      return StatusViews.empty(context, message: 'Belum ada memori berlapis untuk digambarkan \u2014 tambah lewat tab Lapisan.');
+      return StatusViews.empty(context, message: loc.noMemoryLayers);
     }
-    final groups = _groupedByDate();
+    final groups = _groupedByDate(loc.noTimeLabel);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -66,8 +68,8 @@ class MemoryGraphTimeline extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Text(
-            'Timeline ${entries.length} entri'
-            '${truncated ? ' (terpotong dari $total)' : ''} \u00b7 diurutkan terbaru',
+            '${loc.memoryTimelineHeader(entries.length)}'
+            '${truncated ? ' ${loc.memoryTruncatedSuffix(total)}' : ''} \u00b7 ${loc.memorySortedNewest}',
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
         ),
@@ -95,6 +97,7 @@ class _DateHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
@@ -102,7 +105,7 @@ class _DateHeader extends StatelessWidget {
           Icon(Icons.timeline, size: 14, color: context.simpulMuted),
           const SizedBox(width: 6),
           Text(
-            '$label \u00b7 $count entri',
+            loc.dateEntries(label, count),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -125,15 +128,18 @@ class _TimelineTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final layerColor = switch (entry.layer) {
       'episodic' => context.simpulInfo,
       'procedural' => context.simpulWarn,
       _ => context.simpulSuccess,
     };
     final provenance = [
-      'akses ${entry.accessCount}',
-      if (entry.sourceSession.isNotEmpty) 'sesi ${entry.sourceSession}',
-      if (entry.lastAccessedAt.isNotEmpty) 'terakhir ${entry.lastAccessedAt}',
+      loc.accessCount(entry.accessCount),
+      if (entry.sourceSession.isNotEmpty)
+        loc.sourceSessionLabel(entry.sourceSession),
+      if (entry.lastAccessedAt.isNotEmpty)
+        loc.lastAccessedLabel(entry.lastAccessedAt),
     ].join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
@@ -183,7 +189,7 @@ class _TimelineTile extends StatelessWidget {
                   IconButton(
                     key: Key('btn-delete-graph-${entry.id}'),
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Hapus entri',
+                    tooltip: loc.deleteEntryTooltip,
                     icon: const Icon(Icons.delete_outline, size: 18),
                     onPressed: () => onDelete!(entry.id),
                   ),
@@ -202,7 +208,7 @@ class _TimelineTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'importance ${entry.importance.toStringAsFixed(2)}',
+                  loc.importanceLabel(entry.importance.toStringAsFixed(2)),
                   style: TextStyle(fontSize: 11, color: context.simpulMuted),
                 ),
               ],

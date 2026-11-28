@@ -2230,5 +2230,112 @@
   "@loadMore": {},
   "@kanbanEmpty": {},
   "auditSubtitleEmpty": "Query entri audit runtime (lebih detail dari ringkasan Security)",
-  "@auditSubtitleEmpty": {}
+  "@auditSubtitleEmpty": {},
+  "paletteHint": "Ketik perintah atau nama catatan...",
+  "paletteNoMatch": "Tidak ada perintah yang cocok.",
+  "logsSubtitle": "{count} file log",
+  "logsSearchHint": "Cari nama file atau isi log…",
+  "logsPickFile": "Pilih file log.",
+  "logsTruncated": "[dipotong, terakhir {bytes} B]",
+  "noMemoryLayers": "Belum ada memori berlapis untuk digambarkan — tambah lewat tab Lapisan.",
+  "memoryTimelineHeader": "Timeline {count} entri",
+  "memoryTruncatedSuffix": "(terpotong dari {total})",
+  "memorySortedNewest": "diurutkan terbaru",
+  "dateEntries": "{date} · {count} entri",
+  "accessCount": "akses {count}",
+  "sourceSessionLabel": "sesi {session}",
+  "lastAccessedLabel": "terakhir {time}",
+  "importanceLabel": "importance {value}",
+  "deleteEntryTooltip": "Hapus entri",
+  "noTimeLabel": "(tanpa waktu)",
+  "workspaceFilesTitle": "File workspace",
+  "filesTruncatedSuffix": "(terpotong)",
+  "rootLabel": "root",
+  "refreshFilesTooltip": "Muat ulang daftar file",
+  "closePanelTooltip": "Tutup panel file",
+  "sessionThis": "Sesi ini",
+  "noArtifactListing": "Belum ada daftar file artifacts.",
+  "upOneLevel": ".. (naik)",
+  "@logsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@logsTruncated": {
+    "placeholders": {
+      "bytes": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTimelineHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@memoryTruncatedSuffix": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@dateEntries": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@accessCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@sourceSessionLabel": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "@lastAccessedLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@importanceLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@paletteHint": {},
+  "@paletteNoMatch": {},
+  "@logsSearchHint": {},
+  "@logsPickFile": {},
+  "@noMemoryLayers": {},
+  "@memorySortedNewest": {},
+  "@deleteEntryTooltip": {},
+  "@noTimeLabel": {},
+  "@workspaceFilesTitle": {},
+  "@filesTruncatedSuffix": {},
+  "@rootLabel": {},
+  "@refreshFilesTooltip": {},
+  "@closePanelTooltip": {},
+  "@sessionThis": {},
+  "@noArtifactListing": {},
+  "@upOneLevel": {}
 }

@@ -4141,6 +4141,156 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Query entri audit runtime (lebih detail dari ringkasan Security)'**
   String get auditSubtitleEmpty;
+
+  /// No description provided for @paletteHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Ketik perintah atau nama catatan...'**
+  String get paletteHint;
+
+  /// No description provided for @paletteNoMatch.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada perintah yang cocok.'**
+  String get paletteNoMatch;
+
+  /// No description provided for @logsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} file log'**
+  String logsSubtitle(int count);
+
+  /// No description provided for @logsSearchHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari nama file atau isi log…'**
+  String get logsSearchHint;
+
+  /// No description provided for @logsPickFile.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih file log.'**
+  String get logsPickFile;
+
+  /// No description provided for @logsTruncated.
+  ///
+  /// In id, this message translates to:
+  /// **'[dipotong, terakhir {bytes} B]'**
+  String logsTruncated(int bytes);
+
+  /// No description provided for @noMemoryLayers.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada memori berlapis untuk digambarkan — tambah lewat tab Lapisan.'**
+  String get noMemoryLayers;
+
+  /// No description provided for @memoryTimelineHeader.
+  ///
+  /// In id, this message translates to:
+  /// **'Timeline {count} entri'**
+  String memoryTimelineHeader(int count);
+
+  /// No description provided for @memoryTruncatedSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'(terpotong dari {total})'**
+  String memoryTruncatedSuffix(int total);
+
+  /// No description provided for @memorySortedNewest.
+  ///
+  /// In id, this message translates to:
+  /// **'diurutkan terbaru'**
+  String get memorySortedNewest;
+
+  /// No description provided for @dateEntries.
+  ///
+  /// In id, this message translates to:
+  /// **'{date} · {count} entri'**
+  String dateEntries(String date, int count);
+
+  /// No description provided for @accessCount.
+  ///
+  /// In id, this message translates to:
+  /// **'akses {count}'**
+  String accessCount(int count);
+
+  /// No description provided for @sourceSessionLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'sesi {session}'**
+  String sourceSessionLabel(String session);
+
+  /// No description provided for @lastAccessedLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'terakhir {time}'**
+  String lastAccessedLabel(String time);
+
+  /// No description provided for @importanceLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'importance {value}'**
+  String importanceLabel(String value);
+
+  /// No description provided for @deleteEntryTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus entri'**
+  String get deleteEntryTooltip;
+
+  /// No description provided for @noTimeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'(tanpa waktu)'**
+  String get noTimeLabel;
+
+  /// No description provided for @workspaceFilesTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'File workspace'**
+  String get workspaceFilesTitle;
+
+  /// No description provided for @filesTruncatedSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'(terpotong)'**
+  String get filesTruncatedSuffix;
+
+  /// No description provided for @rootLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'root'**
+  String get rootLabel;
+
+  /// No description provided for @refreshFilesTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang daftar file'**
+  String get refreshFilesTooltip;
+
+  /// No description provided for @closePanelTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup panel file'**
+  String get closePanelTooltip;
+
+  /// No description provided for @sessionThis.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi ini'**
+  String get sessionThis;
+
+  /// No description provided for @noArtifactListing.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada daftar file artifacts.'**
+  String get noArtifactListing;
+
+  /// No description provided for @upOneLevel.
+  ///
+  /// In id, this message translates to:
+  /// **'.. (naik)'**
+  String get upOneLevel;
 }
 
 class _AppLocalizationsDelegate

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/loc.dart';
 import 'theme.dart';
 
 /// A single command-palette action (FR-44).
@@ -67,6 +68,7 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final filtered = _filtered;
     if (selected >= filtered.length) selected = 0;
     return Dialog(
@@ -82,11 +84,11 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                 controller: filter,
                 focusNode: filterFocus,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Ketik perintah atau nama catatan...',
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  hintText: loc.paletteHint,
+                  prefixIcon: const Icon(Icons.search),
                   isDense: true,
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (_) => setState(() => selected = 0),
                 onSubmitted: (_) {
@@ -129,9 +131,9 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
               ),
             ),
             if (filtered.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Tidak ada perintah yang cocok.'),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(loc.paletteNoMatch),
               ),
           ],
         ),

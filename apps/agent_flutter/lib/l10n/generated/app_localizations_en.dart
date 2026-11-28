@@ -2447,4 +2447,98 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get auditSubtitleEmpty =>
       'Query runtime audit entries (more detailed than the Security summary)';
+
+  @override
+  String get paletteHint => 'Type a command or note name...';
+
+  @override
+  String get paletteNoMatch => 'No matching commands.';
+
+  @override
+  String logsSubtitle(int count) {
+    return '$count log files';
+  }
+
+  @override
+  String get logsSearchHint => 'Search file names or log contents…';
+
+  @override
+  String get logsPickFile => 'Select a log file.';
+
+  @override
+  String logsTruncated(int bytes) {
+    return '[truncated, last $bytes B]';
+  }
+
+  @override
+  String get noMemoryLayers =>
+      'No layered memory to plot yet — add via the Layers tab.';
+
+  @override
+  String memoryTimelineHeader(int count) {
+    return 'Timeline of $count entries';
+  }
+
+  @override
+  String memoryTruncatedSuffix(int total) {
+    return '(truncated from $total)';
+  }
+
+  @override
+  String get memorySortedNewest => 'newest first';
+
+  @override
+  String dateEntries(String date, int count) {
+    return '$date · $count entries';
+  }
+
+  @override
+  String accessCount(int count) {
+    return 'accesses $count';
+  }
+
+  @override
+  String sourceSessionLabel(String session) {
+    return 'session $session';
+  }
+
+  @override
+  String lastAccessedLabel(String time) {
+    return 'last $time';
+  }
+
+  @override
+  String importanceLabel(String value) {
+    return 'importance $value';
+  }
+
+  @override
+  String get deleteEntryTooltip => 'Delete entry';
+
+  @override
+  String get noTimeLabel => '(no time)';
+
+  @override
+  String get workspaceFilesTitle => 'Workspace files';
+
+  @override
+  String get filesTruncatedSuffix => '(truncated)';
+
+  @override
+  String get rootLabel => 'root';
+
+  @override
+  String get refreshFilesTooltip => 'Reload file list';
+
+  @override
+  String get closePanelTooltip => 'Close file panel';
+
+  @override
+  String get sessionThis => 'This session';
+
+  @override
+  String get noArtifactListing => 'No artifacts listing yet.';
+
+  @override
+  String get upOneLevel => '.. (up)';
 }

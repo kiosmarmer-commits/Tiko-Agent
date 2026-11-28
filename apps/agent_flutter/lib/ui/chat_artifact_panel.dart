@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'artifact_view.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -207,6 +208,7 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final preview = widget.preview;
     final visible = _visibleFiles();
     return Material(
@@ -231,10 +233,10 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
                   Expanded(
                     child: Text(
                       widget.listing == null
-                          ? 'File workspace'
-                          : '${visible.length} file'
-                              '${widget.listing!.truncated ? ' (terpotong)' : ''}'
-                              ' · ${widget.dir.isEmpty ? 'root' : widget.dir}',
+                          ? loc.workspaceFilesTitle
+                          : '${loc.filesCount(visible.length)}'
+                              '${widget.listing!.truncated ? ' ${loc.filesTruncatedSuffix}' : ''}'
+                              ' · ${widget.dir.isEmpty ? loc.rootLabel : widget.dir}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -245,13 +247,13 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
                   ),
                   if (widget.onRefresh != null)
                     IconButton(
-                      tooltip: 'Muat ulang daftar file',
+                      tooltip: loc.refreshFilesTooltip,
                       icon: const Icon(Icons.refresh, size: 18),
                       onPressed: widget.onRefresh,
                     ),
                   if (widget.onClosePreview != null)
                     IconButton(
-                      tooltip: 'Tutup panel file',
+                      tooltip: loc.closePanelTooltip,
                       icon: const Icon(Icons.close, size: 18),
                       onPressed: widget.onClosePreview,
                     ),
@@ -266,7 +268,7 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
                   child: FilterChip(
                     key: const Key('chip-artifact-session-only'),
                     label: Text(
-                      'Sesi ini${widget.sessionLabel == null ? '' : ' · ${widget.sessionLabel}'}',
+                      '${loc.sessionThis}${widget.sessionLabel == null ? '' : ' · ${widget.sessionLabel}'}',
                       style: const TextStyle(fontSize: 12),
                     ),
                     selected: sessionOnly,
@@ -286,7 +288,7 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
               ),
             Expanded(
               child: widget.listing == null
-                  ? StatusViews.empty(context, message: 'Belum ada daftar file artifacts.')
+                  ? StatusViews.empty(context, message: loc.noArtifactListing)
                   : ListView(
                       padding: const EdgeInsets.only(bottom: 8),
                       children: [
@@ -294,9 +296,9 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
                           ListTile(
                             dense: true,
                             leading: const Icon(Icons.arrow_upward, size: 18),
-                            title: const Text(
-                              '.. (naik)',
-                              style: TextStyle(fontSize: 13),
+                            title: Text(
+                              loc.upOneLevel,
+                              style: const TextStyle(fontSize: 13),
                             ),
                             onTap: () {
                               final parts = widget.dir.split('/')..removeLast();

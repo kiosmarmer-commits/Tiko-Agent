@@ -2451,4 +2451,98 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get auditSubtitleEmpty =>
       'Query entri audit runtime (lebih detail dari ringkasan Security)';
+
+  @override
+  String get paletteHint => 'Ketik perintah atau nama catatan...';
+
+  @override
+  String get paletteNoMatch => 'Tidak ada perintah yang cocok.';
+
+  @override
+  String logsSubtitle(int count) {
+    return '$count file log';
+  }
+
+  @override
+  String get logsSearchHint => 'Cari nama file atau isi log…';
+
+  @override
+  String get logsPickFile => 'Pilih file log.';
+
+  @override
+  String logsTruncated(int bytes) {
+    return '[dipotong, terakhir $bytes B]';
+  }
+
+  @override
+  String get noMemoryLayers =>
+      'Belum ada memori berlapis untuk digambarkan — tambah lewat tab Lapisan.';
+
+  @override
+  String memoryTimelineHeader(int count) {
+    return 'Timeline $count entri';
+  }
+
+  @override
+  String memoryTruncatedSuffix(int total) {
+    return '(terpotong dari $total)';
+  }
+
+  @override
+  String get memorySortedNewest => 'diurutkan terbaru';
+
+  @override
+  String dateEntries(String date, int count) {
+    return '$date · $count entri';
+  }
+
+  @override
+  String accessCount(int count) {
+    return 'akses $count';
+  }
+
+  @override
+  String sourceSessionLabel(String session) {
+    return 'sesi $session';
+  }
+
+  @override
+  String lastAccessedLabel(String time) {
+    return 'terakhir $time';
+  }
+
+  @override
+  String importanceLabel(String value) {
+    return 'importance $value';
+  }
+
+  @override
+  String get deleteEntryTooltip => 'Hapus entri';
+
+  @override
+  String get noTimeLabel => '(tanpa waktu)';
+
+  @override
+  String get workspaceFilesTitle => 'File workspace';
+
+  @override
+  String get filesTruncatedSuffix => '(terpotong)';
+
+  @override
+  String get rootLabel => 'root';
+
+  @override
+  String get refreshFilesTooltip => 'Muat ulang daftar file';
+
+  @override
+  String get closePanelTooltip => 'Tutup panel file';
+
+  @override
+  String get sessionThis => 'Sesi ini';
+
+  @override
+  String get noArtifactListing => 'Belum ada daftar file artifacts.';
+
+  @override
+  String get upOneLevel => '.. (naik)';
 }
