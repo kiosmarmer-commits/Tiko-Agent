@@ -1496,4 +1496,140 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outgoingLabel => 'Outgoing links';
+
+  @override
+  String curatedSaved(String file) {
+    return 'Curation of $file saved';
+  }
+
+  @override
+  String get addLayerEntry => 'Add layer entry';
+
+  @override
+  String get layerFieldLabel => 'Layer';
+
+  @override
+  String get textLabel => 'Text';
+
+  @override
+  String get tagsLabel => 'Tags (comma separated)';
+
+  @override
+  String get addButton => 'Add';
+
+  @override
+  String get layerEntryAdded => 'Layer entry added';
+
+  @override
+  String memorySubtitle(int facts, int layerEntries, int ragChunks) {
+    return '$facts facts · $layerEntries layer entries · $ragChunks RAG chunks';
+  }
+
+  @override
+  String get factsTab => 'Facts';
+
+  @override
+  String get curatedTab => 'Curation';
+
+  @override
+  String get layersTab => 'Layers';
+
+  @override
+  String get ragTab => 'RAG';
+
+  @override
+  String get timelineTab => 'Timeline';
+
+  @override
+  String get emptyLabel => 'Empty';
+
+  @override
+  String get deleteMemoryTooltip => 'Delete memory';
+
+  @override
+  String get deleteMemoryTitle => 'Delete memory?';
+
+  @override
+  String get deleteMemoryBody =>
+      'This fact will be removed from Tiko\'s storage.';
+
+  @override
+  String get noSnapshot => 'No snapshot yet — press refresh.';
+
+  @override
+  String charsBudget(int used, int budget) {
+    return '$used/$budget characters';
+  }
+
+  @override
+  String get curatedMemoryHint => 'Curated facts';
+
+  @override
+  String get curatedUserHint => 'User profile';
+
+  @override
+  String get saveButton => 'Save';
+
+  @override
+  String get noLayerEntries => 'No layer entries yet.';
+
+  @override
+  String layerStatsEntry(String layer, int count) {
+    return '$layer: $count entries';
+  }
+
+  @override
+  String ragSummary(int chunks, int docs) {
+    return '$chunks chunks in $docs documents';
+  }
+
+  @override
+  String get truncatedSuffix => ' (truncated)';
+
+  @override
+  String docChunks(int chunks, int chars) {
+    return '$chunks chunks · $chars characters';
+  }
+
+  @override
+  String get deleteLayerTitle => 'Delete layer entry?';
+
+  @override
+  String get deleteLayerBody =>
+      'The entry will be removed from layered memory.';
+
+  @override
+  String get layerEntryDeleted => 'Layer entry deleted';
+
+  @override
+  String get noText => '(no text)';
+
+  @override
+  String createdAtLabel(String time) {
+    return 'created $time';
+  }
+
+  @override
+  String accessSuffix(int count) {
+    return '· accessed ${count}x';
+  }
+
+  @override
+  String ownerSuffix(String owner) {
+    return '· owner $owner';
+  }
+
+  @override
+  String sessionSuffix(String session) {
+    return '· session $session';
+  }
+
+  @override
+  String get layerEpisodic => 'episodic';
+
+  @override
+  String get layerProcedural => 'procedural';
+
+  @override
+  String get layerSemantic => 'semantic';
 }

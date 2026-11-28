@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'memory_graph_view.dart';
 import 'page_header.dart';
@@ -87,6 +88,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
   }
 
   Future<void> _saveCurated(String file) async {
+    final loc = locOf(context);
     final save = widget.onSaveCurated;
     if (save == null) return;
     final error = await save(
@@ -97,10 +99,11 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
       _toast(error, error: true);
       return;
     }
-    _toast('Kurasi $file tersimpan');
+    _toast(loc.curatedSaved(file));
   }
 
   Future<void> _addLayer() async {
+    final loc = locOf(context);
     if (widget.onAddLayer == null) return;
     final layerCtl = TextEditingController(text: 'semantic');
     final textCtl = TextEditingController();
@@ -121,17 +124,17 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Tambah entri lapisan',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              Text(
+                loc.addLayerEntry,
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: const Key('layer-select'),
                 initialValue: 'semantic',
-                decoration: const InputDecoration(
-                  labelText: 'Lapisan',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.layerFieldLabel,
+                  border: const OutlineInputBorder(),
                 ),
                 items: const [
                   DropdownMenuItem(value: 'episodic', child: Text('episodic')),
@@ -149,18 +152,18 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
                 key: const Key('layer-text'),
                 controller: textCtl,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Teks',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.textLabel,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 key: const Key('layer-tags'),
                 controller: tagsCtl,
-                decoration: const InputDecoration(
-                  labelText: 'Tag (pisahkan koma)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.tagsLabel,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               StatefulBuilder(
@@ -185,13 +188,13 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(sheetContext, false),
-                    child: const Text('Batal'),
+                    child: Text(loc.cancel),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     key: const Key('btn-submit-layer'),
                     onPressed: () => Navigator.pop(sheetContext, true),
-                    child: const Text('Tambah'),
+                    child: Text(loc.addButton),
                   ),
                 ],
               ),
@@ -220,11 +223,12 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
       _toast(error, error: true);
       return;
     }
-    _toast('Entri lapisan ditambahkan');
+    _toast(loc.layerEntryAdded);
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final cur = _syncedCurated ?? widget.curated;
     final layers = widget.layers;
     final rag = widget.rag;
@@ -234,8 +238,11 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
         children: [
           PageHeader(
             title: 'Memory',
-            subtitle:
-                '${widget.memories.length} fakta \u00b7 ${layers?.total ?? 0} entri berlapis \u00b7 ${rag?.chunkCount ?? 0} chunk RAG',
+            subtitle: loc.memorySubtitle(
+              widget.memories.length,
+              layers?.total ?? 0,
+              rag?.chunkCount ?? 0,
+            ),
             online: widget.online,
             trailing: widget.onRefresh == null
                 ? null
@@ -256,12 +263,12 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
           TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            tabs: const [
-              Tab(text: 'Fakta'),
-              Tab(text: 'Kurasi'),
-              Tab(text: 'Lapisan'),
-              Tab(text: 'RAG'),
-              Tab(text: 'Timeline'),
+            tabs: [
+              Tab(text: loc.factsTab),
+              Tab(text: loc.curatedTab),
+              Tab(text: loc.layersTab),
+              Tab(text: loc.ragTab),
+              Tab(text: loc.timelineTab),
             ],
           ),
           Expanded(
@@ -292,7 +299,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
 
   Widget _buildFacts(BuildContext context) {
     if (widget.memories.isEmpty) {
-      return StatusViews.empty(context, message: 'Kosong');
+      return StatusViews.empty(context, message: locOf(context).emptyLabel);
     }
     return ListView.builder(
       itemCount: widget.memories.length,
@@ -312,25 +319,25 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
           trailing: widget.onDelete == null
               ? null
               : IconButton(
-                  tooltip: 'Hapus memori',
+                  tooltip: locOf(context).deleteMemoryTooltip,
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (dialogContext) => AlertDialog(
-                        title: const Text('Hapus memori?'),
-                        content: const Text(
-                          'Fakta ini akan dihapus dari penyimpanan Tiko.',
+                        title: Text(locOf(context).deleteMemoryTitle),
+                        content: Text(
+                          locOf(context).deleteMemoryBody,
                         ),
                         actions: [
                           TextButton(
                             onPressed: () =>
                                 Navigator.pop(dialogContext, false),
-                            child: const Text('Batal'),
+                            child: Text(locOf(context).cancel),
                           ),
                           FilledButton(
                             onPressed: () => Navigator.pop(dialogContext, true),
-                            child: const Text('Hapus'),
+                            child: Text(locOf(context).delete),
                           ),
                         ],
                       ),
@@ -344,8 +351,9 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
   }
 
   Widget _buildCurated(BuildContext context, CuratedMemoryInfo? cur) {
+    final loc = locOf(context);
     if (cur == null) {
-      return StatusViews.empty(context, message: 'Belum ada snapshot \u2014 tekan refresh.');
+      return StatusViews.empty(context, message: loc.noSnapshot);
     }
     final ratio = cur.budget <= 0
         ? 0.0
@@ -357,7 +365,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
         Row(
           children: [
             Text(
-              '${cur.memory.chars + cur.user.chars}/${cur.budget} karakter',
+              loc.charsBudget(cur.memory.chars + cur.user.chars, cur.budget),
               key: const Key('curated-budget'),
               style: TextStyle(
                 fontSize: 12,
@@ -385,9 +393,9 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
           controller: _memoryTextController,
           maxLines: null,
           style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            hintText: 'Fakta kurasi',
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            hintText: loc.curatedMemoryHint,
           ),
         ),
         Align(
@@ -396,7 +404,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
             key: const Key('btn-save-curated-memory'),
             onPressed: () => _saveCurated('memory'),
             icon: const Icon(Icons.save_outlined, size: 18),
-            label: const Text('Simpan'),
+            label: Text(loc.saveButton),
           ),
         ),
         const Text(
@@ -409,9 +417,9 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
           controller: _userTextController,
           maxLines: null,
           style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            hintText: 'Profil pengguna',
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            hintText: loc.curatedUserHint,
           ),
         ),
         Align(
@@ -420,7 +428,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
             key: const Key('btn-save-curated-user'),
             onPressed: () => _saveCurated('user'),
             icon: const Icon(Icons.save_outlined, size: 18),
-            label: const Text('Simpan'),
+            label: Text(loc.saveButton),
           ),
         ),
       ],
@@ -428,8 +436,9 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
   }
 
   Widget _buildLayers(BuildContext context, LayersSnapshot? layers) {
+    final loc = locOf(context);
     if (layers == null) {
-      return StatusViews.empty(context, message: 'Belum ada snapshot \u2014 tekan refresh.');
+      return StatusViews.empty(context, message: loc.noSnapshot);
     }
     return Stack(
       children: [
@@ -443,7 +452,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
                 children: [
                   for (final e in layers.stats.entries)
                     Text(
-                      '${e.key}: ${e.value.count} entri',
+                      loc.layerStatsEntry(e.key, e.value.count),
                       style: TextStyle(
                         fontSize: 12,
                         color: context.simpulMuted,
@@ -454,7 +463,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
             ),
             Expanded(
               child: layers.entries.isEmpty
-                  ? StatusViews.empty(context, message: 'Belum ada entri berlapis.')
+                  ? StatusViews.empty(context, message: loc.noLayerEntries)
                   : ListView.builder(
                       itemCount: layers.entries.length,
                       itemBuilder: (context, i) =>
@@ -479,16 +488,17 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
   }
 
   Widget _buildRag(BuildContext context, RagSourcesInfo? rag) {
+    final loc = locOf(context);
     if (rag == null) {
-      return StatusViews.empty(context, message: 'Belum ada snapshot \u2014 tekan refresh.');
+      return StatusViews.empty(context, message: loc.noSnapshot);
     }
     return ListView(
       key: const Key('rag-list'),
       padding: const EdgeInsets.all(16),
       children: [
         Text(
-          '${rag.chunkCount} chunk dalam ${rag.docs.length} dokumen'
-          '${rag.truncated ? ' (terpotong)' : ''}',
+          '${loc.ragSummary(rag.chunkCount, rag.docs.length)}'
+          '${rag.truncated ? loc.truncatedSuffix : ''}',
           style: TextStyle(fontSize: 12, color: context.simpulMuted),
         ),
         const SizedBox(height: 8),
@@ -501,7 +511,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
-              '${doc.chunks} chunk \u00b7 ${doc.chars} karakter'
+              '${loc.docChunks(doc.chunks, doc.chars)}'
               '${doc.preview.isEmpty ? '' : '\n${doc.preview}'}',
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
@@ -512,21 +522,22 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
   }
 
   Future<void> _deleteLayer(String id) async {
+    final loc = locOf(context);
     final del = widget.onDeleteLayer;
     if (del == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus entri lapisan?'),
-        content: const Text('Entri akan dihapus dari memori berlapis.'),
+        title: Text(loc.deleteLayerTitle),
+        content: Text(loc.deleteLayerBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -537,7 +548,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
       _toast(error, error: true);
       return;
     }
-    _toast('Entri lapisan dihapus');
+    _toast(loc.layerEntryDeleted);
   }
 }
 
@@ -554,17 +565,18 @@ class _LayerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return ExpansionTile(
       tilePadding: const EdgeInsets.symmetric(horizontal: 16),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       leading: Icon(_layerColor[entry.layer] ?? Icons.lightbulb_outline),
       title: Text(
-        entry.text.isEmpty ? '(tanpa teks)' : entry.text,
+        entry.text.isEmpty ? loc.noText : entry.text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '$layerLabel \u00b7 ${(entry.importance * 100).round()}%'
+        '${layerLabel(context)} \u00b7 ${(entry.importance * 100).round()}%'
         '${entry.tags.isEmpty ? '' : ' \u00b7 ${entry.tags.join(',')}'}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -582,9 +594,10 @@ class _LayerTile extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            'dibuat ${entry.createdAt}${entry.lastAccessedAt.isEmpty ? '' : ' \u00b7 akses ${entry.accessCount}x'}'
-            '${entry.ownerKey.isEmpty ? '' : ' \u00b7 owner ${entry.ownerKey}'}'
-            '${entry.sourceSession.isEmpty ? '' : ' \u00b7 sesi ${entry.sourceSession}'}',
+            '${loc.createdAtLabel(entry.createdAt)}'
+            '${entry.lastAccessedAt.isEmpty ? '' : ' ${loc.accessSuffix(entry.accessCount)}'}'
+            '${entry.ownerKey.isEmpty ? '' : ' ${loc.ownerSuffix(entry.ownerKey)}'}'
+            '${entry.sourceSession.isEmpty ? '' : ' ${loc.sessionSuffix(entry.sourceSession)}'}',
             style: TextStyle(color: context.simpulMuted, fontSize: 11),
           ),
         ),
@@ -594,16 +607,16 @@ class _LayerTile extends StatelessWidget {
             key: Key('btn-delete-layer-${entry.id}'),
             onPressed: () => page._deleteLayer(entry.id),
             icon: const Icon(Icons.delete_outline, size: 18),
-            label: const Text('Hapus'),
+            label: Text(loc.delete),
           ),
         ),
       ],
     );
   }
 
-  String get layerLabel => switch (entry.layer) {
-    'episodic' => 'episodik',
-    'procedural' => 'prosedral',
-    _ => 'semantik',
+  String layerLabel(BuildContext context) => switch (entry.layer) {
+    'episodic' => locOf(context).layerEpisodic,
+    'procedural' => locOf(context).layerProcedural,
+    _ => locOf(context).layerSemantic,
   };
 }

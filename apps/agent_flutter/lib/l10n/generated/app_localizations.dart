@@ -2605,6 +2605,234 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Tautan keluar'**
   String get outgoingLabel;
+
+  /// No description provided for @curatedSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'Kurasi {file} tersimpan'**
+  String curatedSaved(String file);
+
+  /// No description provided for @addLayerEntry.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah entri lapisan'**
+  String get addLayerEntry;
+
+  /// No description provided for @layerFieldLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Lapisan'**
+  String get layerFieldLabel;
+
+  /// No description provided for @textLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Teks'**
+  String get textLabel;
+
+  /// No description provided for @tagsLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tag (pisahkan koma)'**
+  String get tagsLabel;
+
+  /// No description provided for @addButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah'**
+  String get addButton;
+
+  /// No description provided for @layerEntryAdded.
+  ///
+  /// In id, this message translates to:
+  /// **'Entri lapisan ditambahkan'**
+  String get layerEntryAdded;
+
+  /// No description provided for @memorySubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{facts} fakta · {layerEntries} entri berlapis · {ragChunks} chunk RAG'**
+  String memorySubtitle(int facts, int layerEntries, int ragChunks);
+
+  /// No description provided for @factsTab.
+  ///
+  /// In id, this message translates to:
+  /// **'Fakta'**
+  String get factsTab;
+
+  /// No description provided for @curatedTab.
+  ///
+  /// In id, this message translates to:
+  /// **'Kurasi'**
+  String get curatedTab;
+
+  /// No description provided for @layersTab.
+  ///
+  /// In id, this message translates to:
+  /// **'Lapisan'**
+  String get layersTab;
+
+  /// No description provided for @ragTab.
+  ///
+  /// In id, this message translates to:
+  /// **'RAG'**
+  String get ragTab;
+
+  /// No description provided for @timelineTab.
+  ///
+  /// In id, this message translates to:
+  /// **'Timeline'**
+  String get timelineTab;
+
+  /// No description provided for @emptyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kosong'**
+  String get emptyLabel;
+
+  /// No description provided for @deleteMemoryTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus memori'**
+  String get deleteMemoryTooltip;
+
+  /// No description provided for @deleteMemoryTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus memori?'**
+  String get deleteMemoryTitle;
+
+  /// No description provided for @deleteMemoryBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Fakta ini akan dihapus dari penyimpanan Tiko.'**
+  String get deleteMemoryBody;
+
+  /// No description provided for @noSnapshot.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada snapshot — tekan refresh.'**
+  String get noSnapshot;
+
+  /// No description provided for @charsBudget.
+  ///
+  /// In id, this message translates to:
+  /// **'{used}/{budget} karakter'**
+  String charsBudget(int used, int budget);
+
+  /// No description provided for @curatedMemoryHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Fakta kurasi'**
+  String get curatedMemoryHint;
+
+  /// No description provided for @curatedUserHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil pengguna'**
+  String get curatedUserHint;
+
+  /// No description provided for @saveButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan'**
+  String get saveButton;
+
+  /// No description provided for @noLayerEntries.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada entri berlapis.'**
+  String get noLayerEntries;
+
+  /// No description provided for @layerStatsEntry.
+  ///
+  /// In id, this message translates to:
+  /// **'{layer}: {count} entri'**
+  String layerStatsEntry(String layer, int count);
+
+  /// No description provided for @ragSummary.
+  ///
+  /// In id, this message translates to:
+  /// **'{chunks} chunk dalam {docs} dokumen'**
+  String ragSummary(int chunks, int docs);
+
+  /// No description provided for @truncatedSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **' (terpotong)'**
+  String get truncatedSuffix;
+
+  /// No description provided for @docChunks.
+  ///
+  /// In id, this message translates to:
+  /// **'{chunks} chunk · {chars} karakter'**
+  String docChunks(int chunks, int chars);
+
+  /// No description provided for @deleteLayerTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus entri lapisan?'**
+  String get deleteLayerTitle;
+
+  /// No description provided for @deleteLayerBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Entri akan dihapus dari memori berlapis.'**
+  String get deleteLayerBody;
+
+  /// No description provided for @layerEntryDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Entri lapisan dihapus'**
+  String get layerEntryDeleted;
+
+  /// No description provided for @noText.
+  ///
+  /// In id, this message translates to:
+  /// **'(tanpa teks)'**
+  String get noText;
+
+  /// No description provided for @createdAtLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'dibuat {time}'**
+  String createdAtLabel(String time);
+
+  /// No description provided for @accessSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'· akses {count}x'**
+  String accessSuffix(int count);
+
+  /// No description provided for @ownerSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'· owner {owner}'**
+  String ownerSuffix(String owner);
+
+  /// No description provided for @sessionSuffix.
+  ///
+  /// In id, this message translates to:
+  /// **'· sesi {session}'**
+  String sessionSuffix(String session);
+
+  /// No description provided for @layerEpisodic.
+  ///
+  /// In id, this message translates to:
+  /// **'episodik'**
+  String get layerEpisodic;
+
+  /// No description provided for @layerProcedural.
+  ///
+  /// In id, this message translates to:
+  /// **'prosedral'**
+  String get layerProcedural;
+
+  /// No description provided for @layerSemantic.
+  ///
+  /// In id, this message translates to:
+  /// **'semantik'**
+  String get layerSemantic;
 }
 
 class _AppLocalizationsDelegate

@@ -1239,5 +1239,131 @@
     }
   },
   "backlinksLabel": "Backlink",
-  "outgoingLabel": "Tautan keluar"
+  "outgoingLabel": "Tautan keluar",
+  "curatedSaved": "Kurasi {file} tersimpan",
+  "@curatedSaved": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "addLayerEntry": "Tambah entri lapisan",
+  "layerFieldLabel": "Lapisan",
+  "textLabel": "Teks",
+  "tagsLabel": "Tag (pisahkan koma)",
+  "addButton": "Tambah",
+  "layerEntryAdded": "Entri lapisan ditambahkan",
+  "memorySubtitle": "{facts} fakta \u00b7 {layerEntries} entri berlapis \u00b7 {ragChunks} chunk RAG",
+  "@memorySubtitle": {
+    "placeholders": {
+      "facts": {
+        "type": "int"
+      },
+      "layerEntries": {
+        "type": "int"
+      },
+      "ragChunks": {
+        "type": "int"
+      }
+    }
+  },
+  "factsTab": "Fakta",
+  "curatedTab": "Kurasi",
+  "layersTab": "Lapisan",
+  "ragTab": "RAG",
+  "timelineTab": "Timeline",
+  "emptyLabel": "Kosong",
+  "deleteMemoryTooltip": "Hapus memori",
+  "deleteMemoryTitle": "Hapus memori?",
+  "deleteMemoryBody": "Fakta ini akan dihapus dari penyimpanan Tiko.",
+  "noSnapshot": "Belum ada snapshot \u2014 tekan refresh.",
+  "charsBudget": "{used}/{budget} karakter",
+  "@charsBudget": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "budget": {
+        "type": "int"
+      }
+    }
+  },
+  "curatedMemoryHint": "Fakta kurasi",
+  "curatedUserHint": "Profil pengguna",
+  "saveButton": "Simpan",
+  "noLayerEntries": "Belum ada entri berlapis.",
+  "layerStatsEntry": "{layer}: {count} entri",
+  "@layerStatsEntry": {
+    "placeholders": {
+      "layer": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ragSummary": "{chunks} chunk dalam {docs} dokumen",
+  "@ragSummary": {
+    "placeholders": {
+      "chunks": {
+        "type": "int"
+      },
+      "docs": {
+        "type": "int"
+      }
+    }
+  },
+  "truncatedSuffix": " (terpotong)",
+  "docChunks": "{chunks} chunk \u00b7 {chars} karakter",
+  "@docChunks": {
+    "placeholders": {
+      "chunks": {
+        "type": "int"
+      },
+      "chars": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteLayerTitle": "Hapus entri lapisan?",
+  "deleteLayerBody": "Entri akan dihapus dari memori berlapis.",
+  "layerEntryDeleted": "Entri lapisan dihapus",
+  "noText": "(tanpa teks)",
+  "createdAtLabel": "dibuat {time}",
+  "@createdAtLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "accessSuffix": "\u00b7 akses {count}x",
+  "@accessSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ownerSuffix": "\u00b7 owner {owner}",
+  "@ownerSuffix": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionSuffix": "\u00b7 sesi {session}",
+  "@sessionSuffix": {
+    "placeholders": {
+      "session": {
+        "type": "String"
+      }
+    }
+  },
+  "layerEpisodic": "episodik",
+  "layerProcedural": "prosedral",
+  "layerSemantic": "semantik"
 }

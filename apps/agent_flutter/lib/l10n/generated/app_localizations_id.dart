@@ -1500,4 +1500,139 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get outgoingLabel => 'Tautan keluar';
+
+  @override
+  String curatedSaved(String file) {
+    return 'Kurasi $file tersimpan';
+  }
+
+  @override
+  String get addLayerEntry => 'Tambah entri lapisan';
+
+  @override
+  String get layerFieldLabel => 'Lapisan';
+
+  @override
+  String get textLabel => 'Teks';
+
+  @override
+  String get tagsLabel => 'Tag (pisahkan koma)';
+
+  @override
+  String get addButton => 'Tambah';
+
+  @override
+  String get layerEntryAdded => 'Entri lapisan ditambahkan';
+
+  @override
+  String memorySubtitle(int facts, int layerEntries, int ragChunks) {
+    return '$facts fakta · $layerEntries entri berlapis · $ragChunks chunk RAG';
+  }
+
+  @override
+  String get factsTab => 'Fakta';
+
+  @override
+  String get curatedTab => 'Kurasi';
+
+  @override
+  String get layersTab => 'Lapisan';
+
+  @override
+  String get ragTab => 'RAG';
+
+  @override
+  String get timelineTab => 'Timeline';
+
+  @override
+  String get emptyLabel => 'Kosong';
+
+  @override
+  String get deleteMemoryTooltip => 'Hapus memori';
+
+  @override
+  String get deleteMemoryTitle => 'Hapus memori?';
+
+  @override
+  String get deleteMemoryBody =>
+      'Fakta ini akan dihapus dari penyimpanan Tiko.';
+
+  @override
+  String get noSnapshot => 'Belum ada snapshot — tekan refresh.';
+
+  @override
+  String charsBudget(int used, int budget) {
+    return '$used/$budget karakter';
+  }
+
+  @override
+  String get curatedMemoryHint => 'Fakta kurasi';
+
+  @override
+  String get curatedUserHint => 'Profil pengguna';
+
+  @override
+  String get saveButton => 'Simpan';
+
+  @override
+  String get noLayerEntries => 'Belum ada entri berlapis.';
+
+  @override
+  String layerStatsEntry(String layer, int count) {
+    return '$layer: $count entri';
+  }
+
+  @override
+  String ragSummary(int chunks, int docs) {
+    return '$chunks chunk dalam $docs dokumen';
+  }
+
+  @override
+  String get truncatedSuffix => ' (terpotong)';
+
+  @override
+  String docChunks(int chunks, int chars) {
+    return '$chunks chunk · $chars karakter';
+  }
+
+  @override
+  String get deleteLayerTitle => 'Hapus entri lapisan?';
+
+  @override
+  String get deleteLayerBody => 'Entri akan dihapus dari memori berlapis.';
+
+  @override
+  String get layerEntryDeleted => 'Entri lapisan dihapus';
+
+  @override
+  String get noText => '(tanpa teks)';
+
+  @override
+  String createdAtLabel(String time) {
+    return 'dibuat $time';
+  }
+
+  @override
+  String accessSuffix(int count) {
+    return '· akses ${count}x';
+  }
+
+  @override
+  String ownerSuffix(String owner) {
+    return '· owner $owner';
+  }
+
+  @override
+  String sessionSuffix(String session) {
+    return '· sesi $session';
+  }
+
+  @override
+  String get layerEpisodic => 'episodik';
+
+  @override
+  String get layerProcedural => 'prosedral';
+
+  @override
+  String get layerSemantic => 'semantik';
 }
