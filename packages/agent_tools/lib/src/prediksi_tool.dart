@@ -338,11 +338,16 @@ class PrediksiRisikoTool implements Tool {
     final callId = 'prediksi_risiko';
     try {
       final data = _parseCandles(args['candles']);
-      if (data.isEmpty) {
-        return _err(callId, 'candles kosong');
+      if (data.length <= 14) {
+        return _err(
+            callId, 'Data kurang: butuh >= 15 candle untuk ATR(14) '
+            '(diterima ${data.length}).');
       }
       final atrList = Indikator.atr(data);
       final atr = atrList.last;
+      if (atr.isNaN) {
+        return _err(callId, 'ATR tidak bisa dihitung dari data ini.');
+      }
       final masuk = data.last.close;
       final long = args['posisi_long'] as bool? ?? true;
       final kelipatan = (args['kelipatan_atr'] as num?)?.toDouble() ?? 2.0;
@@ -400,6 +405,196 @@ class PrediksiRisikoTool implements Tool {
   }
 }
 
+/// Tool: LSTM (dilatih ulang tiap panggilan; lambat untuk data besar).
+class PrediksiLstmTool implements Tool {
+  @override
+  ToolSpec get spec => const ToolSpec(
+        name: 'prediksi_lstm',
+        description:
+            'Prediksi arah harga dengan LSTM yang dilatih ulang pada candle '
+            'historis (tanpa kebocoran masa depan). Skor = (P(naik)-0.5)*2. '
+            'Butuh cukup banyak candle (>= ~140) dan lambat; kurangi epoch/maks_latih '
+            'bila terlalu lama. Alat edukasi, bukan saran keuangan.',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'candles': {
+              'type': 'array',
+              'description': 'Daftar candle OHLCV',
+            },
+            'horizon': {
+              'type': 'integer',
+              'description': 'Periode ke depan yang diprediksi (default 5)',
+            },
+            'epoch': {
+              'type': 'integer',
+              'description': 'Jumlah epoch pelatihan (default 25, maks 100)',
+            },
+            'maks_latih': {
+              'type': 'integer',
+              'description':
+                  'Batas sampel latih terbaru (default 400, maks 2000)',
+            },
+          },
+          'required': ['candles'],
+        },
+        risk: 'low',
+        parallelSafe: true,
+      );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final callId = 'prediksi_lstm';
+    try {
+      final data = _parseCandles(args['candles']);
+      final metode = MetodeLSTM(
+        horizon: (args['horizon'] as num?)?.toInt() ?? 5,
+        epoch: ((args['epoch'] as num?)?.toInt() ?? 25).clamp(1, 100),
+        maksLatih: ((args['maks_latih'] as num?)?.toInt() ?? 400)
+            .clamp(80, 2000),
+      );
+      final s = metode.analisis(data);
+      return _ok(callId, _sinyalToMap(s));
+    } catch (e) {
+      return _err(callId, 'prediksi_lstm gagal: $e');
+    }
+  }
+}
+
+/// Tool: simulasi Monte Carlo (GBM atau bootstrap).
+class PrediksiMonteCarloTool implements Tool {
+  @override
+  ToolSpec get spec => const ToolSpec(
+        name: 'prediksi_monte_carlo',
+        description:
+            'Simulasi Monte Carlo distribusi harga akhir dari candle historis '
+            '(GBM atau bootstrap return). Output: P(naik), median, VaR95. '
+            'Peta kemungkinan, bukan ramalan; alat edukasi, bukan saran keuangan.',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'candles': {
+              'type': 'array',
+              'description': 'Daftar candle OHLCV (>= 30 candle)',
+            },
+            'horizon': {
+              'type': 'integer',
+              'description': 'Periode ke depan yang disimulasikan (default 21)',
+            },
+            'jalur': {
+              'type': 'integer',
+              'description': 'Jumlah jalur simulasi (default 5000, maks 50000)',
+            },
+            'mode': {
+              'type': 'string',
+              'description': 'gbm (default) | bootstrap',
+            },
+            'benih': {
+              'type': 'integer',
+              'description': 'Benih acak agar hasil bisa diulang (default 42)',
+            },
+          },
+          'required': ['candles'],
+        },
+        risk: 'low',
+        parallelSafe: true,
+      );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    const callId = 'prediksi_monte_carlo';
+    try {
+      final data = _parseCandles(args['candles']);
+      final modeStr =
+          ((args['mode'] as String?) ?? 'gbm').toLowerCase().trim();
+      if (modeStr != 'gbm' && modeStr != 'bootstrap') {
+        return _err(callId,
+            "mode harus 'gbm' atau 'bootstrap' (diterima '$modeStr').");
+      }
+      final sim = MonteCarlo(
+        jumlahJalur: ((args['jalur'] as num?)?.toInt() ?? 5000)
+            .clamp(100, 50000),
+        horizon: (args['horizon'] as num?)?.toInt() ?? 21,
+        mode:
+            modeStr == 'bootstrap' ? ModeSimulasi.bootstrap : ModeSimulasi.gbm,
+        benih: (args['benih'] as num?)?.toInt() ?? 42,
+      );
+      final s = sim.analisis(data);
+      final harga = data.map((c) => c.close).toList();
+      final hasil = harga.length < 30
+          ? null
+          : sim.simulasi(harga);
+      return _ok(callId, {
+        ..._sinyalToMap(s),
+        if (hasil != null) ...{
+          'prob_naik': hasil.probNaik,
+          'median': hasil.median,
+          'rata_rata': hasil.rataRata,
+          'var95': hasil.var95,
+          'persentil_5': hasil.persentilHarga(5),
+          'persentil_95': hasil.persentilHarga(95),
+        },
+        'peringatan': 'Alat edukasi, bukan saran keuangan.',
+      });
+    } catch (e) {
+      return _err(callId, 'prediksi_monte_carlo gagal: $e');
+    }
+  }
+}
+
+/// Tool: ARIMA(p,d,0) — ramalan statistik deret harga.
+class PrediksiArimaTool implements Tool {
+  @override
+  ToolSpec get spec => const ToolSpec(
+        name: 'prediksi_arima',
+        description:
+            'Ramalan statistik ARIMA(p,d,0) (Yule-Walker/Levinson-Durbin) '
+            'atas harga penutupan. Ramalan jangka pendek; alat edukasi, '
+            'bukan saran keuangan.',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'candles': {
+              'type': 'array',
+              'description': 'Daftar candle OHLCV (>= p+d+20 candle)',
+            },
+            'p': {
+              'type': 'integer',
+              'description': 'Orde AR (default 2)',
+            },
+            'd': {
+              'type': 'integer',
+              'description': 'Differencing 0..3 (default 1)',
+            },
+            'horizon': {
+              'type': 'integer',
+              'description': 'Periode ke depan yang diramal (default 5)',
+            },
+          },
+          'required': ['candles'],
+        },
+        risk: 'low',
+        parallelSafe: true,
+      );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final callId = 'prediksi_arima';
+    try {
+      final data = _parseCandles(args['candles']);
+      final metode = Arima(
+        p: ((args['p'] as num?)?.toInt() ?? 2).clamp(0, 10),
+        d: ((args['d'] as num?)?.toInt() ?? 1).clamp(0, 3),
+        horizon: (args['horizon'] as num?)?.toInt() ?? 5,
+      );
+      final s = metode.analisis(data);
+      return _ok(callId, _sinyalToMap(s));
+    } catch (e) {
+      return _err(callId, 'prediksi_arima gagal: $e');
+    }
+  }
+}
+
 /// Daftar tool prediksi siap didaftarkan ke ToolRegistry.
 List<Tool> createPrediksiTools() => [
       PrediksiTeknikalTool(),
@@ -407,4 +602,7 @@ List<Tool> createPrediksiTools() => [
       PrediksiSiklusTool(),
       PrediksiBacktestTool(),
       PrediksiRisikoTool(),
+      PrediksiLstmTool(),
+      PrediksiMonteCarloTool(),
+      PrediksiArimaTool(),
     ];

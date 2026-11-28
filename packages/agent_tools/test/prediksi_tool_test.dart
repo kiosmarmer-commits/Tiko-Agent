@@ -9,10 +9,10 @@ void main() {
   final session = Session(id: 's', channel: 'cli', userKey: 'u');
   ToolContext ctx() => ToolContext(session: session, workspacePath: '.');
 
-  List<Map<String, dynamic>> sampleCandles() {
+  List<Map<String, dynamic>> sampleCandles([int n = 80]) {
     final candles = <Map<String, dynamic>>[];
     var price = 100.0;
-    for (var i = 0; i < 80; i++) {
+    for (var i = 0; i < n; i++) {
       price += (i % 7 - 3) * 0.8 + 0.15;
       candles.add({
         'waktu': DateTime.utc(2026, 1, 1).add(Duration(days: i)).toIso8601String(),
@@ -30,7 +30,7 @@ void main() {
         for (final t in createPrediksiTools()) t.spec.name: t,
       };
 
-  test('kelima tool prediksi terdaftar di createBuiltinTools', () {
+  test('delapan tool prediksi terdaftar di createBuiltinTools', () {
     final all = createBuiltinTools();
     final names = all.map((t) => t.spec.name).toSet();
     for (final n in [
@@ -39,6 +39,9 @@ void main() {
       'prediksi_siklus',
       'prediksi_backtest',
       'prediksi_risiko',
+      'prediksi_lstm',
+      'prediksi_monte_carlo',
+      'prediksi_arima',
     ]) {
       expect(names, contains(n), reason: '$n harus ada di builtin tools');
     }
@@ -102,6 +105,82 @@ void main() {
       'risiko_persen': 1.0,
     }, ctx());
     expect(r.isError, isFalse, reason: r.content);
+  });
+
+  test('prediksi_lstm e2e: sinyal valid dari candle contoh (epoch rendah)',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_lstm']!;
+    final r = await tool.run({
+      'candles': sampleCandles(220),
+      'epoch': 2,
+      'maks_latih': 80,
+    }, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(['beli', 'jual', 'tahan'], contains(body['arah']));
+    final skor = body['skor'] as num;
+    expect(skor >= -1.0 && skor <= 1.0, isTrue);
+    expect(body['peringatan'] ?? body['catatan'], isNotNull);
+  });
+
+  test('prediksi_monte_carlo e2e: prob_naik + persentil dari candle contoh',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_monte_carlo']!;
+    final r = await tool.run({
+      'candles': sampleCandles(),
+      'jalur': 1000,
+      'mode': 'bootstrap',
+    }, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    final probNaik = body['prob_naik'] as num;
+    expect(probNaik >= 0.0 && probNaik <= 1.0, isTrue);
+    expect(body['median'], isA<num>());
+    expect(body['var95'], isA<num>());
+    expect(body['persentil_5'], isA<num>());
+    expect(body['persentil_95'], isA<num>());
+    expect(body['peringatan'], isNotNull);
+  });
+
+  test('prediksi_monte_carlo: mode invalid ditolak dengan pesan jelas',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_monte_carlo']!;
+    final r = await tool.run({
+      'candles': sampleCandles(),
+      'mode': 'teleport',
+    }, ctx());
+    expect(r.isError, isTrue);
+    expect(r.content, contains("mode harus 'gbm' atau 'bootstrap'"));
+  });
+
+  test('prediksi_monte_carlo: candle < 30 tetap oke tanpa statistik penuh',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_monte_carlo']!;
+    final r = await tool.run({'candles': sampleCandles(20)}, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(body['prob_naik'], isNull);
+    expect(body['arah'], 'tahan');
+  });
+
+  test('prediksi_arima e2e: ramalan dari candle contoh', () async {
+    final tool = prediksiToolsByName()['prediksi_arima']!;
+    final r = await tool.run({'candles': sampleCandles()}, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(['beli', 'jual', 'tahan'], contains(body['arah']));
+  });
+
+  test('prediksi_risiko: <= 14 candle -> pesan error jelas (bukan NaN)',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_risiko']!;
+    final r = await tool.run({
+      'candles': sampleCandles(10),
+      'modal': 10000000,
+    }, ctx());
+    expect(r.isError, isTrue);
+    expect(r.content, contains('Data kurang: butuh >= 15 candle'));
+    expect(r.content.contains('NaN'), isFalse);
   });
 
   test('input invalid -> ToolResult isError (fail-closed), bukan throw', () async {

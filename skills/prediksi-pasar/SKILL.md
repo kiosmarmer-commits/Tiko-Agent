@@ -2,7 +2,7 @@
 name: prediksi-pasar
 description: Analisis prediksi pasar menggunakan metode teknikal, siklus, statistik, ML edukasi, ensemble, backtest, dan manajemen risiko dari paket prediksi.
 triggers: ["prediksi", "sinyal", "analisis teknikal", "backtest", "siklus", "benner", "halving", "elliott", "risiko", "stop loss", "kelly", "ensemble", "RSI", "MACD"]
-tools: [prediksi_teknikal, prediksi_ensemble, prediksi_siklus, prediksi_backtest, prediksi_risiko]
+tools: [prediksi_teknikal, prediksi_ensemble, prediksi_siklus, prediksi_backtest, prediksi_risiko, prediksi_lstm, prediksi_monte_carlo, prediksi_arima]
 version: 1
 status: draft
 ---
@@ -30,6 +30,9 @@ lalu selalu dilengkapi konteks risiko. Hasilnya adalah **alat analisis/edukasi**
    - Hanya siklus waktu → `prediksi_siklus`
    - Evaluasi historis → `prediksi_backtest`
    - Ukuran posisi / stop → `prediksi_risiko`
+   - Statistik / ramalan deret waktu → `prediksi_arima`
+   - Simulasi skenario → `prediksi_monte_carlo` (gbm atau bootstrap)
+   - ML / deep learning → `prediksi_lstm` (lebih lambat; kurangi epoch jika hanya butuh arah)
 
 3. **Sampaikan hasil**
    - Arah (`beli` / `jual` / `tahan`), skor (-1..+1), tingkat kesepakatan (jika ensemble).

@@ -39,7 +39,9 @@ dart run example/prediksi_contoh.dart
 
 ## Integrasi ke Tiko-Agent
 
-Lihat `docs/INTEGRASI-PREDIKSI-TIKO.md` di root bundle ini.
+Wrappers tool LLM ada di `packages/agent_tools/lib/src/prediksi_tool.dart` (didaftarkan via
+`createPrediksiTools()` di `packages/agent_tools/lib/src/builtin.dart`), dan panduan pemakaian
+oleh agen ada di `skills/prediksi-pasar/SKILL.md`.
 
 ## Contoh singkat
 
