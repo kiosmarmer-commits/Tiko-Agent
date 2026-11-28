@@ -44,13 +44,13 @@ void main() {
       }
 
       expect(find.textContaining('Gagal:'), findsWidgets);
-      expect(find.text('Coba lagi'), findsOneWidget);
-      expect(find.text('Salin'), findsOneWidget);
+      expect(find.byKey(const Key('btn-retry-msg-1')), findsOneWidget);
+      expect(find.byKey(const Key('btn-copy-msg-1')), findsOneWidget);
       expect(find.byKey(const Key('btn-chat-regenerate')), findsNothing);
       // Feedback tetap muncul untuk turn terakhir (meski gagal) — atribusi
       // hanya boleh satu pasang.
-      expect(find.text('Bagus'), findsOneWidget);
-      expect(find.text('Kurang'), findsOneWidget);
+      expect(find.byKey(const Key('btn-feedback-up-1')), findsOneWidget);
+      expect(find.byKey(const Key('btn-feedback-down-1')), findsOneWidget);
     },
   );
 
@@ -70,6 +70,46 @@ void main() {
         find.textContaining(RegExp(r'^\d{2}:\d{2}$')),
         findsAtLeastNWidgets(2),
       );
+    },
+  );
+
+  testWidgets(
+    'edit pesan user terakhir mengganti turn secara utuh (branch-on-edit)',
+    (tester) async {
+      await pumpApp(tester);
+
+      await tester.enterText(find.byType(TextField).last, 'pesan awal');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      for (var i = 0; i < 50; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await tester.tap(find.byKey(const Key('btn-edit-msg-0')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(find.byType(TextField).last, 'prompt diedit');
+      await tester.tap(find.text('Kirim ulang'));
+      for (var i = 0; i < 50; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      expect(find.text('pesan awal'), findsNothing);
+      expect(find.text('prompt diedit'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'tombol ekspor di header chat fail-soft saat daemon offline',
+    (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const Key('btn-chat-export')));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(find.textContaining('Gagal mengekspor'), findsOneWidget);
     },
   );
 }

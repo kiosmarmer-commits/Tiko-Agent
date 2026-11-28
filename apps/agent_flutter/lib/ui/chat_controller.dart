@@ -74,6 +74,11 @@ class ChatController extends ChangeNotifier {
   /// hilang saat pindah sesi/route. Bersih otomatis setelah pesan terkirim.
   final Map<String, String> drafts = {};
 
+  /// Usage token turn terakhir (frame `chat.usage` dari daemon): total
+  /// `tokens` + rincian `prompt`/`completion` bila tersedia. Null bila
+  /// daemon tidak mengirim usage untuk turn tersebut.
+  Map<String, int>? lastTurnUsage;
+
   /// C4: minta daemon menghentikan turn aktif (kooperatif via cancel token
   /// runtime). Tidak ada jaminan langsung; UI menampilkan "Menghentikan…"
   /// sampai frame akhir (done/error) datang.
@@ -164,6 +169,7 @@ class ChatController extends ChangeNotifier {
     _activeToolCalls.clear();
     stopRequested = false;
     lastTurnTrace.clear();
+    lastTurnUsage = null;
     retryText = null;
     retryAttachments = const [];
     var failed = false;
@@ -289,6 +295,18 @@ class ChatController extends ChangeNotifier {
                 notifyListeners();
               }
             }
+          } else if (type == 'chat.usage') {
+            final tokens = (ev['tokens'] as num?)?.toInt() ?? 0;
+            if (tokens > 0) {
+              final prompt = (ev['prompt'] as num?)?.toInt() ?? 0;
+              final completion = (ev['completion'] as num?)?.toInt() ?? 0;
+              lastTurnUsage = {
+                'tokens': tokens,
+                if (prompt > 0) 'prompt': prompt,
+                if (completion > 0) 'completion': completion,
+              };
+              notifyListeners();
+            }
           } else if (type == 'error') {
             receivedTerminalFrame = true;
             failed = true;
@@ -403,27 +421,32 @@ class ChatController extends ChangeNotifier {
     if (user['role'] != 'user') return;
     final text = (user['text'] ?? '').trim();
     if (text.isEmpty) return;
-    var attachments = const <ChatAttachmentPayload>[];
-    final raw = user['attachments'];
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final parsed = jsonDecode(raw) as List<dynamic>;
-        attachments = [
-          for (final e in parsed)
-            if (e is Map)
-              ChatAttachmentPayload(
-                name: '${e['name'] ?? ''}',
-                mime: '${e['mime'] ?? ''}',
-                dataBase64: '${e['data_base64'] ?? ''}',
-              ),
-        ];
-      } catch (_) {
-        attachments = const [];
-      }
-    }
+    final attachments = attachmentsFromRaw(user['attachments']);
     messages.removeRange(ai - 1, messages.length);
     notifyListeners();
     await send(text, sessionKey: sessionKey, attachments: attachments);
+  }
+
+  /// Parsing lampiran tersimpan di pesan user (JSON daftar
+  /// {name, mime, data_base64}); fail-soft ke daftar kosong agar pesan
+  /// korup tidak pernah menggagalkan kirim ulang/edit.
+  static List<ChatAttachmentPayload> attachmentsFromRaw(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final parsed = jsonDecode(raw) as List<dynamic>;
+      return [
+        for (final e in parsed)
+          if (e is Map)
+            ChatAttachmentPayload(
+              name: '${e['name'] ?? ''}',
+              mime: '${e['mime'] ?? ''}',
+              dataBase64: '${e['data_base64'] ?? ''}',
+            ),
+      ];
+    } catch (_) {
+      // best-effort
+      return const [];
+    }
   }
 
   /// C4 + C3: sumber OTOMATIS kartu file chat — path dari frame `chat.tool`
@@ -554,7 +577,12 @@ class ChatController extends ChangeNotifier {
       messages
         ..clear()
         ..addAll([
-          for (final m in list) {'role': m.role, 'text': m.content},
+          for (final m in list)
+            {
+              'role': m.role,
+              'text': m.content,
+              if (m.at.isNotEmpty) 'ts': m.at,
+            },
         ]);
     } catch (e) {
       messages

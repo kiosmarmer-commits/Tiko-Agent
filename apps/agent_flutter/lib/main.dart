@@ -1701,6 +1701,50 @@ class _ChatPageState extends State<_ChatPage> {
     );
   }
 
+  /// Ekspor percakapan aktif (markdown) langsung dari header chat — pola
+  /// sama dengan ekspor di halaman Sessions: dialog pratinjau + salin.
+  Future<void> _exportCurrentSession() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final content = await widget.chat.repo.exportSession(
+        widget.sessionKey,
+        format: 'md',
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Ekspor percakapan (md)'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                content.isEmpty ? '(kosong)' : content,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton.icon(
+              key: const Key('btn-chat-export-copy'),
+              onPressed: () => Clipboard.setData(ClipboardData(text: content)),
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('Salin ke clipboard'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Tutup'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal mengekspor sesi: $error')),
+      );
+    }
+  }
+
   Future<void> _copyMessage(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
@@ -1712,36 +1756,47 @@ class _ChatPageState extends State<_ChatPage> {
     );
   }
 
-  Future<void> _editAndResend(String text) async {
-    final controller = TextEditingController(text: text);
+  /// Edit pesan user lalu kirim ulang. Mengedit pesan user TERAKHIR
+  /// mengganti turn terakhir secara utuh (branch-on-edit ala ChatGPT):
+  /// bubble user + jawaban lamanya dibuang dan prompt baru dikirim dengan
+  /// lampiran aslinya. Mengedit pesan lama tetap menambah prompt baru.
+  Future<void> _editAndResend(int index, String text) async {
     final edited = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit prompt'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 6,
-          decoration: const InputDecoration(hintText: 'Tulis ulang prompt…'),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Kirim ulang'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) =>
+          _EditPromptDialog(initialText: text),
     );
-    controller.dispose();
     final value = edited?.trim() ?? '';
-    if (value.isNotEmpty && value != text.trim()) {
-      await _onSend(value, const []);
+    if (value.isEmpty || value == text.trim()) return;
+    final chat = widget.chat;
+    if (chat.busy) return;
+    final lastUserIndex = chat.messages.lastIndexWhere(
+      (m) => m['role'] == 'user',
+    );
+    final isLastUser = index == lastUserIndex && index < chat.messages.length;
+    final attachments = isLastUser
+        ? ChatController.attachmentsFromRaw(chat.messages[index]['attachments'])
+        : const <ChatAttachmentPayload>[];
+    // Ringkasan lampiran ('📎 ...') pada gelembung user adalah label
+    // turunan, bukan bagian prompt — dibuang sebelum kirim ulang.
+    var prompt = value;
+    if (attachments.isNotEmpty) {
+      prompt = value
+          .split('\n')
+          .where((line) => !line.trimLeft().startsWith('\u{1F4CE}'))
+          .join('\n')
+          .trim();
+    }
+    if (prompt.isEmpty) return;
+    if (isLastUser) {
+      chat.messages.removeRange(index, chat.messages.length);
+      await chat.send(
+        prompt,
+        sessionKey: widget.sessionKey,
+        attachments: attachments,
+      );
+    } else {
+      await _onSend(prompt, const []);
     }
   }
 
@@ -2014,6 +2069,12 @@ class _ChatPageState extends State<_ChatPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              IconButton(
+                key: const Key('btn-chat-export'),
+                tooltip: 'Ekspor percakapan',
+                icon: const Icon(Icons.ios_share_outlined),
+                onPressed: () => unawaited(_exportCurrentSession()),
+              ),
               if (widget.onNewChat != null)
                 IconButton(
                   key: const Key('btn-chat-new-session'),
@@ -2323,6 +2384,99 @@ class _ChatPageState extends State<_ChatPage> {
         ? const <String>[]
         : _collectFileRefs(messageText);
     final ts = message['ts'] ?? '';
+    final actions = <Widget>[
+      if (isAssistant &&
+          !isPlaceholder &&
+          speakable != null &&
+          speakable.isNotEmpty)
+        IconButton(
+          key: Key('btn-speak-msg-$i'),
+          tooltip: widget.voice.speaking ? 'Hentikan audio' : 'Dengarkan',
+          visualDensity: VisualDensity.compact,
+          iconSize: 16,
+          color: context.simpulMuted,
+          onPressed: () => _speakOrStop(speakable),
+          icon: Icon(
+            widget.voice.speaking ? Icons.stop : Icons.volume_up_outlined,
+          ),
+        ),
+      if (user && messageText.trim().isNotEmpty)
+        IconButton(
+          key: Key('btn-edit-msg-$i'),
+          tooltip: 'Edit & kirim ulang',
+          visualDensity: VisualDensity.compact,
+          iconSize: 16,
+          color: context.simpulMuted,
+          onPressed: () => _editAndResend(i, messageText),
+          icon: const Icon(Icons.edit_outlined),
+        ),
+      if (isAssistant && messageText.startsWith('Gagal:'))
+        IconButton(
+          key: Key('btn-retry-msg-$i'),
+          tooltip: 'Coba lagi',
+          visualDensity: VisualDensity.compact,
+          iconSize: 16,
+          color: context.simpulMuted,
+          onPressed: chat.retryText == null
+              ? null
+              : () => unawaited(
+                  chat.retryLast(sessionKey: widget.sessionKey),
+                ),
+          icon: const Icon(Icons.refresh),
+        ),
+      if (isAssistant &&
+          !isPlaceholder &&
+          !messageText.startsWith('Gagal:') &&
+          isLastAssistant &&
+          hasPromptBefore &&
+          !chat.busy)
+        IconButton(
+          key: const Key('btn-chat-regenerate'),
+          tooltip: 'Regenerate jawaban',
+          visualDensity: VisualDensity.compact,
+          iconSize: 16,
+          color: context.simpulMuted,
+          onPressed: () => unawaited(
+            chat.regenerateLast(sessionKey: widget.sessionKey),
+          ),
+          icon: const Icon(Icons.replay_rounded),
+        ),
+      if (isAssistant && !isPlaceholder && messageText.isNotEmpty)
+        IconButton(
+          key: Key('btn-copy-msg-$i'),
+          tooltip: 'Salin pesan',
+          visualDensity: VisualDensity.compact,
+          iconSize: 16,
+          color: context.simpulMuted,
+          onPressed: () => _copyMessage(messageText),
+          icon: const Icon(Icons.copy_rounded),
+        ),
+      if (isAssistant &&
+          !isPlaceholder &&
+          isLastAssistant &&
+          !chat.busy &&
+          _feedbackSent == null &&
+          messageText.isNotEmpty) ...[
+        IconButton(
+          key: Key('btn-feedback-up-$i'),
+          tooltip: 'Feedback: bagus',
+          visualDensity: VisualDensity.compact,
+          iconSize: 16,
+          color: context.simpulMuted,
+          onPressed: () => _sendTurnFeedback(true),
+          icon: const Icon(Icons.thumb_up_outlined),
+        ),
+        IconButton(
+          key: Key('btn-feedback-down-$i'),
+          tooltip: 'Feedback: kurang',
+          visualDensity: VisualDensity.compact,
+          iconSize: 16,
+          color: context.simpulMuted,
+          onPressed: () => _sendTurnFeedback(false),
+          icon: const Icon(Icons.thumb_down_outlined),
+        ),
+      ],
+    ];
     return Align(
       alignment: user ? Alignment.centerRight : Alignment.centerLeft,
       child: Column(
@@ -2428,109 +2582,45 @@ class _ChatPageState extends State<_ChatPage> {
                 style: TextStyle(fontSize: 11, color: context.simpulMuted),
               ),
             ),
+          if (actions.isNotEmpty)
+            Wrap(spacing: 0, runSpacing: 0, children: actions),
           if (isAssistant &&
-              !isPlaceholder &&
-              speakable != null &&
-              speakable.isNotEmpty)
-            TextButton.icon(
-              key: Key('btn-speak-msg-$i'),
-              onPressed: () => _speakOrStop(speakable),
-              icon: Icon(
-                widget.voice.speaking ? Icons.stop : Icons.volume_up_outlined,
-                size: 16,
-              ),
-              label: Text(
-                'Dengarkan',
-                style: TextStyle(fontSize: 12, color: context.simpulMuted),
-              ),
-            ),
-          if (user && messageText.trim().isNotEmpty)
-            TextButton.icon(
-              key: Key('btn-edit-msg-$i'),
-              onPressed: () => _editAndResend(messageText),
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: Text(
-                'Edit',
-                style: TextStyle(fontSize: 12, color: context.simpulMuted),
-              ),
-            ),
-          if (isAssistant && messageText.startsWith('Gagal:'))
-            TextButton.icon(
-              key: Key('btn-retry-msg-$i'),
-              onPressed: chat.retryText == null
-                  ? null
-                  : () => unawaited(
-                      chat.retryLast(sessionKey: widget.sessionKey),
-                    ),
-              icon: const Icon(Icons.refresh, size: 16),
-              label: Text(
-                'Coba lagi',
-                style: TextStyle(fontSize: 12, color: context.simpulMuted),
-              ),
-            ),
-          if (isAssistant &&
-              !isPlaceholder &&
-              !messageText.startsWith('Gagal:') &&
               isLastAssistant &&
-              hasPromptBefore &&
-              !chat.busy)
-            TextButton.icon(
-              key: const Key('btn-chat-regenerate'),
-              onPressed: () => unawaited(
-                chat.regenerateLast(sessionKey: widget.sessionKey),
-              ),
-              icon: const Icon(Icons.replay_rounded, size: 16),
-              label: Text(
-                'Regenerate',
-                style: TextStyle(fontSize: 12, color: context.simpulMuted),
-              ),
-            ),
-          if (isAssistant && !isPlaceholder && messageText.isNotEmpty)
-            TextButton.icon(
-              key: Key('btn-copy-msg-$i'),
-              onPressed: () => _copyMessage(messageText),
-              icon: const Icon(Icons.copy_rounded, size: 16),
-              label: Text(
-                'Salin',
-                style: TextStyle(fontSize: 12, color: context.simpulMuted),
-              ),
-            ),
-          if (isAssistant &&
               !isPlaceholder &&
-              isLastAssistant &&
-              !chat.busy &&
-              _feedbackSent == null &&
-              messageText.isNotEmpty) ...[
-            TextButton.icon(
-              key: Key('btn-feedback-up-$i'),
-              onPressed: () => _sendTurnFeedback(true),
-              icon: const Icon(Icons.thumb_up_outlined, size: 16),
-              label: Text(
-                'Bagus',
-                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              chat.lastTurnUsage != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                _formatUsage(chat.lastTurnUsage!),
+                key: const Key('text-turn-usage'),
+                style: TextStyle(fontSize: 11, color: context.simpulMuted),
               ),
             ),
-            TextButton.icon(
-              key: Key('btn-feedback-down-$i'),
-              onPressed: () => _sendTurnFeedback(false),
-              icon: const Icon(Icons.thumb_down_outlined, size: 16),
-              label: Text(
-                'Kurang',
-                style: TextStyle(fontSize: 12, color: context.simpulMuted),
-              ),
-            ),
-          ],
           if (_feedbackSent != null &&
               isAssistant &&
               isLastAssistant &&
               !chat.busy)
             Text(
-              _feedbackSent! ? 'Feedback terkirim: bagus' : 'Feedback terkirim: kurang',
+              _feedbackSent!
+                  ? 'Feedback terkirim: bagus'
+                  : 'Feedback terkirim: kurang',
               style: TextStyle(fontSize: 11, color: context.simpulMuted),
             ),
         ],
       ),
     );
+  }
+
+  /// Ringkasan usage token turn terakhir: total + rincian prompt/completion
+  /// bila daemon mengirimkannya (frame `chat.usage`).
+  String _formatUsage(Map<String, int> usage) {
+    final buffer = StringBuffer('${usage['tokens']} token');
+    final prompt = usage['prompt'];
+    final completion = usage['completion'];
+    if (prompt != null && completion != null) {
+      buffer.write(' · prompt $prompt · completion $completion');
+    }
+    return buffer.toString();
   }
 
   Widget _starterPrompt(BuildContext context, String prompt) {
@@ -2542,6 +2632,58 @@ class _ChatPageState extends State<_ChatPage> {
       ),
       label: Text(prompt),
       onPressed: () => unawaited(_onSend(prompt, const [])),
+    );
+  }
+}
+
+/// Dialog edit prompt. Controller dimiliki dialog (dispose saat unmount)
+/// agar tidak dipakai setelah dispose saat animasi tutup dialog berjalan.
+class _EditPromptDialog extends StatefulWidget {
+  const _EditPromptDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_EditPromptDialog> createState() => _EditPromptDialogState();
+}
+
+class _EditPromptDialogState extends State<_EditPromptDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.text = widget.initialText;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit prompt'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 6,
+        decoration: const InputDecoration(hintText: 'Tulis ulang prompt…'),
+        onSubmitted: (value) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Kirim ulang'),
+        ),
+      ],
     );
   }
 }
