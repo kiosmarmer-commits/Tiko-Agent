@@ -11,6 +11,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -438,18 +440,57 @@ class TikoMarkdownView extends StatelessWidget {
           ),
         );
       case MdTable(:final header, :final rows):
+        final codeStyle = base.copyWith(
+          fontFamily: 'monospace',
+          fontSize: base.fontSize != null ? base.fontSize! - 1 : 13,
+          color: theme.colorScheme.primary,
+          backgroundColor: theme.colorScheme.surfaceContainerHighest,
+        );
+        final linkStyle = base.copyWith(color: theme.colorScheme.primary);
+        final headerStyle = base.copyWith(fontWeight: FontWeight.w700);
         return Container(
           decoration: BoxDecoration(
             border: Border.all(color: theme.colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _tableRow(context, header, base.copyWith(fontWeight: FontWeight.w700)),
-              for (final row in rows) _tableRow(context, row, base),
-            ],
+          clipBehavior: Clip.hardEdge,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columnCount = header.isEmpty ? 1 : header.length;
+              final columnWidth = math.max(
+                150.0,
+                constraints.maxWidth / columnCount,
+              );
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _tableRow(
+                        context,
+                        header,
+                        headerStyle,
+                        codeStyle,
+                        linkStyle,
+                        columnWidth,
+                      ),
+                      for (final row in rows)
+                        _tableRow(
+                          context,
+                          row,
+                          base,
+                          codeStyle,
+                          linkStyle,
+                          columnWidth,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         );
       case MdCode(:final lang, :final code):
@@ -457,7 +498,17 @@ class TikoMarkdownView extends StatelessWidget {
     }
   }
 
-  Widget _tableRow(BuildContext context, List<String> cells, TextStyle style) {
+  /// Sel tabel dirender penuh (tidak ada kolom yang dibuang) dengan lebar
+  /// kolom minimum 150px + scroll horizontal; markdown inline tetap dirender
+  /// di dalam sel.
+  Widget _tableRow(
+    BuildContext context,
+    List<String> cells,
+    TextStyle style,
+    TextStyle codeStyle,
+    TextStyle linkStyle,
+    double columnWidth,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -468,8 +519,18 @@ class TikoMarkdownView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final cell in cells.take(6))
-            Expanded(child: SelectableText(cell, style: style)),
+          for (final cell in cells)
+            SizedBox(
+              width: columnWidth - 20,
+              child: SelectableText.rich(
+                buildInlineSpans(
+                  cell,
+                  base: style,
+                  codeStyle: codeStyle,
+                  linkStyle: linkStyle,
+                ),
+              ),
+            ),
         ],
       ),
     );

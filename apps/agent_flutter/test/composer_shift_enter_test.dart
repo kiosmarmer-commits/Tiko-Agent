@@ -41,9 +41,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump(const Duration(milliseconds: 100));
-
-    // Turn mulai: bubble user + placeholder assistant muncul di chat.
+    // Turn mulai: bubble user muncul; pump sampai timer WS resolve agar
+    // tidak ada timer menggantung di akhir test.
+    expect(find.text('cek'), findsWidgets);
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('cek'), findsWidgets);
   });
 }

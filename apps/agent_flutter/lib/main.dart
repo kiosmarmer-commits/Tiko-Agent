@@ -1571,6 +1571,19 @@ class _ChatPageState extends State<_ChatPage> {
   late final ScrollController _scrollController;
   bool _filesOpen = false;
 
+  /// UX-polish: tombol lompat ke bawah muncul saat user scroll jauh ke atas.
+  bool _showJumpToBottom = false;
+
+
+  /// P0 fix atribusi feedback: 👍/👎 hanya untuk turn terakhir dan sekali
+  /// per turn — direset saat turn baru mulai (busy).
+  bool? _feedbackSent;
+
+  /// P0 fix performa: hasil parse+decode lampiran dicache per raw JSON
+  /// (LRU 32 entri) agar tidak re-decode base64 setiap frame streaming.
+  final Map<String, List<({String mime, String name, Uint8List? bytes})>>
+  _attachmentCache = {};
+
   /// C3: buka/tutup panel file; panel pertama kali dibuka memicu muat
   /// daftar artifacts bila belum ada.
   void _toggleFilesPane() {
@@ -1583,7 +1596,47 @@ class _ChatPageState extends State<_ChatPage> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    widget.chat.addListener(_followLatestMessage);
+    widget.chat.addListener(_onChatChanged);
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onChatChanged() {
+    _followLatestMessage();
+    if (widget.chat.busy && _feedbackSent != null) {
+      setState(() => _feedbackSent = null);
+    }
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final show =
+        position.hasContentDimensions &&
+        position.maxScrollExtent - position.pixels > 240;
+    if (show != _showJumpToBottom) {
+      setState(() => _showJumpToBottom = show);
+    }
+  }
+
+  void _jumpToBottom() {
+    if (!_scrollController.hasClients) return;
+    final target = _scrollController.position.maxScrollExtent;
+    if (prefersReducedMotion(context)) {
+      _scrollController.jumpTo(target);
+      return;
+    }
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+    );
+  }
+
+  String _formatTs(String iso) {
+    final time = DateTime.tryParse(iso);
+    if (time == null) return iso;
+    return '${time.hour.toString().padLeft(2, '0')}:'
+        '${time.minute.toString().padLeft(2, '0')}';
   }
 
   void _followLatestMessage() {
@@ -1639,6 +1692,7 @@ class _ChatPageState extends State<_ChatPage> {
       return;
     }
     if (!mounted) return;
+    setState(() => _feedbackSent = positive);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(positive ? 'Feedback terkirim: bagus' : 'Feedback terkirim: kurang'),
@@ -1713,50 +1767,108 @@ class _ChatPageState extends State<_ChatPage> {
   /// (chat_artifact_panel.dart); karakter berisiko dilewati fail-closed.
   List<String> _collectFileRefs(String text) => collectFileRefs(text);
 
-  /// Pratinjau gambar lampiran user (`message['attachments']` JSON daftar
-  /// {name, mime, data_base64}). Hanya mime image/* yang dirender; JSON
-  /// rusak/base64 invalid di-fail-open jadi tanpa thumbnail.
-  List<Widget> _attachmentThumbnails(Map<String, String> message, int i) {
-    final raw = message['attachments'];
-    if (raw == null || raw.isEmpty) return const [];
+  /// Pratinjau lampiran user (`message['attachments']` JSON daftar
+  /// {name, mime, data_base64}). Gambar dirender sebagai thumbnail
+  /// `Image.memory`; lampiran non-gambar tampil sebagai pill nama file.
+  /// Hasil parse+decode di-cache per raw JSON agar rebuild streaming tidak
+  /// meng-decode ulang base64 setiap frame.
+  List<({String mime, String name, Uint8List? bytes})> _parsedAttachments(
+    String raw,
+  ) {
+    final cached = _attachmentCache[raw];
+    if (cached != null) return cached;
     final List<dynamic> parsed;
     try {
       parsed = jsonDecode(raw) as List<dynamic>;
     } catch (_) {
       return const [];
     }
-    final thumbnails = <Widget>[];
-    for (var j = 0; j < parsed.length; j++) {
-      final entry = parsed[j];
+    final out = <({String mime, String name, Uint8List? bytes})>[];
+    for (final entry in parsed) {
       if (entry is! Map) continue;
       final mime = '${entry['mime'] ?? ''}';
-      if (!mime.startsWith('image/')) continue;
-      final bytes = () {
+      final name = '${entry['name'] ?? ''}';
+      Uint8List? bytes;
+      if (mime.startsWith('image/')) {
         try {
-          return base64Decode('${entry['data_base64'] ?? ''}');
+          bytes = base64Decode('${entry['data_base64'] ?? ''}');
         } catch (_) {
-          return null;
+          bytes = null;
         }
-      }();
-      if (bytes == null || bytes.isEmpty) continue;
-      thumbnails.add(
-        Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
-            child: Image.memory(
-              key: Key('img-attachment-$i-$j'),
-              bytes,
-              width: 180,
-              height: 130,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        if (bytes != null && bytes.isEmpty) bytes = null;
+      }
+      out.add((mime: mime, name: name, bytes: bytes));
+    }
+    if (_attachmentCache.length > 32) {
+      _attachmentCache.remove(_attachmentCache.keys.first);
+    }
+    _attachmentCache[raw] = out;
+    return out;
+  }
+
+  List<Widget> _attachmentVisuals(Map<String, String> message, int i) {
+    final raw = message['attachments'];
+    if (raw == null || raw.isEmpty) return const [];
+    final attachments = _parsedAttachments(raw);
+    final visuals = <Widget>[];
+    for (var j = 0; j < attachments.length; j++) {
+      final attachment = attachments[j];
+      if (attachment.bytes != null) {
+        visuals.add(
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
+              child: Image.memory(
+                key: Key('img-attachment-$i-$j'),
+                attachment.bytes!,
+                width: 180,
+                height: 130,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
             ),
           ),
-        ),
-      );
+        );
+      } else {
+        visuals.add(
+          Container(
+            key: Key('chip-file-attachment-$i-$j'),
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: context.simpulSurfaceHover,
+              borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
+              border: Border.all(color: context.simpulBorder),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.insert_drive_file_outlined,
+                  size: 14,
+                  color: context.simpulMuted,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    attachment.name.isEmpty
+                        ? attachment.mime
+                        : attachment.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.simpulMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
     }
-    return thumbnails;
+    return visuals;
   }
 
   /// C3: kartu file yang disentuh tool turn aktif (`message['files']` berupa
@@ -1877,7 +1989,7 @@ class _ChatPageState extends State<_ChatPage> {
 
   @override
   void dispose() {
-    widget.chat.removeListener(_followLatestMessage);
+    widget.chat.removeListener(_onChatChanged);
     _scrollController.dispose();
     super.dispose();
   }
@@ -1940,263 +2052,31 @@ class _ChatPageState extends State<_ChatPage> {
         ),
         Expanded(
           child: chat.messages.isEmpty
-              ? LayoutBuilder(
-                  builder: (context, emptyConstraints) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: emptyConstraints.maxHeight,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: context.simpulAccent,
-                              borderRadius: BorderRadius.circular(
-                                SimpulTheme.radiusLarge,
-                              ),
-                            ),
-                            child: const Center(child: TikoMark(size: 34)),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Mulai percakapan dengan Tiko',
-                            style: TextStyle(color: context.simpulMuted),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Tool berisiko akan meminta approval Anda',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.simpulMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Coba mulai dari sini',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: context.simpulMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _starterPrompt(context, 'Ringkas workspace saya'),
-                              _starterPrompt(
-                                context,
-                                'Bantu saya memahami project ini',
-                              ),
-                              _starterPrompt(context, 'Tampilkan status agent'),
-                            ],
-                          ),
-                        ],
+              ? _buildEmptyChat(context, chat)
+              : Stack(
+                  children: [
+                    ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: chat.messages.length,
+                      itemBuilder: (context, i) => _buildMessageItem(
+                        context,
+                        chat,
+                        i,
                       ),
                     ),
-                  ),
-                )
-              : ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.all(16),
-                  itemCount: chat.messages.length,
-                  itemBuilder: (context, i) {
-                    final message = chat.messages[i];
-                    final user = message['role'] == 'user';
-                    final speakable = user
-                        ? null
-                        : VoiceService.speakableReply([message]);
-                    final messageText = (message['text'] ?? '').toString();
-                    final fileRefs = widget.onOpenArtifactFile == null
-                        ? const <String>[]
-                        : _collectFileRefs(messageText);
-                    return Align(
-                      alignment: user
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: user
-                            ? CrossAxisAlignment.end
-                            : CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(14),
-                            constraints: const BoxConstraints(maxWidth: 760),
-                            decoration: BoxDecoration(
-                              color: user
-                                  ? context.simpulUserBubble
-                                  : context.simpulBotBubble,
-                              borderRadius: BorderRadius.only(
-                                topLeft: const Radius.circular(
-                                  SimpulTheme.radiusLarge,
-                                ),
-                                topRight: const Radius.circular(
-                                  SimpulTheme.radiusLarge,
-                                ),
-                                bottomLeft: Radius.circular(
-                                  user ? SimpulTheme.radiusLarge : 4,
-                                ),
-                                bottomRight: Radius.circular(
-                                  user ? 4 : SimpulTheme.radiusLarge,
-                                ),
-                              ),
-                            ),
-                            child: message['role'] == 'assistant'
-                                ? TikoSurfaceOrMessageView(
-                                    text: (message['text'] ?? '').toString(),
-                                    onAction: (actionId, values) {
-                                      unawaited(
-                                        chat.sendUiAction(
-                                          actionId,
-                                          values,
-                                          sessionKey: widget.sessionKey,
-                                        ),
-                                      );
-                                    },
-                                    onSurfaceAction:
-                                        (surfaceId, actionName, payload) {
-                                          unawaited(
-                                            chat.sendUiAction(
-                                              actionName,
-                                              payload,
-                                              sessionKey: widget.sessionKey,
-                                              surfaceId: surfaceId,
-                                            ),
-                                          );
-                                        },
-                                  )
-                                : Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: user
-                                        ? CrossAxisAlignment.end
-                                        : CrossAxisAlignment.start,
-                                    children: [
-                                      ..._attachmentThumbnails(message, i),
-                                      SelectableText(
-                                        (message['text'] ?? '').toString(),
-                                        style: SimpulTheme.body,
-                                      ),
-                                    ],
-                                  ),
-                          ),
-                          ..._fileCards(message, i),
-                          for (var j = 0; j < fileRefs.length; j++)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: ActionChip(
-                                key: Key('chip-file-ref-$i-$j'),
-                                visualDensity: VisualDensity.compact,
-                                label: Text(
-                                  '@file:${fileRefs[j]}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                                onPressed: () =>
-                                    widget.onOpenArtifactFile!(fileRefs[j]),
-                              ),
-                            ),
-                          if (speakable != null && speakable.isNotEmpty)
-                            TextButton.icon(
-                              key: Key('btn-speak-msg-$i'),
-                              onPressed: () => _speakOrStop(speakable),
-                              icon: Icon(
-                                widget.voice.speaking
-                                    ? Icons.stop
-                                    : Icons.volume_up_outlined,
-                                size: 16,
-                              ),
-                              label: Text(
-                                'Dengarkan',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.simpulMuted,
-                                ),
-                              ),
-                            ),
-                          if (user && messageText.trim().isNotEmpty)
-                            TextButton.icon(
-                              key: Key('btn-edit-msg-$i'),
-                              onPressed: () => _editAndResend(messageText),
-                              icon: const Icon(Icons.edit_outlined, size: 16),
-                              label: Text(
-                                'Edit',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.simpulMuted,
-                                ),
-                              ),
-                            ),
-                          if (!user && messageText.startsWith('Gagal:'))
-                            TextButton.icon(
-                              key: Key('btn-retry-msg-$i'),
-                              onPressed: chat.retryText == null
-                                  ? null
-                                  : () => unawaited(
-                                      chat.retryLast(
-                                        sessionKey: widget.sessionKey,
-                                      ),
-                                    ),
-                              icon: const Icon(Icons.refresh, size: 16),
-                              label: Text(
-                                'Coba lagi',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.simpulMuted,
-                                ),
-                              ),
-                            ),
-                          if (!user && messageText.isNotEmpty)
-                            TextButton.icon(
-                              key: Key('btn-copy-msg-$i'),
-                              onPressed: () => _copyMessage(messageText),
-                              icon: const Icon(Icons.copy_rounded, size: 16),
-                              label: Text(
-                                'Salin',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.simpulMuted,
-                                ),
-                              ),
-                            ),
-                          if (!user && messageText.isNotEmpty) ...[
-                            TextButton.icon(
-                              key: Key('btn-feedback-up-$i'),
-                              onPressed: () => _sendTurnFeedback(true),
-                              icon: const Icon(Icons.thumb_up_outlined, size: 16),
-                              label: Text(
-                                'Bagus',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.simpulMuted,
-                                ),
-                              ),
-                            ),
-                            TextButton.icon(
-                              key: Key('btn-feedback-down-$i'),
-                              onPressed: () => _sendTurnFeedback(false),
-                              icon: const Icon(Icons.thumb_down_outlined, size: 16),
-                              label: Text(
-                                'Kurang',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.simpulMuted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                    if (_showJumpToBottom)
+                      Positioned(
+                        right: 16,
+                        bottom: 12,
+                        child: FloatingActionButton.small(
+                          key: const Key('btn-scroll-bottom'),
+                          tooltip: 'Ke pesan terakhir',
+                          onPressed: _jumpToBottom,
+                          child: const Icon(Icons.arrow_downward_rounded),
+                        ),
                       ),
-                    );
-                  },
+                  ],
                 ),
         ),
         AnimatedSize(
@@ -2263,6 +2143,8 @@ class _ChatPageState extends State<_ChatPage> {
         ),
         _Composer(
           onSend: _onSend,
+          drafts: chat.drafts,
+          sessionKey: widget.sessionKey,
           voice: widget.voice,
           onListWorkspace: widget.onListWorkspace,
         ),
@@ -2315,6 +2197,342 @@ class _ChatPageState extends State<_ChatPage> {
     );
   }
 
+  /// Empty state chat: saat daemon offline tampilkan state "tidak
+  /// terjangkau" (bukan starter prompt yang tidak bisa jalan); saat online,
+  /// tampilkan starter prompt spesifik (pola empty-state produk AI modern).
+  Widget _buildEmptyChat(BuildContext context, ChatController chat) {
+    if (!chat.online) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.cloud_off_outlined, size: 44, color: context.simpulMuted),
+            const SizedBox(height: 14),
+            Text(
+              'Daemon tidak terjangkau',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Periksa daemon agentd atau pengaturan koneksi, lalu coba lagi.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: context.simpulMuted),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              key: const Key('btn-check-online'),
+              onPressed: () => unawaited(chat.checkOnline()),
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Periksa koneksi'),
+            ),
+          ],
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, emptyConstraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: emptyConstraints.maxHeight),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: context.simpulAccent,
+                  borderRadius: BorderRadius.circular(SimpulTheme.radiusLarge),
+                ),
+                child: const Center(child: TikoMark(size: 34)),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Mulai percakapan dengan Tiko',
+                style: TextStyle(color: context.simpulMuted),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tool berisiko akan meminta approval Anda',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Coba mulai dari sini',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: context.simpulMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _starterPrompt(context, 'Ringkas workspace saya'),
+                  _starterPrompt(
+                    context,
+                    'Bantu saya memahami project ini',
+                  ),
+                  _starterPrompt(context, 'Tampilkan status agent'),
+                  _starterPrompt(
+                    context,
+                    'Audit keamanan config saya',
+                  ),
+                  _starterPrompt(
+                    context,
+                    'Rangkum perubahan terakhir di repo',
+                  ),
+                  _starterPrompt(
+                    context,
+                    'Buat tugas harian untuk proyek saya',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Satu baris pesan chat.
+  /// Aksi per pesan (Dengarkan/Salin/Regenerate) hanya untuk bubble
+  /// assistant yang bukan placeholder; feedback hanya di turn terakhir
+  /// (P0 atribusi); timestamp subtle selalu tampak di bawah bubble;
+  /// marker "Dihentikan pengguna" untuk turn yang di-stop.
+  Widget _buildMessageItem(BuildContext context, ChatController chat, int i) {
+    final message = chat.messages[i];
+    final user = message['role'] == 'user';
+    final isAssistant = message['role'] == 'assistant';
+    final messageText = (message['text'] ?? '').toString();
+    final isPlaceholder =
+        messageText == '…' ||
+        messageText == 'Menulis…' ||
+        messageText == 'Menyusun…';
+    final lastAssistantIndex = chat.messages.lastIndexWhere(
+      (m) => m['role'] == 'assistant',
+    );
+    final isLastAssistant = isAssistant && i == lastAssistantIndex;
+    final hasPromptBefore = i >= 1 && chat.messages[i - 1]['role'] == 'user';
+    final speakable = isAssistant
+        ? VoiceService.speakableReply([message])
+        : null;
+    final fileRefs = widget.onOpenArtifactFile == null
+        ? const <String>[]
+        : _collectFileRefs(messageText);
+    final ts = message['ts'] ?? '';
+    return Align(
+      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: user
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(14),
+              constraints: const BoxConstraints(maxWidth: 760),
+              decoration: BoxDecoration(
+                color: user
+                    ? context.simpulUserBubble
+                    : context.simpulBotBubble,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(SimpulTheme.radiusLarge),
+                  topRight: const Radius.circular(SimpulTheme.radiusLarge),
+                  bottomLeft: Radius.circular(
+                    user ? SimpulTheme.radiusLarge : 4,
+                  ),
+                  bottomRight: Radius.circular(
+                    user ? 4 : SimpulTheme.radiusLarge,
+                  ),
+                ),
+              ),
+              child: isAssistant
+                  ? TikoSurfaceOrMessageView(
+                      text: messageText,
+                      onAction: (actionId, values) {
+                        unawaited(
+                          chat.sendUiAction(
+                            actionId,
+                            values,
+                            sessionKey: widget.sessionKey,
+                          ),
+                        );
+                      },
+                      onSurfaceAction: (surfaceId, actionName, payload) {
+                        unawaited(
+                          chat.sendUiAction(
+                            actionName,
+                            payload,
+                            sessionKey: widget.sessionKey,
+                            surfaceId: surfaceId,
+                          ),
+                        );
+                      },
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: user
+                          ? CrossAxisAlignment.end
+                          : CrossAxisAlignment.start,
+                      children: [
+                        ..._attachmentVisuals(message, i),
+                        SelectableText(messageText, style: SimpulTheme.body),
+                      ],
+                    ),
+          ),
+          if (!user && (message['interrupted'] ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.front_hand_outlined,
+                    size: 13,
+                    color: context.simpulWarn,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Dihentikan pengguna',
+                    style: TextStyle(fontSize: 11, color: context.simpulWarn),
+                  ),
+                ],
+              ),
+            ),
+          ..._fileCards(message, i),
+          for (var j = 0; j < fileRefs.length; j++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ActionChip(
+                key: Key('chip-file-ref-$i-$j'),
+                visualDensity: VisualDensity.compact,
+                label: Text(
+                  '@file:${fileRefs[j]}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+                onPressed: () => widget.onOpenArtifactFile!(fileRefs[j]),
+              ),
+            ),
+          if (ts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                _formatTs(ts),
+                style: TextStyle(fontSize: 11, color: context.simpulMuted),
+              ),
+            ),
+          if (isAssistant &&
+              !isPlaceholder &&
+              speakable != null &&
+              speakable.isNotEmpty)
+            TextButton.icon(
+              key: Key('btn-speak-msg-$i'),
+              onPressed: () => _speakOrStop(speakable),
+              icon: Icon(
+                widget.voice.speaking ? Icons.stop : Icons.volume_up_outlined,
+                size: 16,
+              ),
+              label: Text(
+                'Dengarkan',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+            ),
+          if (user && messageText.trim().isNotEmpty)
+            TextButton.icon(
+              key: Key('btn-edit-msg-$i'),
+              onPressed: () => _editAndResend(messageText),
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: Text(
+                'Edit',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+            ),
+          if (isAssistant && messageText.startsWith('Gagal:'))
+            TextButton.icon(
+              key: Key('btn-retry-msg-$i'),
+              onPressed: chat.retryText == null
+                  ? null
+                  : () => unawaited(
+                      chat.retryLast(sessionKey: widget.sessionKey),
+                    ),
+              icon: const Icon(Icons.refresh, size: 16),
+              label: Text(
+                'Coba lagi',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+            ),
+          if (isAssistant &&
+              !isPlaceholder &&
+              !messageText.startsWith('Gagal:') &&
+              isLastAssistant &&
+              hasPromptBefore &&
+              !chat.busy)
+            TextButton.icon(
+              key: const Key('btn-chat-regenerate'),
+              onPressed: () => unawaited(
+                chat.regenerateLast(sessionKey: widget.sessionKey),
+              ),
+              icon: const Icon(Icons.replay_rounded, size: 16),
+              label: Text(
+                'Regenerate',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+            ),
+          if (isAssistant && !isPlaceholder && messageText.isNotEmpty)
+            TextButton.icon(
+              key: Key('btn-copy-msg-$i'),
+              onPressed: () => _copyMessage(messageText),
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: Text(
+                'Salin',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+            ),
+          if (isAssistant &&
+              !isPlaceholder &&
+              isLastAssistant &&
+              !chat.busy &&
+              _feedbackSent == null &&
+              messageText.isNotEmpty) ...[
+            TextButton.icon(
+              key: Key('btn-feedback-up-$i'),
+              onPressed: () => _sendTurnFeedback(true),
+              icon: const Icon(Icons.thumb_up_outlined, size: 16),
+              label: Text(
+                'Bagus',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+            ),
+            TextButton.icon(
+              key: Key('btn-feedback-down-$i'),
+              onPressed: () => _sendTurnFeedback(false),
+              icon: const Icon(Icons.thumb_down_outlined, size: 16),
+              label: Text(
+                'Kurang',
+                style: TextStyle(fontSize: 12, color: context.simpulMuted),
+              ),
+            ),
+          ],
+          if (_feedbackSent != null &&
+              isAssistant &&
+              isLastAssistant &&
+              !chat.busy)
+            Text(
+              _feedbackSent! ? 'Feedback terkirim: bagus' : 'Feedback terkirim: kurang',
+              style: TextStyle(fontSize: 11, color: context.simpulMuted),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _starterPrompt(BuildContext context, String prompt) {
     return ActionChip(
       avatar: Icon(
@@ -2329,8 +2547,16 @@ class _ChatPageState extends State<_ChatPage> {
 }
 
 class _Composer extends StatefulWidget {
-  const _Composer({required this.onSend, this.voice, this.onListWorkspace});
+  const _Composer({
+    required this.onSend,
+    required this.drafts,
+    required this.sessionKey,
+    this.voice,
+    this.onListWorkspace,
+  });
   final Future<void> Function(String, List<ChatAttachmentPayload>) onSend;
+  final Map<String, String> drafts;
+  final String sessionKey;
   final VoiceService? voice;
   final Future<List<String>> Function(String dir)? onListWorkspace;
   @override
@@ -2358,10 +2584,23 @@ class _ComposerState extends State<_Composer> {
   void initState() {
     super.initState();
     if (widget.voice == null) _ownedVoice = VoiceService();
+    c.text = widget.drafts[widget.sessionKey] ?? '';
     c.addListener(_onTextChanged);
+    _onTextChanged();
+  }
+
+  @override
+  void didUpdateWidget(_Composer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sessionKey != widget.sessionKey) {
+      c.text = widget.drafts[widget.sessionKey] ?? '';
+      c.selection = TextSelection.collapsed(offset: c.text.length);
+      _onTextChanged();
+    }
   }
 
   void _onTextChanged() {
+    widget.drafts[widget.sessionKey] = c.text;
     final caret = c.selection.baseOffset;
     final text = c.text;
     setState(() {
@@ -2723,12 +2962,15 @@ class _ComposerState extends State<_Composer> {
                           child: CallbackShortcuts(
                             bindings: {
                               // Shift+Enter menyisipkan newline agar prompt
-                              // multi-baris bisa diketik; Enter polos tetap
-                              // mengirim lewat onSubmitted.
+                              // multi-baris bisa diketik; Enter polos mengirim
+                              // (binding diperlukan — tanpa ini Enter jatuh ke
+                              // TextField dan menyisipkan newline, bukan submit).
                               SingleActivator(
                                 LogicalKeyboardKey.enter,
                                 shift: true,
                               ): _insertNewline,
+                              SingleActivator(LogicalKeyboardKey.enter):
+                                  () => _submit(c.text),
                               SingleActivator(
                                 LogicalKeyboardKey.enter,
                                 control: true,
