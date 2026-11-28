@@ -30,7 +30,7 @@ void main() {
         for (final t in createPrediksiTools()) t.spec.name: t,
       };
 
-  test('delapan tool prediksi terdaftar di createBuiltinTools', () {
+  test('semua 18 tool prediksi terdaftar di createBuiltinTools', () {
     final all = createBuiltinTools();
     final names = all.map((t) => t.spec.name).toSet();
     for (final n in [
@@ -42,6 +42,16 @@ void main() {
       'prediksi_lstm',
       'prediksi_monte_carlo',
       'prediksi_arima',
+      'prediksi_regime',
+      'prediksi_volatilitas',
+      'prediksi_kointegrasi',
+      'prediksi_tuning',
+      'prediksi_logreg',
+      'prediksi_tcn',
+      'prediksi_ensemble_dinamis',
+      'prediksi_onchain',
+      'prediksi_fetch_candles',
+      'prediksi_fear_greed',
     ]) {
       expect(names, contains(n), reason: '$n harus ada di builtin tools');
     }
@@ -169,6 +179,140 @@ void main() {
     expect(r.isError, isFalse, reason: r.content);
     final body = jsonDecode(r.content) as Map<String, dynamic>;
     expect(['beli', 'jual', 'tahan'], contains(body['arah']));
+  });
+
+  test('prediksi_regime e2e: regime + volatilitas valid', () async {
+    final tool = prediksiToolsByName()['prediksi_regime']!;
+    final r = await tool.run({'candles': sampleCandles(150)}, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(['trending', 'ranging'], contains(body['regime']));
+    expect(['rendah', 'sedang', 'tinggi'], contains(body['volatilitas']));
+  });
+
+  test('prediksi_volatilitas e2e: ewma dan garch', () async {
+    final tool = prediksiToolsByName()['prediksi_volatilitas']!;
+    final ewma = await tool.run({'candles': sampleCandles(80)}, ctx());
+    expect(ewma.isError, isFalse, reason: ewma.content);
+    final garch = await tool.run({
+      'candles': sampleCandles(80),
+      'metode': 'garch',
+    }, ctx());
+    expect(garch.isError, isFalse, reason: garch.content);
+    final body = jsonDecode(garch.content) as Map<String, dynamic>;
+    final al = body['alpha'] as num;
+    final be = body['beta'] as num;
+    expect(al + be, lessThan(1));
+  });
+
+  test('prediksi_volatilitas: metode invalid ditolak', () async {
+    final tool = prediksiToolsByName()['prediksi_volatilitas']!;
+    final r = await tool.run({
+      'candles': sampleCandles(80),
+      'metode': 'black-scholes',
+    }, ctx());
+    expect(r.isError, isTrue);
+    expect(r.content, contains("metode harus 'ewma' atau 'garch'"));
+  });
+
+  test('prediksi_kointegrasi e2e: pasangan searah mendekati kointegrasi',
+      () async {
+    final a = sampleCandles(100);
+    final b = [
+      for (final c in a)
+        {
+          ...c,
+          'open': (c['open'] as num) * 2,
+          'high': (c['high'] as num) * 2,
+          'low': (c['low'] as num) * 2,
+          'close': (c['close'] as num) * 2,
+        },
+    ];
+    final tool = prediksiToolsByName()['prediksi_kointegrasi']!;
+    final r = await tool.run({'candles_a': a, 'candles_b': b}, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(body['hedge_rasio'], closeTo(1.0, 0.1));
+    expect(body['terkointegrasi_5pct'], isTrue);
+  });
+
+  test('prediksi_kointegrasi: data pendek ditolak dengan pesan jelas',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_kointegrasi']!;
+    final r = await tool.run({
+      'candles_a': sampleCandles(10),
+      'candles_b': sampleCandles(10),
+    }, ctx());
+    expect(r.isError, isTrue);
+    expect(r.content, contains('butuh >= 30 candle'));
+  });
+
+  test('prediksi_tuning e2e: (p,d) terbaik + tabel', () async {
+    final tool = prediksiToolsByName()['prediksi_tuning']!;
+    final r = await tool.run({
+      'candles': sampleCandles(120),
+      'maks_p': 2,
+      'maks_d': 1,
+    }, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(body['tabel'], isA<List>());
+    expect((body['tabel'] as List), isNotEmpty);
+  });
+
+  test('prediksi_logreg e2e: sinyal valid', () async {
+    final tool = prediksiToolsByName()['prediksi_logreg']!;
+    final r = await tool.run({'candles': sampleCandles(150)}, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(['beli', 'jual', 'tahan'], contains(body['arah']));
+  });
+
+  test('prediksi_tcn e2e: sinyal valid (epoch rendah)', () async {
+    final tool = prediksiToolsByName()['prediksi_tcn']!;
+    final r = await tool.run({
+      'candles': sampleCandles(160),
+      'epoch': 2,
+    }, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(['beli', 'jual', 'tahan'], contains(body['arah']));
+  });
+
+  test('prediksi_ensemble_dinamis e2e: sinyal + bobot', () async {
+    final tool = prediksiToolsByName()['prediksi_ensemble_dinamis']!;
+    final r = await tool.run({
+      'candles': sampleCandles(150),
+      'jendela_evaluasi': 4,
+    }, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(body['bobot'], isA<Map>());
+    expect((body['bobot'] as Map), isNotEmpty);
+  });
+
+  test('prediksi_onchain e2e: mvrv + skor konsensus; tanpa input -> error',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_onchain']!;
+    final r = await tool.run({
+      'cap_pasar': 3500,
+      'cap_realisasi': 1000,
+    }, ctx());
+    expect(r.isError, isFalse, reason: r.content);
+    final body = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(body['mvrv'], closeTo(3.5, 1e-9));
+    expect(body['skor_konsensus'], isA<num>());
+
+    final kosong = await tool.run(<String, dynamic>{}, ctx());
+    expect(kosong.isError, isTrue);
+  });
+
+  test('prediksi_fetch_candles: interval invalid ditolak tanpa jaringan',
+      () async {
+    final tool = prediksiToolsByName()['prediksi_fetch_candles']!;
+    final r = await tool.run({'interval': '2w'}, ctx());
+    expect(r.isError, isTrue);
+    expect(r.content, contains('interval tidak valid'));
   });
 
   test('prediksi_risiko: <= 14 candle -> pesan error jelas (bukan NaN)',

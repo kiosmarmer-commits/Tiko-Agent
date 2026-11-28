@@ -15,15 +15,18 @@ dan digabung lewat `Ensemble`.
 | Core (`Candle`, `Sinyal`, `MetodePrediksi`) | Lengkap & valid | Kontrak seragam |
 | Technical (`AnalisisTeknikal` + indikator) | Lengkap | RSI, MACD, Bollinger, SMA |
 | Cycles (Benner, Halving, Periodik, Gabungan) | Lengkap | Tabel Benner perlu diverifikasi sumber asli |
-| Stats (RegresiTren, ARIMA(p,d,0), MonteCarlo) | Lengkap | ARIMA tanpa komponen MA |
-| ML (KNN, Pohon, Random Forest, LSTM edukasi) | Lengkap | LSTM manual, lambat, untuk edukasi |
+| Stats (RegresiTren, ARIMA(p,d,0), MonteCarlo, Volatilitas EWMA/GARCH, Kointegrasi Engle-Granger, Tuning ARIMA walk-forward) | Lengkap | ARIMA tanpa komponen MA |
+| ML (KNN, Pohon, Random Forest, LogReg L2, LSTM edukasi, TCN mini) | Lengkap | LSTM/TCN manual, lambat, untuk edukasi |
 | Pola (ZigZag, Dow, Elliott heuristik) | Lengkap | Elliott sangat subjektif |
 | Fundamental (PER/PBV/PEG/Graham/DCF) | Lengkap | Asumsi sensitif |
 | Konsensus (Delphi, Pasar Prediksi) | Lengkap | |
 | Makro & Sentimen | Lengkap | Data diisi pemakai |
-| Ensemble | Lengkap | Rata-rata berbobot + kesepakatan |
+| Ensemble (tetap) & Ensemble Dinamis (bobot akurasi walk-forward) | Lengkap | Ensemble dinamis mahal untuk metode lambat |
+| Regime detection (HMM Gaussian 2-state) | Lengkap | Edukasi; klasifikasi tidak dijamin akurat |
 | Backtest walk-forward | Lengkap | Ada biaya transaksi |
+| Metrik lanjutan (Profit Factor, Expectancy, Deflated Sharpe, stabilitas Monte Carlo) | Lengkap | DSR asumsi return i.i.d. |
 | Manajemen Risiko | Lengkap | ATR stop, Kelly, VaR, ES, Sharpe, Sortino, max DD |
+| Metrik on-chain (MVRV, SOPR, NVT, Puell) | Lengkap | Kalkulator murni; data diisi pemakai |
 
 Semua file sudah diekspor lewat `lib/prediksi.dart`. Tidak ada `TODO` / `UnimplementedError` di sumber.
 
@@ -39,9 +42,12 @@ dart run example/prediksi_contoh.dart
 
 ## Integrasi ke Tiko-Agent
 
-Wrappers tool LLM ada di `packages/agent_tools/lib/src/prediksi_tool.dart` (didaftarkan via
-`createPrediksiTools()` di `packages/agent_tools/lib/src/builtin.dart`), dan panduan pemakaian
-oleh agen ada di `skills/prediksi-pasar/SKILL.md`.
+Wrappers tool LLM ada di `packages/agent_tools/lib/src/prediksi_tool.dart` dan
+`packages/agent_tools/lib/src/prediksi_tool_lanjutan.dart` (termasuk `prediksi_fetch_candles`
+yang mengambil candle dari API publik Binance dan `prediksi_fear_greed` dari alternative.me —
+keduanya tanpa API key). Semua didaftarkan via `createPrediksiTools()` di
+`packages/agent_tools/lib/src/builtin.dart`, dan panduan pemakaian oleh agen ada di
+`skills/prediksi-pasar/SKILL.md`.
 
 ## Contoh singkat
 

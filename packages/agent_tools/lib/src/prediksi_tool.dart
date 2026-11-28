@@ -11,6 +11,8 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:prediksi/prediksi.dart';
 
+import 'prediksi_tool_lanjutan.dart';
+
 /// Helper: parse list candle dari argumen tool (JSON-friendly).
 List<Candle> _parseCandles(dynamic raw) {
   if (raw is! List) {
@@ -51,6 +53,9 @@ ToolResult _err(String callId, Object e) => ToolResult(
       content: e.toString(),
       isError: true,
     );
+
+/// Null-kan NaN/Infinity agar jsonEncode tidak gagal.
+dynamic _numJson(double v) => v.isFinite ? v : null;
 
 /// Tool: analisis teknikal (RSI + MACD + Bollinger + SMA).
 class PrediksiTeknikalTool implements Tool {
@@ -274,12 +279,31 @@ class PrediksiBacktestTool implements Tool {
       );
       final hasil = bt.jalankan(const AnalisisTeknikal(), data);
 
+      final imbal = [
+        for (final t in hasil.transaksi) t.imbal,
+      ];
+      final stabilitas = MetrikLanjutan.stabilitasMonteCarlo(
+        hasil.returnPeriode,
+        pengulangan: 300,
+      );
+
       return _ok(callId, {
         'total_return': hasil.totalReturn,
         'return_beli_tahan': hasil.returnBeliTahan,
         'jumlah_perubahan_posisi': hasil.jumlahPerubahanPosisi,
         'max_drawdown': ManajemenRisiko.maxDrawdown(hasil.ekuitas),
         'jumlah_transaksi': hasil.transaksi.length,
+        'win_rate': hasil.winRate,
+        'profit_factor': _numJson(MetrikLanjutan.profitFactor(imbal)),
+        'expectancy': _numJson(MetrikLanjutan.expectancy(imbal)),
+        'deflated_sharpe':
+            _numJson(MetrikLanjutan.deflatedSharpe(hasil.returnPeriode)),
+        'stabilitas_monte_carlo': {
+          'p5': _numJson(stabilitas.p5),
+          'median': _numJson(stabilitas.median),
+          'p95': _numJson(stabilitas.p95),
+          'prob_untung': _numJson(stabilitas.probUntung),
+        },
         'catatan':
             'Backtest edukasi. Eksekusi pada close sinyal, ada biaya tetap, tanpa slippage ekstra. Bukan jaminan hasil masa depan.',
       });
@@ -605,4 +629,14 @@ List<Tool> createPrediksiTools() => [
       PrediksiLstmTool(),
       PrediksiMonteCarloTool(),
       PrediksiArimaTool(),
+      PrediksiRegimeTool(),
+      PrediksiVolatilitasTool(),
+      PrediksiKointegrasiTool(),
+      PrediksiTuningTool(),
+      PrediksiLogRegTool(),
+      PrediksiTcnTool(),
+      PrediksiEnsembleDinamisTool(),
+      PrediksiOnChainTool(),
+      PrediksiFetchCandlesTool(),
+      PrediksiFearGreedTool(),
     ];
