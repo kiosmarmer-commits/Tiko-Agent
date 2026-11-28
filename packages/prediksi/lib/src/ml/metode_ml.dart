@@ -3,6 +3,7 @@ import 'dasar_ml.dart';
 import 'fitur_pasar.dart';
 import 'hutan_acak.dart';
 import 'knn.dart';
+import 'logistic.dart';
 import 'pohon_keputusan.dart';
 
 /// Membungkus pengklasifikasi biner menjadi [MetodePrediksi].
@@ -49,6 +50,18 @@ class MetodeML implements MetodePrediksi {
         pembuat: () => HutanAcak(jumlahPohon: jumlahPohon),
         horizon: horizon,
       );
+
+  factory MetodeML.logreg({
+    double lambda = 0.01,
+    int epoch = 300,
+    int horizon = 5,
+  }) =>
+      MetodeML(
+        nama: 'LogReg(L2)',
+        pembuat: () => RegresiLogistik(lambda: lambda, epoch: epoch),
+        horizon: horizon,
+      );
+
 
   @override
   String get nama => _nama;

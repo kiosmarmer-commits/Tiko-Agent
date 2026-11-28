@@ -525,8 +525,36 @@ class Router {
       'jadwal',
       'tool',
       'calc',
+      // Tool prediksi (packages/prediksi + skills/prediksi-pasar): tanpa
+      // kata-kata ini permintaan analisis pasar tidak menerima daftar tool.
+      'prediksi',
+      'sinyal',
+      'backtest',
+      'teknikal',
+      'candle',
+      'bollinger',
+      'kelly',
+      'stop loss',
+      'ensemble',
+      'siklus',
+      'halving',
+      'benner',
+      'elliott',
+      'monte carlo',
+      'simulasi',
+      'proyeksi',
+      'analisis pasar',
+      'beli atau jual',
+      'bullish',
+      'bearish',
+      'oversold',
+      'overbought',
     ];
-    return keys.any(lower.contains);
+    if (keys.any(lower.contains)) return true;
+    // Token pendek dicocokkan utuh agar tidak salah cocok dengan kata biasa
+    // (mis. "membersihkan" mengandung "rsi", "macd" bisa nyangkut serupa).
+    return const ['rsi', 'macd']
+        .any((k) => RegExp('\\b$k\\b').hasMatch(lower));
   }
 }
 

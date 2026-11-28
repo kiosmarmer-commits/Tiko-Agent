@@ -84,6 +84,7 @@ export 'src/langfuse_tool.dart';
 export 'src/hermes_telemetry_tool.dart';
 export 'src/worktree.dart';
 export 'src/prediksi_tool.dart';
+export 'src/prediksi_tool_lanjutan.dart';
 export 'src/render_ui_tool.dart';
 export 'src/render_a2ui_tool.dart';
 export 'src/script_repair.dart';
