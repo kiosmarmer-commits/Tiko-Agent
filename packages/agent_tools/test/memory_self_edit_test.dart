@@ -44,6 +44,9 @@ class _DeleterStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
   }
 
   @override
+  Future<Fact?> factById(String id) async => facts[id];
+
+  @override
   Future<void> deleteFact(String id) async {
     facts.remove(id);
   }
@@ -61,6 +64,42 @@ class _PlainStore implements MemoryStore {
 
   @override
   Future<void> upsertFact(Fact f) async {}
+}
+
+/// Simulasi store dengan dedup tekstual ala InMemoryStore: upsert selalu
+/// tercatat ke fakta lain — memverifikasi peringatan retarget di
+/// memory_update.
+class _DedupStore implements MemoryStore, MemoryFactDeleter {
+  final facts = <String, Fact>{
+    'f1': const Fact(id: 'f1', text: 'lama', ownerKey: 'u1'),
+    'f2': const Fact(id: 'f2', text: 'lama mirip', ownerKey: 'u1'),
+  };
+
+  @override
+  Future<void> addMessage(Message m) async {}
+
+  @override
+  Future<void> afterTurn(Session session) async {}
+
+  @override
+  Future<List<MemoryHit>> search(String query, {int k = 8}) async => const [];
+
+  @override
+  Future<void> upsertFact(Fact f) async {
+    facts['f2'] = Fact(
+      id: 'f2',
+      text: f.text,
+      ownerKey: f.ownerKey,
+    );
+  }
+
+  @override
+  Future<Fact?> factById(String id) async => facts[id];
+
+  @override
+  Future<void> deleteFact(String id) async {
+    facts.remove(id);
+  }
 }
 
 void main() {
@@ -96,6 +135,15 @@ void main() {
     expect(store.facts['f1']!.text, 'User suka teh');
     expect(store.facts['f1']!.provenance, Provenance.agent);
     expect(store.facts['f1']!.state, 'pending');
+  });
+
+  test('memory_update warns when store dedups to another fact', () async {
+    final result = await MemoryUpdateTool(_DedupStore()).run({
+      'id': 'f1',
+      'text': 'baru',
+    }, ctx);
+    expect(result.isError, isFalse);
+    expect(result.content, contains('TIDAK berubah'));
   });
 
   test('memory_update validates text length', () async {

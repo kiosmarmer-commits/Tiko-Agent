@@ -231,10 +231,14 @@ abstract interface class OwnerScopedMemoryStore {
   });
 }
 
-/// Kontrak opsional untuk store yang mendukung penghapusan fakta berdasar
-/// id. Dipakai tool self-editing memory (memory_forget); tool harus
+/// Kontrak opsional untuk store yang mendukung operasi fakta berdasar id:
+/// lookup langsung (tanpa pencarian teks) dan penghapusan. Dipakai tool
+/// self-editing memory (memory_update/memory_forget); tool wajib
 /// fail-closed bila store tidak mengimplementasikan kontrak ini.
 abstract interface class MemoryFactDeleter {
+  /// Fakta dengan [id] persis, atau null bila tidak ada.
+  Future<Fact?> factById(String id);
+
   Future<void> deleteFact(String id);
 }
 

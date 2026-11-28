@@ -549,6 +549,16 @@ class Router {
       'bearish',
       'oversold',
       'overbought',
+      // Tool agent-ops (guardrail/aksi/memory ops/usage/A2A): tanpa ini
+      // permintaan terkait tidak menerima daftar tool pada fallback heuristic.
+      'memori',
+      'lupa',
+      'ingat',
+      'biaya',
+      'usage',
+      'guardrail',
+      'delegasi',
+      'a2a',
     ];
     if (keys.any(lower.contains)) return true;
     // Token pendek dicocokkan utuh agar tidak salah cocok dengan kata biasa

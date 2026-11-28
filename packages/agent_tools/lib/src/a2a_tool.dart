@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart' as io;
 
 import 'ssrf.dart';
 
@@ -15,7 +16,7 @@ import 'ssrf.dart';
 class A2aSendTaskTool implements Tool {
   A2aSendTaskTool({SsrfGuard? ssrf, http.Client? client, String? agentId})
     : ssrf = ssrf ?? SsrfGuard(),
-      client = client ?? http.Client(),
+      client = client ?? io.IOClient(),
       agentId = agentId ?? 'tiko-agent';
 
   final SsrfGuard ssrf;
@@ -104,18 +105,19 @@ class A2aSendTaskTool implements Tool {
       },
     });
 
+    final request =
+        http.Request('POST', Uri.parse(url))
+          ..followRedirects = false
+          ..maxRedirects = 0
+          ..headers['content-type'] = 'application/json'
+          ..headers['accept'] = 'application/json'
+          ..body = body;
+
     http.Response response;
     try {
-      response = await client
-          .post(
-            Uri.parse(url),
-            headers: const {
-              'content-type': 'application/json',
-              'accept': 'application/json',
-            },
-            body: body,
-          )
-          .timeout(timeout);
+      response = await http.Response.fromStream(
+        await client.send(request).timeout(timeout),
+      );
     } on TimeoutException {
       return ToolResult(
         callId: '',
@@ -126,6 +128,13 @@ class A2aSendTaskTool implements Tool {
       return ToolResult(callId: '', content: 'request gagal: $e', isError: true);
     }
 
+    if (response.statusCode >= 300 && response.statusCode < 400) {
+      return const ToolResult(
+        callId: '',
+        content: 'redirect ditolak (SSRF): endpoint harus merespons langsung',
+        isError: true,
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       return ToolResult(
         callId: '',

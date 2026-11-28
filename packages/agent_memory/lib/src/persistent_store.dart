@@ -345,6 +345,12 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
   /// Delete a fact from the JSON store and its text index atomically enough
   /// to recover from a process interruption on the next load.
   @override
+  Future<Fact?> factById(String id) async {
+    await _ready;
+    return facts[id];
+  }
+
+  @override
   Future<bool> deleteFact(String id) async {
     await _ready;
     if (facts.remove(id) == null) return false;

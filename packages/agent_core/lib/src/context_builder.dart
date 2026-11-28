@@ -181,7 +181,10 @@ class ContextBuilder {
     );
   }
 
-  // Placeholder; real registry comes from agent_tools.
+  // Placeholder — JANGAN dipakai langsung untuk tool discovery produksi:
+  // RuntimeContext (tiko_runtime) dan CliContextBuilder (agent_cli)
+  // meng-override build() dan mengganti tools dengan registry.specs yang
+  // lengkap. Kelas dasar ini hanya memakai tool minimal di bawah.
   static final List<ToolSpec> _availableTools = [
     const ToolSpec(
       name: 'datetime',
