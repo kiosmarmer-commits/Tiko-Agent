@@ -134,6 +134,23 @@ Batch:
                              ekspor trajektori untuk eval/training (redaksi
                              secret aktif secara default)
 
+Training data (docs/20 §6 — default off, fail-closed):
+  training consent grant|revoke <chat|memory|files> [--actor AKTOR]
+                             izin pemakaian data utk training AI lokal
+                             (tercatat di audit log, bisa ditarik)
+  training consent status     lihat status izin + audit terakhir
+  training build --out d.jsonl [--format messages|sharegpt|dpo]
+               [--min-quality N] [--include-failures]
+               [--exclude-session ID]
+                             bangun dataset training dari trajektori
+                             (redaksi secret, skor kualitas deterministik,
+                             dedupe sha256, manifest + hash) — butuh
+                             training_data.enabled=true DAN consent "chat"
+  training unlearn --scope <chat|memory|files> --dataset d.jsonl
+               [--actor AKTOR]
+                             tarik consent + hapus dataset terkait
+                             (jejak previous_sha256 di training_unlearn.log)
+
 Opsi: --config PATH  --json  --no-safe  --fix  --mode auto|embedded
 ''';
 
@@ -1207,6 +1224,153 @@ Future<void> main(List<String> argv) async {
         return;
       }
       stderr.writeln("subcommand batch tidak dikenal: '$batchSub' (run | export)");
+      exitCode = 2;
+      return;
+
+    case 'training':
+      // docs/20 §6 — pipeline dataset training AI lokal (consent + build
+      // + unlearn). Fail-closed: butuh training_data.enabled=true DAN
+      // consent scope 'chat'.
+      if (args.isEmpty) {
+        stderr.writeln('subcommand training wajib: consent | build | unlearn');
+        exitCode = 2;
+        return;
+      }
+      final trainingSub = args.first;
+      final trainingArgs = args.skip(1).toList();
+      final trainingConsent = TrainingConsentLedger(
+        path: p.join(rt.dataDir, 'training_consent.json'),
+      );
+      await trainingConsent.load();
+      if (trainingSub == 'consent') {
+        final action = trainingArgs.isNotEmpty ? trainingArgs.first : '';
+        final rest = trainingArgs.skip(1).toList();
+        if (action == 'status') {
+          emit(
+            trainingConsent.status(),
+            'training consent (${trainingConsent.path})',
+          );
+          return;
+        }
+        if (action == 'grant' || action == 'revoke') {
+          final scope = rest.isNotEmpty ? rest.first.trim() : '';
+          if (!TrainingConsentLedger.knownScopes.contains(scope)) {
+            stderr.writeln(
+                'scope tidak dikenal: "$scope" (valid: ${TrainingConsentLedger.knownScopes.join(', ')})');
+            exitCode = 2;
+            return;
+          }
+          final actor = optValue(trainingArgs, '--actor')?.trim() ?? 'user';
+          if (action == 'grant') {
+            await trainingConsent.grant(scope, actor: actor);
+          } else {
+            await trainingConsent.revoke(scope, actor: actor);
+          }
+          emit(
+            trainingConsent.status(),
+            'training consent: $action "$scope" (actor: $actor)',
+          );
+          return;
+        }
+        stderr.writeln(
+            "subcommand training consent tidak dikenal: '$action' (grant | revoke | status)");
+        exitCode = 2;
+        return;
+      }
+      if (trainingSub == 'build') {
+        final outPath = optValue(trainingArgs, '--out');
+        if (outPath == null || outPath.trim().isEmpty) {
+          stderr.writeln('training build membutuhkan --out <file.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        if (File(outPath).existsSync()) {
+          stderr.writeln(
+              'file output sudah ada; pilih nama lain agar data lama tidak tertimpa: $outPath');
+          exitCode = 2;
+          return;
+        }
+        final fmt =
+            (optValue(trainingArgs, '--format') ?? rt.config.trainingData.format)
+                .trim();
+        if (fmt != 'messages' && fmt != 'sharegpt' && fmt != 'dpo') {
+          stderr.writeln(
+              '--format tidak valid: "$fmt" (messages | sharegpt | dpo)');
+          exitCode = 2;
+          return;
+        }
+        var minQuality = rt.config.trainingData.minQuality;
+        final minQRaw = optValue(trainingArgs, '--min-quality');
+        if (minQRaw != null) {
+          final parsed = int.tryParse(minQRaw);
+          if (parsed == null || parsed < 0 || parsed > 100) {
+            stderr.writeln('--min-quality harus bilangan 0..100');
+            exitCode = 2;
+            return;
+          }
+          minQuality = parsed;
+        }
+        final exclude = <String>{
+          for (var i = 0; i < trainingArgs.length; i++)
+            if (trainingArgs[i] == '--exclude-session' &&
+                i + 1 < trainingArgs.length)
+              trainingArgs[i + 1],
+        };
+        try {
+          final result = await TrainingDatasetBuilder(
+            trajectoryDir: p.join(rt.dataDir, 'trajectories'),
+            outPath: outPath,
+            consent: trainingConsent,
+            configEnabled: rt.config.trainingData.enabled,
+            format: fmt,
+            minQuality: minQuality,
+            includeFailures: hasFlag(trainingArgs, '--include-failures') ||
+                rt.config.trainingData.includeFailures,
+            excludeSessions: exclude,
+          ).build();
+          final counts = result.counts;
+          emit(
+            result.toJson(),
+            'training build: ${counts['written']} baris '
+                '(baca ${counts['read']}, kualitas ≥ $minQuality: '
+                '${counts['afterQuality']}) → $outPath',
+          );
+        } on ArgumentError catch (e) {
+          stderr.writeln('training build ditolak: ${e.message}');
+          exitCode = 2;
+        }
+        return;
+      }
+      if (trainingSub == 'unlearn') {
+        final scope = optValue(trainingArgs, '--scope')?.trim() ?? '';
+        if (!TrainingConsentLedger.knownScopes.contains(scope)) {
+          stderr.writeln(
+              '--scope tidak dikenal: "$scope" (valid: ${TrainingConsentLedger.knownScopes.join(', ')})');
+          exitCode = 2;
+          return;
+        }
+        final dataset = optValue(trainingArgs, '--dataset');
+        if (dataset == null || dataset.trim().isEmpty) {
+          stderr.writeln('training unlearn membutuhkan --dataset <file.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        final actor = optValue(trainingArgs, '--actor')?.trim() ?? 'user';
+        final result = await TrainingUnlearning.unlearn(
+          ledger: trainingConsent,
+          datasetPath: dataset,
+          scope: scope,
+          actor: actor,
+        );
+        emit(
+          result,
+          'training unlearn: scope "$scope" → ${result['action']} '
+              '(jejak: ${result['audit_log']})',
+        );
+        return;
+      }
+      stderr.writeln(
+          "subcommand training tidak dikenal: '$trainingSub' (consent | build | unlearn)");
       exitCode = 2;
       return;
 

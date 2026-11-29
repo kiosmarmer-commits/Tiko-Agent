@@ -1,6 +1,8 @@
 # 20 — Referensi AI Training: Dataset dari Data Agent & Data User (dengan Consent)
 
-Tanggal: 2026-11-30 · Status: **Referensi + rencana** (belum semua diimplementasikan — lihat §6)
+Tanggal: 2026-11-30 · Status: **Referensi + implementasi parsial** — item 1–3
+§6 terimplementasi (fase T0, lihat [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md));
+sisanya terjadwal T1–T5
 
 ## 1. Latar & pertanyaan
 
@@ -112,20 +114,37 @@ memerlukan compute lokal (GPU/Apple Silicon) melalui trainer eksternal.
 Catatan verifikasi: nomor 1–16, 28, 30 diverifikasi langsung via pencarian web
 pada 2026-11-30; sisanya paper kanonik dengan ID arXiv stabil.
 
-## 6. Kesenjangan implementasi (belum ada di Tiko)
+## 6. Kesenjangan implementasi
 
-1. **Consent ledger untuk data training** (bukan hanya plugin): opsi
-   `training_consent:` default off, per-sumber, bisa ditarik + audit log.
-2. **Dataset builder**: konverter `data/trajectories` → format messages
-   standar (tahap 4) dengan filter kualitas + negative samples.
-3. **Skor kualitas otomatis**: AgentRater/Deita-style — awalnya deterministik
-   (sukses + dedupe + panjang + tool-error = 0), opsional LLM-judge.
-4. **Pasangan preferensi DPO** dari feedback loop P1-8 (user menerima/menolak
-   jawaban) — belum dipanen.
-5. **Unlearning**: retrain adapter lokal saat consent ditarik + hapus entri.
-6. **Dokumentasi batasan**: Tiko membangun dataset & gerbang eval; eksekusi
-   training tetap di trainer eksternal milik user (tidak menambah dependensi
-   berat Python/GPU ke proyek Dart).
+Status per item (pedoman & roadmap fase T0–T5:
+[docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md)):
+
+1. **Consent ledger untuk data training** (bukan hanya plugin) — ✅
+   terimplementasi (T0): `TrainingConsentLedger` (`tiko_runtime`, store
+   `<dataDir>/training_consent.json`), config `training_data:` default off,
+   per-scope (`chat`/`memory`/`files`), bisa ditarik + audit log, fail-closed;
+   CLI `tiko training consent grant|revoke|status`; test `TR-1`, `TR-6`.
+2. **Dataset builder** — ✅ terimplementasi (T0): `TrainingDatasetBuilder`
+   (`tiko_runtime`) — `data/trajectories` → format `messages` (default) /
+   `sharegpt` / `dpo` dengan redaksi `redactSecretText` (shared dengan
+   `exportForTraining`), dedupe sha256, manifest `<out>.manifest.json`
+   (counts per tahap + sha256 + previous_sha256); CLI `tiko training build`;
+   test `TR-2`, `TR-3`.
+3. **Skor kualitas otomatis** — ✅ terimplementasi (T0, deterministik):
+   `trainingQualityScore` 0–100 (sukses +40, panjang bermakna +20, output
+   utuh +15, tool +10, latency normal +15); dedupe + ambang `min_quality`;
+   LLM-judge opsional disetujukan T1.
+4. **Pasangan preferensi DPO** — 🟡 Partial: pasangan dari trayektori
+   (input identik, sukses vs gagal) sudah ada (format `dpo`, test `TR-4`);
+   panen dari feedback loop P1-8 (user menerima/menolak jawaban) —
+   disetujukan T1.
+5. **Unlearning** — 🟡 Partial (T0): revoke consent + hapus dataset turunan +
+   jejak `previous_sha256` di `training_unlearn.log` (test `TR-5`); retrain
+   adapter lokal saat consent ditarik berada di trainer eksternal (T2).
+6. **Dokumentasi batasan** — ✅: Tiko membangun dataset & gerbang eval;
+   eksekusi training tetap di trainer eksternal milik user (tidak menambah
+   dependensi berat Python/GPU ke proyek Dart) — ditegaskan di
+   [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §1 dan §5.
 
 Semua item di atas **library-only + default off** sampai lulus test kontrak
 konsisten dengan kontrak dokumentasi docs/00-INDEX.

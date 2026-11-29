@@ -766,6 +766,32 @@ class SweCfg {
   final int maxIterations;
 }
 
+/// docs/20 §6 — pipeline dataset training AI lokal. Default off:
+/// dataset hanya dibangun bila fitur diaktifkan eksplisit DAN user memberi
+/// consent per sumber data (fail-closed, lihat [TrainingConsentLedger]).
+class TrainingDataCfg {
+  const TrainingDataCfg({
+    this.enabled = false,
+    this.minQuality = 55,
+    this.includeFailures = false,
+    this.format = 'messages',
+  })  : assert(minQuality >= 0 && minQuality <= 100),
+        assert(
+            format == 'messages' || format == 'sharegpt' || format == 'dpo');
+
+  /// Default off — aktifkan eksplisit.
+  final bool enabled;
+
+  /// Ambang skor kualitas deterministik 0..100 (docs/20 §6 item 3).
+  final int minQuality;
+
+  /// Sertakan trayektori gagal sebagai negative sample (Agent-FLAN [3]).
+  final bool includeFailures;
+
+  /// Format dataset: `messages` | `sharegpt` | `dpo`.
+  final String format;
+}
+
 /// Fase 31 — classifier heuristik task (audit 2026-11-28 §7.2): deterministik,
 /// tanpa LLM, advisory-only. Default on.
 class TaskClassifierCfg {
@@ -922,6 +948,7 @@ class TikoConfig {
     this.toolPackage = const ToolPackageCfg(),
     this.critic = const CriticCfg(),
     this.swe = const SweCfg(),
+    this.trainingData = const TrainingDataCfg(),
   });
 
   final String profile;
@@ -1050,6 +1077,10 @@ class TikoConfig {
 
   /// Fase 49 — SWE pipeline lanjutan.
   final SweCfg swe;
+
+  /// docs/20 §6 — dataset training AI lokal (default off).
+  final TrainingDataCfg trainingData;
+
   final DecisionConfig decision;
   final MemoryEmbedConfig memoryEmbed;
 
@@ -2096,6 +2127,7 @@ class TikoConfig {
       toolPackage: _parseToolPackage(root),
       critic: _parseCritic(root),
       swe: _parseSwe(root),
+      trainingData: _parseTrainingData(root),
       memoryNudgeIntervalTurns:
           intOf(memorySec['nudge_interval_turns'], 10),
       memoryCuratedCharBudget:
@@ -2890,6 +2922,22 @@ class TikoConfig {
     return SweCfg(
       enabled: sec['enabled'] is bool ? sec['enabled'] as bool : false,
       maxIterations: iters is int && iters >= 1 && iters <= 8 ? iters : 3,
+    );
+  }
+
+  /// Parser `training_data:` (docs/20 §6). Fail-open.
+  static TrainingDataCfg _parseTrainingData(YamlMap root) {
+    final sec = root['training_data'];
+    if (sec is! YamlMap) return const TrainingDataCfg();
+    final mq = sec['min_quality'];
+    final fmt = '${sec['format'] ?? ''}'.trim();
+    return TrainingDataCfg(
+      enabled: sec['enabled'] is bool ? sec['enabled'] as bool : false,
+      minQuality: mq is int && mq >= 0 && mq <= 100 ? mq : 55,
+      includeFailures: sec['include_failures'] is bool
+          ? sec['include_failures'] as bool
+          : false,
+      format: fmt == 'sharegpt' || fmt == 'dpo' ? fmt : 'messages',
     );
   }
 
