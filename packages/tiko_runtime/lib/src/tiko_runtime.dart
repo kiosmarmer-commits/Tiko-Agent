@@ -1347,6 +1347,9 @@ class TikoRuntime {
       ..register(ListUndoTool(ledger: undoLedger))
       ..register(RagIngestTool(rag))
       ..register(RagQueryTool(rag))
+      // R9 (docs/22) — ingest dokumentasi lokal (md/txt/html) ke pipeline
+      // RAG bersama; hanya path di dalam workspace.
+      ..register(DocsIngestTool(rag, workspacePath: workspace))
       ..register(LayeredMemoryTool(layeredMemory))
       ..register(MemoryPageTool(contextPager))
       ..register(SessionSearchTool(sessionStore))
