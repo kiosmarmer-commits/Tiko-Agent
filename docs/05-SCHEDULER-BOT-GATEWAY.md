@@ -72,6 +72,26 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET/PUT/DELETE | `/v1/teams/{id}` | Detail, update, hapus tim tersimpan |
 | GET | `/v1/teams/runs` | Laporan run orkestra terbaru (`data/teams/runs/`) |
 | POST | `/v1/teams/run` | Jalankan orkestra tim (goal wajib; sinkron — progress via `/v1/stream` event `team.*`) |
+| GET | `/v1/teams/runs/live` + POST `/v1/teams/runs/cancel` | Mission Control: snapshot run hidup + cancel kooperatif (S16) |
+| GET/POST/PATCH/DELETE | `/v1/skills[/{slug}/...]` | CRUD skill + `feedback/evaluate/approve/rollback/history/metrics` + Skills Hub install/uninstall |
+| GET | `/v1/plugins` + POST `/v1/plugins/consent` | Plugin registry + consent; snapshot hook rules/stats di `hooks` |
+| GET/POST/PATCH/DELETE | `/v1/hooks[/{n}]` + POST `/v1/hooks/test` | Event hooks CRUD live (Hermes-parity P1) |
+| GET/POST | `/v1/bots` + `/v1/bots/{id}` + `/v1/bots/bindings` | Bot manager (create/update/share/owner) |
+| GET/POST/PATCH/DELETE | `/v1/tasks` | Kanban tasks |
+| GET | `/v1/audit`, `/v1/logs[/{id}]` | Audit trail dan log observability |
+| GET | `/v1/artifacts` + `/v1/artifacts/read\|diff\|download\|publish` | Artifact panel: baca, diff vs `.bak`, download, publish/share |
+| GET/POST/DELETE | `/v1/surfaces[/{id}]` + `/v1/surfaces/catalogs` | A2UI surface store + katalog chart |
+| POST | `/v1/ui/actions` | Aksi tombol/input surface (anti-replay host) |
+| GET | `/v1/runs` | Snapshot run turn + blok biaya/token (F7.2) |
+| GET/POST | `/v1/research/run[s]` | Riset: mulai run + daftar/detail laporan |
+| GET/POST | `/v1/smart-home[/devices...]` | Smart home REST user-facing (F6.1) |
+| GET/POST | `/v1/training[/consent\|build\|induce\|unlearn]` | Dataset training lokal (T0–T5, opt-in) |
+| GET | `/v1/security` | Snapshot konfig keamanan |
+| GET/POST/PATCH/DELETE | `/v1/sessions[/{id}]` + `/feedback\|export\|duplicate` | Riwayat sesi: pin/archive, bulk delete, fork, export, feedback turn |
+| GET/PATCH/POST | `/v1/providers[/session]` | Daftar provider + pilihan per-sesi (ModelDiscovery) |
+| GET | `/v1/channels` | Status channel gateway aktif |
+| POST | `/v1/confirm`, `/v1/auth/ticket` | Konfirmasi approval + ticket auth UI |
+| POST | `/webhooks/{slack\|teams\|whatsapp\|line\|...}` | Inbound webhook per channel (signature diverifikasi) |
 
 Webhook WhatsApp, Slack, dan LINE dipasang pada server yang sama jika gateway terkait dikonfigurasi.
 

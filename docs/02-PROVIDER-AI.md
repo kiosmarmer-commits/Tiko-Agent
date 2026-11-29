@@ -1,20 +1,28 @@
 # 02 — Provider AI, Decision Model dan Routing
 
-> **Catatan status:** dokumen ini adalah panduan provider dan routing. Source dan test pada commit `73bbec5` adalah kontrak implementasi; status CI harus dibaca dari GitHub Actions.
-
-**Snapshot:** `73bbec5` (20 November 2026).
+> **Catatan status:** dokumen ini adalah panduan provider dan routing. Source dan test pada commit `73bbec5` (snapshot awal, 20 November 2026) adalah kontrak implementasi; daftar adapter diperbarui terhadap HEAD pada 30 November 2026. Status CI harus dibaca dari GitHub Actions.
 
 ## 1. Adapter yang benar-benar tersedia
 
-`ProviderFactory` (`packages/tiko_runtime/lib/src/provider_factory.dart`) membangun adapter berikut berdasarkan `providers.chat`:
+`ProviderFactory` (`packages/tiko_runtime/lib/src/provider_factory.dart`) membangun adapter berdasarkan `providers.chat.<id>.type`. Daftar **lengkap** tipe yang didukung (verifikasi source, 34 tipe — preset siap-pakai di `packages/agent_providers/lib/src/provider_presets.dart`):
 
-| `type` config | Implementasi | Peran | Kebutuhan |
-|---|---|---|---|
-| `mock` | `MockLlmProvider` | Default/test/offline deterministic | Tidak perlu secret |
-| `openai_compat` | `OpenAiCompatProvider` | OpenAI API dan server kompatibel OpenAI seperti Ollama `/v1` | `base_url`, `model`, opsional `api_key: env:VAR` |
-| `ollama_native` | `OllamaNativeProvider` | API native Ollama | Ollama host/model |
-| `anthropic` | `AnthropicProvider` | Claude API | `api_key: env:VAR` |
-| `gemini` | `GeminiProvider` | Gemini API | `api_key: env:VAR` |
+| Kelompok | `type` config | Keterangan |
+|---|---|---|
+| Inti | `mock` | Default/test/offline deterministik, tanpa secret |
+| Inti | `openai_compat` | OpenAI API dan server kompatibel (Ollama `/v1`, vLLM, dll.); `base_url`, `model`, opsional `api_key: env:VAR` |
+| Inti | `responses` | OpenAI Responses API (`openai_responses.dart`) |
+| Inti | `anthropic` (alias `anthropic_messages`) | Claude API (blok message native) |
+| Inti | `gemini` | Gemini API native |
+| Inti | `ollama_native` | API native Ollama (`/api/chat`) |
+| Enterprise | `azure` | Azure OpenAI (`azure_openai.dart`) |
+| Enterprise | `bedrock` | **AWS Bedrock native** (`bedrock_provider.dart`) |
+| Enterprise | `llamacpp` | Adapter `llama-server` lokal OpenAI-compat (hasil training T2, tanpa API key) |
+| Cloud populer | `mistral`, `minimax`, `openrouter`, `deepseek`, `fireworks`, `novita`, `kimi`, `zai`, `alibaba`, `xiaomi_mimo` | Adapter HTTP native per vendor (API key via `env:VAR`) |
+| Cloud alternatif | `arcee`, `gmi`, `nebius`, `nous_portal`, `ai_gateway`, `langchain_gateway` | Gateway/router LLM pihak ketiga |
+| Katalog preset | `kilocode`, `tokenhub`, `tokenplan`, `ramprouter`, `opencode_zen`, `opencode_go`, `commandcode`, `actual` | Preset OpenAI-compat (PR #112) |
+| Ensemble | `moa` | Mixture-of-Agents: `members: [..]` fan-out paralel, `strategy: majority\|ranker\|first` (docs/12 item 25) |
+
+Semua adapter HTTP mewarisi lapisan yang sama: circuit breaker, bounded error body, retry/backoff, usage token, dan image passthrough untuk provider vision (docs/12 fase 7–9). Daftar ringkas adapter juga tampil via `tiko models`/ModelDiscovery (OpenAI-compat `GET {base}/models`, Ollama `/api/tags`).
 
 Adapter HTTP ada di `packages/agent_providers`; dependency langsung package tersebut adalah `http`, bukan `openai_dart`, `ollama_dart`, `anthropic_sdk_dart`, atau `googleai_dart`. Jangan menambahkan SDK ke registri dependency sebagai dependency runtime tanpa mengubah manifest.
 
