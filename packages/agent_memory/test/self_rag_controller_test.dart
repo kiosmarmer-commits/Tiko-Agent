@@ -77,7 +77,7 @@ void main() {
       query: 'kucing suka tidur siang',
       hits: [hit('wiki-kucing', context, score: 0.82)],
       context: context,
-      embedderConfigured: true,
+      denseUsed: true,
     );
     expect(a.accepted, isTrue);
     expect(a.reason, contains('semantic'));
@@ -90,7 +90,7 @@ void main() {
         query: 'kucing tidur siang',
         hits: [hit('d', context, score: score)],
         context: context,
-        embedderConfigured: true,
+        denseUsed: true,
       );
       expect(a.accepted, isFalse, reason: 'score=$score');
     }
@@ -102,7 +102,7 @@ void main() {
       query: 'kucing tidur siang di sofa',
       hits: [hit('wiki-anjing', context, score: 0.9)],
       context: context,
-      embedderConfigured: true,
+      denseUsed: true,
     );
     expect(a.accepted, isTrue);
   });

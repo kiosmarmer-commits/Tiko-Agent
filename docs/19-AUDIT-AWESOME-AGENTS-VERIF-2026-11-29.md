@@ -1,0 +1,88 @@
+# Audit 19 — Verifikasi "Awesome AI Agents vs Tiko-Agent" & Perbaikan
+
+**Tanggal:** 29 November 2026
+**Sumber laporan eksternal:** `kiosmarmer-commits/rustic` → `Analisis_Awesome_AI_Agents_vs_Tiko_Agent_2026-11-29.md` (katalog pembanding: `e2b-dev/awesome-ai-agents`, 215 entri)
+**Snapshot Tiko-Agent:** `3c9be5913fc041985588e2b79b1d7418e7659276` (`main`, merge PR #234)
+**Status:** Temuan P0.1, P1.1, P1.2, P1.3 **diperbaiki** pada PR ini; sisanya dicatat sebagai work lanjutan.
+
+---
+
+## 1. Ringkasan laporan eksternal
+
+Laporan membandingkan Tiko-Agent dengan 215 entri katalog Awesome AI Agents (110 open-source, 105 closed-source), memetakan 10 kategori ekosistem, melakukan deep dive pada agent relevan (AutoGPT, CrewAI, MetaGPT, Aider, SWE-agent, OpenHands, GPT Researcher, MemGPT/Letta, dll), lalu menghasilkan temuan audit source berperingkat **P0/P1/P2**, tabel adopsi, roadmap Fase A–F, dan set benchmark.
+
+Kesimpulan utama laporan: Tiko kompetitif sebagai *platform* (local-first, multi-provider, MCP, RAG, DAG multi-agent, security gate), tetapi kelemahan utamanya adalah **trust & bukti** — jalur internal yang bypass policy, status fitur yang tidak jujur, dan verifikasi completion yang lemah.
+
+## 2. Hasil verifikasi klaim terhadap source
+
+Setiap klaim diverifikasi langsung ke kode pada snapshot yang sama:
+
+| Temuan | Klaim laporan | Bukti source | Status |
+|---|---|---|---|
+| **P0.1** | Replay Routine mengeksekusi langkah internal via `tool.run` mentah setelah satu approval untuk tool `routine` — bypass PermissionGate/Tirith/approval per langkah | `tiko_runtime.dart` (wiring `RoutineRunner.executeStep` lama): `tool.run(step.args, ctx)` tanpa gate | ✅ **TERKONFIRMASI → DIPERBAIKI** (§3.1) |
+| P0.2 | Pengaturan default-off harus tetap `false` + warning tegas bila diaktifkan | Teks laporan tidak terbaca penuh (file 79 KB terpotong di jalur fetch); pola existing `routine:`/`authorization_memory:` sudah default off fail-closed | ⚠️ Perlu verifikasi ulang dengan teks penuh |
+| **P0.3** | Registrasi tool ≠ operasional; GUI perlu status available/configured/connected/tested/degraded | `apps/agent_flutter/lib/` tidak memiliki konsep status `degraded`/`connected`; tool diiklankan ke LLM hanya berdasarkan kehadiran di registry | ❌ **Terbuka** (work lanjutan, Fase F) |
+| **P1.1** | Self-RAG gate memakai `embedderConfigured` yang tidak membuktikan embedding sukses per request; fallback lexical dinilai salah | `self_rag_controller.dart` bercabang pada `embedder != null`; komentar kode sendiri mengakui gap | ✅ **TERKONFIRMASI → DIPERBAIKI** (§3.2) |
+| **P1.2** | `PlanExecuteOrchestrator` placeholder `outcomes → (selesai)` dan tidak di-wire ke runtime | `agent_core/lib/src/orchestrator.dart:80` (lama): teks statis, tanpa output verifikasi; tanpa pemanggil runtime | ✅ **TERKONFIRMASI → DITANDAI** (§3.3) |
+| **P1.3** | `FinalClaimCritic` menyatakan "verified" hanya karena file ada | `final_claim_critic.dart`: `File(resolved).existsSync()` → `verified` | ✅ **TERKONFIRMASI → DIPERBAIKI** (§3.4) |
+| **P1.4** | `rl_pipeline` hanya koleksi rollout untuk trainer eksternal, bukan training online | `rl_pipeline.dart`: `RolloutTask`/`RolloutResult`/trajectory JSONL saja | ℹ️ Sesuai desain — label jujur di docs |
+| P1.5 | Routine tanpa provenance/freshness validation | Belum ada hash schema versi tool / revalidasi per langkah | ❌ **Terbuka** (terkait P0.1) |
+| **P1.6** | `task.mode` advisory, bukan router eksekusi | `task_classifier.dart:4`: "Output mode hanya *advisory telemetry*" | ℹ️ Sesuai desain — jangan di-oversell di UI |
+| — | Default provider `config/agent.yaml` = `mock`; onboarding harus menjelaskannya | `config/agent.yaml:13`: `default_chat: mock` | ❌ **Terbuka** (wizard onboarding, Fase F) |
+
+## 3. Perbaikan yang diimplementasikan
+
+### 3.1 P0.1 — Replay Routine lewat jalur policy penuh
+
+**Masalah:** satu approval untuk tool `routine` (risk high) cukup untuk mengeksekusi ulang semua langkah terekam secara mentah — termasuk tool risk high seperti `git_commit` — tanpa gate/approval per langkah.
+
+**Perbaikan** (`packages/tiko_runtime/lib/src/tiko_runtime.dart`):
+
+- Field baru `_routinePolicyPaths`: peta `sessionId → executor policy` yang diisi saat loop chat dibangun dan dibongkar di `finally` saat turn berakhir.
+- `RoutineRunner.executeStep` (wiring di factory) **tidak lagi memanggil `tool.run` mentah**: ia mencari jalur policy sesi dan **fail-closed** bila tidak ada (`replay routine ditolak: jalur policy sesi tidak tersedia (fail-closed)`).
+- Jalur policy `_runRoutineStepWithPolicy` menjalankan urutan produksi penuh per langkah: `PermissionGate.check` (via `_TirithPreGate` — Tirith + gate bot/channel) → bila `needsConfirm` → approval broker yang sama dengan tool call normal → re-check gate → `RegistryToolExecutor.run` (validateArgs + timeout + truncation). Setiap langkah dicatat ke `AuditLog`.
+- Implikasi perilaku: replay routine kini hanya berjalan **di dalam turn chat yang hidup** (sama seperti pemanggilan tool oleh LLM); di luar turn ditolak fail-closed.
+
+**Test baru** (`packages/tiko_runtime/test/routine_replay_policy_test.dart`):
+
+- `ROUTINE-POLICY-1`: seed resep via alur resmi (record_start → turn chat mock → record_stop), lalu replay **setelah turn selesai** → ditolak fail-closed (bukti tidak ada lagi eksekusi mentah).
+- `ROUTINE-POLICY-2`: turn chat tetap sehat setelah refactor (gate sesi tetap dikonsultasi).
+
+### 3.2 P1.1 — Metadata `denseUsed` riil untuk Self-RAG gate
+
+- `RagResult` (`agent_memory/lib/src/rag_pipeline.dart`) kini membawa `denseUsed` — true hanya bila embedding query benar-benar berhasil pada retrieve tersebut (jalur dense/semantic aktif).
+- `SelfRagController.assess` mengganti parameter `embedderConfigured` dengan `denseUsed`: bila embedding gagal dan pipeline jatuh ke lexical, penilaian coverage lexical diterapkan secara benar.
+- `SelfRagAssessment.toJson` menambah `dense_used` untuk event `rag.evidence_gate`.
+- Pemanggil diperbarui: `tiko_runtime_internals.dart` (jalur produksi) dan `rag_benchmark.dart` (benchmark kini mengukur jalur riil, bukan konfigurasi).
+
+### 3.3 P1.2 — Penandaan jujur `PlanExecuteOrchestrator`
+
+- Doc comment kelas kini menyatakan **EXPERIMENTAL / library-only**: tidak di-wire ke jalur runtime utama, `outcomes` per langkah masih placeholder `(selesai)`, dan daftar syarat sebelum boleh diklaim plan-execute penuh (output riil per langkah, dependency terstruktur, acceptance criteria + retry/skip, validasi hasil akhir terhadap goal).
+- Komentar di loop outcomes diperjelas sebagai placeholder.
+
+### 3.4 P1.3 — FinalClaimCritic sebagai disclosure helper
+
+- Doc comment kelas kini menyatakan critic adalah **disclosure helper, bukan oracle kebenaran**: verdict `verified` berarti "bukti deterministik ditemukan" (file ada), **bukan** bukti build/test lulus atau klaim semantik valid.
+- Detail temuan `file_path` dan `success_assertion` yang verified kini eksplisit: *"keberadaan file — bukan bukti build/test lulus"*.
+- Work lanjutan (tercatat §5): evidence lebih kuat — `git diff`, lint/analyzer, exit code test.
+
+## 4. Verifikasi
+
+- `dart analyze` pada semua file yang diubah: 0 issue baru (hanya info pre-existing di file lama: `raptor_tree.dart`, 2 info baseline `tiko_runtime.dart`).
+- `dart test`: `agent_memory` 185 pass, `agent_core` 564 pass, `tiko_runtime` 762 pass (+2 test baru).
+
+## 5. Work lanjutan (dari laporan, belum diimplementasikan)
+
+Prioritas mengikuti roadmap Fase A–F laporan:
+
+1. **P1.5** — provenance routine: hash versi tool schema, creator, timestamp, source session, per-step revalidation (Fase A.2: routine preview + dry-run policy validation).
+2. **P0.3** — capability status GUI: available/configured/connected/tested/degraded di Flutter client + wizard onboarding yang menjelaskan default provider `mock` (Fase F).
+3. **P1.3 lanjutan** — evidence completion: git diff + lint/test exit code sebagai bukti critic (Fase A.4 penuh, Fase B).
+4. **P1.2 lanjutan** — wire `PlanExecuteOrchestrator` ke runtime dengan output riil, atau hapus klaim ALG-02 full path dari docs bila tidak.
+5. Benchmark internal (Fase §11 laporan): SWE-bench subset, tool-use, RAG golden Q&A — prasyarat klaim "setara" dengan agent terbaik.
+
+## 6. Referensi
+
+- Laporan eksternal: `Analisis_Awesome_AI_Agents_vs_Tiko_Agent_2026-11-29.md` (repo `kiosmarmer-commits/rustic`, branch `main`).
+- Katalog: [e2b-dev/awesome-ai-agents](https://github.com/e2b-dev/awesome-ai-agents).
+- Audit terkait sebelumnya: [docs/18](18-AUDIT-PAPER-2026-11-28.md), [docs/17](17-AUDIT-GUI-CLI-UX-2026-11-26.md).

@@ -3,7 +3,15 @@ import 'models.dart';
 import 'plan_execute.dart';
 import 'agent_loop.dart';
 
-/// Orchestrates plan → sequential step execution (ALG-02 full path).
+/// Orchestrates plan → sequential step execution (ALG-02).
+///
+/// P1.2 (audit 2026-11-29): **EXPERIMENTAL / library-only** — tidak di-wire
+/// ke jalur runtime utama, dan `outcomes` tiap langkah masih placeholder
+/// `(selesai)` (fallback bila host tidak meng-capture reply). Jangan klaim
+/// plan-execute penuh sebelum: output riil per langkah kembali ke
+/// orchestrator, dependency antar-step jadi konteks terstruktur, langkah
+/// punya acceptance criteria + retry/skip, dan hasil akhir divalidasi
+/// terhadap goal.
 class PlanExecuteOrchestrator {
   PlanExecuteOrchestrator({
     required this.llm,
@@ -71,7 +79,8 @@ class PlanExecuteOrchestrator {
         ),
         stepSession,
       );
-      // replies captured by host if loopFactory wires them — fallback message
+      // P1.2 (audit 2026-11-29): replies captured by host if loopFactory
+      // wires them — placeholder outcome, bukan output verifikasi langkah.
       outcomes.add('Langkah ${i + 1}: $step → (selesai)');
     }
 

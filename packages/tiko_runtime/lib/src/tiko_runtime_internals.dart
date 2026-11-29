@@ -463,7 +463,9 @@ class RuntimeContext extends ContextBuilder {
             query: query,
             hits: result.hits,
             context: result.context,
-            embedderConfigured: rag.embedder != null,
+            // P1.1 (audit 2026-11-29): status jalur dense riil per request,
+            // bukan `embedder != null` yang tidak membuktikan keberhasilan.
+            denseUsed: result.denseUsed,
           );
           try {
             onRagGate?.call(assessment);

@@ -10,6 +10,11 @@ import 'package:agent_tools/agent_tools.dart';
 /// Konvensi repo:
 /// - Deterministik-first: verifikasi file path langsung terhadap workspace;
 ///   klaim sukses tanpa bukti verifikasi ditandai jujur.
+/// - P1.3 (audit 2026-11-29): critic adalah **disclosure helper**, bukan
+///   oracle kebenaran — verdict `verified` berarti "bukti deterministik
+///   ditemukan" (mis. file ada), BUKAN bukti build/test lulus atau klaim
+///   semantik valid. Bukti yang lebih kuat (git diff, lint/analyzer, exit
+///   code test) adalah work lanjutan.
 /// - Mode `llm` opsional (berbiaya) via callback judge terinjeksi.
 /// - Event telemetri bebas-konten; tidak pernah me-rethrow.
 class ClaimFinding {
@@ -148,7 +153,8 @@ class FinalClaimCritic {
             claim: sentence,
             kind: 'file_path',
             verdict: 'verified',
-            detail: '$path ada di workspace',
+            detail: '$path ada di workspace '
+                '(keberadaan file — bukan bukti build/test lulus)',
           ));
         } else {
           add(ClaimFinding(
@@ -173,7 +179,8 @@ class FinalClaimCritic {
           claim: sentence,
           kind: 'success_assertion',
           verdict: 'verified',
-          detail: 'didukung file yang ada di workspace',
+          detail: 'didukung file yang ada di workspace '
+              '(keberadaan file — bukan bukti build/test lulus)',
         ));
       }
     }

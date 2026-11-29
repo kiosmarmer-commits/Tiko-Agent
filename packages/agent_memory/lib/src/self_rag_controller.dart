@@ -9,19 +9,19 @@ import 'rag_pipeline.dart';
 /// - tidak ada hit/konteks → ditolak;
 /// - lexical-only → hitung coverage `matched unique content terms /
 ///   query unique content terms`; diterima bila >= [minCoverage];
-/// - embedder terkonfigurasi → diterima bila skor hybrid terbaik finite
-///   dan positif, agar paraphrase tidak ditolak hanya karena overlap
-///   token rendah;
+/// - jalur dense/semantic aktif (`denseUsed`, P1.1 audit 2026-11-29) →
+///   diterima bila skor hybrid terbaik finite dan positif, agar paraphrase
+///   tidak ditolak hanya karena overlap token rendah;
 /// - konteks lemah (false positive BM25) tidak pernah masuk prompt.
 ///
-/// Keterbatasan sadar: `embedder != null` hanya berarti embedder
-/// terkonfigurasi, bukan bukti embedding sukses per-request (RagPipeline
-/// bisa fallback lexical). Metadata "vector path actually used" menyusul
-/// bersama rehidrasi `_chunkVectors` (RAG-02).
+/// P1.1 (audit 2026-11-29): status `denseUsed` kini dikirim riil dari
+/// `RagResult.denseUsed` — bukan sekadar `embedder != null` — sehingga
+/// fallback lexical akibat embedding gagal dinilai dengan benar.
 class SelfRagAssessment {
   const SelfRagAssessment({
     required this.status,
     required this.reason,
+    this.densePathUsed = false,
     this.coverage = 0,
     this.matchedTerms = const [],
     this.queryTerms = const [],
@@ -32,6 +32,10 @@ class SelfRagAssessment {
   /// `accepted` atau `rejected`.
   final String status;
   final String reason;
+
+  /// P1.1 (audit 2026-11-29): jalur dense/semantic yang benar-benar dipakai
+  /// saat assess — false berarti penilaian memakai coverage lexical.
+  final bool densePathUsed;
   final double coverage;
   final List<String> matchedTerms;
   final List<String> queryTerms;
@@ -43,6 +47,7 @@ class SelfRagAssessment {
   Map<String, dynamic> toJson() => {
     'status': status,
     'reason': reason,
+    'dense_used': densePathUsed,
     'coverage': coverage,
     'matched_terms': matchedTerms,
     'query_terms': queryTerms,
@@ -110,7 +115,7 @@ class SelfRagController {
     required String query,
     required List<RagHit> hits,
     required String context,
-    bool embedderConfigured = false,
+    bool denseUsed = false,
   }) {
     final q = query.trim();
     if (q.isEmpty) {
@@ -146,7 +151,7 @@ class SelfRagController {
     final corpus = context.toLowerCase();
     final matched = queryTerms.where(corpus.contains).toList();
     final coverage = matched.length / queryTerms.length;
-    if (embedderConfigured) {
+    if (denseUsed) {
       var best = double.negativeInfinity;
       for (final h in hits) {
         if (h.score.isFinite && h.score > best) best = h.score;
@@ -155,6 +160,7 @@ class SelfRagController {
         return SelfRagAssessment(
           status: 'accepted',
           reason: 'semantic: skor hybrid terbaik $best',
+          densePathUsed: true,
           coverage: coverage,
           matchedTerms: matched,
           queryTerms: queryTerms,
@@ -165,6 +171,7 @@ class SelfRagController {
       return SelfRagAssessment(
         status: 'rejected',
         reason: 'skor hybrid terbaik tidak finite/positif',
+        densePathUsed: true,
         coverage: coverage,
         matchedTerms: matched,
         queryTerms: queryTerms,

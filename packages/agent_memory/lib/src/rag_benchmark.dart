@@ -142,7 +142,7 @@ class RagBenchmark {
         query: c.query,
         hits: result.hits,
         context: result.context,
-        embedderConfigured: pipeline.embedder != null,
+        denseUsed: result.denseUsed,
       );
       if (isDistractor) {
         distractorCount++;
