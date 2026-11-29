@@ -777,7 +777,10 @@ class TrainingDataCfg {
     this.format = 'messages',
   })  : assert(minQuality >= 0 && minQuality <= 100),
         assert(
-            format == 'messages' || format == 'sharegpt' || format == 'dpo');
+            format == 'messages' ||
+                format == 'sharegpt' ||
+                format == 'dpo' ||
+                format == 'text');
 
   /// Default off — aktifkan eksplisit.
   final bool enabled;
@@ -788,7 +791,7 @@ class TrainingDataCfg {
   /// Sertakan trayektori gagal sebagai negative sample (Agent-FLAN [3]).
   final bool includeFailures;
 
-  /// Format dataset: `messages` | `sharegpt` | `dpo`.
+  /// Format dataset: `messages` | `sharegpt` | `dpo` | `text`.
   final String format;
 }
 
@@ -2937,7 +2940,8 @@ class TikoConfig {
       includeFailures: sec['include_failures'] is bool
           ? sec['include_failures'] as bool
           : false,
-      format: fmt == 'sharegpt' || fmt == 'dpo' ? fmt : 'messages',
+      format:
+          fmt == 'sharegpt' || fmt == 'dpo' || fmt == 'text' ? fmt : 'messages',
     );
   }
 

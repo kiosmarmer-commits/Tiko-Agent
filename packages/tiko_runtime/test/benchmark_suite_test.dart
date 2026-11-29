@@ -141,4 +141,49 @@ providers:
     expect(report.rag, isNotNull);
     expect(report.toJson()['errors'], isA<Map>());
   });
+
+  test('SUITE-5: gerbang regresi pasca-training — metrik turun/section hilang → gate gagal', () {
+    final current = {
+      'label': 'post-training',
+      'run_at': '2026-11-30T02:00:00Z',
+      'scenario': 'benchmark-suite',
+      'sections_run': ['swebench', 'tool_use'],
+      'summary': {
+        'swebench_score': 80.0,
+        'tool_precision_rate': 0.9,
+      },
+    };
+    final baselineBetter = {
+      ...current,
+      'label': 'pre-training',
+      'sections_run': ['swebench', 'tool_use', 'rag_golden'],
+      'summary': {
+        'swebench_score': 90.0,
+        'tool_precision_rate': 0.85,
+      },
+    };
+
+    final regressed = compareSuiteReports(
+      current: current,
+      baseline: baselineBetter,
+    );
+    expect(regressed['regressed'], ['swebench_score']);
+    expect(regressed['improved'], ['tool_precision_rate']);
+    expect(regressed['missing_sections'], ['rag_golden']);
+    expect(regressed['gate_passed'], isFalse);
+
+    final ok = compareSuiteReports(
+      current: {
+        ...current,
+        'sections_run': baselineBetter['sections_run'],
+        'summary': {
+          'swebench_score': 95.0,
+          'tool_precision_rate': 0.95,
+          'rag_precision_at_k': 0.8,
+        },
+      },
+      baseline: baselineBetter,
+    );
+    expect(ok['gate_passed'], isTrue, reason: 'semua metrik naik/datar');
+  });
 }

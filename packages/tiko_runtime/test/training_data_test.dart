@@ -311,4 +311,243 @@ training_data:
     expect(cfg3.trainingData.minQuality, 55, reason: 'fail-open ke default');
     expect(cfg3.trainingData.format, 'messages', reason: 'fail-open ke default');
   });
+
+  // Fase T1 (docs/21 §5) — feedback DPO harvest + sumber memory/files.
+
+test('TR-7: pasangan DPO dari feedback 👍/👎 ledger self-evolution', () async {
+  const task = 'perbaiki bug laporan penjualan kuartal tiga';
+  await writeTrajectory([
+    {
+      'ts': '2026-11-30T01:00:00Z',
+      'session': 's1',
+      'input': '$task dengan tabel regional',
+      'output': 'Laporan berhasil diperbaiki: total kuartal tiga akurat.',
+      'tools': ['calc'],
+      'latency_ms': 700,
+      'success': true,
+    },
+    {
+      'ts': '2026-11-30T02:00:00Z',
+      'session': 's2',
+      'input': '$task dengan tabel regional',
+      'output': 'Maaf, perbaikan laporan gagal dilakukan.',
+      'tools': [],
+      'latency_ms': 41000,
+      'success': false,
+    },
+  ]);
+  final ledgerFile = File('${temp.path}/ledger.jsonl');
+  await ledgerFile.writeAsString([
+    jsonEncode({
+      'id': 'tr1',
+      'at': '2026-11-30T01:00:00Z',
+      'session': 's1',
+      'success': true,
+      'task': task,
+      'tools': ['calc'],
+      'errors': 0,
+      'feedback': true,
+      'det': 0.95,
+    }),
+    jsonEncode({
+      'id': 'tr2',
+      'at': '2026-11-30T02:00:00Z',
+      'session': 's2',
+      'success': false,
+      'task': task,
+      'tools': [],
+      'errors': 1,
+      'feedback': false,
+      'det': 0.1,
+    }),
+    jsonEncode({
+      'id': 'tr3',
+      'at': '2026-11-30T03:00:00Z',
+      'session': 's3',
+      'success': true,
+      'task': 'pertanyaan tanpa pasangan di trayektori',
+      'tools': [],
+      'errors': 0,
+      'feedback': true,
+      'det': 0.9,
+    }),
+    '',
+  ].join('\n'));
+
+  final ledger = newLedger();
+  await ledger.load();
+  await ledger.grant('chat');
+
+  final outPath = '${temp.path}/dpo-fb.jsonl';
+  final result = await TrainingDatasetBuilder(
+    trajectoryDir: trajDir,
+    outPath: outPath,
+    consent: ledger,
+    configEnabled: true,
+    format: 'dpo',
+    minQuality: 55,
+    evolutionLedgerPath: ledgerFile.path,
+  ).build();
+
+  expect(result.counts['feedback_pairs'], 1,
+      reason: 'hanya input berpasangan 👍+👎 yang dipanen');
+  final rows = const LineSplitter()
+      .convert(File(outPath).readAsStringSync())
+      .where((l) => l.trim().isNotEmpty)
+      .map((l) => jsonDecode(l) as Map<String, dynamic>)
+      .toList();
+  final fb = rows.singleWhere((r) => r['source'] == 'feedback');
+  expect(fb['chosen'], contains('berhasil'));
+  expect(fb['rejected'], contains('gagal'));
+  expect(fb['id'], startsWith('dpo-f-'));
+});
+
+test('TR-8: format text — fakta memori butuh consent memory, direduksi, difilter', () async {
+  final factsFile = File('${temp.path}/facts.json');
+  await factsFile.writeAsString(jsonEncode([
+    {
+      'id': 'f1',
+      'text': 'Server produksi memakai token api sk-live-abcdefghijklmnop',
+      'kind': 'fact',
+      'importance': 0.8,
+      'confidence': 0.9,
+      'state': 'active',
+    },
+    {
+      'id': 'f2',
+      'text': 'Catatan lama tidak penting',
+      'kind': 'fact',
+      'importance': 0.2,
+      'state': 'active',
+    },
+    {
+      'id': 'f3',
+      'text': 'Fakta yang sudah diarsip',
+      'importance': 0.9,
+      'state': 'archived',
+    },
+    {
+      'id': 'f4',
+      'text': 'Preferensi user: ringkasan singkat lebih disukai.',
+      'kind': 'preference',
+      'importance': 0.7,
+      'confidence': 0.8,
+    },
+  ]));
+  await writeTrajectory([
+    {
+      'ts': '2026-11-30T01:00:00Z',
+      'session': 's1',
+      'input': 'buat ringkasan laporan penjualan bulan ini',
+      'output': 'Ringkasan laporan penjualan sudah dibuat lengkap.',
+      'tools': [],
+      'latency_ms': 900,
+      'success': true,
+    },
+  ]);
+
+  final noConsent = newLedger();
+  await noConsent.load();
+  await noConsent.grant('chat');
+  expect(
+    () => TrainingDatasetBuilder(
+      trajectoryDir: trajDir,
+      outPath: '${temp.path}/x.jsonl',
+      consent: noConsent,
+      configEnabled: true,
+      format: 'text',
+      includeMemory: true,
+      memoryFactsPath: factsFile.path,
+    ).build(),
+    throwsArgumentError,
+    reason: 'consent memory belum diberikan',
+  );
+
+  final ledger = newLedger();
+  await ledger.load();
+  await ledger.grant('chat');
+  await ledger.grant('memory');
+
+  final outPath = '${temp.path}/text.jsonl';
+  final result = await TrainingDatasetBuilder(
+    trajectoryDir: trajDir,
+    outPath: outPath,
+    consent: ledger,
+    configEnabled: true,
+    format: 'text',
+    includeMemory: true,
+    memoryFactsPath: factsFile.path,
+  ).build();
+
+  expect(result.counts['memory_facts'], 2,
+      reason: 'f2 (importance rendah) dan f3 (archived) tersaring');
+  final rows = const LineSplitter()
+      .convert(File(outPath).readAsStringSync())
+      .where((l) => l.trim().isNotEmpty)
+      .map((l) => jsonDecode(l) as Map<String, dynamic>)
+      .toList();
+  final memoryRows = rows.where((r) => r['source'] == 'memory').toList();
+  expect(memoryRows, hasLength(2));
+  final allText = memoryRows.map((r) => r['text']).join(' ');
+  expect(allText.contains('sk-live-abcdefghijklmnop'), isFalse,
+      reason: 'secret di fakta memori ikut direduksi');
+});
+
+test('TR-9: file user butuh consent files dan di-chunk', () async {
+  final docFile = File('${temp.path}/doc.txt');
+  await docFile.writeAsString(
+    'Pedoman laporan bulanan perusahaan diterapkan pada seluruh divisi. ' * 20,
+  );
+
+  final noConsent = newLedger();
+  await noConsent.load();
+  await noConsent.grant('chat');
+  expect(
+    () => TrainingDatasetBuilder(
+      trajectoryDir: trajDir,
+      outPath: '${temp.path}/y.jsonl',
+      consent: noConsent,
+      configEnabled: true,
+      format: 'text',
+      filePaths: [docFile.path],
+    ).build(),
+    throwsArgumentError,
+    reason: 'consent files belum diberikan',
+  );
+
+  await writeTrajectory([
+    {
+      'ts': '2026-11-30T01:00:00Z',
+      'session': 's1',
+      'input': 'buat ringkasan laporan penjualan bulan ini',
+      'output': 'Ringkasan laporan penjualan sudah dibuat lengkap.',
+      'tools': [],
+      'latency_ms': 900,
+      'success': true,
+    },
+  ]);
+  final ledger = newLedger();
+  await ledger.load();
+  await ledger.grant('chat');
+  await ledger.grant('files');
+
+  final outPath = '${temp.path}/text2.jsonl';
+  final result = await TrainingDatasetBuilder(
+    trajectoryDir: trajDir,
+    outPath: outPath,
+    consent: ledger,
+    configEnabled: true,
+    format: 'text',
+    filePaths: [docFile.path],
+  ).build();
+
+  expect(result.counts['file_chunks'], greaterThanOrEqualTo(2));
+  final rows = const LineSplitter()
+      .convert(File(outPath).readAsStringSync())
+      .where((l) => l.trim().isNotEmpty)
+      .map((l) => jsonDecode(l) as Map<String, dynamic>)
+      .toList();
+  final fileRows = rows.where((r) => r['source'] == 'files').toList();
+  expect(fileRows.first['path'], 'doc.txt');
+});
 }
