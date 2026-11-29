@@ -124,6 +124,31 @@ class WebSearchTool implements Tool {
   static final _cache = <String, ({DateTime exp, String text})>{};
   static const cacheTtl = Duration(hours: 1);
 
+  /// R4 — cache SERP per (provider, query): hasil pencarian yang sama
+  /// dalam jendela pendek tidak mengulang HTTP call (hemat kuota provider
+  /// ber-API-key dan mengurangi risiko 429). Instance-level (bukan static)
+  /// agar state tidak bocor antar tool/test.
+  final _serpCache =
+      <String, ({DateTime exp, List<({String title, String url, String content})> hits})>{};
+  static const serpCacheTtl = Duration(minutes: 5);
+  static const _serpCacheCap = 100;
+
+  /// R4 — backoff per-provider setelah 429: strike ke-n menunggu
+  /// 60 detik × 2^(n-1), dibatasi 15 menit. Sukses menghapus strike.
+  final _backoff = <String, ({DateTime until, int strikes})>{};
+  static const _backoffBase = Duration(seconds: 60);
+  static const _backoffMax = Duration(minutes: 15);
+
+  void _registerBackoff(String providerId) {
+    final strikes = (_backoff[providerId]?.strikes ?? 0) + 1;
+    var wait = _backoffBase * (1 << (strikes - 1).clamp(0, 10));
+    if (wait > _backoffMax) wait = _backoffMax;
+    _backoff[providerId] = (
+      until: DateTime.now().toUtc().add(wait),
+      strikes: strikes,
+    );
+  }
+
   @override
   ToolSpec get spec => const ToolSpec(
     name: 'web_search',
@@ -387,8 +412,19 @@ class WebSearchTool implements Tool {
     List<String> activeProviders,
   ) async {
     final errors = <String>[];
-    
+
     for (final providerId in activeProviders) {
+      // R4: provider yang sedang di-backoff karena 429 dilewati agar chain
+      // tidak membuang waktu dan kuota ke provider yang sedang menolak.
+      final backoffUntil = _backoff[providerId]?.until;
+      if (backoffUntil != null &&
+          backoffUntil.isAfter(DateTime.now().toUtc())) {
+        errors.add(
+          '[$providerId] skip (backoff sampai '
+          '${backoffUntil.toIso8601String()} setelah rate limit)',
+        );
+        continue;
+      }
       try {
         final hits = await _searchWithProvider(
           client,
@@ -396,6 +432,7 @@ class WebSearchTool implements Tool {
           categories,
           providerId,
         );
+        _backoff.remove(providerId);
         // 0 hasil bukan jawaban akhir: provider keyless ringan (mis. DDGS
         // Instant Answer) sering kosong untuk query umum — lanjutkan chain.
         if (hits.isEmpty) {
@@ -405,6 +442,12 @@ class WebSearchTool implements Tool {
         return (hits, providerId);
       } on _SearchFailure catch (e) {
         errors.add('[$providerId] ${e.message}');
+        // R4: 429 selalu lanjut ke provider berikutnya (rate limit bukan
+        // kesalahan konfigurasi) dan mencatat backoff eksponensial.
+        if (e.statusCode == 429) {
+          _registerBackoff(providerId);
+          continue;
+        }
         // Only continue to next provider if this failure is eligible for fallback
         // (e.g., network errors, 5xx errors). Configuration errors (403, 401) should not fallback.
         if (!e.fallbackEligible) {
@@ -419,7 +462,7 @@ class WebSearchTool implements Tool {
         continue;
       }
     }
-    
+
     // All providers failed with fallback-eligible errors
     throw _SearchFailure(
       'Semua provider gagal:\n${errors.join('\\n')}',
@@ -428,6 +471,31 @@ class WebSearchTool implements Tool {
   }
 
   Future<List<({String title, String url, String content})>> _searchWithProvider(
+    http.Client client,
+    String query,
+    String categories,
+    String providerId,
+  ) async {
+    // R4: cache SERP — kunci menyertakan kategori karena hasil bisa beda.
+    final cacheKey = '$providerId|$categories|$query';
+    final cached = _serpCache[cacheKey];
+    if (cached != null && cached.exp.isAfter(DateTime.now().toUtc())) {
+      return cached.hits;
+    }
+    final hits = await _searchWithProviderUncached(client, query, categories, providerId);
+    if (hits.isNotEmpty) {
+      _serpCache[cacheKey] = (
+        exp: DateTime.now().toUtc().add(serpCacheTtl),
+        hits: hits,
+      );
+      while (_serpCache.length > _serpCacheCap) {
+        _serpCache.remove(_serpCache.keys.first);
+      }
+    }
+    return hits;
+  }
+
+  Future<List<({String title, String url, String content})>> _searchWithProviderUncached(
     http.Client client,
     String query,
     String categories,
@@ -502,8 +570,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'SearXNG HTTP ${res.statusCode}',
-        fallbackEligible: res.statusCode >= 500,
-      );
+        fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -554,8 +623,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Tavily HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -595,8 +665,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'DDGS HTTP ${res.statusCode}',
-        fallbackEligible: res.statusCode >= 500,
-      );
+        fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFromDDGS(json);
@@ -641,7 +712,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'DDG HTML HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode >= 500 || res.statusCode == 429,
-      );
+      statusCode: res.statusCode,
+    );
     }
     return _hitsFromDdgHtml(res.body);
   }
@@ -719,8 +791,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Brave HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -770,8 +843,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Exa HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -821,8 +895,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Firecrawl HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -859,7 +934,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Parallel HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
-      );
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     final rawResults = json['results'] ?? json['data'];
@@ -921,8 +997,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Perplexity HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -972,8 +1049,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Keenable HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1023,8 +1101,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'xAI HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1074,8 +1153,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'OpenAI Codex HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1125,8 +1205,9 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Nous Portal HTTP ${res.statusCode}',
-        fallbackEligible: false,
-      );
+        fallbackEligible: res.statusCode == 429,
+      statusCode: res.statusCode,
+    );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1194,8 +1275,16 @@ class WebSearchTool implements Tool {
 /// Kegagalan satu mesin pencarian; [fallbackEligible] menandai kegagalan
 /// level transport di mana mencoba mesin lain masuk akal.
 class _SearchFailure implements Exception {
-  const _SearchFailure(this.message, {required this.fallbackEligible});
+  const _SearchFailure(
+    this.message, {
+    required this.fallbackEligible,
+    this.statusCode,
+  });
 
   final String message;
   final bool fallbackEligible;
+
+  /// HTTP status yang memicu failure (null untuk error jaringan/parsing).
+  /// 429 dipakai `_acquireHits` untuk backoff per-provider (R4).
+  final int? statusCode;
 }
