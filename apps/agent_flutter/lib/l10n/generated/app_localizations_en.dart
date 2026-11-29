@@ -2678,4 +2678,164 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingDone => 'Done';
+
+  @override
+  String get trainingTitle => 'Local AI training';
+
+  @override
+  String get trainingSubtitleOff => 'Training status not loaded yet';
+
+  @override
+  String trainingSubtitle(String state, String quality, String format) {
+    return 'Training $state · min quality $quality · format $format';
+  }
+
+  @override
+  String get trainingEnabled => 'on';
+
+  @override
+  String get trainingDisabled => 'off';
+
+  @override
+  String get noTrainingData =>
+      'Training status unavailable — run agentd with --api then refresh.';
+
+  @override
+  String get trainingConsentTitle => 'Data consent';
+
+  @override
+  String get trainingConsentSubtitle =>
+      'Tap a scope to grant/revoke. Every training feature fails closed without explicit consent.';
+
+  @override
+  String trainingConsentGranted(String scope) {
+    return 'Consent \"$scope\" granted';
+  }
+
+  @override
+  String trainingConsentRevoked(String scope) {
+    return 'Consent \"$scope\" revoked';
+  }
+
+  @override
+  String trainingGrantTooltip(String scope) {
+    return 'Grant $scope consent';
+  }
+
+  @override
+  String trainingRevokeTooltip(String scope) {
+    return 'Revoke $scope consent';
+  }
+
+  @override
+  String get trainingBuildTitle => 'Build dataset';
+
+  @override
+  String get trainingBuildSubtitle =>
+      'Consented trajectories + memory + files become a JSONL dataset with secret redaction, dedupe, and a hashed manifest.';
+
+  @override
+  String get trainingBuildButton => 'Build dataset';
+
+  @override
+  String get trainingOutLabel => 'Output file (.jsonl)';
+
+  @override
+  String get trainingFormatLabel => 'Format';
+
+  @override
+  String get trainingMinQualityLabel => 'Min quality (0-100)';
+
+  @override
+  String get trainingIncludeFailures => 'Include failures';
+
+  @override
+  String get trainingIncludeMemory => 'Include memory';
+
+  @override
+  String get trainingSensitive => 'Sensitive data';
+
+  @override
+  String get trainingJudge => 'LLM judge (DPO)';
+
+  @override
+  String trainingBuildDone(String written) {
+    return 'Dataset built: $written rows';
+  }
+
+  @override
+  String get trainingInduceTitle => 'Workflow induction (candidates)';
+
+  @override
+  String get trainingInduceSubtitle =>
+      'Find repeated tool sequences across successful trajectories. Candidates are review-only — never auto-activated.';
+
+  @override
+  String get trainingInduceButton => 'Induce workflows';
+
+  @override
+  String get trainingMinOccurrencesLabel => 'Min occurrences';
+
+  @override
+  String get trainingMaxCandidatesLabel => 'Max candidates';
+
+  @override
+  String get trainingEmitSkillMd => 'Write draft SKILL.md';
+
+  @override
+  String trainingInduceDone(String count) {
+    return 'Found $count workflow candidates';
+  }
+
+  @override
+  String trainingCandidatesLabel(String count) {
+    return 'Candidates ($count):';
+  }
+
+  @override
+  String trainingCandidateMeta(String occ, String sessions, String quality) {
+    return '${occ}x · $sessions sessions · avg quality $quality';
+  }
+
+  @override
+  String get trainingReviewOnlyHint =>
+      'Activation still goes through review + skill approval (Skills). Tool names only — no arguments or data content.';
+
+  @override
+  String get trainingUnlearnTitle => 'Unlearning';
+
+  @override
+  String get trainingUnlearnSubtitle =>
+      'Revoke consent and delete derived datasets (recorded in the unlearning audit log).';
+
+  @override
+  String get trainingUnlearnButton => 'Delete dataset';
+
+  @override
+  String get trainingUnlearnDatasetLabel => 'Dataset file (.jsonl)';
+
+  @override
+  String get trainingScopeLabel => 'Scope';
+
+  @override
+  String get trainingUnlearnConfirmTitle =>
+      'Revoke consent and delete dataset?';
+
+  @override
+  String trainingUnlearnConfirmBody(String scope, String dataset) {
+    return 'Scope $scope: $dataset will be deleted and its consent revoked. This action is recorded in the audit log.';
+  }
+
+  @override
+  String trainingUnlearnDone(String action) {
+    return 'Unlearning finished: $action';
+  }
+
+  @override
+  String trainingOperationFailed(String error) {
+    return 'Operation failed: $error';
+  }
+
+  @override
+  String get trainingLastResultTitle => 'Last operation result';
 }

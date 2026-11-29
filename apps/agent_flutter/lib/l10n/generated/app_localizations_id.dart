@@ -2683,4 +2683,163 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get onboardingDone => 'Selesai';
+
+  @override
+  String get trainingTitle => 'Training AI lokal';
+
+  @override
+  String get trainingSubtitleOff => 'Status training belum dimuat';
+
+  @override
+  String trainingSubtitle(String state, String quality, String format) {
+    return 'Training $state · kualitas minimal $quality · format $format';
+  }
+
+  @override
+  String get trainingEnabled => 'aktif';
+
+  @override
+  String get trainingDisabled => 'nonaktif';
+
+  @override
+  String get noTrainingData =>
+      'Status training tidak tersedia — jalankan agentd dengan --api lalu muat ulang.';
+
+  @override
+  String get trainingConsentTitle => 'Izin data (consent)';
+
+  @override
+  String get trainingConsentSubtitle =>
+      'Ketuk scope untuk memberi/menarik izin. Semua fitur training gagal tertutup tanpa izin eksplisit.';
+
+  @override
+  String trainingConsentGranted(String scope) {
+    return 'Izin \"$scope\" diberikan';
+  }
+
+  @override
+  String trainingConsentRevoked(String scope) {
+    return 'Izin \"$scope\" ditarik';
+  }
+
+  @override
+  String trainingGrantTooltip(String scope) {
+    return 'Beri izin $scope';
+  }
+
+  @override
+  String trainingRevokeTooltip(String scope) {
+    return 'Tarik izin $scope';
+  }
+
+  @override
+  String get trainingBuildTitle => 'Bangun dataset';
+
+  @override
+  String get trainingBuildSubtitle =>
+      'Trayektori + memori + file ber-izin menjadi dataset JSONL dengan redaksi secret, dedupe, dan manifest hash.';
+
+  @override
+  String get trainingBuildButton => 'Bangun dataset';
+
+  @override
+  String get trainingOutLabel => 'File output (.jsonl)';
+
+  @override
+  String get trainingFormatLabel => 'Format';
+
+  @override
+  String get trainingMinQualityLabel => 'Kualitas minimal (0-100)';
+
+  @override
+  String get trainingIncludeFailures => 'Sertakan gagal';
+
+  @override
+  String get trainingIncludeMemory => 'Sertakan memori';
+
+  @override
+  String get trainingSensitive => 'Data sensitif';
+
+  @override
+  String get trainingJudge => 'Judge LLM (DPO)';
+
+  @override
+  String trainingBuildDone(String written) {
+    return 'Dataset dibuat: $written baris';
+  }
+
+  @override
+  String get trainingInduceTitle => 'Induksi workflow (kandidat)';
+
+  @override
+  String get trainingInduceSubtitle =>
+      'Cari urutan tool yang berulang di trayektori sukses. Kandidat hanya review — tidak pernah aktif otomatis.';
+
+  @override
+  String get trainingInduceButton => 'Induksi workflow';
+
+  @override
+  String get trainingMinOccurrencesLabel => 'Kemunculan minimal';
+
+  @override
+  String get trainingMaxCandidatesLabel => 'Maks kandidat';
+
+  @override
+  String get trainingEmitSkillMd => 'Tulis draft SKILL.md';
+
+  @override
+  String trainingInduceDone(String count) {
+    return '$count kandidat workflow ditemukan';
+  }
+
+  @override
+  String trainingCandidatesLabel(String count) {
+    return 'Kandidat ($count):';
+  }
+
+  @override
+  String trainingCandidateMeta(String occ, String sessions, String quality) {
+    return '${occ}x · $sessions sesi · kualitas rata-rata $quality';
+  }
+
+  @override
+  String get trainingReviewOnlyHint =>
+      'Aktivasi tetap lewat review + approval skill (Skills). Nama tool saja — tanpa argumen atau isi data.';
+
+  @override
+  String get trainingUnlearnTitle => 'Unlearning';
+
+  @override
+  String get trainingUnlearnSubtitle =>
+      'Tarik izin dan hapus dataset turunan (tercatat di audit log unlearning).';
+
+  @override
+  String get trainingUnlearnButton => 'Hapus dataset';
+
+  @override
+  String get trainingUnlearnDatasetLabel => 'File dataset (.jsonl)';
+
+  @override
+  String get trainingScopeLabel => 'Scope';
+
+  @override
+  String get trainingUnlearnConfirmTitle => 'Tarik izin & hapus dataset?';
+
+  @override
+  String trainingUnlearnConfirmBody(String scope, String dataset) {
+    return 'Scope $scope: $dataset akan dihapus dan consent ditarik. Tindakan ini tercatat di audit log.';
+  }
+
+  @override
+  String trainingUnlearnDone(String action) {
+    return 'Unlearning selesai: $action';
+  }
+
+  @override
+  String trainingOperationFailed(String error) {
+    return 'Operasi gagal: $error';
+  }
+
+  @override
+  String get trainingLastResultTitle => 'Hasil operasi terakhir';
 }

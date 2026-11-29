@@ -4525,6 +4525,264 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Selesai'**
   String get onboardingDone;
+
+  /// No description provided for @trainingTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Training AI lokal'**
+  String get trainingTitle;
+
+  /// No description provided for @trainingSubtitleOff.
+  ///
+  /// In id, this message translates to:
+  /// **'Status training belum dimuat'**
+  String get trainingSubtitleOff;
+
+  /// No description provided for @trainingSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Training {state} · kualitas minimal {quality} · format {format}'**
+  String trainingSubtitle(String state, String quality, String format);
+
+  /// No description provided for @trainingEnabled.
+  ///
+  /// In id, this message translates to:
+  /// **'aktif'**
+  String get trainingEnabled;
+
+  /// No description provided for @trainingDisabled.
+  ///
+  /// In id, this message translates to:
+  /// **'nonaktif'**
+  String get trainingDisabled;
+
+  /// No description provided for @noTrainingData.
+  ///
+  /// In id, this message translates to:
+  /// **'Status training tidak tersedia — jalankan agentd dengan --api lalu muat ulang.'**
+  String get noTrainingData;
+
+  /// No description provided for @trainingConsentTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Izin data (consent)'**
+  String get trainingConsentTitle;
+
+  /// No description provided for @trainingConsentSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Ketuk scope untuk memberi/menarik izin. Semua fitur training gagal tertutup tanpa izin eksplisit.'**
+  String get trainingConsentSubtitle;
+
+  /// No description provided for @trainingConsentGranted.
+  ///
+  /// In id, this message translates to:
+  /// **'Izin \"{scope}\" diberikan'**
+  String trainingConsentGranted(String scope);
+
+  /// No description provided for @trainingConsentRevoked.
+  ///
+  /// In id, this message translates to:
+  /// **'Izin \"{scope}\" ditarik'**
+  String trainingConsentRevoked(String scope);
+
+  /// No description provided for @trainingGrantTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Beri izin {scope}'**
+  String trainingGrantTooltip(String scope);
+
+  /// No description provided for @trainingRevokeTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Tarik izin {scope}'**
+  String trainingRevokeTooltip(String scope);
+
+  /// No description provided for @trainingBuildTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Bangun dataset'**
+  String get trainingBuildTitle;
+
+  /// No description provided for @trainingBuildSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Trayektori + memori + file ber-izin menjadi dataset JSONL dengan redaksi secret, dedupe, dan manifest hash.'**
+  String get trainingBuildSubtitle;
+
+  /// No description provided for @trainingBuildButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Bangun dataset'**
+  String get trainingBuildButton;
+
+  /// No description provided for @trainingOutLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'File output (.jsonl)'**
+  String get trainingOutLabel;
+
+  /// No description provided for @trainingFormatLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Format'**
+  String get trainingFormatLabel;
+
+  /// No description provided for @trainingMinQualityLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kualitas minimal (0-100)'**
+  String get trainingMinQualityLabel;
+
+  /// No description provided for @trainingIncludeFailures.
+  ///
+  /// In id, this message translates to:
+  /// **'Sertakan gagal'**
+  String get trainingIncludeFailures;
+
+  /// No description provided for @trainingIncludeMemory.
+  ///
+  /// In id, this message translates to:
+  /// **'Sertakan memori'**
+  String get trainingIncludeMemory;
+
+  /// No description provided for @trainingSensitive.
+  ///
+  /// In id, this message translates to:
+  /// **'Data sensitif'**
+  String get trainingSensitive;
+
+  /// No description provided for @trainingJudge.
+  ///
+  /// In id, this message translates to:
+  /// **'Judge LLM (DPO)'**
+  String get trainingJudge;
+
+  /// No description provided for @trainingBuildDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Dataset dibuat: {written} baris'**
+  String trainingBuildDone(String written);
+
+  /// No description provided for @trainingInduceTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Induksi workflow (kandidat)'**
+  String get trainingInduceTitle;
+
+  /// No description provided for @trainingInduceSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari urutan tool yang berulang di trayektori sukses. Kandidat hanya review — tidak pernah aktif otomatis.'**
+  String get trainingInduceSubtitle;
+
+  /// No description provided for @trainingInduceButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Induksi workflow'**
+  String get trainingInduceButton;
+
+  /// No description provided for @trainingMinOccurrencesLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kemunculan minimal'**
+  String get trainingMinOccurrencesLabel;
+
+  /// No description provided for @trainingMaxCandidatesLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Maks kandidat'**
+  String get trainingMaxCandidatesLabel;
+
+  /// No description provided for @trainingEmitSkillMd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tulis draft SKILL.md'**
+  String get trainingEmitSkillMd;
+
+  /// No description provided for @trainingInduceDone.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} kandidat workflow ditemukan'**
+  String trainingInduceDone(String count);
+
+  /// No description provided for @trainingCandidatesLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kandidat ({count}):'**
+  String trainingCandidatesLabel(String count);
+
+  /// No description provided for @trainingCandidateMeta.
+  ///
+  /// In id, this message translates to:
+  /// **'{occ}x · {sessions} sesi · kualitas rata-rata {quality}'**
+  String trainingCandidateMeta(String occ, String sessions, String quality);
+
+  /// No description provided for @trainingReviewOnlyHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktivasi tetap lewat review + approval skill (Skills). Nama tool saja — tanpa argumen atau isi data.'**
+  String get trainingReviewOnlyHint;
+
+  /// No description provided for @trainingUnlearnTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Unlearning'**
+  String get trainingUnlearnTitle;
+
+  /// No description provided for @trainingUnlearnSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tarik izin dan hapus dataset turunan (tercatat di audit log unlearning).'**
+  String get trainingUnlearnSubtitle;
+
+  /// No description provided for @trainingUnlearnButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus dataset'**
+  String get trainingUnlearnButton;
+
+  /// No description provided for @trainingUnlearnDatasetLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'File dataset (.jsonl)'**
+  String get trainingUnlearnDatasetLabel;
+
+  /// No description provided for @trainingScopeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Scope'**
+  String get trainingScopeLabel;
+
+  /// No description provided for @trainingUnlearnConfirmTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tarik izin & hapus dataset?'**
+  String get trainingUnlearnConfirmTitle;
+
+  /// No description provided for @trainingUnlearnConfirmBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Scope {scope}: {dataset} akan dihapus dan consent ditarik. Tindakan ini tercatat di audit log.'**
+  String trainingUnlearnConfirmBody(String scope, String dataset);
+
+  /// No description provided for @trainingUnlearnDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Unlearning selesai: {action}'**
+  String trainingUnlearnDone(String action);
+
+  /// No description provided for @trainingOperationFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Operasi gagal: {error}'**
+  String trainingOperationFailed(String error);
+
+  /// No description provided for @trainingLastResultTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hasil operasi terakhir'**
+  String get trainingLastResultTitle;
 }
 
 class _AppLocalizationsDelegate

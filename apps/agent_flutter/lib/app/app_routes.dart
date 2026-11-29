@@ -11,6 +11,7 @@ enum AppRoute {
   sessions,
   tasks,
   skills,
+  training,
   bots,
   providers,
   plugins,
@@ -105,6 +106,13 @@ const List<AppRouteInfo> kAppRoutes = [
     Icons.auto_awesome_outlined,
     primaryOnMobile: false,
     section: 'Knowledge',
+  ),
+  AppRouteInfo(
+    AppRoute.training,
+    'AI training',
+    Icons.model_training_outlined,
+    primaryOnMobile: false,
+    section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.bots,

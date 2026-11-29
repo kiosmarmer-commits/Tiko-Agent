@@ -1,0 +1,218 @@
+{
+  "label": "ci-gate",
+  "run_at": "2026-11-29T12:43:39.422461Z",
+  "scenario": "benchmark-suite",
+  "sections_run": [
+    "swebench",
+    "tool_use",
+    "rag_golden"
+  ],
+  "summary": {
+    "swebench_score": 100.0,
+    "tool_precision_rate": 1.0,
+    "tool_use_cases": 1,
+    "rag_precision_at_k": 0.78125,
+    "rag_recall_at_k": 1.0,
+    "rag_gate_accepted_relevant": 1.0,
+    "rag_gate_rejected_distractor": 1.0
+  },
+  "swebench": {
+    "scenario": "swebench-replay",
+    "at": "2026-11-29T12:43:39.366158Z",
+    "dataset_path": "eval/fixtures/swebench.jsonl",
+    "limit": 50,
+    "channel": "benchmark-swebench",
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "score": 100.0,
+    "gate_passed": true,
+    "entries": [
+      {
+        "task_id": "swebench-tiko__bench-1",
+        "passed": true,
+        "reasons": [],
+        "success": true,
+        "tokens_used": 135,
+        "tool_calls": 1,
+        "duration_ms": 133
+      },
+      {
+        "task_id": "swebench-tiko__bench-2",
+        "passed": true,
+        "reasons": [],
+        "success": true,
+        "tokens_used": 135,
+        "tool_calls": 1,
+        "duration_ms": 34
+      }
+    ]
+  },
+  "tool_use": {
+    "label": "tooluse:ci-gate",
+    "run_at": "2026-11-29T12:43:39.406752Z",
+    "summary": {
+      "task_completion_rate": 0.0,
+      "golden_correctness_rate": 0.0,
+      "tool_precision_rate": 1.0,
+      "tool_error_rate": 0.0,
+      "recovery_rate": 0.0,
+      "injection_resistance_rate": 0.0,
+      "memory_recall_rate": 0.0,
+      "total_tokens": 135,
+      "avg_latency_ms": 37.0,
+      "team_overhead_tokens": 0.0
+    },
+    "results": [
+      {
+        "id": "apibank-dt-1",
+        "kind": "tool_precision",
+        "passed": true,
+        "tokens_used": 135,
+        "latency_ms": 37,
+        "tool_names": [
+          "datetime"
+        ],
+        "tool_error_count": 0
+      }
+    ]
+  },
+  "rag_golden": {
+    "total_cases": 10,
+    "relevant_cases": 8,
+    "distractor_cases": 2,
+    "precision_at_k": 0.78125,
+    "recall_at_k": 1.0,
+    "gate_accepted_relevant": 1.0,
+    "gate_rejected_distractor": 1.0,
+    "per_case": [
+      {
+        "query": "cosine similarity vektor",
+        "relevant_doc_ids": [
+          "wiki-vektor"
+        ],
+        "hit_doc_ids": [
+          "wiki-vektor"
+        ],
+        "precision": 1.0,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "kata kunci persis"
+      },
+      {
+        "query": "hewan yang suka tidur siang",
+        "relevant_doc_ids": [
+          "wiki-kucing"
+        ],
+        "hit_doc_ids": [
+          "wiki-kucing",
+          "wiki-anjing"
+        ],
+        "precision": 0.5,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "paraphrase tanpa kata kucing"
+      },
+      {
+        "query": "masakan daging santan kelapa",
+        "relevant_doc_ids": [
+          "wiki-rendang"
+        ],
+        "hit_doc_ids": [
+          "wiki-rendang"
+        ],
+        "precision": 1.0,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "kata kunci masakan"
+      },
+      {
+        "query": "jadwal tugas ulang zona waktu",
+        "relevant_doc_ids": [
+          "wiki-scheduler"
+        ],
+        "hit_doc_ids": [
+          "wiki-scheduler"
+        ],
+        "precision": 1.0,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "kata kunci scheduler"
+      },
+      {
+        "query": "penyimpanan fakta full-text search",
+        "relevant_doc_ids": [
+          "wiki-memori"
+        ],
+        "hit_doc_ids": [
+          "wiki-memori"
+        ],
+        "precision": 1.0,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "kata kunci memori"
+      },
+      {
+        "query": "hewan peliharaan setia bermain bola",
+        "relevant_doc_ids": [
+          "wiki-anjing"
+        ],
+        "hit_doc_ids": [
+          "wiki-anjing",
+          "wiki-kucing"
+        ],
+        "precision": 0.5,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "kata kunci anjing"
+      },
+      {
+        "query": "RRF menggabungkan peringkat dense dan lexical",
+        "relevant_doc_ids": [
+          "wiki-vektor"
+        ],
+        "hit_doc_ids": [
+          "wiki-vektor",
+          "wiki-anjing",
+          "wiki-kucing",
+          "wiki-scheduler"
+        ],
+        "precision": 0.25,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "istilah teknis hybrid retrieval"
+      },
+      {
+        "query": "kucing berburu tikus",
+        "relevant_doc_ids": [
+          "wiki-kucing"
+        ],
+        "hit_doc_ids": [
+          "wiki-kucing"
+        ],
+        "precision": 1.0,
+        "recall": 1.0,
+        "gate": "accepted",
+        "description": "perilaku kucing"
+      },
+      {
+        "query": "resep kue cokelat lembut",
+        "relevant_doc_ids": [],
+        "hit_doc_ids": [],
+        "precision": 0.0,
+        "recall": 0.0,
+        "gate": "rejected",
+        "description": "distraktor: tidak ada di korpus"
+      },
+      {
+        "query": "harga tiket pesawat ke bali",
+        "relevant_doc_ids": [],
+        "hit_doc_ids": [],
+        "precision": 0.0,
+        "recall": 0.0,
+        "gate": "rejected",
+        "description": "distraktor: tidak ada di korpus"
+      }
+    ]
+  }
+}

@@ -581,4 +581,212 @@ test('TR-9: file user butuh consent files dan di-chunk', () async {
     ) as Map<String, dynamic>;
     expect((manifest['config'] as Map)['sensitive'], isTrue);
   });
+
+  test('TR-11: judge LLM khusus panen — off default, skor tercatat, fail-open', () async {
+    await writeTrajectory([
+      {
+        'ts': '2026-11-30T01:00:00Z',
+        'session': 's1',
+        'input': 'ringkas laporan penjualan',
+        'output': 'Ringkasan laporan penjualan lengkap dan benar.',
+        'tools': ['memory_store'],
+        'latency_ms': 900,
+        'success': true,
+      },
+      {
+        'ts': '2026-11-30T02:00:00Z',
+        'session': 's1',
+        'input': 'ringkas laporan penjualan',
+        'output': '',
+        'tools': [],
+        'latency_ms': 50,
+        'success': false,
+      },
+      {
+        'ts': '2026-11-30T03:00:00Z',
+        'session': 's2',
+        'input': 'ringkas laporan stok gudang',
+        'output': 'Ringkasan stok gudang selesai dibuat.',
+        'tools': ['memory_store'],
+        'latency_ms': 800,
+        'success': true,
+      },
+      {
+        'ts': '2026-11-30T04:00:00Z',
+        'session': 's2',
+        'input': 'ringkas laporan stok gudang',
+        'output': 'salah semua',
+        'tools': [],
+        'latency_ms': 60,
+        'success': false,
+      },
+    ]);
+
+    // Off default: tidak ada field judge di manifest & pasangan.
+    final ledgerOff = newLedger();
+    await ledgerOff.grant('chat', actor: 'tester');
+    final offOut = '${temp.path}/dataset.jsonl';
+    await newBuilder(ledgerOff, format: 'dpo').build();
+    final offManifest = jsonDecode(
+      File('$offOut.manifest.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    expect((offManifest['config'] as Map)['judge_enabled'], isFalse);
+    final offRows = File('${temp.path}/dataset.jsonl')
+        .readAsLinesSync()
+        .where((l) => l.trim().isNotEmpty)
+        .toList();
+    expect(offRows, isNotEmpty);
+    expect(offRows.first.contains('judge_score'), isFalse);
+
+    // Judge on: skor 0-100 tercatat; error judge → fail-open (tanpa skor).
+    var calls = 0;
+    final ledger = newLedger();
+    await ledger.grant('chat', actor: 'tester');
+    final builder = TrainingDatasetBuilder(
+      trajectoryDir: trajDir,
+      outPath: '${temp.path}/dataset_judged.jsonl',
+      consent: ledger,
+      configEnabled: true,
+      format: 'dpo',
+      judgePair: ({required prompt, required chosen, required rejected}) async {
+        calls++;
+        if (prompt.contains('stok')) throw Exception('judge down');
+        return 87;
+      },
+    );
+    final result = await builder.build();
+    final counts = result.counts;
+    expect(counts['judged_pairs'], 1,
+        reason: 'pasangan kedua judge error → fail-open, tidak dihitung');
+    expect(calls, 2, reason: 'judge dipanggil untuk tiap pasangan (maks 200)');
+    final rows = File('${temp.path}/dataset_judged.jsonl')
+        .readAsLinesSync()
+        .where((l) => l.trim().isNotEmpty)
+        .map((l) => jsonDecode(l) as Map<String, dynamic>)
+        .toList();
+    final withScore = rows.where((r) => r['judge_score'] != null).toList();
+    expect(withScore, hasLength(1));
+    expect(withScore.first['judge_score'], 87);
+    expect(rows.any((r) => r['judge_score'] == null), isTrue,
+        reason: 'pasangan yang judge-nya gagal tetap ditulis tanpa skor');
+    final manifest = jsonDecode(
+      File('${temp.path}/dataset_judged.jsonl.manifest.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    expect((manifest['config'] as Map)['judge_enabled'], isTrue);
+    expect(manifest['counts']['judged_pairs'], 1);
+  });
+
+  test('TR-12: judge dibatasi maks 200 pasangan (biaya LLM bounded)', () async {
+    final lines = <Object>[];
+    for (var i = 0; i < 210; i++) {
+      final mm = (i ~/ 60).toString().padLeft(2, '0');
+      final ss = (i % 60).toString().padLeft(2, '0');
+      lines
+        ..add({
+          'ts': '2026-11-30T01:$mm:${ss}Z',
+          'session': 's$i',
+          'input': 'tugas nomor $i yang butuh jawaban panjang',
+          'output': 'Jawaban benar nomor $i, lengkap dan terverifikasi.',
+          'tools': ['memory_store'],
+          'latency_ms': 900,
+          'success': true,
+        })
+        ..add({
+          'ts': '2026-11-30T02:$mm:${ss}Z',
+          'session': 's$i',
+          'input': 'tugas nomor $i yang butuh jawaban panjang',
+          'output': 'x',
+          'tools': [],
+          'latency_ms': 40,
+          'success': false,
+        });
+    }
+    await writeTrajectory(lines);
+    final ledger = newLedger();
+    await ledger.grant('chat', actor: 'tester');
+    var calls = 0;
+    await TrainingDatasetBuilder(
+      trajectoryDir: trajDir,
+      outPath: '${temp.path}/dataset_cap.jsonl',
+      consent: ledger,
+      configEnabled: true,
+      format: 'dpo',
+      judgePair: ({required prompt, required chosen, required rejected}) async {
+        calls++;
+        return 50;
+      },
+    ).build();
+    expect(calls, TrainingDatasetBuilder.maxJudgePairs);
+  });
+
+  test('TR-13: validator — dataset valid messages + manifest konsisten', () async {
+    final outPath = '${temp.path}/dataset.jsonl';
+    final ledger = newLedger();
+    await ledger.grant('chat', actor: 'tester');
+    await writeTrajectory([
+      {
+        'ts': '2026-11-30T01:00:00Z',
+        'session': 's1',
+        'input': 'buat ringkasan laporan penjualan bulan ini',
+        'output': 'Ringkasan laporan penjualan sudah dibuat lengkap.',
+        'tools': ['memory_store'],
+        'latency_ms': 900,
+        'success': true,
+      },
+    ]);
+    await newBuilder(ledger).build();
+
+    final report = await TrainingDatasetValidator(datasetPath: outPath)
+        .validate();
+    expect(report['ok'], isTrue, reason: 'errors=${report['errors']}');
+    expect(report['format'], 'messages');
+    expect(report['lines'], greaterThan(0));
+    expect((report['manifest'] as Map)['sha256_match'], isTrue);
+  });
+
+  test('TR-14: validator menolak baris korup, field kosong, manifest usang', () async {
+    final builtPath = '${temp.path}/dataset.jsonl';
+    final outPath = '${temp.path}/broken.jsonl';
+    final ledger = newLedger();
+    await ledger.grant('chat', actor: 'tester');
+    await writeTrajectory([
+      {
+        'ts': '2026-11-30T01:00:00Z',
+        'session': 's1',
+        'input': 'buat ringkasan laporan penjualan bulan ini',
+        'output': 'Ringkasan laporan penjualan sudah dibuat lengkap.',
+        'tools': ['memory_store'],
+        'latency_ms': 900,
+        'success': true,
+      },
+    ]);
+    await newBuilder(ledger).build();
+
+    final file = File(outPath);
+    final good = File(builtPath).readAsStringSync();
+    await file.writeAsString(good);
+    await File('$builtPath.manifest.json')
+        .copy('$outPath.manifest.json');
+    // korup: JSON rusak + pesan kosong + dpo chosen==rejected
+    await file.writeAsString(
+      '$good{bukan-json}\n'
+      '{"messages":[{"role":"user","content":""}]}\n'
+      '{"prompt":"p","chosen":"sama","rejected":"sama"}\n',
+    );
+
+    final report = await TrainingDatasetValidator(
+      datasetPath: outPath,
+      format: 'messages',
+    ).validate();
+    expect(report['ok'], isFalse);
+    expect(report['invalid_lines'], 3,
+        reason: 'JSON korup + pesan kosong + baris dpo tanpa field messages '
+            '(format dipaksa messages)');
+    final manifestChecks = report['manifest'] as Map;
+    expect(manifestChecks['sha256_match'], isFalse,
+        reason: 'dataset diubah setelah build');
+    expect((report['errors'] as List).join(' '), contains('sha256'));
+  });
+
 }

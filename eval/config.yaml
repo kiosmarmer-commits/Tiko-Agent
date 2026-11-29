@@ -1,0 +1,7 @@
+# Config deterministik untuk gerbang eval CI (tanpa jaringan, tanpa API key):
+# provider mock single_tool — memanggil tool `datetime` lalu selesai.
+providers:
+  chat:
+    mock:
+      type: mock
+      scenario: single_tool
