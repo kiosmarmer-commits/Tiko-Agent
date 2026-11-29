@@ -117,6 +117,13 @@ Evaluation:
                [--baseline report.json] [--out report.json]
                              S20-B: putar dataset SWE-bench JSONL sebagai
                              gate eval (skip baris korup/kosong)
+  eval suite [--swebench s.jsonl] [--apibank a.jsonl] [--rag f.json]
+               [--swebench-limit N] [--swebench-repo name] [--rag-k K]
+               [--label L] [--out report.json] [--markdown report.md]
+                             aggregator benchmark gabungan: SWE-bench subset
+                             + tool-use (API-Bank) + RAG golden Q&A dalam
+                             satu laporan JSON/Markdown (minimal satu
+                             dataset; error per-section fail-soft)
 
 Batch:
   batch run --tasks tasks.jsonl [--concurrency N] [--label L]
@@ -929,6 +936,59 @@ Future<void> main(List<String> argv) async {
               stderr.writeln('REGRESI: ${regressed.join(', ')}');
             }
           }
+        } on ArgumentError catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        }
+        return;
+      }
+      // Benchmark internal (docs/19 §5 item 5): `eval suite` — aggregator
+      // gabungan SWE-bench subset + tool-use + RAG golden Q&A.
+      if (args.isNotEmpty && args.first == 'suite') {
+        final suiteArgs = args.skip(1).toList();
+        String? opt(String key) => optValue(suiteArgs, key);
+        final suiteConfig = BenchmarkSuiteConfig(
+          label: opt('--label') ?? 'benchmark',
+          swebenchDatasetPath: opt('--swebench'),
+          swebenchLimit:
+              (int.tryParse(opt('--swebench-limit') ?? '') ?? 50).clamp(1, 200),
+          swebenchRepo: opt('--swebench-repo'),
+          apibankJsonlPath: opt('--apibank'),
+          ragFixturePath: opt('--rag'),
+          ragK: (int.tryParse(opt('--rag-k') ?? '') ?? 4).clamp(1, 20),
+        );
+        try {
+          final report =
+              await const BenchmarkSuite().run(rt, suiteConfig);
+          final outPath = opt('--out');
+          final mdPath = opt('--markdown');
+          if (outPath != null && outPath.trim().isNotEmpty) {
+            final f = File(outPath.trim());
+            f.parent.createSync(recursive: true);
+            f.writeAsStringSync(
+              const JsonEncoder.withIndent('  ').convert(report.toJson()),
+            );
+          }
+          if (mdPath != null && mdPath.trim().isNotEmpty) {
+            final f = File(mdPath.trim());
+            f.parent.createSync(recursive: true);
+            f.writeAsStringSync(report.toMarkdown());
+          }
+          final artifactDir = Directory(p.join(rt.dataDir, 'eval'))
+            ..createSync(recursive: true);
+          final artifact = p.join(
+            artifactDir.path,
+            '${DateTime.now().toUtc().millisecondsSinceEpoch}-'
+                'suite-${report.label}.json',
+          );
+          File(artifact).writeAsStringSync(
+            const JsonEncoder.withIndent('  ').convert(report.toJson()),
+          );
+          emit(
+            report.toJson(),
+            'eval suite: section [${report.sectionsRun.join(', ')}], '
+                'laporan disimpan di $artifact',
+          );
         } on ArgumentError catch (error) {
           stderr.writeln(error.message);
           exitCode = 2;

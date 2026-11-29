@@ -91,6 +91,7 @@
 | Automatic curriculum — Voyager-style (Fase 47) | Implemented | `SkillCurriculum` + tool `curriculum` (tiko_runtime, risk low, selalu terdaftar): kurikulum skill deterministik dari pass-rate benchmark EVAL-02, terlemah dulu, level naik hanya lewat latihan lulus; persist `data/curriculum.json`; lihat [docs/18](18-AUDIT-PAPER-2026-11-28.md) |
 | SOP templates — MetaGPT-style (Fase 48) | Implemented | `SopStore` + tool `sop` (tiko_runtime, risk medium): template roles+steps+outputs, seed 2 SOP generik, render rencana Markdown deterministik tanpa LLM, `execute` opsional via bot team; persist `data/sop_templates.json`; lihat [docs/18](18-AUDIT-PAPER-2026-11-28.md) |
 | SWE pipeline lanjutan (Fase 49) | Implemented (opt-in) | `SweLocalizer` + `SwePipeline` + tool `swe_fix` (tiko_runtime, risk high): issue → localize deterministik (token match, bounded) → edit turn → validate argv-exec, umpan balik kegagalan lintas iterasi (1–8); config `swe:` default **off**; lihat [docs/18](18-AUDIT-PAPER-2026-11-28.md) |
+| Benchmark internal gabungan (docs/19 §5) | Implemented | `BenchmarkSuite` (tiko_runtime, bukan tool LLM — SessionLock tidak re-entrant): aggregator SWE-bench subset (`runSwebenchReplay`) + tool-use API-Bank (`ApiBankAdapter` + `EvalHarness`) + RAG golden Q&A (`RagBenchmark`) jadi satu laporan JSON/Markdown; CLI `tiko eval suite ...` (minimal satu dataset; error per-section fail-soft); test `benchmark_suite_test.dart` deterministik; lihat [docs/19](19-AUDIT-AWESOME-AGENTS-VERIF-2026-11-29.md) §5 item 5 |
 
 ## Kontrak dokumentasi
 

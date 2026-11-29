@@ -72,6 +72,7 @@ part 'usage_report_tool.dart';
 part 'insights.dart';
 part 'eval_gate.dart';
 part 'benchmark_replay.dart';
+part 'benchmark_suite.dart';
 part 'approval_rules.dart';
 part 'toolchain_recipe.dart';
 part 'webhooks.dart';
