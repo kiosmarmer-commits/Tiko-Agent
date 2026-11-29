@@ -38,7 +38,7 @@ Aturan zona masa depan mengikuti versi data tzdata yang dibawa package `timezone
 | HTTP/WebSocket + Web UI | `--api`, `--ui`, `API_TOKEN`, atau `AGENT_UI=1` | Default bind `127.0.0.1`, port config default 8787 |
 | Telegram | `--telegram` atau `TG_TOKEN` | `TG_ALLOW` wajib berisi ID numerik allowlisted; opsional STT `WHISPER_BIN`/`STT_API_KEY` |
 | Discord | `DISCORD_WEBHOOK` atau `DISCORD_BOT_TOKEN` | `DISCORD_ALLOW` untuk ID allowlist; `DISCORD_APP_ID` untuk slash setup; slash register kecuali `DISCORD_SLASH=0` |
-| Email (outbound SMTP) | `EMAIL_FROM` | `SMTP_HOST`, `SMTP_PORT`, `EMAIL_ALLOW`, `EMAIL_TO`, `SMTP_STARTTLS`, `SMTP_USER`, `SMTP_PASS`; inbound receiver belum di-wire |
+| Email (SMTP + IMAP inbound) | `EMAIL_FROM` | Outbound: `SMTP_HOST`, `SMTP_PORT`, `EMAIL_ALLOW`, `EMAIL_TO`, `SMTP_STARTTLS`, `SMTP_USER`, `SMTP_PASS`. Inbound (ter-wire di agentd): `IMAP_HOST` + `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_ALLOW` (wajib — allowlist kosong = daemon menolak start), opsional `IMAP_PORT` (default 993) dan `IMAP_POLL_SEC` (default 60); TLS-only, fail-closed |
 | WhatsApp webhook | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` harus lengkap | Inbound melalui endpoint webhook; signature Meta diverifikasi |
 | Slack webhook | `SLACK_SIGNING_SECRET` + `SLACK_WEBHOOK_URL` atau `SLACK_BOT_TOKEN` | Signature inbound diverifikasi; outbound memakai webhook/bot sesuai konfigurasi |
 | LINE webhook | `LINE_CHANNEL_ACCESS_TOKEN` + `LINE_CHANNEL_SECRET` | `POST /webhooks/line`; signature diverifikasi dan balasan inbound memakai reply token LINE |
@@ -83,4 +83,4 @@ Daemon memperoleh instance lock lebih dahulu, lalu menjalankan MCP, mempersiapka
 
 ## 6. Smoke dan batasan
 
-`bash scripts/smoke_agentd.sh` memeriksa lifecycle/API daemon pada CI. Itu bukan test terhadap kredensial nyata di setiap gateway. Email channel pada snapshot ini hanya mengirim outbound SMTP; `pushInbound()` belum dipasangkan dengan IMAP/POP/SMTP listener di `agentd`. STARTTLS tersedia tetapi callback sertifikat saat ini menerima semua sertifikat invalid, sehingga jangan gunakan direct STARTTLS untuk koneksi yang tidak dipercaya. Gunakan relay lokal dengan validasi TLS upstream sampai source diperbaiki.
+`bash scripts/smoke_agentd.sh` memeriksa lifecycle/API daemon pada CI. Itu bukan test terhadap kredensial nyata di setiap gateway. Email inbound kini ter-wire di agentd via `ImapPoller` (TLS-only, poll periodik, allowlist pengirim wajib fail-closed, duplikat dedupe). STARTTLS tersedia tetapi callback sertifikat saat ini menerima semua sertifikat invalid, sehingga jangan gunakan direct STARTTLS untuk koneksi yang tidak dipercaya. Gunakan relay lokal dengan validasi TLS upstream sampai source diperbaiki.

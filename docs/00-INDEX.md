@@ -2,7 +2,7 @@
 
 **Source snapshot:** commit `ecf9d1e` pada branch `main` (merge PR #224; status merge lihat GitHub).
 
-**Terakhir diperbarui:** 28 November 2026.
+**Terakhir diperbarui:** 30 November 2026.
 
 **Aturan status:** source code dan test adalah bukti utama. “Tersedia sebagai library” tidak sama dengan “terhubung ke runtime/user command”. Status CI harus dibaca dari [GitHub Actions](https://github.com/kiosmarmer-commits/Tiko-Agent/actions).
 
@@ -31,7 +31,7 @@
 | 19 | [19-AUDIT-AWESOME-AGENTS-VERIF-2026-11-29.md](19-AUDIT-AWESOME-AGENTS-VERIF-2026-11-29.md) | Verifikasi laporan pembandingan 215 agent (e2b awesome-ai-agents) terhadap source + perbaikan: P0.1 replay Routine lewat policy penuh (fail-closed), P1.1 `denseUsed` riil untuk Self-RAG gate, P1.2 penandaan `PlanExecuteOrchestrator` experimental, P1.3 FinalClaimCritic sebagai disclosure helper; daftar work lanjutan P0.3/P1.5/Fase A–F |
 | 20 | [20-REFERENSI-AI-TRAINING-2026-11-30.md](20-REFERENSI-AI-TRAINING-2026-11-30.md) | Referensi AI training (33 paper/jurnal) — dataset dari data agent + consent user; status implementasi per gap di §6 (item 1–8 implemented, sisa retrain trainer eksternal) |
 | 21 | [21-ROADMAP-AI-TRAINING-2026-11-30.md](21-ROADMAP-AI-TRAINING-2026-11-30.md) | Pedoman & roadmap dataset training AI lokal: fase T0–T5 (consent ledger + builder + judge panen off default + validator + unlearning + induksi workflow + CLI + endpoint daemon `/v1/training*` + halaman GUI Training — implemented (opt-in)), gerbang regresi pasca-training, batasan jujur |
-| 22 | [22-REFERENSI-SEARCH-2026-11-30.md](22-REFERENSI-SEARCH-2026-11-30.md) | Referensi pencarian 12 domain (file, memori, web, kode, database, RAG, docs, paper, real-time, tool, log, web ber-login) — 30 paper + status per domain + roadmap R1–R13; provider keyless `ddg_html` + fallback chain anti-kosong implemented |
+| 22 | [22-REFERENSI-SEARCH-2026-11-30.md](22-REFERENSI-SEARCH-2026-11-30.md) | Referensi pencarian 12 domain (file, memori, web, kode, database, RAG, docs, paper, real-time, tool, log, web ber-login) — 30 paper + status per domain + roadmap R1–R13; provider keyless `ddg_html` + fallback chain anti-kosong + R6-lite call-edge graph & chunking per-definisi implemented |
 
 ## Status implementasi
 
@@ -73,6 +73,7 @@
 | Web dashboard agentd (Jalur A) | Implemented/conditional | Flutter Web sebagai satu-satunya webRoot + cookie sesi same-origin + auto-open browser; butuh `flutter build web` sebelum daemon dapat menyajikan UI |
 | Simpul vault/index | Implemented | Modul terpisah dari agent runtime utama |
 | Semantic code index + embeddings (S22) | Implemented | `code_semantic` + `tiko code-index` — hybrid BM25+cosine RRF atas indeks persisten `data/index/code-semantic.jsonl`; embedder provider `memory.embed` bila aktif, tanpa itu fallback hashing offline (dilabel jujur bukan model semantik); refresh inkremental hash sha256 per file; `code.index.enabled` default true |
+| Call-edge graph + chunking per-definisi (R6-lite, docs/22 §3) | Implemented | `code_context action=graph` — call-edge graph deterministik (caller → callee dari identifier yang cocok definisi workspace, lokasi `file:line`, mode per-simbol `callees`/`callers`); heuristik regex BUKAN AST (noise mungkin), bounded (`maxRegionLines` 200, `maxCalleesPerCaller` 12, `maxNames` 5000, `maxEdgesOut` 500), fail-closed path jail; `code_search` kini chunk per-fungsi/kelas (region antar-definisi, cap 160 baris, sub-jendela overlap untuk region panjang, fallback jendela baris untuk file tanpa definisi/preamble); read-only, stateless, tanpa dependensi baru; test `code_context_test.dart` + `code_search_tool_test.dart` |
 | ToT/LATS bounded deep-solve — tool `deep_solve` (Fase 30) | Implemented (opt-in) | `DeepSolveEngine` (tiko_runtime): expand → LLM judge `SCORE:/REASON:` → refine per level; budget keras `max_llm_calls`/`max_wall_clock_sec`/`max_tokens_per_call`, never-raises (degenerate ke kandidat terbaik); konfigurasi `deep_solve:` default **off** karena berbiaya LLM; event telemetry `deep_solve.done` bebas-konten; lihat [docs/18](18-AUDIT-PAPER-2026-11-28.md) |
 | Task classifier + algorithm router — advisory `task.mode` (Fase 31) | Implemented | `TaskClassifier` heuristik deterministik (tanpa LLM): 7 mode §7.2 (fast/tool/plan/deepReasoning/research/coding/knowledge) + keyword custom via config `task_classifier:`; event `task.mode` bebas-konten + `ChatRunResult.taskMode`; advisory-only, jalur eksekusi ReAct tidak berubah; lihat [docs/18](18-AUDIT-PAPER-2026-11-28.md) |
 | API-Bank task schema adapter + EVAL-02 skill benchmark (Fase 32) | Implemented | `ApiBankAdapter` (agent_core): JSONL fail-open → `EvalCase` kind `toolPrecision`; fixture mini self-authored; `SkillBenchmark` harness multi-turn + tool `skill_benchmark` dengan report persist + `regressionsVs` baseline; lihat [docs/18](18-AUDIT-PAPER-2026-11-28.md) |

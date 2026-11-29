@@ -114,7 +114,7 @@ Semua path berikut telah diverifikasi langsung di source (commit `244a81c`):
 | Perender (renderer) | `apps/tiko_widgets/lib/src/gen_ui_view.dart` — `GenUiMessageView`/`GenUiView`; dipakai `apps/agent_flutter/lib/main.dart:1460` | ✅ chat web/desktop/mobile sudah merender widget |
 | Aksi pengguna → agen | `chat_controller.dart:245 sendUiAction` → `POST /v1/ui/actions` (`apps/agent_gateway/lib/src/http_api.dart:1690`, runtime bindable) | ✅ loop interaktif utuh |
 | Streaming | WS `broadcast({'type':'event', event})` (`http_api.dart:1079`) + frame `chat.status`/`chat.toolStart`/`chat.tool`/`cancel` (Chat-UX C4) | ✅ berurutan & reliable |
-| Halaman GUI | `apps/agent_flutter/lib/ui/`: `bot_manager_view.dart`, `tasks_view.dart` (Kanban), `automation_view.dart`, `runs_page.dart`, `skills_view.dart`, `security_view.dart` | ⚠️ UI statik, belum menerima surface dari agen |
+| Halaman GUI | `apps/agent_flutter/lib/ui/`: `bot_manager_view.dart`, `tasks_view.dart` (Kanban), `automation_view.dart`, `runs_page.dart`, `skills_view.dart`, `security_view.dart` | ✅ menerima surface dinamis A2UI dari agen (Hermes S8, docs/12 item 12 — seksi `A2uiPageSurfaceSection` per halaman via surfaceId prefix `page.<halaman>.`) |
 
 **Kesimpulan audit:** Tiko = "mini A2UI". Pemetaan komponen hampir 1:1 (`section`→Card/Column, `text`→Text, `metric`→Card+Text, `chart`→chart katalog, `form`→TextField/CheckBox/Slider, `actions`→Button, `divider`→Divider). Migrasi = **superset**, bukan rewrite.
 

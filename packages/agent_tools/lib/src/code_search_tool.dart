@@ -7,9 +7,11 @@ import 'package:path/path.dart' as p;
 import 'path_safety.dart';
 
 /// S19-A (rekomendasi benchmark agent) — pencarian kode hybrid di workspace:
-/// ranking BM25-lite atas chunk jendela baris + normalisasi token
-/// camelCase/snake_case + boost definisi simbol. Pure-Dart, offline,
-/// deterministik, read-only (pola `code_context`: pindai ulang tiap
+/// ranking BM25-lite atas chunk + normalisasi token camelCase/snake_case +
+/// boost definisi simbol. R6-lite (docs/22 §3): file dengan definisi simbol
+/// di-chunk per-fungsi/kelas (region antar-definisi, cap [_maxRegionLines]),
+/// fallback jendela baris untuk file tanpa definisi/preamble. Pure-Dart,
+/// offline, deterministik, read-only (pola `code_context`: pindai ulang tiap
 /// panggilan, tanpa indeks persisten, tanpa dependensi baru).
 class CodeSearchTool implements Tool {
   CodeSearchTool({
@@ -62,6 +64,19 @@ class CodeSearchTool implements Tool {
   static final RegExp definitionPattern = RegExp(
     r'^\s*(?:abstract\s+)?(?:class|mixin|enum|extension)\s+[a-zA-Z]|^\s*def\s+[a-zA-Z]|^\s*(?:async\s+)?function\s+[a-zA-Z]',
   );
+
+  /// R6-lite — regex nama definisi (kontrak sama dengan `_symbolPatterns`
+  /// di code_context_tool.dart) untuk chunking per-fungsi/kelas.
+  static final List<RegExp> definitionNamePatterns = [
+    RegExp(r'^\s*(?:abstract\s+)?(?:class|mixin|enum|extension)\s+([_a-zA-Z$][\w$]*)'),
+    RegExp(r'^[\w<>?,\s\[\]]+?\s+([_a-zA-Z$][\w$]*)\s*\([^;]*\)\s*(?:async\s*)?\{$'),
+    RegExp(r'^\s*def\s+(?:async\s+)?([_a-zA-Z$][\w$]*)\s*\('),
+    RegExp(r'^\s*class\s+([_a-zA-Z$][\w$]*)[\s:(]'),
+    RegExp(r'^\s*(?:async\s+)?function\s+([_a-zA-Z$][\w$]*)\s*\('),
+  ];
+
+  /// Cap baris per region definisi (fungsi raksasa dipecah sub-jendela).
+  static const int _maxRegionLines = 160;
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -242,27 +257,70 @@ class CodeSearchTool implements Tool {
     try {
       final lines = File(filePath).readAsLinesSync();
       if (chunkLines <= chunkOverlap) return const [];
-      var start = 0;
-      while (start < lines.length) {
-        final end = (start + chunkLines > lines.length)
-            ? lines.length
-            : start + chunkLines;
-        final slice = lines.sublist(start, end);
+      final defIdx = _definitionLineIndices(lines);
+      if (defIdx.isEmpty) {
+        _windowChunks(lines, 0, relPath, queryTerms, out);
+      } else {
+        if (defIdx.first > 0) {
+          _windowChunks(
+            lines.sublist(0, defIdx.first),
+            0,
+            relPath,
+            queryTerms,
+            out,
+          );
+        }
+        _definitionChunks(lines, relPath, queryTerms, defIdx, out);
+      }
+    } on FileSystemException {
+      return const [];
+    }
+    return out;
+  }
+
+  /// Indeks baris (0-based) yang memuat definisi simbol.
+  static List<int> _definitionLineIndices(List<String> lines) {
+    final out = <int>[];
+    for (var i = 0; i < lines.length; i++) {
+      for (final pat in definitionNamePatterns) {
+        if (pat.firstMatch(lines[i]) != null) {
+          out.add(i);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  /// R6-lite — chunk per definisi: region antar-definisi berurutan
+  /// (cap [_maxRegionLines]); region lebih panjang dari [chunkLines]
+  /// dipecah sub-jendela ber-overlap [chunkOverlap].
+  void _definitionChunks(
+    List<String> lines,
+    String relPath,
+    Set<String> queryTerms,
+    List<int> defIdx,
+    List<_Chunk> out,
+  ) {
+    for (var d = 0; d < defIdx.length; d++) {
+      final start = defIdx[d];
+      var end = d + 1 < defIdx.length ? defIdx[d + 1] : lines.length;
+      if (end - start > _maxRegionLines) end = start + _maxRegionLines;
+      var s = start;
+      while (s < end) {
+        final e = (s + chunkLines > end) ? end : s + chunkLines;
+        final slice = lines.sublist(s, e);
         final terms = <String>{};
-        var hasDefinitionHit = false;
         for (final line in slice) {
           terms.addAll(termsOf(line));
-          if (!hasDefinitionHit && definitionPattern.hasMatch(line)) {
-            hasDefinitionHit = true;
-          }
         }
         if (terms.any(queryTerms.contains)) {
           out.add(_Chunk(
             relPath: relPath,
-            start: start + 1,
-            end: end,
+            start: s + 1,
+            end: e,
             terms: terms,
-            hasDefinitionHit: hasDefinitionHit,
+            hasDefinitionHit: s == start,
             snippet: slice
                 .map((l) => l.trim())
                 .where((l) => l.isNotEmpty)
@@ -270,14 +328,55 @@ class CodeSearchTool implements Tool {
                 .toList(),
           ));
         }
-        final next = end - chunkOverlap;
-        if (next <= start || end >= lines.length) break;
-        start = next;
+        if (e >= end) break;
+        final next = e - chunkOverlap;
+        if (next <= s) break;
+        s = next;
       }
-    } on FileSystemException {
-      return const [];
     }
-    return out;
+  }
+
+  /// Chunk jendela baris (perilaku lama) — dipakai untuk file tanpa
+  /// definisi dan preamble sebelum definisi pertama.
+  void _windowChunks(
+    List<String> lines,
+    int baseLine,
+    String relPath,
+    Set<String> queryTerms,
+    List<_Chunk> out,
+  ) {
+    var start = 0;
+    while (start < lines.length) {
+      final end = (start + chunkLines > lines.length)
+          ? lines.length
+          : start + chunkLines;
+      final slice = lines.sublist(start, end);
+      final terms = <String>{};
+      var hasDefinitionHit = false;
+      for (final line in slice) {
+        terms.addAll(termsOf(line));
+        if (!hasDefinitionHit && definitionPattern.hasMatch(line)) {
+          hasDefinitionHit = true;
+        }
+      }
+      if (terms.any(queryTerms.contains)) {
+        out.add(_Chunk(
+          relPath: relPath,
+          start: baseLine + start + 1,
+          end: baseLine + end,
+          terms: terms,
+          hasDefinitionHit: hasDefinitionHit,
+          snippet: slice
+              .map((l) => l.trim())
+              .where((l) => l.isNotEmpty)
+              .take(3)
+              .toList(),
+        ));
+      }
+      final next = end - chunkOverlap;
+      if (next <= start || end >= lines.length) break;
+      start = next;
+    }
   }
 
   List<String> _collectFiles(String startPath) {

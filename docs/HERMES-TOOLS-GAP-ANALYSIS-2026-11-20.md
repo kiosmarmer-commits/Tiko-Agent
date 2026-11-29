@@ -80,3 +80,31 @@ dart test packages/agent_tools
 - Hermes tools inventory: `https://raw.githubusercontent.com/kiosmarmer-commits/rustic/refs/heads/main/hermestools`
 - Parallel Search API: `https://docs.parallel.ai/search/search-quickstart`
 - Tiko `WebSearchTool` fallback chain di `web_search.dart`
+
+## Update status (snapshot HEAD terbaru — rujukan berlaku: docs/00-INDEX)
+
+Sejak dokumen ini ditulis, sebagian besar item di §"Yang masih gap" telah
+tertutup; daftar "Yang masih gap" di atas adalah snapshot 2026-11-20 dan
+TIDAK lagi akurat untuk HEAD. Status terkini (verifikasi source `main`):
+
+1. ~~**TTS/STT breadth**~~ — ✅ tertutup: chain STT 10 provider (`local`,
+   `local_command`, `groq`, `openai`, `gemini`, `mistral`, `xai`,
+   `elevenlabs`, `deepinfra`, `minimax`) + multi-provider TTS (F6.2,
+   docs/15 §7).
+2. ~~**Messaging**~~ — ✅ tertutup jauh melampaui daftar Hermes: Telegram,
+   Discord (+voice), Slack, WhatsApp, Email (SMTP + IMAP inbound), Signal,
+   Matrix, Teams, LINE, Mattermost, NTFY, SMS, X/Twitter, DingTalk, Feishu,
+   WeCom, Weixin, QQ, Yuanbao, Home Assistant, Hermes relay (packages/
+   `agent_gateway/lib/src/`).
+3. ~~**LLM enterprise adapters**~~ — ✅ sebagian besar tertutup: provider
+   **Bedrock native** (`bedrock_provider.dart`) dan **Azure**
+   (`azure_openai.dart`) ada; HF Inference native masih via OpenAI-compat.
+4. ~~**Memory cloud first-party**~~ — ✅ tertutup: adapter khusus
+   RetainDB/ByteRover/Supermemory di `agent_memory` (`retaindb_memory.dart`,
+   `byterover_memory.dart`, `supermemory_memory.dart`) + test masing-masing.
+5. **RL / Atropos pipeline** — tetap di luar scope (efort tinggi, menunggu
+   arahan); jalur terdekatnya dataset training lokal T0–T5 (docs/21).
+
+Item gap yang masih terbuka per HEAD terdokumentasi di docs/22 §3 (R5
+website ber-login, AST tree-sitter nyata, NL-to-SQL) dan docs/03 (MCP
+Streamable HTTP server transport).

@@ -1,5 +1,9 @@
 # 📊 Changes Summary - Tiko-Agent Feature Implementation
 
+> **Catatan status (arsip historis):** ringkasan PR lama; item "Completed"
+> di sini sudah termasuk dalam status HEAD yang dirangkum
+> [docs/00-INDEX.md](docs/00-INDEX.md).
+
 ## 🎯 Implementation Status
 
 ### ✅ COMPLETED (This PR)
