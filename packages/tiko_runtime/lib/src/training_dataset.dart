@@ -90,6 +90,7 @@ class TrainingDatasetBuilder {
     this.filePaths = const [],
     this.fileChunkChars = 800,
     this.sensitive = false,
+    this.judgePair,
   })  : assert(
             format == 'messages' ||
                 format == 'sharegpt' ||
@@ -137,6 +138,21 @@ class TrainingDatasetBuilder {
   /// sebaiknya hanya ditraining dengan proteksi DP-SGD [25]; dicatat di
   /// manifest agar keputusan training teraudit.
   final bool sensitive;
+
+  /// T1 (opsional, default **off**) — LLM-judge khusus panen: menilai
+  /// setiap pasangan DPO (chosen vs rejected) dengan skor 0–100 yang
+  /// dicatat sebagai `judge_score` pada baris pasangan. Callback null =
+  /// off (perilaku T1 sebelumnya). Fail-open: error judge / output tak
+  /// terparsing → pasangan tetap ditulis tanpa `judge_score`. Dibatasi
+  /// [maxJudgePairs] pasangan pertama agar biaya LLM terbatas.
+  final Future<int?> Function({
+    required String prompt,
+    required String chosen,
+    required String rejected,
+  })? judgePair;
+
+  /// Batas jumlah pasangan yang dijuri per build (biaya LLM bounded).
+  static const int maxJudgePairs = 200;
 
   static const String manifestSuffix = '.manifest.json';
 
@@ -207,7 +223,10 @@ class TrainingDatasetBuilder {
           .toList();
       counts['afterQuality'] = feedbackPairs.length + trajectoryPairs.length;
       counts['feedback_pairs'] = feedbackPairs.length;
-      for (final pair in [...feedbackPairs, ...trajectoryPairs]) {
+      final pairs = [...feedbackPairs, ...trajectoryPairs];
+      final judged = await _applyJudge(pairs);
+      if (judged >= 0) counts['judged_pairs'] = judged;
+      for (final pair in pairs) {
         rows.add(jsonEncode(pair));
       }
       counts['written'] = rows.length;
@@ -271,6 +290,7 @@ class TrainingDatasetBuilder {
         ],
         'file_chunk_chars': fileChunkChars,
         'sensitive': sensitive,
+        'judge_enabled': judgePair != null,
       },
       'counts': counts,
       'sha256': sha256Value,
@@ -291,6 +311,34 @@ class TrainingDatasetBuilder {
       sha256: sha256Value,
       previousSha256: previousSha256,
     );
+  }
+
+  /// T1 (opsional) — jalankan judge untuk maksimal [maxJudgePairs] pasangan
+  /// pertama; skor disimpan di `judge_score` (0–100). Fail-open: pasangan
+  /// tanpa verdict tetap ditulis tanpa skor. Return -1 bila judge off
+  /// (field `judged_pairs` tidak ditulis ke manifest).
+  Future<int> _applyJudge(List<Map<String, dynamic>> pairs) async {
+    final judgeFn = judgePair;
+    if (judgeFn == null) return -1;
+    var judged = 0;
+    for (final pair in pairs) {
+      if (judged >= maxJudgePairs) break;
+      try {
+        final score = await judgeFn(
+          prompt: pair['prompt']?.toString() ?? '',
+          chosen: pair['chosen']?.toString() ?? '',
+          rejected: pair['rejected']?.toString() ?? '',
+        );
+        if (score != null) {
+          pair['judge_score'] = score.clamp(0, 100);
+          judged++;
+        }
+      } catch (_) {
+        // Judge gagal → pasangan tetap masuk dataset tanpa skor (fail-open);
+        // kualitas pasangan tetap dijaga gate minQuality di sisi chosen.
+      }
+    }
+    return judged;
   }
 
   /// Baca seluruh trayektori ter-consent, urut kronologis, dengan redaksi
@@ -683,6 +731,242 @@ class TrainingUnlearning {
       'files_deleted': filesDeleted,
       'previous_sha256': previousSha256,
       'audit_log': logFile.path,
+    };
+  }
+}
+
+/// Validasi dataset training terhadap ekspektasi trainer eksternal (T2
+/// dogfood): JSONL parseable per baris, skema per format (messages /
+/// sharegpt / dpo / text), field wajib tak kosong, chosen != rejected,
+/// dedupe id, dan konsistensi manifest (schema v1 + sha256 + counts).
+/// Tanpa jaringan, tanpa API key — laporan JSON deterministik; `ok=false`
+/// bila ada error (gate CLI exit 1).
+class TrainingDatasetValidator {
+  TrainingDatasetValidator({
+    required this.datasetPath,
+    this.manifestPath,
+    this.format,
+  });
+
+  final String datasetPath;
+  final String? manifestPath;
+
+  /// Auto-detect dari manifest bila null.
+  final String? format;
+
+  static const Set<String> knownFormats = {
+    'messages',
+    'sharegpt',
+    'dpo',
+    'text',
+  };
+
+  Future<Map<String, dynamic>> validate() async {
+    final errors = <String>[];
+    final warnings = <String>[];
+    final file = File(datasetPath);
+    if (!file.existsSync()) {
+      return {
+        'ok': false,
+        'dataset': datasetPath,
+        'format': format ?? '',
+        'lines': 0,
+        'invalid_lines': 0,
+        'duplicates': 0,
+        'errors': ['dataset tidak ditemukan: $datasetPath'],
+        'warnings': warnings,
+        'stats': const {},
+        'manifest': const {},
+      };
+    }
+
+    var fmt = format ?? '';
+    Map<String, dynamic> manifest = const {};
+    final manifestFile = manifestPath == null
+        ? File('$datasetPath${TrainingDatasetBuilder.manifestSuffix}')
+        : File(manifestPath!);
+    if (manifestFile.existsSync()) {
+      try {
+        manifest = jsonDecode(manifestFile.readAsStringSync())
+            as Map<String, dynamic>;
+      } on FormatException catch (e) {
+        errors.add('manifest tidak valid (JSON): ${e.message}');
+      }
+    } else {
+      warnings.add('manifest tidak ditemukan: ${manifestFile.path}');
+    }
+    fmt = fmt.trim().isEmpty
+        ? manifest['format']?.toString() ?? 'messages'
+        : fmt;
+    if (!knownFormats.contains(fmt)) {
+      errors.add(
+          'format tidak dikenal: "$fmt" (valid: ${knownFormats.join(', ')})');
+      fmt = 'messages';
+    }
+
+    var lines = 0;
+    var badLines = 0;
+    final ids = <String>{};
+    var duplicates = 0;
+    final charLens = <int>[];
+    final seenContent = <String>{};
+
+    await for (final line in file
+        .openRead()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) continue;
+      lines++;
+      Map<String, dynamic> row;
+      try {
+        row = jsonDecode(trimmed) as Map<String, dynamic>;
+      } on FormatException catch (e) {
+        badLines++;
+        if (errors.length < 20) {
+          errors.add('baris $lines bukan objek JSON valid: ${e.message}');
+        }
+        continue;
+      }
+      String? problem;
+      switch (fmt) {
+        case 'messages':
+          final msgs = row['messages'];
+          if (msgs is! List || msgs.isEmpty) {
+            problem = 'field "messages" wajib list non-kosong';
+            break;
+          }
+          for (final m in msgs) {
+            if (m is! Map<String, dynamic>) {
+              problem = 'pesan bukan objek';
+              break;
+            }
+            final role = m['role']?.toString() ?? '';
+            final content = m['content']?.toString() ?? '';
+            if (!const {'user', 'assistant', 'system'}.contains(role)) {
+              problem = 'role tidak dikenal: "$role"';
+              break;
+            }
+            if (content.trim().isEmpty) {
+              problem = 'pesan role "$role" kosong';
+              break;
+            }
+          }
+          break;
+        case 'sharegpt':
+          final convs = row['conversations'];
+          if (convs is! List || convs.isEmpty) {
+            problem = 'field "conversations" wajib list non-kosong';
+            break;
+          }
+          for (final c in convs) {
+            if (c is! Map<String, dynamic>) {
+              problem = 'pesan bukan objek';
+              break;
+            }
+            final from = c['from']?.toString() ?? '';
+            final value = c['value']?.toString() ?? '';
+            if (!const {'human', 'gpt', 'system'}.contains(from)) {
+              problem = '"from" tidak dikenal: "$from"';
+              break;
+            }
+            if (value.trim().isEmpty) {
+              problem = 'pesan dari "$from" kosong';
+              break;
+            }
+          }
+          break;
+        case 'dpo':
+          final prompt = row['prompt']?.toString() ?? '';
+          final chosen = row['chosen']?.toString() ?? '';
+          final rejected = row['rejected']?.toString() ?? '';
+          if (prompt.trim().isEmpty) {
+            problem = '"prompt" kosong';
+          } else if (chosen.trim().isEmpty) {
+            problem = '"chosen" kosong';
+          } else if (rejected.trim().isEmpty) {
+            problem = '"rejected" kosong';
+          } else if (chosen.trim() == rejected.trim()) {
+            problem = '"chosen" identik dengan "rejected"';
+          }
+          break;
+        case 'text':
+          final text = row['text']?.toString() ?? '';
+          if (text.trim().isEmpty) problem = '"text" kosong';
+          break;
+      }
+      if (problem != null) {
+        badLines++;
+        if (errors.length < 20) errors.add('baris $lines: $problem');
+        continue;
+      }
+      final id = row['id']?.toString() ?? '';
+      if (id.isNotEmpty && !ids.add(id)) {
+        duplicates++;
+        warnings.add('baris $lines: id duplikat "$id"');
+      }
+      final contentKey = switch (fmt) {
+        'text' => row['text']?.toString() ?? '',
+        'dpo' => '${row['prompt']} ${row['chosen']} ${row['rejected']}',
+        _ => jsonEncode(row['messages'] ?? row['conversations'] ?? ''),
+      };
+      if (!seenContent.add(contentKey)) {
+        duplicates++;
+      }
+      charLens.add(contentKey.length);
+    }
+
+    if (badLines > 0) {
+      errors.add('total baris tidak valid: $badLines dari $lines');
+    }
+    if (lines == 0) {
+      errors.add('dataset kosong — tidak ada baris untuk training');
+    }
+
+    final manifestChecks = <String, dynamic>{};
+    if (manifest.isNotEmpty) {
+      final schema = manifest['schema']?.toString() ?? '';
+      manifestChecks['schema'] = schema;
+      if (schema != 'tiko-training-manifest/1') {
+        errors.add('schema manifest tidak didukung trainer: "$schema"');
+      }
+      final declaredSha = manifest['sha256']?.toString() ?? '';
+      final actualSha = sha256.convert(await file.readAsBytes()).toString();
+      manifestChecks['sha256_match'] = declaredSha == actualSha;
+      if (declaredSha != actualSha) {
+        errors.add(
+            'sha256 manifest tidak cocok dengan isi dataset (dataset berubah setelah build?)');
+      }
+      final written = (manifest['counts'] as Map<String, dynamic>?)?['written'];
+      if (written is int && written != lines) {
+        errors
+            .add('counts.written manifest ($written) != baris dataset ($lines)');
+      }
+      manifestChecks['counts'] = manifest['counts'];
+      manifestChecks['consent_scopes'] = manifest['consent_scopes'];
+    }
+
+    charLens.sort();
+    return {
+      'ok': errors.isEmpty,
+      'dataset': datasetPath,
+      'format': fmt,
+      'lines': lines,
+      'invalid_lines': badLines,
+      'duplicates': duplicates,
+      'errors': errors,
+      'warnings': warnings,
+      'stats': {
+        'min_chars': charLens.isEmpty ? 0 : charLens.first,
+        'max_chars': charLens.isEmpty ? 0 : charLens.last,
+        'avg_chars': charLens.isEmpty
+            ? 0.0
+            : double.parse(
+                (charLens.reduce((a, b) => a + b) / charLens.length)
+                    .toStringAsFixed(1),
+              ),
+      },
+      'manifest': manifestChecks,
     };
   }
 }

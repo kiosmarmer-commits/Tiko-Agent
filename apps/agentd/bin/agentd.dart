@@ -807,6 +807,84 @@ Future<void> main(List<String> args) async {
   if (useApi) {
     // apiToken was validated and persisted before any background service ran.
     final token = apiToken!;
+    // Training pipeline (T0–T5, docs/21): consent ledger + builder + inducer
+    // + unlearning untuk endpoint /v1/training*. Gate fail-closed tetap di
+    // runtime (training_data.enabled + consent scope) — endpoint hanya pintu.
+    final trainingConsent = TrainingConsentLedger(
+      path: '${rt.dataDir}/training_consent.json',
+    );
+    await trainingConsent.load();
+    String trainingTrajectoryDir() => '${rt.dataDir}/trajectories';
+
+    Future<Map<String, dynamic>> trainingBuild(Map<String, dynamic> body) async {
+      final outPath = body['out']?.toString().trim() ?? '';
+      if (outPath.isEmpty) {
+        throw ArgumentError('field "out" wajib diisi (file .jsonl)');
+      }
+      final fmt = body['format']?.toString().trim() ??
+          rt.config.trainingData.format;
+      var minQuality = rt.config.trainingData.minQuality;
+      final minQualityRaw = (body['min_quality'] as num?)?.toInt();
+      if (minQualityRaw != null) {
+        if (minQualityRaw < 0 || minQualityRaw > 100) {
+          throw ArgumentError('min_quality harus 0..100');
+        }
+        minQuality = minQualityRaw;
+      }
+      final files = [
+        for (final f in (body['files'] as List? ?? const [])) f.toString(),
+      ];
+      final result = await TrainingDatasetBuilder(
+        trajectoryDir: trainingTrajectoryDir(),
+        outPath: outPath,
+        consent: trainingConsent,
+        configEnabled: rt.config.trainingData.enabled,
+        format: fmt,
+        minQuality: minQuality,
+        includeFailures: body['include_failures'] == true ||
+            rt.config.trainingData.includeFailures,
+        memoryFactsPath: body['include_memory'] == true
+            ? '${rt.dataDir}/facts.json'
+            : null,
+        includeMemory: body['include_memory'] == true,
+        filePaths: files,
+        sensitive: body['sensitive'] == true,
+      ).build();
+      return result.toJson();
+    }
+
+    Future<Map<String, dynamic>> trainingInduce(Map<String, dynamic> body) async {
+      final outPath = body['out']?.toString().trim() ?? '';
+      if (outPath.isEmpty) {
+        throw ArgumentError('field "out" wajib diisi (file .jsonl)');
+      }
+      final inducer = WorkflowInducer(
+        trajectoryDir: trainingTrajectoryDir(),
+        consent: trainingConsent,
+        configEnabled: rt.config.trainingData.enabled,
+        minOccurrences: (body['min_occurrences'] as num?)?.toInt() ?? 3,
+        maxCandidates: (body['max_candidates'] as num?)?.toInt() ?? 20,
+      );
+      final result = await inducer.induce();
+      final candidates = result['candidates'] as List<dynamic>;
+      final sink = File(outPath).openWrite(mode: FileMode.write);
+      for (final c in candidates) {
+        sink.writeln(jsonEncode(c));
+      }
+      await sink.flush();
+      await sink.close();
+      final skillDir = body['emit_skill_md']?.toString().trim() ?? '';
+      final skillsWritten = skillDir.isEmpty
+          ? 0
+          : inducer.emitSkillDrafts(skillDir, candidates);
+      return {
+        ...result,
+        'out': outPath,
+        'skill_drafts_written': skillsWritten,
+        if (skillDir.isNotEmpty) 'skill_drafts_dir': skillDir,
+      };
+    }
+
     // Typed GenUI actions (GUI-P0-04): spesifikasi yang dirender agen
     // didaftarkan per sesi sehingga POST /v1/ui/actions bisa memvalidasi
     // ownership, expiry, single-use, dan nilai form sebelum diteruskan.
@@ -1369,6 +1447,38 @@ Future<void> main(List<String> args) async {
               ? await rt.grantPluginConsent(plugin)
               : await rt.revokePluginConsent(plugin);
           return {'ok': result.ok, 'message': result.message};
+        },
+        trainingStatusProvider: () async => {
+              'ok': true,
+              'config': {
+                'enabled': rt.config.trainingData.enabled,
+                'min_quality': rt.config.trainingData.minQuality,
+                'format': rt.config.trainingData.format,
+              },
+              ...trainingConsent.status(),
+            },
+        trainingConsentSetter: (action, scope, actor) async {
+          if (action == 'grant') {
+            await trainingConsent.grant(scope, actor: actor);
+          } else {
+            await trainingConsent.revoke(scope, actor: actor);
+          }
+          return trainingConsent.status();
+        },
+        trainingBuildStarter: trainingBuild,
+        trainingInduceStarter: trainingInduce,
+        trainingUnlearnHandler: (body) async {
+          final scope = body['scope']?.toString() ?? '';
+          final dataset = body['dataset']?.toString() ?? '';
+          if (dataset.trim().isEmpty) {
+            throw ArgumentError('field "dataset" wajib diisi');
+          }
+          return TrainingUnlearning.unlearn(
+            ledger: trainingConsent,
+            datasetPath: dataset,
+            scope: scope,
+            actor: body['actor']?.toString() ?? 'gui',
+          );
         },
         hooksSnapshotProvider: () async => rt.hookSnapshot(),
         hookAddProvider: (body) async {

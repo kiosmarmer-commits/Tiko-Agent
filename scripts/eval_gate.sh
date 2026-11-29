@@ -6,6 +6,10 @@
 #      `dart test packages/agent_security/test/injection_eval_test.dart`.
 #   2. Gerbang task: dataset emas runtime di atas provider mock —
 #      `dart test packages/tiko_runtime/test/f7_eval_gate_test.dart`.
+#   3. Gerbang benchmark suite vs baseline commit (docs/19 §5 + docs/21 §4):
+#      `tiko eval suite --baseline eval/baseline.json` — exit 1 saat metrik
+#      (swebench_score, tool_precision_rate, rag P@K/R@K) turun atau section
+#      hilang. Fixture offline deterministik di `eval/fixtures/`.
 #
 # Fallback live (sesuai keputusan arah: "offline first"):
 # bila tahap offline gagal DAN env TIKO_EVAL_LIVE_CONFIG menunjuk file config
@@ -29,6 +33,15 @@ run_eval "guard prompt-injection (40 kasus deterministik)" \
 
 run_eval "task eval runtime (mock offline deterministik)" \
   dart test packages/tiko_runtime/test/f7_eval_gate_test.dart --reporter expanded
+
+run_eval "benchmark suite vs baseline commit (SWE + tool-use + RAG golden)" \
+  dart run apps/tiko/bin/tiko.dart --config eval/config.yaml eval suite \
+    --label ci-gate \
+    --swebench eval/fixtures/swebench.jsonl \
+    --apibank eval/fixtures/apibank.jsonl \
+    --rag packages/agent_memory/test/fixtures/rag_benchmark.json \
+    --baseline eval/baseline.json \
+    --out eval/latest.json
 
 if [[ $fail -ne 0 ]]; then
   live_config="${TIKO_EVAL_LIVE_CONFIG:-}"

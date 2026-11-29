@@ -1,8 +1,8 @@
 # 20 — Referensi AI Training: Dataset dari Data Agent & Data User (dengan Consent)
 
-Tanggal: 2026-11-30 · Status: **Referensi + implementasi parsial** — item 1–3
-§6 terimplementasi (fase T0–T5, lihat [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md));
-sisa opsional: otomatisasi retrain trainer eksternal + judge LLM khusus panen
+Tanggal: 2026-11-30 · Status: **Referensi + implementasi mayoritas** — item
+1–8 §6 terimplementasi (fase T0–T5, lihat [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md));
+sisa opsional: otomatisasi retrain trainer eksternal (T2 lanjutan)
 
 ## 1. Latar & pertanyaan
 
@@ -135,19 +135,35 @@ Status per item (pedoman & roadmap fase T0–T5:
    `tiko training build`; test `TR-2`, `TR-3`, `TR-8`, `TR-9`.
 3. **Skor kualitas otomatis** — ✅ terimplementasi (T0, deterministik):
    `trainingQualityScore` 0–100 (sukses +40, panjang bermakna +20, output
-   utuh +15, tool +10, latency normal +15); dedupe + ambang `min_quality`;
-   LLM-judge opsional disetujukan T1.
+   utuh +15, tool +10, latency normal +15); dedupe + ambang `min_quality`.
+4. **LLM-judge khusus panen** — ✅ terimplementasi (T1, default off):
+   `TrainingDatasetBuilder.judgePair` (callback provider LLM) memberi skor
+   0–100 pada pasangan DPO hasil panen ([24] Self-Rewarding LMs,
+   LLM-as-judge); off default + fail-open (error judge → pasangan tetap
+   ditulis tanpa skor), cap `maxJudgePairs` = 200 per build; CLI
+   `tiko training build --judge`; manifest `judge_enabled`; test
+   `TR-11`, `TR-12`.
 4. **Pasangan preferensi DPO** — ✅ terimplementasi (T0+T1): pasangan dari
    trayektori (input identik, sukses vs gagal, test `TR-4`) **dan** panen
    dari feedback 👍/👎 user via ledger self-evolution (LEARN-01/C1,
    `_buildFeedbackPairs`, test `TR-7`); dedupe lintas sumber, ranking
    membaurkan skor LLM-judge B4 bila diaktifkan.
-5. **Unlearning** — 🟡 Partial (T0+T2 docs): revoke consent + hapus dataset
+5. **Validator dataset** — ✅ terimplementasi (T1): `TrainingDatasetValidator`
+   (`tiko_runtime`) memeriksa JSONL sebelum dipakai trainer eksternal:
+   validasi per-format (`messages`/`sharegpt`/`dpo`/`text`), deteksi duplikat,
+   garis korup, dan konsistensi manifest (skema `tiko-training-manifest/1`,
+   sha256, counts); laporan `{ok, invalid_lines, duplicates, errors,
+   warnings, stats, manifest}`; CLI `tiko training validate --dataset`; test
+   `TR-13`, `TR-14` — menutup gap kualitas data [2] (AgentRater) tanpa
+   dependensi eksternal.
+6. **Unlearning** — 🟡 Partial (T0+T2 docs): revoke consent + hapus dataset
    turunan + jejak `previous_sha256` di `training_unlearn.log` (test
    `TR-5`); skema manifest v1 + panduan retrain trainer eksternal
    terdokumentasi di [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §6;
-   otomatisasi retrain adapter tetap di trainer eksternal (T2 lanjutan).
-6. **Workflow induction** — ✅ terimplementasi (T5): `WorkflowInducer`
+   otomatisasi retrain adapter tetap di trainer eksternal (T2 lanjutan);
+   GUI: kartu unlearn di halaman Training dengan dialog konfirmasi +
+   endpoint `POST /v1/training/unlearn`.
+7. **Workflow induction** — ✅ terimplementasi (T5): `WorkflowInducer`
    (`tiko_runtime`, `training_workflow.dart`) menambang n-gram urutan tool
    (n=2..5) dari trayektori sukses multi-tool, filter occurrences, ranking,
    subsumsi, lalu menghasilkan **kandidat** JSONL + opsional draft
@@ -156,7 +172,16 @@ Status per item (pedoman & roadmap fase T0–T5:
    argumen/input/output); CLI `tiko training induce-workflows`; test
    `TW-1`…`TW-4`; rincian [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md)
    §2.9.
-7. **Dokumentasi batasan** — ✅: Tiko membangun dataset & gerbang eval;
+8. **Antarmuka daemon & GUI** — ✅ terimplementasi: endpoint HTTP
+   `/v1/training*` (GET status, POST consent/build/induce/unlearn) di
+   `agent_gateway` — fail-closed 501 tanpa callback wiring, 400 untuk
+   payload invalid, semua operasi tetap butuh `training_data.enabled=true`
+   + consent scope eksplisit; halaman GUI Flutter "AI training" (route
+   `training`, mode Advanced): consent chips per-scope, form build/induce/
+   unlearn, review kandidat workflow, i18n en/id; test `TRAIN-API-1..3` +
+   widget test `training_view_test.dart`; rincian
+   [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §2.10.
+9. **Dokumentasi batasan** — ✅: Tiko membangun dataset & gerbang eval;
    eksekusi training tetap di trainer eksternal milik user (tidak menambah
    dependensi berat Python/GPU ke proyek Dart) — ditegaskan di
    [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §1 dan §5.

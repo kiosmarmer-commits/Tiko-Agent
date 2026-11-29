@@ -61,6 +61,19 @@ abstract class AgentRepository {
   Future<HooksSnapshot> updateHook(int index, Map<String, dynamic> body);
   Future<HooksSnapshot> deleteHook(int index);
   Future<Map<String, dynamic>> testHook(int index);
+
+  /// Training pipeline AI lokal (T0–T5, docs/21); payload heterogen → Map.
+  Future<Map<String, dynamic>> trainingStatus();
+  Future<Map<String, dynamic>> setTrainingConsent(
+    String action,
+    String scope, {
+    String actor,
+  });
+  Future<Map<String, dynamic>> buildTrainingDataset(
+    Map<String, dynamic> body,
+  );
+  Future<Map<String, dynamic>> induceWorkflows(Map<String, dynamic> body);
+  Future<Map<String, dynamic>> unlearnTraining(Map<String, dynamic> body);
   Future<ChannelsSnapshot> channels();
   Future<SmartHomeSnapshot> smartHome();
   Future<List<SmartDeviceInfo>> smartHomeDevices({String? provider});
@@ -362,6 +375,36 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<Map<String, dynamic>> testHook(int index) async =>
       _guard(() => _client.testHook(index));
+
+  @override
+  Future<Map<String, dynamic>> trainingStatus() async =>
+      _guard(_client.fetchTrainingStatus);
+
+  @override
+  Future<Map<String, dynamic>> setTrainingConsent(
+    String action,
+    String scope, {
+    String actor = 'gui',
+  }) async =>
+      _guard(() => _client.setTrainingConsent(action, scope, actor: actor));
+
+  @override
+  Future<Map<String, dynamic>> buildTrainingDataset(
+    Map<String, dynamic> body,
+  ) async =>
+      _guard(() => _client.buildTrainingDataset(body));
+
+  @override
+  Future<Map<String, dynamic>> induceWorkflows(
+    Map<String, dynamic> body,
+  ) async =>
+      _guard(() => _client.induceWorkflows(body));
+
+  @override
+  Future<Map<String, dynamic>> unlearnTraining(
+    Map<String, dynamic> body,
+  ) async =>
+      _guard(() => _client.unlearnTraining(body));
 
   @override
   Future<ChannelsSnapshot> channels() async =>

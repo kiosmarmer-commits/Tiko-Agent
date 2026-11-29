@@ -25,3 +25,5 @@ __pycache__/
 /data/*.db
 /data/*.db-journal
 /data/
+/eval/data/
+/eval/latest.json

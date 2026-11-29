@@ -147,7 +147,7 @@ Training data (docs/20 §6 — default off, fail-closed):
                [--min-quality N] [--include-failures]
                [--exclude-session ID] [--feedback-ledger PATH]
                [--include-memory] [--file PATH] [--file-chunk N]
-               [--sensitive]
+               [--sensitive] [--judge]
                              bangun dataset training: trayektori (redaksi
                              secret, skor kualitas deterministik, dedupe
                              sha256, manifest + hash) + pasangan DPO dari
@@ -157,7 +157,13 @@ Training data (docs/20 §6 — default off, fail-closed):
                              "files") — butuh training_data.enabled=true
                              DAN consent "chat"; --sensitive menandai
                              dataset berisi data pribadi (training sebaiknya
-                             dengan DP, docs/21 §6.3)
+                             dengan DP, docs/21 §6.3); --judge menilai pasangan
+                             DPO dengan LLM provider default (off default,
+                             fail-open, maks 200 pasangan, docs/21 §2.5)
+  training validate --dataset d.jsonl [--format F] [--manifest m.json]
+                             validasi dataset utk trainer eksternal (dogfood
+                             T2): skema per format + manifest sha256/counts
+                             — exit 1 saat tidak valid
   training induce-workflows --out c.jsonl [--min-occurrences N]
                              [--max-candidates N] [--emit-skill-md DIR]
                              induksi workflow (urutan tool berulang) dari
@@ -1280,7 +1286,7 @@ Future<void> main(List<String> argv) async {
       // consent scope 'chat'.
       if (args.isEmpty) {
         stderr.writeln(
-            'subcommand training wajib: consent | build | induce-workflows | unlearn');
+            'subcommand training wajib: consent | build | validate | induce-workflows | unlearn');
         exitCode = 2;
         return;
       }
@@ -1402,6 +1408,9 @@ Future<void> main(List<String> argv) async {
             filePaths: files,
             fileChunkChars: fileChunkChars,
             sensitive: hasFlag(trainingArgs, '--sensitive'),
+            judgePair: hasFlag(trainingArgs, '--judge')
+                ? _trainingPairJudge(rt)
+                : null,
           ).build();
           final counts = result.counts;
           emit(
@@ -1491,6 +1500,40 @@ Future<void> main(List<String> argv) async {
         }
         return;
       }
+      if (trainingSub == 'validate') {
+        // docs/21 §6.2 dogfood — validasi dataset terhadap ekspektasi
+        // trainer eksternal (skema per format + manifest sha256/counts).
+        final dataset = optValue(trainingArgs, '--dataset');
+        if (dataset == null || dataset.trim().isEmpty) {
+          stderr.writeln('training validate membutuhkan --dataset <file.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        final fmtOpt = optValue(trainingArgs, '--format')?.trim() ?? '';
+        if (fmtOpt.isNotEmpty &&
+            !TrainingDatasetValidator.knownFormats.contains(fmtOpt)) {
+          stderr.writeln(
+              '--format tidak valid: "$fmtOpt" (messages | sharegpt | dpo | text)');
+          exitCode = 2;
+          return;
+        }
+        final manifestOpt = optValue(trainingArgs, '--manifest')?.trim();
+        final report = await TrainingDatasetValidator(
+          datasetPath: dataset.trim(),
+          manifestPath:
+              (manifestOpt == null || manifestOpt.isEmpty) ? null : manifestOpt,
+          format: fmtOpt.isEmpty ? null : fmtOpt,
+        ).validate();
+        emit(
+          report,
+          'training validate: ${report['lines']} baris format "${report['format']}" — '
+              '${report['ok'] == true ? 'VALID' : 'TIDAK VALID'} '
+              '(error: ${(report['errors'] as List).length}, '
+              'peringatan: ${(report['warnings'] as List).length})',
+        );
+        if (report['ok'] != true) exitCode = 1;
+        return;
+      }
       if (trainingSub == 'unlearn') {
         final scope = optValue(trainingArgs, '--scope')?.trim() ?? '';
         if (!TrainingConsentLedger.knownScopes.contains(scope)) {
@@ -1520,7 +1563,7 @@ Future<void> main(List<String> argv) async {
         return;
       }
       stderr.writeln(
-          "subcommand training tidak dikenal: '$trainingSub' (consent | build | induce-workflows | unlearn)");
+          "subcommand training tidak dikenal: '$trainingSub' (consent | build | validate | induce-workflows | unlearn)");
       exitCode = 2;
       return;
 
@@ -2544,6 +2587,58 @@ Future<void> _configCmd(
     default:
       exitCode = 2;
   }
+}
+
+/// T1 (opsional, off default) — judge LLM khusus panen untuk pasangan DPO:
+/// memakai provider chat default (provider lokal `llamacpp` juga sah) untuk
+/// memberi skor 0–100 seberapa jelas chosen lebih baik dari rejected.
+/// Fail-open: provider hilang / output tak terparsing → null (pasangan
+/// tetap ditulis tanpa skor). Hanya dijalankan via harness CLI (bukan tool
+/// LLM) — SessionLock tidak re-entrant.
+Future<int?> Function({required String prompt, required String chosen,
+    required String rejected})? _trainingPairJudge(TikoRuntime rt) {
+  final provider = rt.providers[rt.config.defaultProvider];
+  if (provider == null) return null;
+  Future<int?> judge({
+    required String prompt,
+    required String chosen,
+    required String rejected,
+  }) async {
+    final request = ChatRequest(
+      messages: [
+        const ChatMessage(
+          role: 'system',
+          content: '''
+You are a preference judge for DPO training pairs. Score how clearly the
+CHOSEN answer is better than the REJECTED answer for the same prompt.
+
+Rules:
+1. Output exactly one line: SCORE: <integer 0-100>
+2. 0 = no meaningful difference or REJECTED is better; 100 = CHOSEN is
+clearly better, factual, and complete.
+3. Judge correctness and completeness, not style alone.
+4. Never output anything else.
+''',
+        ),
+        ChatMessage(
+          role: 'user',
+          content: 'PROMPT:\n$prompt\n\nCHOSEN:\n$chosen\n\nREJECTED:\n$rejected',
+        ),
+      ],
+      stream: false,
+      temperature: 0.0,
+    );
+    final response = await provider.chat(request).first;
+    if (response is! LlmTextDelta) return null;
+    final m = RegExp(r'SCORE:\s*([0-9]+(?:\.[0-9]+)?)')
+        .firstMatch(response.delta);
+    if (m == null) return null;
+    final value = double.tryParse(m.group(1)!);
+    if (value == null) return null;
+    return value.clamp(0, 100).round();
+  }
+
+  return judge;
 }
 
 Future<void> _handleRemoteApprovals(

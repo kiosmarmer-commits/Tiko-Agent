@@ -96,6 +96,11 @@ class HttpApiServer {
     this.hookUpdateProvider,
     this.hookDeleteProvider,
     this.hookTestProvider,
+    this.trainingStatusProvider,
+    this.trainingConsentSetter,
+    this.trainingBuildStarter,
+    this.trainingInduceStarter,
+    this.trainingUnlearnHandler,
     this.channelsProvider,
     this.jobsProvider,
     this.createJob,
@@ -1141,6 +1146,22 @@ class HttpApiServer {
   hookUpdateProvider;
   final Future<Map<String, dynamic>> Function(int index)? hookDeleteProvider;
   final Future<Map<String, dynamic>> Function(int index)? hookTestProvider;
+
+  /// Pipeline training AI lokal (T0–T5, docs/21): status consent + config,
+  /// grant/revoke scope, build dataset, induksi workflow kandidat, dan
+  /// unlearning. Callback null membuat endpoint `/v1/training*` merespons
+  /// 501 not_implemented (fail-closed). Build/induce/unlearn adalah operasi
+  /// berat dan sensitif — validasi + consent tetap di runtime; endpoint
+  /// hanya pintu antarmuka.
+  final Future<Map<String, dynamic>> Function()? trainingStatusProvider;
+  final Future<Map<String, dynamic>> Function(String action, String scope,
+      String actor)? trainingConsentSetter;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      trainingBuildStarter;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      trainingInduceStarter;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      trainingUnlearnHandler;
 
   /// Channels setup (GUI-P1-07): status channel gateway aktif + nama env
   /// yang mengonfigurasinya (read-only; env + restart untuk mengubah).
@@ -2701,6 +2722,83 @@ class HttpApiServer {
                   'channels status not configured',
                 )));
         _json(req, snapshot);
+        // Training pipeline endpoints (T0–T5, docs/21). Callback null → 501
+        // fail-closed; consent + gate tetap divalidasi di runtime.
+      } else if (path == '/v1/training' && req.method == 'GET') {
+        final snapshot =
+            await (trainingStatusProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'training pipeline not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/training/consent' && req.method == 'POST') {
+        if (trainingConsentSetter == null) {
+          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          return;
+        }
+        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
+            const {};
+        final action = body['action']?.toString() ?? '';
+        final scope = body['scope']?.toString() ?? '';
+        final actor = body['actor']?.toString() ?? 'gui';
+        if (action != 'grant' && action != 'revoke') {
+          _error(req, 400, 'invalid_request',
+              'action wajib "grant" atau "revoke"');
+          return;
+        }
+        if (scope.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'scope wajib diisi');
+          return;
+        }
+        try {
+          final result = await trainingConsentSetter!(action, scope, actor);
+          _json(req, {'ok': true, ...result});
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', e.message ?? 'scope tidak valid');
+        }
+      } else if (path == '/v1/training/build' && req.method == 'POST') {
+        if (trainingBuildStarter == null) {
+          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          return;
+        }
+        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
+            const {};
+        try {
+          final result = await trainingBuildStarter!(body.cast<String, dynamic>());
+          _json(req, {'ok': true, ...result});
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', e.message ?? 'build ditolak');
+        }
+      } else if (path == '/v1/training/induce' && req.method == 'POST') {
+        if (trainingInduceStarter == null) {
+          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          return;
+        }
+        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
+            const {};
+        try {
+          final result =
+              await trainingInduceStarter!(body.cast<String, dynamic>());
+          _json(req, {'ok': true, ...result});
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', e.message ?? 'induksi ditolak');
+        }
+      } else if (path == '/v1/training/unlearn' && req.method == 'POST') {
+        if (trainingUnlearnHandler == null) {
+          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          return;
+        }
+        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
+            const {};
+        try {
+          final result =
+              await trainingUnlearnHandler!(body.cast<String, dynamic>());
+          _json(req, {'ok': true, ...result});
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', e.message ?? 'unlearn ditolak');
+        }
         // Security Center endpoint (GUI-P1-10, read-only)
       } else if (path == '/v1/security' && req.method == 'GET') {
         final snapshot =

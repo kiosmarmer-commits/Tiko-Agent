@@ -45,6 +45,7 @@ import 'ui/runs_page.dart';
 import 'ui/surfaces_view.dart';
 import 'ui/security_view.dart';
 import 'ui/skills_view.dart';
+import 'ui/training_view.dart';
 import 'ui/capability_status_view.dart';
 import 'ui/onboarding_wizard.dart';
 import 'ui/settings_store.dart';
@@ -168,6 +169,9 @@ class _AgentAppState extends State<AgentApp> {
   Map<String, String> auditFilters = const {};
   int auditOffset = 0;
   ArtifactsListing? artifactsListing;
+  Map<String, dynamic>? trainingStatus;
+  bool loadingTraining = false;
+  String? trainingError;
   String artifactsDir = '';
   ArtifactContent? artifactContent;
   ArtifactDiff? artifactDiff;
@@ -574,6 +578,28 @@ class _AgentAppState extends State<AgentApp> {
     } catch (e) {
       return e.toString();
     }
+  }
+
+  /// Training pipeline AI lokal (T0–T5, docs/21): status consent + config.
+  Future<void> _loadTraining() async {
+    setState(() {
+      loadingTraining = true;
+      trainingError = null;
+    });
+    try {
+      final snapshot = await repo.trainingStatus();
+      if (!mounted) return;
+      setState(() => trainingStatus = snapshot);
+    } catch (e) {
+      if (mounted) setState(() => trainingError = e.toString());
+    } finally {
+      if (mounted) setState(() => loadingTraining = false);
+    }
+  }
+
+  Future<void> _setTrainingConsent(String action, String scope) async {
+    await repo.setTrainingConsent(action, scope);
+    await _loadTraining();
   }
 
   Future<void> _loadRuns() async {
@@ -1010,6 +1036,9 @@ class _AgentAppState extends State<AgentApp> {
     });
     if (next == AppRoute.artifacts && artifactsListing == null) {
       unawaited(_loadArtifacts());
+    }
+    if (next == AppRoute.training && trainingStatus == null) {
+      unawaited(_loadTraining());
     }
     if (next == AppRoute.runs && runsSnapshot == null) {
       unawaited(_loadRuns());
@@ -1583,6 +1612,19 @@ class _AgentAppState extends State<AgentApp> {
           onSaveCurated: _saveCurated,
           onAddLayer: _addLayerEntry,
           onDeleteLayer: _deleteLayerEntry,
+        );
+      case AppRoute.training:
+        return TrainingPage(
+          status: trainingStatus,
+          online: chat.online,
+          loading: loadingTraining,
+          error: trainingError,
+          onRefresh: _loadTraining,
+          onSetConsent: (action, scope) =>
+              _setTrainingConsent(action, scope),
+          onBuild: repo.buildTrainingDataset,
+          onInduce: repo.induceWorkflows,
+          onUnlearn: repo.unlearnTraining,
         );
       case AppRoute.hooks:
         return HooksPage(

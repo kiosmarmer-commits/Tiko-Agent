@@ -115,6 +115,7 @@ Sumber preferensi user eksplisit (feedback loop P1-8) disetujukan T1 (§5).
 | Ranking | `reward` ledger — bila skor LLM-judge B4 ada, dipakai 50/50 blend deterministic+judge (persis `TrajectoryRecord.reward`); judge sendiri opt-in di self-evolution, jadi sinyal ini default tidak aktif kecuali diaktifkan di sana |
 | Prioritas | pasangan feedback diprioritaskan; pasangan turunan sukses/gagal trayektori (§2.4) yang prompt+chosen+rejected-nya identik dibuang (dedupe lintas sumber) |
 | CLI | otomatis: `tiko training build --format dpo` memakai `<dataDir>/evolution/ledger.jsonl` bila ada; override `--feedback-ledger PATH` |
+| Judge khusus panen | opsional, **off default**: `--judge` (CLI) / callback `judgePair` memberi skor 0–100 per pasangan via provider chat default (lokal `llamacpp` sah) → field `judge_score` baris pasangan + `judged_pairs` manifest; fail-open (judge error → pasangan tetap ditulis tanpa skor), dibatasi maks 200 pasangan per build (biaya LLM bounded). Test `TR-11` (fail-open) + `TR-12` (cap) |
 | Test | `TR-7` |
 
 ### 2.7 Sumber memori & file user (T1) — format `text`
@@ -162,6 +163,28 @@ sukses dipromosikan menjadi **kandidat** workflow (gaya Agent Workflow Memory
 | CLI | `tiko training induce-workflows --out c.jsonl [--min-occurrences N] [--max-candidates N] [--emit-skill-md DIR]`; ArgumentError → exit 2 |
 | Test | `training_workflow_test.dart` (TW-1…TW-4: gate fail-closed, n-gram + ranking + subsumsi, data minimization, draft SKILL.md parseable + status draft) |
 
+### 2.10 Antarmuka daemon & GUI (endpoint `/v1/training*` + halaman Training)
+
+Pipeline training dapat dipakai tanpa CLI — dari GUI Flutter dan HTTP API:
+
+| Endpoint | Metode | Perilaku |
+|---|---|---|
+| `/v1/training` | GET | status consent + config training (`enabled`, `min_quality`, `format`) |
+| `/v1/training/consent` | POST | `{action: grant\|revoke, scope, actor}` — scope tidak valid → 400 |
+| `/v1/training/build` | POST | `{out, format?, min_quality?, include_failures?, include_memory?, files?, sensitive?}` → hasil build + manifest |
+| `/v1/training/induce` | POST | `{out, min_occurrences?, max_candidates?, emit_skill_md?}` → kandidat workflow + jumlah draft SKILL.md |
+| `/v1/training/unlearn` | POST | `{scope, dataset, actor?}` → hasil unlearning |
+
+Callback null di `HttpApiServer` → 501 fail-closed (pola endpoint lain);
+`ArgumentError` runtime (consent/gate) → 400. Gate + consent tetap
+divalidasi penuh di runtime — endpoint hanya pintu antarmuka. Test:
+`http_api_training_test.dart` (TRAIN-API-1…3). GUI: halaman **AI training**
+(route `training`, section Agents, mode Advanced) — consent chips (grant/
+revoke per scope), form build, review kandidat workflow (urutan tool,
+occurrences, kualitas rata-rata — review-only, aktivasi tetap lewat
+approval skill), form unlearn dengan dialog konfirmasi; i18n en/id; test
+`training_view_test.dart`.
+
 ## 3. Cara pakai (alur operasional end-to-end)
 
 ```bash
@@ -195,11 +218,11 @@ sample (trayektori) → filter (skor + dedupe) → fine-tune (eksternal) → gat
 | Fase | Isi | Deliverable | Acceptance criteria | Acuan | Status |
 |---|---|---|---|---|---|
 | **T0** | Consent ledger + dataset builder (messages/sharegpt/dpo) + skor kualitas deterministik + dedupe + manifest sha256 + unlearning + CLI `training` | `training_consent.dart`, `training_dataset.dart`, config `training_data:`, CLI, test TR-1…TR-6 | fail-closed teruji; redaksi teruji; dedupe teruji; manifest hash benar; unlearn menghapus dataset + jejak audit; `dart analyze --fatal-warnings` rc 0 | [27], [28], [15], [16], [4] | **Implemented (opt-in)** — PR ini |
-| **T1** | Panen preferensi dari feedback loop P1-8 (user terima/tolak jawaban) → pasangan DPO eksplisit; LLM-judge opsional (off default) sebagai skor tambahan; sumber data `memory`/`files` masuk pipeline dengan scope consent masing-masing | harvester feedback → dpo pairs; builder menerima sumber memori/file ber-consent | pasangan hanya dari sesi ber-consent; judge default off; test kontrak baru | [23], [24], [32] | **Implemented (opt-in)** — feedback DPO (TR-7) + memory/files text (TR-8/TR-9) terimplementasi; ranking membaurkan skor judge B4 bila judge diaktifkan di self-evolution; judge baru khusus panen (LLM tambahan) belum |
+| **T1** | Panen preferensi dari feedback loop P1-8 (user terima/tolak jawaban) → pasangan DPO eksplisit; LLM-judge opsional (off default) sebagai skor tambahan; sumber data `memory`/`files` masuk pipeline dengan scope consent masing-masing | harvester feedback → dpo pairs; builder menerima sumber memori/file ber-consent | pasangan hanya dari sesi ber-consent; judge default off; test kontrak baru | [23], [24], [32] | **Implemented (opt-in)** — feedback DPO (TR-7) + memory/files text (TR-8/TR-9); ranking membaurkan skor judge B4 bila diaktifkan di self-evolution; judge khusus panen (`--judge`, off default, fail-open, cap 200 pasangan) implemented — TR-11/TR-12 |
 | **T2** | Kontrak adapter trainer eksternal: spesifikasi format dataset terkunci (versi manifest), panduan MLX/llama.cpp/Unsloth (LoRA/QLoRA), konversi adapter → provider lokal Tiko | `docs` panduan trainer + schema manifest v1 ter-dokumentasi; contoh perintah training per trainer | dataset lulus loader trainer eksternal tanpa transformasi manual; adapter dapat dipasang sebagai provider chat lokal | [21], [22], [30] | **Implemented (opt-in)** — skema manifest v1 + panduan trainer (§6.2); tipe provider `llamacpp` (alias OpenAI-compat localhost:8080, tanpa API key) memasang adapter `llama-server` sebagai provider chat; konversi otomatis MLX→GGUF belum (manual via trainer) |
 | **T3** | Integrasi otomatis gerbang pasca-training: `eval suite --baseline` menyimpan baseline per adapter, perbandingan skor otomatis, exit non-zero saat regresi | opsi baseline BenchmarkSuite + laporan delta | gate gagal (exit 1) bila skor turun ≥ ambang; teruji dengan fixture | docs/19 §5, [11], [12] | **Implemented** — `compareSuiteReports` + CLI `eval suite --baseline` (exit 1 saat regresi/section hilang; SUITE-5); `eval replay --baseline` sudah lebih dulu ada |
 | **T4** | Opsi privasi lanjutan: DP-SGD dan/atau federated (FedAvg) di sisi trainer eksternal — Tiko hanya menandai dataset yang memenuhi syarat + dokumentasi | flag `sensitive: true` pada manifest + panduan trainer DP/federated | dataset dengan flag sensitif tidak direkomendasikan tanpa DP; dokumentasi jujur tentang batas | [25], [26] | **Implemented (opt-in)** — flag `--sensitive` → field manifest `sensitive: true` + kebijakan §6.3 (DP/federated tetap di trainer eksternal) |
-| **T5** | Skill/workflow induction dari trayektori sukses (Agent Workflow Memory / Voyager-style) sebagai output sekunder pipeline | generator kandidat SOP/skill dari dataset messages berkualitas tinggi | kandidat SOP direview user sebelum aktif; tidak dieksekusi otomatis | [7], [8] | **Implemented (opt-in)** — `WorkflowInducer` + CLI `training induce-workflows` + draft SKILL.md (TW-1…TW-4); deterministik tanpa LLM, hanya nama tool, tidak pernah auto-registered |
+| **T5** | Skill/workflow induction dari trayektori sukses (Agent Workflow Memory / Voyager-style) sebagai output sekunder pipeline | generator kandidat SOP/skill dari dataset messages berkualitas tinggi | kandidat SOP direview user sebelum aktif; tidak dieksekusi otomatis | [7], [8] | **Implemented (opt-in)** — `WorkflowInducer` + CLI `training induce-workflows` + draft SKILL.md (TW-1…TW-4) + endpoint `/v1/training/induce` + review UI di halaman Training; deterministik tanpa LLM, hanya nama tool, tidak pernah auto-registered |
 
 Catatan jujur tentang batas (docs/20 §6 item 6): Tiko **membangun dataset dan
 gerbang eval**; kualitas hasil training ditentukan trainer eksternal, base
@@ -254,6 +277,11 @@ langsung dipakai trainer populer tanpa transformasi manual:
 Prasyarat realistis: 500–1.000 baris terkurasi sudah cukup untuk gain nyata
 (FireAct [4], LIMA [14]); hardware minimum QLoRA 4-bit [22]; batas on-device
 DRAM lihat [30]. Kualitas model hasil training bukan jaminan Tiko — lihat §5.
+
+Sebelum menyerahkan dataset ke trainer, validasi dulu tanpa jaringan:
+`tiko training validate --dataset ds.jsonl` (skema per format, field wajib,
+chosen ≠ rejected, id duplikat, manifest schema/sha256/counts) — exit 1
+saat tidak valid; test `TR-13`/`TR-14`.
 
 #### Walkthrough memasang adapter sebagai provider chat (loop penuh)
 

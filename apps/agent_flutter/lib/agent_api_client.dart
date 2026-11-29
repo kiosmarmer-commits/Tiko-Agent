@@ -495,6 +495,64 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Training pipeline AI lokal (T0–T5, docs/21): status consent + config,
+  /// grant/revoke scope, build dataset, induksi workflow, unlearning.
+  Future<Map<String, dynamic>> fetchTrainingStatus() async {
+    final res = await _http
+        .get(_u('/v1/training'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'training status');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> setTrainingConsent(
+    String action,
+    String scope, {
+    String actor = 'gui',
+  }) async {
+    final res = await _http
+        .post(_u('/v1/training/consent'),
+            headers: _headers,
+            body: jsonEncode({
+              'action': action,
+              'scope': scope,
+              'actor': actor,
+            }))
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'training consent');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> buildTrainingDataset(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(_u('/v1/training/build'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 120));
+    _throwIf(res, 'training build');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> induceWorkflows(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(_u('/v1/training/induce'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 120));
+    _throwIf(res, 'training induce');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> unlearnTraining(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(_u('/v1/training/unlearn'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'training unlearn');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Bot manager (GUI-P1-04). Backend memakai error model typed
   /// (401/400/404/409/501), jadi cukup `_throwIf`.
   Future<List<Map<String, dynamic>>> listBots() async {
