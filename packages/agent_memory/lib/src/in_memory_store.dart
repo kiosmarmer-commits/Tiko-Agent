@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:agent_core/agent_core.dart';
 import 'package:uuid/uuid.dart';
 
@@ -93,17 +95,12 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
   Future<List<MemoryHit>> _search(String query, {required int k, String? ownerKey}) async {
     final now = DateTime.now().toUtc();
     final qTokens = _tokens(query);
-    final textHits = <MemoryHit>[];
-
-    for (final f in facts.values) {
-      if ((ownerKey != null && f.ownerKey != ownerKey) || f.isExpiredAt(now)) continue;
-      final score =
-          _bm25ish(qTokens, _tokens(f.text)) * (0.5 + 0.5 * f.importance);
-      if (score > 0) {
-        textHits.add(_hit(f, score));
-      }
-    }
-    textHits.sort((a, b) => b.score.compareTo(a.score));
+    final textHits = _bm25fSearch(qTokens, ownerKey: ownerKey, now: now);
+    textHits.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      return a.id.compareTo(b.id);
+    });
 
     // Hybrid: merge with vector if available (simple RRF).
     if (vectorIndex != null && embedder != null && query.trim().isNotEmpty) {
@@ -226,17 +223,104 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
     return a;
   }
 
-  Set<String> _tokens(String s) => s
+  List<String> _tokenList(String s) => s
       .toLowerCase()
       .replaceAll(RegExp(r'[^\w\s]', unicode: true), ' ')
       .split(RegExp(r'\s+'))
       .where((t) => t.length > 1)
-      .toSet();
+      .toList();
 
-  double _bm25ish(Set<String> q, Set<String> doc) {
-    if (q.isEmpty || doc.isEmpty) return 0;
-    final overlap = q.intersection(doc).length;
-    return overlap / q.length;
+  Set<String> _tokens(String s) => _tokenList(s).toSet();
+
+  /// BM25F lexical ranking (Robertson et al. 2004; Zaragoza et al. 2004):
+  /// dua field berbobot — teks fakta (w=1.0) dan kind fact/preference/episode
+  /// (w=0.6) — dengan IDF Lucene selalu-positif, saturasi TF k1, dan
+  /// normalisasi panjang dokumen berbobot b. Skor dinormalisasi ke hit
+  /// terbaik agar skala stabil untuk RRF downstream, lalu dikali pengaruh
+  /// importance seperti sebelumnya (0.5 + 0.5 * importance).
+  List<MemoryHit> _bm25fSearch(
+    Set<String> qTokens, {
+    required String? ownerKey,
+    required DateTime now,
+  }) {
+    if (qTokens.isEmpty || facts.isEmpty) return <MemoryHit>[];
+    const textWeight = 1.0;
+    const kindWeight = 0.6;
+    const k1 = 1.2;
+    const b = 0.75;
+
+    final visible = <Fact>[];
+    for (final f in facts.values) {
+      if ((ownerKey != null && f.ownerKey != ownerKey) || f.isExpiredAt(now)) {
+        continue;
+      }
+      visible.add(f);
+    }
+    if (visible.isEmpty) return <MemoryHit>[];
+
+    final n = visible.length;
+    final tfText = <String, Map<String, int>>{};
+    final tfKind = <String, Map<String, int>>{};
+    final weightedLen = <String, double>{};
+    var totalWeightedLen = 0.0;
+    for (final f in visible) {
+      final textTf = <String, int>{};
+      for (final t in _tokenList(f.text)) {
+        textTf[t] = (textTf[t] ?? 0) + 1;
+      }
+      final kindTf = <String, int>{};
+      for (final t in _tokenList(f.kind)) {
+        kindTf[t] = (kindTf[t] ?? 0) + 1;
+      }
+      tfText[f.id] = textTf;
+      tfKind[f.id] = kindTf;
+      final len = textWeight * textTf.length + kindWeight * kindTf.length;
+      weightedLen[f.id] = len;
+      totalWeightedLen += len;
+    }
+    final avgdl = totalWeightedLen / n;
+    if (avgdl <= 0) return <MemoryHit>[];
+
+    final rawScores = <String, double>{};
+    for (final t in qTokens) {
+      final tfTextTerm = <String, int>{};
+      final tfKindTerm = <String, int>{};
+      for (final f in visible) {
+        final a = tfText[f.id]![t];
+        if (a != null) tfTextTerm[f.id] = a;
+        final c = tfKind[f.id]![t];
+        if (c != null) tfKindTerm[f.id] = c;
+      }
+      final df = (tfTextTerm.keys.length) +
+          (tfKindTerm.keys
+              .where((id) => tfTextTerm[id] == null)
+              .length);
+      if (df == 0) continue;
+      final idf = math.log(1.0 + (n - df + 0.5) / (df + 0.5));
+      final ids = {...tfTextTerm.keys, ...tfKindTerm.keys};
+      for (final id in ids) {
+        final fieldSum =
+            textWeight * (tfTextTerm[id] ?? 0) + kindWeight * (tfKindTerm[id] ?? 0);
+        if (fieldSum <= 0) continue;
+        final norm = k1 * (1.0 - b + b * (weightedLen[id] ?? avgdl) / avgdl);
+        final gain = fieldSum * (k1 + 1.0) / (fieldSum + norm);
+        rawScores[id] = (rawScores[id] ?? 0) + idf * gain;
+      }
+    }
+    if (rawScores.isEmpty) return <MemoryHit>[];
+    var maxScore = 0.0;
+    for (final v in rawScores.values) {
+      if (v > maxScore) maxScore = v;
+    }
+    if (maxScore <= 0) return const [];
+
+    final hits = <MemoryHit>[];
+    for (final f in visible) {
+      final raw = rawScores[f.id];
+      if (raw == null || raw <= 0) continue;
+      hits.add(_hit(f, (raw / maxScore) * (0.5 + 0.5 * f.importance)));
+    }
+    return hits;
   }
 
   double _jaccard(String a, String b) {
