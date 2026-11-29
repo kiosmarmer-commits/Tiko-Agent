@@ -4,7 +4,6 @@ import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../ui/capability_status_view.dart';
 import '../ui/theme.dart';
-import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// P0.3 (Fase F): wizard onboarding first-run — menjelaskan arsitektur
 /// daemon + default provider `mock` (jawaban sintetis untuk pengembangan)
