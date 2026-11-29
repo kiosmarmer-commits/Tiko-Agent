@@ -158,6 +158,12 @@ Training data (docs/20 §6 — default off, fail-closed):
                              DAN consent "chat"; --sensitive menandai
                              dataset berisi data pribadi (training sebaiknya
                              dengan DP, docs/21 §6.3)
+  training induce-workflows --out c.jsonl [--min-occurrences N]
+                             [--max-candidates N] [--emit-skill-md DIR]
+                             induksi workflow (urutan tool berulang) dari
+                             trayektori sukses — hanya kandidat review,
+                             tidak pernah auto-registered — butuh
+                             training_data.enabled=true + consent "chat"
   training unlearn --scope <chat|memory|files> --dataset d.jsonl
                [--actor AKTOR]
                              tarik consent + hapus dataset terkait
@@ -1273,7 +1279,8 @@ Future<void> main(List<String> argv) async {
       // + unlearn). Fail-closed: butuh training_data.enabled=true DAN
       // consent scope 'chat'.
       if (args.isEmpty) {
-        stderr.writeln('subcommand training wajib: consent | build | unlearn');
+        stderr.writeln(
+            'subcommand training wajib: consent | build | induce-workflows | unlearn');
         exitCode = 2;
         return;
       }
@@ -1409,6 +1416,81 @@ Future<void> main(List<String> argv) async {
         }
         return;
       }
+      if (trainingSub == 'induce-workflows') {
+        // docs/21 §2.9 (T5) — induksi workflow deterministik dari trayektori
+        // sukses. Output hanya kandidat untuk direview: tidak pernah
+        // mendaftarkan/menjalankan workflow otomatis.
+        final outPath = optValue(trainingArgs, '--out');
+        if (outPath == null || outPath.trim().isEmpty) {
+          stderr
+              .writeln('training induce-workflows membutuhkan --out <file.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        if (File(outPath).existsSync()) {
+          stderr.writeln(
+              'file output sudah ada; pilih nama lain agar kandidat lama tidak tertimpa: $outPath');
+          exitCode = 2;
+          return;
+        }
+        var minOccurrences = 3;
+        final minOccRaw = optValue(trainingArgs, '--min-occurrences');
+        if (minOccRaw != null) {
+          final parsed = int.tryParse(minOccRaw);
+          if (parsed == null || parsed < 2 || parsed > 1000) {
+            stderr.writeln('--min-occurrences harus bilangan 2..1000');
+            exitCode = 2;
+            return;
+          }
+          minOccurrences = parsed;
+        }
+        var maxCandidates = 20;
+        final maxCandRaw = optValue(trainingArgs, '--max-candidates');
+        if (maxCandRaw != null) {
+          final parsed = int.tryParse(maxCandRaw);
+          if (parsed == null || parsed < 1 || parsed > 100) {
+            stderr.writeln('--max-candidates harus bilangan 1..100');
+            exitCode = 2;
+            return;
+          }
+          maxCandidates = parsed;
+        }
+        try {
+          final inducer = WorkflowInducer(
+            trajectoryDir: p.join(rt.dataDir, 'trajectories'),
+            consent: trainingConsent,
+            configEnabled: rt.config.trainingData.enabled,
+            minOccurrences: minOccurrences,
+            maxCandidates: maxCandidates,
+          );
+          final result = await inducer.induce();
+          final candidates = result['candidates'] as List<dynamic>;
+          final sink = File(outPath).openWrite(mode: FileMode.write);
+          for (final c in candidates) {
+            sink.writeln(jsonEncode(c));
+          }
+          await sink.flush();
+          await sink.close();
+          final skillDir = optValue(trainingArgs, '--emit-skill-md');
+          var skillsWritten = 0;
+          if (skillDir != null && skillDir.trim().isNotEmpty) {
+            skillsWritten = inducer.emitSkillDrafts(skillDir.trim(), candidates);
+          }
+          emit({
+            ...result,
+            'out': outPath,
+            'skill_drafts_written': skillsWritten,
+            if (skillDir != null && skillDir.trim().isNotEmpty)
+              'skill_drafts_dir': skillDir,
+          }, 'training induce-workflows: ${candidates.length} kandidat '
+              '(baca ${result['entries_read']}, ditambang ${result['entries_mined']}) '
+              '→ $outPath${skillsWritten > 0 ? ', $skillsWritten draft SKILL.md → $skillDir' : ''}');
+        } on ArgumentError catch (e) {
+          stderr.writeln('training induce-workflows ditolak: ${e.message}');
+          exitCode = 2;
+        }
+        return;
+      }
       if (trainingSub == 'unlearn') {
         final scope = optValue(trainingArgs, '--scope')?.trim() ?? '';
         if (!TrainingConsentLedger.knownScopes.contains(scope)) {
@@ -1438,7 +1520,7 @@ Future<void> main(List<String> argv) async {
         return;
       }
       stderr.writeln(
-          "subcommand training tidak dikenal: '$trainingSub' (consent | build | unlearn)");
+          "subcommand training tidak dikenal: '$trainingSub' (consent | build | induce-workflows | unlearn)");
       exitCode = 2;
       return;
 

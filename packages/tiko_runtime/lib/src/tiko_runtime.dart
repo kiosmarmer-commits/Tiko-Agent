@@ -75,6 +75,7 @@ part 'benchmark_replay.dart';
 part 'benchmark_suite.dart';
 part 'training_consent.dart';
 part 'training_dataset.dart';
+part 'training_workflow.dart';
 part 'approval_rules.dart';
 part 'toolchain_recipe.dart';
 part 'webhooks.dart';

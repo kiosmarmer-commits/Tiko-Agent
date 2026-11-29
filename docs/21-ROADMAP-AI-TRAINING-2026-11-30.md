@@ -1,7 +1,7 @@
 # 21 — Pedoman & Roadmap: Dataset Training AI Lokal (Implementasi docs/20)
 
-Tanggal: 2026-11-30 · Status dokumen: **Pedoman + roadmap** (fase T0
-diimplementasikan di PR ini; T1–T5 terbuka, lihat §5)
+Tanggal: 2026-11-30 · Status dokumen: **Pedoman + roadmap** (fase T0–T5
+implemented (opt-in) — lihat §5; sisa opsional: judge LLM khusus panen)
 
 ## 1. Tujuan
 
@@ -144,6 +144,24 @@ Semua baris tetap melewati redaksi `redactSecretText` + cap + dedupe sha256.
 | CLI | `tiko eval suite ... --baseline report.json` → laporan + blok `comparison` (metrics/delta/regressed/improved/missing_sections/gate_passed); **exit 1** saat gate gagal |
 | Test | `SUITE-5` |
 
+### 2.9 Induksi workflow dari trayektori sukses (T5) — `WorkflowInducer`
+
+Output sekunder pipeline: pola urutan tool-call yang berulang di trayektori
+sukses dipromosikan menjadi **kandidat** workflow (gaya Agent Workflow Memory
+[7] / Voyager [8]), deterministik tanpa LLM.
+
+| Aspek | Rincian |
+|---|---|
+| Lokasi | `packages/tiko_runtime/lib/src/training_workflow.dart` |
+| Gate | fail-closed sama dengan `TrainingDatasetBuilder`: `training_data.enabled=true` **DAN** consent scope `chat` |
+| Algoritma | n-gram (n=2..5) dari daftar nama tool per entri trayektori sukses multi-tool (≥2 tool); entri gagal/single-tool dikecualikan; filter `occurrences ≥ min-occurrences` (default 3); ranking `count → panjang → key`; subsumsi: n-gram yang muncul berurutan di dalam kandidat lebih panjang yang sudah dipilih dibuang |
+| Batas kandidat | `--max-candidates` (default 20, maks 100) |
+| Data minimization | kandidat hanya memuat **nama tool** (sequence, occurrences, sessions, avg_quality) — nilai argumen & isi input/output user **tidak pernah** masuk kandidat |
+| Output | JSONL kandidat (`--out`, tolak timpa) `{id: wf-<sha256-12>, source: trajectory, sequence, occurrences, sessions, avg_quality, suggested_name}`; opsional `--emit-skill-md DIR` menulis draft `SKILL.md` (frontmatter gaya `SkillParser`, `status: draft`) |
+| Keamanan | kandidat **tidak pernah** auto-registered/eksekusi — aktivasi hanya lewat review user + `tiko skills approve` (docs/06); terpisah dari sintesis skill ber-LLM P1-8 (`SelfLearningEngine`) — induksi ini offline/batch dan hanya statistik pola |
+| CLI | `tiko training induce-workflows --out c.jsonl [--min-occurrences N] [--max-candidates N] [--emit-skill-md DIR]`; ArgumentError → exit 2 |
+| Test | `training_workflow_test.dart` (TW-1…TW-4: gate fail-closed, n-gram + ranking + subsumsi, data minimization, draft SKILL.md parseable + status draft) |
+
 ## 3. Cara pakai (alur operasional end-to-end)
 
 ```bash
@@ -152,6 +170,9 @@ Semua baris tetap melewati redaksi `redactSecretText` + cap + dedupe sha256.
 #      enabled: true
 tiko training consent grant chat          # 1) izin eksplisit (fail-closed)
 tiko training build --out ds.jsonl        # 2) dataset + manifest (redaksi on)
+#    opsional (T5): kandidat workflow untuk direview user
+#    tiko training induce-workflows --out wf.jsonl --emit-skill-md skills/
+#    (review kandidat → tiko skills approve — tidak pernah auto-aktif)
 tiko eval suite ... --out baseline.json   # 3) baseline pre-training (gerbang §4)
 # 4) training di trainer eksternal (MLX / llama.cpp / Unsloth, LoRA/QLoRA [21][22])
 # 5) pasang adapter hasil training sebagai provider, jalankan ulang eval suite:
@@ -178,7 +199,7 @@ sample (trayektori) → filter (skor + dedupe) → fine-tune (eksternal) → gat
 | **T2** | Kontrak adapter trainer eksternal: spesifikasi format dataset terkunci (versi manifest), panduan MLX/llama.cpp/Unsloth (LoRA/QLoRA), konversi adapter → provider lokal Tiko | `docs` panduan trainer + schema manifest v1 ter-dokumentasi; contoh perintah training per trainer | dataset lulus loader trainer eksternal tanpa transformasi manual; adapter dapat dipasang sebagai provider chat lokal | [21], [22], [30] | **Implemented (opt-in)** — skema manifest v1 + panduan trainer (§6.2); tipe provider `llamacpp` (alias OpenAI-compat localhost:8080, tanpa API key) memasang adapter `llama-server` sebagai provider chat; konversi otomatis MLX→GGUF belum (manual via trainer) |
 | **T3** | Integrasi otomatis gerbang pasca-training: `eval suite --baseline` menyimpan baseline per adapter, perbandingan skor otomatis, exit non-zero saat regresi | opsi baseline BenchmarkSuite + laporan delta | gate gagal (exit 1) bila skor turun ≥ ambang; teruji dengan fixture | docs/19 §5, [11], [12] | **Implemented** — `compareSuiteReports` + CLI `eval suite --baseline` (exit 1 saat regresi/section hilang; SUITE-5); `eval replay --baseline` sudah lebih dulu ada |
 | **T4** | Opsi privasi lanjutan: DP-SGD dan/atau federated (FedAvg) di sisi trainer eksternal — Tiko hanya menandai dataset yang memenuhi syarat + dokumentasi | flag `sensitive: true` pada manifest + panduan trainer DP/federated | dataset dengan flag sensitif tidak direkomendasikan tanpa DP; dokumentasi jujur tentang batas | [25], [26] | **Implemented (opt-in)** — flag `--sensitive` → field manifest `sensitive: true` + kebijakan §6.3 (DP/federated tetap di trainer eksternal) |
-| **T5** | Skill/workflow induction dari trayektori sukses (Agent Workflow Memory / Voyager-style) sebagai output sekunder pipeline | generator kandidat SOP/skill dari dataset messages berkualitas tinggi | kandidat SOP direview user sebelum aktif; tidak dieksekusi otomatis | [7], [8] | Not implemented |
+| **T5** | Skill/workflow induction dari trayektori sukses (Agent Workflow Memory / Voyager-style) sebagai output sekunder pipeline | generator kandidat SOP/skill dari dataset messages berkualitas tinggi | kandidat SOP direview user sebelum aktif; tidak dieksekusi otomatis | [7], [8] | **Implemented (opt-in)** — `WorkflowInducer` + CLI `training induce-workflows` + draft SKILL.md (TW-1…TW-4); deterministik tanpa LLM, hanya nama tool, tidak pernah auto-registered |
 
 Catatan jujur tentang batas (docs/20 §6 item 6): Tiko **membangun dataset dan
 gerbang eval**; kualitas hasil training ditentukan trainer eksternal, base
