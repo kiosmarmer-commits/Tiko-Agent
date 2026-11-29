@@ -176,9 +176,19 @@ class RagHit {
 
 /// Retrieval output with a cited context block ready for the prompt.
 class RagResult {
-  const RagResult({required this.hits, required this.context});
+  const RagResult({
+    required this.hits,
+    required this.context,
+    this.denseUsed = false,
+  });
 
   final List<RagHit> hits;
+
+  /// P1.1 (audit 2026-11-29): metadata "jalur vector yang benar-benar
+  /// dipakai" untuk request ini — true hanya bila embedding query berhasil
+  /// (jalur dense/semantic aktif); false berarti retrieval jatuh ke
+  /// lexical-only, sehingga Self-RAG gate menilai lexical dengan benar.
+  final bool denseUsed;
 
   /// Assembled context with `[n] source` markers matching [citations].
   final String context;
@@ -458,6 +468,7 @@ class RagPipeline {
     // Without an embedder the pipeline keeps the original lexical-only
     // formula (fused + 0.1 * overlap) so behavior is unchanged.
     final queryEmbedding = await _safeEmbed(query);
+    final denseUsed = queryEmbedding.isNotEmpty;
     final rerankPool = ranked.take(
       math.max(k, math.min(ranked.length, k * 3)),
     ).toList();
@@ -531,7 +542,11 @@ class RagPipeline {
     for (var i = 0; i < hits.length; i++) {
       hits[i] = RagHit(chunk: hits[i].chunk, score: hits[i].score, rank: i);
     }
-    return RagResult(hits: hits, context: _assemble(hits));
+    return RagResult(
+      hits: hits,
+      context: _assemble(hits),
+      denseUsed: denseUsed,
+    );
   }
 
   static double _cosine(List<double> a, List<double> b) {

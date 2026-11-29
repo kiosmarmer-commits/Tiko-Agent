@@ -783,6 +783,14 @@ class TikoRuntime {
   /// `routine:` off.
   RoutineRecorder? routineRecorder;
 
+  /// P0.1 (audit 2026-11-29 §8): jalur replay routine per langkah yang
+  /// melewati PermissionGate + approval broker + executor produksi. Diisi
+  /// saat loop chat dibangun dan dihapus saat turn berakhir; tanpa jalur
+  /// ini replay gagal fail-closed — tidak ada lagi `tool.run` mentah.
+  final Map<String,
+          Future<ToolResult> Function(RoutineStep step, ToolContext ctx)>
+      _routinePolicyPaths = {};
+
   /// Fase 39 — memori otorisasi smart approvals; null bila config
   /// `authorization_memory:` off (approval selalu ditanyakan).
   AuthorizationMemory? authorizationMemory;
@@ -1910,15 +1918,19 @@ class TikoRuntime {
           maxSteps: cfg.routine.maxSteps,
           emitEvent: rt.events.emit,
           executeStep: (step, ctx) async {
-            final tool = rt.registry.get(step.tool);
-            if (tool == null) {
+            // P0.1 (audit 2026-11-29): replay tidak boleh memanggil
+            // `tool.run` mentah — setiap langkah wajib melewati jalur policy
+            // sesi (gate + approval + executor). Fail-closed bila absen.
+            final policyRun = rt._routinePolicyPaths[ctx.session.id];
+            if (policyRun == null) {
               return const ToolResult(
                 callId: '',
-                content: 'tool tidak terdaftar untuk replay routine.',
+                content: 'replay routine ditolak: jalur policy sesi tidak '
+                    'tersedia (fail-closed)',
                 isError: true,
               );
             }
-            return tool.run(step.args, ctx);
+            return policyRun(step, ctx);
           },
         ),
       ));
@@ -2992,6 +3004,64 @@ class TikoRuntime {
     }
   }
 
+  /// P0.1 (audit 2026-11-29 §Fase-A1): eksekusi satu langkah replay routine
+  /// melalui urutan policy produksi — gate (Tirith + PermissionGate) →
+  /// approval broker bila perlu → re-check gate → executor produksi
+  /// (validateArgs + timeout + truncation). Setiap langkah juga dicatat di
+  /// audit log; tidak ada lagi eksekusi internal tanpa policy check.
+  Future<ToolResult> _runRoutineStepWithPolicy({
+    required RoutineStep step,
+    required ToolContext ctx,
+    required PermissionGate gate,
+    required ToolExecutor executor,
+    required ConfirmFn? channelConfirm,
+  }) async {
+    final tool = registry.get(step.tool);
+    if (tool == null) {
+      return ToolResult(
+        callId: '',
+        content: 'tool "${step.tool}" tidak terdaftar untuk replay routine.',
+        isError: true,
+      );
+    }
+    final call = ToolCall(
+      id: 'routine-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+      name: step.tool,
+      args: Map<String, dynamic>.of(step.args),
+    );
+    var verdict = await gate.check(call, ctx.session);
+    if (verdict.verdict == PermissionVerdict.needsConfirm) {
+      final ok =
+          channelConfirm != null ? await channelConfirm(call, ctx.session) : false;
+      verdict = !ok
+          ? const PermissionResult(
+              PermissionVerdict.denied,
+              reason: 'user rejected',
+            )
+          : await gate.check(call, ctx.session);
+      if (verdict.verdict == PermissionVerdict.needsConfirm) {
+        verdict = PermissionResult(
+          PermissionVerdict.denied,
+          reason: verdict.reason ??
+              'approval could not be validated by the policy gate',
+        );
+      }
+    }
+    final allowed = verdict.verdict == PermissionVerdict.allowed;
+    unawaited(audit.log(
+      sessionId: ctx.session.id,
+      tool: call.name,
+      args: call.args,
+      risk: tool.spec.risk,
+      verdict: verdict.verdict.name,
+      resultSummary: 'routine replay step',
+    ));
+    if (!allowed) {
+      return ToolResult.denied(verdict);
+    }
+    return executor.run(call, ctx);
+  }
+
   Future<ChatRunResult> _chatWithStatusCore(
     String text, {
     String sessionId = 'cli:default',
@@ -3272,167 +3342,14 @@ class TikoRuntime {
           reasoningEffort: config.agentReasoningEffort,
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
-      final loop = AgentLoop(
-        router: _router,
-        contextBuilder: RuntimeContext(
-          registry,
-          memory: memory,
-          sessions: sessions,
-          skillRegistry: skills,
-          expander: ContextExpander(workspaceRoot: workspace),
-          toolFilter: toolFilter,
-          // P1-2: Use the explicit personaPrompt parameter if provided,
-          // otherwise fall back to the bot's persona. Fase 40: pelajaran
-          // bot hasil review learnings disuntik setelah persona.
-          personaPrompt:
-              personaPrompt ?? _botPersonaFor(botStore.botFor(sessionId)),
-          reflectionEngine: reflectionEngine,
-          ragPipeline: ragPipeline,
-          layeredMemory: layeredMemory,
-          curatedMemoryBlock: curatedMemory.snapshotPromptBlock(),
-          nudgeDirective: memoryNudge.shouldNudge(sessionId)
-              ? MemoryNudgeEngine.directive
-              : null,
-          interruptNote: interruptNote,
-          botPersona: botStore.botFor(sessionId)?.persona,
-          // A.1 — project context file TIKO.md/AGENTS.md/... dari root
-          // workspace, dibaca per-turn (murah, selalu fresh), fail-closed.
-          projectContextName: projCtx?.fileName,
-          projectContextBlock: projCtx?.content,
-          toolSubsetThreshold: config.toolSubsetThreshold,
-          toolSubsetK: config.toolSubsetK,
-          errorRecallBlock: errorRecallBlock,
-          // Self-RAG evidence gate (audit 2026-11-28 §8.2): konteks RAG
-          // lemah tidak pernah masuk prompt; event keputusan bebas-konten.
-          selfRagGate: config.rag.evidenceGate
-              ? SelfRagController(
-                  minCoverage: config.rag.evidenceGateMinCoverage,
-                  maxQueryChars: config.rag.evidenceGateMaxQueryChars,
-                )
-              : null,
-          onRagGate: (assessment) {
-            try {
-              events.emit('rag.evidence_gate', assessment.toJson());
-            } catch (_) {} // best-effort
-          },
-        ),
-        compactor: config.contextCompaction
-            ? Compactor(
-                thresholdRatio: config.compactorThresholdRatio,
-                keepLastN: config.compactorKeepLastN,
-                maxSoftTokens: config.compactorMaxSoftTokens,
-                onCompaction: (stats) => events.emit('context.compacted', {
-                  'session': sessionId,
-                  ...stats.toJson(),
-                }),
-                // Hermes compaction events: record v1 bebas-konten per
-                // attempt/rewrite riwayat (summarize + prune tool-result).
-                onCompactionEvent: (e) => events.emit(
-                  'context.compaction_record',
-                  e.toJson(),
-                ),
-              )
-            : Compactor(enabled: false),
-        gate: _TirithPreGate(
-          gateOverride ?? _botGate(boundBot),
-          tirith,
-          channel,
-        ),
-        executor: RegistryToolExecutor(registry),
-        memory: memory,
-        skillRegistry: skills,
-        skillsDir: p.join(workspace, 'skills'),
-        workspacePath: workspace,
-        isToolParallelSafe: (call) =>
-            registry.get(call.name)?.spec.parallelSafe ?? false,
-        sanitizer: _sanitizer,
-        sessionStore: sessions,
-        taintMark: _taint.mark,
-        // FR-01: reuse the first configured provider for skill-synthesis
-        // reflection; AgentLoop falls back to the naive draft when absent.
-        synthLlm: auxiliaryLlm(),
-        onCompactionEvent: (e) =>
-            events.emit('context.compaction_record', e.toJson()),
-        shouldStop: () => safety.stopRequested,
-        // Hermes fase-9 (C5/C7): anchor usage per sesi + harga per-gambar
-        // yang dipelajari — estimasi tekanan preflight & observability.
-        usageAnchorStore: usageAnchorStore,
-        imageTokenCosts: imageTokenCosts,
-        checkpointStore: checkpointStore,
-        fastMode: _fastModeFor(session.id),
-        reasoningEffortOverride: _reasoningEfforts[session.id],
-        config: configOverride ?? defaultConfig,
-        editLoopVerify: config.agentEditLoopVerify,
-        // P1-4: sanitize each delta before it reaches a live chat message;
-        // the final reply is additionally guarded below as usual.
-        onTextDelta:
-            onTextDelta == null ? null : (d) => onTextDelta(_sanitizer.output(d)),
-        onToolCallStart: onToolStart == null && onToolCallStart == null
-            ? null
-            : (call) {
-                onToolStart?.call(call.name);
-                onToolCallStart?.call(call);
-              },
-        onToolTrace: onToolTrace,
-        audit: (call, verdict, result) {
-          final entry = turnEntry;
-          if (entry != null) {
-            turnInspector.recordTool(
-              entry.id,
-              tool: call.name,
-              verdict: verdict.verdict.name,
-              isError: result.isError,
-              durationMs: result.durationMs ?? 0,
-            );
-          }
-          // F3: post-mortem procedural (verify gagal >=2x lalu sukses).
-          postMortem.observe(
-            call.name,
-            result.isError,
-            detail: result.isError ? result.content : null,
-          );
-          // Fase 38 (routines): rekam langkah sukses saat sesi sedang
-          // merekam — resep hanya berisi langkah terverifikasi tidak-error.
-          final routineRecorder = this.routineRecorder;
-          if (routineRecorder != null &&
-              routineRecorder.isRecording(session.id)) {
-            routineRecorder.record(
-              session.id,
-              call.name,
-              call.args,
-              isError: result.isError,
-            );
-          }
-          evidence.recordCall(result.callId, call.name, result.content);
-          unawaited(plugins.dispatchAfterToolCall(
-            ToolHookInput(
-              toolName: call.name,
-              args: call.args,
-              sessionId: session.id,
-            ),
-            result.content,
-            result.isError,
-          ));
-          unawaited(
-            audit.log(
-              sessionId: session.id,
-              tool: call.name,
-              args: call.args,
-              // Risk comes from the declared spec (not a hard-coded name list).
-              risk: registry.get(call.name)?.spec.risk ?? 'high',
-              verdict: verdict.verdict.name,
-              resultSummary: _sanitizer.output(
-                result.content.length > 500
-                    ? result.content.substring(0, 500)
-                    : result.content,
-              ),
-              durationMs: result.durationMs,
-              error: result.isError ? _sanitizer.output(result.content) : null,
-            ),
-          );
-        },
-        reply: (msg, out) async => replies.add(out),
-        confirm: (call, sess) async {
+
+      final sessionGate = _TirithPreGate(
+        gateOverride ?? _botGate(boundBot),
+        tirith,
+        channel,
+      );
+      final toolExecutor = RegistryToolExecutor(registry);
+      Future<bool> confirmViaApproval(ToolCall call, Session sess) async {
           final risk = registry.get(call.name)?.spec.risk ?? 'high';
           // Fase 39 (smart approvals): otorisasi tersimpan yang masih aktif
           // untuk (tool, hash args, sesi) melewati approval — tool never-cache
@@ -3553,7 +3470,177 @@ class TikoRuntime {
             'session': sess.id,
           });
           return true;
+        }
+
+      // P0.1 (audit 2026-11-29): langkah replay routine kini melewati jalur
+      // policy yang sama dengan tool call normal (gate + approval + executor);
+      // tanpa jalur ini replay gagal fail-closed.
+      _routinePolicyPaths[session.id] = (step, stepCtx) =>
+          _runRoutineStepWithPolicy(
+            step: step,
+            ctx: stepCtx,
+            gate: sessionGate,
+            executor: toolExecutor,
+            channelConfirm: confirmViaApproval,
+          );
+
+      final loop = AgentLoop(
+        router: _router,
+        contextBuilder: RuntimeContext(
+          registry,
+          memory: memory,
+          sessions: sessions,
+          skillRegistry: skills,
+          expander: ContextExpander(workspaceRoot: workspace),
+          toolFilter: toolFilter,
+          // P1-2: Use the explicit personaPrompt parameter if provided,
+          // otherwise fall back to the bot's persona. Fase 40: pelajaran
+          // bot hasil review learnings disuntik setelah persona.
+          personaPrompt:
+              personaPrompt ?? _botPersonaFor(botStore.botFor(sessionId)),
+          reflectionEngine: reflectionEngine,
+          ragPipeline: ragPipeline,
+          layeredMemory: layeredMemory,
+          curatedMemoryBlock: curatedMemory.snapshotPromptBlock(),
+          nudgeDirective: memoryNudge.shouldNudge(sessionId)
+              ? MemoryNudgeEngine.directive
+              : null,
+          interruptNote: interruptNote,
+          botPersona: botStore.botFor(sessionId)?.persona,
+          // A.1 — project context file TIKO.md/AGENTS.md/... dari root
+          // workspace, dibaca per-turn (murah, selalu fresh), fail-closed.
+          projectContextName: projCtx?.fileName,
+          projectContextBlock: projCtx?.content,
+          toolSubsetThreshold: config.toolSubsetThreshold,
+          toolSubsetK: config.toolSubsetK,
+          errorRecallBlock: errorRecallBlock,
+          // Self-RAG evidence gate (audit 2026-11-28 §8.2): konteks RAG
+          // lemah tidak pernah masuk prompt; event keputusan bebas-konten.
+          selfRagGate: config.rag.evidenceGate
+              ? SelfRagController(
+                  minCoverage: config.rag.evidenceGateMinCoverage,
+                  maxQueryChars: config.rag.evidenceGateMaxQueryChars,
+                )
+              : null,
+          onRagGate: (assessment) {
+            try {
+              events.emit('rag.evidence_gate', assessment.toJson());
+            } catch (_) {} // best-effort
+          },
+        ),
+        compactor: config.contextCompaction
+            ? Compactor(
+                thresholdRatio: config.compactorThresholdRatio,
+                keepLastN: config.compactorKeepLastN,
+                maxSoftTokens: config.compactorMaxSoftTokens,
+                onCompaction: (stats) => events.emit('context.compacted', {
+                  'session': sessionId,
+                  ...stats.toJson(),
+                }),
+                // Hermes compaction events: record v1 bebas-konten per
+                // attempt/rewrite riwayat (summarize + prune tool-result).
+                onCompactionEvent: (e) => events.emit(
+                  'context.compaction_record',
+                  e.toJson(),
+                ),
+              )
+            : Compactor(enabled: false),
+        gate: sessionGate,
+        executor: toolExecutor,
+        memory: memory,
+        skillRegistry: skills,
+        skillsDir: p.join(workspace, 'skills'),
+        workspacePath: workspace,
+        isToolParallelSafe: (call) =>
+            registry.get(call.name)?.spec.parallelSafe ?? false,
+        sanitizer: _sanitizer,
+        sessionStore: sessions,
+        taintMark: _taint.mark,
+        // FR-01: reuse the first configured provider for skill-synthesis
+        // reflection; AgentLoop falls back to the naive draft when absent.
+        synthLlm: auxiliaryLlm(),
+        onCompactionEvent: (e) =>
+            events.emit('context.compaction_record', e.toJson()),
+        shouldStop: () => safety.stopRequested,
+        // Hermes fase-9 (C5/C7): anchor usage per sesi + harga per-gambar
+        // yang dipelajari — estimasi tekanan preflight & observability.
+        usageAnchorStore: usageAnchorStore,
+        imageTokenCosts: imageTokenCosts,
+        checkpointStore: checkpointStore,
+        fastMode: _fastModeFor(session.id),
+        reasoningEffortOverride: _reasoningEfforts[session.id],
+        config: configOverride ?? defaultConfig,
+        editLoopVerify: config.agentEditLoopVerify,
+        // P1-4: sanitize each delta before it reaches a live chat message;
+        // the final reply is additionally guarded below as usual.
+        onTextDelta:
+            onTextDelta == null ? null : (d) => onTextDelta(_sanitizer.output(d)),
+        onToolCallStart: onToolStart == null && onToolCallStart == null
+            ? null
+            : (call) {
+                onToolStart?.call(call.name);
+                onToolCallStart?.call(call);
+              },
+        onToolTrace: onToolTrace,
+        audit: (call, verdict, result) {
+          final entry = turnEntry;
+          if (entry != null) {
+            turnInspector.recordTool(
+              entry.id,
+              tool: call.name,
+              verdict: verdict.verdict.name,
+              isError: result.isError,
+              durationMs: result.durationMs ?? 0,
+            );
+          }
+          // F3: post-mortem procedural (verify gagal >=2x lalu sukses).
+          postMortem.observe(
+            call.name,
+            result.isError,
+            detail: result.isError ? result.content : null,
+          );
+          // Fase 38 (routines): rekam langkah sukses saat sesi sedang
+          // merekam — resep hanya berisi langkah terverifikasi tidak-error.
+          final routineRecorder = this.routineRecorder;
+          if (routineRecorder != null &&
+              routineRecorder.isRecording(session.id)) {
+            routineRecorder.record(
+              session.id,
+              call.name,
+              call.args,
+              isError: result.isError,
+            );
+          }
+          evidence.recordCall(result.callId, call.name, result.content);
+          unawaited(plugins.dispatchAfterToolCall(
+            ToolHookInput(
+              toolName: call.name,
+              args: call.args,
+              sessionId: session.id,
+            ),
+            result.content,
+            result.isError,
+          ));
+          unawaited(
+            audit.log(
+              sessionId: session.id,
+              tool: call.name,
+              args: call.args,
+              // Risk comes from the declared spec (not a hard-coded name list).
+              risk: registry.get(call.name)?.spec.risk ?? 'high',
+              verdict: verdict.verdict.name,
+              resultSummary: _sanitizer.output(
+                result.content.length > 500
+                    ? result.content.substring(0, 500)
+                    : result.content,
+              ),
+              durationMs: result.durationMs,
+              error: result.isError ? _sanitizer.output(result.content) : null,
+            ),
+          );
         },
+        reply: (msg, out) async => replies.add(out),
+        confirm: confirmViaApproval,
       );
       final turnStart = DateTime.now();
       final cancelToken = cancellations.begin(sessionId);
@@ -3578,22 +3665,26 @@ class TikoRuntime {
           preferredLlm = pinned.withModel(choice);
         }
       }
+      try {
       await loop.handle(
-        InboundMessage(
-          channel: channel,
-          userKey: userKey,
-          sessionKey: sessionId,
-          text: effectiveText,
-          // Gambar mentah diteruskan untuk vision (RuntimeContext membaca
-          // attachment type image di sini); teks sudah diekspansi di prompt.
-          attachments: attachments,
-        ),
-        session,
-        cancelToken: cancelToken,
-        preferredProviderId:
-            overrideProvider ?? botStore.botFor(sessionId)?.model,
-        preferredLlm: preferredLlm,
+          InboundMessage(
+            channel: channel,
+            userKey: userKey,
+            sessionKey: sessionId,
+            text: effectiveText,
+            // Gambar mentah diteruskan untuk vision (RuntimeContext membaca
+            // attachment type image di sini); teks sudah diekspansi di prompt.
+            attachments: attachments,
+          ),
+          session,
+          cancelToken: cancelToken,
+          preferredProviderId:
+              overrideProvider ?? botStore.botFor(sessionId)?.model,
+          preferredLlm: preferredLlm,
       );
+      } finally {
+        _routinePolicyPaths.remove(session.id);
+      }
       // Hermes fase-10: simpan batch checkpoint turn ini untuk `/undo`
       // dan breakdown konteks untuk `/context`.
       try {
