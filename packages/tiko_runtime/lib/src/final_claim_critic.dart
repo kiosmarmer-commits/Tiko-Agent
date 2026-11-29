@@ -13,10 +13,45 @@ import 'package:agent_tools/agent_tools.dart';
 /// - P1.3 (audit 2026-11-29): critic adalah **disclosure helper**, bukan
 ///   oracle kebenaran — verdict `verified` berarti "bukti deterministik
 ///   ditemukan" (mis. file ada), BUKAN bukti build/test lulus atau klaim
-///   semantik valid. Bukti yang lebih kuat (git diff, lint/analyzer, exit
-///   code test) adalah work lanjutan.
+///   semantik valid.
+/// - P1.3 lanjutan (Fase A.4): bukti proses verifikasi riil kini didukung
+///   via [ClaimEvidence] — exit code lint/test dan ringkasan `git diff` —
+///   dikumpulkan host melalui [FinalClaimCritic.evidenceCollector] atau
+///   diteruskan langsung ke [FinalClaimCritic.review]. Klaim sukses baru
+///   `verified` bila exit code verifikasi = 0 (bukti proses — bukan
+///   jaminan semantik penuh).
 /// - Mode `llm` opsional (berbiaya) via callback judge terinjeksi.
 /// - Event telemetri bebas-konten; tidak pernah me-rethrow.
+
+/// Bukti deterministik dari host (Fase A.4): hasil proses verifikasi yang
+/// BENAR-BENAR dijalankan di workspace — exit code riil, bukan asumsi.
+class ClaimEvidence {
+  const ClaimEvidence({
+    this.lintExitCode,
+    this.testExitCode,
+    this.gitDiffSummary = '',
+  });
+
+  /// Exit code analyzer/lint terakhir di workspace (null = tidak dijalankan).
+  final int? lintExitCode;
+
+  /// Exit code test runner terakhir di workspace (null = tidak dijalankan).
+  final int? testExitCode;
+
+  /// Ringkasan read-only `git diff --stat` (kosong = tidak tersedia/tidak
+  /// ada perubahan).
+  final String gitDiffSummary;
+
+  bool get hasAny =>
+      lintExitCode != null || testExitCode != null || gitDiffSummary.isNotEmpty;
+
+  Map<String, dynamic> toJson() => {
+        if (lintExitCode != null) 'lint_exit_code': lintExitCode,
+        if (testExitCode != null) 'test_exit_code': testExitCode,
+        if (gitDiffSummary.isNotEmpty) 'git_diff_summary': gitDiffSummary,
+      };
+}
+
 class ClaimFinding {
   const ClaimFinding({
     required this.claim,
@@ -79,6 +114,7 @@ class FinalClaimCritic {
     this.maxClaims = 16,
     this.maxClaimChars = 240,
     this.judge,
+    this.evidenceCollector,
   });
 
   final int maxClaims;
@@ -87,6 +123,16 @@ class FinalClaimCritic {
   /// Mode `llm`: host menyuntikkan LLM auxiliar; balasan diharapkan memuat
   /// baris `VERDICT: pass|fail` + alasan. Null berarti mode deterministik.
   final Future<String?> Function(String prompt)? judge;
+
+  /// P1.3 lanjutan (Fase A.4): kolektor bukti proses verifikasi (mis. host
+  /// menjalankan `git diff --stat` read-only di workspace). Gagal kolektor
+  /// di-fail-open — review tetap jalan tanpa bukti tambahan.
+  final Future<ClaimEvidence?> Function()? evidenceCollector;
+
+  static final RegExp _testsPassClaim = RegExp(
+    r'\b(semua (test|tes) lulus|lulus semua|all tests? pass)\b',
+    caseSensitive: false,
+  );
 
   static final RegExp _filePath = RegExp(
     r'[A-Za-z0-9_\-./]+\.(dart|md|json|yaml|yml|ts|tsx|js|jsx|py|txt|xml|'
@@ -115,7 +161,9 @@ class FinalClaimCritic {
   Future<ClaimCriticReport> review({
     required String answer,
     required String workspaceRoot,
+    ClaimEvidence? evidence,
   }) async {
+    final ev = evidence ?? await _collectEvidence();
     final findings = <ClaimFinding>[];
     final flagged = <ClaimFinding>[];
     void add(ClaimFinding f) {
@@ -166,14 +214,17 @@ class FinalClaimCritic {
         }
       }
       if (paths.isEmpty && _successAssert.hasMatch(sentence)) {
-        add(ClaimFinding(
-          claim: sentence,
-          kind: 'success_assertion',
-          verdict: 'unverified',
-          detail:
-              'klaim sukses tanpa bukti file/verifikasi yang bisa dicek '
-              'deterministik',
-        ));
+        final evidenceVerdict = _evidenceVerdict(sentence, ev);
+        if (evidenceVerdict != null) {
+          add(evidenceVerdict);
+        } else {
+          add(ClaimFinding(
+            claim: sentence,
+            kind: 'success_assertion',
+            verdict: 'unverified',
+            detail: _noEvidenceDetail(ev),
+          ));
+        }
       } else if (anyPathVerified && _successAssert.hasMatch(sentence)) {
         add(ClaimFinding(
           claim: sentence,
@@ -222,6 +273,84 @@ $flaggedText''');
 
     return ClaimCriticReport(findings: findings, flagged: flagged);
   }
+
+  Future<ClaimEvidence?> _collectEvidence() async {
+    final collector = evidenceCollector;
+    if (collector == null) return null;
+    try {
+      return await collector();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// P1.3 lanjutan (Fase A.4): verdict berbasis bukti exit code riil.
+  /// Return null bila bukti tidak relevan/tidak tersedia — pemanggil
+  /// melanjutkan ke perilaku deterministik lama.
+  ClaimFinding? _evidenceVerdict(String sentence, ClaimEvidence? ev) {
+    if (ev == null || !ev.hasAny) return null;
+    final gitPart =
+        ev.gitDiffSummary.isEmpty ? '' : ' git: ${_clip(ev.gitDiffSummary)}';
+
+    // Klaim "semua test lulus": hanya terverifikasi bila exit code test
+    // riil = 0; exit code gagal memperkuat flag dengan alasan konkret.
+    if (_testsPassClaim.hasMatch(sentence)) {
+      final testCode = ev.testExitCode;
+      if (testCode == 0) {
+        return ClaimFinding(
+          claim: sentence,
+          kind: 'success_assertion',
+          verdict: 'verified',
+          detail: 'exit code test terakhir = 0 di workspace '
+              '(bukti proses lulus — bukan jaminan semantik penuh)$gitPart',
+        );
+      }
+      if (testCode != null) {
+        return ClaimFinding(
+          claim: sentence,
+          kind: 'success_assertion',
+          verdict: 'unverified',
+          detail: 'exit code test terakhir = $testCode (gagal) — klaim '
+              'tidak didukung bukti$gitPart',
+        );
+      }
+      return null;
+    }
+
+    // Klaim sukses umum (berhasil/fixed/dst.): didukung bila salah satu
+    // proses verifikasi riil lulus (exit code 0).
+    final lintOk = ev.lintExitCode == 0;
+    final testOk = ev.testExitCode == 0;
+    if (lintOk || testOk) {
+      return ClaimFinding(
+        claim: sentence,
+        kind: 'success_assertion',
+        verdict: 'verified',
+        detail: 'exit code verifikasi = 0 '
+            '(${lintOk && testOk ? 'lint+test' : (lintOk ? 'lint' : 'test')}) '
+            'di workspace — bukan jaminan semantik penuh$gitPart',
+      );
+    }
+    return null;
+  }
+
+  String _noEvidenceDetail(ClaimEvidence? ev) {
+    if (ev == null || !ev.hasAny) {
+      return 'klaim sukses tanpa bukti file/verifikasi yang bisa dicek '
+          'deterministik';
+    }
+    final parts = <String>[
+      'klaim sukses tanpa bukti file',
+      if (ev.lintExitCode != null) 'lint exit ${ev.lintExitCode}',
+      if (ev.testExitCode != null) 'test exit ${ev.testExitCode}',
+    ];
+    final gitPart =
+        ev.gitDiffSummary.isEmpty ? '' : ' git: ${_clip(ev.gitDiffSummary)}';
+    return '${parts.join(' — ')}$gitPart';
+  }
+
+  static String _clip(String text) =>
+      text.length > 200 ? '${text.substring(0, 200)}…' : text;
 }
 
 /// Tool `critic` — review manual sebuah teks (deterministik, selalu
@@ -235,13 +364,30 @@ class CriticTool implements Tool {
         description:
             'Periksa klaim pada sebuah teks secara deterministik (file path '
             'diverifikasi ke workspace, klaim sukses tanpa bukti ditandai). '
-            'Output laporan Markdown.',
+            'Sertakan exit code lint/test riil untuk verifikasi berbasis '
+            'bukti proses. Output laporan Markdown.',
         inputSchema: {
           'type': 'object',
           'properties': {
             'text': {
               'type': 'string',
               'description': 'Teks/jawaban yang ingin diperiksa klaimnya.',
+            },
+            'lint_exit_code': {
+              'type': 'integer',
+              'description':
+                  'Exit code analyzer/lint riil di workspace (opsional).',
+            },
+            'test_exit_code': {
+              'type': 'integer',
+              'description':
+                  'Exit code test runner riil di workspace (opsional).',
+            },
+            'git_diff_summary': {
+              'type': 'string',
+              'description':
+                  'Ringkasan `git diff --stat` read-only (opsional, bukan '
+                  'bukti lulus — konteks saja).',
             },
           },
           'required': ['text'],
@@ -261,9 +407,21 @@ class CriticTool implements Tool {
       );
     }
     const critic = FinalClaimCritic();
+    final lintArg = args['lint_exit_code'];
+    final testArg = args['test_exit_code'];
+    final gitDiff = '${args['git_diff_summary'] ?? ''}'.trim();
+    final hasEvidenceArgs =
+        lintArg is int || testArg is int || gitDiff.isNotEmpty;
     final report = await critic.review(
       answer: text,
       workspaceRoot: ctx.workspacePath,
+      evidence: hasEvidenceArgs
+          ? ClaimEvidence(
+              lintExitCode: lintArg is int ? lintArg : null,
+              testExitCode: testArg is int ? testArg : null,
+              gitDiffSummary: gitDiff,
+            )
+          : null,
     );
     return ToolResult(
       callId: '',
