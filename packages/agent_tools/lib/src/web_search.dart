@@ -1,20 +1,25 @@
 import 'dart:convert';
 
 import 'package:agent_core/agent_core.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart' as io;
 
 import 'ssrf.dart';
 
 /// web_search via multiple providers with fallback chain (AGD-04 §7).
-/// Supports: SearXNG, Tavily, DDGS (DuckDuckGo), Brave, Exa, Firecrawl,
-/// Perplexity, Keenable, Parallel, xAI (Grok), OpenAI Codex, Nous Portal
+/// Supports: SearXNG, Tavily, DDGS (DuckDuckGo Instant Answer), DDG HTML
+/// (SERP penuh keyless), Brave, Exa, Firecrawl, Perplexity, Keenable,
+/// Parallel, xAI (Grok), OpenAI Codex, Nous Portal.
+/// Provider hasil kosong di-skip ke provider berikutnya (fallback chain
+/// tidak berhenti pada 0 hasil).
 class WebSearchTool implements Tool {
   WebSearchTool({
     this.searxngBaseUrl = 'http://127.0.0.1:8080',
     this.tavilyApiKey,
     this.tavilyBaseUrl = 'https://api.tavily.com',
     this.ddgsEnabled = true,
+    this.ddgHtmlEnabled = true,
     this.braveApiKey,
     this.braveBaseUrl = 'https://api.bravesoftware.com',
     this.exaApiKey,
@@ -40,6 +45,7 @@ class WebSearchTool implements Tool {
       'searxng',
       'tavily',
       'ddgs',
+      'ddg_html',
       'brave',
       'exa',
       'firecrawl',
@@ -61,8 +67,14 @@ class WebSearchTool implements Tool {
   final String? tavilyApiKey;
   final String tavilyBaseUrl;
 
-  /// DDGS (DuckDuckGo Search) - gratis, tanpa API key
+  /// DDGS (DuckDuckGo Search) - gratis, tanpa API key (Instant Answer API,
+  /// cakupan terbatas ke topik/entitas)
   final bool ddgsEnabled;
+
+  /// DDG HTML (html.duckduckgo.com) - gratis, tanpa API key, SERP penuh
+  /// via parsing HTML. Bukan resmi/API kontrak — bisa berubah atau
+  /// di-rate-limit; gagal → lanjut ke provider berikutnya.
+  final bool ddgHtmlEnabled;
 
   /// Brave Search API key. Null/empty berarti provider nonaktif.
   final String? braveApiKey;
@@ -117,10 +129,12 @@ class WebSearchTool implements Tool {
     name: 'web_search',
     description:
         'Cari di web lewat multiple provider: SearXNG, Tavily, DDGS (DuckDuckGo), '
-        'Brave, Exa, Firecrawl, Parallel, Perplexity, Keenable, xAI (Grok), OpenAI Codex, '
+        'DDG HTML (SERP penuh, tanpa API key), Brave, Exa, Firecrawl, Parallel, '
+        'Perplexity, Keenable, xAI (Grok), OpenAI Codex, '
         'Nous Portal. Mengembalikan judul, URL, cuplikan; '
         'opsional mengunduh isi singkat dari N hasil teratas. '
-        'Provider aktif bergantung pada konfigurasi dan ketersediaan API key.',
+        'Provider aktif bergantung pada konfigurasi dan ketersediaan API key; '
+        'provider yang mengembalikan 0 hasil dilompati ke provider berikutnya.',
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -170,6 +184,11 @@ class WebSearchTool implements Tool {
           break;
         case 'ddgs':
           if (ddgsEnabled) {
+            activeProviders.add(providerId);
+          }
+          break;
+        case 'ddg_html':
+          if (ddgHtmlEnabled) {
             activeProviders.add(providerId);
           }
           break;
@@ -377,6 +396,12 @@ class WebSearchTool implements Tool {
           categories,
           providerId,
         );
+        // 0 hasil bukan jawaban akhir: provider keyless ringan (mis. DDGS
+        // Instant Answer) sering kosong untuk query umum — lanjutkan chain.
+        if (hits.isEmpty) {
+          errors.add('[$providerId] 0 hasil');
+          continue;
+        }
         return (hits, providerId);
       } on _SearchFailure catch (e) {
         errors.add('[$providerId] ${e.message}');
@@ -415,6 +440,8 @@ class WebSearchTool implements Tool {
         return _searchTavily(client, query, categories, tavilyApiKey!);
       case 'ddgs':
         return _searchDDGS(client, query);
+      case 'ddg_html':
+        return _searchDdgHtml(client, query);
       case 'brave':
         return _searchBrave(client, query);
       case 'exa':
@@ -573,6 +600,79 @@ class WebSearchTool implements Tool {
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFromDDGS(json);
+  }
+
+  /// DuckDuckGo HTML endpoint (html.duckduckgo.com) — keyless, SERP penuh.
+  /// Parsing HTML dengan selector `.result`; URL dibungkus redirect DDG
+  /// (`/l/?uddg=<encoded>`) dan dibongkar ke URL aslinya.
+  Future<List<({String title, String url, String content})>> _searchDdgHtml(
+    http.Client client,
+    String query,
+  ) async {
+    final ddgCheck = await _ssrf.checkUrl('https://html.duckduckgo.com');
+    if (ddgCheck != null) {
+      throw _SearchFailure(
+        'DDG HTML base URL ditolak: $ddgCheck',
+        fallbackEligible: false,
+      );
+    }
+    final uri = Uri.parse('https://html.duckduckgo.com/html/').replace(
+      queryParameters: {'q': query},
+    );
+    final http.Response res;
+    try {
+      res = await client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'text/html',
+              'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure(
+        'DDG HTML error: $e',
+        fallbackEligible: true,
+      );
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'DDG HTML HTTP ${res.statusCode}',
+        fallbackEligible: res.statusCode >= 500 || res.statusCode == 429,
+      );
+    }
+    return _hitsFromDdgHtml(res.body);
+  }
+
+  /// Parser DDG HTML — dipisah agar testable tanpa HTTP.
+  static List<({String title, String url, String content})> _hitsFromDdgHtml(
+    String body,
+  ) {
+    final doc = html_parser.parse(body);
+    final hits = <({String title, String url, String content})>[];
+    for (final el in doc.querySelectorAll('.result')) {
+      final titleEl =
+          el.querySelector('a.result__a') ?? el.querySelector('.result__title a');
+      if (titleEl == null) continue;
+      final snippetEl = el.querySelector('.result__snippet');
+      final title = titleEl.text.trim();
+      var url = titleEl.attributes['href'] ?? '';
+      // DDG membungkus hasil di redirect internal: //duckduckgo.com/l/?uddg=...
+      if (url.contains('/l/') || url.startsWith('//duckduckgo.com')) {
+        final absolute = url.startsWith('//') ? 'https:$url' : url;
+        final uddg = Uri.tryParse(absolute)?.queryParameters['uddg'];
+        if (uddg != null && uddg.isNotEmpty) url = uddg;
+      }
+      if (title.isEmpty || url.isEmpty) continue;
+      hits.add((
+        title: title,
+        url: url,
+        content: (snippetEl?.text ?? '').trim(),
+      ));
+    }
+    return hits;
   }
 
   Future<List<({String title, String url, String content})>> _searchBrave(
