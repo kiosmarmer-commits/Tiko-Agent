@@ -13,6 +13,13 @@ class ErrorMemoryStore {
   final List<ErrorMemoryEntry> _entries = [];
   var _loaded = false;
 
+  /// Salinan entri (urutan rekam) untuk agregator seperti log_search;
+  /// tanpa salinan dalam agar murah dan konsisten dengan JSON persist.
+  Future<List<ErrorMemoryEntry>> entries() async {
+    await _ensureLoaded();
+    return List.unmodifiable(_entries);
+  }
+
   /// Lowercase, strip ANSI codes, then replace hex/long-hash/number
   /// runs with stable markers so the same failure always normalizes
   /// to the same text.

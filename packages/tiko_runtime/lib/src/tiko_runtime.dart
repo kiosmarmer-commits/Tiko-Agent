@@ -68,6 +68,7 @@ part 'research_pdf.dart';
 part 'scheduler_extended.dart';
 part 'a2ui_research.dart';
 part 'cost_ledger.dart';
+part 'log_search_tool.dart';
 part 'usage_report_tool.dart';
 part 'insights.dart';
 part 'eval_gate.dart';
@@ -1375,6 +1376,12 @@ class TikoRuntime {
       ..register(ToolEvalTool(registry: registry))
       ..register(A2aSendTaskTool())
       ..register(UsageReportTool(costLedger: costLedger, config: cfg))
+      ..register(LogSearchTool(
+        costLedger: costLedger,
+        activityTracker: activityTracker,
+        jobOutputs: jobOutputs,
+        errorMemory: errorMemory,
+      ))
       ..register(MemoryUpdateTool(memory))
       ..register(MemoryForgetTool(memory));
     // S22 — tool `code_semantic` terdaftar bila `code.index.enabled` (default

@@ -74,7 +74,7 @@ paper/referensi apa yang relevan untuk masing-masing domain?
 | Domain | Status sekarang | Paper kunci | Roadmap |
 |---|---|---|---|
 | File | `grep` (regex, read-only) | 12, 15 | R1: query expansion identifier via LLM (off default) ala [12] |
-| Memori AI | `memory_search` BM25 portable + `session_search` | 2, 16, 17 | R2: BM25F multi-field (teks+tag+source); R3: link antar-fakta ala HippoRAG-lite |
+| Memori AI | `memory_search` **BM25F dua field** (teks w=1.0 + kind w=0.6, IDF Lucene, saturasi TF, normalisasi panjang berbobot) + `session_search` — **baru** | 2, 16, 17 | R2 selesai; R3: link antar-fakta ala HippoRAG-lite |
 | Website keyless | `web_search` chain 13 provider — **baru**: `ddg_html` SERP penuh keyless + provider 0-hasil di-skip | 19 | R4: rate-limit backoff per-provider; cache SERP TTL |
 | Website ber-login | Browser CDP lokal/remote + approval gate; tanpa alur login otomatis | 20–23 | R5: sesi login persisten ber-consent (profile browser terpisah, secret vault); eval ala WebArena self-hosted |
 | Basis kode | `code_search` (BM25-lite) + `code_semantic_search` (hybrid RRF, hashing fallback) | 9–14 | R6: graph definisi/call-edge ala [13][14]; AST chunking per fungsi (tree-sitter) |
@@ -84,7 +84,7 @@ paper/referensi apa yang relevan untuk masing-masing domain?
 | Paper ilmiah | `web_search` kategori `science` (SearXNG) | 26 | R10: rerank abstrak ala SPECTER-lite (hashing) + metadata author/year |
 | Data real-time | Scheduler + gateway polling; tanpa freshness-aware retrieval | 27, 28 | R11: prior recency half-life di rerank RAG & memori (opsional config) |
 | Daftar tool | `tool_search` (BM25 atas spec tool) | 29 | R12: evaluasi dengan korpus gaya ToolRet; tambah deskripsi usage-contoh |
-| Log & observability | `errors.json`, `decision_log`, activity JSONL; pencarian belum disatukan | 30 | R13: tool `log_search` (FTS atas log + filter waktu/level + template clustering ringan) |
+| Log & observability | tool `log_search` **baru**: BM25 atas cost ledger + activity tracker + output job + error memory, filter `source` — dibangun ulang per query, tanpa indeks persisten | 30 | R13 dasar selesai; lanjutan: filter waktu/level + template clustering ringan |
 
 Prinsip implementasi sama dengan docs/20: additive, fail-closed, default off
 untuk fitur ber-LLM/ber-jaringan, tanpa dependensi berat.

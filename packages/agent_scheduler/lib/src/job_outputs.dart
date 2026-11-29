@@ -19,6 +19,11 @@ class JobOutputStore {
 
   int get length => _outputs.length;
 
+  /// Salinan pasangan jobId -> (text, at) untuk agregator seperti
+  /// log_search; entri terlama tidak dijamin urutannya.
+  Map<String, ({String text, DateTime at})> get snapshot =>
+      Map.unmodifiable(_outputs);
+
   String? textFor(String jobId) => _outputs[jobId]?.text;
 
   DateTime? atFor(String jobId) => _outputs[jobId]?.at;
