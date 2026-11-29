@@ -32,6 +32,7 @@
 | 20 | [20-REFERENSI-AI-TRAINING-2026-11-30.md](20-REFERENSI-AI-TRAINING-2026-11-30.md) | Referensi AI training (33 paper/jurnal) — dataset dari data agent + consent user; status implementasi per gap di §6 (item 1–8 implemented, sisa retrain trainer eksternal) |
 | 21 | [21-ROADMAP-AI-TRAINING-2026-11-30.md](21-ROADMAP-AI-TRAINING-2026-11-30.md) | Pedoman & roadmap dataset training AI lokal: fase T0–T5 (consent ledger + builder + judge panen off default + validator + unlearning + induksi workflow + CLI + endpoint daemon `/v1/training*` + halaman GUI Training — implemented (opt-in)), gerbang regresi pasca-training, batasan jujur |
 | 22 | [22-REFERENSI-SEARCH-2026-11-30.md](22-REFERENSI-SEARCH-2026-11-30.md) | Referensi pencarian 12 domain (file, memori, web, kode, database, RAG, docs, paper, real-time, tool, log, web ber-login) — 30 paper + status per domain + roadmap R1–R13; provider keyless `ddg_html` + fallback chain anti-kosong + R6-lite call-edge graph & chunking per-definisi implemented |
+| 23 | [23-AUDIT-SOURCE-MAP-2026-11-30.md](23-AUDIT-SOURCE-MAP-2026-11-30.md) | Audit source-vs-docs tertanggal: peta package → modul → algoritma utama (~192k LOC), inventaris kontrak eksternal (34 tipe provider, ~130 tool, ~75 endpoint, command CLI), tabel divergensi docs yang ditemukan/diperbaiki, dan gap tersisa (R5, MCP HTTP server, AST, NL-to-SQL, dll.) |
 
 ## Status implementasi
 

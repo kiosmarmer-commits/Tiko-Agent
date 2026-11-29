@@ -1,15 +1,13 @@
 # 01 — Arsitektur Aktual Tiko Agent
 
-> **Catatan status:** dokumen ini adalah panduan arsitektur. Source dan test pada commit `ddb7ceb` adalah kontrak implementasi; status CI harus dibaca dari GitHub Actions.
-
-**Snapshot:** `ddb7ceb` (20 November 2026).
+> **Catatan status:** dokumen ini adalah panduan arsitektur. Source dan test pada commit `ddb7ceb` (snapshot awal, 20 November 2026) adalah kontrak implementasi; topologi dan tabel workspace diperbarui terhadap HEAD pada 30 November 2026. Status CI harus dibaca dari GitHub Actions.
 
 Dokumen ini menjelaskan komposisi source saat ini. Diagram dan pseudocode adalah model konseptual, bukan kontrak API Dart yang harus disalin apa adanya.
 
 ## 1. Topologi
 
 ```text
-CLI (tiko / agent_cli)   Flutter UI   Web UI   Telegram/Discord/Email
+CLI (tiko / agent_cli)   Flutter UI   Web UI   20+ channel gateway
           \                 |          |             /
            \----------------+----------+------------/
                             |
@@ -26,8 +24,8 @@ CLI (tiko / agent_cli)   Flutter UI   Web UI   Telegram/Discord/Email
    permission + tools   fallback            ack/retry
           |                 |
       ToolRegistry      LlmProvider(s)
-    built-in/script/MCP  mock / OpenAI-compatible /
-      sandboxed          Ollama / Anthropic / Gemini
+    built-in/script/MCP  mock / OpenAI-compat / Anthropic /
+      sandboxed          Gemini / Bedrock / Azure / Ollama / 30+ tipe
           |
     MemoryStore + SessionStore + ledgers + audit
 ```
@@ -41,14 +39,20 @@ CLI (tiko / agent_cli)   Flutter UI   Web UI   Telegram/Discord/Email
 | `agent_tools` | Built-in tools, registry, shell/script sandbox, SSRF, MCP stdio/HTTP, CDP browser, tool forge dan utility tools |
 | `agent_memory` | SQLite via `sqlite3`, FTS5, JSON persistent fallback, owner-scoped memory, session file store |
 | `agent_scheduler` | Job store, cron parser, zona waktu, scheduler tick, delivery state/retry |
-| `agent_gateway` | Telegram, Discord, Email, HTTP/WebSocket API, webhook endpoint, STT/TTS/voice helpers |
+| `agent_gateway` | HTTP/WebSocket API + webhook endpoint, 20+ channel (Telegram, Discord+voice, Slack, WhatsApp, Email SMTP+IMAP, Signal, Matrix, Teams, LINE, Mattermost, NTFY, SMS, X, DingTalk, Feishu, WeCom, Weixin, QQ, Yuanbao, Home Assistant, Hermes relay), STT/TTS multi-provider, wake-word, rate limiter, progressive stream |
 | `agent_security` | Permission gate, sanitasi/redaksi, audit dan kill-switch primitives |
 | `agent_calc` | Desimal eksak, parser/evaluator, satuan/keuangan/statistik/tanggal, isolate sandbox |
-| `tiko_runtime` | Composition root yang menyatukan provider, storage, registry, broker, skill ledgers, offline queue, scheduler dan subagent |
-| `apps/tiko` | CLI utama Tiko/Pasitiko, setup/config/doctor/skills/approvals/calc/daemon commands |
-| `apps/agentd` | Host daemon, bootstrap gateway, MCP startup, token/API dan scheduler delivery sink |
+| `prediksi` | Mesin prediksi pasar deterministik (teknikal, siklus/Halving/Benner, regresi, ARIMA-lite, monte carlo, ensemble) — tanpa LLM |
+| `simpul_core` | Vault/index: CSR graph + Louvain (GraphRAG-lite), scanner vault, utilitas graf |
+| `tiko_tui` | TUI layar penuh (`tiko settings`, raw mode, fallback line-mode) |
+| `tiko_runtime` | Composition root yang menyatukan provider, storage, registry, broker, skill ledgers, offline queue, scheduler, subagent, orkestra (bot_team/group_chat/swarm), riset, training, eval, hooks, estop, checkpoints |
+| `apps/tiko` | CLI utama Tiko/Pasitiko: setup/interactive wizard, config, doctor --fix, skills, approvals, calc, daemon, batch, eval, training, team, surface, mcp, settings, fix, route, code-index |
+| `apps/agentd` | Host daemon, bootstrap gateway + IMAP poller, MCP startup, token/API, scheduler delivery sink, proactive check-ins |
+| `apps/simpul` | CLI vault/index terpisah dari agent runtime |
 | `apps/agent_cli` | CLI agent minimal/legacy |
-| `apps/agent_flutter` | Client Flutter Android/Web, proyek terpisah dari Dart workspace |
+| `apps/agent_flutter` | Client Flutter Android/Web/desktop (35k LOC): chat, A2UI surfaces, Mission Control, Training, capabilitas |
+| `apps/tiko_widgets` | Paket widget bersama: renderer A2UI (media embed, chart, modal, approval sheet), StatusViews |
+| `editors/vscode-tiko` | Ekstensi VS Code (artefak terpisah, build manual npm/tsc) |
 
 ## 3. Lifecycle runtime
 

@@ -80,7 +80,23 @@ Status keandalan (audit 2026-11-28, lihat docs/18):
 
 `packages/agent_memory/lib/src/memory_layers.dart` menambahkan `LayeredMemory`: layer episodic/semantic/procedural, skor efektif importance × retention Ebbinghaus × access boost, konsolidasi episodic → semantic, dan forgetting di bawah `decayFloor`. Modul ini **sudah ter-wire ke runtime**: `TikoRuntime.layeredMemory` dan `RuntimeContext._retrievedContext()` memasukkan blok "Memori berlapis relevan" ke prompt per-turn.
 
-## 10. Batasan
+## 10. Modul memori & retrieval lanjutan (audit HEAD 30 November 2026)
+
+Audit source-vs-docs menemukan sejumlah modul lanjutan di `packages/agent_memory` (dan pendukungnya) yang belum terdokumentasi di dokumen ini. Semua path dan nama kelas diverifikasi terhadap HEAD:
+
+- **HDC memory** (`hdc_memory.dart`) — Hyperdimensional Computing: vektor bipolar berdimensi tinggi (`HdcVector`, `HdcEncoder`), penyimpanan asosiatif `HdcMemory` dengan similarity berbasis hamming/tepat-raman, diekspos sebagai tool `hdc_memory` (`HdcMemoryTool`). Merupakan memori tambahan di samping FTS/vektor, bukan penggantinya.
+- **RAPTOR-lite** (`raptor_tree.dart`) — pohon ringkasan berlapis (`RaptorTree`, `RaptorNode`, `RaptorQueryResult`): chunk daun dirangkum ke level atas sehingga query dapat menjawab pertanyaan lintas-dokumen. Diekspos sebagai tool `raptor`.
+- **ContextPager / paging bergaya MemGPT** (`context_pager.dart`) — `ContextPager` mem-page konteks panjang masuk/keluar dengan laporan `PageOutReport`; tool `memory_page` (`MemoryPageTool`) mengekspos paging ke model.
+- **SPECTER-lite rerank** (`packages/agent_tools/lib/src/specter_lite.dart`) — rerank deterministik hasil retrieval bergaya SPECTER (sinyal kombinasi, bukan model neural besar); dipakai jalur pencarian di `web_search.dart`.
+- **HyDE opt-in (R8)** — config `agent.rag_hyde` (default `false`, `tiko_config.dart`); saat aktif runtime membuat dokumen hipotetis sebagai kueri tambahan untuk retrieval (`tiko_runtime.dart`). Tetap off by default karena menambah satu panggilan LLM per retrieval.
+- **BM25F + recency half-life / HippoRAG-lite** (R2/R3/R11) — pembobotan hybrid retrieval dengan recency decay dan link antar-fakta (`linkFacts`) sudah ada di jalur RAG; lihat docs/22 dan riwayat PR #250.
+- **Cloud memory adapters** — provider `MemoryProvider` pihak ketiga: `retaindb_memory.dart` (`RetainDbMemoryProvider`), `byterover_memory.dart` (`ByteRoverMemoryProvider`), `supermemory_memory.dart` (`SuperMemoryProvider`), serta `cloud_memory_providers.dart` (Mem0, Honcho, Supermemory, Hindsight). Semua butuh kredensial env dan tetap melewati `SafeMemoryStore`.
+- **Chunk vector cache (RAG-02)** (`chunk_vector_cache.dart`) — `ChunkVectorCache` menyimpan vektor chunk agar re-embed on-demand tidak menghitung ulang pasca-restart.
+- **Migrasi antar-device** (`agent_migration.dart`) — `AgentMigration` + `MigrationExchange`/`MigrationReport` untuk ekspor/impor state memori antar instalasi.
+
+Modul-modul ini bertingkat kematangan berbeda (sebagian opt-in/off default); jangan baca kehadirannya sebagai jaminan kualitas retrieval pada semua domain.
+
+## 11. Batasan
 
 - SQLite FTS5 bergantung build/library SQLite native di device; JSON fallback bukan jaminan performa atau kesetaraan query.
 - SqliteVecIndex adalah durable vector index default saat SQLite tersedia; brute-force fallback digunakan jika sqlite-vec extension tidak tersedia.

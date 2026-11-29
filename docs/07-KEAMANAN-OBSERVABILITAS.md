@@ -112,4 +112,14 @@ Prinsip: turunkan FREKUENSI konfirmasi, jangan hapus lapisan mediasi host. Semua
 - Provisioning toolchain (F8.4, `toolchain_recipe.dart`): `tiko doctor` melaporkan toolchain registry yang absen beserta arah instalasi; `tiko doctor --fix` human-in-loop — rencana ditampilkan, dipasang HANYA setelah konfirmasi user ([y/N]), lalu group-install via `apt-get` (sudo bila non-root) dengan stdio inherited; bahasa tanpa paket baku diberi hint installer ofisial; tidak pernah ada auto-install diam-diam.
 - FFI in-process ditolak permanen dengan alasan yang sama seperti `video_player` (docs/14): eksekusi polyglot lewat proses/container terpisah yang tetap dijail.
 
+## 10. Modul keamanan lain (audit HEAD 30 November 2026)
+
+Audit source-vs-docs menemukan modul keamanan berikut yang belum tercantum di dokumen ini:
+
+- **ESTOP global** (`packages/tiko_runtime/lib/src/estop.dart`) — kill-switch resumable gaya Hermes fase-8: sentinel `<dataDir>/ESTOP` menolak pekerjaan BARU saja (pekerjaan in-flight tidak dihentikan paksa). Perintah `/pause` dan `/resume` selalu lolos gate ESTOP; `/resume` adalah satu-satunya jalur melepas ESTOP dengan payload alasan terbaca (`estop.readPayload()`).
+- **File safety guards** (`packages/agent_tools/lib/src/file_safety.dart`) — set basename env/kredensial yang diblokir dari operasi tulis file proyek (mis. `.env*`, berkas kunci), dan proteksi state runtime `.tiko/` (write denied) agar agent tidak merusak config store/approval rules-nya sendiri.
+- **AuthorizationMemory (TTL smart approvals, Fase 39)** (`packages/tiko_runtime/lib/src/authorization_memory.dart`) — setelah konfirmasi manual, keputusan approval boleh di-cache per (tool + args-hash) dengan TTL default 60 menit; fail-closed untuk tool pada `never_cache_tools` dan args tanpa hash. Opt-in via config (`AuthorizationMemoryCfg`).
+- **Language registry** (`packages/agent_tools/lib/src/language_registry.dart`) — registry ~100 bahasa untuk `execute_code`: setiap bahasa dieksekusi via template `sh -c` satu baris di direktori temp yang dijail, dengan chain compile+run dan batas output. Bahasa proprietary/runtime yang tidak ada di host ditolak eksplisit (fail-closed), bukan fallback diam-diam.
+- **Computer use** (`packages/agent_tools/lib/src/computer_use_tool.dart`) — kontrol mouse/keyboard/screenshot; default off dan berisiko tinggi (wajib approval sesuai PermissionGate). Hanya untuk host yang operator percayai; tidak ada sandbox OS tambahan dari tool ini.
+
 Detail perubahan keamanan dan aturan kontribusi: [08-PEDOMAN-PENGEMBANGAN.md](08-PEDOMAN-PENGEMBANGAN.md).
