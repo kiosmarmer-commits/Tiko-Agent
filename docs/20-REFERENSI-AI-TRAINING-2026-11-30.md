@@ -1,8 +1,8 @@
 # 20 — Referensi AI Training: Dataset dari Data Agent & Data User (dengan Consent)
 
 Tanggal: 2026-11-30 · Status: **Referensi + implementasi parsial** — item 1–3
-§6 terimplementasi (fase T0, lihat [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md));
-sisanya terjadwal T1–T5
+§6 terimplementasi (fase T0–T5, lihat [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md));
+sisa opsional: otomatisasi retrain trainer eksternal + judge LLM khusus panen
 
 ## 1. Latar & pertanyaan
 
@@ -147,7 +147,16 @@ Status per item (pedoman & roadmap fase T0–T5:
    `TR-5`); skema manifest v1 + panduan retrain trainer eksternal
    terdokumentasi di [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §6;
    otomatisasi retrain adapter tetap di trainer eksternal (T2 lanjutan).
-6. **Dokumentasi batasan** — ✅: Tiko membangun dataset & gerbang eval;
+6. **Workflow induction** — ✅ terimplementasi (T5): `WorkflowInducer`
+   (`tiko_runtime`, `training_workflow.dart`) menambang n-gram urutan tool
+   (n=2..5) dari trayektori sukses multi-tool, filter occurrences, ranking,
+   subsumsi, lalu menghasilkan **kandidat** JSONL + opsional draft
+   `SKILL.md` (`status: draft`) — review user + `tiko skills approve` wajib,
+   tidak pernah auto-registered; data minimization (hanya nama tool, tanpa
+   argumen/input/output); CLI `tiko training induce-workflows`; test
+   `TW-1`…`TW-4`; rincian [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md)
+   §2.9.
+7. **Dokumentasi batasan** — ✅: Tiko membangun dataset & gerbang eval;
    eksekusi training tetap di trainer eksternal milik user (tidak menambah
    dependensi berat Python/GPU ke proyek Dart) — ditegaskan di
    [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §1 dan §5.
