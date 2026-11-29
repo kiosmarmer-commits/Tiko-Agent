@@ -147,6 +147,7 @@ Training data (docs/20 §6 — default off, fail-closed):
                [--min-quality N] [--include-failures]
                [--exclude-session ID] [--feedback-ledger PATH]
                [--include-memory] [--file PATH] [--file-chunk N]
+               [--sensitive]
                              bangun dataset training: trayektori (redaksi
                              secret, skor kualitas deterministik, dedupe
                              sha256, manifest + hash) + pasangan DPO dari
@@ -154,7 +155,9 @@ Training data (docs/20 §6 — default off, fail-closed):
                              dpo) + fakta memori & file user sebagai baris
                              teks (format text; butuh consent "memory"/
                              "files") — butuh training_data.enabled=true
-                             DAN consent "chat"
+                             DAN consent "chat"; --sensitive menandai
+                             dataset berisi data pribadi (training sebaiknya
+                             dengan DP, docs/21 §6.3)
   training unlearn --scope <chat|memory|files> --dataset d.jsonl
                [--actor AKTOR]
                              tarik consent + hapus dataset terkait
@@ -1391,6 +1394,7 @@ Future<void> main(List<String> argv) async {
             includeMemory: hasFlag(trainingArgs, '--include-memory'),
             filePaths: files,
             fileChunkChars: fileChunkChars,
+            sensitive: hasFlag(trainingArgs, '--sensitive'),
           ).build();
           final counts = result.counts;
           emit(

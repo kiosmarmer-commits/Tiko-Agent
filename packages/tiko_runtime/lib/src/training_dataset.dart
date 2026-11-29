@@ -89,6 +89,7 @@ class TrainingDatasetBuilder {
     this.includeMemory = false,
     this.filePaths = const [],
     this.fileChunkChars = 800,
+    this.sensitive = false,
   })  : assert(
             format == 'messages' ||
                 format == 'sharegpt' ||
@@ -130,6 +131,12 @@ class TrainingDatasetBuilder {
   /// consent scope `files`.
   final List<String> filePaths;
   final int fileChunkChars;
+
+  /// T4 — penanda dataset sensitif (berisi data pribadi/rahasia yang tidak
+  /// bisa dihapus sepenuhnya oleh redaksi pola). Dataset ber-flag ini
+  /// sebaiknya hanya ditraining dengan proteksi DP-SGD [25]; dicatat di
+  /// manifest agar keputusan training teraudit.
+  final bool sensitive;
 
   static const String manifestSuffix = '.manifest.json';
 
@@ -263,6 +270,7 @@ class TrainingDatasetBuilder {
           for (final f in filePaths) p.basename(f),
         ],
         'file_chunk_chars': fileChunkChars,
+        'sensitive': sensitive,
       },
       'counts': counts,
       'sha256': sha256Value,
