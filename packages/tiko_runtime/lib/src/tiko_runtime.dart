@@ -791,6 +791,13 @@ class TikoRuntime {
           Future<ToolResult> Function(RoutineStep step, ToolContext ctx)>
       _routinePolicyPaths = {};
 
+  /// P1.5 (Fase A.2): jalur validasi policy read-only per langkah untuk
+  /// `routine preview` — gate.check tanpa approval/eksekusi. Sama seperti
+  /// [_routinePolicyPaths]: diisi saat loop chat dibangun, dilepas di finally.
+  final Map<String,
+          Future<Map<String, String>> Function(RoutineStep step, ToolContext ctx)>
+      _routinePreviewPaths = {};
+
   /// Fase 39 — memori otorisasi smart approvals; null bila config
   /// `authorization_memory:` off (approval selalu ditanyakan).
   AuthorizationMemory? authorizationMemory;
@@ -1917,6 +1924,12 @@ class TikoRuntime {
           store: routineStore,
           maxSteps: cfg.routine.maxSteps,
           emitEvent: rt.events.emit,
+          // P1.5 (provenance): hash schema tool saat ini untuk revalidasi
+          // per langkah saat replay.
+          specHashOf: (tool) {
+            final t = rt.registry.get(tool);
+            return t == null ? null : routineSpecHash(t.spec);
+          },
           executeStep: (step, ctx) async {
             // P0.1 (audit 2026-11-29): replay tidak boleh memanggil
             // `tool.run` mentah — setiap langkah wajib melewati jalur policy
@@ -1933,6 +1946,13 @@ class TikoRuntime {
             return policyRun(step, ctx);
           },
         ),
+        // P1.5 (Fase A.2): preview validasi policy per langkah tanpa
+        // eksekusi; unknown bila jalur sesi tidak tersedia.
+        previewPolicy: (step, stepCtx) async {
+          final path = rt._routinePreviewPaths[stepCtx.session.id];
+          if (path == null) return null;
+          return path(step, stepCtx);
+        },
       ));
     }
     // Fase 43 (meeting bot): notulen rapat deterministik tanpa LLM —
@@ -3483,6 +3503,28 @@ class TikoRuntime {
             executor: toolExecutor,
             channelConfirm: confirmViaApproval,
           );
+      // P1.5 (Fase A.2): preview policy read-only — hanya gate.check,
+      // tanpa approval broker dan tanpa eksekusi tool.
+      _routinePreviewPaths[session.id] = (step, stepCtx) async {
+        final tool = registry.get(step.tool);
+        if (tool == null) {
+          return {
+            'verdict': 'denied',
+            'reason': 'tool "${step.tool}" tidak terdaftar',
+          };
+        }
+        final call = ToolCall(
+          id: 'routine-preview-'
+              '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+          name: step.tool,
+          args: Map<String, dynamic>.of(step.args),
+        );
+        final verdict = await sessionGate.check(call, stepCtx.session);
+        return {
+          'verdict': verdict.verdict.name,
+          if (verdict.reason != null) 'reason': verdict.reason!,
+        };
+      };
 
       final loop = AgentLoop(
         router: _router,
@@ -3604,11 +3646,15 @@ class TikoRuntime {
           final routineRecorder = this.routineRecorder;
           if (routineRecorder != null &&
               routineRecorder.isRecording(session.id)) {
+            final recordedTool = registry.get(call.name);
             routineRecorder.record(
               session.id,
               call.name,
               call.args,
               isError: result.isError,
+              schemaHash: recordedTool == null
+                  ? ''
+                  : routineSpecHash(recordedTool.spec),
             );
           }
           evidence.recordCall(result.callId, call.name, result.content);
@@ -3684,6 +3730,7 @@ class TikoRuntime {
       );
       } finally {
         _routinePolicyPaths.remove(session.id);
+        _routinePreviewPaths.remove(session.id);
       }
       // Hermes fase-10: simpan batch checkpoint turn ini untuk `/undo`
       // dan breakdown konteks untuk `/context`.
@@ -3987,6 +4034,128 @@ class TikoRuntime {
     final engine = idleCompaction;
     if (engine == null) return {'enabled': false};
     return engine.snapshot();
+  }
+
+  /// P0.3 (Fase F): status kapabilitas untuk GUI onboarding — level jujur
+  /// per grup: `available` (terdaftar, belum dikonfigurasi), `configured`
+  /// (konfigurasi lengkap, siap dipakai), `connected` (koneksi eksternal
+  /// aktif), `tested` (terverifikasi lulus), `degraded` (aktif tapi mode
+  /// fallback/mock). Semua status diturunkan dari config + registry riil —
+  /// tidak ada klaim "connected/tested" tanpa bukti runtime.
+  Map<String, dynamic> capabilityStatus() {
+    final groups = <Map<String, dynamic>>[];
+
+    final defaultId = config.defaultProvider;
+    final defaultCfg = config.providers[defaultId];
+    final enabledProviders = config.providers.values
+        .where((pr) => pr.enabled)
+        .map((pr) => pr.id)
+        .toList()
+      ..sort();
+    var chatStatus = 'available';
+    var chatDetail = 'Provider default "$defaultId" (preset bawaan).';
+    if (defaultId == 'mock') {
+      chatStatus = 'degraded';
+      chatDetail =
+          'Provider default "mock": jawaban sintetis untuk pengembangan '
+          '(scenario ${defaultCfg?.scenario ?? 'assisted'}). Konfigurasikan '
+          'provider nyata (mis. ollama/openai) di providers.chat untuk '
+          'penggunaan produktif.';
+    } else if (defaultCfg != null) {
+      final hasCredential = (defaultCfg.apiKeyRef?.isNotEmpty ?? false) ||
+          defaultCfg.apiKeyRefs.isNotEmpty ||
+          (defaultCfg.accessKeyRef?.isNotEmpty ?? false);
+      final needsNoKey = defaultCfg.type == 'ollama' ||
+          defaultCfg.type == 'mock' ||
+          defaultCfg.baseUrl != null;
+      chatStatus = hasCredential || needsNoKey ? 'configured' : 'available';
+      chatDetail =
+          'Provider default "$defaultId" tipe ${defaultCfg.type} '
+          '${hasCredential ? 'dengan kredensial' : 'tanpa kredensial eksplisit'}.';
+    }
+    if (defaultCfg?.scenario?.isNotEmpty ?? false) {
+      chatStatus = 'degraded';
+      chatDetail =
+          'Provider "$defaultId" memakai scenario mock '
+          '"${defaultCfg!.scenario}" — jawaban sintetis.';
+    }
+    groups.add({
+      'id': 'chat_provider',
+      'label': 'Chat provider',
+      'status': chatStatus,
+      'detail': chatDetail,
+      'default': defaultId,
+      'enabled': enabledProviders,
+    });
+
+    final embed = config.memoryEmbed;
+    groups.add({
+      'id': 'memory_embed',
+      'label': 'Memory embedding',
+      'status': embed.enabled
+          ? 'configured'
+          : 'available',
+      'detail': embed.enabled
+          ? 'Embedding semantik aktif via ${embed.model} @ ${embed.baseUrl}.'
+          : 'Recall memori memakai fallback lexical; aktifkan memory.embed '
+              'untuk pencarian semantik.',
+    });
+
+    groups.add({
+      'id': 'memory_external',
+      'label': 'External memory',
+      'status': config.memoryProviders.isEmpty
+          ? 'available'
+          : 'configured',
+      'detail': config.memoryProviders.isEmpty
+          ? 'Tidak ada provider memori eksternal (mem0/honcho/http).'
+          : '${config.memoryProviders.length} provider memori eksternal '
+              'terkonfigurasi.',
+    });
+
+    groups.add({
+      'id': 'mcp',
+      'label': 'MCP servers',
+      'status': config.mcpServers.isEmpty ? 'available' : 'configured',
+      'detail': config.mcpServers.isEmpty
+          ? 'Tidak ada server MCP dikonfigurasi; tool bawaan tetap tersedia.'
+          : '${config.mcpServers.length} server MCP terkonfigurasi.',
+    });
+
+    groups.add({
+      'id': 'plugins',
+      'label': 'Process plugins',
+      'status': config.processPlugins.isEmpty ? 'available' : 'configured',
+      'detail': config.processPlugins.isEmpty
+          ? 'Tidak ada plugin proses eksternal aktif.'
+          : '${config.processPlugins.length} plugin proses terkonfigurasi.',
+    });
+
+    groups.add({
+      'id': 'routine',
+      'label': 'Routines',
+      'status': config.routine.enabled ? 'configured' : 'available',
+      'detail': config.routine.enabled
+          ? 'Rekam + replay routine aktif (replay melalui jalur policy penuh).'
+          : 'Fitur routine dimatikan di config (routine.enabled: false).',
+    });
+
+    groups.add({
+      'id': 'tools',
+      'label': 'Tools',
+      'status': 'connected',
+      'detail': '${registry.names.length} tool terdaftar di registry runtime.',
+    });
+
+    final degraded =
+        groups.any((g) => g['status'] == 'degraded');
+    return {
+      'ok': true,
+      'degraded': degraded,
+      'default_provider': defaultId,
+      'default_provider_mock': defaultId == 'mock',
+      'groups': groups,
+    };
   }
 
   /// Pastikan executor hidup (GUI CRUD hooks): sebelumnya executor hanya

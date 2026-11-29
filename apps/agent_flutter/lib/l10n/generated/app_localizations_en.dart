@@ -2595,4 +2595,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatStatusOffline => 'offline';
+
+  @override
+  String get capabilityTitle => 'Capability status';
+
+  @override
+  String get capabilityDegradedBadge => 'degraded';
+
+  @override
+  String get capabilityEmpty => 'Capability data is not available yet.';
+
+  @override
+  String get capabilityLevelAvailable => 'available';
+
+  @override
+  String get capabilityLevelConfigured => 'configured';
+
+  @override
+  String get capabilityLevelConnected => 'connected';
+
+  @override
+  String get capabilityLevelTested => 'tested';
+
+  @override
+  String get capabilityLevelDegraded => 'degraded';
+
+  @override
+  String get capabilityLevelUnknown => 'unknown';
+
+  @override
+  String get capabilityLegendTitle => 'What the status levels mean';
+
+  @override
+  String get capabilityLegendAvailable =>
+      'Registered and ready to enable, but not configured yet.';
+
+  @override
+  String get capabilityLegendConfigured =>
+      'Fully configured (endpoint/credentials present) and ready to use.';
+
+  @override
+  String get capabilityLegendConnected =>
+      'Connection to the external service is currently active.';
+
+  @override
+  String get capabilityLegendTested => 'Verified passing checks (doctor/test).';
+
+  @override
+  String get capabilityLegendDegraded =>
+      'Active but using a fallback/mock — limited, development-grade output.';
+
+  @override
+  String get onboardingWelcomeTitle => 'Welcome to Tiko Agent';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'This app talks to the Tiko Agent daemon that runs the LLM, tools and safety gates. This wizard explains the initial state of your installation.';
+
+  @override
+  String get onboardingMockTitle => 'Default provider: mock';
+
+  @override
+  String get onboardingMockBodyDegraded =>
+      'Without extra configuration the agent uses the \"mock\" provider: replies are synthetic development stubs — not a real language model. Add a real provider (e.g. ollama or openai) on the Models & providers page.';
+
+  @override
+  String get onboardingMockBody =>
+      'Your chat provider is already configured (not mock). Live capability status is shown below.';
+
+  @override
+  String get onboardingFinishTitle => 'You\'re all set';
+
+  @override
+  String get onboardingFinishBody =>
+      'You can reopen this wizard anytime from Settings. Capability status always stays visible on the dashboard.';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingBack => 'Back';
+
+  @override
+  String get onboardingDone => 'Done';
 }

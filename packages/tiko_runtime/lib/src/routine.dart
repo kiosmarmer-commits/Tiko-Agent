@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 /// Fase 38 — Routines (paritas Grok Bot "observe → retain → rerun"): langkah
@@ -16,14 +17,28 @@ import 'package:path/path.dart' as p;
 /// - Data lokal: resep disimpan di `<dataDir>/routines/<id>.json` (atomic
 ///   tmp+rename), tanpa konten keluar.
 class RoutineStep {
-  RoutineStep({required this.tool, required this.args, this.argsHash = ''});
+  RoutineStep({
+    required this.tool,
+    required this.args,
+    this.argsHash = '',
+    this.schemaHash = '',
+  });
 
   final String tool;
   final Map<String, dynamic> args;
   final String argsHash;
 
-  Map<String, dynamic> toJson() =>
-      {'tool': tool, 'args': args, if (argsHash.isNotEmpty) 'args_hash': argsHash};
+  /// P1.5 (provenance): hash spesifikasi tool (`routineSpecHash`) saat
+  /// langkah terekam. Dipakai runner untuk revalidasi per langkah saat
+  /// replay — schema tool yang berubah sejak perekaman ditandai di report.
+  final String schemaHash;
+
+  Map<String, dynamic> toJson() => {
+        'tool': tool,
+        'args': args,
+        if (argsHash.isNotEmpty) 'args_hash': argsHash,
+        if (schemaHash.isNotEmpty) 'schema_hash': schemaHash,
+      };
 
   static RoutineStep? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -34,8 +49,22 @@ class RoutineStep {
       tool: tool.trim(),
       args: args is Map ? Map<String, dynamic>.from(args) : const {},
       argsHash: raw['args_hash'] is String ? raw['args_hash'] as String : '',
+      schemaHash:
+          raw['schema_hash'] is String ? raw['schema_hash'] as String : '',
     );
   }
+}
+
+/// P1.5 (provenance): hash stabil spesifikasi tool untuk revalidasi replay
+/// routine. Hanya aspek behavioral yang masuk hash (nama, schema argumen,
+/// risk) — description/timeout diubah tanpa efek tidak membatalkan resep.
+String routineSpecHash(ToolSpec spec) {
+  final canonical = const JsonEncoder.withIndent('  ').convert({
+    'name': spec.name,
+    'risk': spec.risk,
+    'input_schema': spec.inputSchema,
+  });
+  return sha256.convert(utf8.encode(canonical)).toString();
 }
 
 class RoutineRecipe {
@@ -48,6 +77,9 @@ class RoutineRecipe {
     this.runCount = 0,
     this.lastRunAt,
     this.lastStatus = '',
+    this.creatorSession = '',
+    this.creatorChannel = '',
+    this.creatorUser = '',
   });
 
   final String id;
@@ -58,6 +90,11 @@ class RoutineRecipe {
   int runCount;
   DateTime? lastRunAt;
   String lastStatus;
+
+  /// P1.5 (provenance): asal resep — sesi/channel/user yang merekam.
+  final String creatorSession;
+  final String creatorChannel;
+  final String creatorUser;
 
   static final RegExp idPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
 
@@ -72,6 +109,9 @@ class RoutineRecipe {
         'run_count': runCount,
         if (lastRunAt != null) 'last_run_at': lastRunAt!.toIso8601String(),
         'last_status': lastStatus,
+        if (creatorSession.isNotEmpty) 'creator_session': creatorSession,
+        if (creatorChannel.isNotEmpty) 'creator_channel': creatorChannel,
+        if (creatorUser.isNotEmpty) 'creator_user': creatorUser,
       };
 
   static RoutineRecipe? fromJson(Map<String, dynamic> json) {
@@ -98,6 +138,14 @@ class RoutineRecipe {
           ? DateTime.tryParse(json['last_run_at'] as String)?.toUtc()
           : null,
       lastStatus: json['last_status'] is String ? json['last_status'] as String : '',
+      creatorSession: json['creator_session'] is String
+          ? json['creator_session'] as String
+          : '',
+      creatorChannel: json['creator_channel'] is String
+          ? json['creator_channel'] as String
+          : '',
+      creatorUser:
+          json['creator_user'] is String ? json['creator_user'] as String : '',
     );
   }
 }
@@ -108,6 +156,7 @@ class RoutineRunStepReport {
     required this.tool,
     required this.ok,
     this.error = '',
+    this.schemaWarning = '',
   });
 
   final int index;
@@ -115,11 +164,70 @@ class RoutineRunStepReport {
   final bool ok;
   final String error;
 
+  /// P1.5 (provenance): peringatan revalidasi schema tool saat replay
+  /// (kosong = schema cocok atau tidak tersedia hash perekamannya).
+  final String schemaWarning;
+
   Map<String, dynamic> toJson() => {
         'index': index,
         'tool': tool,
         'ok': ok,
         if (error.isNotEmpty) 'error': error,
+        if (schemaWarning.isNotEmpty) 'schema_warning': schemaWarning,
+      };
+}
+
+/// P1.5 (Fase A.2): hasil validasi policy satu langkah pada preview —
+/// read-only, tidak mengeksekusi tool.
+class RoutinePreviewStepReport {
+  RoutinePreviewStepReport({
+    required this.index,
+    required this.tool,
+    required this.verdict,
+    this.reason = '',
+    this.schemaWarning = '',
+  });
+
+  final int index;
+  final String tool;
+
+  /// allowed | needs_confirm | denied | unknown
+  final String verdict;
+  final String reason;
+  final String schemaWarning;
+
+  Map<String, dynamic> toJson() => {
+        'index': index,
+        'tool': tool,
+        'verdict': verdict,
+        if (reason.isNotEmpty) 'reason': reason,
+        if (schemaWarning.isNotEmpty) 'schema_warning': schemaWarning,
+      };
+}
+
+/// P1.5 (Fase A.2): laporan preview routine — validasi policy per langkah
+/// tanpa eksekusi. `ok` false bila ada langkah denied/unknown.
+class RoutinePreviewReport {
+  RoutinePreviewReport({
+    required this.recipeId,
+    required this.total,
+    required this.ok,
+    required this.steps,
+    this.error = '',
+  });
+
+  final String recipeId;
+  final int total;
+  final bool ok;
+  final List<RoutinePreviewStepReport> steps;
+  final String error;
+
+  Map<String, dynamic> toJson() => {
+        'recipe_id': recipeId,
+        'total': total,
+        'ok': ok,
+        if (error.isNotEmpty) 'error': error,
+        'steps': steps.map((s) => s.toJson()).toList(),
       };
 }
 
@@ -236,12 +344,14 @@ class RoutineRecorder {
 
   /// Rekam satu langkah. Diabaikan bila tidak sedang merekam atau resep
   /// sudah penuh (cap [maxSteps] — resep panjang tidak aman direplay).
+  /// [schemaHash] (P1.5) menyimpan hash spesifikasi tool saat perekaman
+  /// untuk revalidasi per langkah saat replay.
   void record(String sessionId, String tool, Map<String, dynamic> args,
-      {required bool isError}) {
+      {required bool isError, String schemaHash = ''}) {
     final buffer = _buffers[sessionId];
     if (buffer == null || isError || buffer.length >= maxSteps) return;
     final clamped = _clampArgs(args);
-    buffer.add(RoutineStep(tool: tool, args: clamped));
+    buffer.add(RoutineStep(tool: tool, args: clamped, schemaHash: schemaHash));
   }
 
   /// Hentikan rekaman; mengembalikan langkah terekam (kosong bila tak ada).
@@ -272,6 +382,8 @@ class RoutineRunner {
     required this.executeStep,
     this.maxSteps = 64,
     this.emitEvent,
+    this.specHashOf,
+    this.requireSchemaMatch = false,
   });
 
   final RoutineStore store;
@@ -279,6 +391,28 @@ class RoutineRunner {
       executeStep;
   final int maxSteps;
   final void Function(String event, Map<String, dynamic> payload)? emitEvent;
+
+  /// P1.5 (provenance): hash schema tool saat ini untuk revalidasi per
+  /// langkah. Null/unknown tool → null.
+  final String? Function(String tool)? specHashOf;
+
+  /// P1.5: true → langkah dengan schema tool yang berubah sejak perekaman
+  /// gagal sebelum eksekusi. Default false (warning di report, tetap jalan).
+  final bool requireSchemaMatch;
+
+  /// Peringatan revalidasi schema untuk satu langkah (kosong = cocok).
+  String schemaWarningFor(RoutineStep step) {
+    final hashOf = specHashOf;
+    if (hashOf == null || step.schemaHash.isEmpty) return '';
+    final current = hashOf(step.tool);
+    if (current == null) {
+      return 'tool "${step.tool}" tidak terdaftar saat revalidasi';
+    }
+    if (current != step.schemaHash) {
+      return 'schema tool "${step.tool}" berubah sejak resep direkam';
+    }
+    return '';
+  }
 
   Future<RoutineRunReport> run(
     String recipeId, {
@@ -316,9 +450,28 @@ class RoutineRunner {
     var failure = '';
     for (var i = 0; i < recipe.steps.length; i++) {
       final step = recipe.steps[i];
+      final schemaWarning = schemaWarningFor(step);
       if (dryRun) {
-        reports.add(RoutineRunStepReport(index: i, tool: step.tool, ok: true));
+        reports.add(RoutineRunStepReport(
+          index: i,
+          tool: step.tool,
+          ok: true,
+          schemaWarning: schemaWarning,
+        ));
         continue;
+      }
+      if (requireSchemaMatch && schemaWarning.isNotEmpty) {
+        executed++;
+        ok = false;
+        reports.add(RoutineRunStepReport(
+          index: i,
+          tool: step.tool,
+          ok: false,
+          error: schemaWarning,
+          schemaWarning: schemaWarning,
+        ));
+        failure = 'langkah $i (${step.tool}) ditolak: $schemaWarning';
+        break;
       }
       try {
         final result = await executeStep(step, ctx);
@@ -329,6 +482,7 @@ class RoutineRunner {
           tool: step.tool,
           ok: stepOk,
           error: stepOk ? '' : _clip(result.content),
+          schemaWarning: schemaWarning,
         ));
         if (!stepOk) {
           ok = false;
@@ -343,6 +497,7 @@ class RoutineRunner {
           tool: step.tool,
           ok: false,
           error: _clip('$e'),
+          schemaWarning: schemaWarning,
         ));
         failure = 'langkah $i (${step.tool}) melempar error: ${_clip('$e')}';
         if (!continueOnError) break;
@@ -390,11 +545,18 @@ class RoutineTool implements Tool {
     required this.store,
     required this.recorder,
     required this.runner,
+    this.previewPolicy,
   });
 
   final RoutineStore store;
   final RoutineRecorder recorder;
   final RoutineRunner runner;
+
+  /// P1.5 (Fase A.2): validasi policy read-only per langkah untuk preview.
+  /// Return `{'verdict': ..., 'reason': ...}` atau null bila jalur policy
+  /// sesi tidak tersedia (preview di luar turn chat).
+  final Future<Map<String, String>?> Function(RoutineStep step,
+      ToolContext ctx)? previewPolicy;
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -402,7 +564,7 @@ class RoutineTool implements Tool {
         description:
             'Kelola routine: rekam langkah tool-call sukses menjadi resep '
             'deterministik lalu jalankan ulang tanpa LLM. Actions: list, '
-            'show, record_start, record_stop, run, delete.',
+            'show, record_start, record_stop, preview, run, delete.',
         inputSchema: {
           'type': 'object',
           'properties': {
@@ -413,6 +575,7 @@ class RoutineTool implements Tool {
                 'show',
                 'record_start',
                 'record_stop',
+                'preview',
                 'run',
                 'delete',
               ],
@@ -525,12 +688,91 @@ class RoutineTool implements Tool {
             runCount: existing?.runCount ?? 0,
             lastRunAt: existing?.lastRunAt,
             lastStatus: existing?.lastStatus ?? '',
+            creatorSession: existing?.creatorSession.isNotEmpty == true
+                ? existing!.creatorSession
+                : ctx.session.id,
+            creatorChannel: existing?.creatorChannel.isNotEmpty == true
+                ? existing!.creatorChannel
+                : ctx.session.channel,
+            creatorUser: existing?.creatorUser.isNotEmpty == true
+                ? existing!.creatorUser
+                : ctx.session.userKey,
           );
           await store.save(recipe);
           return ToolResult(
             callId: '',
             content: 'Routine "$name" disimpan: ${steps.length} langkah. '
                 'Jalankan dengan action=run.',
+          );
+
+        case 'preview':
+          if (name.isEmpty) {
+            return const ToolResult(
+                callId: '', content: 'name wajib untuk action preview.', isError: true);
+          }
+          final recipe = store.get(name);
+          if (recipe == null) {
+            return ToolResult(
+                callId: '', content: 'Routine "$name" tidak dikenal.', isError: true);
+          }
+          if (recipe.steps.length > runner.maxSteps) {
+            return ToolResult(
+              callId: '',
+              content:
+                  'resep memiliki ${recipe.steps.length} langkah, melebihi cap '
+                  '${runner.maxSteps}',
+              isError: true,
+            );
+          }
+          final previews = <RoutinePreviewStepReport>[];
+          var previewOk = true;
+          var previewFailure = '';
+          for (var i = 0; i < recipe.steps.length; i++) {
+            final step = recipe.steps[i];
+            final schemaWarning = runner.schemaWarningFor(step);
+            Map<String, String>? verdict;
+            final policy = previewPolicy;
+            if (policy != null) {
+              try {
+                verdict = await policy(step, ctx);
+              } catch (e) {
+                verdict = {
+                  'verdict': 'unknown',
+                  'reason': 'validasi policy gagal: ${RoutineRunner._clip('$e')}',
+                };
+              }
+            }
+            verdict ??= {
+              'verdict': 'unknown',
+              'reason':
+                  'jalur policy sesi tidak tersedia (preview di luar turn '
+                  'chat — jalankan ulang dari sesi chat)',
+            };
+            final v = verdict['verdict'] ?? 'unknown';
+            if (v == 'denied' || v == 'unknown') {
+              previewOk = false;
+              previewFailure = 'langkah $i (${step.tool}) $v: '
+                  '${verdict['reason'] ?? ''}';
+            }
+            previews.add(RoutinePreviewStepReport(
+              index: i,
+              tool: step.tool,
+              verdict: v,
+              reason: verdict['reason'] ?? '',
+              schemaWarning: schemaWarning,
+            ));
+          }
+          return ToolResult(
+            callId: '',
+            content: const JsonEncoder.withIndent('  ')
+                .convert(RoutinePreviewReport(
+              recipeId: recipe.id,
+              total: recipe.steps.length,
+              ok: previewOk,
+              steps: previews,
+              error: previewFailure,
+            ).toJson()),
+            isError: !previewOk,
           );
 
         case 'run':
@@ -572,7 +814,7 @@ class RoutineTool implements Tool {
             callId: '',
             content:
                 'action tidak dikenal. Gunakan: list, show, record_start, '
-                'record_stop, run, delete.',
+                'record_stop, preview, run, delete.',
             isError: true,
           );
       }

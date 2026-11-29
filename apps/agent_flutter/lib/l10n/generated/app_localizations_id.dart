@@ -2599,4 +2599,88 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get chatStatusOffline => 'offline';
+
+  @override
+  String get capabilityTitle => 'Status kapabilitas';
+
+  @override
+  String get capabilityDegradedBadge => 'menurun';
+
+  @override
+  String get capabilityEmpty => 'Data kapabilitas belum tersedia.';
+
+  @override
+  String get capabilityLevelAvailable => 'tersedia';
+
+  @override
+  String get capabilityLevelConfigured => 'terkonfigurasi';
+
+  @override
+  String get capabilityLevelConnected => 'terhubung';
+
+  @override
+  String get capabilityLevelTested => 'teruji';
+
+  @override
+  String get capabilityLevelDegraded => 'menurun';
+
+  @override
+  String get capabilityLevelUnknown => 'tidak diketahui';
+
+  @override
+  String get capabilityLegendTitle => 'Arti level status';
+
+  @override
+  String get capabilityLegendAvailable =>
+      'Fitur terdaftar dan siap diaktifkan, tetapi belum dikonfigurasi.';
+
+  @override
+  String get capabilityLegendConfigured =>
+      'Konfigurasi lengkap (endpoint/kredensial ada) dan siap dipakai.';
+
+  @override
+  String get capabilityLegendConnected =>
+      'Koneksi ke layanan eksternal sedang aktif.';
+
+  @override
+  String get capabilityLegendTested =>
+      'Sudah diverifikasi lulus pemeriksaan (doctor/test).';
+
+  @override
+  String get capabilityLegendDegraded =>
+      'Aktif, tetapi memakai fallback/mock — hasil terbatas untuk pengembangan.';
+
+  @override
+  String get onboardingWelcomeTitle => 'Selamat datang di Tiko Agent';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'Aplikasi ini berkomunikasi dengan daemon Tiko Agent yang menjalankan LLM, tools, dan gate keamanan. Wizard ini menjelaskan kondisi awal instalasi Anda.';
+
+  @override
+  String get onboardingMockTitle => 'Provider default: mock';
+
+  @override
+  String get onboardingMockBodyDegraded =>
+      'Tanpa konfigurasi tambahan, agent memakai provider \"mock\": jawaban bersifat sintetis untuk pengembangan — bukan model bahasa sungguhan. Tambahkan provider nyata (mis. ollama atau openai) di halaman Models & providers.';
+
+  @override
+  String get onboardingMockBody =>
+      'Provider chat sudah dikonfigurasi (bukan mock). Status tiap kapabilitas ditampilkan di bawah ini.';
+
+  @override
+  String get onboardingFinishTitle => 'Semua siap';
+
+  @override
+  String get onboardingFinishBody =>
+      'Anda bisa membuka wizard ini lagi kapan saja dari Settings. Status kapabilitas selalu terlihat di dashboard.';
+
+  @override
+  String get onboardingNext => 'Lanjut';
+
+  @override
+  String get onboardingBack => 'Kembali';
+
+  @override
+  String get onboardingDone => 'Selesai';
 }

@@ -4375,6 +4375,156 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'offline'**
   String get chatStatusOffline;
+
+  /// No description provided for @capabilityTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Status kapabilitas'**
+  String get capabilityTitle;
+
+  /// No description provided for @capabilityDegradedBadge.
+  ///
+  /// In id, this message translates to:
+  /// **'menurun'**
+  String get capabilityDegradedBadge;
+
+  /// No description provided for @capabilityEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Data kapabilitas belum tersedia.'**
+  String get capabilityEmpty;
+
+  /// No description provided for @capabilityLevelAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'tersedia'**
+  String get capabilityLevelAvailable;
+
+  /// No description provided for @capabilityLevelConfigured.
+  ///
+  /// In id, this message translates to:
+  /// **'terkonfigurasi'**
+  String get capabilityLevelConfigured;
+
+  /// No description provided for @capabilityLevelConnected.
+  ///
+  /// In id, this message translates to:
+  /// **'terhubung'**
+  String get capabilityLevelConnected;
+
+  /// No description provided for @capabilityLevelTested.
+  ///
+  /// In id, this message translates to:
+  /// **'teruji'**
+  String get capabilityLevelTested;
+
+  /// No description provided for @capabilityLevelDegraded.
+  ///
+  /// In id, this message translates to:
+  /// **'menurun'**
+  String get capabilityLevelDegraded;
+
+  /// No description provided for @capabilityLevelUnknown.
+  ///
+  /// In id, this message translates to:
+  /// **'tidak diketahui'**
+  String get capabilityLevelUnknown;
+
+  /// No description provided for @capabilityLegendTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Arti level status'**
+  String get capabilityLegendTitle;
+
+  /// No description provided for @capabilityLegendAvailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Fitur terdaftar dan siap diaktifkan, tetapi belum dikonfigurasi.'**
+  String get capabilityLegendAvailable;
+
+  /// No description provided for @capabilityLegendConfigured.
+  ///
+  /// In id, this message translates to:
+  /// **'Konfigurasi lengkap (endpoint/kredensial ada) dan siap dipakai.'**
+  String get capabilityLegendConfigured;
+
+  /// No description provided for @capabilityLegendConnected.
+  ///
+  /// In id, this message translates to:
+  /// **'Koneksi ke layanan eksternal sedang aktif.'**
+  String get capabilityLegendConnected;
+
+  /// No description provided for @capabilityLegendTested.
+  ///
+  /// In id, this message translates to:
+  /// **'Sudah diverifikasi lulus pemeriksaan (doctor/test).'**
+  String get capabilityLegendTested;
+
+  /// No description provided for @capabilityLegendDegraded.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktif, tetapi memakai fallback/mock — hasil terbatas untuk pengembangan.'**
+  String get capabilityLegendDegraded;
+
+  /// No description provided for @onboardingWelcomeTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Selamat datang di Tiko Agent'**
+  String get onboardingWelcomeTitle;
+
+  /// No description provided for @onboardingWelcomeBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Aplikasi ini berkomunikasi dengan daemon Tiko Agent yang menjalankan LLM, tools, dan gate keamanan. Wizard ini menjelaskan kondisi awal instalasi Anda.'**
+  String get onboardingWelcomeBody;
+
+  /// No description provided for @onboardingMockTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider default: mock'**
+  String get onboardingMockTitle;
+
+  /// No description provided for @onboardingMockBodyDegraded.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanpa konfigurasi tambahan, agent memakai provider \"mock\": jawaban bersifat sintetis untuk pengembangan — bukan model bahasa sungguhan. Tambahkan provider nyata (mis. ollama atau openai) di halaman Models & providers.'**
+  String get onboardingMockBodyDegraded;
+
+  /// No description provided for @onboardingMockBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider chat sudah dikonfigurasi (bukan mock). Status tiap kapabilitas ditampilkan di bawah ini.'**
+  String get onboardingMockBody;
+
+  /// No description provided for @onboardingFinishTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Semua siap'**
+  String get onboardingFinishTitle;
+
+  /// No description provided for @onboardingFinishBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Anda bisa membuka wizard ini lagi kapan saja dari Settings. Status kapabilitas selalu terlihat di dashboard.'**
+  String get onboardingFinishBody;
+
+  /// No description provided for @onboardingNext.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjut'**
+  String get onboardingNext;
+
+  /// No description provided for @onboardingBack.
+  ///
+  /// In id, this message translates to:
+  /// **'Kembali'**
+  String get onboardingBack;
+
+  /// No description provided for @onboardingDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesai'**
+  String get onboardingDone;
 }
 
 class _AppLocalizationsDelegate

@@ -45,6 +45,8 @@ import 'ui/runs_page.dart';
 import 'ui/surfaces_view.dart';
 import 'ui/security_view.dart';
 import 'ui/skills_view.dart';
+import 'ui/capability_status_view.dart';
+import 'ui/onboarding_wizard.dart';
 import 'ui/settings_store.dart';
 import 'ui/settings_view.dart';
 import 'ui/smart_home_view.dart';
@@ -145,6 +147,8 @@ class _AgentAppState extends State<AgentApp> {
 
   Map<String, dynamic>? status;
   Map<String, dynamic>? caps;
+  CapabilitySnapshot? capabilitySnapshot;
+  bool _onboardingShown = false;
   List<Map<String, dynamic>> doctor = [];
   List<SessionSummary> sessions = [];
   List<ApprovalSummary> approvals = [];
@@ -298,7 +302,9 @@ class _AgentAppState extends State<AgentApp> {
         jobsSnapshot = results[15] as JobsSnapshot;
         securitySnapshot = results[16] as SecuritySnapshot;
         hooksSnapshot = results[17] as HooksSnapshot;
+        capabilitySnapshot = CapabilitySnapshot.tryFromMap(caps);
       });
+      _maybeShowOnboarding();
       if (!_eventFeedStarted) {
         _eventFeedStarted = true;
         _startEventFeed();
@@ -313,6 +319,28 @@ class _AgentAppState extends State<AgentApp> {
         if (mounted) setState(() => loadingAdmin = false);
       }
     }
+  }
+
+  /// P0.3 (Fase F): wizard onboarding sekali per perangkat, setelah data
+  /// kapabilitas pertama berhasil dimuat.
+  void _maybeShowOnboarding() {
+    if (_onboardingShown ||
+        !mounted ||
+        settings.onboardingDone ||
+        capabilitySnapshot == null) {
+      return;
+    }
+    _onboardingShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(maybeShowOnboardingWizard(
+        context,
+        onboardingDone: settings.onboardingDone,
+        caps: capabilitySnapshot,
+        onComplete: () =>
+            _applySettings(settings.copyWith(onboardingDone: true)),
+      ));
+    });
   }
 
   Future<void> _queryAudit(
@@ -1110,6 +1138,7 @@ class _AgentAppState extends State<AgentApp> {
         return _DashboardPage(
           status: status,
           caps: caps,
+          capabilitySnapshot: capabilitySnapshot,
           doctor: doctor,
           events: events,
           approvals: approvals,
@@ -3387,6 +3416,7 @@ class _DashboardPage extends StatelessWidget {
   const _DashboardPage({
     required this.status,
     required this.caps,
+    required this.capabilitySnapshot,
     required this.doctor,
     required this.events,
     required this.approvals,
@@ -3398,6 +3428,7 @@ class _DashboardPage extends StatelessWidget {
 
   final Map<String, dynamic>? status;
   final Map<String, dynamic>? caps;
+  final CapabilitySnapshot? capabilitySnapshot;
   final List<Map<String, dynamic>> doctor;
   final List<RuntimeEvent> events;
   final List<ApprovalSummary> approvals;
@@ -3444,6 +3475,11 @@ class _DashboardPage extends StatelessWidget {
                       'sandbox: ${status?['sandbox'] ?? caps?['sandbox'] ?? '—'}',
                       style: const TextStyle(height: 1.5),
                     ),
+                  ),
+                  _Card(
+                    title: loc.capabilityTitle,
+                    child: CapabilityStatusSection(
+                        snapshot: capabilitySnapshot),
                   ),
                   _Card(
                     title: loc.routingCard,

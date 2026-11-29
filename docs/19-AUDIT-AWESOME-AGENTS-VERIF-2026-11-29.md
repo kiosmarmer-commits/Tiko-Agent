@@ -71,12 +71,12 @@ Setiap klaim diverifikasi langsung ke kode pada snapshot yang sama:
 - `dart analyze` pada semua file yang diubah: 0 issue baru (hanya info pre-existing di file lama: `raptor_tree.dart`, 2 info baseline `tiko_runtime.dart`).
 - `dart test`: `agent_memory` 185 pass, `agent_core` 564 pass, `tiko_runtime` 762 pass (+2 test baru).
 
-## 5. Work lanjutan (dari laporan, belum diimplementasikan)
+## 5. Work lanjutan (dari laporan)
 
 Prioritas mengikuti roadmap Fase A–F laporan:
 
-1. **P1.5** — provenance routine: hash versi tool schema, creator, timestamp, source session, per-step revalidation (Fase A.2: routine preview + dry-run policy validation).
-2. **P0.3** — capability status GUI: available/configured/connected/tested/degraded di Flutter client + wizard onboarding yang menjelaskan default provider `mock` (Fase F).
+1. ✅ **P1.5** — provenance routine (diimplementasikan, PR round-3): hash schema tool (`routineSpecHash`, sha256 atas nama+risk+inputSchema) disimpan per langkah (`schema_hash`), provenance resep (`creator_session/channel/user`, timestamp `created_at/updated_at`), revalidasi per langkah saat replay (`schema_warning` di report; `requireSchemaMatch` untuk mode strict), plus **Fase A.2**: action `preview` — validasi policy read-only per langkah (`_routinePreviewPaths`, gate.check tanpa approval/eksekusi) + schema warning tanpa menjalankan tool; unknown/fail-closed bila di luar turn chat.
+2. ✅ **P0.3** — capability status GUI (diimplementasikan, PR round-3): `TikoRuntime.capabilityStatus()` menghasilkan level jujur per grup (available/configured/connected/tested/degraded) dari config + registry riil; disajikan via `GET /v1/capabilities` (agentd `capabilitiesProvider`, field lama dipertahankan); klien Flutter menampilkan section **Status kapabilitas** di dashboard (+ dialog legend) dan **wizard onboarding** first-run (3 langkah) yang menjelaskan default provider `mock` — flag `ui.onboardingDone` di settings store.
 3. **P1.3 lanjutan** — evidence completion: git diff + lint/test exit code sebagai bukti critic (Fase A.4 penuh, Fase B).
 4. **P1.2 lanjutan** — wire `PlanExecuteOrchestrator` ke runtime dengan output riil, atau hapus klaim ALG-02 full path dari docs bila tidak.
 5. Benchmark internal (Fase §11 laporan): SWE-bench subset, tool-use, RAG golden Q&A — prasyarat klaim "setara" dengan agent terbaik.
