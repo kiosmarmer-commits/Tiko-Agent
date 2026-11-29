@@ -150,14 +150,14 @@ void main() {
     expect(hosts, isNot(contains('api.tavily.com')));
   });
 
-  test('Tavily hasil kosong mengembalikan tidak ada hasil', () async {
+  test('Tavily hasil kosong dilompati ke provider berikutnya (fallback 0 hasil)', () async {
     final (client, hosts) = _recordingClient((request) async {
       if (request.url.host == '127.0.0.1') return _searxDown(request);
       return http.Response(jsonEncode({'results': <dynamic>[]}), 200);
     });
     final r = await _run(_tool(client: client, key: 'tvly-test'));
-    expect(r.isError, isFalse);
-    expect(r.content, 'Tidak ada hasil.');
+    expect(r.isError, isTrue);
+    expect(r.content, contains('[tavily] 0 hasil'));
     expect(hosts, contains('api.tavily.com'));
   });
 
