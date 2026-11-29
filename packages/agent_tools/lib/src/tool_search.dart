@@ -53,6 +53,28 @@ const Map<String, List<String>> _synonyms = {
   'perbarui': ['update', 'edit'],
   'kirim': ['send'],
   'send': ['kirim'],
+  // R12 — hasil ToolRet-lite: gap kosakata natural → istilah tool.
+  'ubah': ['patch', 'edit', 'update'],
+  'patch': ['ubah', 'edit'],
+  'edit': ['ubah', 'patch'],
+  'berita': ['web', 'news', 'search'],
+  'terbaru': ['web', 'news'],
+  'temukan': ['find', 'cari', 'search'],
+  'definisi': ['code', 'kode', 'class'],
+  'kelas': ['class', 'code', 'kode'],
+  'commit': ['git'],
+  'git': ['commit'],
+  'backup': ['schedule', 'jadwal', 'cron'],
+  'tabel': ['database', 'sqlite', 'db'],
+  'database': ['sqlite', 'db'],
+  'biaya': ['cost', 'usage', 'token'],
+  'invoice': ['session', 'riwayat', 'sesi'],
+  'riwayat': ['session', 'sesi'],
+  'sesi': ['session', 'riwayat'],
+  'error': ['log', 'observability'],
+  'gagal': ['log', 'error', 'observability'],
+  'log': ['error', 'observability'],
+  'dokumen': ['rag', 'dokumentasi', 'docs'],
 };
 
 /// Ranks [specs] against [query] and returns the top [k] most relevant.

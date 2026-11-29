@@ -1596,6 +1596,45 @@ class TikoRuntime {
         });
       } catch (_) {} // best-effort
     };
+    // R8 (docs/22) — HyDE opsional (`agent.rag_hyde`, default false):
+    // dokumen hipotetis dari LLM auxiliar jadi variant retrieval ekstra.
+    // Fail-soft total: tanpa provider auxiliar, error, atau timeout → null.
+    if (cfg.agentRagHyde) {
+      rt.ragPipeline.hypothesizer = (query) async {
+        final aux = rt.auxiliaryLlm();
+        if (aux == null) return null;
+        final clipped =
+            query.trim().length > 400 ? query.trim().substring(0, 400) : query.trim();
+        final req = ChatRequest(
+          messages: [
+            const ChatMessage(
+              role: 'system',
+              content: 'Anda generator dokumen hipotetis untuk retrieval '
+                  '(HyDE). Tulis SATU paragraf pendek (maks 100 kata) yang '
+                  'menyerupai dokumen paling relevan untuk query berikut. '
+                  'Hanya paragraf, tanpa penjelasan.',
+            ),
+            ChatMessage(role: 'user', content: clipped),
+          ],
+          stream: false,
+          temperature: 0.3,
+          maxTokens: 200,
+        );
+        final buf = StringBuffer();
+        await for (final e
+            in aux.chat(req).timeout(const Duration(seconds: 15))) {
+          switch (e) {
+            case LlmTextDelta(:final delta):
+              buf.write(delta);
+            case LlmError():
+              return null;
+            default:
+              break;
+          }
+        }
+        return buf.toString();
+      };
+    }
     // Fase F3 (docs/15 §4): probe log read-only + ringkasan run terakhir.
     rt.registry.register(LogProbeTool(
       logsDir: abs(cfg.logsDir),

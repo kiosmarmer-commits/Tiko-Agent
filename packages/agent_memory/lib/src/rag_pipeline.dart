@@ -272,6 +272,7 @@ class RagPipeline {
     this.expander = const QueryExpander(),
     this.maxConcurrency = 4,
     this.onEmbedError,
+    this.hypothesizer,
     this.vectorCache,
   }) : assert(maxConcurrency >= 1 && maxConcurrency <= 16);
 
@@ -290,6 +291,13 @@ class RagPipeline {
   /// Mutable karena host meng-wire-nya setelah pipeline dibangun (event bus
   /// runtime belum tersedia saat `TikoRuntime.create()` membangun pipeline).
   void Function(String meta, Object? error)? onEmbedError;
+
+  /// R8 (docs/22, Gao et al. 2023 "Precise Zero-Shot Dense Retrieval") —
+  /// hypothesizer opsional: LLM membangkitkan dokumen hipotetis untuk
+  /// query, lalu teks itu dipakai sebagai variant ekstra di fan-out
+  /// retrieval (HyDE). Null/throw/empty = perilaku lama. Mutable karena
+  /// di-wire host setelah runtime selesai dibangun (butuh LLM provider).
+  Future<String?> Function(String query)? hypothesizer;
 
   /// RAG-02 — persistensi cache embedding chunk; null = cache in-memory
   /// saja (perilaku lama). Dimuat host saat startup, disimpan quietly
@@ -438,6 +446,20 @@ class RagPipeline {
       return const RagResult(hits: [], context: '');
     }
     final variants = expander.expand(query);
+    // R8 — HyDE: dokumen hipotetis dari LLM jadi variant ekstra; fail-soft
+    // (gagal membangkitkan → variant biasa saja).
+    final hypo = hypothesizer;
+    if (hypo != null) {
+      try {
+        final doc = await hypo(query);
+        final t = doc?.trim() ?? '';
+        if (t.isNotEmpty && !variants.contains(t)) {
+          variants.add(t);
+        }
+      } catch (_) {
+        // best-effort
+      }
+    }
     final fused = <String, double>{};
     // Fan-out variant konkuren terbatas; hasil dipertahankan urut agar
     // akumulasi skor (dan ranking) deterministik sama dengan sekuensial.

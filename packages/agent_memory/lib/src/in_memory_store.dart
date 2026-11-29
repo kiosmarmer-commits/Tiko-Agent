@@ -7,7 +7,12 @@ import 'package:uuid/uuid.dart';
 ///
 /// Production path will swap to drift + SQLite FTS5 (see schema.sql).
 class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
-  InMemoryStore({this.vectorIndex, this.embedder, this.recencyHalfLifeDays});
+  InMemoryStore({
+    this.vectorIndex,
+    this.embedder,
+    this.recencyHalfLifeDays,
+    this.linkFacts = false,
+  });
 
   final VectorIndex? vectorIndex;
   final Future<List<double>> Function(String text)? embedder;
@@ -17,6 +22,12 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
   /// createdAt. Null (default) mematikan peluruhan — perilaku lama tetap.
   /// Referensi: time-decay retrieval (Campos et al. 2014, IR survey).
   final double? recencyHalfLifeDays;
+
+  /// R3 (docs/22, HippoRAG; Gutiérrez et al. 2024) — ekspansi satu
+  /// lompatan antar-fakta via entity link (opt-in, default false): token
+  /// langka (df ≤ 3, panjang ≥ 4) dianggap entitas; fakta yang berbagi
+  /// entitas dengan 3 hit teratas ditambahkan dengan skor turunan 0.3×.
+  final bool linkFacts;
 
   final List<Message> messages = [];
   final Map<String, Fact> facts = {};
@@ -107,6 +118,22 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
       if (byScore != 0) return byScore;
       return a.id.compareTo(b.id);
     });
+
+    // R3 — HippoRAG-lite: ekspansi satu lompatan dari entitas hit teratas
+    // (opt-in) sebelum fusi hybrid, sehingga fakta terkait ikut kandidat.
+    if (linkFacts && textHits.isNotEmpty) {
+      textHits.addAll(_expandLinkedFacts(
+        textHits,
+        k: k,
+        ownerKey: ownerKey,
+        now: now,
+      ));
+      textHits.sort((a, b) {
+        final byScore = b.score.compareTo(a.score);
+        if (byScore != 0) return byScore;
+        return a.id.compareTo(b.id);
+      });
+    }
 
     // Hybrid: merge with vector if available (simple RRF).
     if (vectorIndex != null && embedder != null && query.trim().isNotEmpty) {
@@ -237,6 +264,43 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
       .toList();
 
   Set<String> _tokens(String s) => _tokenList(s).toSet();
+
+  /// R3 — satu lompatan: entitas = token langka korpus (df ≤ 3, len ≥ 4);
+  /// fakta terhubung yang belum jadi hit diberi skor 0.3 × (entitas
+  /// bersama / jumlah entitas hit asal), maks k tambahan.
+  List<MemoryHit> _expandLinkedFacts(
+    List<MemoryHit> base, {
+    required int k,
+    required String? ownerKey,
+    required DateTime now,
+  }) {
+    final df = <String, int>{};
+    for (final f in facts.values) {
+      for (final t in _tokens(f.text)) {
+        df[t] = (df[t] ?? 0) + 1;
+      }
+    }
+    bool isEntity(String t) => t.length >= 4 && (df[t] ?? 0) > 0 && df[t]! <= 3;
+    final seen = base.map((h) => h.id).toSet();
+    final added = <MemoryHit>[];
+    for (final hit in base.take(3)) {
+      final ents = _tokens(hit.text).where(isEntity).toSet();
+      if (ents.isEmpty) continue;
+      for (final f in facts.values) {
+        if (seen.contains(f.id)) continue;
+        if ((ownerKey != null && f.ownerKey != ownerKey) ||
+            f.isExpiredAt(now)) {
+          continue;
+        }
+        final shared = ents.intersection(_tokens(f.text)).length;
+        if (shared == 0) continue;
+        added.add(_hit(f, hit.score * 0.3 * shared / ents.length));
+        seen.add(f.id);
+        if (added.length >= k) return added;
+      }
+    }
+    return added;
+  }
 
   /// BM25F lexical ranking (Robertson et al. 2004; Zaragoza et al. 2004):
   /// dua field berbobot — teks fakta (w=1.0) dan kind fact/preference/episode
