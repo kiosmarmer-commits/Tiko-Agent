@@ -1382,6 +1382,9 @@ class TikoRuntime {
         jobOutputs: jobOutputs,
         errorMemory: errorMemory,
       ))
+      // R7 (docs/22) — db_search read-only; allowlist dari config
+      // (agent.db_search_paths). Kosong berarti tool menolak semua path.
+      ..register(DbSearchTool(allowedPaths: cfg.agentDbSearchPaths))
       ..register(MemoryUpdateTool(memory))
       ..register(MemoryForgetTool(memory));
     // S22 — tool `code_semantic` terdaftar bila `code.index.enabled` (default

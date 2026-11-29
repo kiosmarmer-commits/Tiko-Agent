@@ -917,6 +917,7 @@ class TikoConfig {
     this.agentEditLoopVerify = false,
     this.agentIdeIntegration = false,
     this.agentComputerUse = false,
+    this.agentDbSearchPaths = const [],
     this.agentErrorRecall = true,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
@@ -1160,6 +1161,11 @@ class TikoConfig {
   /// default false). Bila aktif, tool `computer_use` terdaftar dengan risk
   /// `high` (approval PermissionGate tetap wajib per aksi).
   final bool agentComputerUse;
+
+  /// R7 (docs/22) — allowlist file database SQLite untuk tool `db_search`
+  /// (`agent.db_search_paths`, default kosong = tool menolak semua path).
+  /// Kueri dibuka read-only; hanya SELECT/WITH satu pernyataan.
+  final List<String> agentDbSearchPaths;
 
   /// Fase F3 — auto-recall error memory (`agent.error_recall`, default true):
   /// ContextBuilder menarik maks 3 kecocokan dari ErrorMemoryStore per turn
@@ -2179,6 +2185,10 @@ class TikoConfig {
       agentComputerUse:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['computer_use'] == true,
+      agentDbSearchPaths:
+          root['agent'] is YamlMap
+              ? strList((root['agent'] as YamlMap)['db_search_paths'], const [])
+              : const [],
       agentErrorRecall: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['error_recall'] != false
           : true,

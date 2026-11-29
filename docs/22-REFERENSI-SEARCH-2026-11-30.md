@@ -78,7 +78,7 @@ paper/referensi apa yang relevan untuk masing-masing domain?
 | Website keyless | `web_search` chain 13 provider — **baru**: `ddg_html` SERP penuh keyless + provider 0-hasil di-skip + **R4**: cache SERP TTL 5 menit, 429 selalu fallback ke provider berikutnya, backoff eksponensial per-provider (60s×2^n, cap 15 menit) | 19 | R4 selesai; lanjutan: jitter backoff + metrik per-provider |
 | Website ber-login | Browser CDP lokal/remote + approval gate; tanpa alur login otomatis | 20–23 | R5: sesi login persisten ber-consent (profile browser terpisah, secret vault); eval ala WebArena self-hosted |
 | Basis kode | `code_search` (BM25-lite) + `code_semantic_search` (hybrid RRF, hashing fallback) | 9–14 | R6: graph definisi/call-edge ala [13][14]; AST chunking per fungsi (tree-sitter) |
-| Database | Tidak ada tool SQL khusus (SQLite internal saja) | 24, 25 | R7: tool `db_search` read-only ber-sandbox (skema + sample rows + NL query) |
+| Database | tool `db_search` **baru**: SQLite read-only (`OpenMode.readOnly`), satu pernyataan SELECT/WITH, denylist ATTACH/PRAGMA/DDL/tulis, cap 50 baris & 2000 sel, allowlist path `agent.db_search_paths` (kosong = nonaktif), introspeksi skema tanpa query | 24, 25 | R7 selesai; lanjutan: NL-to-SQL via provider LLM (opt-in) + indeks metadata db |
 | RAG | `rag_pipeline` hybrid + Self-RAG gate + cache vektor | 1, 6, 7, 8 | R8: HyDE opsional via provider LLM; corrective loop ala Self-RAG diperluas |
 | Dokumentasi library | MCP `deepwiki` + `web_fetch` | 19 | R9: ingest docs lokal (docset/dart doc) ke indeks RAG khusus |
 | Paper ilmiah | `web_search` kategori `science` (SearXNG) | 26 | R10: rerank abstrak ala SPECTER-lite (hashing) + metadata author/year |
