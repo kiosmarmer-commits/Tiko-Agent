@@ -62,7 +62,7 @@ Lifecycle mencakup scan statis, golden evaluation dalam AgentLoop yang terisolas
 
 `SkillApprovalLedger` menyimpan status approval dan fingerprint konten. Edit konten mengubah fingerprint sehingga status approval lama tidak dipulihkan. `SkillMetricsLedger` menyimpan uses/successes/feedback counts/last-used secara terpisah; status approval tidak ditentukan oleh metrik.
 
-**Belum selesai:** feedback 👍/👎 belum dipasang sebagai alur otomatis menyeluruh dari UI/chat ke registry sink. Sink metrics fire-and-forget bisa kehilangan event terakhir saat crash. Tidak ada fine-tuning otomatis; closed-loop learning berarti skills/memory/evaluation, bukan update bobot model.
+**Alur feedback 👍/👎 end-to-end (LEARN-01, terpasang):** tombol 👍/👎 di chat GUI (`main.dart`, hanya turn terakhir, sekali per turn) → `POST /v1/sessions/<id>/feedback` → `TikoRuntime.applyTurnFeedback` → `SkillRegistry.applyFeedback` (metrik durabel via `SkillMetricsLedger`, di-flush dengan `await skills.flushPendingSinks()` — tidak lagi fire-and-forget murni) + ledger self-evolution (`applyLateFeedback`, ambiguous success vs feedback dinilai ulang) + audit + event `feedback.turn`. Pada channel chat apa pun, `/feedback <slug> up|down` (atau 👍/👎, atau `/feedback up|down` untuk turn terakhir) menjalankan alur sama (agentd). **Tidak ada fine-tuning otomatis** (by design); closed-loop learning berarti skills/memory/evaluation, bukan update bobot model.
 
 ## 5. Kalkulator `agent_calc`
 

@@ -1,5 +1,14 @@
 # 📋 PR Status Report
 
+> **Catatan status (arsip historis):** laporan ini adalah snapshot PR #112
+> saat itu. Item di seksi "TODO (Next PRs)" sudah sebagian besar terealisasi
+> di `main` berikutnya — Video Generation (docs/00-INDEX, paritas ✅),
+> Messaging Channels (Telegram/Discord/Slack/WhatsApp/Email+IMAP/Signal/
+> Matrix/Teams/LINE/Mattermost/X/dll. di `agent_gateway`), Memory/Vector DB
+> (adapter RetainDB/ByteRover/Supermemory di `agent_memory`), dan sebagian
+> File Tools/Observability. Rujukan status HEAD yang berlaku adalah
+> [docs/00-INDEX.md](docs/00-INDEX.md), bukan dokumen ini.
+
 **PR Number**: #112  
 **Branch**: `vibe/low-effort-high-impact-features-892908`  
 **URL**: https://github.com/kiosmarmer-commits/Tiko-Agent/pull/112  

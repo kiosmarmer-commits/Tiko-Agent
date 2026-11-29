@@ -76,6 +76,42 @@ class PyClass:
     expect(bad.isError, isTrue);
   });
 
+  test('graph: edge caller -> callee dari seluruh workspace', () async {
+    final res = await tool.run({'action': 'graph'}, ctx);
+    expect(res.isError, isFalse);
+    expect(res.content, contains('call_graph: 2 edge'));
+    expect(res.content, contains('main (lib/main.dart:'));
+    expect(res.content, contains('run (lib/src/agent_loop.dart:'));
+    expect(res.content, contains('-> AgentLoop'));
+  });
+
+  test('graph dengan symbol: callees + callers', () async {
+    final res = await tool.run({'action': 'graph', 'symbol': 'AgentLoop'}, ctx);
+    expect(res.isError, isFalse);
+    expect(res.content, contains('call_graph: AgentLoop (lib/src/agent_loop.dart:'));
+    expect(res.content, contains('callees (0):'));
+    expect(res.content, contains('callers (2):'));
+    expect(res.content, contains('  main -> AgentLoop'));
+    expect(res.content, contains('  run -> AgentLoop'));
+  });
+
+  test('graph symbol tanpa edge: jawaban jujur tanpa error', () async {
+    final res = await tool.run({'action': 'graph', 'symbol': 'PyClass'}, ctx);
+    expect(res.isError, isFalse);
+    expect(res.content, contains('tidak ada call edge untuk "PyClass"'));
+  });
+
+  test('graph symbol invalid ditolak fail-closed', () async {
+    final res = await tool.run({'action': 'graph', 'symbol': 'a b;c'}, ctx);
+    expect(res.isError, isTrue);
+  });
+
+  test('action tidak dikenal ditolak fail-closed', () async {
+    final res = await tool.run({'action': 'hack'}, ctx);
+    expect(res.isError, isTrue);
+    expect(res.content, contains('action tidak dikenal'));
+  });
+
   test('path di luar workspace ditolak', () async {
     final res = await tool.run({'action': 'map', 'path': '../..'}, ctx);
     expect(res.isError, isTrue);

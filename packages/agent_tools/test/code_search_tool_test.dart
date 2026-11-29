@@ -60,6 +60,18 @@ class PaymentGateway {
     expect(res.isError, isTrue);
   });
 
+  test('chunking per-definisi: region fungsi/kelas menjadi chunk', () async {
+    final res = await tool.run({'query': 'payment gateway', 'limit': 5}, ctx);
+    expect(res.isError, isFalse);
+    expect(res.content, contains('payment_gateway.dart:1-1'));
+  });
+
+  test('query isi fungsi cocok di chunk region definisinya', () async {
+    final res = await tool.run({'query': 'retry', 'limit': 5}, ctx);
+    expect(res.isError, isFalse);
+    expect(res.content, contains('payment_gateway.dart:2-5'));
+  });
+
   test('path jail: di luar workspace ditolak', () async {
     final res = await tool.run({'query': 'class', 'path': '../'}, ctx);
     expect(res.isError, isTrue);
