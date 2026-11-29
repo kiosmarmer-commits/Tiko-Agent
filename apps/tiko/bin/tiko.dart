@@ -120,10 +120,14 @@ Evaluation:
   eval suite [--swebench s.jsonl] [--apibank a.jsonl] [--rag f.json]
                [--swebench-limit N] [--swebench-repo name] [--rag-k K]
                [--label L] [--out report.json] [--markdown report.md]
+               [--baseline report.json]
                              aggregator benchmark gabungan: SWE-bench subset
                              + tool-use (API-Bank) + RAG golden Q&A dalam
                              satu laporan JSON/Markdown (minimal satu
-                             dataset; error per-section fail-soft)
+                             dataset; error per-section fail-soft);
+                             --baseline = gerbang regresi pasca-training
+                             (bandingkan metrik vs laporan suite sebelumnya,
+                             exit 1 saat regresi/section hilang)
 
 Batch:
   batch run --tasks tasks.jsonl [--concurrency N] [--label L]
@@ -139,13 +143,18 @@ Training data (docs/20 §6 — default off, fail-closed):
                              izin pemakaian data utk training AI lokal
                              (tercatat di audit log, bisa ditarik)
   training consent status     lihat status izin + audit terakhir
-  training build --out d.jsonl [--format messages|sharegpt|dpo]
+  training build --out d.jsonl [--format messages|sharegpt|dpo|text]
                [--min-quality N] [--include-failures]
-               [--exclude-session ID]
-                             bangun dataset training dari trajektori
-                             (redaksi secret, skor kualitas deterministik,
-                             dedupe sha256, manifest + hash) — butuh
-                             training_data.enabled=true DAN consent "chat"
+               [--exclude-session ID] [--feedback-ledger PATH]
+               [--include-memory] [--file PATH] [--file-chunk N]
+                             bangun dataset training: trayektori (redaksi
+                             secret, skor kualitas deterministik, dedupe
+                             sha256, manifest + hash) + pasangan DPO dari
+                             feedback 👍/👎 (ledger self-evolution, format
+                             dpo) + fakta memori & file user sebagai baris
+                             teks (format text; butuh consent "memory"/
+                             "files") — butuh training_data.enabled=true
+                             DAN consent "chat"
   training unlearn --scope <chat|memory|files> --dataset d.jsonl
                [--actor AKTOR]
                              tarik consent + hapus dataset terkait
@@ -977,13 +986,42 @@ Future<void> main(List<String> argv) async {
         try {
           final report =
               await const BenchmarkSuite().run(rt, suiteConfig);
+          var reportJson = report.toJson();
+          final baselinePath = opt('--baseline');
+          if (baselinePath != null && baselinePath.trim().isNotEmpty) {
+            final baselineFile = File(baselinePath.trim());
+            if (!baselineFile.existsSync()) {
+              throw ArgumentError('baseline tidak ditemukan: $baselinePath');
+            }
+            final baseline =
+                jsonDecode(baselineFile.readAsStringSync()) as Map<String, dynamic>;
+            if (baseline['scenario'] != 'benchmark-suite') {
+              throw ArgumentError(
+                  'baseline bukan laporan eval suite (scenario != benchmark-suite): $baselinePath');
+            }
+            final comparison =
+                compareSuiteReports(current: reportJson, baseline: baseline);
+            reportJson = {
+              ...reportJson,
+              'comparison': comparison,
+            };
+            if (comparison['gate_passed'] != true) {
+              final regressed =
+                  (comparison['regressed'] as List? ?? const []).join(', ');
+              final missing =
+                  (comparison['missing_sections'] as List? ?? const []).join(', ');
+              stderr.writeln(
+                  'REGRESI: metrik turun [$regressed] section hilang [$missing]');
+              exitCode = 1;
+            }
+          }
           final outPath = opt('--out');
           final mdPath = opt('--markdown');
           if (outPath != null && outPath.trim().isNotEmpty) {
             final f = File(outPath.trim());
             f.parent.createSync(recursive: true);
             f.writeAsStringSync(
-              const JsonEncoder.withIndent('  ').convert(report.toJson()),
+              const JsonEncoder.withIndent('  ').convert(reportJson),
             );
           }
           if (mdPath != null && mdPath.trim().isNotEmpty) {
@@ -999,10 +1037,10 @@ Future<void> main(List<String> argv) async {
                 'suite-${report.label}.json',
           );
           File(artifact).writeAsStringSync(
-            const JsonEncoder.withIndent('  ').convert(report.toJson()),
+            const JsonEncoder.withIndent('  ').convert(reportJson),
           );
           emit(
-            report.toJson(),
+            reportJson,
             'eval suite: section [${report.sectionsRun.join(', ')}], '
                 'laporan disimpan di $artifact',
           );
@@ -1293,9 +1331,12 @@ Future<void> main(List<String> argv) async {
         final fmt =
             (optValue(trainingArgs, '--format') ?? rt.config.trainingData.format)
                 .trim();
-        if (fmt != 'messages' && fmt != 'sharegpt' && fmt != 'dpo') {
+        if (fmt != 'messages' &&
+            fmt != 'sharegpt' &&
+            fmt != 'dpo' &&
+            fmt != 'text') {
           stderr.writeln(
-              '--format tidak valid: "$fmt" (messages | sharegpt | dpo)');
+              '--format tidak valid: "$fmt" (messages | sharegpt | dpo | text)');
           exitCode = 2;
           return;
         }
@@ -1316,6 +1357,24 @@ Future<void> main(List<String> argv) async {
                 i + 1 < trainingArgs.length)
               trainingArgs[i + 1],
         };
+        final files = <String>[
+          for (var i = 0; i < trainingArgs.length; i++)
+            if (trainingArgs[i] == '--file' && i + 1 < trainingArgs.length)
+              trainingArgs[i + 1],
+        ];
+        final feedbackLedger = optValue(trainingArgs, '--feedback-ledger') ??
+            p.join(rt.dataDir, 'evolution', 'ledger.jsonl');
+        var fileChunkChars = 800;
+        final chunkRaw = optValue(trainingArgs, '--file-chunk');
+        if (chunkRaw != null) {
+          final parsed = int.tryParse(chunkRaw);
+          if (parsed == null || parsed < 100 || parsed > 8000) {
+            stderr.writeln('--file-chunk harus bilangan 100..8000');
+            exitCode = 2;
+            return;
+          }
+          fileChunkChars = parsed;
+        }
         try {
           final result = await TrainingDatasetBuilder(
             trajectoryDir: p.join(rt.dataDir, 'trajectories'),
@@ -1327,13 +1386,18 @@ Future<void> main(List<String> argv) async {
             includeFailures: hasFlag(trainingArgs, '--include-failures') ||
                 rt.config.trainingData.includeFailures,
             excludeSessions: exclude,
+            evolutionLedgerPath: feedbackLedger,
+            memoryFactsPath: p.join(rt.dataDir, 'facts.json'),
+            includeMemory: hasFlag(trainingArgs, '--include-memory'),
+            filePaths: files,
+            fileChunkChars: fileChunkChars,
           ).build();
           final counts = result.counts;
           emit(
             result.toJson(),
             'training build: ${counts['written']} baris '
                 '(baca ${counts['read']}, kualitas ≥ $minQuality: '
-                '${counts['afterQuality']}) → $outPath',
+                '${counts['afterQuality']}${fmt == 'dpo' ? ', feedback: ${counts['feedback_pairs']}' : ''}) → $outPath',
           );
         } on ArgumentError catch (e) {
           stderr.writeln('training build ditolak: ${e.message}');

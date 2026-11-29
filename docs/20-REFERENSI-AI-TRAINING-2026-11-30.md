@@ -124,23 +124,29 @@ Status per item (pedoman & roadmap fase T0–T5:
    `<dataDir>/training_consent.json`), config `training_data:` default off,
    per-scope (`chat`/`memory`/`files`), bisa ditarik + audit log, fail-closed;
    CLI `tiko training consent grant|revoke|status`; test `TR-1`, `TR-6`.
-2. **Dataset builder** — ✅ terimplementasi (T0): `TrainingDatasetBuilder`
+2. **Dataset builder** — ✅ terimplementasi (T0+T1): `TrainingDatasetBuilder`
    (`tiko_runtime`) — `data/trajectories` → format `messages` (default) /
-   `sharegpt` / `dpo` dengan redaksi `redactSecretText` (shared dengan
-   `exportForTraining`), dedupe sha256, manifest `<out>.manifest.json`
-   (counts per tahap + sha256 + previous_sha256); CLI `tiko training build`;
-   test `TR-2`, `TR-3`.
+   `sharegpt` / `dpo` / `text` dengan redaksi `redactSecretText` (shared
+   dengan `exportForTraining`), dedupe sha256, manifest
+   `<out>.manifest.json` skema v1 (counts per tahap + sha256 +
+   previous_sha256); sumber tambahan ber-consent: fakta memori
+   (`--include-memory`, consent `memory`) dan file user (`--file`, consent
+   `files`) sebagai baris teks continued-pretraining; CLI
+   `tiko training build`; test `TR-2`, `TR-3`, `TR-8`, `TR-9`.
 3. **Skor kualitas otomatis** — ✅ terimplementasi (T0, deterministik):
    `trainingQualityScore` 0–100 (sukses +40, panjang bermakna +20, output
    utuh +15, tool +10, latency normal +15); dedupe + ambang `min_quality`;
    LLM-judge opsional disetujukan T1.
-4. **Pasangan preferensi DPO** — 🟡 Partial: pasangan dari trayektori
-   (input identik, sukses vs gagal) sudah ada (format `dpo`, test `TR-4`);
-   panen dari feedback loop P1-8 (user menerima/menolak jawaban) —
-   disetujukan T1.
-5. **Unlearning** — 🟡 Partial (T0): revoke consent + hapus dataset turunan +
-   jejak `previous_sha256` di `training_unlearn.log` (test `TR-5`); retrain
-   adapter lokal saat consent ditarik berada di trainer eksternal (T2).
+4. **Pasangan preferensi DPO** — ✅ terimplementasi (T0+T1): pasangan dari
+   trayektori (input identik, sukses vs gagal, test `TR-4`) **dan** panen
+   dari feedback 👍/👎 user via ledger self-evolution (LEARN-01/C1,
+   `_buildFeedbackPairs`, test `TR-7`); dedupe lintas sumber, ranking
+   membaurkan skor LLM-judge B4 bila diaktifkan.
+5. **Unlearning** — 🟡 Partial (T0+T2 docs): revoke consent + hapus dataset
+   turunan + jejak `previous_sha256` di `training_unlearn.log` (test
+   `TR-5`); skema manifest v1 + panduan retrain trainer eksternal
+   terdokumentasi di [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §6;
+   otomatisasi retrain adapter tetap di trainer eksternal (T2 lanjutan).
 6. **Dokumentasi batasan** — ✅: Tiko membangun dataset & gerbang eval;
    eksekusi training tetap di trainer eksternal milik user (tidak menambah
    dependensi berat Python/GPU ke proyek Dart) — ditegaskan di

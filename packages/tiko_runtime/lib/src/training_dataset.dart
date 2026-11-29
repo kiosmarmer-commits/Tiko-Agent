@@ -84,9 +84,19 @@ class TrainingDatasetBuilder {
     this.excludeSessions = const {},
     this.maxFieldChars = 2000,
     this.redactSecrets = true,
-  })  : assert(format == 'messages' || format == 'sharegpt' || format == 'dpo'),
+    this.evolutionLedgerPath,
+    this.memoryFactsPath,
+    this.includeMemory = false,
+    this.filePaths = const [],
+    this.fileChunkChars = 800,
+  })  : assert(
+            format == 'messages' ||
+                format == 'sharegpt' ||
+                format == 'dpo' ||
+                format == 'text'),
         assert(minQuality >= 0 && minQuality <= 100),
-        assert(maxFieldChars >= 100);
+        assert(maxFieldChars >= 100),
+        assert(fileChunkChars >= 100 && fileChunkChars <= 8000);
 
   final String trajectoryDir;
   final String outPath;
@@ -104,6 +114,23 @@ class TrainingDatasetBuilder {
   final int maxFieldChars;
   final bool redactSecrets;
 
+  /// T1 — ledger self-evolution (`data/evolution/ledger.jsonl`): sumber
+  /// feedback 👍/👎 eksplisit user (C1/LEARN-01) untuk pasangan DPO. Opsional;
+  /// dipakai hanya format `dpo`. Ranking sisi chosen/rejected memakai
+  /// `reward` ledger — sudah membaurkan skor LLM-judge B4 bila ada.
+  final String? evolutionLedgerPath;
+
+  /// T1 — sumber memori (`data/facts.json`, format `PersistentMemoryStore`):
+  /// baris teks untuk continued-pretraining, hanya format `text`, hanya
+  /// bila [includeMemory] dan consent scope `memory` diberikan.
+  final String? memoryFactsPath;
+  final bool includeMemory;
+
+  /// T1 — file dokumen user untuk chunking, hanya format `text`, wajib
+  /// consent scope `files`.
+  final List<String> filePaths;
+  final int fileChunkChars;
+
   static const String manifestSuffix = '.manifest.json';
 
   Future<TrainingDatasetResult> build() async {
@@ -117,6 +144,18 @@ class TrainingDatasetBuilder {
       throw ArgumentError(
         'consent scope "chat" belum diberikan — jalankan '
         '`tiko training consent grant chat` terlebih dahulu',
+      );
+    }
+    if (includeMemory && !consent.isAllowed('memory')) {
+      throw ArgumentError(
+        '--include-memory butuh consent scope "memory" — jalankan '
+        '`tiko training consent grant memory` terlebih dahulu',
+      );
+    }
+    if (filePaths.isNotEmpty && !consent.isAllowed('files')) {
+      throw ArgumentError(
+        '--file butuh consent scope "files" — jalankan '
+        '`tiko training consent grant files` terlebih dahulu',
       );
     }
 
@@ -147,12 +186,24 @@ class TrainingDatasetBuilder {
     }
 
     if (format == 'dpo') {
-      final pairs = _buildDpoPairs(filtered);
-      counts['afterQuality'] = pairs.length;
-      counts['written'] = pairs.length;
-      for (final pair in pairs) {
+      // Pasangan dari feedback eksplisit user diprioritaskan; pasangan
+      // turunan sukses/gagal trayektori yang identik kontennya dibuang
+      // (dedupe lintas sumber berdasarkan prompt+chosen+rejected).
+      final feedbackPairs = _buildFeedbackPairs(filtered);
+      final seenPairKeys = <String>{
+        for (final p in feedbackPairs)
+          '${p['prompt']}\u0000${p['chosen']}\u0000${p['rejected']}',
+      };
+      final trajectoryPairs = _buildDpoPairs(filtered)
+          .where((p) =>
+              seenPairKeys.add('${p['prompt']}\u0000${p['chosen']}\u0000${p['rejected']}'))
+          .toList();
+      counts['afterQuality'] = feedbackPairs.length + trajectoryPairs.length;
+      counts['feedback_pairs'] = feedbackPairs.length;
+      for (final pair in [...feedbackPairs, ...trajectoryPairs]) {
         rows.add(jsonEncode(pair));
       }
+      counts['written'] = rows.length;
     } else {
       final scored = filtered
           .map((e) => (entry: e, quality: trainingQualityScore(e)))
@@ -169,7 +220,20 @@ class TrainingDatasetBuilder {
         rows.add(jsonEncode(_formatRow(e, q, key)));
         written++;
       }
-      counts['written'] = written;
+      counts['written_trajectory'] = written;
+      if (format == 'text') {
+        if (includeMemory) {
+          final memoryRows = _memoryTextRows();
+          counts['memory_facts'] = memoryRows.length;
+          rows.addAll(memoryRows);
+        }
+        if (filePaths.isNotEmpty) {
+          final fileRows = _fileTextRows();
+          counts['file_chunks'] = fileRows.length;
+          rows.addAll(fileRows);
+        }
+      }
+      counts['written'] = rows.length;
     }
 
     await Directory(p.dirname(outPath)).create(recursive: true);
@@ -186,12 +250,19 @@ class TrainingDatasetBuilder {
       'generated_at': DateTime.now().toUtc().toIso8601String(),
       'out': outPath,
       'format': format,
+      'schema': 'tiko-training-manifest/1',
       'config': {
         'min_quality': minQuality,
         'include_failures': format == 'dpo' || includeFailures,
         'max_field_chars': maxFieldChars,
         'redact_secrets': redactSecrets,
         'exclude_sessions': excludeSessions.toList()..sort(),
+        'feedback_ledger': evolutionLedgerPath,
+        'include_memory': includeMemory,
+        'files': [
+          for (final f in filePaths) p.basename(f),
+        ],
+        'file_chunk_chars': fileChunkChars,
       },
       'counts': counts,
       'sha256': sha256Value,
@@ -278,6 +349,15 @@ class TrainingDatasetBuilder {
   ) {
     final input = entry['input']?.toString() ?? '';
     final output = entry['output']?.toString() ?? '';
+    if (format == 'text') {
+      return {
+        'id': 'txt-${key.substring(0, 12)}',
+        'source': 'trajectory',
+        'text': 'User: $input\nAssistant: $output',
+        'quality': quality,
+        'ts': entry['ts'],
+      };
+    }
     if (format == 'sharegpt') {
       return {
         'conversations': [
@@ -342,6 +422,7 @@ class TrainingDatasetBuilder {
       final key = _trainingDedupeKey(input, chosenOut + rejectedOut);
       pairs.add({
         'id': 'dpo-${key.substring(0, 12)}',
+        'source': 'trajectory',
         'prompt': input,
         'chosen': chosenOut,
         'rejected': rejectedOut,
@@ -349,6 +430,175 @@ class TrainingDatasetBuilder {
       });
     }
     return pairs;
+  }
+
+  /// T1 — pasangan preferensi dari feedback eksplisit user (LEARN-01/C1):
+  /// ledger self-evolution mencatat 👍/👎 per turn (`feedback`) bersama awal
+  /// 200 char permintaan (`task`). Entri trayektori di sesi terkait yang
+  /// input-nya berawalan `task` dipasangkan: feedback `true` → sisi chosen,
+  /// `false` → sisi rejected. Sisi chosen tetap wajib lulus ambang
+  /// [minQuality]; ranking memakai `reward` ledger (sudah membaurkan skor
+  /// LLM-judge B4 bila ada). Test: TR-7.
+  List<Map<String, dynamic>> _buildFeedbackPairs(
+    List<Map<String, dynamic>> entries,
+  ) {
+    final ledgerPath = evolutionLedgerPath;
+    if (ledgerPath == null || ledgerPath.trim().isEmpty) return const [];
+    final ledgerFile = File(ledgerPath);
+    if (!ledgerFile.existsSync()) return const [];
+    final upLists = <String, List<(Map<String, dynamic>, double)>>{};
+    final downLists = <String, List<(Map<String, dynamic>, double)>>{};
+    try {
+      for (final line in ledgerFile.readAsLinesSync()) {
+        final trimmed = line.trim();
+        if (trimmed.isEmpty) continue;
+        Map<String, dynamic> raw;
+        try {
+          raw = jsonDecode(trimmed) as Map<String, dynamic>;
+        } on FormatException {
+          continue;
+        }
+        final feedback = raw['feedback'];
+        if (feedback is! bool) continue;
+        final task = raw['task']?.toString() ?? '';
+        if (task.trim().isEmpty) continue;
+        final det = (raw['det'] as num?)?.toDouble();
+        final judge = (raw['judge'] as num?)?.toDouble();
+        final reward = (judge != null && det != null)
+            ? 0.5 * det + 0.5 * judge
+            : (det ?? judge ?? 0.0);
+        for (final entry in entries) {
+          final input = entry['input']?.toString() ?? '';
+          if (!input.startsWith(task)) continue;
+          if (feedback) {
+            upLists.putIfAbsent(input, () => []).add((entry, reward));
+          } else {
+            downLists.putIfAbsent(input, () => []).add((entry, reward));
+          }
+        }
+      }
+    } catch (_) {
+      return const [];
+    }
+    final pairs = <Map<String, dynamic>>[];
+    final orderedKeys =
+        upLists.keys.where(downLists.containsKey).toList()..sort();
+    for (final input in orderedKeys) {
+      Map<String, dynamic>? bestOf(
+        List<(Map<String, dynamic>, double)> list,
+        Set<String> taken,
+      ) {
+        final sorted = list.toList()
+          ..sort((a, b) => b.$2.compareTo(a.$2));
+        for (final (entry, _) in sorted) {
+          if (taken.add(entry['ts']?.toString() ?? '')) return entry;
+        }
+        return null;
+      }
+
+      final taken = <String>{};
+      final chosen = bestOf(upLists[input]!, taken);
+      final rejected = bestOf(downLists[input]!, taken);
+      if (chosen == null || rejected == null) continue;
+      final chosenOut = chosen['output']?.toString() ?? '';
+      final rejectedOut = rejected['output']?.toString() ?? '';
+      if (chosenOut.trim() == rejectedOut.trim()) continue;
+      if (trainingQualityScore(chosen) < minQuality) continue;
+      final key = _trainingDedupeKey(input, chosenOut + rejectedOut);
+      pairs.add({
+        'id': 'dpo-f-${key.substring(0, 12)}',
+        'source': 'feedback',
+        'prompt': input,
+        'chosen': chosenOut,
+        'rejected': rejectedOut,
+        'quality': trainingQualityScore(chosen),
+      });
+    }
+    return pairs;
+  }
+
+  /// T1 — baris teks dari fakta memori (`data/facts.json`, format
+  /// `PersistentMemoryStore`). Hanya fakta `state == 'active'` dengan
+  /// importance ≥ 0.4 (ambang arsip `MemoryArchiver`), direduksi + di-cap,
+  /// dedupe per teks. Fail-soft: file hilang/korup → kosong. Format
+  /// continued-pretraining, bukan pasangan chat — fakta bukan Q/A.
+  List<String> _memoryTextRows() {
+    final path = memoryFactsPath;
+    if (path == null || path.trim().isEmpty) return const [];
+    final file = File(path);
+    if (!file.existsSync()) return const [];
+    List<dynamic> raw;
+    try {
+      raw = jsonDecode(file.readAsStringSync()) as List<dynamic>;
+    } catch (_) {
+      return const [];
+    }
+    final rows = <String>[];
+    final seen = <String>{};
+    for (final item in raw) {
+      if (item is! Map<String, dynamic>) continue;
+      if (item['state'] != null && item['state'] != 'active') continue;
+      final importance = (item['importance'] as num?)?.toDouble() ?? 0.5;
+      if (importance < 0.4) continue;
+      var text = item['text']?.toString() ?? '';
+      if (text.trim().isEmpty) continue;
+      text = redactSecrets
+          ? redactSecretText(_trainingCap(text, maxFieldChars))
+          : _trainingCap(text, maxFieldChars);
+      final key = _trainingDedupeKey(text, '');
+      if (!seen.add(key)) continue;
+      rows.add(jsonEncode({
+        'id': 'mem-${key.substring(0, 12)}',
+        'source': 'memory',
+        'text': text,
+        'kind': item['kind']?.toString() ?? 'fact',
+        'importance': importance,
+        'confidence': (item['confidence'] as num?)?.toDouble() ?? 0.7,
+      }));
+    }
+    return rows;
+  }
+
+  /// T1 — chunk dokumen file user (consent `files`) untuk format `text`:
+  /// potongan ±[fileChunkChars] char pada batas spasi/baris, direduksi +
+  /// dedupe. Fail-soft per file: file tak terbaca dilewati.
+  List<String> _fileTextRows() {
+    final rows = <String>[];
+    final seen = <String>{};
+    for (final path in filePaths) {
+      final file = File(path);
+      if (!file.existsSync()) continue;
+      String content;
+      try {
+        content = file.readAsStringSync();
+      } catch (_) {
+        continue;
+      }
+      if (redactSecrets) content = redactSecretText(content);
+      final chunkSize = fileChunkChars;
+      if (content.isEmpty) continue;
+      for (var start = 0; start < content.length; start += chunkSize) {
+        var end = start + chunkSize;
+        if (end > content.length) end = content.length;
+        if (end < content.length) {
+          final cut = content.lastIndexOf(' ', end);
+          final nl = content.lastIndexOf('\n', end);
+          final boundary = cut > nl ? cut : nl;
+          if (boundary > start + chunkSize ~/ 2) end = boundary;
+        }
+        final chunk = content.substring(start, end).trim();
+        if (chunk.length < 40) continue;
+        final key = _trainingDedupeKey(chunk, path);
+        if (!seen.add(key)) continue;
+        rows.add(jsonEncode({
+          'id': 'file-${key.substring(0, 12)}',
+          'source': 'files',
+          'path': p.basename(path),
+          'text': chunk,
+        }));
+      }
+    }
+    return rows;
   }
 }
 

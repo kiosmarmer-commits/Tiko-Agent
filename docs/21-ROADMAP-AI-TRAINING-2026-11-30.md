@@ -105,6 +105,45 @@ Sumber preferensi user eksplisit (feedback loop P1-8) disetujukan T1 (§5).
 | CLI | `tiko training unlearn --scope <scope> --dataset d.jsonl [--actor A]` |
 | Test | `TR-5` |
 
+### 2.6 Panen pasangan DPO dari feedback user (T1) — `_buildFeedbackPairs`
+
+| Aspek | Rincian |
+|---|---|
+| Lokasi | `training_dataset.dart` (bagian `TrainingDatasetBuilder`) |
+| Sumber | ledger self-evolution B4 `<dataDir>/evolution/ledger.jsonl` — mencatat 👍/👎 eksplisit user per turn (LEARN-01/C1) bersama awal 200 char permintaan (`task`) |
+| Join | entri trayektori yang input-nya berawalan `task` ledger dipasangkan: feedback `true` → chosen, `false` → rejected; kandidat sama tidak dipakai dua kali |
+| Ranking | `reward` ledger — bila skor LLM-judge B4 ada, dipakai 50/50 blend deterministic+judge (persis `TrajectoryRecord.reward`); judge sendiri opt-in di self-evolution, jadi sinyal ini default tidak aktif kecuali diaktifkan di sana |
+| Prioritas | pasangan feedback diprioritaskan; pasangan turunan sukses/gagal trayektori (§2.4) yang prompt+chosen+rejected-nya identik dibuang (dedupe lintas sumber) |
+| CLI | otomatis: `tiko training build --format dpo` memakai `<dataDir>/evolution/ledger.jsonl` bila ada; override `--feedback-ledger PATH` |
+| Test | `TR-7` |
+
+### 2.7 Sumber memori & file user (T1) — format `text`
+
+Format `text` (continued-pretraining/domain adaptation, bukan pasangan chat —
+fakta memori bukan Q/A):
+
+- **Trayektori** → baris `{id, source: "trajectory", text: "User: …\\nAssistant: …", quality}` (tetap lulus skor kualitas + dedupe).
+- **Memori** (`--include-memory`, sumber `data/facts.json` format
+  `PersistentMemoryStore`) → baris `{id, source: "memory", text, kind,
+  importance, confidence}`; hanya fakta `state == 'active'` dengan importance
+  ≥ 0.4 (ambang arsip `MemoryArchiver`); wajib consent scope `memory`
+  (fail-closed). Test: `TR-8`.
+- **File user** (`--file PATH`, boleh berulang) → chunk ±`--file-chunk`
+  char (default 800) pada batas spasi/baris; wajib consent scope `files`
+  (fail-closed). Test: `TR-9`.
+
+Semua baris tetap melewati redaksi `redactSecretText` + cap + dedupe sha256.
+
+### 2.8 Gerbang regresi pasca-training untuk `eval suite` (T3) — `compareSuiteReports`
+
+| Aspek | Rincian |
+|---|---|
+| Lokasi | `packages/tiko_runtime/lib/src/benchmark_suite.dart` |
+| Metrik | `swebench_score`, `tool_precision_rate`, `rag_precision_at_k`, `rag_recall_at_k` |
+| Gate gagal bila | ada metrik yang turun (delta < 0) ATAU section baseline hilang di laporan sekarang (tidak bisa diverifikasi = gagal, fail-closed) |
+| CLI | `tiko eval suite ... --baseline report.json` → laporan + blok `comparison` (metrics/delta/regressed/improved/missing_sections/gate_passed); **exit 1** saat gate gagal |
+| Test | `SUITE-5` |
+
 ## 3. Cara pakai (alur operasional end-to-end)
 
 ```bash
@@ -113,10 +152,11 @@ Sumber preferensi user eksplisit (feedback loop P1-8) disetujukan T1 (§5).
 #      enabled: true
 tiko training consent grant chat          # 1) izin eksplisit (fail-closed)
 tiko training build --out ds.jsonl        # 2) dataset + manifest (redaksi on)
-tiko eval suite ...                       # 3) baseline pre-training (gerbang §4)
+tiko eval suite ... --out baseline.json   # 3) baseline pre-training (gerbang §4)
 # 4) training di trainer eksternal (MLX / llama.cpp / Unsloth, LoRA/QLoRA [21][22])
 # 5) pasang adapter hasil training sebagai provider, jalankan ulang eval suite:
-#    skor tidak boleh turun
+#    skor tidak boleh turun — exit otomatis 1 saat regresi
+tiko eval suite ... --baseline baseline.json
 tiko training unlearn --scope chat --dataset ds.jsonl   # kapan pun user menarik izin
 ```
 
@@ -134,9 +174,9 @@ sample (trayektori) → filter (skor + dedupe) → fine-tune (eksternal) → gat
 | Fase | Isi | Deliverable | Acceptance criteria | Acuan | Status |
 |---|---|---|---|---|---|
 | **T0** | Consent ledger + dataset builder (messages/sharegpt/dpo) + skor kualitas deterministik + dedupe + manifest sha256 + unlearning + CLI `training` | `training_consent.dart`, `training_dataset.dart`, config `training_data:`, CLI, test TR-1…TR-6 | fail-closed teruji; redaksi teruji; dedupe teruji; manifest hash benar; unlearn menghapus dataset + jejak audit; `dart analyze --fatal-warnings` rc 0 | [27], [28], [15], [16], [4] | **Implemented (opt-in)** — PR ini |
-| **T1** | Panen preferensi dari feedback loop P1-8 (user terima/tolak jawaban) → pasangan DPO eksplisit; LLM-judge opsional (off default) sebagai skor tambahan; sumber data `memory`/`files` masuk pipeline dengan scope consent masing-masing | harvester feedback → dpo pairs; opsi `--judge` (butuh provider chat lokal); builder menerima sumber memori/file ber-consent | pasangan hanya dari sesi ber-consent; judge default off; test kontrak baru | [23], [24], [32] | Partial (DPO dari trayektori sudah ada; feedback P1-8 & sumber memory/files belum) |
-| **T2** | Kontrak adapter trainer eksternal: spesifikasi format dataset terkunci (versi manifest), panduan MLX/llama.cpp/Unsloth (LoRA/QLoRA), konversi adapter → provider lokal Tiko | `docs` panduan trainer + schema manifest v1 ter-dokumentasi; contoh perintah training per trainer | dataset lulus loader trainer eksternal tanpa transformasi manual; adapter dapat dipasang sebagai provider chat lokal | [21], [22], [30] | Not implemented |
-| **T3** | Integrasi otomatis gerbang pasca-training: `eval suite --baseline` menyimpan baseline per adapter, perbandingan skor otomatis, exit non-zero saat regresi | opsi baseline BenchmarkSuite + laporan delta | gate gagal (exit 1) bila skor turun ≥ ambang; teruji dengan fixture | docs/19 §5, [11], [12] | Partial (compareEvalReports + `eval replay --baseline` sudah ada; integrasi suite-baseline belum) |
+| **T1** | Panen preferensi dari feedback loop P1-8 (user terima/tolak jawaban) → pasangan DPO eksplisit; LLM-judge opsional (off default) sebagai skor tambahan; sumber data `memory`/`files` masuk pipeline dengan scope consent masing-masing | harvester feedback → dpo pairs; builder menerima sumber memori/file ber-consent | pasangan hanya dari sesi ber-consent; judge default off; test kontrak baru | [23], [24], [32] | **Implemented (opt-in)** — feedback DPO (TR-7) + memory/files text (TR-8/TR-9) terimplementasi; ranking membaurkan skor judge B4 bila judge diaktifkan di self-evolution; judge baru khusus panen (LLM tambahan) belum |
+| **T2** | Kontrak adapter trainer eksternal: spesifikasi format dataset terkunci (versi manifest), panduan MLX/llama.cpp/Unsloth (LoRA/QLoRA), konversi adapter → provider lokal Tiko | `docs` panduan trainer + schema manifest v1 ter-dokumentasi; contoh perintah training per trainer | dataset lulus loader trainer eksternal tanpa transformasi manual; adapter dapat dipasang sebagai provider chat lokal | [21], [22], [30] | **Partial** — skema manifest v1 + panduan trainer terdokumentasi (§6); konversi adapter → provider chat lokal belum |
+| **T3** | Integrasi otomatis gerbang pasca-training: `eval suite --baseline` menyimpan baseline per adapter, perbandingan skor otomatis, exit non-zero saat regresi | opsi baseline BenchmarkSuite + laporan delta | gate gagal (exit 1) bila skor turun ≥ ambang; teruji dengan fixture | docs/19 §5, [11], [12] | **Implemented** — `compareSuiteReports` + CLI `eval suite --baseline` (exit 1 saat regresi/section hilang; SUITE-5); `eval replay --baseline` sudah lebih dulu ada |
 | **T4** | Opsi privasi lanjutan: DP-SGD dan/atau federated (FedAvg) di sisi trainer eksternal — Tiko hanya menandai dataset yang memenuhi syarat + dokumentasi | flag `sensitive: true` pada manifest + panduan trainer DP/federated | dataset dengan flag sensitif tidak direkomendasikan tanpa DP; dokumentasi jujur tentang batas | [25], [26] | Not implemented |
 | **T5** | Skill/workflow induction dari trayektori sukses (Agent Workflow Memory / Voyager-style) sebagai output sekunder pipeline | generator kandidat SOP/skill dari dataset messages berkualitas tinggi | kandidat SOP direview user sebelum aktif; tidak dieksekusi otomatis | [7], [8] | Not implemented |
 
@@ -145,7 +185,56 @@ gerbang eval**; kualitas hasil training ditentukan trainer eksternal, base
 model, dan compute lokal user. Tidak ada jaminan peningkatan model dari sisi
 Tiko sendiri.
 
-## 6. Referensi
+## 6. Kontrak data trainer eksternal (T2)
+
+### 6.1 Skema manifest v1 (`tiko-training-manifest/1`)
+
+Setiap build menulis `<out>.manifest.json`. Field terkunci (penambahannya
+additive; mengubah makna field = naikkan versi):
+
+```json
+{
+  "generated_at": "2026-11-30T…Z",
+  "out": "ds.jsonl",
+  "format": "messages|sharegpt|dpo|text",
+  "schema": "tiko-training-manifest/1",
+  "config": {
+    "min_quality": 55, "include_failures": false,
+    "max_field_chars": 2000, "redact_secrets": true,
+    "exclude_sessions": [],
+    "feedback_ledger": "data/evolution/ledger.jsonl",
+    "include_memory": false, "files": [], "file_chunk_chars": 800
+  },
+  "counts": {"read": 0, "consented": 0, "afterFailureFilter": 0,
+             "afterQuality": 0, "written": 0},
+  "sha256": "<hash isi dataset>",
+  "previous_sha256": "<hash build sebelumnya — jejak unlearning>",
+  "consent_scopes": {"chat": true, "memory": false, "files": false}
+}
+```
+
+Untuk format `dpo`, `counts` ditambah `feedback_pairs`; untuk `text` ditambah
+`memory_facts` / `file_chunks` sesuai sumber yang dipakai.
+
+### 6.2 Panduan trainer eksternal (LoRA/QLoRA, consumer hardware)
+
+Tiko berhenti di dataset; eksekusi training milik user. Dataset JSONL Tiko
+langsung dipakai trainer populer tanpa transformasi manual:
+
+- **MLX (Apple Silicon)** — `mlx_lm.lora --train --data <dir>` dengan file
+  `train.jsonl` berisi baris format `messages` Tiko (skema chat MLX menerima
+  `messages` per baris); format `dpo` cocok untuk `mlx_lm.dpo`.
+- **llama.cpp finetune** — `llama-finetune` menerima chatml/messages JSONL;
+  format `sharegpt` Tiko kompatibel dengan konverter `examples/`-nya.
+- **Unsloth / axolotl (CUDA)** — dataset `messages`/`sharegpt` dipakai
+  langsung sebagai `chat_template` dataset; format `text` untuk
+  continued-pretraining (`text` field).
+
+Prasyarat realistis: 500–1.000 baris terkurasi sudah cukup untuk gain nyata
+(FireAct [4], LIMA [14]); hardware minimum QLoRA 4-bit [22]; batas on-device
+DRAM lihat [30]. Kualitas model hasil training bukan jaminan Tiko — lihat §5.
+
+## 7. Referensi
 
 - Rencana & 33 referensi paper/jurnal: [docs/20](20-REFERENSI-AI-TRAINING-2026-11-30.md)
   §3 (pipeline), §5 (tabel referensi — nomor `[n]` di dokumen ini merujuk ke

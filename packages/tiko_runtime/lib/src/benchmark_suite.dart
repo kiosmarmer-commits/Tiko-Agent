@@ -295,3 +295,65 @@ class BenchmarkSuite {
     );
   }
 }
+
+/// T3 (docs/21 §5) — gerbang regresi pasca-training untuk `eval suite`:
+/// bandingkan ringkasan metrik laporan suite sekarang vs baseline. Metrik
+/// yang dibandingkan: `swebench_score`, `tool_precision_rate`,
+/// `rag_precision_at_k`, `rag_recall_at_k`. Gate gagal bila ada metrik
+/// yang turun (delta < 0) ATAU section baseline yang hilang di laporan
+/// sekarang (tidak bisa diverifikasi = gagal, konsisten fail-closed).
+Map<String, dynamic> compareSuiteReports({
+  required Map<String, dynamic> current,
+  required Map<String, dynamic> baseline,
+}) {
+  const metrics = [
+    'swebench_score',
+    'tool_precision_rate',
+    'rag_precision_at_k',
+    'rag_recall_at_k',
+  ];
+  final curSummary =
+      (current['summary'] as Map<String, dynamic>? ?? const {}).cast<String, dynamic>();
+  final baseSummary =
+      (baseline['summary'] as Map<String, dynamic>? ?? const {}).cast<String, dynamic>();
+
+  final rows = <Map<String, dynamic>>[];
+  final regressed = <String>[];
+  final improved = <String>[];
+  for (final metric in metrics) {
+    final b = (baseSummary[metric] as num?)?.toDouble();
+    final c = (curSummary[metric] as num?)?.toDouble();
+    if (b == null && c == null) continue;
+    rows.add({
+      'metric': metric,
+      'baseline': b,
+      'current': c,
+      'delta': (b != null && c != null) ? c - b : null,
+    });
+    if (b != null && c != null) {
+      if (c < b) {
+        regressed.add(metric);
+      } else if (c > b) {
+        improved.add(metric);
+      }
+    }
+  }
+
+  final baseSections = (baseline['sections_run'] as List<dynamic>? ?? const [])
+      .map((s) => s.toString())
+      .toSet();
+  final curSections = (current['sections_run'] as List<dynamic>? ?? const [])
+      .map((s) => s.toString())
+      .toSet();
+  final missing = baseSections.difference(curSections).toList()..sort();
+
+  return {
+    'baseline_label': baseline['label']?.toString() ?? '',
+    'baseline_run_at': baseline['run_at']?.toString() ?? '',
+    'metrics': rows,
+    'regressed': regressed,
+    'improved': improved,
+    'missing_sections': missing,
+    'gate_passed': regressed.isEmpty && missing.isEmpty,
+  };
+}
