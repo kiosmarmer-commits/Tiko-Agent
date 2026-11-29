@@ -5,6 +5,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart' as io;
 
+import 'specter_lite.dart';
 import 'ssrf.dart';
 
 /// web_search via multiple providers with fallback chain (AGD-04 §7).
@@ -119,6 +120,9 @@ class WebSearchTool implements Tool {
 
   final http.Client? _client;
   final SsrfGuard _ssrf;
+
+  /// R10 — reranker SPECTER-lite (hashing) untuk kategori science.
+  final SpecterLiteReranker _specter = SpecterLiteReranker();
 
   /// Simple TTL citation cache: url → (expires, snippet)
   static final _cache = <String, ({DateTime exp, String text})>{};
@@ -273,15 +277,21 @@ class WebSearchTool implements Tool {
     }
 
     try {
-      final (hits, engine) = await _acquireHits(
+      final (hits0, engine) = await _acquireHits(
         client,
         query,
         categories,
         activeProviders,
       );
-      if (hits.isEmpty) {
+      if (hits0.isEmpty) {
         return const ToolResult(callId: '', content: 'Tidak ada hasil.');
       }
+      // R10 (docs/22 #26) — SPECTER-lite: rerank hasil kategori science
+      // (paper ilmiah) lewat kombinasi skor leksikal judul/snippet,
+      // cosine hashing n-gram, dan boost tahun terbaru. Lokal, tanpa key.
+      final hits = categories.toLowerCase().contains('science')
+          ? _specter.rerank(query, hits0)
+          : hits0;
 
       final lines = <String>[];
       final citations = <Map<String, String>>[];
