@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
 import 'package:html/parser.dart' as html_parser;
@@ -147,11 +148,28 @@ class WebSearchTool implements Tool {
     final strikes = (_backoff[providerId]?.strikes ?? 0) + 1;
     var wait = _backoffBase * (1 << (strikes - 1).clamp(0, 10));
     if (wait > _backoffMax) wait = _backoffMax;
+    // R4b — jitter ±20% (full jitter reduced): mencegah thundering herd
+    // saat banyak instance kena 429 di saat yang sama.
+    final jitter = 0.8 + 0.4 * math.Random().nextDouble();
     _backoff[providerId] = (
-      until: DateTime.now().toUtc().add(wait),
+      until: DateTime.now().toUtc().add(wait * jitter),
       strikes: strikes,
     );
+    final s = _stats[providerId];
+    if (s != null) {
+      _stats[providerId] = (
+        calls: s.calls,
+        rateLimited: s.rateLimited + 1,
+        failures: s.failures,
+      );
+    }
   }
+
+  /// R4b — metrik per-provider sejak tool dibuat (instance-level).
+  final _stats = <String, ({int calls, int rateLimited, int failures})>{};
+
+  Map<String, ({int calls, int rateLimited, int failures})>
+      get providerStats => Map.unmodifiable(_stats);
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -395,6 +413,19 @@ class WebSearchTool implements Tool {
       for (final c in citations) {
         buf.writeln('[${c['n']}] ${c['title']} — ${c['url']}');
       }
+      // R4b — statistik provider hanya bila ada kejadian menarik (429/
+      // gagal) agar output normal tetap ramping.
+      final interesting = _stats.entries
+          .where((e) => e.value.rateLimited > 0 || e.value.failures > 0)
+          .toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+      if (interesting.isNotEmpty) {
+        buf.writeln('\n## Statistik provider');
+        for (final e in interesting) {
+          buf.writeln(
+              '${e.key}: calls=${e.value.calls} rate_limited=${e.value.rateLimited} failures=${e.value.failures}');
+        }
+      }
       buf.writeln('</untrusted_data>');
 
       return ToolResult(callId: '', content: buf.toString());
@@ -452,6 +483,12 @@ class WebSearchTool implements Tool {
         return (hits, providerId);
       } on _SearchFailure catch (e) {
         errors.add('[$providerId] ${e.message}');
+        final fs = _stats[providerId] ?? (calls: 0, rateLimited: 0, failures: 0);
+        _stats[providerId] = (
+          calls: fs.calls,
+          rateLimited: fs.rateLimited,
+          failures: fs.failures + 1,
+        );
         // R4: 429 selalu lanjut ke provider berikutnya (rate limit bukan
         // kesalahan konfigurasi) dan mencatat backoff eksponensial.
         if (e.statusCode == 429) {
@@ -492,6 +529,13 @@ class WebSearchTool implements Tool {
     if (cached != null && cached.exp.isAfter(DateTime.now().toUtc())) {
       return cached.hits;
     }
+    // R4b — hitung hanya panggilan HTTP nyata (cache miss).
+    final prev = _stats[providerId] ?? (calls: 0, rateLimited: 0, failures: 0);
+    _stats[providerId] = (
+      calls: prev.calls + 1,
+      rateLimited: prev.rateLimited,
+      failures: prev.failures,
+    );
     final hits = await _searchWithProviderUncached(client, query, categories, providerId);
     if (hits.isNotEmpty) {
       _serpCache[cacheKey] = (

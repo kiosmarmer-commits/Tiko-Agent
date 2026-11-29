@@ -918,6 +918,7 @@ class TikoConfig {
     this.agentIdeIntegration = false,
     this.agentComputerUse = false,
     this.agentDbSearchPaths = const [],
+    this.agentRagHyde = false,
     this.agentErrorRecall = true,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
@@ -1166,6 +1167,11 @@ class TikoConfig {
   /// (`agent.db_search_paths`, default kosong = tool menolak semua path).
   /// Kueri dibuka read-only; hanya SELECT/WITH satu pernyataan.
   final List<String> agentDbSearchPaths;
+
+  /// R8 (docs/22) — HyDE untuk RAG (`agent.rag_hyde`, default false):
+  /// dokumen hipotetis dibangkitkan LLM auxiliar per query retrieval;
+  /// menambah biaya satu panggilan LLM per rag_query.
+  final bool agentRagHyde;
 
   /// Fase F3 — auto-recall error memory (`agent.error_recall`, default true):
   /// ContextBuilder menarik maks 3 kecocokan dari ErrorMemoryStore per turn
@@ -2189,6 +2195,9 @@ class TikoConfig {
           root['agent'] is YamlMap
               ? strList((root['agent'] as YamlMap)['db_search_paths'], const [])
               : const [],
+      agentRagHyde:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['rag_hyde'] == true,
       agentErrorRecall: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['error_recall'] != false
           : true,

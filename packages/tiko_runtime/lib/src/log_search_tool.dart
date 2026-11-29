@@ -49,6 +49,13 @@ class LogSearchTool implements Tool {
               'type': 'integer',
               'description': 'Jumlah hasil 1-50 (default 8).',
             },
+            'group': {
+              'type': 'string',
+              'description':
+                  '"templates" = kelompokkan hasil menurut template pesan '
+                  '(angka/waktu/id dinormalkan) beserta jumlah kemunculan; '
+                  'lainnya/absen = hasil flat (default).',
+            },
             'last': {
               'type': 'string',
               'description':
@@ -200,6 +207,43 @@ class LogSearchTool implements Tool {
     }
     final hits = fts.search(query, k: k);
 
+    // R13c — template clustering ringan (ala Drain-lite): normalisasi
+    // angka/UUID/timestamp jadi placeholder, lalu kelompokkan. Membantu
+    // LLM melihat pola berulang tanpa membaca semua baris.
+    if ((args['group'] as String?)?.trim().toLowerCase() == 'templates') {
+      final clusters = <String, ({int count, String id, String sample})>{};
+      for (final h in fts.search(query, k: 200)) {
+        final tpl = _templateOf(h.text);
+        final cur = clusters[tpl];
+        clusters[tpl] = cur == null
+            ? (count: 1, id: h.id, sample: h.text)
+            : (count: cur.count + 1, id: cur.id, sample: cur.sample);
+      }
+      final ordered = clusters.entries.toList()
+        ..sort((a, b) {
+          final byCount = b.value.count.compareTo(a.value.count);
+          if (byCount != 0) return byCount;
+          return a.key.compareTo(b.key);
+        });
+      return ToolResult(
+        callId: '',
+        content: jsonEncode({
+          'query': query,
+          'source': source,
+          'group': 'templates',
+          'clusters': [
+            for (final e in ordered.take(20))
+              {
+                'template': e.key,
+                'count': e.value.count,
+                'example_id': e.value.id,
+                'example_text': e.value.sample,
+              },
+          ],
+        }),
+      );
+    }
+
     return ToolResult(
       callId: '',
       content: jsonEncode({
@@ -217,6 +261,20 @@ class LogSearchTool implements Tool {
         ],
       }),
     );
+  }
+
+  /// R13c — template pesan: angka → `<n>`, ISO 8601 → `<ts>`, UUID/HEX → `<id>`;
+  /// sisanya dilipat spasi. Deterministik.
+  static String _templateOf(String text) {
+    var s = text;
+    s = s.replaceAll(
+        RegExp(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z?'), '<ts>');
+    s = s.replaceAll(
+        RegExp(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'),
+        '<id>');
+    s = s.replaceAll(RegExp(r'\b[0-9a-fA-F]{8,}\b'), '<id>');
+    s = s.replaceAll(RegExp(r'\d+(\.\d+)?'), '<n>');
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   Future<void> _collectCost(List<({String id, String text, DateTime? at})> docs) async {
