@@ -1649,12 +1649,15 @@ Future<void> main(List<String> args) async {
           }
         },
         memoryRagProvider: () async => rt.memoryRagSources(),
+        // P0.3 (Fase F): status kapabilitas riil (groups + degraded) untuk
+        // GUI onboarding; field lama dipertahankan demi kompatibilitas.
         capabilitiesProvider: () => {
           'version': tikoVersion,
           'provider': rt.config.defaultProvider,
           'memory': rt.memoryBackend,
           'resource_profile': rt.resourceProfile,
           'sandbox': rt.sandboxKind.name,
+          ...rt.capabilityStatus(),
         },
         statusProvider: () => {
           'ok': true,

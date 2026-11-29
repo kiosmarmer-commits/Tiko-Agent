@@ -18,6 +18,7 @@ class AppSettings {
     this.advancedMode = true,
     this.voiceReply = false,
     this.language = 'id',
+    this.onboardingDone = false,
   });
 
   final ThemeMode themeMode;
@@ -49,6 +50,10 @@ class AppSettings {
   /// pilihan ini — bukan locale sistem — agar terjemahan deterministik.
   final String language;
 
+  /// P0.3 (Fase F): wizard onboarding (penjelasan provider default `mock`
+  /// + status kapabilitas) sudah ditampilkan dan diselesaikan pengguna.
+  final bool onboardingDone;
+
   static const _kThemeMode = 'ui.themeMode';
   static const _kAccent = 'ui.accent';
   static const _kOllamaHost = 'ui.ollamaHost';
@@ -59,6 +64,7 @@ class AppSettings {
   static const _kAdvancedMode = 'ui.advancedMode';
   static const _kVoiceReply = 'ui.voiceReply';
   static const _kLanguage = 'ui.language';
+  static const _kOnboardingDone = 'ui.onboardingDone';
 
   static const accents = [
     Color(0xFF2A9D8F),
@@ -79,6 +85,7 @@ class AppSettings {
     bool? advancedMode,
     bool? voiceReply,
     String? language,
+    bool? onboardingDone,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -91,6 +98,7 @@ class AppSettings {
       advancedMode: advancedMode ?? this.advancedMode,
       voiceReply: voiceReply ?? this.voiceReply,
       language: language ?? this.language,
+      onboardingDone: onboardingDone ?? this.onboardingDone,
     );
   }
 
@@ -120,6 +128,7 @@ class AppSettings {
       advancedMode: prefs.getBool(_kAdvancedMode) ?? true,
       voiceReply: prefs.getBool(_kVoiceReply) ?? false,
       language: prefs.getString(_kLanguage) ?? 'id',
+      onboardingDone: prefs.getBool(_kOnboardingDone) ?? false,
     );
   }
 
@@ -135,5 +144,6 @@ class AppSettings {
     await prefs.setBool(_kAdvancedMode, advancedMode);
     await prefs.setBool(_kVoiceReply, voiceReply);
     await prefs.setString(_kLanguage, language);
+    await prefs.setBool(_kOnboardingDone, onboardingDone);
   }
 }

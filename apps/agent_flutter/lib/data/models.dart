@@ -346,6 +346,71 @@ class SkillHistoryEntry {
 /// Snapshot provider & model manager (GUI-P1-05): mirror payload
 /// `GET /v1/providers` — daftar provider + health circuit breaker, mapping
 /// tier, dan override `/model` per sesi.
+/// P0.3 (Fase F): satu grup kapabilitas + level statusnya dari
+/// `GET /v1/capabilities` — available/configured/connected/tested/degraded.
+class CapabilityGroup {
+  const CapabilityGroup({
+    required this.id,
+    required this.label,
+    required this.status,
+    this.detail = '',
+  });
+
+  final String id;
+  final String label;
+  final String status;
+  final String detail;
+
+  factory CapabilityGroup.fromMap(Map<String, dynamic> map) {
+    return CapabilityGroup(
+      id: '${map['id'] ?? ''}',
+      label: '${map['label'] ?? map['id'] ?? ''}',
+      status: '${map['status'] ?? 'unknown'}',
+      detail: '${map['detail'] ?? ''}',
+    );
+  }
+}
+
+/// Snapshot `GET /v1/capabilities` untuk GUI (status kapabilitas + wizard
+/// onboarding yang menjelaskan default provider `mock`).
+class CapabilitySnapshot {
+  const CapabilitySnapshot({
+    this.degraded = false,
+    this.defaultProvider = '',
+    this.defaultProviderMock = false,
+    this.groups = const [],
+  });
+
+  final bool degraded;
+  final String defaultProvider;
+  final bool defaultProviderMock;
+  final List<CapabilityGroup> groups;
+
+  static const _knownLevels = {'available', 'configured', 'connected', 'tested', 'degraded'};
+
+  factory CapabilitySnapshot.fromMap(Map<String, dynamic> map) {
+    return CapabilitySnapshot(
+      degraded: map['degraded'] == true,
+      defaultProvider: '${map['default_provider'] ?? ''}',
+      defaultProviderMock: map['default_provider_mock'] == true,
+      groups: [
+        for (final g in map['groups'] as List? ?? const [])
+          CapabilityGroup.fromMap(Map<String, dynamic>.from(g as Map)),
+      ],
+    );
+  }
+
+  /// Grup dengan status di luar kosakata level diberi status 'unknown' oleh
+  /// parser; GUI menampilkannya netral (bukan gagal).
+  static bool isKnownLevel(String status) => _knownLevels.contains(status);
+
+  static CapabilitySnapshot? tryFromMap(Map<String, dynamic>? map) {
+    if (map == null) return null;
+    if (map['groups'] is! List) return null;
+    return CapabilitySnapshot.fromMap(map);
+  }
+}
+
 class ProvidersSnapshot {
   const ProvidersSnapshot({
     this.defaultId,
