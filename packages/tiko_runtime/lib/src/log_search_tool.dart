@@ -49,6 +49,23 @@ class LogSearchTool implements Tool {
               'type': 'integer',
               'description': 'Jumlah hasil 1-50 (default 8).',
             },
+            'last': {
+              'type': 'string',
+              'description':
+                  'Hanya entri dalam rentang waktu terakhir, mis. "30m", '
+                  '"12h", "7d", "30d" (default: tanpa batas).',
+            },
+            'since': {
+              'type': 'string',
+              'description':
+                  'Hanya entri pada/atau setelah waktu ini (ISO 8601, '
+                  'mis. "2026-12-01T00:00:00Z").',
+            },
+            'until': {
+              'type': 'string',
+              'description':
+                  'Hanya entri sebelum waktu ini (ISO 8601).',
+            },
           },
           'required': ['query'],
         },
@@ -71,7 +88,63 @@ class LogSearchTool implements Tool {
     final source = _sources.contains(sourceRaw) ? sourceRaw : 'all';
     final k = ((args['k'] as num?)?.toInt() ?? 8).clamp(1, 50);
 
-    final docs = <({String id, String text})>[];
+    // R13 lanjutan — filter waktu: `last` (relatif, mis. 24h) atau
+    // `since`/`until` (ISO 8601 absolut). Keduanya opsional dan bisa
+    // digabung; entri tanpa timestamp lolos hanya bila tak ada filter.
+    DateTime? since;
+    try {
+      final lastRaw = (args['last'] as String?)?.trim().toLowerCase() ?? '';
+      if (lastRaw.isNotEmpty) {
+        final m = RegExp(r'^(\d+)\s*([mhd])$').firstMatch(lastRaw);
+        if (m == null) {
+          return const ToolResult(
+            callId: '',
+            content: '{"error":"last harus format <angka><m|h|d>, mis. 24h"}',
+            isError: true,
+          );
+        }
+        final n = int.parse(m.group(1)!);
+        final unit = m.group(2)!;
+        final dur = switch (unit) {
+          'm' => Duration(minutes: n),
+          'h' => Duration(hours: n),
+          _ => Duration(days: n),
+        };
+        since = DateTime.now().toUtc().subtract(dur);
+      }
+      final sinceRaw = (args['since'] as String?)?.trim() ?? '';
+      if (sinceRaw.isNotEmpty) {
+        final parsed = DateTime.tryParse(sinceRaw)?.toUtc();
+        if (parsed == null) {
+          return const ToolResult(
+            callId: '',
+            content: '{"error":"since bukan ISO 8601 valid"}',
+            isError: true,
+          );
+        }
+        since = parsed.isAfter(since ?? DateTime.utc(0)) ? parsed : since;
+      }
+    } catch (e) {
+      return ToolResult(
+        callId: '',
+        content: jsonEncode({'error': 'filter waktu tidak valid: $e'}),
+        isError: true,
+      );
+    }
+    DateTime? until;
+    final untilRaw = (args['until'] as String?)?.trim() ?? '';
+    if (untilRaw.isNotEmpty) {
+      until = DateTime.tryParse(untilRaw)?.toUtc();
+      if (until == null) {
+        return const ToolResult(
+          callId: '',
+          content: '{"error":"until bukan ISO 8601 valid"}',
+          isError: true,
+        );
+      }
+    }
+
+    final docs = <({String id, String text, DateTime? at})>[];
     try {
       if (source == 'all' || source == 'cost') {
         await _collectCost(docs);
@@ -91,6 +164,16 @@ class LogSearchTool implements Tool {
         content: jsonEncode({'error': 'gagal memuat log: $e'}),
         isError: true,
       );
+    }
+    final totalBeforeFilter = docs.length;
+    if (since != null || until != null) {
+      docs.removeWhere((d) {
+        final at = d.at;
+        if (at == null) return true;
+        if (since != null && at.isBefore(since)) return true;
+        if (until != null && !at.isBefore(until)) return true;
+        return false;
+      });
     }
 
     if (docs.isEmpty) {
@@ -123,6 +206,7 @@ class LogSearchTool implements Tool {
         'query': query,
         'source': source,
         'total_docs': docs.length,
+        'total_before_time_filter': totalBeforeFilter,
         'results': [
           for (final h in hits)
             {
@@ -135,12 +219,13 @@ class LogSearchTool implements Tool {
     );
   }
 
-  Future<void> _collectCost(List<({String id, String text})> docs) async {
+  Future<void> _collectCost(List<({String id, String text, DateTime? at})> docs) async {
     await costLedger.load();
     var i = 0;
     for (final e in costLedger.entries) {
       docs.add((
         id: 'cost:$i',
+        at: e.ts,
         text: 'turn cost session ${e.session} channel ${e.channel} user '
             '${e.userKey} model ${e.model} ${e.success ? 'success' : 'failed'} '
             'tokens ${e.tokensUsed} tool_calls ${e.toolCalls} duration_ms '
@@ -151,10 +236,11 @@ class LogSearchTool implements Tool {
     }
   }
 
-  void _collectActivity(List<({String id, String text})> docs) {
+  void _collectActivity(List<({String id, String text, DateTime? at})> docs) {
     for (final r in activityTracker.records) {
       docs.add((
         id: 'activity:${r.session}',
+        at: r.lastTurnAt,
         text: 'session activity ${r.session} channel ${r.channel} turns '
             '${r.turnCount} failed ${r.failedTurns} first_turn_at '
             '${r.firstTurnAt.toIso8601String()} last_turn_at '
@@ -163,21 +249,23 @@ class LogSearchTool implements Tool {
     }
   }
 
-  void _collectJobs(List<({String id, String text})> docs) {
+  void _collectJobs(List<({String id, String text, DateTime? at})> docs) {
     for (final entry in jobOutputs.snapshot.entries) {
       docs.add((
         id: 'job:${entry.key}',
+        at: entry.value.at,
         text: 'job ${entry.key} at ${entry.value.at.toIso8601String()} '
             'output ${entry.value.text}',
       ));
     }
   }
 
-  Future<void> _collectErrors(List<({String id, String text})> docs) async {
+  Future<void> _collectErrors(List<({String id, String text, DateTime? at})> docs) async {
     final entries = await errorMemory.entries();
     for (final e in entries) {
       docs.add((
         id: 'error:${e.signature.hashCode.toRadixString(36)}',
+        at: DateTime.tryParse(e.createdAt)?.toUtc(),
         text: 'error signature ${e.signature} cause ${e.cause} fix ${e.fix} '
             'hits ${e.hits} at ${e.createdAt}',
       ));

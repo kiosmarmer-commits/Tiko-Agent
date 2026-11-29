@@ -122,6 +122,73 @@ void main() {
     expect(ids.where((id) => id.startsWith('error:')), isNotEmpty);
   });
 
+
+  test('R13b: filter last mengecualikan entri lama', () async {
+    await ledger.record(CostEntry(
+      ts: DateTime.now().toUtc().subtract(const Duration(days: 30)),
+      session: 'sess-old',
+      channel: 'web',
+      userKey: 'dave',
+      tokensUsed: 100,
+      toolCalls: 0,
+      success: true,
+      durationMs: 100,
+    ));
+    await ledger.record(CostEntry(
+      ts: DateTime.now().toUtc().subtract(const Duration(minutes: 5)),
+      session: 'sess-recent',
+      channel: 'web',
+      userKey: 'erin',
+      tokensUsed: 200,
+      toolCalls: 1,
+      success: true,
+      durationMs: 150,
+    ));
+    final r = await tool.run({'query': 'sess tokens', 'last': '24h'}, _ctx());
+    final out = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(out['total_docs'], 1);
+    expect(out['total_before_time_filter'], 2);
+    final results = (out['results'] as List).cast<Map<String, dynamic>>();
+    expect(results, isNotEmpty);
+    expect(results.first['text'], contains('sess-recent'));
+  });
+
+  test('R13b: format last tidak valid ditolak jujur', () async {
+    final r = await tool.run({'query': 'x', 'last': 'seminggu'}, _ctx());
+    expect(r.isError, isTrue);
+  });
+
+  test('R13b: since/until ISO 8601 memfilter rentang', () async {
+    await ledger.record(CostEntry(
+      ts: DateTime.utc(2026, 1, 1),
+      session: 'sess-jan',
+      channel: 'web',
+      userKey: 'fay',
+      tokensUsed: 10,
+      toolCalls: 0,
+      success: true,
+      durationMs: 50,
+    ));
+    await ledger.record(CostEntry(
+      ts: DateTime.utc(2026, 6, 1),
+      session: 'sess-jun',
+      channel: 'web',
+      userKey: 'gus',
+      tokensUsed: 20,
+      toolCalls: 0,
+      success: true,
+      durationMs: 60,
+    ));
+    final r = await tool.run({
+      'query': 'sess',
+      'since': '2026-03-01T00:00:00Z',
+    }, _ctx());
+    final out = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(out['total_docs'], 1);
+    final results = (out['results'] as List).cast<Map<String, dynamic>>();
+    expect(results.first['text'], contains('sess-jun'));
+  });
+
   test('sumber activity ikut terindeks', () async {
     await tracker.recordTurn('sess-delta', 'cli', success: false);
     await tracker.recordTurn('sess-delta', 'cli', success: true);

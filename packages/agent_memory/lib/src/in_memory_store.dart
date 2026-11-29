@@ -7,10 +7,16 @@ import 'package:uuid/uuid.dart';
 ///
 /// Production path will swap to drift + SQLite FTS5 (see schema.sql).
 class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
-  InMemoryStore({this.vectorIndex, this.embedder});
+  InMemoryStore({this.vectorIndex, this.embedder, this.recencyHalfLifeDays});
 
   final VectorIndex? vectorIndex;
   final Future<List<double>> Function(String text)? embedder;
+
+  /// R11 (docs/22) — recency half-life opsional (hari): bila di-set, skor
+  /// BM25F dikali peluruhan eksponensial 0.5^(umurHari/halfLife) berdasarkan
+  /// createdAt. Null (default) mematikan peluruhan — perilaku lama tetap.
+  /// Referensi: time-decay retrieval (Campos et al. 2014, IR survey).
+  final double? recencyHalfLifeDays;
 
   final List<Message> messages = [];
   final Map<String, Fact> facts = {};
@@ -315,10 +321,17 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
     if (maxScore <= 0) return const [];
 
     final hits = <MemoryHit>[];
+    final halfLife = recencyHalfLifeDays;
     for (final f in visible) {
       final raw = rawScores[f.id];
       if (raw == null || raw <= 0) continue;
-      hits.add(_hit(f, (raw / maxScore) * (0.5 + 0.5 * f.importance)));
+      var score = (raw / maxScore) * (0.5 + 0.5 * f.importance);
+      if (halfLife != null && halfLife > 0 && f.createdAt != null) {
+        final ageDays = now.difference(f.createdAt!.toUtc()).inMilliseconds /
+            Duration.millisecondsPerDay;
+        score *= math.pow(0.5, ageDays / halfLife).toDouble();
+      }
+      hits.add(_hit(f, score));
     }
     return hits;
   }
