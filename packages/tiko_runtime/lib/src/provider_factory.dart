@@ -183,6 +183,22 @@ class ProviderFactory {
           baseUrl: (baseUrl ?? 'http://127.0.0.1:11434').replaceAll('/v1', ''),
           model: model ?? 'qwen2.5:3b',
         );
+      case 'llamacpp':
+        // T2 (docs/21 §6) — adapter hasil fine-tune lokal dilayani
+        // `llama-server` (OpenAI-compatible di 127.0.0.1, tanpa API key);
+        // dataset Tiko + gerbang `eval suite --baseline` melengkapi loop.
+        return OpenAiCompatProvider(
+          id: c.id,
+          baseUrl: baseUrl ?? 'http://127.0.0.1:8080/v1',
+          model: model ?? 'local-adapter',
+          apiKey: _secret(c.apiKeyRef),
+          promptCache: promptCache,
+          rateLimitTracker: rateLimitTracker,
+          credentialPool: pool,
+          requestTimeout: timeout,
+          modelTimeouts: c.modelTimeouts,
+          capabilities: _capabilities(c, preset),
+        );
       case 'anthropic_messages':
       case 'anthropic':
         final key = _secret(c.apiKeyRef);

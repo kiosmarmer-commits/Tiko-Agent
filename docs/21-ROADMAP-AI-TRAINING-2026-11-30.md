@@ -175,9 +175,9 @@ sample (trayektori) → filter (skor + dedupe) → fine-tune (eksternal) → gat
 |---|---|---|---|---|---|
 | **T0** | Consent ledger + dataset builder (messages/sharegpt/dpo) + skor kualitas deterministik + dedupe + manifest sha256 + unlearning + CLI `training` | `training_consent.dart`, `training_dataset.dart`, config `training_data:`, CLI, test TR-1…TR-6 | fail-closed teruji; redaksi teruji; dedupe teruji; manifest hash benar; unlearn menghapus dataset + jejak audit; `dart analyze --fatal-warnings` rc 0 | [27], [28], [15], [16], [4] | **Implemented (opt-in)** — PR ini |
 | **T1** | Panen preferensi dari feedback loop P1-8 (user terima/tolak jawaban) → pasangan DPO eksplisit; LLM-judge opsional (off default) sebagai skor tambahan; sumber data `memory`/`files` masuk pipeline dengan scope consent masing-masing | harvester feedback → dpo pairs; builder menerima sumber memori/file ber-consent | pasangan hanya dari sesi ber-consent; judge default off; test kontrak baru | [23], [24], [32] | **Implemented (opt-in)** — feedback DPO (TR-7) + memory/files text (TR-8/TR-9) terimplementasi; ranking membaurkan skor judge B4 bila judge diaktifkan di self-evolution; judge baru khusus panen (LLM tambahan) belum |
-| **T2** | Kontrak adapter trainer eksternal: spesifikasi format dataset terkunci (versi manifest), panduan MLX/llama.cpp/Unsloth (LoRA/QLoRA), konversi adapter → provider lokal Tiko | `docs` panduan trainer + schema manifest v1 ter-dokumentasi; contoh perintah training per trainer | dataset lulus loader trainer eksternal tanpa transformasi manual; adapter dapat dipasang sebagai provider chat lokal | [21], [22], [30] | **Partial** — skema manifest v1 + panduan trainer terdokumentasi (§6); konversi adapter → provider chat lokal belum |
+| **T2** | Kontrak adapter trainer eksternal: spesifikasi format dataset terkunci (versi manifest), panduan MLX/llama.cpp/Unsloth (LoRA/QLoRA), konversi adapter → provider lokal Tiko | `docs` panduan trainer + schema manifest v1 ter-dokumentasi; contoh perintah training per trainer | dataset lulus loader trainer eksternal tanpa transformasi manual; adapter dapat dipasang sebagai provider chat lokal | [21], [22], [30] | **Implemented (opt-in)** — skema manifest v1 + panduan trainer (§6.2); tipe provider `llamacpp` (alias OpenAI-compat localhost:8080, tanpa API key) memasang adapter `llama-server` sebagai provider chat; konversi otomatis MLX→GGUF belum (manual via trainer) |
 | **T3** | Integrasi otomatis gerbang pasca-training: `eval suite --baseline` menyimpan baseline per adapter, perbandingan skor otomatis, exit non-zero saat regresi | opsi baseline BenchmarkSuite + laporan delta | gate gagal (exit 1) bila skor turun ≥ ambang; teruji dengan fixture | docs/19 §5, [11], [12] | **Implemented** — `compareSuiteReports` + CLI `eval suite --baseline` (exit 1 saat regresi/section hilang; SUITE-5); `eval replay --baseline` sudah lebih dulu ada |
-| **T4** | Opsi privasi lanjutan: DP-SGD dan/atau federated (FedAvg) di sisi trainer eksternal — Tiko hanya menandai dataset yang memenuhi syarat + dokumentasi | flag `sensitive: true` pada manifest + panduan trainer DP/federated | dataset dengan flag sensitif tidak direkomendasikan tanpa DP; dokumentasi jujur tentang batas | [25], [26] | Not implemented |
+| **T4** | Opsi privasi lanjutan: DP-SGD dan/atau federated (FedAvg) di sisi trainer eksternal — Tiko hanya menandai dataset yang memenuhi syarat + dokumentasi | flag `sensitive: true` pada manifest + panduan trainer DP/federated | dataset dengan flag sensitif tidak direkomendasikan tanpa DP; dokumentasi jujur tentang batas | [25], [26] | **Implemented (opt-in)** — flag `--sensitive` → field manifest `sensitive: true` + kebijakan §6.3 (DP/federated tetap di trainer eksternal) |
 | **T5** | Skill/workflow induction dari trayektori sukses (Agent Workflow Memory / Voyager-style) sebagai output sekunder pipeline | generator kandidat SOP/skill dari dataset messages berkualitas tinggi | kandidat SOP direview user sebelum aktif; tidak dieksekusi otomatis | [7], [8] | Not implemented |
 
 Catatan jujur tentang batas (docs/20 §6 item 6): Tiko **membangun dataset dan
@@ -233,6 +233,48 @@ langsung dipakai trainer populer tanpa transformasi manual:
 Prasyarat realistis: 500–1.000 baris terkurasi sudah cukup untuk gain nyata
 (FireAct [4], LIMA [14]); hardware minimum QLoRA 4-bit [22]; batas on-device
 DRAM lihat [30]. Kualitas model hasil training bukan jaminan Tiko — lihat §5.
+
+#### Walkthrough memasang adapter sebagai provider chat (loop penuh)
+
+```bash
+# 1) dataset (consent + redaksi + kualitas + manifest)
+tiko training consent grant chat
+tiko training build --out ds.jsonl --format messages
+
+# 2) training eksternal — contuh MLX LoRA → GGUF → llama-server
+#    (mlx_lm.lora --train --data <dir-dengan-train.jsonl>)
+#    (export GGUF adapter, lalu:) llama-server -m base.gguf --adapter adapter.gguf --port 8080
+
+# 3) pasang sebagai provider di agent.yaml (tanpa API key):
+#    providers:
+#      chat:
+#        local_adapter:
+#          type: llamacpp
+#          base_url: http://127.0.0.1:8080/v1
+#          model: local-adapter
+#    default_provider: chat
+
+# 4) gerbang regresi — skor tidak boleh turun vs baseline pre-training
+tiko eval suite --rag fixture.json --out baseline.json   # sebelum ganti provider
+tiko eval suite --rag fixture.json --baseline baseline.json   # sesudah; exit 1 saat regresi
+```
+
+### 6.3 Data sensitif — DP/federated (T4)
+
+Build dengan flag `--sensitive` menulis `"sensitive": true` di manifest —
+artinya dataset mengandung data pribadi/rahasia yang tidak bisa dihapus
+sepenuhnya oleh redaksi pola (redaksi berbasis regex tidak menangani PII bentuk
+bebas). Kebijakan:
+
+- Dataset `sensitive` **tidak** direkomendasikan ditraining tanpa proteksi:
+  pakai DP-SGD [25] (MLX/axolotl punya opsi DP terbatas; opsi paling matang ada
+  di framework riset Opacus/PyTorch) atau federated (FedAvg [26], datanya tidak
+  pernah keluar perangkat).
+- Alternatif tanpa DP: kurangi scope consent (jangan grant `memory`/`files`),
+  perkecil `--file`/`--include-memory`, dan andalkan unlearning (§2.5) —
+  dengan catatan jujur TOFU [27]: hapus dataset ≠ menghapus dari bobot adapter;
+  retrain adapter dari data tersisa tetap wajib.
+- Flag tercatat di manifest sehingga keputusan training teraudit.
 
 ## 7. Referensi
 

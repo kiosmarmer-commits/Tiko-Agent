@@ -1245,6 +1245,7 @@ class TikoConfig {
     'azure_openai',
     'bedrock',
     'ollama_native',
+    'llamacpp',
     'anthropic',
     'gemini',
     'moa',

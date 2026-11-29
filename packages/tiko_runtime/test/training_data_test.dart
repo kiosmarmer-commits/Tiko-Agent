@@ -550,4 +550,35 @@ test('TR-9: file user butuh consent files dan di-chunk', () async {
   final fileRows = rows.where((r) => r['source'] == 'files').toList();
   expect(fileRows.first['path'], 'doc.txt');
 });
+
+  test('TR-10: flag --sensitive tercatat di manifest (T4)', () async {
+    await writeTrajectory([
+      {
+        'ts': '2026-11-30T01:00:00Z',
+        'session': 's1',
+        'input': 'buat ringkasan laporan penjualan bulan ini',
+        'output': 'Ringkasan laporan penjualan sudah dibuat lengkap.',
+        'tools': [],
+        'latency_ms': 900,
+        'success': true,
+      },
+    ]);
+    final ledger = newLedger();
+    await ledger.load();
+    await ledger.grant('chat');
+
+    final outPath = '${temp.path}/ds-sensitive.jsonl';
+    final builder = TrainingDatasetBuilder(
+      trajectoryDir: trajDir,
+      outPath: outPath,
+      consent: ledger,
+      configEnabled: true,
+      sensitive: true,
+    );
+    await builder.build();
+    final manifest = jsonDecode(
+      File('$outPath.manifest.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    expect((manifest['config'] as Map)['sensitive'], isTrue);
+  });
 }
