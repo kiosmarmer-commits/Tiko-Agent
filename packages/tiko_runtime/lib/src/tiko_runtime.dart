@@ -2065,6 +2065,9 @@ class TikoRuntime {
     if (cfg.critic.enabled && rt.finalClaimCritic == null) {
       final judge = cfg.critic.mode == 'llm' ? rt.auxiliaryLlm() : null;
       rt.finalClaimCritic = FinalClaimCritic(
+        // P1.3 lanjutan (Fase A.4): bukti verifikasi read-only (git diff
+        // stat) dikumpulkan saat review — fail-open tanpa bukti.
+        evidenceCollector: () => rt.collectCriticEvidence(),
         judge: judge == null
             ? null
             : (prompt) async {
@@ -4156,6 +4159,27 @@ class TikoRuntime {
       'default_provider_mock': defaultId == 'mock',
       'groups': groups,
     };
+  }
+
+  /// P1.3 lanjutan (Fase A.4): kumpulkan bukti verifikasi read-only untuk
+  /// [FinalClaimCritic] — ringkasan `git diff --stat HEAD` di workspace.
+  /// Timeout ketat + fail-open: kegagalan (bukan repo git, git absen)
+  /// menghasilkan null — critic tetap jalan tanpa bukti tambahan.
+  /// Exit code lint/test tidak dijalankan di sini (berat/side-effect);
+  /// host atau tool `critic` dapat meneruskannya eksplisit.
+  Future<ClaimEvidence?> collectCriticEvidence() async {
+    try {
+      final proc = await Process.run(
+        'git',
+        ['diff', '--stat', 'HEAD'],
+        workingDirectory: workspace,
+      ).timeout(const Duration(seconds: 10));
+      if (proc.exitCode != 0) return null;
+      final out = '${proc.stdout}'.trim();
+      return ClaimEvidence(gitDiffSummary: out);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Pastikan executor hidup (GUI CRUD hooks): sebelumnya executor hanya

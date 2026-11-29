@@ -6,23 +6,34 @@ import 'agent_loop.dart';
 /// Orchestrates plan → sequential step execution (ALG-02).
 ///
 /// P1.2 (audit 2026-11-29): **EXPERIMENTAL / library-only** — tidak di-wire
-/// ke jalur runtime utama, dan `outcomes` tiap langkah masih placeholder
-/// `(selesai)` (fallback bila host tidak meng-capture reply). Jangan klaim
-/// plan-execute penuh sebelum: output riil per langkah kembali ke
-/// orchestrator, dependency antar-step jadi konteks terstruktur, langkah
-/// punya acceptance criteria + retry/skip, dan hasil akhir divalidasi
-/// terhadap goal.
+/// ke jalur runtime utama (wiring level-channel butuh loopFactory yang
+/// mengembalikan balasan riil; wiring level-tool tidak aman karena
+/// SessionLock tidak re-entrant).
+///
+/// P1.2 lanjutan (round-4): output riil per langkah KINI ditangkap —
+/// handler dari [loopFactory] mengembalikan balasan langkah (Future<String>)
+/// dan outcomes memuat potongan balasan itu (bukan lagi placeholder
+/// `(selesai)`). Klaim penuh plan-execute masih menunggu: dependency
+/// antar-step sebagai konteks terstruktur, acceptance criteria + retry/skip
+/// per langkah, dan validasi hasil akhir terhadap goal.
 class PlanExecuteOrchestrator {
   PlanExecuteOrchestrator({
     required this.llm,
     required this.loopFactory,
     this.maxSteps = 6,
+    this.maxOutcomeChars = 400,
   });
 
   final LlmProvider llm;
-  final Future<void> Function(InboundMessage m, Session session) Function()
-  loopFactory;
+
+  /// Handler factory; handler menjalankan satu langkah dan mengembalikan
+  /// balasan riilnya (teks) — bukan void.
+  final Future<String> Function(InboundMessage m, Session session) Function()
+      loopFactory;
   final int maxSteps;
+
+  /// Potongan balasan per langkah di summary (guard output).
+  final int maxOutcomeChars;
 
   /// Returns final combined answer.
   Future<String> run({
@@ -69,19 +80,25 @@ class PlanExecuteOrchestrator {
         userKey: session.userKey,
       );
       final handle = loopFactory();
-      await handle(
-        InboundMessage(
-          channel: 'plan',
-          userKey: session.userKey,
-          sessionKey: stepSession.id,
-          text:
-              'Langkah ${i + 1}/${steps.length}: $step\n\nKonteks tujuan: $goal',
-        ),
-        stepSession,
-      );
-      // P1.2 (audit 2026-11-29): replies captured by host if loopFactory
-      // wires them — placeholder outcome, bukan output verifikasi langkah.
-      outcomes.add('Langkah ${i + 1}: $step → (selesai)');
+      String stepReply;
+      try {
+        stepReply = await handle(
+          InboundMessage(
+            channel: 'plan',
+            userKey: session.userKey,
+            sessionKey: stepSession.id,
+            text:
+                'Langkah ${i + 1}/${steps.length}: $step\n\nKonteks tujuan: $goal',
+          ),
+          stepSession,
+        );
+      } catch (e) {
+        stepReply = '(langkah gagal: $e)';
+      }
+      final clipped = stepReply.trim().length > maxOutcomeChars
+          ? '${stepReply.trim().substring(0, maxOutcomeChars)}…'
+          : stepReply.trim();
+      outcomes.add('Langkah ${i + 1}: $step → ${clipped.isEmpty ? '(kosong)' : clipped}');
     }
 
     final summary = StringBuffer()
