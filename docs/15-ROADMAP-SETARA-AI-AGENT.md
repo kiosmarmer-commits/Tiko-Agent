@@ -28,6 +28,7 @@
 | F11 — Otonomi mandiri V1 | Self-update + service systemd | ✅ selesai | `tiko update` (precheck fail-closed → ESTOP → ff-only → build-semua-dulu → install atomik → smoke → restart daemon) + `deploy/tiko-agentd.service` (Restart=on-failure, fail-closed tanpa crash-loop) — lihat §12 |
 | F12 — Otonomi tujuan V3 | Papan misi (mission board) | ✅ selesai | `runMissionScan`: sinyal deterministik (job failure streak, kanban failed, error berulang) → turn analisis LLM tanpa tool → fallback deterministik → kartu `Misi:` ke backlog Kanban (dedupe); tool `mission_board` + `tiko mission scan\|list` — lihat §13 |
 | F13 — Self-dev loop V4 | Branch → gate → push → PR → CI | ✅ selesai | tool `self_dev` (risk high): status/branch/commit via git argv tanpa shell; push **fail-closed** wajib lulus gerbang regresi eval replay (`allow_ungated` eksplisit untuk bypass); PR draft + baca CI via GitHub REST (token env `GITHUB_TOKEN`/`GH_TOKEN`, tanpa token ditolak) — lihat §14 |
+| F14 — Ekonomi otonomi V5 | Auto-downgrade ke model lokal | ✅ selesai | `CreditEconomyRouter` (part file `credit_economy.dart`): saat `spentToday >= ratio × agent.daily_credit_limit_usd`, routing dipreferensikan ke provider lokal (config `agent.economy.local_provider` atau auto-detect tipe `ollama`/`ollama_native`/`llamacpp`); fail-open ke provider sehat lain, preferensi eksplisit + slash command tidak didowngrade, event `economy.downgrade` sekali per aktivasi — lihat §15 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -173,8 +174,9 @@ Lanjutan otonomi (rencana, urutan leverage mengikuti prinsip §0.4):
 - **V4 — Self-dev loop**: ✅ selesai — tool `self_dev` (§14): branch → gate
   eval replay → push → PR → CI; perbaikan lanjutan dikerjakan agen dengan
   tool coding existing (patch_file, verify_project) di atas laporan CI.
-- **V5 — Ekonomi otonomi**: policy router otomatis menurunkan tier ke model
-  lokal saat kredit mendekati `agent.daily_credit_limit_usd`.
+- **V5 — Ekonomi otonomi**: ✅ selesai — policy router ekonomi (§15):
+  auto-downgrade ke model lokal saat kredit mendekati
+  `agent.daily_credit_limit_usd`.
 
 ## 13. Fase F12 — Otonomi tujuan V3 (papan misi)
 
@@ -254,3 +256,47 @@ lingkaran pengembangan diri belum tertutup.
      fail-closed (tanpa runner, gerbang gagal, `allow_ungated`), PR/CI
      fake-http (201, 422, agregasi check-runs), remote non-GitHub, aksi
      tidak dikenal.
+
+
+## 15. Fase F14 — Ekonomi otonomi V5 (auto-downgrade ke model lokal)
+
+Masalah: agen sudah mandiri (self-update, misi, self-dev) tetapi tetap
+bergantung kredit cloud — saat `agent.daily_credit_limit_usd` habis,
+seluruh otonomi berhenti. Belum ada mekanisme yang menjaga agen tetap
+berjalan dengan model lokal ketika kredit mendekati habis.
+
+1. **Policy router ekonomi** — ✅: modul
+   `packages/tiko_runtime/lib/src/credit_economy.dart` (part file).
+   `CreditEconomyRouter extends Router` override `route()`: bila
+   `spentToday >= downgradeRatio × dailyLimitUsd` (limit > 0), routing
+   dipreferensikan ke provider lokal. Jujur dan fail-open:
+   - provider lokal bermasalah (circuit breaker open / cooldown) →
+     `_pickPrimary` fail-open ke provider sehat lain — policy tidak pernah
+     memaksa trafik ke provider tidak sehat;
+   - tanpa provider lokal terdaftar → keputusan asli (tanpa downgrade).
+2. **Deteksi provider lokal** — ✅: prioritas config eksplisit
+   `agent.economy.local_provider` (wajib terdaftar), lalu auto-detect
+   provider enabled dengan tipe `ollama`, `ollama_native`, atau `llamacpp`;
+   tidak ada → policy tidak aktif.
+3. **Config** — ✅: `agent.economy` (parser fail-open, nilai invalid →
+   default): `enabled` (default **false** — opt-in konsisten konvensi
+   fail-closed), `downgrade_ratio` (default 0.8, clamp 0.1..1.0),
+   `local_provider` (default null = auto-detect).
+4. **Semantik penghormatan** — ✅: `preferredProviderId` eksplisit pemanggil
+   mengalahkan policy (keputusan per-turn lebih spesifik); slash command
+   tetap tier 0 ke default (tidak didowngrade); event `economy.downgrade`
+   (`from`/`to`/`spent_usd`/`limit_usd`/`ratio`) sekali per aktivasi —
+   `from` dihitung dari baseline routing nyata di turn aktivasi (slot probe
+   baseline dilepas, tidak dieksekusi); reset otomatis saat rollover hari
+   (re-aktivasi memancarkan event baru).
+5. **Uji** — ✅: `packages/tiko_runtime/test/credit_economy_test.dart` (15) —
+   policy mati identik Router biasa, di bawah ambang, downgrade + event
+   sekali, tanpa lokal / id tak terdaftar, limit 0, preferensi eksplisit,
+   slash command, rollover hari (reset + event ulang), parse config
+   (default/clamp/invalid), wiring runtime end-to-end via `routeExplain`
+   (economy on + off).
+
+Dengan ini roadmap otonomi V1–V5 lengkap: agen dapat bertahan (self-update),
+melatih diri (training cycle), mengusulkan tujuan (mission board),
+mengerjakan perubahan kode sendiri (self-dev loop), dan bertahan hidup
+secara ekonomi dengan model lokal saat kredit menipis.

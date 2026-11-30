@@ -71,6 +71,27 @@ providers:
 
 Gunakan `tiko route explain --task "..."` untuk melihat hasil route, tier mapping, provider health dan fallback events.
 
+### 3a. Ekonomi otonomi — auto-downgrade ke model lokal (docs/15 §15)
+
+`agent.economy` (default off) menurunkan routing ke model lokal saat kredit
+harian mendekati limit:
+
+```yaml
+agent:
+  daily_credit_limit_usd: 5
+  economy:
+    enabled: true
+    downgrade_ratio: 0.8
+    local_provider: local_small
+```
+
+Bila `spent_today >= downgrade_ratio × daily_credit_limit_usd`, routing
+dipreferensikan ke provider lokal (`local_provider` eksplisit, atau
+auto-detect tipe `ollama`/`ollama_native`/`llamacpp`). Fail-open: provider
+lokal tidak sehat → routing ke provider sehat lain; tanpa provider lokal →
+keputusan normal. Preferensi eksplisit per-turn dan slash command tidak
+didowngrade. Event `economy.downgrade` dipancarkan sekali per aktivasi.
+
 Contoh config:
 
 ```yaml

@@ -86,6 +86,7 @@ part 'idle_compaction.dart';
 part 'activity_tracker.dart';
 part 'mission_board.dart';
 part 'self_dev.dart';
+part 'credit_economy.dart';
 
 const tikoVersion = '0.2.0';
 
@@ -2334,7 +2335,7 @@ class TikoRuntime {
       );
 
   Router? _routerInstance;
-  Router get _router => _routerInstance ??= Router(
+  Router get _router => _routerInstance ??= CreditEconomyRouter(
         providers: providers,
         defaultProviderId: config.defaultProvider,
         tierProviders: config.tierProviders,
@@ -2357,7 +2358,32 @@ class TikoRuntime {
               e.key: e.value.model!,
         },
         onFallback: (event) => events.emit('provider.fallback', event),
+        // Fase F14 (V5 otonomi) — policy ekonomi: turunkan tier ke model
+        // lokal saat kredit harian mendekati limit. Off by default.
+        credits: credits,
+        downgradeEnabled: config.economy.enabled,
+        downgradeRatio: config.economy.downgradeRatio,
+        localProviderId: _economyLocalProviderId(),
+        onDowngrade: (event) => events.emit('economy.downgrade', event),
       );
+
+  /// Fase F14 (V5 otonomi): id provider lokal tujuan downgrade ekonomi.
+  /// Prioritas: config eksplisit `agent.economy.local_provider` (harus
+  /// terdaftar di providers) → auto-detect provider enabled dengan tipe
+  /// lokal (`ollama`, `ollama_native`, `llamacpp`) → null (policy tidak
+  /// aktif — jujur: tidak ada model lokal). Never-raises.
+  String? _economyLocalProviderId() {
+    final explicit = config.economy.localProvider;
+    if (explicit != null && providers.containsKey(explicit)) return explicit;
+    const localTypes = {'ollama', 'ollama_native', 'llamacpp'};
+    for (final e in config.providers.entries) {
+      if (!e.value.enabled) continue;
+      if (localTypes.contains(e.value.type.trim().toLowerCase())) {
+        return e.key;
+      }
+    }
+    return null;
+  }
 
   Future<Map<String, dynamic>> routeExplain(String text) async {
     final session = Session(id: 'explain', channel: 'cli', userKey: 'local');

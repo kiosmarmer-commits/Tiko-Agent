@@ -559,6 +559,28 @@ class DeepSolveCfg {
   final int maxWallClockSec;
 }
 
+/// Fase F14 (V5 otonomi) — ekonomi otonomi: policy downgrade ke model lokal
+/// saat kredit harian mendekati limit. Default off — mengubah pilihan routing
+/// hanya bila diaktifkan eksplisit (fail-closed konsisten konvensi repo).
+class EconomyCfg {
+  const EconomyCfg({
+    this.enabled = false,
+    this.downgradeRatio = 0.8,
+    this.localProvider,
+  }) : assert(downgradeRatio >= 0.1 && downgradeRatio <= 1.0);
+
+  /// Default off — policy tidak mengubah routing bila mati.
+  final bool enabled;
+
+  /// Rasio pemicu: downgrade aktif saat `spent_today >= ratio * limit`.
+  /// Harus 0.1..1.0.
+  final double downgradeRatio;
+
+  /// Id provider lokal tujuan downgrade. Null = auto-detect dari tipe
+  /// provider lokal (`ollama`, `ollama_native`, `llamacpp`).
+  final String? localProvider;
+}
+
 /// Fase 34 — GraphRAG-lite (audit §6 #13): pipeline query graph simpul ke
 /// agent utama. Default off + butuh vault_dir — khusus pengguna simpul.
 class GraphRagCfg {
@@ -926,6 +948,7 @@ class TikoConfig {
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
+    this.economy = const EconomyCfg(),
     this.agentTurnLivenessTimeoutSec = 600,
     this.agentRetryWaitCapSec = 90,
     this.agentServiceTier,
@@ -1194,6 +1217,10 @@ class TikoConfig {
 
   /// Hermes `credits_tracker`: limit pengeluaran USD per hari UTC (0 = off).
   final double dailyCreditLimitUsd;
+
+  /// Fase F14 (V5 otonomi) — policy ekonomi: downgrade otomatis ke model
+  /// lokal saat kredit harian mendekati limit.
+  final EconomyCfg economy;
 
   /// Hermes turn liveness (`agent.turn_liveness.timeout_s`, default 600s):
   /// batas tanpa progres sebelum turn macet di-abort supaya sesi terbebas.
@@ -2212,6 +2239,7 @@ class TikoConfig {
       dailyCreditLimitUsd: root['agent'] is YamlMap
           ? _creditLimitUsd((root['agent'] as YamlMap)['daily_credit_limit_usd'])
           : 0.0,
+      economy: _parseEconomy(root),
       agentTurnLivenessTimeoutSec: root['agent'] is YamlMap
           ? _positiveIntSec(
               (root['agent'] as YamlMap)['turn_liveness_timeout_sec'],
@@ -2387,6 +2415,27 @@ class TikoConfig {
   static double _creditLimitUsd(Object? v) {
     if (v is num && v >= 0 && v.isFinite) return v.toDouble();
     return 0.0;
+  }
+
+  /// Parser `agent.economy` (fase F14, V5 otonomi). Fail-open: nilai invalid
+  /// memakai default tanpa menggagalkan start; ratio di-clamp 0.1..1.0.
+  static EconomyCfg _parseEconomy(YamlMap root) {
+    final agent = root['agent'];
+    if (agent is! YamlMap) return const EconomyCfg();
+    final sec = agent['economy'];
+    if (sec is! YamlMap) return const EconomyCfg();
+    final ratio = sec['downgrade_ratio'];
+    final provider = sec['local_provider'];
+    return EconomyCfg(
+      enabled: sec['enabled'] is bool ? sec['enabled'] as bool : false,
+      downgradeRatio: ratio is num && ratio.isFinite
+          ? ratio.toDouble().clamp(0.1, 1.0).toDouble()
+          : 0.8,
+      localProvider:
+          provider is String && provider.trim().isNotEmpty
+              ? provider.trim()
+              : null,
+    );
   }
 
   /// Knob durasi detik yang aman: num finite >= 0 dipakai apa adanya
