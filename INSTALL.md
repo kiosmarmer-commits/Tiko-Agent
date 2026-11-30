@@ -185,11 +185,56 @@ bash scripts/validate.sh
 
 Workflow CI melakukan strict Dart analysis, test seluruh workspace member yang memiliki test, smoke CLI/config/daemon, compile entrypoint, dan Flutter analyze/test/web build. `scripts/validate.sh` menjalankan Flutter validation juga; jalankan `scripts/flutter_validate.sh` tersendiri bila hanya ingin menguji client.
 
+## 7a. Self-update (`tiko update`) dan service systemd
+
+Repo yang sudah di-clone bisa memperbarui dirinya sendiri tanpa mengulang
+install.sh:
+
+```bash
+tiko update                # fetch + merge --ff-only + pub get + compile
+                           # + install atomik ke prefix + smoke test
+tiko update --dry-run      # tampilkan rencana tanpa efek samping
+tiko update --no-restart   # jangan restart daemon otomatis
+tiko update --prefix /opt/tiko/bin
+```
+
+Yang ditegakkan `tiko update`:
+
+- **Precheck fail-closed** — bukan repo git atau working tree kotor → ditolak
+  (commit/stash dulu); branch lokal divergen dari origin → ditolak, tarik manual.
+- **Sudah terbaru → no-op** — HEAD == origin/<branch> berarti tidak ada ESTOP,
+  tidak ada compile (idempoten, aman dipanggil dari cron).
+- **ESTOP otomatis** — selama update, pekerjaan baru (scheduler/gateway) ditahan
+  sentinel `<dataDir>/ESTOP`; in-flight tidak dibunuh; ESTOP di-release di akhir
+  (kecuali sudah engaged sebelumnya — milik user, tidak disentuh).
+- **Build semua dulu, install belakangan** — satu compile gagal → abort, biner
+  terpasang tidak pernah setengah terganti. Install atomik via rename, plus
+  smoke test `--help` per biner.
+- **Restart daemon** — hanya bila daemon tereksekusi jalan; gagal restart
+  dilaporkan, update tetap sukses (`tiko daemon restart` manual).
+
+Agar daemon hidup terus tanpa sesi login (VPS/headless), pasang unit systemd
+user yang tersedia di repo:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp deploy/tiko-agentd.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now tiko-agentd
+sudo loginctl enable-linger "$USER"   # supaya jalan tanpa login
+```
+
+Unit memakai `Restart=on-failure` (maks 5 restart/300 detik — fail-closed,
+tidak crash-loop diam-diam), `WorkingDirectory` mengarah ke clone repo
+(sesuaikan bila beda), dan menyetel `LD_LIBRARY_PATH=~/.local/lib` untuk
+libsqlite3 lokal. Log: `journalctl --user -u tiko-agentd -f`.
+
 ## 8. Troubleshooting
 
 | Gejala | Pemeriksaan |
 |---|---|
 | `tiko: command not found` | prefix biner belum di PATH: `source ~/.bashrc` atau buka terminal baru; installer menambahkan `export PATH="$HOME/.local/bin:$PATH"` ke shell rc (jalankan ulang `bash install.sh` bila belum) |
+| `tiko update` menolak (tree kotor/divergen) | sengaja fail-closed: `git status` + `git stash` atau commit dulu, lalu ulangi |
 | Konfigurasi ditolak | `tiko config validate`; secret harus berupa `env:NAMA_VAR`, bukan nilai mentah |
 | Provider tidak tersedia | Periksa `providers.default_chat`, `providers.chat`, endpoint, model, dan variabel secret. `gateway.env` (hasil wizard) dimuat otomatis saat runtime start — variabel yang di-export di shell tetap menang. Setelah mengubah config, jalankan `tiko daemon restart` agar tersens |
 | Daftar model kosong di pemilih model | Discovery hanya jalan untuk provider yang terkonfigurasi (API key valid dari `gateway.env`): openai_compat/openai/gemini/deepseek via `GET {base}/models`, `ollama_native` via `GET {base}/api/tags` (daemon Ollama harus jalan); provider lain memakai model dari config. Daftar ter-cache 15 menit |

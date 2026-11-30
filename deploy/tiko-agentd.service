@@ -1,0 +1,37 @@
+# V1 otonomi — unit systemd USER untuk daemon Tiko Agent.
+#
+# Install (tanpa root, sebagai user yang menjalankan tiko):
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/tiko-agentd.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now tiko-agentd
+#
+# Agar daemon tetap jalan saat user logout (VPS/headless):
+#   sudo loginctl enable-linger "$USER"
+#
+# Sesuaikan WorkingDirectory bila repo Tiko-Agent tidak di ~/Tiko-Agent.
+# Cek status : systemctl --user status tiko-agentd
+# Log        : journalctl --user -u tiko-agentd -f
+
+[Unit]
+Description=Tiko Agent daemon (agentd --api)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/agentd --api
+WorkingDirectory=%h/Tiko-Agent
+# libsqlite3 lokal (pasang tanpa root) agar memory store tidak degraded.
+Environment=LD_LIBRARY_PATH=%h/.local/lib
+Restart=on-failure
+RestartSec=5
+# Mulai ulang maksimal 5x dalam 300 detik; lebih dari itu berhenti agar
+# tidak crash-loop diam-diam (fail-closed).
+StartLimitIntervalSec=300
+StartLimitBurst=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
