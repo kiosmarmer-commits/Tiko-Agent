@@ -612,17 +612,20 @@ class GroupChatCfg {
 }
 
 /// Fase 37 — LATM maker/user tool-generation pipeline (audit §6 #16):
-/// maker LLM mendesain tool reusable + contract tests; default off
-/// (panggilan LLM + eksekusi sandbox).
+/// maker LLM mendesain tool reusable + contract tests; default on
+/// dengan konfirmasi approval per pemanggilan (risk high + never cache).
 class ToolMakerCfg {
   const ToolMakerCfg({
-    this.enabled = false,
+    this.enabled = true,
     this.maxTests = 8,
     this.maxCommandParts = 12,
   })  : assert(maxTests >= 1 && maxTests <= 16),
         assert(maxCommandParts >= 2 && maxCommandParts <= 32);
 
-  /// Default off — panggilan LLM maker + eksekusi sandbox; aktifkan eksplisit.
+  /// Default on (Fase 37): setiap pemanggilan tetap wajib konfirmasi
+  /// approval (risk high + never cache), contract tests fail-closed tanpa
+  /// sandbox, dan registrasi butuh LLM auxiliar. Matikan eksplisit via
+  /// `tool_maker.enabled: false` bila ingin menutup jalur pembuatan tool.
   final bool enabled;
 
   /// Cap jumlah contract tests per tool hasil maker.
@@ -662,7 +665,7 @@ class AuthorizationMemoryCfg {
     this.enabled = false,
     this.ttlMinutes = 60,
     this.maxEntries = 256,
-    this.neverCacheTools = const ['tool_maker', 'spawn_subagent', 'routine'],
+    this.neverCacheTools = const ['tool_maker', 'spawn_subagent', 'routine', 'bot_manage'],
   })  : assert(ttlMinutes >= 5 && ttlMinutes <= 10080),
         assert(maxEntries >= 1 && maxEntries <= 2000);
 
@@ -2983,14 +2986,14 @@ class TikoConfig {
   }
 
   /// Parser `tool_maker:` (fase 37, LATM). Fail-open: scalar invalid
-  /// memakai default tanpa menggagalkan start.
+  /// memakai default (enabled) tanpa menggagalkan start.
   static ToolMakerCfg _parseToolMaker(YamlMap root) {
     final sec = root['tool_maker'];
     if (sec is! YamlMap) return const ToolMakerCfg();
     final tests = sec['max_tests'];
     final parts = sec['max_command_parts'];
     return ToolMakerCfg(
-      enabled: sec['enabled'] is bool ? sec['enabled'] as bool : false,
+      enabled: sec['enabled'] is bool ? sec['enabled'] as bool : true,
       maxTests: tests is int && tests >= 1 && tests <= 16 ? tests : 8,
       maxCommandParts:
           parts is int && parts >= 2 && parts <= 32 ? parts : 12,

@@ -44,6 +44,7 @@ import 'self_learning_engine.dart';
 import 'self_evolution.dart';
 import 'memory_nudge.dart';
 import 'turn_redirect.dart';
+import 'bot_manage_tool.dart';
 import 'bot_mode.dart';
 import 'routine.dart';
 import 'meeting_notes.dart';
@@ -1915,6 +1916,14 @@ class TikoRuntime {
                   maxConcurrency: maxConcurrency ?? 4,
                 )
                 .then((r) => r.toJson()),
+      ));
+    }
+    // Bot manager dari model: CRUD profil bot lewat BotStore yang sama
+    // dengan REST /v1/bots; allowlist divalidasi fail-closed, mutasi risk high.
+    if (rt.registry.get('bot_manage') == null) {
+      rt.registry.register(BotManageTool(
+        store: rt.botStore,
+        hasTool: (name) => rt.registry.get(name) != null,
       ));
     }
     // Fase 37 (LATM maker/user): pipeline tool_maker hanya bila config

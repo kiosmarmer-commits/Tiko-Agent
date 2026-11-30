@@ -151,7 +151,7 @@ void main() {
     }
   });
 
-  test('TOOLMAKER-6: config parser — fail-open, default off', () {
+  test('TOOLMAKER-6: config parser — fail-open ke default enabled', () {
     final (cfg, issues) = TikoConfig.parse('''
 tool_maker:
   enabled: true
@@ -168,11 +168,11 @@ tool_maker:
   enabled: salah
   max_tests: 99
 ''');
-    expect(badCfg.toolMaker.enabled, isFalse);
+    expect(badCfg.toolMaker.enabled, isTrue);
     expect(badCfg.toolMaker.maxTests, 8);
 
     final (defCfg, _) = TikoConfig.parse('');
-    expect(defCfg.toolMaker.enabled, isFalse);
+    expect(defCfg.toolMaker.enabled, isTrue);
   });
 
   test('TOOLMAKER-7: runtime wiring — off tanpa tool, on dengan tool',
