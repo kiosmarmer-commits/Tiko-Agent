@@ -6,15 +6,14 @@ import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
 class _FixedProvider extends LlmProvider {
-  _FixedProvider(this.pid, {this.callsTools = false});
+  _FixedProvider(this.pid);
   final String pid;
-  final bool callsTools;
   @override
   String get id => pid;
 
   @override
   Capabilities get capabilities =>
-      Capabilities(toolCalling: callsTools, streaming: false);
+      const Capabilities(toolCalling: false, streaming: false);
 
   @override
   Stream<LlmEvent> chat(ChatRequest req) => const Stream.empty();
