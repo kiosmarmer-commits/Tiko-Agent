@@ -4491,9 +4491,13 @@ class TikoRuntime {
     final riskLower = risk?.toLowerCase();
     final verdictLower = verdict?.toLowerCase();
     final merged = <String, Map<String, dynamic>>{};
+    final seqOf = <String, int>{};
     void collect(Map<String, dynamic> entry) {
       final key = jsonEncode(entry);
-      merged.putIfAbsent(key, () => Map<String, dynamic>.from(entry));
+      if (!merged.containsKey(key)) {
+        merged[key] = Map<String, dynamic>.from(entry);
+        seqOf[key] = seqOf.length;
+      }
     }
 
     final dir = Directory(audit.directory);
@@ -4543,20 +4547,28 @@ class TikoRuntime {
       return true;
     }
 
+    // Tie-break urutan koleksi: entri yang direkam belakangan dianggap
+    // lebih baru bila ts identik (dua log dalam mikrodetik yang sama) —
+    // sort Dart tidak stabil, tanpa ini urutan flaky.
     final matched = [
-      for (final entry in merged.values)
-        if (matches(entry)) entry,
-    ]..sort((a, b) => '${b['ts']}'.compareTo('${a['ts']}'));
+      for (final e in merged.entries)
+        if (matches(e.value)) MapEntry(e.value, seqOf[e.key] ?? 0),
+    ]..sort((a, b) {
+        final byTs = '${b.key['ts']}'.compareTo('${a.key['ts']}');
+        if (byTs != 0) return byTs;
+        return b.value.compareTo(a.value);
+      });
+    final matchedEntries = [for (final e in matched) e.key];
     final safeLimit = limit.clamp(1, 200);
     final safeOffset = offset < 0 ? 0 : offset;
     return {
       'entries': [
         for (var i = safeOffset;
-            i < matched.length && i < safeOffset + safeLimit;
+            i < matchedEntries.length && i < safeOffset + safeLimit;
             i++)
-          matched[i],
+          matchedEntries[i],
       ],
-      'total': matched.length,
+      'total': matchedEntries.length,
     };
   }
 
