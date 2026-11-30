@@ -91,6 +91,12 @@ riset:
 Operasi papan bersifat best-effort: kegagalan filesystem/lock tidak pernah
 menggagalkan riset (event `research.kanban_error`).
 
+Kartu misi (V3 otonomi, docs/15 §13) juga hidup di papan yang sama: judul
+`Misi: <title>` (dibuat `mission-scan`, state `backlog`) hasil mission scan
+— sinyal kegagalan nyata (job gagal berulang, kartu gagal, error berulang)
+diubah jadi proposal tujuan; scan berulang idempoten (dedupe judul).
+Pemicu: tool `mission_board` (aksi `scan`) atau `tiko mission scan|list`.
+
 ## 5. Uji
 
 - `packages/tiko_runtime/test/research_test.dart` (16 test): parser rencana,

@@ -26,6 +26,7 @@
 | F9 — Rekomendasi benchmark agent | Retrieval, streaming compat, verifier, self-improvement | ✅ selesai | `code_search` BM25-lite hybrid + compat SSE token-level + usage token nyata + `verify_project auto` language-aware + `tiko eval harvest` — lihat §10 |
 | F10 — Penutup gap defer eksplisit (S20) | computer_use, SWE-bench replay, VS Code ext, usage split | ✅ selesai | `agent.computer_use` (xdotool/scrot argv-array, default off) + `tiko eval swebench` + `editors/vscode-tiko/` + token usage end-to-end — lihat §11 |
 | F11 — Otonomi mandiri V1 | Self-update + service systemd | ✅ selesai | `tiko update` (precheck fail-closed → ESTOP → ff-only → build-semua-dulu → install atomik → smoke → restart daemon) + `deploy/tiko-agentd.service` (Restart=on-failure, fail-closed tanpa crash-loop) — lihat §12 |
+| F12 — Otonomi tujuan V3 | Papan misi (mission board) | ✅ selesai | `runMissionScan`: sinyal deterministik (job failure streak, kanban failed, error berulang) → turn analisis LLM tanpa tool → fallback deterministik → kartu `Misi:` ke backlog Kanban (dedupe); tool `mission_board` + `tiko mission scan\|list` — lihat §13 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -165,10 +166,48 @@ Lanjutan otonomi (rencana, urutan leverage mengikuti prinsip §0.4):
   `--trainer-cmd` argv tanpa shell + `--yes` → laporan + langkah gerbang
   `eval suite --baseline`). Sisa: konversi otomatis MLX→GGUF tetap manual via
   trainer (docs/21 §5 T2).
-- **V3 — Otonomi tujuan**: papan misi di atas `data/kanban.json` + scheduler —
-  agen mengusulkan tugas dari digest/watcher/error-recall; eksekusi tetap
-  lewat PermissionGate per security profile.
+- **V3 — Otonomi tujuan**: ✅ selesai — papan misi (§13): scan sinyal
+  kegagalan nyata → proposal misi ke backlog Kanban; eksekusi tetap lewat
+  PermissionGate per security profile.
 - **V4 — Self-dev loop**: tool GitHub (branch → PR → baca CI → fix) dengan
   eval harvest/replay sebagai gerbang regresi sebelum push.
 - **V5 — Ekonomi otonomi**: policy router otomatis menurunkan tier ke model
   lokal saat kredit mendekati `agent.daily_credit_limit_usd`.
+
+## 13. Fase F12 — Otonomi tujuan V3 (papan misi)
+
+Masalah: agen punya scheduler, Kanban, dan error memory, tetapi tidak ada
+mekanisme yang mengubah sinyal kegagalan menjadi daftar tujuan baru — agen
+bereaksi hanya saat diminta, tidak pernah mengusulkan sendiri apa yang perlu
+dikerjakan berikutnya.
+
+1. **Mission scan deterministik** — ✅: modul `packages/tiko_runtime/lib/src/mission_board.dart`
+   (part file). `collectMissionSignals` membaca state nyata tanpa LLM:
+   `Job.failureStreak >= 2` (`job_failure_streak`), kartu Kanban state
+   `failed` (`kanban_failed`), entri error memory `hits >= 3` top-3 by hits
+   (`error_repeat`).
+2. **Turn analisis LLM tanpa tool** — ✅: `runMissionScan` pada `TikoRuntime`
+   mengirim prompt sinyal via `chatWithStatus` (`sessionId: mission:scan`,
+   `toolFilter: {}`, `internalCommand: true`, budget kecil: maxIterations 2,
+   maxToolCalls 0). Model diminta balas array JSON
+   `[{"title", "reason", "priority"}]`.
+3. **Parser fail-closed** — ✅: `parseMissionProposals` — strip code fence,
+   ambil `[`..`]` terluar, validasi title 5..120 char, reason ≤ 500, priority
+   normalisasi `low|medium|high`, dedupe case-insensitive, cap `maxProposals`
+   (1..5). Input jelek apa pun → daftar kosong.
+4. **Fallback deterministik** — ✅: LLM gagal/invalid →
+   `fallbackMissionProposals` mengubah sinyal langsung jadi misi (judul per
+   jenis sinyal, job failure streak = priority high). Tidak ada misi tanpa
+   bukti.
+5. **Tulis ke Kanban** — ✅: kartu `Misi: <title>` (createdBy
+   `mission-scan`, state backlog) di `data/kanban.json` (lock lintas proses);
+   dedupe terhadap kartu `Misi:` existing — scan berulang idempoten
+   (`skipped_existing` dilaporkan). Event `mission.scan` (awal) dan
+   `mission.proposed` (akhir) di EventBus.
+6. **Pemicu** — ✅: tool `mission_board` (aksi `scan`, risk medium) bisa
+   dipicu dari chat biasa atau scheduled job tanpa menyentuh scheduler
+   handler; CLI `tiko mission scan [--max N]` dan `tiko mission list`.
+   - Uji: `packages/tiko_runtime/test/mission_board_test.dart` (15) — sinyal
+     per sumber, parser fail-closed (fence/JSON rusak/entri invalid/dedupe/
+     cap), fallback, end-to-end runtime mock (tanpa sinyal, fallback +
+     kartu, dedupe scan kedua, tool terpasang, aksi tidak dikenal).

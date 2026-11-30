@@ -33,6 +33,9 @@ Perintah utama:
                              self-update: git pull --ff-only → pub get →
                              compile → install atomik → smoke → restart
                              daemon; ESTOP otomatis selama update
+  mission scan [--max N]     papan misi otonom: scan sinyal gagal nyata →
+                             proposal misi ke backlog Kanban (V3)
+  mission list               daftar kartu misi di Kanban
   route explain --task "..."
   status
   version
@@ -562,6 +565,66 @@ Future<void> main(List<String> argv) async {
             : 'update gagal: ${updateReport.error}',
       );
       if (!updateReport.ok) exitCode = 1;
+      return;
+
+    case 'mission':
+      // V3 otonomi — papan misi: scan sinyal kegagalan nyata → proposal
+      // misi ke backlog Kanban (fallback deterministik bila LLM gagal).
+      if (args.isEmpty) {
+        stderr.writeln('subcommand mission wajib: scan | list');
+        exitCode = 2;
+        return;
+      }
+      final missionSub = args.first;
+      final missionArgs = args.skip(1).toList();
+      if (missionSub == 'scan') {
+        if (missionArgs.contains('--help') || missionArgs.contains('-h')) {
+          stdout.writeln('mission scan [--max N]');
+          return;
+        }
+        var maxProposals = 5;
+        final maxRaw = optValue(missionArgs, '--max');
+        if (maxRaw != null) {
+          final parsed = int.tryParse(maxRaw);
+          if (parsed == null || parsed < 1 || parsed > 5) {
+            stderr.writeln('--max harus bilangan 1..5');
+            exitCode = 2;
+            return;
+          }
+          maxProposals = parsed;
+        }
+        final report = await rt.runMissionScan(maxProposals: maxProposals);
+        emit(
+          report.toJson(),
+          report.ok
+              ? 'mission scan selesai: ${report.signalCount} sinyal, '
+                  '${report.addedCardIds.length} misi baru ditambahkan'
+                  '${report.usedFallback ? ' (fallback deterministik)' : ''}'
+                  '${report.skippedExisting.isEmpty ? '' : ', ${report.skippedExisting.length} sudah ada'}'
+              : 'mission scan gagal: ${report.error}',
+        );
+        if (!report.ok) exitCode = 1;
+        return;
+      }
+      if (missionSub == 'list') {
+        final cards = await rt.listMissionCards();
+        if (cards.isEmpty) {
+          emit(<String, dynamic>{'misi': const []}, '(belum ada kartu misi)');
+          return;
+        }
+        emit(
+          <String, dynamic>{
+            'misi': cards.map((c) => c.toJson()).toList(),
+          },
+          cards
+              .map((c) => '${c.id} [${c.state.name}] ${c.title}'
+                  '${c.result.isEmpty ? '' : ' => ${c.result}'}')
+              .join('\n'),
+        );
+        return;
+      }
+      stderr.writeln("subcommand mission tidak dikenal: '$missionSub' (scan | list)");
+      exitCode = 2;
       return;
 
     case 'status':
