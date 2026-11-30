@@ -12,6 +12,7 @@ import 'package:tiko/settings_menu.dart';
 import 'package:tiko/setup_wizard.dart';
 import 'package:tiko/tiko_cli.dart';
 import 'package:tiko/self_update.dart';
+import 'package:tiko/training_cycle.dart';
 
 const _usage = '''
 tiko — Pasitiko local-first agent (control plane)
@@ -1334,7 +1335,7 @@ Future<void> main(List<String> argv) async {
       // consent scope 'chat'.
       if (args.isEmpty) {
         stderr.writeln(
-            'subcommand training wajib: consent | build | validate | induce-workflows | unlearn');
+            'subcommand training wajib: consent | build | cycle | validate | induce-workflows | unlearn');
         exitCode = 2;
         return;
       }
@@ -1471,6 +1472,73 @@ Future<void> main(List<String> argv) async {
           stderr.writeln('training build ditolak: ${e.message}');
           exitCode = 2;
         }
+        return;
+      }
+      if (trainingSub == 'cycle') {
+        // V2 otonomi — orkestrasi satu-perintah docs/21 §3: build → baseline
+        // eval suite → trainer eksternal (opsional, --yes) → laporan + langkah
+        // gerbang. Tidak ada algoritma baru; semua gerbang fail-closed lama.
+        final cycleArgs = parseTrainingCycleArgs(
+          trainingArgs,
+          onUnknown: (m) => stderr.writeln('[tiko training cycle] $m'),
+        );
+        if (cycleArgs == null) {
+          stderr.writeln(
+              'training cycle [--out FILE] [--format F] [--min-quality N] '
+              '[--include-failures] [--label L] [--swebench P] [--apibank P] '
+              '[--rag P] [--trainer-cmd "..."] [--yes]');
+          exitCode = 2;
+          return;
+        }
+        final trainerArgv = cycleArgs.trainerCmd == null
+            ? null
+            : splitTrainerCmd(cycleArgs.trainerCmd!);
+        final cycleResult = await runTrainingCycle(
+          dataDir: rt.dataDir,
+          outPath: cycleArgs.outPath,
+          trainerArgv: trainerArgv,
+          trainerConfirmed: cycleArgs.yes,
+          buildDataset: (outPath) async {
+            if (File(outPath).existsSync()) {
+              throw ArgumentError('file output sudah ada: $outPath');
+            }
+            final result = await TrainingDatasetBuilder(
+              trajectoryDir: p.join(rt.dataDir, 'trajectories'),
+              outPath: outPath,
+              consent: trainingConsent,
+              configEnabled: rt.config.trainingData.enabled,
+              format: cycleArgs.format ?? rt.config.trainingData.format,
+              minQuality:
+                  cycleArgs.minQuality ?? rt.config.trainingData.minQuality,
+              includeFailures: cycleArgs.includeFailures ||
+                  rt.config.trainingData.includeFailures,
+              evolutionLedgerPath:
+                  p.join(rt.dataDir, 'evolution', 'ledger.jsonl'),
+              memoryFactsPath: p.join(rt.dataDir, 'facts.json'),
+            ).build();
+            return result.toJson();
+          },
+          runSuite: () async {
+            final rep = await const BenchmarkSuite().run(
+              rt,
+              BenchmarkSuiteConfig(
+                label: cycleArgs.label ?? 'training-cycle',
+                swebenchDatasetPath: cycleArgs.swebenchPath,
+                apibankJsonlPath: cycleArgs.apibankPath,
+                ragFixturePath: cycleArgs.ragPath,
+              ),
+            );
+            return rep.toJson();
+          },
+          onLog: (line) => stdout.writeln(line),
+        );
+        emit(
+          cycleResult.toJson(),
+          cycleResult.ok
+              ? 'training cycle selesai${cycleResult.trainerRan ? ' (trainer exit 0)' : ''}.'
+              : 'training cycle gagal: ${cycleResult.error}',
+        );
+        if (!cycleResult.ok) exitCode = 1;
         return;
       }
       if (trainingSub == 'induce-workflows') {

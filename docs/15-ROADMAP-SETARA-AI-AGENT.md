@@ -158,9 +158,13 @@ daemon mati saat reboot/logout.
 
 Lanjutan otonomi (rencana, urutan leverage mengikuti prinsip §0.4):
 
-- **V2 — Independensi model penuh**: llamacpp/Ollama first-class + embedding
-  lokal (tanpa API cloud) + orkestrasi training loop docs/21 (build dataset →
-  trainer eksternal lokal → `eval replay` gerbang → swap model).
+- **V2 — Independensi model penuh**: ✅ fondasi sudah ada — embedding lokal
+  `OllamaEmbedder` (`memory.embed`) + tipe provider `llamacpp` (adapter
+  `llama-server`, tanpa API key); ✅ orkestrasi training loop: `tiko training
+  cycle` (build dataset → baseline eval suite → trainer eksternal opt-in
+  `--trainer-cmd` argv tanpa shell + `--yes` → laporan + langkah gerbang
+  `eval suite --baseline`). Sisa: konversi otomatis MLX→GGUF tetap manual via
+  trainer (docs/21 §5 T2).
 - **V3 — Otonomi tujuan**: papan misi di atas `data/kanban.json` + scheduler —
   agen mengusulkan tugas dari digest/watcher/error-recall; eksekusi tetap
   lewat PermissionGate per security profile.
