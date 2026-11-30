@@ -25,6 +25,7 @@
 | F8 — Otonomi aman bertingkat | Profil security + approval-remember | ✅ selesai | `security.profile` (strict/standard/trusted_workspace) + mode `guided` + `risk_overrides` + approval-remember session/workspace — lihat §9 |
 | F9 — Rekomendasi benchmark agent | Retrieval, streaming compat, verifier, self-improvement | ✅ selesai | `code_search` BM25-lite hybrid + compat SSE token-level + usage token nyata + `verify_project auto` language-aware + `tiko eval harvest` — lihat §10 |
 | F10 — Penutup gap defer eksplisit (S20) | computer_use, SWE-bench replay, VS Code ext, usage split | ✅ selesai | `agent.computer_use` (xdotool/scrot argv-array, default off) + `tiko eval swebench` + `editors/vscode-tiko/` + token usage end-to-end — lihat §11 |
+| F11 — Otonomi mandiri V1 | Self-update + service systemd | ✅ selesai | `tiko update` (precheck fail-closed → ESTOP → ff-only → build-semua-dulu → install atomik → smoke → restart daemon) + `deploy/tiko-agentd.service` (Restart=on-failure, fail-closed tanpa crash-loop) — lihat §12 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -128,3 +129,42 @@ Tiga item yang sempat didefer di fase F9 kini terealisasi additive tanpa depende
 2. **SWE-bench replay (S20-B)** — dataset JSONL resmi diterjemahkan menjadi kasus eval (`specsFromSwebenchFile`: fail-soft baris korup/kosong, sanitasi id, subset repo, limit ≤200) lalu diputar `runSwebenchReplay` dengan gate + baseline regresi seperti replay trayektori; CLI `tiko eval swebench`.
 3. **Ekstensi editor VS Code (S20-D)** — `editors/vscode-tiko/`: chat webview tersambung SSE `/v1/messages` agentd (delta token-level, status tool live, usage, cancel turn, kirim seleksi); artefak terpisah, di luar CI Dart, build manual npm/tsc.
 4. **Usage split (S20-C)** — rincian `promptTokens`/`completionTokens` mengalir end-to-end: `BudgetGuard` → `AgentLoop.lastPromptTokens/lastCompletionTokens` → `ChatRunResult` → frame `chat.usage` (WS + SSE) → `prompt_tokens_reported`/`completion_tokens_reported` di `/v1/chat/completions`.
+
+## 12. Fase F11 — Otonomi mandiri V1 (self-update + service)
+
+Masalah: agen punya organ otonomi (self-evolution, tool_maker, bot_manage,
+scheduler) tetapi tidak bisa menopang dirinya sendiri — update masih manual dan
+daemon mati saat reboot/logout.
+
+1. **`tiko update`** — ✅: modul `apps/tiko/lib/self_update.dart`. Urutan
+   fail-closed: precheck repo (git valid + working tree bersih — kotor/divergen
+   ditolak) → up-to-date check (HEAD == origin → no-op idempoten tanpa ESTOP) →
+   ESTOP engage (reason `self-update`; release di akhir; ESTOP milik user tidak
+   disentuh) → `git merge --ff-only` → `pub get` → compile SEMUA biner dulu ke
+   `build/` (satu gagal → abort sebelum install; biner terpasang utuh) →
+   install atomik (tmp + rename ke prefix, default `~/.local/bin`) → smoke
+   `--help` per biner (timeout 30s) → restart daemon hanya bila sebelumnya
+   berjalan (gagal restart dilaporkan, update tetap sukses). Opsi: `--prefix`,
+   `--no-restart`, `--dry-run` (tanpa efek samping sama sekali). Never-raises:
+   semua kegagalan jujur di `SelfUpdateReport` JSON.
+   - Uji: `apps/tiko/test/self_update_test.dart` (9) — parse, urutan langkah,
+     bukan-repo/tree-kotor/up-to-date/dry-run/branch-hilang/compile-gagal/
+     sukses end-to-end/ESTOP eksisting/ProcessException.
+2. **Service systemd** — ✅: `deploy/tiko-agentd.service` (unit user):
+   `ExecStart=%h/.local/bin/agentd --api`, `Restart=on-failure` + `StartLimitBurst`
+   (5/300s — gagal berulang berhenti, tidak crash-loop diam-diam),
+   `NoNewPrivileges`, `PrivateTmp`, `LD_LIBRARY_PATH=%h/.local/lib` untuk
+   libsqlite3 lokal. Panduan install + linger di INSTALL.md §7a.
+
+Lanjutan otonomi (rencana, urutan leverage mengikuti prinsip §0.4):
+
+- **V2 — Independensi model penuh**: llamacpp/Ollama first-class + embedding
+  lokal (tanpa API cloud) + orkestrasi training loop docs/21 (build dataset →
+  trainer eksternal lokal → `eval replay` gerbang → swap model).
+- **V3 — Otonomi tujuan**: papan misi di atas `data/kanban.json` + scheduler —
+  agen mengusulkan tugas dari digest/watcher/error-recall; eksekusi tetap
+  lewat PermissionGate per security profile.
+- **V4 — Self-dev loop**: tool GitHub (branch → PR → baca CI → fix) dengan
+  eval harvest/replay sebagai gerbang regresi sebelum push.
+- **V5 — Ekonomi otonomi**: policy router otomatis menurunkan tier ke model
+  lokal saat kredit mendekati `agent.daily_credit_limit_usd`.

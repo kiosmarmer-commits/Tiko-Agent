@@ -11,6 +11,7 @@ import 'package:tiko/batch_cli.dart';
 import 'package:tiko/settings_menu.dart';
 import 'package:tiko/setup_wizard.dart';
 import 'package:tiko/tiko_cli.dart';
+import 'package:tiko/self_update.dart';
 
 const _usage = '''
 tiko — Pasitiko local-first agent (control plane)
@@ -27,6 +28,10 @@ Perintah utama:
   daemon start|stop|restart|status
   ui                         cetak URL UI
   doctor [--probe] [--fix [--bin A,B | --preset core|all]]
+  update [--prefix DIR] [--no-restart] [--dry-run]
+                             self-update: git pull --ff-only → pub get →
+                             compile → install atomik → smoke → restart
+                             daemon; ESTOP otomatis selama update
   route explain --task "..."
   status
   version
@@ -513,6 +518,49 @@ Future<void> main(List<String> argv) async {
         if (!result.success) exitCode = 1;
       }
       if (checks.any((c) => c.status == CheckStatus.fail)) exitCode = 1;
+      return;
+
+    case 'update':
+      // V1 otonomi — self-update ber-ESTOP: fetch/pull → pub get → compile
+      // semua biner → install atomik → smoke → restart daemon (bila jalan).
+      if (args.contains('--help') || args.contains('-h')) {
+        stdout.writeln('update [--prefix DIR] [--no-restart] [--dry-run]');
+        return;
+      }
+      final updateArgs = parseUpdateArgs(
+        args,
+        onUnknown: (m) => stderr.writeln('[tiko update] $m'),
+      );
+      if (updateArgs == null) {
+        stderr.writeln('update [--prefix DIR] [--no-restart] [--dry-run]');
+        exitCode = 2;
+        return;
+      }
+      Future<bool> updateIsDaemonRunning() async {
+        final lockInfo = await daemon.lock.read();
+        return lockInfo != null && RuntimeLock.isAlive(lockInfo.pid);
+      }
+      final updateReport = await runSelfUpdate(
+        repoRoot: rt.workspace,
+        dataDir: rt.dataDir,
+        runner: defaultUpdateProcRunner,
+        prefix: updateArgs.prefix,
+        restart: updateArgs.restart,
+        dryRun: updateArgs.dryRun,
+        isDaemonRunning: updateIsDaemonRunning,
+        restartDaemon: () async {
+          final r = await daemon.restart();
+          return r['running'] == true;
+        },
+        onLog: (line) => stdout.writeln(line),
+      );
+      emit(
+        updateReport.toJson(),
+        updateReport.ok
+            ? 'update selesai${updateReport.upToDate ? ' (sudah terbaru)' : ''}.'
+            : 'update gagal: ${updateReport.error}',
+      );
+      if (!updateReport.ok) exitCode = 1;
       return;
 
     case 'status':
