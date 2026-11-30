@@ -187,6 +187,22 @@ approval skill), form unlearn dengan dialog konfirmasi; i18n en/id; test
 
 ## 3. Cara pakai (alur operasional end-to-end)
 
+Atau satu perintah orkestrasi (V2 otonomi, docs/15 §12):
+
+```bash
+tiko training cycle [--out FILE] [--format F] [--min-quality N]
+                    [--swebench P] [--apibank P] [--rag P]
+                    [--trainer-cmd "..."] [--yes]
+```
+
+`cycle` menjalankan langkah 1-3 di bawah (build dataset → eval suite baseline →
+trainer eksternal opsional) dalam satu siklus di `data/training/cycle-*/`,
+lalu mencetak `next_steps` yang jujur: pasang adapter → restart daemon →
+gerbang `eval suite --baseline` → unlearn bila menarik izin. `--trainer-cmd`
+dipecah argv tanpa shell (metachar ditolak fail-closed) dan wajib `--yes`
+(human-in-loop). Tidak ada gerbang yang dilewati — komponen yang sama dengan
+langkah manual di bawah.
+
 ```bash
 # 0) aktifkan fitur di agent.yaml (default off):
 #    training_data:
