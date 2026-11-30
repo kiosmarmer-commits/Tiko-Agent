@@ -85,6 +85,7 @@ part 'background_review.dart';
 part 'idle_compaction.dart';
 part 'activity_tracker.dart';
 part 'mission_board.dart';
+part 'self_dev.dart';
 
 const tikoVersion = '0.2.0';
 
@@ -1573,6 +1574,20 @@ class TikoRuntime {
     // V3 otonomi (docs/15 §12) — papan misi: tool `mission_board` memicu
     // scan sinyal kegagalan → proposal misi ke backlog Kanban.
     rt.registry.register(MissionBoardTool(() => rt.runMissionScan()));
+    // V4 otonomi (docs/15 §12) — self-dev loop: branch → gate eval replay →
+    // push → PR → CI. Push fail-closed tanpa gerbang lulus.
+    rt.registry.register(SelfDevTool(
+      repoRoot: workspace,
+      gateRunner: ({String? trajectoryDir, String? baselinePath,
+          bool? requireTools}) =>
+        runBenchmarkReplay(
+          rt,
+          trajectoryDir:
+              trajectoryDir ?? p.join(rt.dataDir, 'trajectories'),
+          baselinePath: baselinePath,
+          requireTools: requireTools ?? false,
+        ),
+    ));
     // Fase E — A2UI surface bridge: kaitkan event bus runtime setelah rt
     // tersedia (pola sama dengan approvals/DeepResearchTool).
     rt.a2ui = A2uiToolBridge(dataDir: dataDir, onEvent: rt.events.emit);
