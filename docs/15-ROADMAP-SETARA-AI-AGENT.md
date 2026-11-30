@@ -27,6 +27,7 @@
 | F10 — Penutup gap defer eksplisit (S20) | computer_use, SWE-bench replay, VS Code ext, usage split | ✅ selesai | `agent.computer_use` (xdotool/scrot argv-array, default off) + `tiko eval swebench` + `editors/vscode-tiko/` + token usage end-to-end — lihat §11 |
 | F11 — Otonomi mandiri V1 | Self-update + service systemd | ✅ selesai | `tiko update` (precheck fail-closed → ESTOP → ff-only → build-semua-dulu → install atomik → smoke → restart daemon) + `deploy/tiko-agentd.service` (Restart=on-failure, fail-closed tanpa crash-loop) — lihat §12 |
 | F12 — Otonomi tujuan V3 | Papan misi (mission board) | ✅ selesai | `runMissionScan`: sinyal deterministik (job failure streak, kanban failed, error berulang) → turn analisis LLM tanpa tool → fallback deterministik → kartu `Misi:` ke backlog Kanban (dedupe); tool `mission_board` + `tiko mission scan\|list` — lihat §13 |
+| F13 — Self-dev loop V4 | Branch → gate → push → PR → CI | ✅ selesai | tool `self_dev` (risk high): status/branch/commit via git argv tanpa shell; push **fail-closed** wajib lulus gerbang regresi eval replay (`allow_ungated` eksplisit untuk bypass); PR draft + baca CI via GitHub REST (token env `GITHUB_TOKEN`/`GH_TOKEN`, tanpa token ditolak) — lihat §14 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -169,8 +170,9 @@ Lanjutan otonomi (rencana, urutan leverage mengikuti prinsip §0.4):
 - **V3 — Otonomi tujuan**: ✅ selesai — papan misi (§13): scan sinyal
   kegagalan nyata → proposal misi ke backlog Kanban; eksekusi tetap lewat
   PermissionGate per security profile.
-- **V4 — Self-dev loop**: tool GitHub (branch → PR → baca CI → fix) dengan
-  eval harvest/replay sebagai gerbang regresi sebelum push.
+- **V4 — Self-dev loop**: ✅ selesai — tool `self_dev` (§14): branch → gate
+  eval replay → push → PR → CI; perbaikan lanjutan dikerjakan agen dengan
+  tool coding existing (patch_file, verify_project) di atas laporan CI.
 - **V5 — Ekonomi otonomi**: policy router otomatis menurunkan tier ke model
   lokal saat kredit mendekati `agent.daily_credit_limit_usd`.
 
@@ -211,3 +213,44 @@ dikerjakan berikutnya.
      per sumber, parser fail-closed (fence/JSON rusak/entri invalid/dedupe/
      cap), fallback, end-to-end runtime mock (tanpa sinyal, fallback +
      kartu, dedupe scan kedua, tool terpasang, aksi tidak dikenal).
+
+
+## 14. Fase F13 — Self-dev loop V4 (branch → gate → push → PR → CI)
+
+Masalah: agen bisa mengusulkan misi (V3) tetapi belum bisa mengerjakan
+perubahan kode pada repo sendiri sampai jadi PR dan membaca hasil CI —
+lingkaran pengembangan diri belum tertutup.
+
+1. **Tool `self_dev`** — ✅: modul `packages/tiko_runtime/lib/src/self_dev.dart`
+   (part file), risk high (approval-gated sesuai security profile). Aksi:
+   - `status` — branch, dirty, ahead/behind dari `git status --porcelain -b`.
+   - `branch` — buat branch dev (`name` disanitasi `[A-Za-z0-9._/-]`, tanpa
+     `..`/`.lock`); working tree kotor ditolak (fail-closed).
+   - `commit` — `add -A` + `commit -m` (pesan disanitasi satu baris, cap
+     200 char); commit di `main`/`master` ditolak.
+   - `gate` — jalankan gerbang regresi `runBenchmarkReplay` (trayektori +
+     overlay + baseline) dan kembalikan laporan JSON.
+   - `push` — **fail-closed**: wajib lulus gerbang regresi (perbandingan
+     `comparison.gate_passed` bila ada baseline, else `gate_passed`) sebelum
+     `git push -u origin <branch>`; bypass hanya dengan
+     `allow_ungated: true` eksplisit; push dari `main`/`master` dan tree
+     kotor ditolak.
+   - `pr` — draft PR via GitHub REST `POST /repos/{o}/{r}/pulls` (owner/repo
+     dari `git remote get-url origin`; token env `GITHUB_TOKEN`/`GH_TOKEN`
+     — tanpa token ditolak fail-closed; HTTP 422 dilaporkan jujur).
+   - `ci` — baca combined status + check-runs untuk sha/branch, ringkasan
+     state + daftar check.
+2. **Peran eval harvest/replay sebagai gerbang** — ✅: baseline dipanen di
+   `main` via `tiko eval harvest`/`eval suite`; sebelum push, replay
+   trayektori dibandingkan baseline — regressed apa pun memblokir push.
+   Perbaikan gagal-CI dikerjakan agen dengan tool coding existing
+   (`patch_file`, `verify_project`, `code_loop`) memakai laporan `ci`.
+3. **Keamanan** — ✅: semua git lewat `Process.run` argv tetap tanpa shell
+   (pola `WorktreeManager`); HTTP default `dart:io` HttpClient (tanpa
+   dependensi baru, ter-inject untuk test); token tidak pernah dicatat;
+   semua aksi never-raises dengan laporan jujur.
+   - Uji: `packages/tiko_runtime/test/self_dev_test.dart` (19) — status/
+     branch/commit lokal (sanitasi ref, tree kotor, tolak main), gerbang
+     fail-closed (tanpa runner, gerbang gagal, `allow_ungated`), PR/CI
+     fake-http (201, 422, agregasi check-runs), remote non-GitHub, aksi
+     tidak dikenal.

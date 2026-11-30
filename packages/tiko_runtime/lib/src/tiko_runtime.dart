@@ -85,6 +85,7 @@ part 'background_review.dart';
 part 'idle_compaction.dart';
 part 'activity_tracker.dart';
 part 'mission_board.dart';
+part 'self_dev.dart';
 
 const tikoVersion = '0.2.0';
 
@@ -1573,6 +1574,20 @@ class TikoRuntime {
     // V3 otonomi (docs/15 §12) — papan misi: tool `mission_board` memicu
     // scan sinyal kegagalan → proposal misi ke backlog Kanban.
     rt.registry.register(MissionBoardTool(() => rt.runMissionScan()));
+    // V4 otonomi (docs/15 §12) — self-dev loop: branch → gate eval replay →
+    // push → PR → CI. Push fail-closed tanpa gerbang lulus.
+    rt.registry.register(SelfDevTool(
+      repoRoot: workspace,
+      gateRunner: ({String? trajectoryDir, String? baselinePath,
+          bool? requireTools}) =>
+        runBenchmarkReplay(
+          rt,
+          trajectoryDir:
+              trajectoryDir ?? p.join(rt.dataDir, 'trajectories'),
+          baselinePath: baselinePath,
+          requireTools: requireTools ?? false,
+        ),
+    ));
     // Fase E — A2UI surface bridge: kaitkan event bus runtime setelah rt
     // tersedia (pola sama dengan approvals/DeepResearchTool).
     rt.a2ui = A2uiToolBridge(dataDir: dataDir, onEvent: rt.events.emit);
@@ -4476,9 +4491,13 @@ class TikoRuntime {
     final riskLower = risk?.toLowerCase();
     final verdictLower = verdict?.toLowerCase();
     final merged = <String, Map<String, dynamic>>{};
+    final seqOf = <String, int>{};
     void collect(Map<String, dynamic> entry) {
       final key = jsonEncode(entry);
-      merged.putIfAbsent(key, () => Map<String, dynamic>.from(entry));
+      if (!merged.containsKey(key)) {
+        merged[key] = Map<String, dynamic>.from(entry);
+        seqOf[key] = seqOf.length;
+      }
     }
 
     final dir = Directory(audit.directory);
@@ -4528,20 +4547,28 @@ class TikoRuntime {
       return true;
     }
 
+    // Tie-break urutan koleksi: entri yang direkam belakangan dianggap
+    // lebih baru bila ts identik (dua log dalam mikrodetik yang sama) —
+    // sort Dart tidak stabil, tanpa ini urutan flaky.
     final matched = [
-      for (final entry in merged.values)
-        if (matches(entry)) entry,
-    ]..sort((a, b) => '${b['ts']}'.compareTo('${a['ts']}'));
+      for (final e in merged.entries)
+        if (matches(e.value)) MapEntry(e.value, seqOf[e.key] ?? 0),
+    ]..sort((a, b) {
+        final byTs = '${b.key['ts']}'.compareTo('${a.key['ts']}');
+        if (byTs != 0) return byTs;
+        return b.value.compareTo(a.value);
+      });
+    final matchedEntries = [for (final e in matched) e.key];
     final safeLimit = limit.clamp(1, 200);
     final safeOffset = offset < 0 ? 0 : offset;
     return {
       'entries': [
         for (var i = safeOffset;
-            i < matched.length && i < safeOffset + safeLimit;
+            i < matchedEntries.length && i < safeOffset + safeLimit;
             i++)
-          matched[i],
+          matchedEntries[i],
       ],
-      'total': matched.length,
+      'total': matchedEntries.length,
     };
   }
 

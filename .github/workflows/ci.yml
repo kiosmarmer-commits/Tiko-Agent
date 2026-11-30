@@ -8,7 +8,10 @@ on:
     - cron: '0 3 * * 1'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Sertakan event_name: tanpa ini, run `push` dan `pull_request` branch yang
+  # sama berbagi group dan saling membatalkan (job macos ter-cancel di
+  # tengah jalan → run push failure kosong).
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
