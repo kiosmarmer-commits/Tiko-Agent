@@ -39,6 +39,12 @@ class BackgroundProcess {
   int _polledCursor = 0;
   bool _bufferDirty = false;
 
+  /// Selesai ketika stdout+stderr proses sudah sepenuhnya ter-drain ke
+  /// buffer; `wait()` menunggu ini agar baris terakhir tidak hilang
+  /// (exitCode bisa tiba sebelum stream selesai — sumber flaky rolling
+  /// buffer).
+  Future<void>? _outputClosed;
+
   bool get isRunning => exitCode == null && exitNote == null;
 
   /// Status ringkas satu baris untuk poll.
@@ -76,6 +82,12 @@ class BackgroundProcess {
       } on TimeoutException {
         return 'still running (timeout ${timeout.inSeconds}s)';
       }
+    }
+    try {
+      await _outputClosed?.timeout(timeout);
+    } on Exception {
+      // Timeout menunggu drain atau stream output error — buffer tetap
+      // berisi output yang sudah tertampung.
     }
     return status;
   }
@@ -188,8 +200,13 @@ class ProcessRegistry {
       startedAt: DateTime.now().toUtc(),
     ).._process = proc;
     _processes[id] = bp;
-    proc.stdout.transform(utf8.decoder).listen(bp._append);
-    proc.stderr.transform(utf8.decoder).listen((s) => bp._append('[stderr] $s'));
+    final stdoutSub =
+        proc.stdout.transform(utf8.decoder).listen(bp._append);
+    final stderrSub = proc.stderr
+        .transform(utf8.decoder)
+        .listen((s) => bp._append('[stderr] $s'));
+    bp._outputClosed =
+        Future.wait<void>([stdoutSub.asFuture<void>(), stderrSub.asFuture<void>()]);
     unawaited(proc.exitCode.then((code) {
       bp.exitCode = code;
       bp._append('\n[exited: code $code]\n');
