@@ -563,7 +563,7 @@ class SelfDevTool implements Tool {
       if (json is Map && json['message'] is String) {
         return json['message'] as String;
       }
-    } catch (_) {}
+    } catch (_) {} // best-effort
     return body.length > 300 ? '${body.substring(0, 300)}…' : body;
   }
 }
