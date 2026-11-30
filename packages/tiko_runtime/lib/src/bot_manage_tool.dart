@@ -154,10 +154,10 @@ class BotManageTool implements Tool {
     final profile = await _store.create(
       id: id,
       name: name,
-      persona: _optionalString(args['persona']),
+      persona: _optionalString(args['persona']) ?? '',
       model: _optionalString(args['model']),
-      greeting: _optionalString(args['greeting']),
-      owner: _optionalString(args['owner']),
+      greeting: _optionalString(args['greeting']) ?? '',
+      owner: _optionalString(args['owner']) ?? '',
     );
     var saved = profile;
     if (allowlist.names != null) {
@@ -252,20 +252,27 @@ class BotManageTool implements Tool {
   }
 
   ToolResult? _validateTextFields(Map<String, dynamic> args) {
-    for (final key in const ['persona', 'greeting', 'owner', 'model']) {
-      final value = args[key];
+    const limits = {
+      'name': _maxNameLength,
+      'persona': _maxTextField,
+      'greeting': _maxTextField,
+      'owner': _maxTextField,
+      'model': _maxTextField,
+    };
+    for (final entry in limits.entries) {
+      final value = args[entry.key];
       if (value == null) continue;
       if (value is! String) {
         return ToolResult(
           callId: '',
-          content: '$key wajib berupa string.',
+          content: '${entry.key} wajib berupa string.',
           isError: true,
         );
       }
-      if (value.length > _maxTextField) {
+      if (value.length > entry.value) {
         return ToolResult(
           callId: '',
-          content: '$key melebihi $_maxTextField karakter.',
+          content: '${entry.key} melebihi ${entry.value} karakter.',
           isError: true,
         );
       }
