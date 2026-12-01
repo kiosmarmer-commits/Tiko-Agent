@@ -1,0 +1,82 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:agent_gateway/agent_gateway.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('POST /v1/mission/execute: report 200, 501 tanpa callback', () async {
+    Future<Map<String, dynamic>> send(
+      HttpApiServer server,
+      String path, {
+      Object? body,
+    }) async {
+      final client = HttpClient();
+      try {
+        final request = await client.openUrl(
+          'POST',
+          Uri.parse('http://127.0.0.1:${server.boundPort}$path'),
+        );
+        request.headers.set(
+          'authorization',
+          'Bearer manager-token-0123456789abcdef',
+        );
+        request.headers.set('content-type', 'application/json');
+        if (body != null) request.add(utf8.encode(jsonEncode(body)));
+        final response = await request.close();
+        final text = await response.transform(utf8.decoder).join();
+        return {
+          'status': response.statusCode,
+          'body': text.isEmpty ? <String, dynamic>{} : jsonDecode(text),
+        };
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    final configured = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      port: 0,
+      missionExecutor: (cardId) async => {
+        'ok': true,
+        'success': true,
+        if (cardId != null) 'card_id': cardId,
+        'summary': 'selesai',
+      },
+    );
+    await configured.start();
+    try {
+      final withCard = await send(configured, '/v1/mission/execute',
+          body: {'card_id': 'c1'});
+      expect(withCard['status'], 200);
+      expect(withCard['body']['card_id'], 'c1');
+      expect(withCard['body']['success'], isTrue);
+
+      final auto = await send(configured, '/v1/mission/execute');
+      expect(auto['status'], 200);
+      expect(auto['body']['ok'], isTrue);
+      expect(auto['body'].containsKey('card_id'), isFalse);
+
+      final badBody = await send(configured, '/v1/mission/execute',
+          body: 'bukan-json');
+      expect(badBody['status'], 400);
+    } finally {
+      await configured.stop();
+    }
+
+    final bare = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      port: 0,
+    );
+    await bare.start();
+    try {
+      final r = await send(bare, '/v1/mission/execute');
+      expect(r['status'], 501);
+      expect(r['body']['code'], 'not_implemented');
+    } finally {
+      await bare.stop();
+    }
+  });
+}

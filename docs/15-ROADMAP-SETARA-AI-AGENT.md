@@ -376,3 +376,33 @@ oleh agen. Jadwal belum bisa memicu orkestra swarm secara otonom.
 Dengan ini jadwal dapat menjalankan satu bot (F15) ATAU seluruh tim swarm
 (F16) secara otonom — "berjalan bersama dan bekerja sama" kini bisa
 dipicu waktu, bukan hanya manual.
+
+
+## 18. Fase F17 — Mission executor (kartu misi dikerjakan otonom)
+
+Masalah: papan misi (F12) hanya mengusulkan — kartu `Misi:` menumpuk di
+backlog sampai ada yang mengerjakannya manual. Rantai otonomi belum tuntas:
+sinyal → misi → **eksekusi** → hasil.
+
+1. **Mission executor** — ✅: `runMissionExecute` (part file
+   `packages/tiko_runtime/lib/src/mission_executor.dart`): pilih kartu misi
+   backlog terlama (FIFO) atau `card_id` eksplisit → klaim atomik lintas
+   proses (`KanbanBoard.claim`, gagal bila sudah diambil) → satu turn agen
+   ber-tool penuh yang bounded (maks 12 iterasi, 40 tool-call, 30k token,
+   900 detik; instruksi: laksanakan + verifikasi `verify_project` + ringkas)
+   → kartu dimutasi `done`/`failed` dengan ringkasan jujur (clamp 500) →
+   event `mission.executing`/`mission.executed`. Never-raises: semua
+   kegagalan jadi laporan `MissionExecuteReport`.
+2. **Tool** — ✅: `mission_board` kini punya aksi `execute` (opsional
+   `card_id`) di samping `scan`; agen (atau job terjadwal yang menuliskan
+   prompt) dapat memicu eksekusi kapan pun.
+3. **REST** — ✅: `POST /v1/mission/execute` (`card_id` opsional) — 501
+   tanpa executor, 400 body invalid, 200 berisi laporan.
+4. **Uji** — ✅: `mission_executor_test.dart` (6: tanpa kartu, kartu non-
+   misi diabaikan, happy path done+ringkasan, klaim ganda tidak menimpa,
+   tool execute end-to-end, card_id tak dikenal jujur) +
+   `http_api_mission_test.dart`.
+
+Rantai otonomi kini lengkap: scan (F12) → proposal → eksekusi otonom (F17)
+→ hasil terekam di kartu → sinyal kegagalan kartu `failed` kembali jadi
+sinyal scan. Loop umpan balik tertutup.

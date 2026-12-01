@@ -67,6 +67,7 @@ class HttpApiServer {
     this.webhookEndpoint,
     this.skillApi,
     this.tasksProvider,
+    this.missionExecutor,
     this.logsProvider,
     this.logContentProvider,
     this.listBots,
@@ -1116,6 +1117,10 @@ class HttpApiServer {
 
   /// Agent manager callbacks (P2-05): kanban tasks, log files, log content.
   final Future<List<Map<String, dynamic>>> Function()? tasksProvider;
+
+  /// F17 — eksekusi misi otonom: klaim satu kartu misi backlog dan
+  /// kerjakan end-to-end. Null → endpoint 501 not_implemented.
+  final Future<Map<String, dynamic>> Function(String? cardId)? missionExecutor;
   final Future<List<Map<String, dynamic>>> Function()? logsProvider;
   final Future<Map<String, dynamic>?> Function(String name)? logContentProvider;
 
@@ -1800,6 +1805,28 @@ class HttpApiServer {
             await (tasksProvider?.call() ??
                 Future.value(<Map<String, dynamic>>[]));
         _json(req, {'tasks': tasks});
+      } else if (path == '/v1/mission/execute' && req.method == 'POST') {
+        if (missionExecutor == null) {
+          _error(req, 501, 'not_implemented', 'mission executor not configured');
+          return;
+        }
+        Map<String, dynamic> body = const {};
+        final raw = await utf8.decoder.bind(req).join();
+        if (raw.trim().isNotEmpty) {
+          try {
+            body = jsonDecode(raw) as Map<String, dynamic>;
+          } catch (_) {
+            _error(req, 400, 'invalid_request', 'body wajib JSON objek');
+            return;
+          }
+        }
+        final cardId = body['card_id'];
+        if (cardId != null && cardId is! String) {
+          _error(req, 400, 'invalid_request', 'card_id wajib string atau absen');
+          return;
+        }
+        final report = await missionExecutor!(cardId as String?);
+        _json(req, report);
       } else if (path == '/v1/logs' && req.method == 'GET') {
         final logs =
             await (logsProvider?.call() ??
