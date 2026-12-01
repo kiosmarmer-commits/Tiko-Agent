@@ -897,6 +897,28 @@ class MissionAutopilotConfig {
   final bool scanFirst;
 }
 
+/// F19 (docs/15 §20) — kebijakan retensi sinyal mission scan (anti-churn
+/// otonom): batasi berapa kali misi tindak lanjut boleh diusulkan per
+/// sumber sinyal dan seberapa sering. Default `enabled: true` karena
+/// sifatnya protektif (membatasi pembakaran kredit), bukan fitur berisiko.
+class MissionRetentionCfg {
+  const MissionRetentionCfg({
+    this.enabled = true,
+    this.maxFollowupsPerSource = 3,
+    this.cooldownSec = 0,
+  });
+
+  final bool enabled;
+
+  /// Maks kartu misi yang ditambahkan per sumber sinyal (clamp 0..20);
+  /// tercapai → sinyal diblokir dari scan berikutnya.
+  final int maxFollowupsPerSource;
+
+  /// Jeda minimum antar penambahan kartu per sumber sinyal, detik
+  /// (clamp 0..604800); 0 = tanpa cooldown.
+  final int cooldownSec;
+}
+
 /// Hermes webhook outbound (`agent/webhook_outbound.py`): satu endpoint
 /// tujuan event runtime. `events` kosong = semua event; non-kosong = filter
 /// prefix tipe event. Secret kosong/null = POST tanpa header tanda tangan.
@@ -991,6 +1013,7 @@ class TikoConfig {
     this.review = const ReviewConfig(),
     this.idleCompaction = const IdleCompactionConfig(),
     this.missionAutopilot = const MissionAutopilotConfig(),
+    this.missionRetention = const MissionRetentionCfg(),
     this.rag = const RagConfig(),
     this.deepSolve = const DeepSolveCfg(),
     this.taskClassifier = const TaskClassifierCfg(),
@@ -1098,6 +1121,9 @@ class TikoConfig {
   /// Loop otonom mission scan→execute (F18) — lihat
   /// [MissionAutopilotConfig].
   final MissionAutopilotConfig missionAutopilot;
+
+  /// Kebijakan retensi sinyal misi (F19) — lihat [MissionRetentionCfg].
+  final MissionRetentionCfg missionRetention;
 
   /// Hermes Self-RAG evidence gate (audit 2026-11-28 §8.2).
   final RagConfig rag;
@@ -2190,6 +2216,7 @@ class TikoConfig {
       review: _parseReview(root),
       idleCompaction: _parseIdleCompaction(root, issues),
       missionAutopilot: _parseMissionAutopilot(root, issues),
+      missionRetention: _parseMissionRetention(root, issues),
       rag: _parseRag(root),
       deepSolve: _parseDeepSolve(root),
       taskClassifier: _parseTaskClassifier(root),
@@ -3171,6 +3198,31 @@ class TikoConfig {
       intervalSec: intVal(sec['interval_sec'], 1800),
       maxMissionsPerCycle: intVal(sec['max_missions_per_cycle'], 1),
       scanFirst: boolVal(sec['scan_first'], true),
+    );
+  }
+
+  /// Parser `mission_retention:` (F19). Validasi non-fatal: nilai scalar
+  /// invalid memakai default (pola `_parseMissionAutopilot`).
+  static MissionRetentionCfg _parseMissionRetention(
+    YamlMap root,
+    List<ConfigIssue> issues,
+  ) {
+    final sec = root['mission_retention'];
+    if (sec == null) return const MissionRetentionCfg();
+    if (sec is! YamlMap) {
+      issues.add(const ConfigIssue(
+        'mission_retention',
+        'harus berupa mapping',
+        fatal: false,
+      ));
+      return const MissionRetentionCfg();
+    }
+    bool boolVal(Object? v, bool def) => v is bool ? v : def;
+    int intVal(Object? v, int def) => v is int ? v : def;
+    return MissionRetentionCfg(
+      enabled: boolVal(sec['enabled'], true),
+      maxFollowupsPerSource: intVal(sec['max_followups_per_source'], 3),
+      cooldownSec: intVal(sec['cooldown_sec'], 0),
     );
   }
 

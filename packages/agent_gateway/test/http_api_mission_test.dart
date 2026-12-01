@@ -79,4 +79,97 @@ void main() {
       await bare.stop();
     }
   });
+
+  _autopilotTests();
+}
+
+void _autopilotTests() {
+  test('GET /v1/mission/autopilot + pause/resume: 200, 501 tanpa callback',
+      () async {
+    Future<Map<String, dynamic>> send(
+      HttpApiServer server,
+      String method,
+      String path,
+    ) async {
+      final client = HttpClient();
+      try {
+        final request = await client.openUrl(
+          method,
+          Uri.parse('http://127.0.0.1:${server.boundPort}$path'),
+        );
+        request.headers.set(
+          'authorization',
+          'Bearer manager-token-0123456789abcdef',
+        );
+        final response = await request.close();
+        final text = await response.transform(utf8.decoder).join();
+        return {
+          'status': response.statusCode,
+          'body': text.isEmpty ? <String, dynamic>{} : jsonDecode(text),
+        };
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    var paused = false;
+    final configured = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      port: 0,
+      missionAutopilotSnapshot: () async => {
+            'enabled': true,
+            'paused': paused,
+            'ticks': 3,
+          },
+      missionAutopilotPause: () async {
+        paused = true;
+        return true;
+      },
+      missionAutopilotResume: () async {
+        paused = false;
+        return true;
+      },
+    );
+    await configured.start();
+    try {
+      final status = await send(configured, 'GET', '/v1/mission/autopilot');
+      expect(status['status'], 200);
+      expect(status['body']['enabled'], isTrue);
+      expect(status['body']['paused'], isFalse);
+
+      final pause = await send(configured, 'POST',
+          '/v1/mission/autopilot/pause');
+      expect(pause['status'], 200);
+      expect(pause['body']['paused'], isTrue);
+
+      final after = await send(configured, 'GET', '/v1/mission/autopilot');
+      expect(after['body']['paused'], isTrue);
+
+      final resume = await send(configured, 'POST',
+          '/v1/mission/autopilot/resume');
+      expect(resume['status'], 200);
+      expect(resume['body']['paused'], isFalse);
+    } finally {
+      await configured.stop();
+    }
+
+    final bare = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      port: 0,
+    );
+    await bare.start();
+    try {
+      final r = await send(bare, 'GET', '/v1/mission/autopilot');
+      expect(r['status'], 501);
+      expect(r['body']['code'], 'not_implemented');
+      final p2 = await send(bare, 'POST', '/v1/mission/autopilot/pause');
+      expect(p2['status'], 501);
+      final r2 = await send(bare, 'POST', '/v1/mission/autopilot/resume');
+      expect(r2['status'], 501);
+    } finally {
+      await bare.stop();
+    }
+  });
 }
