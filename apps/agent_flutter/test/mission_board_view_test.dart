@@ -46,7 +46,8 @@ void main() {
       autoRefresh: false,
     )));
     expect(find.textContaining('Belum ada kartu misi'), findsOneWidget);
-    expect(find.textContaining('nonaktif'), findsOneWidget);
+    expect(find.textContaining('Autopilot nonaktif'), findsOneWidget);
+    expect(find.textContaining('Autopilot: nonaktif'), findsOneWidget);
   });
 
   testWidgets('render autopilot aktif: counter jujur + tombol Jeda',
@@ -87,11 +88,15 @@ void main() {
         _card('c1', state: 'backlog'),
         _card('c2', title: 'Misi: riset provider', state: 'done',
             result: 'selesai dengan verifikasi'),
-        _card('c3', state: 'failed', result: 'compile error'),
+        _card('c3',
+            title: 'Misi: pulihkan build',
+            state: 'failed',
+            result: 'compile error'),
         _card('c4', title: 'Task biasa bukan misi', state: 'doing'),
       ],
       autopilot: {'enabled': true},
       retention: {'entries': <Map<String, dynamic>>[]},
+      onExecute: (_) async => true,
       autoRefresh: false,
     )));
     expect(find.text('perbaiki build'), findsOneWidget);

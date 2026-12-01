@@ -36,7 +36,8 @@ void main() {
               AppRoute.security, AppRoute.audit, AppRoute.artifacts,
               AppRoute.surfaces, AppRoute.sessions, AppRoute.memory,
               AppRoute.events, AppRoute.logs, AppRoute.hooks,
-              AppRoute.settings, AppRoute.approvals, AppRoute.mission});
+              AppRoute.settings, AppRoute.approvals, AppRoute.mission,
+              AppRoute.missionBoard});
     });
   });
 

@@ -137,9 +137,9 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                             child: Text(
                               'Autopilot: '
                               '${!apEnabled ? 'nonaktif' : apPaused ? 'dijeda' : 'aktif'}'
-                              ' — scan ${ap?['scans'] ?? 0}, '
-                              'usul ${ap?['proposed'] ?? 0}, '
-                              'lewati ${ap?['skipped'] ?? 0}',
+                              ' — scan ${ap['scans'] ?? 0}, '
+                              'usul ${ap['proposed'] ?? 0}, '
+                              'lewati ${ap['skipped'] ?? 0}',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

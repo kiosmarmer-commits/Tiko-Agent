@@ -682,18 +682,19 @@ class _AgentAppState extends State<AgentApp> {
       missionBoardError = null;
     });
     try {
-      final results = await Future.wait([
-        repo.missionCards(),
-        repo.missionAutopilot().catchError((_) => <String, dynamic>{}),
-        repo.missionRetention().catchError((_) => <String, dynamic>{}),
-      ]);
+      final cardsFuture = repo.missionCards();
+      final autopilotFuture =
+          repo.missionAutopilot().catchError((_) => <String, dynamic>{});
+      final retentionFuture =
+          repo.missionRetention().catchError((_) => <String, dynamic>{});
+      final cards = await cardsFuture;
+      final autopilot = await autopilotFuture;
+      final retention = await retentionFuture;
       if (!mounted) return;
       setState(() {
-        missionBoardCards = results[0];
-        missionBoardAutopilot =
-            results[1].isEmpty ? null : results[1];
-        missionBoardRetention =
-            results[2].isEmpty ? null : results[2];
+        missionBoardCards = cards;
+        missionBoardAutopilot = autopilot.isEmpty ? null : autopilot;
+        missionBoardRetention = retention.isEmpty ? null : retention;
       });
     } catch (e) {
       if (mounted) setState(() => missionBoardError = e.toString());
