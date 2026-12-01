@@ -33,6 +33,7 @@ class DgmVariant {
     this.sha256,
     this.successRate,
     this.note,
+    this.body,
   });
 
   factory DgmVariant.fromJson(Map<String, dynamic> json) => DgmVariant(
@@ -49,6 +50,7 @@ class DgmVariant {
         sha256: json['sha256'] as String?,
         successRate: (json['success_rate'] as num?)?.toDouble(),
         note: json['note'] as String?,
+        body: json['body'] as String?,
       );
 
   final String id;
@@ -69,6 +71,10 @@ class DgmVariant {
   /// 'initial' | 'improved' | 'regressed' | 'quarantined' | 'manual'.
   final String reason;
   final String? note;
+
+  /// F27 — isi skill saat snapshot (dapat dipulihkan saat rollback).
+  /// Null pada arsip lama (F26) — varian tanpa body tidak dapat dipulihkan.
+  final String? body;
   final DateTime createdAt;
 
   Map<String, dynamic> toJson() => {
@@ -82,6 +88,7 @@ class DgmVariant {
         'success_rate': successRate,
         'reason': reason,
         'note': note,
+        'body': body,
         'created_at': createdAt.toUtc().toIso8601String(),
       };
 }
@@ -153,6 +160,7 @@ class DgmVariantArchive {
     String? sha256,
     double? successRate,
     String? note,
+    String? body,
   }) {
     load();
     var maxId = 0;
@@ -177,6 +185,7 @@ class DgmVariantArchive {
       sha256: sha256,
       successRate: successRate,
       note: note,
+      body: body,
       createdAt: DateTime.now().toUtc(),
     );
     _variants.add(v);
@@ -205,10 +214,15 @@ class DgmVariantArchive {
   /// Varian arsip terbaik untuk [slug] berdasarkan metrik empiris —
   /// *stepping stone* ala DGM untuk seleksi induk non-greedy. Null bila
   /// tidak ada yang lolos [minSamples].
-  DgmVariant? bestArchived(String slug, {int minSamples = 3}) {
+  DgmVariant? bestArchived(
+    String slug, {
+    int minSamples = 3,
+    String? excludeSha256,
+  }) {
     DgmVariant? best;
     for (final v in _variants) {
       if (v.slug != slug || v.samples < minSamples) continue;
+      if (excludeSha256 != null && v.sha256 == excludeSha256) continue;
       if (best == null || v.meanReward > best.meanReward) best = v;
     }
     return best;
@@ -221,9 +235,17 @@ class DgmVariantArchive {
     required String slug,
     required double currentMean,
     int minSamples = 3,
+    double minImprovement = 0.0,
+    String? excludeSha256,
   }) {
-    final best = bestArchived(slug, minSamples: minSamples);
-    if (best == null || best.meanReward <= currentMean) return null;
+    final best = bestArchived(
+      slug,
+      minSamples: minSamples,
+      excludeSha256: excludeSha256,
+    );
+    if (best == null || best.meanReward <= currentMean + minImprovement) {
+      return null;
+    }
     return best;
   }
 

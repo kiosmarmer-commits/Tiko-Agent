@@ -253,6 +253,8 @@ class EvolutionConfig {
     this.ucbExploration = 1.414,
     this.archiveMaxVariants = 256,
     this.archiveMinSamples = 3,
+    this.maxRollbacksPerDay = 2,
+    this.rollbackMinImprovement = 0.05,
   });
 
   final bool enabled;
@@ -279,6 +281,13 @@ class EvolutionConfig {
 
   /// Minimum sampel sebelum snapshot varian layak masuk arsip.
   final int archiveMinSamples;
+
+  /// F27 — cap rollback skill ke varian arsip per UTC hari (anti-thrash).
+  final int maxRollbacksPerDay;
+
+  /// F27 — selisih mean minimum antara kandidat arsip dan mean aktif sebelum
+  /// rollback dianggap layak (anti-churn pada perbedaan level noise).
+  final double rollbackMinImprovement;
 }
 
 /// LLM-as-judge reward model with a hard daily budget (B4). Only ambiguous
@@ -459,6 +468,7 @@ class SelfEvolutionEngine {
   final Map<String, SkillBanditStats> _bandits = {};
   final Map<String, int> _judgeUsedByDay = {};
   final Map<String, int> _quarantinedByDay = {};
+  final Map<String, int> _rolledBackByDay = {};
   int _totalRounds = 0;
   Timer? _timer;
   bool _consolidating = false;
@@ -619,12 +629,14 @@ class SelfEvolutionEngine {
       }
       _recomputeBandits();
       _archiveSnapshots();
-      final quarantined = _quarantineCollapsed(day);
+      final rolledBack = _recoverRegressed(day);
+      final quarantined = _quarantineCollapsed(day, skip: rolledBack);
       await _ledger.flush();
       _saveState();
       _events?.emit('evolution.consolidated', {
         'judged': judged,
         'quarantined': quarantined,
+        'rolled_back': rolledBack.length,
         'records': _ledger.length,
         'skills_tracked': _bandits.length,
       });
@@ -654,6 +666,7 @@ class SelfEvolutionEngine {
           meanReward: stats.mean,
           samples: stats.count,
           successRate: skill?.successRate,
+          body: skill?.body,
           reason: last == null
               ? 'initial'
               : (stats.mean > last.meanReward ? 'improved' : 'regressed'),
@@ -662,6 +675,94 @@ class SelfEvolutionEngine {
     } catch (_) {
       // Arsip best-effort — konsolidasi tidak boleh gagal karenanya.
     }
+  }
+
+  /// F27 — pemulihan non-greedy ala DGM: bila varian arsip mengungguli
+  /// varian aktif secara empiris (mean + [EvolutionConfig.rollbackMinImprovement],
+  /// sampel cukup), konten skill dipulihkan ke varian arsip tersebut —
+  /// evolusi tidak terjebak regresi, varian unggul jadi stepping stone.
+  /// Fail-closed: tanpa bukti data atau tanpa body tersimpan → tidak ada
+  /// aksi (kembali ke jalur quarantine biasa). Best-effort, tidak melempar.
+  Set<String> _recoverRegressed(String day) {
+    final registry = skills;
+    final restored = <String>{};
+    if (registry == null) return restored;
+    for (final slug in _bandits.keys.toList()) {
+      if (restored.length >= config.maxRollbacksPerDay) break;
+      if ((_rolledBackByDay[day] ?? 0) >= config.maxRollbacksPerDay) break;
+      final stats = _bandits[slug]!;
+      if (stats.count < config.archiveMinSamples) continue;
+      final skill = registry.get(slug);
+      if (skill == null) continue;
+      if (skill.status == SkillStatus.draft ||
+          skill.status == SkillStatus.retired) {
+        continue;
+      }
+      final candidate = variantArchive.parentCandidate(
+        slug: slug,
+        currentMean: stats.mean,
+        minSamples: config.archiveMinSamples,
+        minImprovement: config.rollbackMinImprovement,
+        excludeSha256: skill.sha256,
+      );
+      if (candidate == null || candidate.body == null) continue;
+      if (candidate.body == skill.body) continue;
+      final previousBody = skill.body;
+      final previousSha = skill.sha256;
+      registry.register(
+        Skill(
+          slug: skill.slug,
+          name: skill.name,
+          description: skill.description,
+          body: candidate.body!,
+          triggers: skill.triggers,
+          tools: skill.tools,
+          version: candidate.version ?? skill.version,
+          status: SkillStatus.trial,
+          uses: skill.uses,
+          successes: skill.successes,
+          path: skill.path,
+          sha256: candidate.sha256 ?? previousSha,
+          goldenScore: skill.goldenScore,
+          goldenTotal: skill.goldenTotal,
+        ),
+      );
+      _rolledBackByDay[day] = (_rolledBackByDay[day] ?? 0) + 1;
+      restored.add(slug);
+      try {
+        variantArchive.record(
+          slug: slug,
+          version: skill.version,
+          sha256: previousSha,
+          meanReward: stats.mean,
+          samples: stats.count,
+          successRate: skill.successRate,
+          reason: 'rolled_back',
+          parentId: candidate.id,
+          body: previousBody,
+          note: 'dipulihkan dari varian ${candidate.id} '
+              '(mean ${candidate.meanReward.toStringAsFixed(2)})',
+        );
+      } catch (_) {
+        // Arsip best-effort.
+      }
+      reflectionEngine?.recordCorrectiveLesson(
+        trigger: 'skill $slug mengalami regresi',
+        insight: 'varian arsip ${candidate.id} unggul '
+            '(${candidate.meanReward.toStringAsFixed(2)} vs '
+            '${stats.mean.toStringAsFixed(2)})',
+        action: 'skill dipulihkan ke varian arsip; pantau status trial',
+        sessionId: 'evolution',
+      );
+      _events?.emit('evolution.rolled_back', {
+        'slug': slug,
+        'candidate_id': candidate.id,
+        'candidate_mean': candidate.meanReward,
+        'current_mean': stats.mean,
+        'samples': stats.count,
+      });
+    }
+    return restored;
   }
 
   void _recomputeBandits() {
@@ -675,11 +776,12 @@ class SelfEvolutionEngine {
     }
   }
 
-  int _quarantineCollapsed(String day) {
+  int _quarantineCollapsed(String day, {Set<String> skip = const {}}) {
     final registry = skills;
     if (registry == null) return 0;
     var quarantined = 0;
     for (final slug in _bandits.keys.toList()) {
+      if (skip.contains(slug)) continue;
       if (quarantined >= config.maxQuarantinesPerDay) break;
       if ((_quarantinedByDay[day] ?? 0) >= config.maxQuarantinesPerDay) break;
       final stats = _bandits[slug]!;
