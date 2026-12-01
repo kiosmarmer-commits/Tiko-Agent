@@ -42,6 +42,7 @@
 | F25 — Memori bi-temporal | Event-time valid_from/valid_until ala Zep/Graphiti + harness LongMemEval-style | ✅ selesai | `Fact.validFrom/validUntil` + `isActiveAt` (agent_core); migrasi v7 + `searchAt` point-in-time + `invalidateFact` (supersede tanpa hapus) di `SqliteMemoryStore` & `PersistentMemoryStore`; harness `LongMemEval` deterministik (temporal_reasoning/knowledge_update/abstention/multi_session + `InMemoryTemporalIndex` referensi) di rag_benchmark — lihat §26 |
 | F26 — Arsip varian DGM | Evolusi non-greedy ala Darwin Gödel Machine | ✅ selesai | `DgmVariantArchive` + `DgmVariant` (tiko_runtime): snapshot append-only metrik empiris per skill ('initial'/'improved'/'regressed' saat konsolidasi, 'quarantined' saat demosi), persist atomik, korup → kosong (fail-closed), cap FIFO 256; `parentCandidate()` seleksi induk anti-regresi (hanya varian dengan bukti data lebih baik), `bestArchived` gerbang minSamples — lihat §27 |
 | F27 — Pemulihan non-greedy aktif | Rollback skill ke varian arsip saat regresi (menutup lingkaran DGM) | ✅ selesai | `_recoverRegressed()` di `SelfEvolutionEngine`: bila varian arsip mengungguli varian aktif (mean + `rollbackMinImprovement` 0.05, sampel ≥ `archiveMinSamples`, body tersimpan, sha256 ≠ aktif), konten skill dipulihkan ke varian arsip (status `trial`, cap `maxRollbacksPerDay` 2, event `evolution.rolled_back`, snapshot `rolled_back` dengan lineage `parentId` + body lama terjaga); skill runtuh dengan kandidat layak dipulihkan alih-alih didemosi; tanpa bukti → jalur quarantine lama — lihat §28 |
+| F28 — Kurikulum otomatis frontier | Agent mengusulkan sendiri tugas latihan di frontier kemampuan (Voyager) | ✅ selesai | `FrontierCurriculum` + `FrontierTask` (tiko_runtime, arXiv 2305.16291): tugas latihan baru dibangkitkan deterministik (tanpa LLM) dari bukti bandit — `recover` (mean < 0.2, latihan dasar), `drill` (band 0.2..0.8, difficulty 1..3 naik seiring mean), `extension` (mean ≥ 0.8, komposisi dengan skill kuat lain, pasangan mean tertinggi tie-break slug); fail-closed (sampel < minSamples → tanpa usulan), dedup open task per skill + cap global open/FIFO total, persist atomik korup → kosong, `next()` prioritas recover→drill→extension difficulty asc, `recordOutcome` + event; `proposeFrom(engine)` wiring bandit — lihat §29 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -836,3 +837,55 @@ memilih induk evolusi berikutnya, sehingga regresi bukan jalan buntu.
 Lingkaran DGM kini tertutup: arsip tidak hanya mengingat varian unggul —
 engine secara aktif kembali ke sana saat bukti menunjukkan varian aktif
 lebih buruk. Perbaikan diri menjadi non-destruktif dan dapat pulih sendiri.
+
+## 29. Fase F28 — Kurikulum otomatis frontier (Voyager)
+
+Masalah: kurikulum lama (Fase 47) hanya **menjadwalkan** skill yang sudah
+ada berdasarkan pass-rate benchmark — tidak pernah **membangkitkan tugas
+baru**. Voyager (arXiv 2305.16291) menunjukkan kekuatan utama agent yang
+belajar mandiri adalah *automatic curriculum*: tugas latihan baru selalu
+di-*frontier* kemampuan — cukup sulit untuk menghasilkan sinyal belajar,
+cukup mudah untuk bisa diselesaikan — dan dibangun di atas skill yang baru
+dikuasai.
+
+1. **`FrontierTask` + `FrontierCurriculum`** — ✅: `tiko_runtime/lib/src/
+   auto_curriculum.dart` (library standalone, diekspor dari barrel).
+   Tugas = id monotonik (`t<n>`, lanjut dari id numerik terbesar), slug
+   sasaran, `kind` (`recover` | `drill` | `extension`), prompt deterministik
+   berbahasa Indonesia (tanpa LLM), `difficulty` 0..3, bukti empiris
+   (`evidenceMean`/`evidenceSamples`), pasangan komposisi (`partnerSlug`),
+   status (`open` | `passed` | `failed`).
+2. **Aturan frontier dari bukti bandit** — ✅ (ambang sama dengan kontrak
+   quarantine F26/F27 — satu bahasa metrik):
+   - `recover` — mean < 0.2 (runtuh): latihan dasar difficulty 0.
+   - `drill` — band tengah 0.2..0.8: difficulty naik seiring mean
+     (< 0.4 → 1, < 0.6 → 2, sisanya 3).
+   - `extension` — mean ≥ 0.8: tugas komposisi dengan skill kuat lain
+     (pasangan = mean tertinggi ≥ 0.8, tie-break slug asc; tanpa pasangan
+     → drill mahir difficulty 3).
+3. **Fail-closed & anti-churn** — ✅: skill dengan sampel < `minSamples`
+   (default 3) tidak diusulkan apa-pana; satu open task per skill (tidak
+   duplikat); cap global `maxOpenTasks` (32) menjaga frontier fokus; cap
+   FIFO `maxTasks` (256).
+4. **Persist & kueri** — ✅: atomik (tmp + rename) best-effort, korup →
+   kosong tanpa melempar; `next()` deterministik (recover dulu, lalu
+   difficulty asc, tie-break id asc); `recordOutcome(id, {passed})` menutup
+   tugas sekali (id tak dikenal/tugas tutup → false) + event
+   `curriculum.frontier_outcome`; proposal memancarkan event
+   `curriculum.frontier_proposed`; `report()` untuk eval gate.
+5. **Wiring** — ✅: `proposeFrom(engine, {skills, limit})` membaca bandit
+   `SelfEvolutionEngine` langsung; registry opsional untuk nama skill di
+   prompt. Tugas bukan eksekusi — hasil nyata tetap lewat `recordTurn`
+   engine, sehingga loop belajar tertutup: bukti → tugas → kerja → bukti
+   baru → tugas berikutnya yang lebih sulit.
+6. **Uji** — ✅: `tiko_runtime/test/frontier_curriculum_test.dart`
+   (FC-1..FC-9): recover untuk skill runtuh, drill dengan difficulty
+   sesuai band (dan bug band difficulty tertangkap test), extension
+   komposisi hanya dengan pasangan kuat, fail-closed tanpa sampel, dedup
+   + cap open, prioritas `next()` + `recordOutcome` + event, persist
+   roundtrip + korup, cap FIFO, `proposeFrom` dengan bandit nyata dari
+   engine (skill gagal berulang → recover dengan nama dari registry).
+
+Agent kini punya guru untuk dirinya sendiri: setiap kali metrik menunjukkan
+frontier bergerak, tugas latihan berikutnya otomatis menyesuaikan — persis
+siklus belajar mandiri Voyager.
