@@ -984,6 +984,8 @@ class TikoConfig {
     this.compactorThresholdRatio = 0.7,
     this.compactorKeepLastN = 6,
     this.compactorMaxSoftTokens = 6000,
+    this.deltaCompaction = false,
+    this.deltaCompactionMaxBullets = 96,
     this.apiPort = 8787,
     this.enableImageGeneration = false,
     this.enableVideoGeneration = false,
@@ -1338,6 +1340,16 @@ class TikoConfig {
   /// Ambang token lembut ringkasan (estimasi len/4, bukan hitungan token
   /// provider); minimal 256, default 6000 sesuai ambang ALG-05.
   final int compactorMaxSoftTokens;
+
+  /// F23 kompaksi delta gaya ACE (arXiv 2510.04618): true mengganti pipeline
+  /// persist `/compact` + idle compaction dari rewrite penuh LLM menjadi
+  /// playbook bullet delta (bullet lama tak pernah direwrite, hanya pesan
+  /// baru yang didistilasi, merge deterministik). Default false (opt-in).
+  final bool deltaCompaction;
+
+  /// Cap bullet playbook delta; bullet tertua di-evict FIFO saat terlampaui
+  /// (clamp 8..512, default 96).
+  final int deltaCompactionMaxBullets;
   final int apiPort;
 
   static const knownProviderTypes = {
@@ -2273,6 +2285,9 @@ class TikoConfig {
       compactorKeepLastN: _compactorKeepLastN(agent['compactor_keep_last_n']),
       compactorMaxSoftTokens:
           _compactorSoftTokens(agent['compactor_max_soft_tokens']),
+      deltaCompaction: agent['delta_compaction'] == true,
+      deltaCompactionMaxBullets:
+          _deltaMaxBullets(agent['delta_compaction_max_bullets']),
       apiPort: configuredPort is int && configuredPort >= 1 && configuredPort <= 65535
           ? configuredPort
           : 8787,
@@ -2482,6 +2497,13 @@ class TikoConfig {
   static int _compactorSoftTokens(Object? v) {
     if (v is int && v >= 256) return v;
     return 6000;
+  }
+
+  /// F23: cap bullet playbook delta; invalid → default 96 (clamp di
+  /// DeltaCompactor 8..512).
+  static int _deltaMaxBullets(Object? v) {
+    if (v is int && v >= 8 && v <= 512) return v;
+    return 96;
   }
 
   /// Parsing aman limit kredit harian USD; nilai invalid → 0 (off).
