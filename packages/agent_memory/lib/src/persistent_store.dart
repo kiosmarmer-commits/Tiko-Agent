@@ -64,6 +64,8 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
           confidence: (m['confidence'] as num?)?.toDouble() ?? 0.7,
           ttlDays: m['ttl_days'] as int?,
           state: m['state'] as String? ?? 'active',
+          validFrom: DateTime.tryParse(m['valid_from'] as String? ?? '')?.toUtc(),
+          validUntil: DateTime.tryParse(m['valid_until'] as String? ?? '')?.toUtc(),
         );
         facts[fact.id] = fact;
         fts.upsert(fact.id, fact.text);
@@ -99,6 +101,8 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
             'confidence': f.confidence,
             'ttl_days': f.ttlDays,
             'state': f.state,
+            'valid_from': f.validFrom?.toUtc().toIso8601String(),
+            'valid_until': f.validUntil?.toUtc().toIso8601String(),
             if (_vectors[f.id] != null) 'embedding': _vectors[f.id],
           },
         )
@@ -208,6 +212,8 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
           state: existing.state == 'active' && f.state == 'active'
               ? 'active'
               : 'pending',
+          validFrom: f.validFrom ?? existing.validFrom,
+          validUntil: f.validUntil ?? existing.validUntil,
         );
         fts.upsert(existing.id, f.text);
         await fts.save();
@@ -229,6 +235,8 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
       confidence: f.confidence,
       ttlDays: f.ttlDays,
       state: f.state,
+      validFrom: f.validFrom,
+      validUntil: f.validUntil,
     );
     if (facts.length > maxFacts) {
       final sorted = facts.values.toList()
@@ -278,9 +286,50 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
     return _search(query, k: k, ownerKey: ownerKey);
   }
 
-  Future<List<MemoryHit>> _search(String query, {required int k, String? ownerKey}) async {
+  /// F25 bi-temporal — retrieval point-in-time: hanya fakta yang valid pada
+  /// [at] (event-time); fakta ter-supersede (valid_until diset) tetap dapat
+  /// dilihat untuk waktu sebelum batas tersebut.
+  Future<List<MemoryHit>> searchAt(
+    String query, {
+    required DateTime at,
+    int k = 8,
+    String? ownerKey,
+  }) async {
+    if (ownerKey != null && ownerKey.trim().isEmpty) return const [];
+    return _search(query, k: k, ownerKey: ownerKey, at: at);
+  }
+
+  /// F25 — tandai fakta [id] berhenti berlaku mulai [asOf] (default
+  /// sekarang) tanpa menghapusnya: sejarah tetap dapat ditanyakan via
+  /// [searchAt]. Mengembalikan false bila id tidak ditemukan.
+  Future<bool> invalidateFact(String id, {DateTime? asOf}) async {
+    await _ready;
+    final existing = facts[id];
+    if (existing == null) return false;
+    facts[id] = Fact(
+      id: existing.id,
+      text: existing.text,
+      kind: existing.kind,
+      importance: existing.importance,
+      sourceSession: existing.sourceSession,
+      ownerKey: existing.ownerKey,
+      createdAt: existing.createdAt,
+      provenance: existing.provenance,
+      confidence: existing.confidence,
+      ttlDays: existing.ttlDays,
+      state: existing.state,
+      validFrom: existing.validFrom,
+      validUntil: (asOf ?? DateTime.now().toUtc()).toUtc(),
+    );
+    await _saveFacts();
+    return true;
+  }
+
+  Future<List<MemoryHit>> _search(String query,
+      {required int k, String? ownerKey, DateTime? at}) async {
     await _ready;
     final now = DateTime.now().toUtc();
+    final asOf = at ?? now;
     final qTokens = _tokens(query);
     final textHits = <MemoryHit>[];
     // FTS inverted index first
@@ -288,14 +337,19 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
       final fact = facts[h.id];
       if (fact != null &&
           (ownerKey == null || fact.ownerKey == ownerKey) &&
-          !fact.isExpiredAt(now)) {
+          !fact.isExpiredAt(now) &&
+          fact.isActiveAt(asOf)) {
         textHits.add(_hit(fact, h.score * (0.5 + 0.5 * fact.importance)));
       }
     }
     // fallback scan if sparse
     if (textHits.length < k) {
       for (final f in facts.values) {
-        if ((ownerKey != null && f.ownerKey != ownerKey) || f.isExpiredAt(now)) continue;
+        if ((ownerKey != null && f.ownerKey != ownerKey) ||
+            f.isExpiredAt(now) ||
+            !f.isActiveAt(asOf)) {
+          continue;
+        }
         if (textHits.any((h) => h.id == f.id)) continue;
         final score =
             _bm25ish(qTokens, _tokens(f.text)) * (0.5 + 0.5 * f.importance);
@@ -314,7 +368,8 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
           final fact = facts[v.id];
           return fact != null &&
               (ownerKey == null || fact.ownerKey == ownerKey) &&
-              !fact.isExpiredAt(now);
+              !fact.isExpiredAt(now) &&
+              fact.isActiveAt(asOf);
         }).toList();
         final vecAsMem = scopedVectorHits
             .map(

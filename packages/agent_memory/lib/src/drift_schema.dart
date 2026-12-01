@@ -3,7 +3,7 @@ import 'dart:io';
 /// Schema versioning equivalent to Drift migrations (AGD-04).
 /// Run on any sqlite3 Database.
 class DriftStyleMigrations {
-  static const currentVersion = 6;
+  static const currentVersion = 7;
 
   static void migrate(dynamic db) {
     // db is sqlite3 Database
@@ -156,6 +156,16 @@ class DriftStyleMigrations {
       _ensureColumn(db, 'facts', 'owner_key', 'TEXT');
       db.execute('CREATE INDEX IF NOT EXISTS facts_owner_created_idx ON facts(owner_key, created_at)');
       db.execute('PRAGMA user_version = 6');
+    }
+    if (v < 7) {
+      // F25 bi-temporal (Zep/Graphiti): masa berlaku event-time fakta,
+      // terpisah dari created_at (transaction time). NULL = tanpa batas
+      // (legacy data selalu valid). Fakta terkoreksi tidak dihapus —
+      // valid_until diset agar query point-in-time tetap bisa menjawab.
+      _ensureColumn(db, 'facts', 'valid_from', 'TEXT');
+      _ensureColumn(db, 'facts', 'valid_until', 'TEXT');
+      db.execute('CREATE INDEX IF NOT EXISTS facts_valid_idx ON facts(valid_until)');
+      db.execute('PRAGMA user_version = 7');
     }
   }
 

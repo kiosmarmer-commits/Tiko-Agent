@@ -39,6 +39,7 @@
 | F22 — Native FFI opsional | Akselerasi native fail-closed (Argon2id, BLAS dot, llama.cpp) | ✅ selesai | `NativeArgon2` (libargon2 → SecretStore unlock cepat), `NativeBlas` (cblas_ddot → BruteForceVectorIndex), `LlamaCppProvider` (inferensi lokal via FFI, config `providers.chat.*.type: llama_cpp` + `model_path`) — semuanya optional + fallback pure Dart — lihat §23 |
 | F23 — Kompaksi delta ACE | Playbook bullet delta anti context-collapse | ✅ selesai | `DeltaCompactor` (agent_core): ringkasan persist sebagai playbook append-only — bullet lama tak pernah direwrite, hanya pesan unseen (hash sha256) didistilasi jadi delta bullet (LLM auxiliar bila ada, fallback heuristik), merge deterministik (dedupe/evict FIFO cap); wiring `/compact` + idle compaction via config `agent.delta_compaction` (default off) — lihat §24 |
 | F24 — LlamaCppProvider v2 | Worker isolate persisten (model load sekali) + prompt format opsional | ✅ selesai | `LlamaCppProvider` v2: model dimuat sekali per provider di worker isolate berumur panjang (v1: spawn + load model per turn — dominan pada loop agent), protokol JSON-map serial ber-id, respawn-on-crash, `close()` idempoten; `prompt_format: plain\|chatml` (default plain = format v1 byte-identik); fail-closed & opaque-params dipertahankan — lihat §25 |
+| F25 — Memori bi-temporal | Event-time valid_from/valid_until ala Zep/Graphiti + harness LongMemEval-style | ✅ selesai | `Fact.validFrom/validUntil` + `isActiveAt` (agent_core); migrasi v7 + `searchAt` point-in-time + `invalidateFact` (supersede tanpa hapus) di `SqliteMemoryStore` & `PersistentMemoryStore`; harness `LongMemEval` deterministik (temporal_reasoning/knowledge_update/abstention/multi_session + `InMemoryTemporalIndex` referensi) di rag_benchmark — lihat §26 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -679,3 +680,51 @@ isolate yang hidup terus.
    `close()` + chat → respawn (loads 2), provider chatml → prompt
    `<|im_start|>user/...<|im_end|>` (loads 3, worker terpisah); test ABI
    by-value lama tetap utuh.
+
+## 26. Fase F25 — Memori bi-temporal (Zep/Graphiti) + harness LongMemEval-style
+
+Masalah: fakta pengguna berubah seiring waktu (pindah kerja, ganti nomor,
+ganti preferensi). Model memori saat ini hanya mengenal satu dimensi waktu
+(transaction time: `created_at`) plus TTL — fakta lama yang dikoreksi harus
+**dihapus** agar tidak bocor ke jawaban, dan begitu dihapus, pertanyaan
+"apa yang benar waktu itu" tidak bisa dijawab lagi. Riset Zep/Graphiti
+(arXiv 2501.13956) menunjukkan model **bi-temporal** memecahkan keduanya:
+pisahkan event-time (kapan fakta benar di dunia) dari transaction time
+(kapan dicatat), dan supersede fakta lama tanpa menghapusnya.
+
+1. **`Fact` bi-temporal** — ✅: `agent_core/models.dart` — field opsional
+   `validFrom` / `validUntil` (null = tanpa batas sisi tsb; legacy data
+   selalu valid) + `isActiveAt(now)` (`validFrom <= t < validUntil`,
+   eksklusif di ujung akhir); `toJson` membawa `valid_from`/`valid_until`.
+   Additive — tidak ada pemanggil lama yang berubah perilaku.
+2. **SqliteMemoryStore v7** — ✅: migrasi `valid_from`/`valid_until` pada
+   `facts` (+ index `facts_valid_idx`); `upsertFact` menyimpan dan
+   mempertahankan validity lama saat dedupe (dedupe tidak boleh menghapus
+   riwayat); retrieval FTS/LIKE memfilter validity di SQL dengan parameter
+   titik waktu; jalur vector memfilter di Dart.
+3. **Query point-in-time** — ✅: `searchAt(query, at:, k:, ownerKey:)` —
+   hanya fakta yang valid pada [at] (event-time), memungkinkan jawaban
+   "di mana saya kerja tahun lalu" setelah fakta lama di-supersede;
+   TTL juga dievaluasi pada [at]. `invalidateFact(id, {asOf})` menandai
+   berhenti berlaku **tanpa menghapus baris** (id tak dikenal → false).
+4. **PersistentMemoryStore (fallback pure Dart) setara** — ✅: roundtrip
+   `valid_from`/`valid_until` di facts.json, validity filter di semua
+   jalur retrieval (FTS, fallback scan, vector), `searchAt` +
+   `invalidateFact` dengan semantik identik.
+5. **Harness LongMemEval-style** — ✅: `rag_benchmark.dart` —
+   `LongMemEvalFixture/Session/Question` (dari JSON/file, deterministik),
+   tipe pertanyaan subset yang relevan: `temporal_reasoning`,
+   `knowledge_update`, `abstention`, `multi_session`; abstraksi
+   `LongMemEvalMemory` + implementasi referensi `InMemoryTemporalIndex`
+   (pure Dart: validitas dua dimensi — fakta belum terekam pada [t] tidak
+   terlihat sekalipun event-time-nya mencakup; tie-break fakta termbaru);
+   laporan akurasi keseluruhan + per tipe (`toJson` untuk gate CI).
+6. **Uji** — ✅: `agent_memory/test/temporal_memory_test.dart` (TM-1..TM-9):
+   batas `isActiveAt`, roundtrip toJson, sqlite search-vs-searchAt (skip
+   bila libsqlite3 tak ada), invalidateFact (supersede tanpa hapus),
+   persistent roundtrip + point-in-time, harness fixture golden akurasi
+   1.0, memori bocor terdeteksi (knowledge_update gagal pada store yang
+   tidak meng-invalidate), validity dua dimensi + urutan tie-break.
+
+Fakta terkoreksi tidak pernah hilang dari sejarah — dan tidak pernah bocor
+ke masa kini.

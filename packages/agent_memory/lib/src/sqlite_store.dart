@@ -80,15 +80,19 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
 
     // dedup by simple equality
     final existing = db.select(
-      'SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at FROM facts WHERE text = ? AND owner_key IS ? LIMIT 1',
+      'SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at, valid_from, valid_until FROM facts WHERE text = ? AND owner_key IS ? LIMIT 1',
       [f.text, f.ownerKey],
     );
     if (existing.isNotEmpty) {
       final id = existing.first['id'] as String;
       final imp = (existing.first['importance'] as num).toDouble();
       final newImp = f.importance > imp ? f.importance : imp;
+      // Bi-temporal (F25): validity lama dipertahankan kecuali fakta baru
+      // membawanya eksplisit — dedupe tidak boleh menghapus riwayat.
+      final exFrom = DateTime.tryParse(existing.first['valid_from']?.toString() ?? '')?.toUtc();
+      final exUntil = DateTime.tryParse(existing.first['valid_until']?.toString() ?? '')?.toUtc();
       db.execute(
-        'UPDATE facts SET importance = ?, provenance = ?, confidence = ?, ttl_days = ?, state = ?, owner_key = ? WHERE id = ?',
+        'UPDATE facts SET importance = ?, provenance = ?, confidence = ?, ttl_days = ?, state = ?, owner_key = ?, valid_from = ?, valid_until = ? WHERE id = ?',
         [
           newImp,
           _mergeProvenance(
@@ -103,6 +107,8 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
               ? 'active'
               : 'pending',
           f.ownerKey,
+          (f.validFrom ?? exFrom)?.toIso8601String(),
+          (f.validUntil ?? exUntil)?.toIso8601String(),
           id,
         ],
       );
@@ -111,7 +117,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
 
     final id = f.id.isEmpty ? _uuid.v4() : f.id;
     db.execute(
-      'INSERT INTO facts (id, text, kind, importance, source_session, created_at, provenance, confidence, ttl_days, state, owner_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO facts (id, text, kind, importance, source_session, created_at, provenance, confidence, ttl_days, state, owner_key, valid_from, valid_until) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [
         id,
         f.text,
@@ -124,6 +130,8 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
         f.ttlDays,
         f.state,
         f.ownerKey,
+        f.validFrom?.toIso8601String(),
+        f.validUntil?.toIso8601String(),
       ],
     );
     try {
@@ -200,8 +208,35 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
     return _search(query, k: k, ownerKey: ownerKey);
   }
 
-  Future<List<MemoryHit>> _search(String query, {required int k, String? ownerKey}) async {
+  /// F25 bi-temporal — retrieval point-in-time: hanya fakta yang **valid
+  /// pada [at]** (event-time), bukan sekarang. Memungkinkan jawaban atas
+  /// "apa yang benar waktu itu" setelah fakta lama di-supersede via
+  /// [invalidateFact] (baris tidak dihapus, `valid_until` diset).
+  Future<List<MemoryHit>> searchAt(
+    String query, {
+    required DateTime at,
+    int k = 8,
+    String? ownerKey,
+  }) =>
+      _search(query, k: k, ownerKey: ownerKey, at: at);
+
+  /// F25 — tandai fakta [id] berhenti berlaku mulai [asOf] (default
+  /// sekarang) **tanpa menghapus barisnya**: sejarah tetap dapat ditanyakan
+  /// via [searchAt]. Mengembalikan false bila id tidak ditemukan.
+  Future<bool> invalidateFact(String id, {DateTime? asOf}) async {
+    final rows = db.select('SELECT id FROM facts WHERE id = ? LIMIT 1', [id]);
+    if (rows.isEmpty) return false;
+    final until = (asOf ?? DateTime.now().toUtc()).toIso8601String();
+    db.execute('UPDATE facts SET valid_until = ? WHERE id = ?', [until, id]);
+    return true;
+  }
+
+  Future<List<MemoryHit>> _search(String query,
+      {required int k, String? ownerKey, DateTime? at}) async {
     final now = DateTime.now().toUtc();
+    // Parameter temporal SQL: null = perilaku lama ('now'); searchAt pakai
+    // titik waktu eksplisit untuk TTL dan validity event-time.
+    final asOfParam = at?.toIso8601String() ?? 'now';
 
     // Ranked list #1 — FTS5 BM25 (rank 1 = best; lower bm25 is better).
     final ftsRanked = <MemoryHit>[];
@@ -210,16 +245,19 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
         '''
         SELECT f.id, f.text, f.importance, f.provenance,
                f.confidence, f.ttl_days, f.state, f.owner_key, f.created_at,
+               f.valid_from, f.valid_until,
                bm25(facts_fts) AS rank
         FROM facts_fts
         JOIN facts f ON f.rowid = facts_fts.rowid
         WHERE facts_fts MATCH ?
           AND (? IS NULL OR f.owner_key = ?)
-          AND (f.ttl_days IS NULL OR datetime(f.created_at, '+' || f.ttl_days || ' days') > datetime('now'))
+          AND (f.ttl_days IS NULL OR datetime(f.created_at, '+' || f.ttl_days || ' days') > datetime(?))
+          AND (f.valid_from IS NULL OR datetime(f.valid_from) <= datetime(?))
+          AND (f.valid_until IS NULL OR datetime(f.valid_until) > datetime(?))
         ORDER BY rank
         LIMIT ?
         ''',
-        [query, ownerKey, ownerKey, k],
+        [query, ownerKey, ownerKey, asOfParam, asOfParam, asOfParam, k],
       );
       for (final r in rows) {
         final imp = (r['importance'] as num?)?.toDouble() ?? 0.5;
@@ -242,11 +280,13 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
     } catch (_) {
       // LIKE fallback (FTS5 may be unavailable on a minimal SQLite build).
       final rows = db.select(
-        '''SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at
+        '''SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at, valid_from, valid_until
            FROM facts WHERE text LIKE ? AND (? IS NULL OR owner_key = ?)
-           AND (ttl_days IS NULL OR datetime(created_at, '+' || ttl_days || ' days') > datetime('now'))
+           AND (ttl_days IS NULL OR datetime(created_at, '+' || ttl_days || ' days') > datetime(?))
+           AND (valid_from IS NULL OR datetime(valid_from) <= datetime(?))
+           AND (valid_until IS NULL OR datetime(valid_until) > datetime(?))
            LIMIT ?''',
-        ['%$query%', ownerKey, ownerKey, k],
+        ['%$query%', ownerKey, ownerKey, asOfParam, asOfParam, asOfParam, k],
       );
       for (final r in rows) {
         ftsRanked.add(
@@ -275,7 +315,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
           for (final v in vHits) {
             if (vecRanked.any((h) => h.id == v.id)) continue;
             final factRows = db.select(
-              'SELECT owner_key, created_at, ttl_days FROM facts WHERE id = ? LIMIT 1',
+              'SELECT owner_key, created_at, ttl_days, valid_from, valid_until FROM facts WHERE id = ? LIMIT 1',
               [v.id],
             );
             if (factRows.isEmpty) continue;
@@ -287,6 +327,13 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
                 !createdAt.add(Duration(days: ttl)).isAfter(now)) {
               continue;
             }
+            // Validity event-time (F25) dievaluasi di Dart — format kolom
+            // legacy tidak selalu dapat dibandingkan lewat datetime() SQL.
+            final asOf = at ?? now;
+            final vFrom = DateTime.tryParse(factRows.first['valid_from']?.toString() ?? '')?.toUtc();
+            final vUntil = DateTime.tryParse(factRows.first['valid_until']?.toString() ?? '')?.toUtc();
+            if (vFrom != null && asOf.isBefore(vFrom)) continue;
+            if (vUntil != null && !asOf.isBefore(vUntil)) continue;
             vecRanked.add(
               MemoryHit(
                 id: v.id,
@@ -366,7 +413,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
   Future<List<Map<String, dynamic>>> listFacts({int limit = 50}) async {
     final rows = db.select(
       '''SELECT id, text, kind, importance, provenance, confidence,
-                ttl_days, state, owner_key, created_at
+                ttl_days, state, owner_key, created_at, valid_from, valid_until
          FROM facts
          WHERE (ttl_days IS NULL OR
                 datetime(created_at, '+' || ttl_days || ' days') > datetime('now'))
@@ -386,6 +433,8 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
             'state': r['state'],
             'owner_key': r['owner_key'],
             'created_at': r['created_at'],
+            'valid_from': r['valid_from'],
+            'valid_until': r['valid_until'],
           },
         )
         .toList();
@@ -395,7 +444,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
   Future<Fact?> factById(String id) async {
     final rows = db.select(
       '''SELECT id, text, kind, importance, provenance, confidence,
-                ttl_days, state, owner_key, created_at
+                ttl_days, state, owner_key, created_at, valid_from, valid_until
          FROM facts WHERE id = ? LIMIT 1''',
       [id],
     );
@@ -412,6 +461,8 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       state: r['state'] as String? ?? 'active',
       ownerKey: r['owner_key'] as String?,
       createdAt: DateTime.tryParse(r['created_at']?.toString() ?? '')?.toUtc(),
+      validFrom: DateTime.tryParse(r['valid_from']?.toString() ?? '')?.toUtc(),
+      validUntil: DateTime.tryParse(r['valid_until']?.toString() ?? '')?.toUtc(),
     );
   }
 
