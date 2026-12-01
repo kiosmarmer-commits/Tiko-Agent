@@ -41,6 +41,7 @@
 | F24 — LlamaCppProvider v2 | Worker isolate persisten (model load sekali) + prompt format opsional | ✅ selesai | `LlamaCppProvider` v2: model dimuat sekali per provider di worker isolate berumur panjang (v1: spawn + load model per turn — dominan pada loop agent), protokol JSON-map serial ber-id, respawn-on-crash, `close()` idempoten; `prompt_format: plain\|chatml` (default plain = format v1 byte-identik); fail-closed & opaque-params dipertahankan — lihat §25 |
 | F25 — Memori bi-temporal | Event-time valid_from/valid_until ala Zep/Graphiti + harness LongMemEval-style | ✅ selesai | `Fact.validFrom/validUntil` + `isActiveAt` (agent_core); migrasi v7 + `searchAt` point-in-time + `invalidateFact` (supersede tanpa hapus) di `SqliteMemoryStore` & `PersistentMemoryStore`; harness `LongMemEval` deterministik (temporal_reasoning/knowledge_update/abstention/multi_session + `InMemoryTemporalIndex` referensi) di rag_benchmark — lihat §26 |
 | F26 — Arsip varian DGM | Evolusi non-greedy ala Darwin Gödel Machine | ✅ selesai | `DgmVariantArchive` + `DgmVariant` (tiko_runtime): snapshot append-only metrik empiris per skill ('initial'/'improved'/'regressed' saat konsolidasi, 'quarantined' saat demosi), persist atomik, korup → kosong (fail-closed), cap FIFO 256; `parentCandidate()` seleksi induk anti-regresi (hanya varian dengan bukti data lebih baik), `bestArchived` gerbang minSamples — lihat §27 |
+| F27 — Pemulihan non-greedy aktif | Rollback skill ke varian arsip saat regresi (menutup lingkaran DGM) | ✅ selesai | `_recoverRegressed()` di `SelfEvolutionEngine`: bila varian arsip mengungguli varian aktif (mean + `rollbackMinImprovement` 0.05, sampel ≥ `archiveMinSamples`, body tersimpan, sha256 ≠ aktif), konten skill dipulihkan ke varian arsip (status `trial`, cap `maxRollbacksPerDay` 2, event `evolution.rolled_back`, snapshot `rolled_back` dengan lineage `parentId` + body lama terjaga); skill runtuh dengan kandidat layak dipulihkan alih-alih didemosi; tanpa bukti → jalur quarantine lama — lihat §28 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -784,3 +785,54 @@ menjadi *stepping stone*, bukan dibuang.
 Perbaikan diri tidak lagi destruktif: setiap varian skill yang pernah unggul
 tersimpan bersama bukti empirisnya, siap dipakai sebagai induk evolusi
 berikutnya — dan regresi selalu punya jalan pulang.
+
+## 28. Fase F27 — Pemulihan non-greedy aktif (rollback varian DGM)
+
+Masalah: F26 hanya **merekam** sejarah varian — arsip berisi bukti varian
+unggul, tetapi tidak ada mekanisme yang memakainya. Saat sebuah skill
+mengalami regresi (versi baru ternyata buruk), satu-satunya tindakan adalah
+demosi ke draft; varian lama yang terbukti unggul tidak pernah dipulihkan.
+Inti klaim Darwin Gödel Machine adalah lingkaran penuh: arsip dipakai untuk
+memilih induk evolusi berikutnya, sehingga regresi bukan jalan buntu.
+
+1. **Snapshot dapat dipulihkan** — ✅: `DgmVariant` membawa field `body`
+   (isi SKILL.md saat snapshot). Snapshot `initial`/`improved`/`regressed`
+   dari `_archiveSnapshots()` kini menyimpan body skill; arsip F26 lama
+   (tanpa body) tetap terbaca — varian tanpa body tidak dapat dipulihkan
+   (fail-closed), jatuh ke jalur quarantine biasa.
+2. **Gerbang kandidat lebih ketat** — ✅: `parentCandidate()` menerima
+   `minImprovement` (default 0 — perilaku lama utuh) dan `excludeSha256`
+   (varian aktif dikecualikan); `bestArchived()` juga menerima
+   `excludeSha256`.
+3. **`_recoverRegressed()`** — ✅: `self_evolution.dart` — dijalankan
+   `consolidate()` setelah `_archiveSnapshots()` dan sebelum quarantine.
+   Untuk setiap skill terlacak (bukan draft/retired, sampel ≥
+   `archiveMinSamples`): kandidat = varian arsip terbaik dengan
+   `meanReward > mean aktif + rollbackMinImprovement` (0.05 — anti-churn
+   perbedaan level noise), sha256 ≠ aktif, body tersimpan, body ≠ body
+   aktif (anti no-op). Bila lolos: skill diganti ke varian arsip (registry
+   `register` — `Skill.body/version/sha256` final, sehingga rollback
+   mengganti instance dengan field terjaga), status `trial` + `approvedBy`
+   null (perlu persetujuan ulang — konservatif), snapshot `rolled_back`
+   dicatat (body LAMA terjaga untuk masa depan, `parentId` = kandidat,
+   metrik jujur = mean aktif yang buruk), lesson refleksi + event
+   `evolution.rolled_back`. Cap `maxRollbacksPerDay` (default 2) + counter
+   harian anti-thrash; skill yang di-rollback dilewati quarantine pada
+   pass yang sama.
+4. **Quarantine tetap fallback** — ✅: skill runtuh (mean < threshold)
+   dengan kandidat layak → dipulihkan (jauh lebih baik daripada demosi);
+   tanpa kandidat → didemosi ke draft seperti sebelumnya (perilaku lama
+   utuh, test DA-7 F26 tetap hijau).
+5. **Config additive** — ✅: `EvolutionConfig.maxRollbacksPerDay` (2),
+   `rollbackMinImprovement` (0.05).
+6. **Uji** — ✅: `tiko_runtime/test/rollback_recovery_test.dart`
+   (RG-1..RG-8): roundtrip body varian, gerbang `minImprovement` +
+   `excludeSha256`, rollback penuh saat regresi (body/version terpulihkan,
+   status trial, lineage `parentId`, body lama terjaga), skill runtuh
+   dengan kandidat dipulihkan bukan didemosi, runtuh tanpa kandidat tetap
+   draft, cap harian, anti no-op body identik, payload event
+   `evolution.consolidated` membawa `rolled_back`.
+
+Lingkaran DGM kini tertutup: arsip tidak hanya mengingat varian unggul —
+engine secara aktif kembali ke sana saat bukti menunjukkan varian aktif
+lebih buruk. Perbaikan diri menjadi non-destruktif dan dapat pulih sendiri.
