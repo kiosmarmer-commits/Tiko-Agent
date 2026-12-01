@@ -35,6 +35,7 @@ class Job {
     this.deliveryState = 'none',
     this.paused = false,
     this.skill,
+    this.bot,
     this.lastStatus,
     this.lastError,
     this.failureStreak = 0,
@@ -45,6 +46,10 @@ class Job {
   });
 
   final String id;
+
+  /// Pola id bot yang sah untuk [Job.bot] — sama dengan [BotProfile].
+  static final RegExp botIdPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
+
   String cron;
   String prompt;
   String channel;
@@ -79,6 +84,11 @@ class Job {
   /// Slug skill opsional yang dilampirkan ke tiap run (dievaluasi fail-
   /// closed oleh handler runtime: skill hilang/belum diapprove = run gagal).
   String? skill;
+
+  /// Autonomi bot (F15): id bot opsional yang menjalankan job ini. Handler
+  /// runtime mengikat sesi job ke persona bot (persona, model, allowlist,
+  /// budget) sebelum turn; bot hilang/paused = run gagal fail-closed.
+  String? bot;
 
   /// Hasil run terakhir: `ok` | `failed`. Run sebelum run pertama: null.
   String? lastStatus;
@@ -126,6 +136,7 @@ class Job {
     'delivery_state': deliveryState,
     'paused': paused,
     'skill': skill,
+    if (bot != null) 'bot': bot,
     'last_status': lastStatus,
     'last_error': lastError,
     'failure_streak': failureStreak,
@@ -206,6 +217,14 @@ class Job {
       }
       skill = rawSkill.trim();
     }
+    final rawBot = m['bot'];
+    String? bot;
+    if (rawBot != null) {
+      if (rawBot is! String || !Job.botIdPattern.hasMatch(rawBot.trim())) {
+        throw const FormatException('invalid bot id');
+      }
+      bot = rawBot.trim();
+    }
     final rawLastStatus = m['last_status'];
     String? lastStatus;
     if (rawLastStatus != null) {
@@ -274,6 +293,7 @@ class Job {
       deliveryState: deliveryState,
       paused: paused ?? false,
       skill: skill,
+      bot: bot,
       lastStatus: lastStatus,
       lastError: rawLastError as String?,
       failureStreak: rawStreak as int? ?? 0,
@@ -397,6 +417,7 @@ class JobStore {
     String timezone = 'UTC',
     String? id,
     String? skill,
+    String? bot,
     List<String>? contextFrom,
     WatchProbe? watchProbe,
   }) {
@@ -411,6 +432,13 @@ class JobStore {
         throw ArgumentError.value(skill, 'skill', 'must be a slug 1..64 chars');
       }
       skill = trimmed;
+    }
+    if (bot != null) {
+      final trimmed = bot.trim();
+      if (trimmed.isNotEmpty && !Job.botIdPattern.hasMatch(trimmed)) {
+        throw ArgumentError.value(bot, 'bot', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+      }
+      bot = trimmed.isEmpty ? null : trimmed;
     }
     final ctxFrom = <String>[...?contextFrom];
     if (ctxFrom.length > 5) {
@@ -444,6 +472,7 @@ class JobStore {
       missedPolicy: missedPolicy,
       timezone: timezone,
       skill: skill,
+      bot: bot,
       contextFrom: ctxFrom,
       watchProbe: watchProbe,
     );
@@ -461,6 +490,7 @@ class JobStore {
     String timezone = 'UTC',
     String? id,
     String? skill,
+    String? bot,
     List<String>? contextFrom,
     WatchProbe? watchProbe,
   }) async {
@@ -473,6 +503,7 @@ class JobStore {
       timezone: timezone,
       id: id,
       skill: skill,
+      bot: bot,
       contextFrom: contextFrom,
       watchProbe: watchProbe,
     );
@@ -507,6 +538,8 @@ class JobStore {
     String? timezone,
     bool? paused,
     String? skill,
+    String? bot,
+    bool clearBot = false,
     List<String>? contextFrom,
     WatchProbe? watchProbe,
     bool clearWatch = false,
@@ -547,6 +580,19 @@ class JobStore {
           throw ArgumentError.value(skill, 'skill', 'must be a slug 1..64 chars');
         }
         job.skill = trimmed;
+      }
+    }
+    if (clearBot) {
+      job.bot = null;
+    } else if (bot != null) {
+      final trimmed = bot.trim();
+      if (trimmed.isEmpty) {
+        job.bot = null;
+      } else {
+        if (!Job.botIdPattern.hasMatch(trimmed)) {
+          throw ArgumentError.value(bot, 'bot', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+        }
+        job.bot = trimmed;
       }
     }
     if (contextFrom != null) {

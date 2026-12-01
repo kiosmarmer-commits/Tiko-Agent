@@ -168,4 +168,29 @@ void main() {
     final shown = await rt2.chat('/bot show kucing');
     expect(shown, contains('Kamu adalah Kucing Ninja'));
   });
+
+  test('F15 — pause/resume bot + limit kredit persisten dan terbaca ulang', () async {
+    final rt = await TikoRuntime.create(configPath: configPath);
+    await rt.chat('/bot new kucing "Kucing Ninja"');
+    await rt.chat('/bot persona kucing Kamu adalah Kucing Ninja.');
+    await rt.botStore.update(
+      'kucing',
+      (b) => b.copyWith(paused: true, dailyCreditLimitUsd: 1.25),
+    );
+    await rt.close();
+
+    final rt2 = await TikoRuntime.create(configPath: configPath);
+    addTearDown(rt2.close);
+    final bot = rt2.botStore.get('kucing');
+    expect(bot, isNotNull);
+    expect(bot!.paused, isTrue);
+    expect(bot.dailyCreditLimitUsd, 1.25);
+
+    final resumed = await rt2.botStore.update(
+      'kucing',
+      (b) => b.copyWith(paused: false, clearDailyCreditLimitUsd: true),
+    );
+    expect(resumed.paused, isFalse);
+    expect(resumed.dailyCreditLimitUsd, 0);
+  });
 }

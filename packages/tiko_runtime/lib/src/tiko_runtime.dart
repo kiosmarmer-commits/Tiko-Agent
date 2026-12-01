@@ -44,6 +44,7 @@ import 'self_learning_engine.dart';
 import 'self_evolution.dart';
 import 'memory_nudge.dart';
 import 'turn_redirect.dart';
+import 'bot_discussion.dart';
 import 'bot_manage_tool.dart';
 import 'bot_mode.dart';
 import 'routine.dart';
@@ -908,6 +909,31 @@ class TikoRuntime {
   /// (`/reasoning <level>`). Cap 500 sesi, evict key pertama.
   final Map<String, String> _reasoningEfforts = {};
 
+  /// F15 — tracker kredit harian per bot (kunci: id bot, nilai: limit saat
+  /// tracker dibuat). Tracker dibuat ulang bila limit bot berubah di config
+  /// profil sehingga perubahan budget berlaku tanpa restart.
+  final Map<String, CreditsTracker> _botCreditTrackers = {};
+  final Map<String, double> _botCreditLimits = {};
+
+  /// Tracker kredit harian untuk [bot]; null bila bot tanpa limit bot
+  /// (mengikuti limit global host). Never-raises.
+  CreditsTracker? _botCreditTracker(BotProfile bot) {
+    final limit = bot.dailyCreditLimitUsd;
+    if (limit <= 0) {
+      _botCreditTrackers.remove(bot.id);
+      _botCreditLimits.remove(bot.id);
+      return null;
+    }
+    final existing = _botCreditTrackers[bot.id];
+    if (existing != null && _botCreditLimits[bot.id] == limit) {
+      return existing;
+    }
+    final tracker = CreditsTracker(dailyLimitUsd: limit);
+    _botCreditTrackers[bot.id] = tracker;
+    _botCreditLimits[bot.id] = limit;
+    return tracker;
+  }
+
   /// State fast mode sesi [sessionId]; sesi baru mewarisi default config
   /// (`agent.service_tier` + `agent.fast_auto_seconds`).
   FastModeState _fastModeFor(String sessionId) {
@@ -951,7 +977,11 @@ class TikoRuntime {
 
   /// Mission Control (swarm mode): registri live run orkestra tim — snapshot
   /// status per-node untuk REST/GUI dan titik pembatalan kooperatif per run.
-  final SwarmControl swarmControl = SwarmControl();
+  /// F15 — snapshot juga dipersist ke `<dataDir>/swarm/snapshot.json`
+  /// (atomik tmp+rename, best-effort) agar proses lain (GUI/watcher) dapat
+  /// membaca status run tanpa akses memori proses.
+  late final SwarmControl swarmControl =
+      SwarmControl(persistPath: p.join(dataDir, 'swarm', 'snapshot.json'));
   final CapabilityVault capabilities;
   final EventBus events = EventBus();
 
@@ -1329,6 +1359,7 @@ class TikoRuntime {
       )
       ..register(ListJobsTool(jobs))
       ..register(CancelJobTool(jobs))
+      ..register(UpdateJobTool(jobs))
       ..register(ErrorLookupTool(store: errorMemory))
       ..register(ErrorRecordTool(store: errorMemory))
       ..register(LeaseTool(manager: leases))
@@ -1944,6 +1975,34 @@ class TikoRuntime {
       rt.registry.register(BotManageTool(
         store: rt.botStore,
         hasTool: (name) => rt.registry.get(name) != null,
+      ));
+    }
+    // F15 — diskusi antar-bot: tiap kontribusi dijalankan sebagai turn chat
+    // sesi dedikasi ter-bind ke persona bot (persona/model/allowlist/budget
+    // berlaku via funnel chatWithStatus), lalu sesi di-unbind kembali.
+    if (rt.registry.get('bot_discuss') == null) {
+      rt.registry.register(BotDiscussTool(
+        store: rt.botStore,
+        runner: (bot, prompt, sessionId) async {
+          await rt.botStore.bind(sessionId, bot.id);
+          try {
+            final out = await rt.chatWithStatus(
+              prompt,
+              sessionId: sessionId,
+              channel: 'bot-discuss',
+              userKey: bot.owner.isEmpty ? 'bot-discuss' : bot.owner,
+              configOverride: AgentConfig(
+                maxIterations: 4,
+                maxToolCalls: 8,
+                maxTokensPerTask: 8000,
+                maxWallClockSec: 120,
+              ),
+            );
+            return out.text;
+          } finally {
+            await rt.botStore.unbind(sessionId);
+          }
+        },
       ));
     }
     // Fase 37 (LATM maker/user): pipeline tool_maker hanya bila config
@@ -3120,6 +3179,25 @@ class TikoRuntime {
       await costLedger.record(entry);
       await activityTracker.recordTurn(session, channel, success: success);
       credits.recordCost(estimate.usd);
+      // F15 — akumulasi biaya juga ke tracker kredit bot yang ter-bind;
+      // fail-soft: bot hilang/limit 0 dilewati tanpa menggagalkan turn.
+      final turnBotId = botStore.boundBotId(session);
+      if (turnBotId != null) {
+        final turnBot = botStore.get(turnBotId);
+        if (turnBot != null) {
+          final botTracker = _botCreditTracker(turnBot);
+          if (botTracker != null) {
+            botTracker.recordCost(estimate.usd);
+            if (botTracker.exceeded) {
+              events.emit('bot.budget_exceeded', {
+                'bot': turnBotId,
+                'spent_usd': botTracker.spentToday,
+                'limit_usd': turnBot.dailyCreditLimitUsd,
+              });
+            }
+          }
+        }
+      }
       if (credits.consumeWarnSignal()) {
         events.emit('credits.warn', {
           'spent_usd': credits.spentToday,
@@ -3398,6 +3476,37 @@ class TikoRuntime {
       final boundBot = botStore.botFor(sessionId);
       if (!internalCommand && boundBot != null) {
         final bot = boundBot;
+        // F15 — bot pause: turn ditolak fail-closed (binding tetap terjaga
+        // sehingga resume mengembalikan perilaku persis).
+        if (bot.paused) {
+          events.emit('bot.paused_turn_rejected', {
+            'bot': bot.id,
+            'session': sessionId,
+          });
+          return ChatRunResult(
+            text: 'Bot "${bot.id}" sedang pause — turn ditolak fail-closed. '
+                'Lanjutkan: /bot resume ${bot.id} atau bot_manage action=resume.',
+            success: false,
+          );
+        }
+        // F15 — budget kredit per bot: turn ditolak fail-closed saat
+        // limit harian bot terlampaui (0 = tanpa limit bot).
+        final botBudget = _botCreditTracker(bot);
+        if (botBudget != null && botBudget.exceeded) {
+          events.emit('bot.budget_exceeded', {
+            'bot': bot.id,
+            'spent_usd': botBudget.spentToday,
+            'limit_usd': bot.dailyCreditLimitUsd,
+          });
+          return ChatRunResult(
+            text: 'Bot "${bot.id}" melewati limit kredit harian '
+                '(\$${botBudget.spentToday.toStringAsFixed(4)} dari '
+                '\$${bot.dailyCreditLimitUsd.toStringAsFixed(2)}) — turn '
+                'ditolak fail-closed. Naikkan limit: bot_manage '
+                'action=update daily_credit_limit_usd=<usd>.',
+            success: false,
+          );
+        }
         // Fase 41 — per-person permission: bot dengan owner hanya boleh
         // dipakai owner atau userKey yang di-share (fail-closed).
         if (!bot.canUse(userKey)) {
@@ -5699,11 +5808,43 @@ class TikoRuntime {
           success: true,
         );
 
+      case 'pause':
+      case 'resume':
+        // F15 — pause/resume bot: binding sengaja dipertahankan; turn
+        // selama pause ditolak fail-closed sampai /bot resume.
+        final targetBot = botStore.get(cmd.id);
+        if (targetBot == null) {
+          return ChatRunResult(
+            text: 'Bot "${cmd.id}" tidak dikenal.',
+            success: false,
+            retryable: true,
+          );
+        }
+        final wantPaused = cmd.sub == 'pause';
+        if (targetBot.paused == wantPaused) {
+          return ChatRunResult(
+            text: 'Bot "${cmd.id}" ${wantPaused ? 'sudah pause' : 'memang tidak pause'}.',
+            success: true,
+          );
+        }
+        await botStore.update(
+          cmd.id,
+          (b) => b.copyWith(paused: wantPaused),
+        );
+        events.emit(
+            wantPaused ? 'bot.paused' : 'bot.resumed', {'bot': cmd.id});
+        return ChatRunResult(
+          text: wantPaused
+              ? 'Bot "${cmd.id}" di-pause — turn ditolak sampai /bot resume.'
+              : 'Bot "${cmd.id}" aktif kembali — binding sesi dipertahankan.',
+          success: true,
+        );
+
       default:
         return ChatRunResult(
           text: 'Sub-perintah /bot tidak dikenal: ${cmd.sub}. '
               'Gunakan: list, new, persona, model, allow, import, use, off, show, '
-              'share, unshare, delete.',
+              'share, unshare, pause, resume, delete.',
           success: false,
           retryable: true,
         );
@@ -6850,6 +6991,31 @@ class TikoRuntime {
           );
           if (contextBlock.isNotEmpty) {
             promptText = '$contextBlock\n\n$promptText';
+          }
+          // F15 — job↔bot binding: job dengan field `bot` dijalankan oleh
+          // persona bot (persona, model, allowlist, budget via funnel sesi
+          // ter-bind). Fail-closed: bot hilang atau sedang pause = run gagal
+          // dengan pesan jujur. Binding sesi job dikelola otomatis (sesi job
+          // dedicated per job) — bot dikosongkan melepas binding.
+          final jobBotId = job.bot?.trim() ?? '';
+          if (jobBotId.isNotEmpty) {
+            final jobBot = botStore.get(jobBotId);
+            if (jobBot == null) {
+              throw StateError(
+                'bot "$jobBotId" tidak ditemukan untuk job ${job.id}',
+              );
+            }
+            if (jobBot.paused) {
+              throw StateError(
+                'bot "$jobBotId" sedang pause — resume bot atau update_job '
+                'clear_bot untuk menjalankan tanpa persona',
+              );
+            }
+            if (botStore.boundBotId(message.sessionKey) != jobBotId) {
+              await botStore.bind(message.sessionKey, jobBotId);
+            }
+          } else if (botStore.boundBotId(message.sessionKey) != null) {
+            await botStore.unbind(message.sessionKey);
           }
           // Attach skill (Hermes-parity P2): fail-closed — skill hilang/
           // retired membuat run gagal dengan pesan eksplisit, bukan

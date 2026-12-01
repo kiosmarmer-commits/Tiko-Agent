@@ -1282,10 +1282,21 @@ Future<void> main(List<String> args) async {
           final allowlist = (body['tool_allowlist'] as List?)
               ?.cast<String>()
               .toList();
-          if (allowlist == null || allowlist.isEmpty) return profile.toJson();
+          final paused = body['paused'] as bool?;
+          final creditLimit =
+              (body['daily_credit_limit_usd'] as num?)?.toDouble();
+          if ((allowlist == null || allowlist.isEmpty) &&
+              paused != true &&
+              creditLimit == null) {
+            return profile.toJson();
+          }
           final updated = await rt.botStore.update(
             id,
-            (b) => b.copyWith(toolAllowlist: allowlist),
+            (b) => b.copyWith(
+              toolAllowlist: allowlist,
+              paused: paused ?? false,
+              dailyCreditLimitUsd: creditLimit ?? 0,
+            ),
           );
           return updated.toJson();
         },
@@ -1307,6 +1318,13 @@ Future<void> main(List<String> args) async {
             sharedWith: (body['shared_with'] as List?)?.cast<String>(),
             clearSharedWith: body.containsKey('shared_with') &&
                 (body['shared_with'] as List?)?.isEmpty == true,
+            paused: body['paused'] as bool?,
+            dailyCreditLimitUsd:
+                (body['daily_credit_limit_usd'] as num?)?.toDouble(),
+            clearDailyCreditLimitUsd: body.containsKey(
+                  'daily_credit_limit_usd',
+                ) &&
+                (body['daily_credit_limit_usd'] as num?) == 0,
           );
           final saved = await rt.botStore.update(id, (_) => updated);
           return saved.toJson();
@@ -1329,6 +1347,17 @@ Future<void> main(List<String> args) async {
           }
           await rt.botStore.unbind(sessionId);
           return true;
+        },
+        swarmSnapshotProvider: () async {
+          final file = File(
+            '${rt.dataDir}/swarm/snapshot.json',
+          );
+          if (!file.existsSync()) return null;
+          try {
+            return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+          } catch (_) {
+            return null;
+          }
         },
         teamsProvider: () async => [
           for (final t in rt.botTeamStore.list()) t.toJson(),
@@ -1554,6 +1583,7 @@ Future<void> main(List<String> args) async {
                   ? (body['timezone'] as String).trim()
                   : 'UTC',
               skill: (body['skill'] as String?)?.trim(),
+              bot: (body['bot'] as String?)?.trim(),
               contextFrom: (body['context_from'] as List?)
                   ?.map((e) => e.toString())
                   .toList(),
@@ -1579,6 +1609,8 @@ Future<void> main(List<String> args) async {
               timezone: (body['timezone'] as String?)?.trim(),
               paused: body['paused'] as bool?,
               skill: body['skill'] as String?,
+              bot: (body['bot'] as String?)?.trim(),
+              clearBot: body.containsKey('bot') && body['bot'] == null,
               contextFrom: (body['context_from'] as List?)
                   ?.map((e) => e.toString())
                   .toList(),

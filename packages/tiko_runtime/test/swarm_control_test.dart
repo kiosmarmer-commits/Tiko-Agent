@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:tiko_runtime/tiko_runtime.dart';
 import 'package:test/test.dart';
 
@@ -109,6 +112,39 @@ void main() {
       sc.setPlanned(runId: 'b', nodeIds: const ['n']);
       expect(sc.activeRuns.map((r) => r.runId), ['b']);
       expect(sc.snapshot().map((r) => r['run_id']).toList(), ['b', 'a']);
+    });
+
+    test('F15 — persistPath: snapshot JSON ditulis atomik lintas proses', () {
+      final temp = Directory.systemTemp.createTempSync('swarm_persist_');
+      final path = '${temp.path}/nested/snapshot.json';
+      final sc = SwarmControl(persistPath: path);
+      sc.startRun(runId: 'r1', teamId: 't', goal: 'g');
+      sc.setPlanned(runId: 'r1', nodeIds: const ['n1']);
+      sc.nodeStarted('r1', 'n1', 'coder');
+
+      final file = File(path);
+      expect(file.existsSync(), isTrue);
+      expect(file.existsSync() ? File('$path.tmp').existsSync() : false, isFalse);
+      final decoded = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final runs = decoded['runs'] as List<dynamic>;
+      final run = runs.single as Map<String, dynamic>;
+      expect(run['run_id'], 'r1');
+      expect(run['status'], 'running');
+      expect((run['nodes'] as List).single['status'], 'running');
+      expect(decoded['updated_at'], isA<String>());
+
+      sc.runFinished('r1', success: true);
+      final after = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      expect(((after['runs'] as List).single as Map)['status'], 'finished');
+
+      temp.deleteSync(recursive: true);
+    });
+
+    test('F15 — tanpa persistPath tidak menulis apa pun (never-raises)', () {
+      final sc = SwarmControl();
+      sc.startRun(runId: 'r1', teamId: 't', goal: 'g');
+      sc.runFinished('r1', success: true);
+      expect(sc.snapshot(), isNotEmpty);
     });
   });
 }

@@ -242,6 +242,40 @@ void main() {
     expect(r['body']['code'], 'invalid_request');
   });
 
+  test('F15 — PATCH /v1/bots/<id> menerima paused dan daily_credit_limit_usd', () async {
+    final ok = await send(
+      'PATCH',
+      '/v1/bots/helper',
+      body: {'paused': true, 'daily_credit_limit_usd': 2.5},
+    );
+    expect(ok['status'], 200);
+
+    final badPaused = await send(
+      'PATCH',
+      '/v1/bots/helper',
+      body: {'paused': 'yes'},
+    );
+    expect(badPaused['status'], 400);
+    expect(badPaused['body']['code'], 'invalid_request');
+
+    final badCredit = await send(
+      'PATCH',
+      '/v1/bots/helper',
+      body: {'daily_credit_limit_usd': -1},
+    );
+    expect(badCredit['status'], 400);
+    expect(badCredit['body']['code'], 'invalid_request');
+  });
+
+  test('F15 — POST /v1/bots menerima paused opsional', () async {
+    final r = await send(
+      'POST',
+      '/v1/bots',
+      body: {'id': 'paused-bot', 'name': 'Paused', 'paused': true},
+    );
+    expect(r['status'], 201);
+  });
+
   test('DELETE /v1/bots/<id> menghapus atau 404', () async {
     final ok = await send('DELETE', '/v1/bots/scribe');
     expect(ok['status'], 200);

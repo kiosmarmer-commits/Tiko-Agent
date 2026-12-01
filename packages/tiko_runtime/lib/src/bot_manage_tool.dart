@@ -33,16 +33,20 @@ class BotManageTool implements Tool {
   ToolSpec get spec => const ToolSpec(
         name: 'bot_manage',
         description:
-            'Kelola profil bot: list, get, create, update, delete. Bot adalah '
-            'persona + allowlist tool yang dapat di-bind ke sesi channel. '
-            'tool_allowlist divalidasi terhadap registry (fail-closed); '
-            'allowlist kosong berarti bot belum boleh memakai tool apa pun.',
+            'Kelola profil bot: list, get, create, update, pause, resume, '
+            'delete. Bot adalah persona + allowlist tool yang dapat di-bind ke '
+            'sesi channel atau menjalankan job terjadwal. tool_allowlist '
+            'divalidasi terhadap registry (fail-closed); allowlist kosong '
+            'berarti bot belum boleh memakai tool apa pun. daily_credit_limit_usd '
+            'membatasi biaya harian bot (0 = tanpa limit bot).',
         inputSchema: {
           'type': 'object',
           'properties': {
             'action': {
               'type': 'string',
-              'enum': ['list', 'get', 'create', 'update', 'delete'],
+              'enum': [
+                'list', 'get', 'create', 'update', 'pause', 'resume', 'delete'
+              ],
             },
             'id': {
               'type': 'string',
@@ -58,6 +62,12 @@ class BotManageTool implements Tool {
               'items': {'type': 'string'},
               'description':
                   'Nama tool yang boleh dipakai bot; setiap nama wajib terdaftar di registry.',
+            },
+            'daily_credit_limit_usd': {
+              'type': 'number',
+              'description':
+                  'Limit biaya harian bot dalam USD (>= 0); 0 = tanpa limit bot. '
+                  'Turn ditolak fail-closed saat limit terlampaui.',
             },
           },
           'required': ['action'],
@@ -93,12 +103,17 @@ class BotManageTool implements Tool {
         return _create(args);
       case 'update':
         return _update(args);
+      case 'pause':
+        return _setPaused(args, true);
+      case 'resume':
+        return _setPaused(args, false);
       case 'delete':
         return _delete(args);
       default:
         return const ToolResult(
           callId: '',
-          content: 'action tidak dikenal; pakai list | get | create | update | delete.',
+          content: 'action tidak dikenal; pakai list | get | create | update | '
+              'pause | resume | delete.',
           isError: true,
         );
     }
@@ -151,6 +166,8 @@ class BotManageTool implements Tool {
     if (fields != null) return fields;
     final allowlist = _validateAllowlist(args);
     if (allowlist.error != null) return allowlist.error!;
+    final budget = _validateBudget(args);
+    if (budget != null) return budget;
     final profile = await _store.create(
       id: id,
       name: name,
@@ -164,6 +181,14 @@ class BotManageTool implements Tool {
       saved = await _store.update(
         id,
         (b) => b.copyWith(toolAllowlist: allowlist.names),
+      );
+    }
+    if (args['daily_credit_limit_usd'] != null) {
+      saved = await _store.update(
+        id,
+        (b) => b.copyWith(
+          dailyCreditLimitUsd: (args['daily_credit_limit_usd'] as num).toDouble(),
+        ),
       );
     }
     return ToolResult(
@@ -216,12 +241,64 @@ class BotManageTool implements Tool {
       if (allowlist.names != null) {
         next = next.copyWith(toolAllowlist: allowlist.names);
       }
+      if (args['daily_credit_limit_usd'] is num) {
+        next = next.copyWith(
+          dailyCreditLimitUsd: (args['daily_credit_limit_usd'] as num).toDouble(),
+          clearDailyCreditLimitUsd:
+              args.containsKey('daily_credit_limit_usd') &&
+                  (args['daily_credit_limit_usd'] as num) == 0,
+        );
+      }
       return next;
     });
     return ToolResult(
       callId: '',
       content: const JsonEncoder.withIndent('  ').convert(updated.toJson()),
     );
+  }
+
+  /// F15 — pause/resume bot: binding sengaja tidak diubah sehingga resume
+  /// mengembalikan perilaku persis; turn selama pause ditolak fail-closed.
+  Future<ToolResult> _setPaused(Map<String, dynamic> args, bool paused) async {
+    final idError = _requireId(args);
+    if (idError != null) return idError;
+    final id = (args['id'] as String).trim();
+    final current = _store.get(id);
+    if (current == null) {
+      return ToolResult(
+        callId: '',
+        content: 'bot tidak ditemukan: $id',
+        isError: true,
+      );
+    }
+    if (current.paused == paused) {
+      return ToolResult(
+        callId: '',
+        content: 'bot "$id" ${paused ? 'sudah pause' : 'memang tidak pause'}.',
+      );
+    }
+    final updated = await _store.update(
+      id,
+      (b) => b.copyWith(paused: paused),
+    );
+    return ToolResult(
+      callId: '',
+      content: const JsonEncoder.withIndent('  ').convert(updated.toJson()),
+    );
+  }
+
+  /// Validasi daily_credit_limit_usd: num >= 0 finite, atau null/tidak ada.
+  ToolResult? _validateBudget(Map<String, dynamic> args) {
+    final v = args['daily_credit_limit_usd'];
+    if (v == null) return null;
+    if (v is! num || v.isNaN || v < 0 || !v.isFinite) {
+      return const ToolResult(
+        callId: '',
+        content: 'daily_credit_limit_usd wajib angka >= 0 (0 = tanpa limit).',
+        isError: true,
+      );
+    }
+    return null;
   }
 
   Future<ToolResult> _delete(Map<String, dynamic> args) async {
