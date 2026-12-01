@@ -79,6 +79,7 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET/POST | `/v1/bots` + `/v1/bots/{id}` + `/v1/bots/bindings` | Bot manager (create/update/share/owner; create `paused` opsional — F15) |
 | GET | `/v1/swarm/snapshot` | Snapshot status run swarm (baca file `data/swarm/snapshot.json`, F15) |
 | GET/POST/PATCH/DELETE | `/v1/tasks` | Kanban tasks |
+| POST | `/v1/mission/scan` | Pemicu mission scan: usulkan kartu misi dari sinyal gagal nyata (F21; dulu hanya tool/CLI) |
 | POST | `/v1/mission/execute` | Mission executor: klaim + kerjakan satu kartu misi backlog otonom (F17; `card_id` opsional) |
 | GET | `/v1/mission/autopilot` | Snapshot status mission autopilot (F19; 501 tanpa engine) |
 | POST | `/v1/mission/autopilot/pause` + `/resume` | Jeda/lanjutkan loop mission autopilot (F19; 501 tanpa engine) |

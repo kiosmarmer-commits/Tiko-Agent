@@ -44,6 +44,7 @@ void main() {
         if (cardId != null) 'card_id': cardId,
         'summary': 'selesai',
       },
+      missionScanner: () async => {'ok': true, 'added_card_ids': <String>[]},
     );
     await configured.start();
     try {
@@ -61,6 +62,10 @@ void main() {
       final badBody = await send(configured, '/v1/mission/execute',
           body: 'bukan-json');
       expect(badBody['status'], 400);
+
+      final scan = await send(configured, '/v1/mission/scan');
+      expect(scan['status'], 200);
+      expect(scan['body']['ok'], isTrue);
     } finally {
       await configured.stop();
     }
@@ -75,6 +80,8 @@ void main() {
       final r = await send(bare, '/v1/mission/execute');
       expect(r['status'], 501);
       expect(r['body']['code'], 'not_implemented');
+      final scanBare = await send(bare, '/v1/mission/scan');
+      expect(scanBare['status'], 501);
     } finally {
       await bare.stop();
     }

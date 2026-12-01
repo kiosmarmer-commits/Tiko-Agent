@@ -1350,6 +1350,8 @@ Future<void> main(List<String> args) async {
         },
         missionExecutor: (cardId) async =>
             rt.runMissionExecute(cardId: cardId).then((r) => r.toJson()),
+        missionScanner: () async =>
+            rt.runMissionScan().then((r) => r.toJson()),
         missionAutopilotSnapshot: () async => rt.missionAutopilotSnapshot(),
         missionAutopilotPause: () async => rt.missionAutopilotPause(),
         missionAutopilotResume: () async => rt.missionAutopilotResume(),

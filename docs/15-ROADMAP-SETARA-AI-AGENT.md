@@ -29,6 +29,13 @@
 | F12 — Otonomi tujuan V3 | Papan misi (mission board) | ✅ selesai | `runMissionScan`: sinyal deterministik (job failure streak, kanban failed, error berulang) → turn analisis LLM tanpa tool → fallback deterministik → kartu `Misi:` ke backlog Kanban (dedupe); tool `mission_board` + `tiko mission scan\|list` — lihat §13 |
 | F13 — Self-dev loop V4 | Branch → gate → push → PR → CI | ✅ selesai | tool `self_dev` (risk high): status/branch/commit via git argv tanpa shell; push **fail-closed** wajib lulus gerbang regresi eval replay (`allow_ungated` eksplisit untuk bypass); PR draft + baca CI via GitHub REST (token env `GITHUB_TOKEN`/`GH_TOKEN`, tanpa token ditolak) — lihat §14 |
 | F14 — Ekonomi otonomi V5 | Auto-downgrade ke model lokal | ✅ selesai | `CreditEconomyRouter` (part file `credit_economy.dart`): saat `spentToday >= ratio × agent.daily_credit_limit_usd`, routing dipreferensikan ke provider lokal (config `agent.economy.local_provider` atau auto-detect tipe `ollama`/`ollama_native`/`llamacpp`); fail-open ke provider sehat lain, preferensi eksplisit + slash command tidak didowngrade, event `economy.downgrade` sekali per aktivasi — lihat §15 |
+| F15 — Otonomi bot & jadwal | Job↔bot binding, pause/resume + budget bot, swarm persist, bot_discuss | ✅ selesai | `Job.bot` + validasi, `BotProfile.paused` + `dailyCreditLimitUsd`, `SwarmControl(persistPath:)` snapshot atomik lintas proses, tool `bot_discuss` (maks 5 bot × 3 ronde), REST `GET /v1/swarm/snapshot` — lihat §16 |
+| F16 — Jadwal orkestra swarm | Job↔team binding (planner → DAG → sintesis) | ✅ selesai | `Job.team` eksklusif dengan `bot`; jadwal memicu `runBotTeam`; tool `schedule_job`/`update_job` schema `team`/`clear_team`; REST `team`/`clear_team` — lihat §17 |
+| F17 — Mission executor | Klaim atomik kartu misi → turn bounded → done/failed | ✅ selesai | `runMissionExecute` (claim claimer `mission-executor`, maks 12 iterasi/40 tool-call/30k token/900s), tool `mission_board` aksi `execute`, REST `POST /v1/mission/execute` — lihat §18 |
+| F18 — Mission autopilot | Loop otonom periodik scan→eksekusi | ✅ selesai | `MissionAutopilotEngine` (Timer periodic clamp 60..86400s, single-flight, ESTOP-aware), config `mission_autopilot:` (default off), snapshot di plugin agentd — lihat §19 |
+| F19 — Mission governance | Kebijakan retensi sinyal + kontrol autopilot | ✅ selesai | `MissionRetentionStore` (anti-churn cap/cooldown, persist atomik), config `mission_retention:`, `pause()/resume()` engine, REST `GET /v1/mission/autopilot` + pause/resume, tool aksi `autopilot` — lihat §20 |
+| F20 — Mission escalation | Eskalasi quarantine + self-healing + reset | ✅ selesai | event `mission.quarantined` sekali per sumber, tool/REST retention list+reset, GC entri basi > 14 hari — lihat §21 |
+| F21 — Mission board GUI & CLI | Papan misi + autopilot + retention di Flutter/CLI | ✅ selesai | REST `POST /v1/mission/scan`; halaman Flutter `Mission board` (kartu + Kerjakan, panel autopilot Jeda/Lanjut, retensi + reset); CLI `tiko mission execute|autopilot|retention`; tabel status fase §1 dilengkapi F15–F20 — lihat §22 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -511,3 +518,33 @@ Rantai otonomi kini berpenyakit-pengendali lengkap: churn dibatasi kebijakan
 (F19), kegagalan berulang dieskalasi ke operator (F20), dan kebijakan
 menyembuhkan dirinya sendiri lewat GC — sementara operator tetap bisa
 melihat dan mereset kebijakan via tool maupun REST.
+
+## 22. Fase F21 — Mission board GUI & CLI (papan misi terkendali dari mana saja)
+
+Masalah: rantai otonomi F12–F20 lengkap di backend, tapi operator hanya
+bisa mengendalikannya lewat tool chat atau REST mentah — GUI Flutter
+belum punya halaman untuk papan misi/autopilot/retention, dan CLI
+`tiko mission` baru `scan|list`.
+
+1. **REST scan** — ✅: `POST /v1/mission/scan` (501 tanpa scanner) —
+   pemicu scan kini paritas penuh dengan execute (REST/tool/CLI).
+2. **Flutter** — ✅: halaman baru `Mission board` (`mission_board_view.dart`,
+   route `missionBoard`, seksi Agents): panel autopilot (status + counter
+   jujur, tombol Jeda/Lanjut bila enabled), panel kebijakan retensi
+   (entri `key — added N (tereskalasi)` + reset satu/semua), daftar kartu
+   misi (chip state backlog/doing/done/failed, tombol Kerjakan hanya untuk
+   backlog/failed), tombol Scan; polling/aksi via `AgentRepository`
+   (7 method baru) → `AgentApiClient` (`/v1/mission/*`); autopilot/retention
+   501 daemon lama dibiarkan null dan ditampilkan jujur.
+3. **CLI** — ✅: `tiko mission execute [--card ID]` (exit 1 bila gagal),
+   `tiko mission autopilot [status|pause|resume]` (exit 1 bila engine tak
+   terpasang), `tiko mission retention [list|reset [--key K]]`.
+4. **Housekeeping** — ✅: tabel status fase §1 dilengkapi baris
+   F15–F21; docs/05 +2 endpoint.
+5. **Uji** — ✅: `mission_board_view_test.dart` (6: empty state, ajakan
+   scan, counter + jeda, chip state + tombol Kerjakan selektif, retensi
+   reset satu entri, error banner retry) + `http_api_mission_test.dart`
+   (+scan 200/501).
+
+Papan otonomi kini terlihat dan terkendali dari GUI, CLI, tool, dan REST —
+tanpa ada satu jalur pun yang lebih unggul secara diam-diam.

@@ -36,6 +36,13 @@ Perintah utama:
   mission scan [--max N]     papan misi otonom: scan sinyal gagal nyata →
                              proposal misi ke backlog Kanban (V3)
   mission list               daftar kartu misi di Kanban
+  mission execute [--card ID]
+                             klaim + kerjakan satu kartu misi backlog
+                             sampai selesai (F17)
+  mission autopilot [status|pause|resume]
+                             status/kontrol loop otonom periodik (F19)
+  mission retention [list|reset [--key K]]
+                             lihat/reset kebijakan anti-churn (F20)
   route explain --task "..."
   status
   version
@@ -571,7 +578,9 @@ Future<void> main(List<String> argv) async {
       // V3 otonomi — papan misi: scan sinyal kegagalan nyata → proposal
       // misi ke backlog Kanban (fallback deterministik bila LLM gagal).
       if (args.isEmpty) {
-        stderr.writeln('subcommand mission wajib: scan | list');
+        stderr.writeln(
+            'subcommand mission wajib: scan | list | execute | autopilot | '
+            'retention');
         exitCode = 2;
         return;
       }
@@ -623,7 +632,94 @@ Future<void> main(List<String> argv) async {
         );
         return;
       }
-      stderr.writeln("subcommand mission tidak dikenal: '$missionSub' (scan | list)");
+      if (missionSub == 'execute') {
+        if (missionArgs.contains('--help') || missionArgs.contains('-h')) {
+          stdout.writeln('mission execute [--card ID]');
+          return;
+        }
+        final cardId = optValue(missionArgs, '--card');
+        final report = await rt.runMissionExecute(cardId: cardId);
+        emit(
+          report.toJson(),
+          report.ok
+              ? (report.success
+                  ? 'misi ${report.cardId ?? '-'} selesai'
+                      '${(report.summary == null || report.summary!.isEmpty) ? '' : ': ${report.summary}'}'
+                  : 'misi ${report.cardId ?? '-'} gagal'
+                      '${report.error == null ? '' : ': ${report.error}'}')
+              : 'eksekusi tidak berjalan'
+                  '${report.error == null ? '' : ': ${report.error}'}',
+        );
+        if (!report.success) exitCode = 1;
+        return;
+      }
+      if (missionSub == 'autopilot') {
+        final mode = missionArgs.isEmpty
+            ? 'status'
+            : missionArgs.first.trim().toLowerCase();
+        switch (mode) {
+          case 'pause':
+            final ok = rt.missionAutopilotPause();
+            emit({'ok': ok, 'paused': ok}, ok ? 'autopilot dijeda' : 'engine autopilot tidak terpasang');
+            if (!ok) exitCode = 1;
+            return;
+          case 'resume':
+            final ok = rt.missionAutopilotResume();
+            emit({'ok': ok, 'paused': false}, ok ? 'autopilot dilanjutkan' : 'engine autopilot tidak terpasang');
+            if (!ok) exitCode = 1;
+            return;
+          case 'status':
+            emit(rt.missionAutopilotSnapshot(), 'status mission autopilot');
+            return;
+          default:
+            stderr.writeln("mode autopilot tidak dikenal: '$mode' (status | pause | resume)");
+            exitCode = 2;
+            return;
+        }
+      }
+      if (missionSub == 'retention') {
+        final mode = missionArgs.isEmpty
+            ? 'list'
+            : missionArgs.first.trim().toLowerCase();
+        if (mode == 'reset') {
+          final key = optValue(missionArgs, '--key');
+          final removed = await rt.missionRetentionReset(
+            key: (key == null || key.isEmpty) ? null : key,
+          );
+          emit(
+            {'ok': true, 'removed': removed},
+            key == null || key.isEmpty
+                ? '$removed entri kebijakan retensi direset'
+                : 'entri $key dihapus',
+          );
+          return;
+        }
+        if (mode == 'list') {
+          final entries = await rt.missionRetentionEntries();
+          emit(
+            {
+              'retention': {
+                'enabled': rt.config.missionRetention.enabled,
+                'max_followups_per_source':
+                    rt.config.missionRetention.maxFollowupsPerSource,
+                'cooldown_sec': rt.config.missionRetention.cooldownSec,
+                'entries': entries,
+              },
+            },
+            entries.isEmpty
+                ? '(belum ada entri kebijakan retensi)'
+                : entries
+                    .map((e) => '${e['key']} added=${e['added']}'
+                        '${e['notified'] == true ? ' notified' : ''}')
+                    .join('\n'),
+          );
+          return;
+        }
+        stderr.writeln("mode retention tidak dikenal: '$mode' (list | reset)");
+        exitCode = 2;
+        return;
+      }
+      stderr.writeln("subcommand mission tidak dikenal: '$missionSub' (scan | list | execute | autopilot | retention)");
       exitCode = 2;
       return;
 

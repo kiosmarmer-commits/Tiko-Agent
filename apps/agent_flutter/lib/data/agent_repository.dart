@@ -130,6 +130,15 @@ abstract class AgentRepository {
   /// Mission Control: minta pembatalan kooperatif run tim; false bila run
   /// tidak ditemukan atau sudah selesai.
   Future<bool> cancelTeamRun(String runId);
+
+  /// Papan misi (F21): kartu misi, autopilot, eksekusi, retensi.
+  Future<List<Map<String, dynamic>>> missionCards();
+  Future<Map<String, dynamic>> missionAutopilot();
+  Future<bool> setMissionAutopilotPaused(bool pause);
+  Future<Map<String, dynamic>> missionScan();
+  Future<bool> missionExecute({String? cardId});
+  Future<Map<String, dynamic>> missionRetention();
+  Future<bool> missionRetentionReset({String? key});
   Future<CuratedMemoryInfo> curatedMemory();
   Future<CuratedMemoryInfo> setCuratedMemory({required String file, required String text});
   Future<LayersSnapshot> layered({String? query, int? limit});
@@ -561,6 +570,34 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<bool> cancelTeamRun(String runId) =>
       _guard(() => _client.cancelTeamRun(runId));
+
+  @override
+  Future<List<Map<String, dynamic>>> missionCards() =>
+      _guard(_client.listMissionCards);
+
+  @override
+  Future<Map<String, dynamic>> missionAutopilot() =>
+      _guard(_client.fetchMissionAutopilot);
+
+  @override
+  Future<bool> setMissionAutopilotPaused(bool pause) =>
+      _guard(() => _client.missionAutopilotSetPaused(pause));
+
+  @override
+  Future<Map<String, dynamic>> missionScan() =>
+      _guard(_client.triggerMissionScan);
+
+  @override
+  Future<bool> missionExecute({String? cardId}) =>
+      _guard(() => _client.executeMission(cardId: cardId));
+
+  @override
+  Future<Map<String, dynamic>> missionRetention() =>
+      _guard(_client.fetchMissionRetention);
+
+  @override
+  Future<bool> missionRetentionReset({String? key}) =>
+      _guard(() => _client.resetMissionRetention(key: key));
 
   @override
   Future<CuratedMemoryInfo> curatedMemory() async => CuratedMemoryInfo.fromMap(

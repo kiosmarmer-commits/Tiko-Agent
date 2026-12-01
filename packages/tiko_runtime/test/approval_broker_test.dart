@@ -7,6 +7,9 @@ import 'package:tiko_runtime/tiko_runtime.dart';
 void main() {
   // Polling + cross-process file lock bisa lambat di CI berbeban tinggi;
   // beri ruang di luar timeout default 30s untuk menghindari flake.
+  // requestTtl 45s membatasi deadline loop wait() jauh di bawah timeout
+  // framework per-test (2 menit) — saat CI beban tinggi loop berhenti
+  // sendiri dan mengembalikan false, bukan terbunuh sebagai timeout.
   group(
     'ApprovalBroker',
     () {
@@ -15,7 +18,10 @@ void main() {
 
     setUp(() async {
       temp = await Directory.systemTemp.createTemp('tiko_approval_');
-      broker = ApprovalBroker('${temp.path}/approvals.json');
+      broker = ApprovalBroker(
+        '${temp.path}/approvals.json',
+        requestTtl: const Duration(seconds: 45),
+      );
     });
 
     tearDown(() async {
