@@ -78,7 +78,11 @@ void main() {
           userKey: 'u',
         );
         expect(job.cron, '*/15 * * * *');
-              } finally {
+        // add() menyimpan persist secara unawaited — save() mengantre di
+        // belakang tulisan sebelumnya (saveTail), jadi setelah await ini
+        // tidak ada penulisan file yang tersisa di dir temp.
+        await store.save();
+      } finally {
         await tmp.delete(recursive: true);
       }
     });
