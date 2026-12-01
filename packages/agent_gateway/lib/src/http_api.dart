@@ -68,6 +68,9 @@ class HttpApiServer {
     this.skillApi,
     this.tasksProvider,
     this.missionExecutor,
+    this.missionAutopilotSnapshot,
+    this.missionAutopilotPause,
+    this.missionAutopilotResume,
     this.logsProvider,
     this.logContentProvider,
     this.listBots,
@@ -1121,6 +1124,15 @@ class HttpApiServer {
   /// F17 — eksekusi misi otonom: klaim satu kartu misi backlog dan
   /// kerjakan end-to-end. Null → endpoint 501 not_implemented.
   final Future<Map<String, dynamic>> Function(String? cardId)? missionExecutor;
+
+  /// F19 — snapshot status mission autopilot. Null → endpoint 501.
+  final Future<Map<String, dynamic>> Function()? missionAutopilotSnapshot;
+
+  /// F19 — jeda loop mission autopilot; `false` = engine tak terpasang.
+  final Future<bool> Function()? missionAutopilotPause;
+
+  /// F19 — lanjutkan loop mission autopilot; `false` = engine tak terpasang.
+  final Future<bool> Function()? missionAutopilotResume;
   final Future<List<Map<String, dynamic>>> Function()? logsProvider;
   final Future<Map<String, dynamic>?> Function(String name)? logContentProvider;
 
@@ -1827,6 +1839,30 @@ class HttpApiServer {
         }
         final report = await missionExecutor!(cardId as String?);
         _json(req, report);
+      } else if (path == '/v1/mission/autopilot' && req.method == 'GET') {
+        if (missionAutopilotSnapshot == null) {
+          _error(req, 501, 'not_implemented', 'mission autopilot not configured');
+          return;
+        }
+        _json(req, await missionAutopilotSnapshot!());
+      } else if (path == '/v1/mission/autopilot/pause' &&
+          req.method == 'POST') {
+        final paused = await (missionAutopilotPause?.call() ??
+            Future<bool>.value(false));
+        if (!paused) {
+          _error(req, 501, 'not_implemented', 'mission autopilot not configured');
+          return;
+        }
+        _json(req, {'ok': true, 'paused': true});
+      } else if (path == '/v1/mission/autopilot/resume' &&
+          req.method == 'POST') {
+        final resumed = await (missionAutopilotResume?.call() ??
+            Future<bool>.value(false));
+        if (!resumed) {
+          _error(req, 501, 'not_implemented', 'mission autopilot not configured');
+          return;
+        }
+        _json(req, {'ok': true, 'paused': false});
       } else if (path == '/v1/logs' && req.method == 'GET') {
         final logs =
             await (logsProvider?.call() ??

@@ -80,6 +80,8 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET | `/v1/swarm/snapshot` | Snapshot status run swarm (baca file `data/swarm/snapshot.json`, F15) |
 | GET/POST/PATCH/DELETE | `/v1/tasks` | Kanban tasks |
 | POST | `/v1/mission/execute` | Mission executor: klaim + kerjakan satu kartu misi backlog otonom (F17; `card_id` opsional) |
+| GET | `/v1/mission/autopilot` | Snapshot status mission autopilot (F19; 501 tanpa engine) |
+| POST | `/v1/mission/autopilot/pause` + `/resume` | Jeda/lanjutkan loop mission autopilot (F19; 501 tanpa engine) |
 | GET | `/v1/audit`, `/v1/logs[/{id}]` | Audit trail dan log observability |
 | GET | `/v1/artifacts` + `/v1/artifacts/read\|diff\|download\|publish` | Artifact panel: baca, diff vs `.bak`, download, publish/share |
 | GET/POST/DELETE | `/v1/surfaces[/{id}]` + `/v1/surfaces/catalogs` | A2UI surface store + katalog chart |

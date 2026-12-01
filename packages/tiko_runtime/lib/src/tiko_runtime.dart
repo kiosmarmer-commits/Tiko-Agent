@@ -88,6 +88,7 @@ part 'activity_tracker.dart';
 part 'mission_board.dart';
 part 'mission_executor.dart';
 part 'mission_autopilot.dart';
+part 'mission_retention.dart';
 part 'self_dev.dart';
 part 'credit_economy.dart';
 
@@ -1627,6 +1628,15 @@ class TikoRuntime {
     rt.registry.register(MissionBoardTool(
       () => rt.runMissionScan(),
       ({String? cardId}) => rt.runMissionExecute(cardId: cardId),
+      (mode) => switch (mode) {
+        'pause' => {'ok': rt.missionAutopilotPause(), 'action': 'pause'},
+        'resume' => {'ok': rt.missionAutopilotResume(), 'action': 'resume'},
+        _ => {
+            'ok': true,
+            'action': 'status',
+            'autopilot': rt.missionAutopilotSnapshot(),
+          },
+      },
     ));
     // V4 otonomi (docs/15 §12) — self-dev loop: branch → gate eval replay →
     // push → PR → CI. Push fail-closed tanpa gerbang lulus.
@@ -4286,6 +4296,22 @@ class TikoRuntime {
     final engine = missionAutopilot;
     if (engine == null) return {'enabled': false};
     return engine.snapshot();
+  }
+
+  /// F19 — jeda loop autopilot; jujur `false` bila engine tidak terpasang.
+  bool missionAutopilotPause() {
+    final engine = missionAutopilot;
+    if (engine == null) return false;
+    engine.pause();
+    return true;
+  }
+
+  /// F19 — lanjutkan loop autopilot; jujur `false` bila engine tak terpasang.
+  bool missionAutopilotResume() {
+    final engine = missionAutopilot;
+    if (engine == null) return false;
+    engine.resume();
+    return true;
   }
 
   /// P0.3 (Fase F): status kapabilitas untuk GUI onboarding — level jujur

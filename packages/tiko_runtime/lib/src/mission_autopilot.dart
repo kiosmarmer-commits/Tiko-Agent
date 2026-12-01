@@ -39,6 +39,24 @@ class MissionAutopilotEngine {
   bool _running = false;
   bool _closed = false;
 
+  /// F19 — jeda manual dari operator (REST/tool), terpisah dari ESTOP:
+  /// ESTOP menahan SEMUA pekerjaan latar, pause hanya loop autopilot.
+  bool _userPaused = false;
+
+  /// Jeda loop (tick di-skip sampai [resume]); idempotent.
+  void pause() {
+    _userPaused = true;
+    events.emit('mission.autopilot_paused', {});
+  }
+
+  /// Lanjutkan loop; idempotent.
+  void resume() {
+    _userPaused = false;
+    events.emit('mission.autopilot_resumed', {});
+  }
+
+  bool get paused => _userPaused;
+
   int ticks = 0;
   int skipped = 0;
   int scans = 0;
@@ -74,6 +92,13 @@ class MissionAutopilotEngine {
     }
     if (!config.enabled || config.intervalSec <= 0) {
       return {'skipped': true, 'reason': 'disabled'};
+    }
+    if (_userPaused) {
+      skipped++;
+      events.emit('mission.autopilot_tick', {
+        'skipped': 'paused',
+      });
+      return {'skipped': true, 'reason': 'paused'};
     }
     if (_pausedOf()) {
       skipped++;
@@ -139,6 +164,7 @@ class MissionAutopilotEngine {
         'interval_sec': config.intervalSec,
         'max_missions_per_cycle': config.maxMissionsPerCycle,
         'scan_first': config.scanFirst,
+        'paused': _userPaused,
         'ticks': ticks,
         'skipped': skipped,
         'scans': scans,

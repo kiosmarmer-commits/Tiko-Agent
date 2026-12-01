@@ -442,3 +442,41 @@ Rantai otonomi kini tanpa pemicu manual: timer → scan (F12) → proposal →
 eksekusi otonom (F17) → kartu done/failed → sinyal kegagalan kembali jadi
 sinyal scan. Sesuaikan interval via YAML; matikan via `enabled: false`
 atau ESTOP.
+
+## 20. Fase F19 — Mission governance (kebijakan retensi sinyal + kontrol autopilot)
+
+Masalah: autopilot (F18) memindai sinyal kegagalan tanpa memori — kartu
+kanban `failed` yang tak kunjung diperbaiki di-scan ulang di setiap siklus
+dan menghasilkan misi tindak lanjut tanpa batas (churn yang membakar
+kredit). Operator juga belum punya kontrol runtime atas loop: hanya ESTOP
+(berhenti total) atau matikan config lalu restart.
+
+1. **Kebijakan retensi sinyal** — ✅: `MissionRetentionStore` (part file
+   `packages/tiko_runtime/lib/src/mission_retention.dart`): state persist
+   atomik (`data/mission/retention.json`, tmp+rename) per sinyal
+   `kind|source` — `added` (berapa kartu sudah ditambahkan saat sinyal
+   hadir) dan `last_add_ms`. `runMissionScan` kini memfilter sinyal
+   SEBELUM turn LLM/fallback: over-cap atau sedang cooldown → diblokir dan
+   dilaporkan jujur di field baru `MissionScanReport.skippedPolicy`.
+   Atribusi konservatif: satu kartu ditambahkan → semua sinyal yang hadir
+   dihitung (over-count = lebih sedikit re-proposal = aman untuk kredit).
+2. **Config** — ✅: blok YAML `mission_retention:` (`enabled` default
+   **true** — protektif; `max_followups_per_source` default 3, clamp
+   0..20; `cooldown_sec` default 0, clamp 0..604800).
+3. **Kontrol autopilot runtime** — ✅: `MissionAutopilotEngine.pause()/
+   resume()` (terpisah dari ESTOP: pause hanya loop autopilot, ESTOP
+   menahan semua pekerjaan latar), tick skip dengan alasan `paused`,
+   event `mission.autopilot_paused`/`resumed`, snapshot `paused`. REST:
+   `GET /v1/mission/autopilot`, `POST /v1/mission/autopilot/pause`,
+   `POST /v1/mission/autopilot/resume` (501 tanpa engine). Tool
+   `mission_board` aksi `autopilot` (`mode`: status/pause/resume).
+4. **Uji** — ✅: `mission_retention_test.dart` (11: unit gate disabled/
+   cap/cooldown/file hilang/rusak/snapshot, integrasi scan cap=1 memblokir
+   sinyal kedua, policy disabled jalur dedupe lama, pause/resume engine +
+   runtime null jujur) + `http_api_mission_test.dart` (+1: GET/pause/
+   resume 200 dan 501).
+
+Rantai otonomi kini terkendali: timer → scan (ter-filter kebijakan retensi)
+→ proposal → eksekusi otonom → hasil; operator bisa jeda/lanjutkan loop
+tanpa mematikan seluruh sistem, dan masalah yang tak kunjung selesai tidak
+lagi menghasilkan misi tanpa batas.

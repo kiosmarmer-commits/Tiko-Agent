@@ -61,6 +61,7 @@ class MissionScanReport {
     required this.skippedExisting,
     required this.usedFallback,
     this.llmError,
+    this.skippedPolicy = const [],
   });
 
   final bool ok;
@@ -73,6 +74,10 @@ class MissionScanReport {
   final bool usedFallback;
   final String? llmError;
 
+  /// F19 — sumber sinyal yang diblokir kebijakan retensi (cap/cooldown);
+  /// kosong bila policy disabled.
+  final List<String> skippedPolicy;
+
   Map<String, dynamic> toJson() => {
         'ok': ok,
         if (error != null) 'error': error,
@@ -83,6 +88,7 @@ class MissionScanReport {
         'skipped_existing': skippedExisting,
         'used_fallback': usedFallback,
         if (llmError != null) 'llm_error': llmError,
+        'skipped_policy': skippedPolicy,
       };
 }
 
@@ -262,6 +268,13 @@ extension MissionBoardWiring on TikoRuntime {
         usedFallback: false,
       );
     }
+    // F19 — gerbang retensi: sinyal over-cap / cooldown diblokir sebelum
+    // LLM maupun fallback (anti-churn; lihat [MissionRetentionStore]).
+    final gate = await MissionRetentionStore(
+      persistPath: p.join(dataDir, 'mission', 'retention.json'),
+      policy: config.missionRetention,
+    ).gate(signals);
+    signals = gate.allowed;
     events.emit('mission.scan', {
       'signal_count': signals.length,
       'max_proposals': maxProposals,
@@ -275,6 +288,7 @@ extension MissionBoardWiring on TikoRuntime {
         addedCardIds: const [],
         skippedExisting: const [],
         usedFallback: false,
+        skippedPolicy: gate.blocked,
       );
     }
     final cap = maxProposals.clamp(1, 5);
@@ -336,9 +350,20 @@ extension MissionBoardWiring on TikoRuntime {
         if (llmError == null) llmError = 'gagal menambah kartu: $e';
       }
     }
+    if (addedIds.isNotEmpty) {
+      try {
+        await MissionRetentionStore(
+          persistPath: p.join(dataDir, 'mission', 'retention.json'),
+          policy: config.missionRetention,
+        ).recordAdded(signals);
+      } catch (e) {
+        // best-effort — kegagalan pencatatan retensi tidak menggagalkan scan
+      }
+    }
     events.emit('mission.proposed', {
       'added': addedIds.length,
       'skipped_existing': skipped.length,
+      'skipped_policy': gate.blocked.length,
       'used_fallback': usedFallback,
     });
     return MissionScanReport(
@@ -350,6 +375,7 @@ extension MissionBoardWiring on TikoRuntime {
       skippedExisting: skipped,
       usedFallback: usedFallback,
       llmError: llmError,
+      skippedPolicy: gate.blocked,
     );
   }
 }
@@ -359,12 +385,16 @@ extension MissionBoardWiring on TikoRuntime {
 /// tulis kartu backlog) dan `execute` (F17: klaim + kerjakan satu kartu
 /// misi end-to-end), risiko medium karena memutasi papan bersama.
 class MissionBoardTool implements Tool {
-  MissionBoardTool(this._scan, [this._execute]);
+  MissionBoardTool(this._scan, [this._execute, this._autopilot]);
 
   final Future<MissionScanReport> Function() _scan;
 
   /// Null → aksi `execute` ditolak jujur (runtime tanpa executor).
   final Future<MissionExecuteReport> Function({String? cardId})? _execute;
+
+  /// F19 — kontrol autopilot (`status`|`pause`|`resume`); null → aksi
+  /// `autopilot` ditolak jujur (runtime tanpa engine autopilot).
+  final Map<String, dynamic> Function(String mode)? _autopilot;
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -379,10 +409,17 @@ class MissionBoardTool implements Tool {
           'properties': {
             'action': {
               'type': 'string',
-              'enum': ['scan', 'execute'],
+              'enum': ['scan', 'execute', 'autopilot'],
               'description':
                   'scan = usulkan misi baru dari sinyal; execute = klaim dan '
-                  'kerjakan satu kartu misi backlog sampai selesai (F17)',
+                  'kerjakan satu kartu misi backlog sampai selesai (F17); '
+                  'autopilot = status/pause/resume loop otonom (F19)',
+            },
+            'mode': {
+              'type': 'string',
+              'enum': ['status', 'pause', 'resume'],
+              'description':
+                  'Opsional untuk action=autopilot (default status)',
             },
             'card_id': {
               'type': 'string',
@@ -425,10 +462,35 @@ class MissionBoardTool implements Tool {
         );
       }
     }
+    if (action == 'autopilot') {
+      final autopilot = _autopilot;
+      if (autopilot == null) {
+        return const ToolResult(
+          callId: '',
+          content: 'mission autopilot tidak tersedia di runtime ini',
+          isError: true,
+        );
+      }
+      var mode = (args['mode'] as String?)?.trim().toLowerCase() ?? 'status';
+      if (mode != 'status' && mode != 'pause' && mode != 'resume') mode = 'status';
+      try {
+        final result = autopilot(mode);
+        return ToolResult(
+          callId: '',
+          content: const JsonEncoder.withIndent('  ').convert(result),
+        );
+      } catch (e) {
+        return ToolResult(
+          callId: '',
+          content: 'mission autopilot gagal: $e',
+          isError: true,
+        );
+      }
+    }
     if (action != 'scan') {
       return const ToolResult(
         callId: '',
-        content: 'aksi tidak dikenal; hanya "scan" atau "execute"',
+        content: 'aksi tidak dikenal; hanya "scan", "execute", atau "autopilot"',
         isError: true,
       );
     }
