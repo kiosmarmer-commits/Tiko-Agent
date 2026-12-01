@@ -354,13 +354,17 @@ extension MissionBoardWiring on TikoRuntime {
   }
 }
 
-/// Tool `mission_board` — pemicu scan dari chat/scheduled job biasa tanpa
-/// menyentuh scheduler handler. Aksi tunggal `scan` (baca sinyal + tulis
-/// kartu backlog), risiko medium karena menambah kartu ke papan bersama.
+/// Tool `mission_board` — pemicu scan/eksekusi dari chat/scheduled job
+/// biasa tanpa menyentuh scheduler handler. Aksi `scan` (baca sinyal +
+/// tulis kartu backlog) dan `execute` (F17: klaim + kerjakan satu kartu
+/// misi end-to-end), risiko medium karena memutasi papan bersama.
 class MissionBoardTool implements Tool {
-  MissionBoardTool(this._scan);
+  MissionBoardTool(this._scan, [this._execute]);
 
   final Future<MissionScanReport> Function() _scan;
+
+  /// Null → aksi `execute` ditolak jujur (runtime tanpa executor).
+  final Future<MissionExecuteReport> Function({String? cardId})? _execute;
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -375,8 +379,16 @@ class MissionBoardTool implements Tool {
           'properties': {
             'action': {
               'type': 'string',
-              'enum': ['scan'],
-              'description': 'Jalankan mission scan (satu-satunya aksi)',
+              'enum': ['scan', 'execute'],
+              'description':
+                  'scan = usulkan misi baru dari sinyal; execute = klaim dan '
+                  'kerjakan satu kartu misi backlog sampai selesai (F17)',
+            },
+            'card_id': {
+              'type': 'string',
+              'description':
+                  'Opsional untuk action=execute: id kartu spesifik; kosong = '
+                  'kartu misi backlog terlama',
             },
           },
           'required': ['action'],
@@ -387,10 +399,36 @@ class MissionBoardTool implements Tool {
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
     final action = (args['action'] as String?)?.trim() ?? 'scan';
+    if (action == 'execute') {
+      final executor = _execute;
+      if (executor == null) {
+        return const ToolResult(
+          callId: '',
+          content: 'mission executor tidak tersedia di runtime ini',
+          isError: true,
+        );
+      }
+      try {
+        final report = await executor(
+          cardId: (args['card_id'] as String?)?.trim(),
+        );
+        return ToolResult(
+          callId: '',
+          content: const JsonEncoder.withIndent('  ').convert(report.toJson()),
+          isError: !report.success,
+        );
+      } catch (e) {
+        return ToolResult(
+          callId: '',
+          content: 'mission execute gagal: $e',
+          isError: true,
+        );
+      }
+    }
     if (action != 'scan') {
       return const ToolResult(
         callId: '',
-        content: 'aksi tidak dikenal; hanya "scan"',
+        content: 'aksi tidak dikenal; hanya "scan" atau "execute"',
         isError: true,
       );
     }

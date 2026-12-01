@@ -86,6 +86,7 @@ part 'background_review.dart';
 part 'idle_compaction.dart';
 part 'activity_tracker.dart';
 part 'mission_board.dart';
+part 'mission_executor.dart';
 part 'self_dev.dart';
 part 'credit_economy.dart';
 
@@ -1604,8 +1605,12 @@ class TikoRuntime {
     rt.approvals = ApprovalBroker(p.join(dataDir, 'approvals.json'));
     await rt.approvals.load();
     // V3 otonomi (docs/15 §12) — papan misi: tool `mission_board` memicu
-    // scan sinyal kegagalan → proposal misi ke backlog Kanban.
-    rt.registry.register(MissionBoardTool(() => rt.runMissionScan()));
+    // scan sinyal kegagalan → proposal misi ke backlog Kanban; aksi
+    // `execute` (F17 §17) mengklaim dan mengerjakan satu kartu misi.
+    rt.registry.register(MissionBoardTool(
+      () => rt.runMissionScan(),
+      ({String? cardId}) => rt.runMissionExecute(cardId: cardId),
+    ));
     // V4 otonomi (docs/15 §12) — self-dev loop: branch → gate eval replay →
     // push → PR → CI. Push fail-closed tanpa gerbang lulus.
     rt.registry.register(SelfDevTool(

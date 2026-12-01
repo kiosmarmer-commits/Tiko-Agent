@@ -1348,6 +1348,8 @@ Future<void> main(List<String> args) async {
           await rt.botStore.unbind(sessionId);
           return true;
         },
+        missionExecutor: (cardId) async =>
+            rt.runMissionExecute(cardId: cardId).then((r) => r.toJson()),
         swarmSnapshotProvider: () async {
           final file = File(
             '${rt.dataDir}/swarm/snapshot.json',
