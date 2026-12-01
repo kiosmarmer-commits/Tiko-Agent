@@ -188,7 +188,7 @@ extension MissionExecutor on TikoRuntime {
       final failTail = _missionClamp('ekseksi misi gagal: $e', 500);
       try {
         await board.fail(claimed.id, result: failTail);
-      } catch (_) {}
+      } catch (_) {} // best-effort
       events.emit('mission.executed', {
         'card_id': claimed.id,
         'title': claimed.title,
