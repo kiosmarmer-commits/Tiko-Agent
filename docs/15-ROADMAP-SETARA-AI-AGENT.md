@@ -43,6 +43,7 @@
 | F26 — Arsip varian DGM | Evolusi non-greedy ala Darwin Gödel Machine | ✅ selesai | `DgmVariantArchive` + `DgmVariant` (tiko_runtime): snapshot append-only metrik empiris per skill ('initial'/'improved'/'regressed' saat konsolidasi, 'quarantined' saat demosi), persist atomik, korup → kosong (fail-closed), cap FIFO 256; `parentCandidate()` seleksi induk anti-regresi (hanya varian dengan bukti data lebih baik), `bestArchived` gerbang minSamples — lihat §27 |
 | F27 — Pemulihan non-greedy aktif | Rollback skill ke varian arsip saat regresi (menutup lingkaran DGM) | ✅ selesai | `_recoverRegressed()` di `SelfEvolutionEngine`: bila varian arsip mengungguli varian aktif (mean + `rollbackMinImprovement` 0.05, sampel ≥ `archiveMinSamples`, body tersimpan, sha256 ≠ aktif), konten skill dipulihkan ke varian arsip (status `trial`, cap `maxRollbacksPerDay` 2, event `evolution.rolled_back`, snapshot `rolled_back` dengan lineage `parentId` + body lama terjaga); skill runtuh dengan kandidat layak dipulihkan alih-alih didemosi; tanpa bukti → jalur quarantine lama — lihat §28 |
 | F28 — Kurikulum otomatis frontier | Agent mengusulkan sendiri tugas latihan di frontier kemampuan (Voyager) | ✅ selesai | `FrontierCurriculum` + `FrontierTask` (tiko_runtime, arXiv 2305.16291): tugas latihan baru dibangkitkan deterministik (tanpa LLM) dari bukti bandit — `recover` (mean < 0.2, latihan dasar), `drill` (band 0.2..0.8, difficulty 1..3 naik seiring mean), `extension` (mean ≥ 0.8, komposisi dengan skill kuat lain, pasangan mean tertinggi tie-break slug); fail-closed (sampel < minSamples → tanpa usulan), dedup open task per skill + cap global open/FIFO total, persist atomik korup → kosong, `next()` prioritas recover→drill→extension difficulty asc, `recordOutcome` + event; `proposeFrom(engine)` wiring bandit — lihat §29 |
+| F29 — Memori graf entitas | Retrieval multi-hop ala HippoRAG di atas fakta teks | ✅ selesai | `EntityGraphMemory` (agent_memory, arXiv 2405.14831): ekstraksi entitas deterministik tanpa LLM (rangkaian token kapital + nama berkutip, minus stopword), relasi ko-okurensi berbobot (bobot = jumlah fakta bersama), retrieval **Personalized PageRank** dari seed query → fakta diranking massa PPR entitasnya dengan jarak hop BFS — pertanyaan tanpa kata bersama tetap terjawab via entitas perantara (Alice → Acme → Paris); fail-closed (query tanpa entitas → kosong), fakta inaktif/bi-temporal disaring pemanggil, persist atomik korup → kosong, cap entitas deterministik, `removeFact`; test HG-1..HG-9 — lihat §30 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -889,3 +890,50 @@ dikuasai.
 Agent kini punya guru untuk dirinya sendiri: setiap kali metrik menunjukkan
 frontier bergerak, tugas latihan berikutnya otomatis menyesuaikan — persis
 siklus belajar mandiri Voyager.
+
+## 30. Fase F29 — Memori graf entitas (HippoRAG)
+
+Masalah: retrieval memori saat ini (FTS/BM25, vektor, RAPTOR) bersifat
+**leksikal/semantik lokal** — pertanyaan hanya menemukan fakta yang berbagi
+kata (atau kemiripan embedding) dengan pertanyaan. Pertanyaan multi-hop
+("di kota apa Alice bekerja?" saat fakta yang tersimpan adalah "Alice
+bekerja di Acme" + "Acme berkantor di Paris") tidak dapat dijawab karena
+tidak ada fakta yang berbagi kata "Alice" dan "Paris". HippoRAG
+(arXiv 2405.14831) meniru jalur memori hippocampus: ekstrak entitas+relasi
+menjadi graf, lalu gunakan **Personalized PageRank (PPR)** — propagasi mass
+multi-hop yang alami.
+
+1. **`EntityGraphMemory`** — ✅: `agent_memory/lib/src/entity_graph.dart`
+   (diekspor dari barrel). Simpul = entitas; relasi = ko-okurensi dalam satu
+   fakta, bobot = jumlah fakta bersama (diturunkan ulang saat query —
+   tanpa penyimpanan relasi terpisah).
+2. **Ekstraksi entitas deterministik tanpa LLM** — ✅: rangkaian token
+   berkapital (multi-kata dijadikan satu entitas, mis. "PT Maju Jaya") +
+   nama berkutip; stopword kecil EN/ID dikecualikan; tokenisasi huruf/angka.
+   Fakta dengan kurang dari 2 entitas tidak diindeks (retrieval trivial itu
+   tugas FTS/vektor — graf memang untuk multi-hop).
+3. **Retrieval PPR** — ✅: seed = entitas yang namanya muncul sebagai
+   rangkaian kata di query (case-insensitive, deterministik, urutan sorted);
+   iterasi `next = (1-damping)*seed + damping*propagasi` (default damping
+   0.85, 20 iterasi); fakta diranking **massa PPR agregat** entitasnya +
+   jarak hop BFS minimum ke seed — fakta seed massanya > hop 1 > hop 2
+   (diverifikasi test HG-2/HG-9).
+4. **Fail-closed & integrasi bi-temporal** — ✅: query tanpa entitas cocok →
+   kosong (tidak pernah menebak); pemanggil memutuskan fakta mana yang layak
+   (mis. hanya `state == 'active'` dan `isActiveAt(now)` F25) — indeks
+   tidak pernah membocorkan fakta inaktif; `removeFact` menghapus jejak
+   fakta; cap `maxEntities` (2000) dengan eviksi deterministik.
+5. **Persist** — ✅: atomik (tmp + rename) best-effort; file menyimpan satu
+   arah (entitas → fakta) dan `_rebuildFactEntities()` merekonstruksi arah
+   sebaliknya saat load (bug tidak-tetap-hidup-setelah-restart tertangkap
+   test HG-5); korup → kosong tanpa melempar.
+6. **Uji** — ✅: `agent_memory/test/entity_graph_test.dart` (HG-1..HG-9):
+   ekstraksi deterministik, rantai multi-hop 2 langkah lengkap dengan
+   urutan massa (seed > hop 1 > hop 2) dan hitungan hop, determinisme dua
+   eksekusi identik, fail-closed tanpa entitas, persist roundtrip + korup,
+   cap entitas, penyaringan fakta inaktif (F25), `removeFact`, penguatan
+   bobot ko-okurensi berulang.
+
+Pertanyaan yang tidak berbagi satu kata pun dengan fakta target kini tetap
+terjawab — memori agent memperoleh jalur asosiatif ala hippocampus, tanpa
+LLM, tanpa dependensi baru, dan tetap fail-closed.
