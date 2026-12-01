@@ -81,26 +81,30 @@ void main() {
 
     for (final lang in ExecutionLanguage.values) {
       if (!lang.needsCompile) continue;
-      test('compiled ${lang.name} compile-then-run sesuai host', () async {
-        final available =
-            await LocalCodeExecutionProvider.interpreterAvailable(lang);
-        final provider = LocalCodeExecutionProvider();
-        final result = await provider.execute(
-          code: _snippets[lang]!,
-          language: lang,
-          config: const CodeExecutionConfig(
-            timeoutSeconds: 180,
-            allowUnsafeLocalExecution: true,
-          ),
-        );
-        if (available) {
-          expect(result.success, isTrue, reason: result.error);
-          expect(result.output, contains(_marker));
-        } else {
-          expect(result.success, isFalse);
-          expect(result.error, isNotEmpty);
-        }
-      });
+      test(
+        'compiled ${lang.name} compile-then-run sesuai host',
+        () async {
+          final available =
+              await LocalCodeExecutionProvider.interpreterAvailable(lang);
+          final provider = LocalCodeExecutionProvider();
+          final result = await provider.execute(
+            code: _snippets[lang]!,
+            language: lang,
+            config: const CodeExecutionConfig(
+              timeoutSeconds: 180,
+              allowUnsafeLocalExecution: true,
+            ),
+          );
+          if (available) {
+            expect(result.success, isTrue, reason: result.error);
+            expect(result.output, contains(_marker));
+          } else {
+            expect(result.success, isFalse);
+            expect(result.error, isNotEmpty);
+          }
+        },
+        timeout: const Timeout(Duration(minutes: 4)),
+      );
     }
   });
 
