@@ -346,3 +346,33 @@ berjalan bersama (banyak bot + banyak job paralel, status swarm terlihat
 lintas proses), dan bekerja sama (`bot_discuss` untuk debat/kolaborasi plus
 `bot_team`/Mission Control untuk orkestrasi DAG) — setara fitur "bot teams"
 Grok/Claude untuk Tiko.
+
+
+## 17. Fase F16 — Jadwal orkestra swarm (job↔team binding)
+
+Masalah: F15 membuat job bisa dijalankan satu bot, tetapi kerja sama tim
+(planner → DAG paralel → sintesis → review → gate) masih harus dipicu manual
+oleh agen. Jadwal belum bisa memicu orkestra swarm secara otonom.
+
+1. **Job↔team binding** — ✅: `Job.team` (id team opsional) di
+   `packages/agent_scheduler/lib/src/job_store.dart` — pola id sama dengan
+   team REST, divalidasi fail-closed di `add`/`update`/`fromJson`, persisten
+   di `jobs.json`, load jujur (invalid → load error). Bersifat eksklusif
+   dengan `bot` (set keduanya = run gagal jujur, bukan perilaku diam-diam).
+2. **Runtime orkestra** — ✅: handler job di runtime: job ter-bind team
+   dijalankan via `runBotTeam(goal: prompt+skill, teamId: …)` — planner,
+   node paralel, sintesis, review, gate verifikasi; kegagalan team run =
+   `recordFailure` (failure streak, fallback misi tetap bekerja); sintesis
+   dicatat ke JobOutputStore (dapat di-chain `context_from`) dan dikirim ke
+   channel delivery; event `job.completed` ber-kind `team`.
+3. **CRUD penuh oleh AI** — ✅: `schedule_job`/`update_job` menerima
+   `team`/`clear_team`; REST `POST/PATCH /v1/jobs` menerima `team`
+   (null = clear) dengan validasi identik.
+4. **Uji** — ✅: `job_team_binding_test.dart` (4), tambahan
+   `http_api_jobs_test.dart` (team + invalid 400),
+   `schedule_tool_binding_test.dart` (3: create bot+team, invalid ditolak,
+   update ikat/ganti/lepas).
+
+Dengan ini jadwal dapat menjalankan satu bot (F15) ATAU seluruh tim swarm
+(F16) secara otonom — "berjalan bersama dan bekerja sama" kini bisa
+dipicu waktu, bukan hanya manual.

@@ -36,6 +36,7 @@ class Job {
     this.paused = false,
     this.skill,
     this.bot,
+    this.team,
     this.lastStatus,
     this.lastError,
     this.failureStreak = 0,
@@ -49,6 +50,9 @@ class Job {
 
   /// Pola id bot yang sah untuk [Job.bot] — sama dengan [BotProfile].
   static final RegExp botIdPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
+
+  /// Pola id team yang sah untuk [Job.team] — sama dengan id team REST.
+  static final RegExp teamIdPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
 
   String cron;
   String prompt;
@@ -89,6 +93,11 @@ class Job {
   /// runtime mengikat sesi job ke persona bot (persona, model, allowlist,
   /// budget) sebelum turn; bot hilang/paused = run gagal fail-closed.
   String? bot;
+
+  /// Autonomi tim (F16): id team opsional yang menjalankan job ini sebagai
+  /// orkestra swarm DAG (planner → node paralel → sintesis). Team hilang =
+  /// run gagal fail-closed; bersifat eksklusif dengan [bot].
+  String? team;
 
   /// Hasil run terakhir: `ok` | `failed`. Run sebelum run pertama: null.
   String? lastStatus;
@@ -137,6 +146,7 @@ class Job {
     'paused': paused,
     'skill': skill,
     if (bot != null) 'bot': bot,
+    if (team != null) 'team': team,
     'last_status': lastStatus,
     'last_error': lastError,
     'failure_streak': failureStreak,
@@ -225,6 +235,14 @@ class Job {
       }
       bot = rawBot.trim();
     }
+    final rawTeam = m['team'];
+    String? team;
+    if (rawTeam != null) {
+      if (rawTeam is! String || !Job.teamIdPattern.hasMatch(rawTeam.trim())) {
+        throw const FormatException('invalid team id');
+      }
+      team = rawTeam.trim();
+    }
     final rawLastStatus = m['last_status'];
     String? lastStatus;
     if (rawLastStatus != null) {
@@ -294,6 +312,7 @@ class Job {
       paused: paused ?? false,
       skill: skill,
       bot: bot,
+      team: team,
       lastStatus: lastStatus,
       lastError: rawLastError as String?,
       failureStreak: rawStreak as int? ?? 0,
@@ -418,6 +437,7 @@ class JobStore {
     String? id,
     String? skill,
     String? bot,
+    String? team,
     List<String>? contextFrom,
     WatchProbe? watchProbe,
   }) {
@@ -439,6 +459,13 @@ class JobStore {
         throw ArgumentError.value(bot, 'bot', 'must match [a-z0-9][a-z0-9_-]{0,63}');
       }
       bot = trimmed.isEmpty ? null : trimmed;
+    }
+    if (team != null) {
+      final trimmed = team.trim();
+      if (trimmed.isNotEmpty && !Job.teamIdPattern.hasMatch(trimmed)) {
+        throw ArgumentError.value(team, 'team', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+      }
+      team = trimmed.isEmpty ? null : trimmed;
     }
     final ctxFrom = <String>[...?contextFrom];
     if (ctxFrom.length > 5) {
@@ -473,6 +500,7 @@ class JobStore {
       timezone: timezone,
       skill: skill,
       bot: bot,
+      team: team,
       contextFrom: ctxFrom,
       watchProbe: watchProbe,
     );
@@ -491,6 +519,7 @@ class JobStore {
     String? id,
     String? skill,
     String? bot,
+    String? team,
     List<String>? contextFrom,
     WatchProbe? watchProbe,
   }) async {
@@ -504,6 +533,7 @@ class JobStore {
       id: id,
       skill: skill,
       bot: bot,
+      team: team,
       contextFrom: contextFrom,
       watchProbe: watchProbe,
     );
@@ -540,6 +570,8 @@ class JobStore {
     String? skill,
     String? bot,
     bool clearBot = false,
+    String? team,
+    bool clearTeam = false,
     List<String>? contextFrom,
     WatchProbe? watchProbe,
     bool clearWatch = false,
@@ -593,6 +625,19 @@ class JobStore {
           throw ArgumentError.value(bot, 'bot', 'must match [a-z0-9][a-z0-9_-]{0,63}');
         }
         job.bot = trimmed;
+      }
+    }
+    if (clearTeam) {
+      job.team = null;
+    } else if (team != null) {
+      final trimmed = team.trim();
+      if (trimmed.isEmpty) {
+        job.team = null;
+      } else {
+        if (!Job.teamIdPattern.hasMatch(trimmed)) {
+          throw ArgumentError.value(team, 'team', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+        }
+        job.team = trimmed;
       }
     }
     if (contextFrom != null) {

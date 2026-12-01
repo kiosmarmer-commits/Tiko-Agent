@@ -1584,6 +1584,7 @@ Future<void> main(List<String> args) async {
                   : 'UTC',
               skill: (body['skill'] as String?)?.trim(),
               bot: (body['bot'] as String?)?.trim(),
+              team: (body['team'] as String?)?.trim(),
               contextFrom: (body['context_from'] as List?)
                   ?.map((e) => e.toString())
                   .toList(),
@@ -1611,6 +1612,8 @@ Future<void> main(List<String> args) async {
               skill: body['skill'] as String?,
               bot: (body['bot'] as String?)?.trim(),
               clearBot: body.containsKey('bot') && body['bot'] == null,
+              team: (body['team'] as String?)?.trim(),
+              clearTeam: body.containsKey('team') && body['team'] == null,
               contextFrom: (body['context_from'] as List?)
                   ?.map((e) => e.toString())
                   .toList(),

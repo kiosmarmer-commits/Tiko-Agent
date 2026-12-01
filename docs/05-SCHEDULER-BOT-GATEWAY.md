@@ -64,8 +64,8 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET | `/v1/memories` | Daftar memory facts |
 | DELETE | `/v1/memories/{id}` | Hapus memory |
 | POST | `/v1/shutdown` | Shutdown terautentikasi |
-| GET/POST | `/v1/jobs` | Automation/cron CRUD (list + create; `bot` opsional untuk binding bot pelaksana — F15) |
-| PATCH/DELETE | `/v1/jobs/{id}` | Update parsial (termasuk `paused`, `skill`, `bot`/clear via `bot: null`) / hapus job |
+| GET/POST | `/v1/jobs` | Automation/cron CRUD (list + create; `bot`/`team` opsional untuk binding bot pelaksana atau orkestra swarm terjadwal — F15/F16) |
+| PATCH/DELETE | `/v1/jobs/{id}` | Update parsial (termasuk `paused`, `skill`, `bot`/`team` + clear via null) / hapus job |
 | POST | `/v1/jobs/{id}/run\|pause\|resume` | Run-now, pause/resume (Hermes-parity P2) |
 | POST | `/v1/chat/completions` | Endpoint OpenAI-compat (Hermes-parity P4): non-stream + SSE, auth sama seperti `/v1` lain |
 | GET/POST | `/v1/teams` | Daftar/simpan tim bot orkestra (Fase C) |

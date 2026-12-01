@@ -7033,6 +7033,62 @@ class TikoRuntime {
             promptText =
                 '${attachedSkill.body}\n\nTask:\n$handlerPrompt';
           }
+          // F16 — job↔team binding: job dengan field `team` dijalankan
+          // sebagai orkestra swarm DAG (planner → node paralel → sintesis)
+          // alih-alih satu turn. Fail-closed: team tidak ada = run gagal
+          // jujur; bot dan team bersifat eksklusif agar tak ambigu.
+          final jobTeamId = job.team?.trim() ?? '';
+          if (jobTeamId.isNotEmpty) {
+            if (jobBotId.isNotEmpty) {
+              throw StateError(
+                'job ${job.id} punya bot dan team sekaligus — pilih salah satu '
+                '(bot = satu persona, team = orkestra DAG)',
+              );
+            }
+            if (botTeamStore.get(jobTeamId) == null) {
+              throw StateError(
+                'team "$jobTeamId" tidak ditemukan untuk job ${job.id}',
+              );
+            }
+            final teamRun = await runBotTeam(
+              goal: promptText,
+              teamId: jobTeamId,
+            );
+            if (!teamRun.success) {
+              throw StateError(
+                'team run ${teamRun.runId} tidak sukses: '
+                '${_sanitizer.output(teamRun.synthesis.isEmpty ? '(tanpa sintesis)' : teamRun.synthesis)}',
+              );
+            }
+            jobs.recordSuccess(job.id);
+            try {
+              await jobOutputs.record(job.id, teamRun.synthesis);
+            } catch (e) {
+              events.emit(
+                'job.output_record_failed',
+                {'job_id': job.id, 'error': '$e'},
+              );
+            }
+            if (deliver != null) {
+              await jobs.awaitDelivery(
+                job.id,
+                message.meta['run_id'] as String? ?? teamRun.runId,
+                teamRun.synthesis,
+              );
+            }
+            events.emit('job.completed', {
+              'job_id': job.id,
+              'channel': job.channel,
+              'user_key': job.userKey,
+              'session_id': message.sessionKey,
+              'kind': 'team',
+              'run_id': teamRun.runId,
+              'text': teamRun.synthesis,
+              'scheduled_at': job.scheduledAt?.toIso8601String(),
+              'delivery_pending': deliver != null,
+            });
+            return;
+          }
           final outcome = await chatWithStatus(
             promptText,
             sessionId: message.sessionKey,
