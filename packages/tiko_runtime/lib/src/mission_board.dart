@@ -273,6 +273,7 @@ extension MissionBoardWiring on TikoRuntime {
     final gate = await MissionRetentionStore(
       persistPath: p.join(dataDir, 'mission', 'retention.json'),
       policy: config.missionRetention,
+      events: events,
     ).gate(signals);
     signals = gate.allowed;
     events.emit('mission.scan', {
@@ -355,6 +356,7 @@ extension MissionBoardWiring on TikoRuntime {
         await MissionRetentionStore(
           persistPath: p.join(dataDir, 'mission', 'retention.json'),
           policy: config.missionRetention,
+          events: events,
         ).recordAdded(signals);
       } catch (e) {
         // best-effort — kegagalan pencatatan retensi tidak menggagalkan scan
@@ -385,7 +387,7 @@ extension MissionBoardWiring on TikoRuntime {
 /// tulis kartu backlog) dan `execute` (F17: klaim + kerjakan satu kartu
 /// misi end-to-end), risiko medium karena memutasi papan bersama.
 class MissionBoardTool implements Tool {
-  MissionBoardTool(this._scan, [this._execute, this._autopilot]);
+  MissionBoardTool(this._scan, [this._execute, this._autopilot, this._retention]);
 
   final Future<MissionScanReport> Function() _scan;
 
@@ -395,6 +397,11 @@ class MissionBoardTool implements Tool {
   /// F19 — kontrol autopilot (`status`|`pause`|`resume`); null → aksi
   /// `autopilot` ditolak jujur (runtime tanpa engine autopilot).
   final Map<String, dynamic> Function(String mode)? _autopilot;
+
+  /// F20 — kelola kebijakan retensi (`list`|`reset`, `key` opsional);
+  /// null → aksi `retention` ditolak jujur.
+  final Future<Map<String, dynamic>> Function(String mode, String? key)?
+      _retention;
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -409,17 +416,25 @@ class MissionBoardTool implements Tool {
           'properties': {
             'action': {
               'type': 'string',
-              'enum': ['scan', 'execute', 'autopilot'],
+              'enum': ['scan', 'execute', 'autopilot', 'retention'],
               'description':
                   'scan = usulkan misi baru dari sinyal; execute = klaim dan '
                   'kerjakan satu kartu misi backlog sampai selesai (F17); '
-                  'autopilot = status/pause/resume loop otonom (F19)',
+                  'autopilot = status/pause/resume loop otonom (F19); '
+                  'retention = lihat/reset kebijakan anti-churn (F20)',
             },
             'mode': {
               'type': 'string',
-              'enum': ['status', 'pause', 'resume'],
+              'enum': ['status', 'pause', 'resume', 'list', 'reset'],
               'description':
-                  'Opsional untuk action=autopilot (default status)',
+                  'Opsional: untuk action=autopilot (status/pause/resume) '
+                  'atau action=retention (list/reset)',
+            },
+            'key': {
+              'type': 'string',
+              'description':
+                  'Opsional untuk action=retention mode=reset: kunci '
+                  '`kind|source` spesifik; kosong = reset semua',
             },
             'card_id': {
               'type': 'string',
@@ -487,10 +502,40 @@ class MissionBoardTool implements Tool {
         );
       }
     }
+    if (action == 'retention') {
+      final retention = _retention;
+      if (retention == null) {
+        return const ToolResult(
+          callId: '',
+          content: 'kebijakan retensi tidak tersedia di runtime ini',
+          isError: true,
+        );
+      }
+      var mode = (args['mode'] as String?)?.trim().toLowerCase() ?? 'list';
+      if (mode != 'list' && mode != 'reset') mode = 'list';
+      try {
+        final result = await retention(
+          mode,
+          (args['key'] as String?)?.trim(),
+        );
+        return ToolResult(
+          callId: '',
+          content: const JsonEncoder.withIndent('  ').convert(result),
+        );
+      } catch (e) {
+        return ToolResult(
+          callId: '',
+          content: 'mission retention gagal: $e',
+          isError: true,
+        );
+      }
+    }
     if (action != 'scan') {
       return const ToolResult(
         callId: '',
-        content: 'aksi tidak dikenal; hanya "scan", "execute", atau "autopilot"',
+        content:
+            'aksi tidak dikenal; hanya "scan", "execute", "autopilot", '
+            'atau "retention"',
         isError: true,
       );
     }

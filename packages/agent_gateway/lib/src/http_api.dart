@@ -71,6 +71,8 @@ class HttpApiServer {
     this.missionAutopilotSnapshot,
     this.missionAutopilotPause,
     this.missionAutopilotResume,
+    this.missionRetentionProvider,
+    this.missionRetentionReset,
     this.logsProvider,
     this.logContentProvider,
     this.listBots,
@@ -1133,6 +1135,12 @@ class HttpApiServer {
 
   /// F19 — lanjutkan loop mission autopilot; `false` = engine tak terpasang.
   final Future<bool> Function()? missionAutopilotResume;
+
+  /// F20 — snapshot kebijakan retensi sinyal misi (observability).
+  final Future<Map<String, dynamic>> Function()? missionRetentionProvider;
+
+  /// F20 — reset kebijakan retensi (key opsional); returns jumlah dihapus.
+  final Future<int> Function(String? key)? missionRetentionReset;
   final Future<List<Map<String, dynamic>>> Function()? logsProvider;
   final Future<Map<String, dynamic>?> Function(String name)? logContentProvider;
 
@@ -1863,6 +1871,39 @@ class HttpApiServer {
           return;
         }
         _json(req, {'ok': true, 'paused': false});
+      } else if (path == '/v1/mission/retention' && req.method == 'GET') {
+        final snap = await (missionRetentionProvider?.call() ??
+            (throw ApiRequestException(
+              501,
+              'not_implemented',
+              'mission retention not configured',
+            )));
+        _json(req, snap);
+      } else if (path == '/v1/mission/retention/reset' &&
+          req.method == 'POST') {
+        if (missionRetentionReset == null) {
+          _error(req, 501, 'not_implemented', 'mission retention not configured');
+          return;
+        }
+        Map<String, dynamic> body = const {};
+        final raw = await utf8.decoder.bind(req).join();
+        if (raw.trim().isNotEmpty) {
+          try {
+            body = jsonDecode(raw) as Map<String, dynamic>;
+          } catch (_) {
+            _error(req, 400, 'invalid_request', 'body wajib JSON objek');
+            return;
+          }
+        }
+        final key = body['key'];
+        if (key != null && key is! String) {
+          _error(req, 400, 'invalid_request', 'key wajib string atau absen');
+          return;
+        }
+        final removed = await missionRetentionReset!(
+          (key as String?)?.trim(),
+        );
+        _json(req, {'ok': true, 'removed': removed});
       } else if (path == '/v1/logs' && req.method == 'GET') {
         final logs =
             await (logsProvider?.call() ??

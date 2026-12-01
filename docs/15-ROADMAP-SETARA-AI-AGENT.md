@@ -480,3 +480,34 @@ Rantai otonomi kini terkendali: timer → scan (ter-filter kebijakan retensi)
 → proposal → eksekusi otonom → hasil; operator bisa jeda/lanjutkan loop
 tanpa mematikan seluruh sistem, dan masalah yang tak kunjung selesai tidak
 lagi menghasilkan misi tanpa batas.
+
+## 21. Fase F20 — Mission escalation & self-healing quarantine
+
+Masalah: kebijakan retensi (F19) memblokir sinyal over-cap secara diam —
+operator tidak tahu ada masalah yang gagal teratasi berulang, dan entri
+kebijakan menumpuk selamanya: job/error yang sudah lama diperbaiki tetap
+terkunci bila suatu saat muncul lagi dengan sumber yang sama.
+
+1. **Eskalasi sekali per sumber** — ✅: saat transisi ke over-cap, event
+   `mission.quarantined` (key/kind/source/added) dipancarkan SEKALI per
+   sumber (flag `notified_at_ms` persist) — bisa ditangkap webhook
+   outbound/notifikasi operator; tidak ada spam per siklus.
+2. **Observability & reset** — ✅: `entries()` (key, added, last_add_ms,
+   notified; terbaru dulu) + `reset({key})` (satu kunci atau semua);
+   tool `mission_board` aksi `retention` (`mode`: list/reset, `key`
+   opsional); REST `GET /v1/mission/retention` dan
+   `POST /v1/mission/retention/reset` (501 tanpa provider, 400 body/key
+   invalid).
+3. **GC self-healing** — ✅: entri tanpa aktivitas > 14 hari
+   (`staleAfterMs`) dibuang otomatis saat gate — sumber yang sudah lama
+   tidak menimbulkan sinyal mulai segar lagi bila muncul kembali;
+   persist tetap atomik, never-raises.
+4. **Uji** — ✅: `mission_retention_test.dart` (+4: eskalasi sekali,
+   entries terbaru-dulu + flag notified, reset satu/semua, GC basi;
+   total 15) + `http_api_mission_test.dart` (+1: GET retention/reset 200,
+   400, 501; total 3).
+
+Rantai otonomi kini berpenyakit-pengendali lengkap: churn dibatasi kebijakan
+(F19), kegagalan berulang dieskalasi ke operator (F20), dan kebijakan
+menyembuhkan dirinya sendiri lewat GC — sementara operator tetap bisa
+melihat dan mereset kebijakan via tool maupun REST.

@@ -118,6 +118,82 @@ void main() {
       expect(s.snapshot()['tracked'], 1);
       expect(s.snapshot()['enabled'], isTrue);
     });
+
+    test('F20 eskalasi: event mission.quarantined sekali per sumber', () async {
+      final emitted = <Map<String, dynamic>>[];
+      final bus = EventBus();
+      final sub = bus.stream.listen((e) {
+        if (e.type == 'mission.quarantined') emitted.add(e.data);
+      });
+      addTearDown(sub.cancel);
+      final s = MissionRetentionStore(
+        persistPath: _retentionPath(temp),
+        policy: const MissionRetentionCfg(
+          enabled: true,
+          maxFollowupsPerSource: 1,
+        ),
+        events: bus,
+      );
+      await s.recordAdded([_sig('kanban_failed', 'c1')]);
+      final g1 = await s.gate([_sig('kanban_failed', 'c1')]);
+      expect(g1.allowed, isEmpty);
+      expect(emitted, hasLength(1));
+      expect(emitted.first['key'], 'kanban_failed|c1');
+
+      final g2 = await s.gate([_sig('kanban_failed', 'c1')]);
+      expect(g2.allowed, isEmpty);
+      expect(emitted, hasLength(1));
+    });
+
+    test('F20 entries(): jujur, urutan last_add_ms menurun, flag notified',
+        () async {
+      final s = store(maxFollowupsPerSource: 1);
+      await s.recordAdded([_sig('kanban_failed', 'c1')]);
+      await s.recordAdded([_sig('error_repeat', 'sig-x')]);
+      final all = await s.entries();
+      expect(all, hasLength(2));
+      expect(
+        all.map((e) => e['key']).toSet(),
+        {'kanban_failed|c1', 'error_repeat|sig-x'},
+      );
+      for (var i = 0; i + 1 < all.length; i++) {
+        expect(all[i]['last_add_ms'] as int,
+            greaterThanOrEqualTo(all[i + 1]['last_add_ms'] as int));
+      }
+      expect(all.first['notified'], isFalse);
+
+      await s.gate([_sig('kanban_failed', 'c1')]);
+      final after = await s.entries();
+      final c1 = after.firstWhere((e) => e['key'] == 'kanban_failed|c1');
+      expect(c1['notified'], isTrue);
+    });
+
+    test('F20 reset: satu kunci dan semua', () async {
+      final s = store();
+      await s.recordAdded([_sig('kanban_failed', 'c1')]);
+      await s.recordAdded([_sig('error_repeat', 'sig-x')]);
+      expect(await s.reset(key: 'kanban_failed|c1'), 1);
+      expect(await s.entries(), hasLength(1));
+      expect(await s.reset(), 1);
+      expect(await s.entries(), isEmpty);
+      expect(await s.reset(), 0);
+    });
+
+    test('F20 GC basi: entri > 14 hari dibuang saat gate', () async {
+      final s = store();
+      await s.recordAdded([_sig('kanban_failed', 'old-card')]);
+      final file = File(_retentionPath(temp));
+      final data = jsonDecode(file.readAsStringSync()) as Map;
+      (data['kanban_failed|old-card'] as Map)['last_add_ms'] =
+          DateTime.now().millisecondsSinceEpoch -
+              (MissionRetentionStore.staleAfterMs + 3600 * 1000);
+      await file.writeAsString(jsonEncode(data));
+
+      final fresh = store();
+      final gate = await fresh.gate([_sig('kanban_failed', 'old-card')]);
+      expect(gate.allowed, hasLength(1));
+      expect(await fresh.entries(), isEmpty);
+    });
   });
 
   group('runMissionScan + retensi (runtime mock end-to-end)', () {
