@@ -87,6 +87,7 @@ part 'idle_compaction.dart';
 part 'activity_tracker.dart';
 part 'mission_board.dart';
 part 'mission_executor.dart';
+part 'mission_autopilot.dart';
 part 'self_dev.dart';
 part 'credit_economy.dart';
 
@@ -524,6 +525,7 @@ class TikoRuntime {
     SelfEvolutionEngine? selfEvolution,
     BackgroundReviewEngine? backgroundReview,
     IdleCompactionEngine? idleCompaction,
+    MissionAutopilotEngine? missionAutopilot,
     this.smartHomeTool,
     SandboxRunner? sandbox,
     this.configFilePath,
@@ -594,6 +596,18 @@ class TikoRuntime {
                 sessions: sessions,
                 busyOf: _lock.isBusy,
                 compactOf: _idleCompactRun,
+              ));
+    // F18 — mission autopilot: loop otonom scan→eksekusi; null bila tanpa
+    // provider atau disabled (fail-closed, pola idleCompaction).
+    this.missionAutopilot = missionAutopilot ??
+        (providers.isEmpty || !config.missionAutopilot.enabled
+            ? null
+            : MissionAutopilotEngine(
+                config: config.missionAutopilot,
+                events: events,
+                scan: runMissionScan,
+                execute: runMissionExecute,
+                pausedOf: estop.isEngaged,
               ));
   }
 
@@ -735,6 +749,9 @@ class TikoRuntime {
   /// Hermes `170d9637` (gateway idle compaction): engine kompaksi latar
   /// untuk sesi idle per channel; null bila config matikan / tanpa provider.
   late final IdleCompactionEngine? idleCompaction;
+
+  /// F18 — loop otonom mission scan→execute; null bila disabled.
+  late final MissionAutopilotEngine? missionAutopilot;
 
   /// Content-plane guard (prompt injection + secret/PII output redaction).
   final PromptGuard promptGuard;
@@ -2296,6 +2313,7 @@ class TikoRuntime {
     await rt.selfLearningEngine?.start();
     rt.selfEvolution?.start();
     rt.idleCompaction?.start();
+    rt.missionAutopilot?.start();
     
     return rt;
   }
@@ -4259,6 +4277,13 @@ class TikoRuntime {
   /// kebijakan efektif; `enabled: false` bila fitur dimatikan config.
   Map<String, dynamic> idleCompactionSnapshot() {
     final engine = idleCompaction;
+    if (engine == null) return {'enabled': false};
+    return engine.snapshot();
+  }
+
+  /// F18 — snapshot mission autopilot untuk REST/GUI.
+  Map<String, dynamic> missionAutopilotSnapshot() {
+    final engine = missionAutopilot;
     if (engine == null) return {'enabled': false};
     return engine.snapshot();
   }

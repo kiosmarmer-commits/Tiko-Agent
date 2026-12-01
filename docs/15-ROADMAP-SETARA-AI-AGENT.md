@@ -406,3 +406,39 @@ sinyal → misi → **eksekusi** → hasil.
 Rantai otonomi kini lengkap: scan (F12) → proposal → eksekusi otonom (F17)
 → hasil terekam di kartu → sinyal kegagalan kartu `failed` kembali jadi
 sinyal scan. Loop umpan balik tertutup.
+
+## 19. Fase F18 — Mission autopilot (loop otonom scan→eksekusi tanpa pemicu manual)
+
+Masalah: eksekusi misi (F17) masih butuh pemicu manual (tool `execute` atau
+REST `POST /v1/mission/execute`). Otonomi penuh menuntut loop yang berjalan
+sendiri secara periodik: scan → eksekusi → istirahat → ulangi.
+
+1. **Engine** — ✅: `MissionAutopilotEngine` (part file
+   `packages/tiko_runtime/lib/src/mission_autopilot.dart`): `Timer.periodic`
+   dengan interval di-clamp 60..86400 detik; `runTick()` single-flight
+   (tick tumpang tindih di-skip, tidak antre); per tick: skip bila disabled
+   atau ESTOP engaged (via `pausedOf`), `scanFirst` → `runMissionScan`
+   (fail-soft: scan melempar tetap lanjut eksekusi) → eksekusi hingga
+   `maxMissionsPerCycle` (clamp 1..5), berhenti lebih awal bila laporan
+   `ok == false` (mis. tak ada kartu) → counter jujur
+   `ticks/skipped/scans/proposed/executed/failed`. Event
+   `mission.autopilot_tick` per siklus. Never-raises.
+2. **Config** — ✅: blok YAML `mission_autopilot:` (`enabled` default
+   **false** — fail-closed, `interval_sec` default 1800,
+   `max_missions_per_cycle` default 1, `scan_first` default true); scalar
+   invalid fallback ke default tanpa issue (pola idle compaction F25 lama).
+3. **Wiring** — ✅: engine terpasang di `TikoRuntime.create` hanya bila
+   provider tersedia DAN `enabled` (pola idleCompaction); callback
+   `scan: runMissionScan`, `execute: runMissionExecute`, `pausedOf:
+   estop.isEngaged`; start otomatis setelah create; `stop`/`dispose` saat
+   runtime ditutup; snapshot terekspos via `missionAutopilotSnapshot()` dan
+   muncul di plugin snapshot agentd (`mission_autopilot`).
+4. **Uji** — ✅: `mission_autopilot_test.dart` (9): disabled no-op, ESTOP
+   skip, siklus penuh counter jujur, `ok == false` berhenti lebih awal,
+   scan melempar tetap eksekusi, single-flight, wiring enabled/disabled,
+   parser config invalid → default.
+
+Rantai otonomi kini tanpa pemicu manual: timer → scan (F12) → proposal →
+eksekusi otonom (F17) → kartu done/failed → sinyal kegagalan kembali jadi
+sinyal scan. Sesuaikan interval via YAML; matikan via `enabled: false`
+atau ESTOP.

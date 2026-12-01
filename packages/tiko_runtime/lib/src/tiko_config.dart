@@ -873,6 +873,30 @@ class IdleCompactionConfig {
   final Map<String, int> channelOverrides;
 }
 
+/// F18 (docs/15 §19) — mission autopilot: loop otonom periodik yang
+/// memindai sinyal kegagalan lalu mengeksekusi kartu misi backlog tanpa
+/// pemicu manual. Default `enabled: false` (fail-closed — memicu LLM dan
+/// aksi ber-tool berkala), diaktifkan eksplisit via config.
+class MissionAutopilotConfig {
+  const MissionAutopilotConfig({
+    this.enabled = false,
+    this.intervalSec = 1800,
+    this.maxMissionsPerCycle = 1,
+    this.scanFirst = true,
+  });
+
+  final bool enabled;
+
+  /// Periode tick autopilot; 0 = off.
+  final int intervalSec;
+
+  /// Maks kartu misi yang dikerjakan per tick.
+  final int maxMissionsPerCycle;
+
+  /// Jalankan mission scan (usulkan kartu dari sinyal) sebelum eksekusi.
+  final bool scanFirst;
+}
+
 /// Hermes webhook outbound (`agent/webhook_outbound.py`): satu endpoint
 /// tujuan event runtime. `events` kosong = semua event; non-kosong = filter
 /// prefix tipe event. Secret kosong/null = POST tanpa header tanda tangan.
@@ -966,6 +990,7 @@ class TikoConfig {
     this.webhookOutbound = const [],
     this.review = const ReviewConfig(),
     this.idleCompaction = const IdleCompactionConfig(),
+    this.missionAutopilot = const MissionAutopilotConfig(),
     this.rag = const RagConfig(),
     this.deepSolve = const DeepSolveCfg(),
     this.taskClassifier = const TaskClassifierCfg(),
@@ -1069,6 +1094,10 @@ class TikoConfig {
   /// Kompaksi idle latar per channel (Hermes `170d9637`) — lihat
   /// [IdleCompactionConfig].
   final IdleCompactionConfig idleCompaction;
+
+  /// Loop otonom mission scan→execute (F18) — lihat
+  /// [MissionAutopilotConfig].
+  final MissionAutopilotConfig missionAutopilot;
 
   /// Hermes Self-RAG evidence gate (audit 2026-11-28 §8.2).
   final RagConfig rag;
@@ -2160,6 +2189,7 @@ class TikoConfig {
       webhookOutbound: _parseWebhooks(issues, root: root),
       review: _parseReview(root),
       idleCompaction: _parseIdleCompaction(root, issues),
+      missionAutopilot: _parseMissionAutopilot(root, issues),
       rag: _parseRag(root),
       deepSolve: _parseDeepSolve(root),
       taskClassifier: _parseTaskClassifier(root),
@@ -3115,6 +3145,32 @@ class TikoConfig {
           intVal(sec['min_messages'], 4, min: 0),
       maxTranscriptChars:
           intVal(sec['max_transcript_chars'], 12000, min: 200),
+    );
+  }
+
+  /// Parser `mission_autopilot:` (F18). Validasi non-fatal: nilai scalar
+  /// invalid memakai default.
+  static MissionAutopilotConfig _parseMissionAutopilot(
+    YamlMap root,
+    List<ConfigIssue> issues,
+  ) {
+    final sec = root['mission_autopilot'];
+    if (sec == null) return const MissionAutopilotConfig();
+    if (sec is! YamlMap) {
+      issues.add(const ConfigIssue(
+        'mission_autopilot',
+        'harus berupa mapping',
+        fatal: false,
+      ));
+      return const MissionAutopilotConfig();
+    }
+    bool boolVal(Object? v, bool def) => v is bool ? v : def;
+    int intVal(Object? v, int def) => v is int ? v : def;
+    return MissionAutopilotConfig(
+      enabled: boolVal(sec['enabled'], false),
+      intervalSec: intVal(sec['interval_sec'], 1800),
+      maxMissionsPerCycle: intVal(sec['max_missions_per_cycle'], 1),
+      scanFirst: boolVal(sec['scan_first'], true),
     );
   }
 
