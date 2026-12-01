@@ -68,6 +68,7 @@ class HttpApiServer {
     this.skillApi,
     this.tasksProvider,
     this.missionExecutor,
+    this.missionScanner,
     this.missionAutopilotSnapshot,
     this.missionAutopilotPause,
     this.missionAutopilotResume,
@@ -1127,6 +1128,10 @@ class HttpApiServer {
   /// kerjakan end-to-end. Null → endpoint 501 not_implemented.
   final Future<Map<String, dynamic>> Function(String? cardId)? missionExecutor;
 
+  /// F21 — pemicu mission scan (usulkan kartu misi dari sinyal).
+  /// Null → endpoint 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? missionScanner;
+
   /// F19 — snapshot status mission autopilot. Null → endpoint 501.
   final Future<Map<String, dynamic>> Function()? missionAutopilotSnapshot;
 
@@ -1847,6 +1852,12 @@ class HttpApiServer {
         }
         final report = await missionExecutor!(cardId as String?);
         _json(req, report);
+      } else if (path == '/v1/mission/scan' && req.method == 'POST') {
+        if (missionScanner == null) {
+          _error(req, 501, 'not_implemented', 'mission scanner not configured');
+          return;
+        }
+        _json(req, await missionScanner!());
       } else if (path == '/v1/mission/autopilot' && req.method == 'GET') {
         if (missionAutopilotSnapshot == null) {
           _error(req, 501, 'not_implemented', 'mission autopilot not configured');

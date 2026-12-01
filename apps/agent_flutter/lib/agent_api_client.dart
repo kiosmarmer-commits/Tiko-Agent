@@ -734,6 +734,80 @@ class AgentApiClient {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  /// Papan misi (F21): kartu kanban berjudul 'Misi: ' saja.
+  Future<List<Map<String, dynamic>>> listMissionCards() async {
+    final all = await listTasks();
+    return all.where((t) => (t['title'] ?? '').startsWith('Misi: ')).toList();
+  }
+
+  /// Papan misi (F21): snapshot status loop autopilot.
+  Future<Map<String, dynamic>> fetchMissionAutopilot() async {
+    final res = await _http
+        .get(_u('/v1/mission/autopilot'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'mission autopilot');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Papan misi (F21): jeda/lanjutkan loop autopilot; false bila 501.
+  Future<bool> missionAutopilotSetPaused(bool pause) async {
+    final res = await _http
+        .post(_u('/v1/mission/autopilot/${pause ? 'pause' : 'resume'}'),
+            headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode == 501) return false;
+    _throwIf(res, 'mission autopilot pause/resume');
+    return true;
+  }
+
+  /// Papan misi (F21): pemicu scan (usulkan kartu misi dari sinyal).
+  Future<Map<String, dynamic>> triggerMissionScan() async {
+    final res = await _http
+        .post(_u('/v1/mission/scan'), headers: _headers)
+        .timeout(const Duration(seconds: 120));
+    _throwIf(res, 'mission scan');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Papan misi (F21): klaim + kerjakan satu kartu misi; false bila 501.
+  Future<bool> executeMission({String? cardId}) async {
+    final res = await _http
+        .post(
+          _u('/v1/mission/execute'),
+          headers: _headers,
+          body: jsonEncode(cardId == null ? <String, dynamic>{} : {
+                'card_id': cardId,
+              }),
+        )
+        .timeout(const Duration(seconds: 900));
+    if (res.statusCode == 501) return false;
+    _throwIf(res, 'mission execute');
+    return true;
+  }
+
+  /// Papan misi (F21): kebijakan retensi sinyal + entrinya.
+  Future<Map<String, dynamic>> fetchMissionRetention() async {
+    final res = await _http
+        .get(_u('/v1/mission/retention'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'mission retention');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Papan misi (F21): reset kebijakan retensi (satu kunci atau semua).
+  Future<bool> resetMissionRetention({String? key}) async {
+    final res = await _http
+        .post(
+          _u('/v1/mission/retention/reset'),
+          headers: _headers,
+          body: jsonEncode(key == null ? <String, dynamic>{} : {'key': key}),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode == 501) return false;
+    _throwIf(res, 'mission retention reset');
+    return true;
+  }
+
   /// Mission Control: pembatalan kooperatif run tim
   /// `POST /v1/teams/runs/cancel`; false bila run tak dikenal/sudah selesai.
   Future<bool> cancelTeamRun(String runId) async {

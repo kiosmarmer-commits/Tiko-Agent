@@ -40,6 +40,7 @@ import 'ui/audit_page.dart';
 import 'ui/memory_explorer_page.dart';
 import 'ui/multi_pane_view.dart';
 import 'ui/session_history_view.dart';
+import 'ui/mission_board_view.dart';
 import 'ui/mission_control_view.dart';
 import 'ui/runs_page.dart';
 import 'ui/surfaces_view.dart';
@@ -184,6 +185,13 @@ class _AgentAppState extends State<AgentApp> {
   bool missionLoading = false;
   String? missionError;
   Timer? _missionPoll;
+
+  /// Papan misi (F21): kartu + autopilot + retention dimuat paralel.
+  List<Map<String, dynamic>>? missionBoardCards;
+  Map<String, dynamic>? missionBoardAutopilot;
+  Map<String, dynamic>? missionBoardRetention;
+  bool missionBoardLoading = false;
+  String? missionBoardError;
   bool runsLoading = false;
   String? runsError;
   List<Map<String, dynamic>>? surfacesSnapshot;
@@ -666,6 +674,67 @@ class _AgentAppState extends State<AgentApp> {
     _missionPoll = null;
   }
 
+  /// Papan misi (F21): muat kartu, autopilot, retensi — autopilot/retensi
+  /// best-effort (501 daemon lama dibiarkan null, tampil jujur di UI).
+  Future<void> _loadMissionBoard() async {
+    setState(() {
+      missionBoardLoading = true;
+      missionBoardError = null;
+    });
+    try {
+      final results = await Future.wait([
+        repo.missionCards(),
+        repo.missionAutopilot().catchError((_) => <String, dynamic>{}),
+        repo.missionRetention().catchError((_) => <String, dynamic>{}),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        missionBoardCards = results[0];
+        missionBoardAutopilot =
+            results[1].isEmpty ? null : results[1];
+        missionBoardRetention =
+            results[2].isEmpty ? null : results[2];
+      });
+    } catch (e) {
+      if (mounted) setState(() => missionBoardError = e.toString());
+    } finally {
+      if (mounted) setState(() => missionBoardLoading = false);
+    }
+  }
+
+  Future<bool> _missionBoardScan() async {
+    try {
+      final report = await repo.missionScan();
+      return report['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _missionBoardExecute(String cardId) async {
+    try {
+      return await repo.missionExecute(cardId: cardId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _missionBoardPauseResume(bool pause) async {
+    try {
+      return await repo.setMissionAutopilotPaused(pause);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _missionBoardRetentionReset(String? key) async {
+    try {
+      return await repo.missionRetentionReset(key: key);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _loadSurfaces() async {
     setState(() {
       surfacesLoading = true;
@@ -1051,6 +1120,9 @@ class _AgentAppState extends State<AgentApp> {
       _startMissionPolling();
     } else {
       _stopMissionPolling();
+    }
+    if (next == AppRoute.missionBoard && missionBoardCards == null) {
+      unawaited(_loadMissionBoard());
     }
     if (_a2uiSurfaceRoutes.contains(next) && surfacesSnapshot == null) {
       unawaited(_loadSurfaces());
@@ -1565,6 +1637,20 @@ class _AgentAppState extends State<AgentApp> {
           error: missionError,
           onRefresh: _loadMissionRuns,
           onCancelRun: _cancelMissionRun,
+        );
+      case AppRoute.missionBoard:
+        return MissionBoardView(
+          online: chat.online,
+          cards: missionBoardCards,
+          autopilot: missionBoardAutopilot,
+          retention: missionBoardRetention,
+          loading: missionBoardLoading,
+          error: missionBoardError,
+          onRefresh: _loadMissionBoard,
+          onScan: _missionBoardScan,
+          onExecute: _missionBoardExecute,
+          onPauseResume: _missionBoardPauseResume,
+          onRetentionReset: _missionBoardRetentionReset,
         );
       case AppRoute.surfaces:
         return SurfacesPage(
