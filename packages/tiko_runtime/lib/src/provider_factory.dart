@@ -126,6 +126,7 @@ class ProviderFactory {
           id: c.id,
           modelPath: modelPath,
           contextTokens: c.contextLength ?? 0,
+          promptFormat: c.promptFormat,
         );
         if (llama == null) {
           throw ArgumentError(

@@ -20,6 +20,7 @@ class ProviderConfig {
     this.contextLength,
     this.discoverModels = false,
     this.modelPath,
+    this.promptFormat,
     this.apiVersion,
     this.region,
     this.accessKeyRef,
@@ -70,6 +71,11 @@ class ProviderConfig {
   /// Path file model native (F22, `llama_cpp`): file `.gguf` untuk
   /// provider inferensi lokal via FFI.
   final String? modelPath;
+
+  /// Format prompt provider `llama_cpp` (F24): `plain` (default, format v1
+  /// `SYSTEM:/USER:/ASSISTANT:`) atau `chatml` (template ChatML eksplisit).
+  /// Null = plain.
+  final String? promptFormat;
 
   /// When true, `tiko models <id>` queries the endpoint's model catalog.
   final bool discoverModels;
@@ -1701,6 +1707,23 @@ class TikoConfig {
             'harus berupa string path file model (mis. .gguf) tidak kosong',
           ));
         }
+        // F24: format prompt llama_cpp — nilai invalid tidak fatal (diabaikan
+        // agar config salah tidak membunuh runtime; pola weight/cost).
+        String? promptFormatValue;
+        final rawPromptFormat = v['prompt_format'];
+        if (rawPromptFormat != null) {
+          final asText =
+              rawPromptFormat is String ? rawPromptFormat.trim() : null;
+          if (asText == 'plain' || asText == 'chatml') {
+            promptFormatValue = asText;
+          } else {
+            issues.add(ConfigIssue(
+              'providers.chat.$id.prompt_format',
+              "harus 'plain' atau 'chatml'",
+              fatal: false,
+            ));
+          }
+        }
         final discoverValue = v['discover_models'];
         if (discoverValue != null && discoverValue is! bool) {
           issues.add(ConfigIssue(
@@ -1772,6 +1795,7 @@ class TikoConfig {
           modelPath: modelPathValue is String && modelPathValue.trim().isNotEmpty
               ? modelPathValue.trim()
               : null,
+          promptFormat: promptFormatValue,
           apiVersion: apiVersionValue is String ? apiVersionValue : null,
           region: regionValue is String ? regionValue : null,
           accessKeyRef: secretRefOf(v['access_key_id'], 'access_key_id'),
