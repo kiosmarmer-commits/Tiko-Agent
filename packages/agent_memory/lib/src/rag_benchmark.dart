@@ -178,3 +178,323 @@ class RagBenchmark {
     );
   }
 }
+
+/// F25 — Harness evaluasi memori jangka panjang bergaya LongMemEval
+/// (arXiv 2410.10813, ICLR 2025): deterministik, tanpa korpus eksternal,
+/// dan menguji kemampuan **bi-temporal** (Zep/Graphiti, arXiv 2501.13956) —
+/// fakta ter-supersede tidak boleh bocor ke jawaban sekarang, tetapi tetap
+/// harus terlihat untuk titik waktu sebelumnya.
+///
+/// Tipe pertanyaan (subset yang relevan untuk memori Tiko):
+/// - `temporal_reasoning` — jawaban bergantung titik waktu query.
+/// - `knowledge_update` — fakta lama dikoreksi fakta baru; query "sekarang"
+///   harus lupa versi lama, query point-in-time tetap mengingatnya.
+/// - `abstention` — memori tidak memuat jawaban; sistem harus abstain
+///   (tidak mengembalikan apa pun) alih-alih mengarang.
+/// - `multi_session` — jawaban tersebar di lebih dari satu sesi.
+
+/// Tipe pertanyaan LongMemEval-style.
+enum LongMemEvalType {
+  temporalReasoning('temporal_reasoning'),
+  knowledgeUpdate('knowledge_update'),
+  abstention('abstention'),
+  multiSession('multi_session');
+
+  const LongMemEvalType(this.name);
+  final String name;
+
+  static LongMemEvalType fromName(Object? value) => LongMemEvalType.values
+      .firstWhere((t) => t.name == value, orElse: () => LongMemEvalType.multiSession);
+}
+
+/// Satu sesi episode: fakta-fakta yang terekam pada waktu [at].
+class LongMemEvalSession {
+  const LongMemEvalSession({
+    required this.id,
+    required this.at,
+    required this.facts,
+  });
+
+  factory LongMemEvalSession.fromJson(Map<String, dynamic> json) =>
+      LongMemEvalSession(
+        id: json['id'] as String? ?? '',
+        at: DateTime.tryParse(json['at'] as String? ?? '')?.toUtc() ??
+            DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        facts: [
+          for (final v in json['facts'] as List? ?? const [])
+            if (v is String) v,
+        ],
+      );
+
+  final String id;
+  final DateTime at;
+  final List<String> facts;
+}
+
+/// Satu pertanyaan evaluasi berlabel.
+class LongMemEvalQuestion {
+  const LongMemEvalQuestion({
+    required this.id,
+    required this.type,
+    required this.question,
+    required this.expectTerms,
+    this.forbidTerms = const [],
+    this.queriedAt,
+    this.expectAbstain = false,
+    this.description,
+  });
+
+  factory LongMemEvalQuestion.fromJson(Map<String, dynamic> json) =>
+      LongMemEvalQuestion(
+        id: json['id'] as String? ?? '',
+        type: LongMemEvalType.fromName(json['type']),
+        question: json['question'] as String? ?? '',
+        expectTerms: [
+          for (final v in json['expect_terms'] as List? ?? const [])
+            if (v is String) v,
+        ],
+        forbidTerms: [
+          for (final v in json['forbid_terms'] as List? ?? const [])
+            if (v is String) v,
+        ],
+        queriedAt: DateTime.tryParse(json['queried_at'] as String? ?? '')?.toUtc(),
+        expectAbstain: json['expect_abstain'] == true,
+        description: json['description'] as String?,
+      );
+
+  final String id;
+  final LongMemEvalType type;
+  final String question;
+
+  /// Term (substring, case-insensitive) yang wajib tercakup jawaban.
+  final List<String> expectTerms;
+
+  /// Term yang TIDAK boleh muncul (mis. nilai lama yang sudah dikoreksi).
+  final List<String> forbidTerms;
+
+  /// Titik waktu query; null = waktu sesi terakhir (sekarang).
+  final DateTime? queriedAt;
+
+  /// True = memori harus abstain (tidak ada hit valid).
+  final bool expectAbstain;
+  final String? description;
+}
+
+/// Fixture evaluasi: sesi episode + pertanyaan berlabel.
+class LongMemEvalFixture {
+  const LongMemEvalFixture({required this.sessions, required this.questions});
+
+  factory LongMemEvalFixture.fromJson(Map<String, dynamic> json) =>
+      LongMemEvalFixture(
+        sessions: [
+          for (final v in json['sessions'] as List? ?? const [])
+            if (v is Map<String, dynamic>) LongMemEvalSession.fromJson(v),
+        ],
+        questions: [
+          for (final v in json['questions'] as List? ?? const [])
+            if (v is Map<String, dynamic>) LongMemEvalQuestion.fromJson(v),
+        ],
+      );
+
+  factory LongMemEvalFixture.fromFile(String path) =>
+      LongMemEvalFixture.fromJson(
+        jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>,
+      );
+
+  final List<LongMemEvalSession> sessions;
+  final List<LongMemEvalQuestion> questions;
+
+  /// Waktu sesi terakhir (baseline "sekarang" untuk pertanyaan tanpa
+  /// queried_at eksplisit).
+  DateTime get lastSessionAt => sessions.isEmpty
+      ? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)
+      : sessions.map((s) => s.at).reduce((a, b) => a.isAfter(b) ? a : b);
+}
+
+/// Abstraksi memori yang dievaluasi harness: indeks bi-temporal minimal.
+/// Implementasinya bisa [InMemoryTemporalIndex] (referensi deterministik)
+/// atau adapter store nyata (mis. `SqliteMemoryStore.searchAt`).
+abstract class LongMemEvalMemory {
+  /// Fakta (teks) yang valid pada [at] dan relevan dengan [query].
+  List<String> factsValidAt(DateTime at, {required String query});
+}
+
+/// Indeks bi-temporal referensi — deterministik, pure Dart, tanpa
+/// ketergantungan native. Fakta valid bila validFrom <= at < validUntil.
+/// Matching token case-insensitive; skor = jumlah token query yang cocok,
+/// tie-break terbaru lebih dulu. Tidak pernah melempar.
+class InMemoryTemporalIndex implements LongMemEvalMemory {
+  final List<_TemporalFact> _facts = [];
+
+  void add({
+    required String text,
+    required DateTime recordedAt,
+    DateTime? validFrom,
+    DateTime? validUntil,
+  }) {
+    _facts.add(_TemporalFact(
+      text: text,
+      recordedAt: recordedAt.toUtc(),
+      validFrom: validFrom?.toUtc(),
+      validUntil: validUntil?.toUtc(),
+    ));
+  }
+
+  /// Tandai fakta yang teksnya persis [text] berhenti berlaku mulai [asOf]
+  /// (meniru `invalidateFact` pada store nyata).
+  void invalidate(String text, {DateTime? asOf}) {
+    final until = (asOf ?? DateTime.now().toUtc()).toUtc();
+    for (final f in _facts) {
+      if (f.text == text && (f.validUntil == null || f.validUntil!.isAfter(until))) {
+        f.validUntil = until;
+      }
+    }
+  }
+
+  @override
+  List<String> factsValidAt(DateTime at, {required String query}) {
+    final t = at.toUtc();
+    final qTokens = _tokens(query);
+    final scored = <(double, DateTime, String)>[];
+    for (final f in _facts) {
+      // Bi-temporal dua dimensi: fakta belum terekam pada [t] (transaction
+      // time) tidak boleh terlihat, sekalipun event-time-nya mencakup [t].
+      if (f.recordedAt.isAfter(t)) continue;
+      if (f.validFrom != null && t.isBefore(f.validFrom!)) continue;
+      if (f.validUntil != null && !t.isBefore(f.validUntil!)) continue;
+      final textTokens = _tokens(f.text);
+      var hits = 0;
+      for (final q in qTokens) {
+        if (textTokens.contains(q)) hits++;
+      }
+      if (qTokens.isNotEmpty && hits == 0) continue;
+      scored.add((hits.toDouble(), f.recordedAt, f.text));
+    }
+    scored.sort((a, b) {
+      final byScore = b.$1.compareTo(a.$1);
+      if (byScore != 0) return byScore;
+      return b.$2.compareTo(a.$2);
+    });
+    return [for (final s in scored) s.$3];
+  }
+
+  static Set<String> _tokens(String text) => RegExp(r'[a-z0-9]+')
+      .allMatches(text.toLowerCase())
+      .map((m) => m.group(0)!)
+      .toSet();
+}
+
+class _TemporalFact {
+  _TemporalFact({
+    required this.text,
+    required this.recordedAt,
+    this.validFrom,
+    this.validUntil,
+  });
+
+  final String text;
+  final DateTime recordedAt;
+  DateTime? validFrom;
+  DateTime? validUntil;
+}
+
+/// Laporan evaluasi LongMemEval-style: akurasi keseluruhan + per tipe.
+class LongMemEvalReport {
+  const LongMemEvalReport({
+    required this.totalQuestions,
+    required this.correct,
+    required this.accuracy,
+    required this.abstentionCorrect,
+    required this.perType,
+    required this.perQuestion,
+  });
+
+  final int totalQuestions;
+  final int correct;
+
+  /// Proporsi pertanyaan yang dijawab benar (0..1).
+  final double accuracy;
+
+  /// Benar khusus tipe abstention (jumlah).
+  final int abstentionCorrect;
+  final Map<String, double> perType;
+  final List<Map<String, dynamic>> perQuestion;
+
+  Map<String, dynamic> toJson() => {
+        'total_questions': totalQuestions,
+        'correct': correct,
+        'accuracy': accuracy,
+        'abstention_correct': abstentionCorrect,
+        'per_type': perType,
+        'per_question': perQuestion,
+      };
+}
+
+/// Harness LongMemEval-style — murni deterministik, gate-able di CI.
+class LongMemEval {
+  const LongMemEval();
+
+  /// Menjalankan [fixture] di atas [memory]; mengembalikan laporan
+  /// akurasi per tipe. Kriteria benar:
+  /// - abstention: tidak ada fakta valid yang ter-retrieve.
+  /// - lainnya: semua [LongMemEvalQuestion.expectTerms] tercakup fakta
+  ///   hasil retrieval DAN tidak ada [LongMemEvalQuestion.forbidTerms]
+  ///   yang muncul (case-insensitive).
+  Future<LongMemEvalReport> run(
+    LongMemEvalMemory memory,
+    LongMemEvalFixture fixture,
+  ) async {
+    final perTypeTotal = <String, int>{};
+    final perTypeCorrect = <String, int>{};
+    var correct = 0;
+    var abstentionCorrect = 0;
+    final perQuestion = <Map<String, dynamic>>[];
+
+    for (final q in fixture.questions) {
+      final at = q.queriedAt ?? fixture.lastSessionAt;
+      final hits = memory.factsValidAt(at, query: q.question);
+      final joined = hits.join('\n').toLowerCase();
+
+      final type = q.type.name;
+      perTypeTotal.update(type, (v) => v + 1, ifAbsent: () => 1);
+
+      var ok = false;
+      if (q.expectAbstain) {
+        ok = hits.isEmpty;
+        if (ok) abstentionCorrect++;
+      } else {
+        final hasAll =
+            q.expectTerms.every((t) => joined.contains(t.toLowerCase()));
+        final clean = q.forbidTerms
+            .every((t) => !joined.contains(t.toLowerCase()));
+        ok = hasAll && clean;
+      }
+      if (ok) {
+        correct++;
+        perTypeCorrect.update(type, (v) => v + 1, ifAbsent: () => 1);
+      }
+      perQuestion.add({
+        'id': q.id,
+        'type': type,
+        'correct': ok,
+        'hit_count': hits.length,
+        if (q.description != null) 'description': q.description,
+      });
+    }
+
+    final perType = <String, double>{
+      for (final e in perTypeTotal.entries)
+        e.key: (perTypeCorrect[e.key] ?? 0) / e.value,
+    };
+
+    return LongMemEvalReport(
+      totalQuestions: fixture.questions.length,
+      correct: correct,
+      accuracy:
+          fixture.questions.isEmpty ? 0 : correct / fixture.questions.length,
+      abstentionCorrect: abstentionCorrect,
+      perType: perType,
+      perQuestion: perQuestion,
+    );
+  }
+}

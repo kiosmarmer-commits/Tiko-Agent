@@ -343,6 +343,8 @@ class Fact {
     this.confidence = 0.7,
     this.ttlDays,
     this.state = 'active',
+    this.validFrom,
+    this.validUntil,
   });
 
   final String id;
@@ -359,6 +361,25 @@ class Fact {
   final double confidence;
   final int? ttlDays;
   final String state; // candidate | pending | active | rejected
+
+  /// Bi-temporal (F25, ala Zep/Graphiti arXiv 2501.13956): masa berlaku
+  /// **event-time** fakta di dunia — terpisah dari [createdAt] (transaction
+  /// time kapan baris dicatat). Null = tanpa batas sisi tsb (legacy data:
+  /// selalu valid). Fakta yang dikoreksi tidak dihapus, melainkan
+  /// `validUntil`-nya diset — query point-in-time tetap bisa menjawab
+  /// "apa yang benar pada waktu T".
+  final DateTime? validFrom;
+  final DateTime? validUntil;
+
+  /// Aktif (valid) pada [now]: validFrom <= now < validUntil.
+  bool isActiveAt(DateTime now) {
+    final t = now.toUtc();
+    final from = validFrom?.toUtc();
+    final until = validUntil?.toUtc();
+    if (from != null && t.isBefore(from)) return false;
+    if (until != null && !t.isBefore(until)) return false;
+    return true;
+  }
 
   /// Untrusted sources must not escalate privilege.
   bool get isUntrusted => switch (provenance) {
@@ -396,6 +417,8 @@ class Fact {
         'confidence': confidence,
         'ttl_days': ttlDays,
         'state': state,
+        'valid_from': validFrom?.toUtc().toIso8601String(),
+        'valid_until': validUntil?.toUtc().toIso8601String(),
       };
 }
 
