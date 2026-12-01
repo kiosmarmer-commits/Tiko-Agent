@@ -38,6 +38,7 @@
 | F21 — Mission board GUI & CLI | Papan misi + autopilot + retention di Flutter/CLI | ✅ selesai | REST `POST /v1/mission/scan`; halaman Flutter `Mission board` (kartu + Kerjakan, panel autopilot Jeda/Lanjut, retensi + reset); CLI `tiko mission execute|autopilot|retention`; tabel status fase §1 dilengkapi F15–F20 — lihat §22 |
 | F22 — Native FFI opsional | Akselerasi native fail-closed (Argon2id, BLAS dot, llama.cpp) | ✅ selesai | `NativeArgon2` (libargon2 → SecretStore unlock cepat), `NativeBlas` (cblas_ddot → BruteForceVectorIndex), `LlamaCppProvider` (inferensi lokal via FFI, config `providers.chat.*.type: llama_cpp` + `model_path`) — semuanya optional + fallback pure Dart — lihat §23 |
 | F23 — Kompaksi delta ACE | Playbook bullet delta anti context-collapse | ✅ selesai | `DeltaCompactor` (agent_core): ringkasan persist sebagai playbook append-only — bullet lama tak pernah direwrite, hanya pesan unseen (hash sha256) didistilasi jadi delta bullet (LLM auxiliar bila ada, fallback heuristik), merge deterministik (dedupe/evict FIFO cap); wiring `/compact` + idle compaction via config `agent.delta_compaction` (default off) — lihat §24 |
+| F24 — LlamaCppProvider v2 | Worker isolate persisten (model load sekali) + prompt format opsional | ✅ selesai | `LlamaCppProvider` v2: model dimuat sekali per provider di worker isolate berumur panjang (v1: spawn + load model per turn — dominan pada loop agent), protokol JSON-map serial ber-id, respawn-on-crash, `close()` idempoten; `prompt_format: plain\|chatml` (default plain = format v1 byte-identik); fail-closed & opaque-params dipertahankan — lihat §25 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -632,3 +633,49 @@ akumulasi pengetahuan.
 
 Semua bullet lama dipertahankan verbatim — kompaksi berulang tidak pernah
 menggerus pengetahuan yang sudah terakumulasi.
+
+## 25. Fase F24 — LlamaCppProvider v2 (worker isolate persisten + prompt format)
+
+Masalah: v1 (F22) menjalankan seluruh generasi via `Isolate.run` per
+panggilan `chat()` — setiap turn agent membayar spawn isolate +
+`llama_backend_init` + **`llama_model_load_from_file`** dari nol. Pada loop
+agent (bot/scheduler yang memanggil LLM berkali-kali per menit), pemuatan
+model dan prefill mendominasi waktu step (riset agent-loop menunjukkan ~77%
+waktu habis di prefill, bukan decode — arXiv 2508.08192). Pointer native
+tidak dapat menyeberang antar isolate, sehingga model harus tinggal di satu
+isolate yang hidup terus.
+
+1. **Worker isolate persisten** — ✅: `_LlamaWorkerHost` (isolate utama) +
+   `_llamaWorkerMain` (top-level, dapat di-spawn). Model dimuat **sekali per
+   provider**; context dibuat/dibebaskan per request; protokol JSON-map via
+   SendPort/ReceivePort dengan id korelasi; request diproses serial oleh
+   event-loop worker (amat cocok untuk decode single-context).
+2. **Respon gagal yang rapi** — ✅: kesalahan per-request dikirim sebagai
+   result `ok:false` (worker tetap hidup); worker mati/crash → semua
+   request pending di-fail-kan rapi dan isolate baru di-spawn otomatis pada
+   panggilan berikutnya (respawn-on-crash, tanpa deadlock); init gagal
+   (lib/model) → pesan `fatal` → `LlmError('native_error')`.
+3. **`close()` idempoten** — ✅: worker di-kill dan model terbebas saat
+   provider ditutup; dipakai daemon saat shutdown provider lokal.
+4. **Format prompt opsional** — ✅: config
+   `providers.chat.<id>.prompt_format: plain|chatml` (default `plain` =
+   byte-identik format v1 `SYSTEM:/USER:/ASSISTANT:`). `chatml` merender
+   template ChatML eksplisit (`<|im_start|>role\n...<|im_end|>`) —
+   deterministik dan dapat diuji, tanpa menyentuh ABI.
+5. **Keputusan fail-closed yang dipertahankan** — ✅ (dokumentasi jujur):
+   - `llama_chat_apply_template` TIDAK di-bind: dua varian ABI simbol
+     bernama sama berdampingan antar versi llama.cpp (`(tmpl, chat, ...)`
+     vs `(model, tmpl, chat, ...)`) — probing berisiko segfault. ChatML
+     opsional adalah jalur amannya.
+   - Embedding via FFI tetap tidak tersedia (`embed()` kosong): perlu flip
+     flag `embeddings` di tengah `llama_context_params` yang offset-nya
+     rapuh antar versi — melanggar prinsip opaque-params.
+   - Tool calling tetap `false`; KV-cache lintas-turn dan speculative
+     decoding ditunda ke PR lanjutan.
+6. **Uji** — ✅: `llama_cpp_provider_test.dart` — stub gcc diinstrumentasi
+   (`stub_model_loads`, `stub_last_prompt`, `stub_set_decode_zero`) untuk
+   verifikasi end-to-end via worker nyata: dua turn → `stub_model_loads`
+   tetap 1 (model tidak di-reload), prompt plain default tak berubah,
+   `close()` + chat → respawn (loads 2), provider chatml → prompt
+   `<|im_start|>user/...<|im_end|>` (loads 3, worker terpisah); test ABI
+   by-value lama tetap utuh.

@@ -7,8 +7,9 @@ import 'dart:isolate';
 import 'package:agent_core/agent_core.dart';
 import 'package:ffi/ffi.dart';
 
-/// Provider LLM lokal via FFI ke `libllama.so` (F22, P2): inferensi on-device
-/// tanpa subprocess — sejalan dengan tujuan "AI agent mandiri dan independen".
+/// Provider LLM lokal via FFI ke `libllama.so` (F22, P2; v2 di F24):
+/// inferensi on-device tanpa subprocess — sejalan dengan tujuan
+/// "AI agent mandiri dan independen".
 ///
 /// Desain fail-closed dan tahan-ABI:
 /// - [tryCreate] mengembalikan null bila library tidak dapat dimuat; factory
@@ -22,17 +23,37 @@ import 'package:ffi/ffi.dart';
 ///   saat load, tidak ada = provider tidak tersedia.
 /// - Greedy decode (argmax logits) tanpa sampler — deterministik dan
 ///   meminimalkan simbol yang di-bind.
-/// - Generasi berjalan di isolate terpisah dengan context per-panggilan agar
-///   event loop daemon tidak terblokir; batas token bounded (clamp 1..1024).
 ///
-/// Batas jujur v1: raw completion (tanpa chat template model), tanpa tool
-/// calling, tanpa embedding; hasil dikirim sebagai satu delta setelah
-/// generasi selesai (streaming kasar).
+/// v2 (F24) — worker isolate persisten:
+/// - Model dimuat **sekali per provider** di worker isolate berumur panjang
+///   (v1: `Isolate.run` per turn → spawn isolate + `llama_model_load_from_file`
+///   setiap panggilan; pada loop agent, pemuatan model/prefill mendominasi
+///   waktu step).
+/// - Protokol JSON-map via SendPort/ReceivePort; request serial ber-id
+///   korelasi; context dibuat/dibebaskan per request, model tetap hidup.
+/// - Worker mati/crash → semua request pending gagal rapi; isolate baru
+///   di-spawn otomatis pada panggilan berikutnya (respawn-on-crash).
+/// - [close] menghentikan worker dan membebaskan model (idempoten).
+/// - Format prompt opsional `prompt_format`: `chatml` (template ChatML
+///   eksplisit) atau `plain` (default — byte-identik dengan format v1).
+///
+/// Batas jujur (diteruskan dari v1, dokumentasi disengaja):
+/// - Chat template bawaan model (`llama_chat_apply_template`) tidak di-bind:
+///   dua varian ABI simbol bernama sama berdampingan antar versi llama.cpp —
+///   probing berisiko segfault, melanggar prinsip fail-closed. ChatML
+///   opsional adalah jalur aman yang deterministik.
+/// - Embedding via FFI tidak tersedia (`embed()` tetap kosong): memerlukan
+///   flip flag `embeddings` di tengah `llama_context_params` yang offset-nya
+///   rapuh antar versi — melanggar prinsip opaque-params.
+/// - Tool calling tetap `false`; KV-cache lintas-turn dan speculative
+///   decoding ditunda ke PR lanjutan.
 class LlamaCppProvider implements LlmProvider {
   LlamaCppProvider._({
     required this.id,
     required this.modelPath,
     this.contextTokens = 0,
+    this.libPathOverride,
+    this.promptFormat = 'plain',
   });
 
   @override
@@ -43,6 +64,14 @@ class LlamaCppProvider implements LlmProvider {
 
   /// Override ukuran context; 0 = pakai default params libllama.
   final int contextTokens;
+
+  /// Path library eksplisit (seam test); null = kandidat env/system.
+  final String? libPathOverride;
+
+  /// Format prompt: `plain` (default, format v1) atau `chatml`.
+  final String promptFormat;
+
+  bool get _chatml => promptFormat == 'chatml';
 
   @override
   final Capabilities capabilities = const Capabilities(
@@ -56,35 +85,44 @@ class LlamaCppProvider implements LlmProvider {
   @override
   Future<List<double>> embed(String text) async => const [];
 
+  /// Worker isolate persisten (dibuat malas pada [chat] pertama).
+  _LlamaWorkerHost? _host;
+
   static LlamaCppProvider? tryCreate({
     required String id,
     required String modelPath,
     int contextTokens = 0,
+    String? libPathOverride,
+    String? promptFormat,
   }) {
-    final lib = _LlamaLib.open();
+    final lib = _LlamaLib.openFor(libPathOverride);
     if (lib == null) return null;
+    final format = promptFormat == 'chatml' ? 'chatml' : 'plain';
     return LlamaCppProvider._(
       id: id,
       modelPath: modelPath,
       contextTokens: contextTokens,
+      libPathOverride: libPathOverride,
+      promptFormat: format,
     );
   }
 
   @override
   Stream<LlmEvent> chat(ChatRequest req) async* {
-    final prompt = _promptFromMessages(req.messages);
-    if (prompt.isEmpty) {
-      yield const LlmError('llama_cpp: prompt kosong', code: 'invalid_request');
+    if (req.messages.isEmpty) {
+      yield const LlmError('llama_cpp: messages kosong',
+          code: 'invalid_request');
       return;
     }
     final maxTokens = (req.maxTokens ?? 256).clamp(1, 1024);
     try {
-      final text = await Isolate.run(() => _generateSync(
-            modelPath: modelPath,
-            prompt: prompt,
-            maxTokens: maxTokens,
-            contextOverride: contextTokens,
-          ));
+      final host = _host ??= _LlamaWorkerHost(
+        modelPath: modelPath,
+        contextTokens: contextTokens,
+        libPathOverride: libPathOverride,
+        chatml: _chatml,
+      );
+      final text = await host.complete(req.messages, maxTokens);
       if (text.isEmpty) {
         yield const LlmError('llama_cpp: tidak ada output', code: 'empty');
         return;
@@ -96,9 +134,25 @@ class LlamaCppProvider implements LlmProvider {
     }
   }
 
+  /// Menghentikan worker isolate dan membebaskan model. Idempoten.
+  Future<void> close() async {
+    await _host?.close();
+    _host = null;
+  }
+
   /// Raw completion prompt bergaya chat sederhana (tanpa template model).
-  static String _promptFromMessages(List<ChatMessage> messages) {
+  static String _promptFromMessages(
+    List<ChatMessage> messages, {
+    required bool chatml,
+  }) {
     final buf = StringBuffer();
+    if (chatml) {
+      for (final m in messages) {
+        buf.write('<|im_start|>${m.role}\n${m.content}<|im_end|>\n');
+      }
+      buf.write('<|im_start|>assistant\n');
+      return buf.toString();
+    }
     for (final m in messages) {
       switch (m.role) {
         case 'system':
@@ -114,25 +168,212 @@ class LlamaCppProvider implements LlmProvider {
     buf.write('ASSISTANT:');
     return buf.toString();
   }
+}
 
-  /// Loop decode greedy — sinkron, dipanggil di isolate via [Isolate.run].
-  static String _generateSync({
-    required String modelPath,
-    required String prompt,
-    required int maxTokens,
-    required int contextOverride,
-  }) {
-    final lib = _LlamaLib.open();
-    if (lib == null) {
-      throw StateError('libllama tidak tersedia di isolate');
+/// Host worker di isolate utama: spawn isolate [_llamaWorkerMain], kirim
+/// request ber-id, gagal-kan pending saat worker mati, respawn pada
+/// panggilan berikutnya. Semua native (pointer model/context) tetap di
+/// dalam worker — pointer tidak dapat menyeberang antar isolate.
+class _LlamaWorkerHost {
+  _LlamaWorkerHost({
+    required this.modelPath,
+    required this.contextTokens,
+    required this.chatml,
+    this.libPathOverride,
+  });
+
+  final String modelPath;
+  final int contextTokens;
+  final bool chatml;
+  final String? libPathOverride;
+
+  Isolate? _isolate;
+  SendPort? _toWorker;
+  ReceivePort? _fromWorker;
+  final Map<int, Completer<String>> _pending = {};
+  var _nextId = 0;
+  Completer<SendPort>? _ready;
+
+  static const _initTimeout = Duration(minutes: 10);
+
+  Future<SendPort> _ensure() {
+    final existing = _toWorker;
+    if (existing != null) return Future.value(existing);
+    final inFlight = _ready;
+    if (inFlight != null) {
+      return inFlight.future.timeout(_initTimeout,
+          onTimeout: () =>
+              throw StateError('llama_cpp: worker tidak siap (timeout init)'));
     }
-    return _LlamaLib(lib).generate(
-      modelPath: modelPath,
-      prompt: prompt,
-      maxTokens: maxTokens,
-      contextOverride: contextOverride,
+    final ready = Completer<SendPort>();
+    _ready = ready;
+    final fromWorker = ReceivePort();
+    _fromWorker = fromWorker;
+    unawaited(() async {
+      try {
+        _isolate = await Isolate.spawn(_llamaWorkerMain, <dynamic, dynamic>{
+          'ready': fromWorker.sendPort,
+          'libPath': libPathOverride,
+          'modelPath': modelPath,
+          'contextTokens': contextTokens,
+        });
+      } catch (e) {
+        if (!ready.isCompleted) {
+          ready.completeError(StateError('llama_cpp: gagal spawn worker: $e'));
+        }
+        _resetPorts();
+      }
+    }());
+    fromWorker.listen(
+      (msg) => _onMessage(msg as Map, ready),
+      onDone: () {
+        // Worker mati/crash: gagal-kan semua pending; [_ensure] berikutnya
+        // spawn ulang otomatis (respawn-on-crash).
+        _failAllPending(StateError('worker isolate keluar'));
+        if (!ready.isCompleted) {
+          ready.completeError(StateError('worker isolate keluar saat init'));
+        }
+        _resetPorts();
+      },
+      onError: (Object e) {
+        _failAllPending(StateError('worker error: $e'));
+        if (!ready.isCompleted) ready.completeError(StateError('$e'));
+        _resetPorts();
+      },
     );
+    return ready.future.timeout(_initTimeout,
+        onTimeout: () =>
+            throw StateError('llama_cpp: worker tidak siap (timeout init)'));
   }
+
+  void _onMessage(Map msg, Completer<SendPort> ready) {
+    switch (msg['type'] as String?) {
+      case 'ready':
+        _toWorker = msg['reply'] as SendPort;
+        if (!ready.isCompleted) ready.complete(_toWorker);
+      case 'result':
+        final c = _pending.remove(msg['id']);
+        if (c == null || c.isCompleted) return;
+        if (msg['ok'] == true) {
+          c.complete(msg['text'] as String? ?? '');
+        } else {
+          c.completeError(StateError('${msg['error'] ?? 'kesalahan worker'}'));
+        }
+      case 'fatal':
+        final err = StateError('${msg['error'] ?? 'worker fatal'}');
+        if (!ready.isCompleted) ready.completeError(err);
+        _failAllPending(err);
+        _resetPorts();
+      default:
+        break; // Pesan tak dikenal diabaikan (toleran evolusi protokol).
+    }
+  }
+
+  void _failAllPending(Object error) {
+    for (final c in _pending.values) {
+      if (!c.isCompleted) c.completeError(error);
+    }
+    _pending.clear();
+  }
+
+  void _resetPorts() {
+    _toWorker = null;
+    _ready = null;
+    _fromWorker?.close();
+    _fromWorker = null;
+    _isolate = null;
+  }
+
+  /// Satu turn chat: pastikan worker hidup, kirim prompt terformat, tunggu
+  /// hasil. Diproses serial oleh event-loop worker.
+  Future<String> complete(List<ChatMessage> messages, int maxTokens) async {
+    final toWorker = await _ensure();
+    final id = _nextId++;
+    final prompt =
+        LlamaCppProvider._promptFromMessages(messages, chatml: chatml);
+    final c = Completer<String>();
+    _pending[id] = c;
+    toWorker.send(<dynamic, dynamic>{
+      'id': id,
+      'prompt': prompt,
+      'maxTokens': maxTokens,
+    });
+    return c.future;
+  }
+
+  Future<void> close() async {
+    _failAllPending(StateError('provider ditutup'));
+    final isolate = _isolate;
+    _resetPorts();
+    isolate?.kill(priority: Isolate.immediate);
+  }
+}
+
+/// Entry point worker isolate (top-level agar dapat di-spawn). Memuat model
+/// sekali, lalu melayani request `{'id','prompt','maxTokens'}` dengan result
+/// `{'type':'result','id','ok','text'|'error'}`. Kesalahan per-request tidak
+/// mematikan worker; kegagalan init (lib/model) → pesan `fatal`.
+void _llamaWorkerMain(Map<dynamic, dynamic> init) {
+  final readyPort = init['ready'] as SendPort;
+  final libPath = init['libPath'] as String?;
+  final modelPath = init['modelPath'] as String;
+  final contextOverride = init['contextTokens'] as int? ?? 0;
+
+  void fatal(String error) {
+    readyPort.send(<dynamic, dynamic>{'type': 'fatal', 'error': error});
+  }
+
+  final opened = _LlamaLib.openExact(libPath);
+  if (opened == null) {
+    fatal('libllama tidak tersedia (path: ${libPath ?? 'env/system'})');
+    return;
+  }
+  final lib = _LlamaLib(opened);
+  if (!lib.bindSymbols()) {
+    fatal('ABI libllama tidak cocok (simbol wajib hilang)');
+    return;
+  }
+  lib.initBackend();
+  final model = lib.loadModel(modelPath);
+  if (model == nullptr) {
+    fatal('gagal memuat model: $modelPath');
+    return;
+  }
+
+  final reply = ReceivePort();
+  readyPort.send(<dynamic, dynamic>{'type': 'ready', 'reply': reply.sendPort});
+  reply.listen((msg) {
+    final map = msg as Map;
+    final id = map['id'] as int;
+    void sendResult(bool ok, {String? text, String? error}) {
+      readyPort.send(<dynamic, dynamic>{
+        'type': 'result',
+        'id': id,
+        'ok': ok,
+        'text': text,
+        'error': error,
+      });
+    }
+
+    var ctx = Pointer<Void>.fromAddress(0);
+    try {
+      ctx = lib.createContext(model, contextOverride);
+      if (ctx == nullptr) {
+        throw StateError('gagal membuat context');
+      }
+      final text = lib.generateWith(
+        ctx,
+        model,
+        map['prompt'] as String,
+        map['maxTokens'] as int,
+      );
+      sendResult(true, text: text);
+    } catch (e) {
+      sendResult(false, error: '$e');
+    } finally {
+      if (ctx != nullptr) lib.freeContext(ctx);
+    }
+  });
 }
 
 /// Subset C API llama.cpp (pin ABI late-2025). Pointer model/context opaque
@@ -143,6 +384,23 @@ class _LlamaLib {
   final DynamicLibrary _lib;
 
   static DynamicLibrary? _cached;
+
+  /// Buka library untuk gating [LlamaCppProvider.tryCreate]: path eksplisit
+  /// (seam test) atau kandidat env/system (cached).
+  static DynamicLibrary? openFor(String? libPathOverride) =>
+      openExact(libPathOverride) ?? open();
+
+  /// Buka path eksplisit (tanpa cache); null → kandidat env/system.
+  static DynamicLibrary? openExact(String? path) {
+    if (path == null || path.isEmpty) return null;
+    try {
+      final lib = DynamicLibrary.open(path);
+      if (_LlamaLib(lib).bindSymbols()) return lib;
+    } catch (_) {
+      // best-effort
+    }
+    return null;
+  }
 
   static DynamicLibrary? open() {
     if (_cached != null) return _cached;
@@ -155,7 +413,7 @@ class _LlamaLib {
     for (final candidate in candidates) {
       try {
         final lib = DynamicLibrary.open(candidate);
-        if (_LlamaLib(lib)._bindSymbols()) {
+        if (_LlamaLib(lib).bindSymbols()) {
           return _cached = lib;
         }
       } catch (_) {
@@ -258,7 +516,7 @@ class _LlamaLib {
 
   int Function(Pointer<Void>)? _eosFn;
 
-  bool _bindSymbols() {
+  bool bindSymbols() {
     try {
       // Akses lazy member memicu lookup — verifikasi semua simbol wajib.
       _defaultModelParams;
@@ -284,43 +542,39 @@ class _LlamaLib {
 
   static bool _backendReady = false;
 
-  String generate({
-    required String modelPath,
-    required String prompt,
-    required int maxTokens,
-    required int contextOverride,
-  }) {
+  void initBackend() {
     if (!_backendReady) {
       _backendInit();
       _backendReady = true;
     }
-    final modelPathPtr = modelPath.toNativeUtf8();
-    Pointer<Void>? modelPtr;
+  }
+
+  Pointer<Void> loadModel(String path) {
+    final pathPtr = path.toNativeUtf8();
     try {
-      modelPtr = _loadModel(modelPathPtr, _defaultModelParams());
-      if (modelPtr == nullptr) {
-        throw StateError('gagal memuat model: $modelPath');
-      }
-      final ctxParams = _defaultContextParams();
-      if (contextOverride > 0) {
-        ctxParams.nCtx = contextOverride;
-      }
-      final ctx = _initContext(modelPtr, ctxParams);
-      if (ctx == nullptr) {
-        throw StateError('gagal membuat context');
-      }
-      try {
-        return _generateWith(ctx, modelPtr, prompt, maxTokens);
-      } finally {
-        _ctxFree(ctx);
-      }
+      return _loadModel(pathPtr, _defaultModelParams());
     } finally {
-      if (modelPtr != null && modelPtr != nullptr) _modelFree(modelPtr);
-      calloc.free(modelPathPtr);
+      calloc.free(pathPtr);
     }
   }
 
-  String _generateWith(
+  void freeModel(Pointer<Void> model) {
+    if (model != nullptr) _modelFree(model);
+  }
+
+  Pointer<Void> createContext(Pointer<Void> model, int contextOverride) {
+    final ctxParams = _defaultContextParams();
+    if (contextOverride > 0) {
+      ctxParams.nCtx = contextOverride;
+    }
+    return _initContext(model, ctxParams);
+  }
+
+  void freeContext(Pointer<Void> ctx) {
+    if (ctx != nullptr) _ctxFree(ctx);
+  }
+
+  String generateWith(
       Pointer<Void> ctx, Pointer<Void> model, String prompt, int maxTokens) {
     final nCtx = _nCtx(ctx);
     if (nCtx <= 0) throw StateError('context tidak valid');
