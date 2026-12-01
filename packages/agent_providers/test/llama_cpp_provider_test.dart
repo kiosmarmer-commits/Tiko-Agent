@@ -164,7 +164,10 @@ int32_t llama_decode(struct llama_context * ctx, llama_batch batch) {
 
 float * llama_get_logits_ith(struct llama_context * ctx, int32_t i) {
     (void)ctx; (void)i;
-    static float logits[4] = {0.5f, 2.0f, 1.0f, -0.5f};
+    /* Ukuran penuh n_vocab: loop argmax di provider membaca logits[0..n_vocab)
+       — array 4 float membuat read out-of-bounds (crash di CI). Sisanya 0.0
+       (di bawah argmax 2.0). */
+    static float logits[128256] = {0.5f, 2.0f, 1.0f, -0.5f};
     return logits;
 }
 ''';
