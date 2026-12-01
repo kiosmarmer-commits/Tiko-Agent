@@ -14,6 +14,12 @@ class AuditLog {
   final SecretRedactor redactor;
   final List<Map<String, dynamic>> recent = [];
 
+  /// Penjaga monotonsitas: NTP/clock step bisa membuat `DateTime.now()`
+  /// mundur di tengah proses sehingga urutan entri audit terbalik (query
+  /// "terbaru dulu" jadi flaky). Timestamp dijamin non-turun dan unik
+  /// (min +1µs) per instance, tanpa mengubah makna waktu nyata.
+  DateTime _lastTs = DateTime.fromMicrosecondsSinceEpoch(0, isUtc: true);
+
   Future<void> log({
     required String sessionId,
     required String tool,
@@ -25,8 +31,13 @@ class AuditLog {
     String? error,
     bool taint = false,
   }) async {
+    var ts = DateTime.now().toUtc();
+    if (ts.isBefore(_lastTs)) {
+      ts = _lastTs.add(const Duration(microseconds: 1));
+    }
+    _lastTs = ts;
     final entry = {
-      'ts': DateTime.now().toUtc().toIso8601String(),
+      'ts': ts.toIso8601String(),
       'session': sessionId,
       'tool': tool,
       'args': redactor.redactMap(args),
