@@ -2,6 +2,7 @@ library;
 
 export 'src/in_memory_store.dart';
 export 'src/vector_index.dart';
+export 'src/native_blas.dart';
 export 'src/persistent_store.dart';
 export 'src/fts_index.dart';
 export 'src/chunk_vector_cache.dart';

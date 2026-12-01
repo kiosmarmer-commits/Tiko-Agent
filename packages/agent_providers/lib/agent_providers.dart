@@ -6,6 +6,7 @@ export 'src/openai_compat.dart';
 export 'src/openai_responses.dart';
 export 'src/azure_openai.dart';
 export 'src/bedrock_provider.dart';
+export 'src/llama_cpp_provider.dart';
 export 'src/credential_pool.dart';
 export 'src/oauth_device.dart';
 export 'src/provider_presets.dart';

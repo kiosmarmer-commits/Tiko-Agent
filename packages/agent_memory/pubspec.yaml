@@ -8,6 +8,7 @@ environment:
   sdk: ^3.8.0
 
 dependencies:
+  ffi: ^2.2.0
   agent_core:
     path: ../agent_core
   agent_security:

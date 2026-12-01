@@ -19,6 +19,7 @@ class ProviderConfig {
     this.modelTimeouts = const {},
     this.contextLength,
     this.discoverModels = false,
+    this.modelPath,
     this.apiVersion,
     this.region,
     this.accessKeyRef,
@@ -65,6 +66,10 @@ class ProviderConfig {
 
   /// Capability metadata: context window override for this provider.
   final int? contextLength;
+
+  /// Path file model native (F22, `llama_cpp`): file `.gguf` untuk
+  /// provider inferensi lokal via FFI.
+  final String? modelPath;
 
   /// When true, `tiko models <id>` queries the endpoint's model catalog.
   final bool discoverModels;
@@ -1676,6 +1681,14 @@ class TikoConfig {
             'harus berupa integer',
           ));
         }
+        final modelPathValue = v['model_path'];
+        if (modelPathValue != null &&
+            (modelPathValue is! String || modelPathValue.trim().isEmpty)) {
+          issues.add(ConfigIssue(
+            'providers.chat.$id.model_path',
+            'harus berupa string path file model (mis. .gguf) tidak kosong',
+          ));
+        }
         final discoverValue = v['discover_models'];
         if (discoverValue != null && discoverValue is! bool) {
           issues.add(ConfigIssue(
@@ -1744,6 +1757,9 @@ class TikoConfig {
           modelTimeouts: modelTimeouts,
           contextLength: contextValue is int ? contextValue : null,
           discoverModels: discoverValue == true,
+          modelPath: modelPathValue is String && modelPathValue.trim().isNotEmpty
+              ? modelPathValue.trim()
+              : null,
           apiVersion: apiVersionValue is String ? apiVersionValue : null,
           region: regionValue is String ? regionValue : null,
           accessKeyRef: secretRefOf(v['access_key_id'], 'access_key_id'),

@@ -112,6 +112,28 @@ class ProviderFactory {
     switch (effectiveType) {
       case 'mock':
         return MockLlmProvider(scenario: _mockScenario(c.scenario));
+      case 'llama_cpp':
+        // F22 (P2): inferensi lokal via FFI libllama — fail-closed: tanpa
+        // model_path atau tanpa library, konfigurasi ditolak dengan pesan
+        // jelas (pola sama dengan case 'bedrock').
+        final modelPath = c.modelPath ?? c.baseUrl;
+        if (modelPath == null || modelPath.isEmpty) {
+          throw ArgumentError(
+            "provider '${c.id}' (llama_cpp) butuh model_path (file .gguf)",
+          );
+        }
+        final llama = LlamaCppProvider.tryCreate(
+          id: c.id,
+          modelPath: modelPath,
+          contextTokens: c.contextLength ?? 0,
+        );
+        if (llama == null) {
+          throw ArgumentError(
+            "provider '${c.id}' (llama_cpp): libllama.so tidak ditemukan — "
+            'instal llama.cpp atau set TIKO_LLAMA_PATH ke path library',
+          );
+        }
+        return llama;
       case 'openai_compat':
         return OpenAiCompatProvider(
           id: c.id,
