@@ -944,5 +944,42 @@ a2ui:
         isTrue,
       );
     });
+
+    test('delta compaction default off, flag + cap bullet ter-parse', () {
+      final (cfg, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+agent:
+  delta_compaction: true
+  delta_compaction_max_bullets: 48
+''');
+      expect(cfg.deltaCompaction, isTrue);
+      expect(cfg.deltaCompactionMaxBullets, 48);
+
+      final (def, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+''');
+      expect(def.deltaCompaction, isFalse);
+      expect(def.deltaCompactionMaxBullets, 96);
+
+      final (clamped, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+agent:
+  delta_compaction_max_bullets: 99999
+''');
+      expect(clamped.deltaCompactionMaxBullets, 96,
+          reason: 'di luar 8..512 → fallback default 96');
+    });
   });
 }

@@ -14,6 +14,7 @@ export 'src/usage_pricing.dart';
 export 'src/credits_tracker.dart';
 export 'src/title_generator.dart';
 export 'src/compaction_events.dart';
+export 'src/compaction_delta.dart';
 export 'src/compaction_display.dart';
 export 'src/iteration_budget.dart';
 export 'src/turn_liveness.dart';

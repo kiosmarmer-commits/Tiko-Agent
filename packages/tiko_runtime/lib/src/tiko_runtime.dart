@@ -6074,6 +6074,15 @@ class TikoRuntime {
     int minMessages = 5,
     int minTokens = 0,
   }) async {
+    if (config.deltaCompaction) {
+      return _deltaCompactSessionCore(
+        sessionId,
+        channel: channel,
+        userKey: userKey,
+        minMessages: minMessages,
+        minTokens: minTokens,
+      );
+    }
     final history = await sessions.recent(sessionId, limit: 400);
     if (history.length < minMessages) {
       return (ok: false, message: 'Riwayat terlalu pendek untuk dikompres.');
@@ -6137,6 +6146,79 @@ class TikoRuntime {
           '${stats?.estTokensAfter ?? 0}. '
           'Ringkasan dipersist; ${config.compactorKeepLastN.clamp(2, 50)} '
           'pesan terakhir tetap utuh.',
+    );
+  }
+
+  /// F23 — pipeline kompaksi delta gaya ACE: pesan yang hash-nya belum
+  /// tercakup playbook didistilasi (LLM auxiliar bila ada, fallback
+  /// heuristik deterministik) menjadi delta bullet; bullet lama dipertahankan
+  /// verbatim tanpa rewrite (anti context-collapse, arXiv 2510.04618);
+  /// merge deterministik tanpa LLM. Persist via `compactSession` yang sama —
+  /// tanpa perubahan skema store.
+  Future<({bool ok, String message})> _deltaCompactSessionCore(
+    String sessionId, {
+    required String channel,
+    required String userKey,
+    int minMessages = 5,
+    int minTokens = 0,
+  }) async {
+    final history = await sessions.recent(sessionId, limit: 400);
+    if (history.length < minMessages) {
+      return (ok: false, message: 'Riwayat terlalu pendek untuk dikompres.');
+    }
+    if (minTokens > 0) {
+      final estTokens =
+          history.fold<int>(0, (s, m) => s + m.content.length) ~/ 4;
+      if (estTokens < minTokens) {
+        return (
+          ok: false,
+          message: 'Riwayat di bawah ambang token — dikompaksi dilewati.',
+        );
+      }
+    }
+    final session = await sessions.getOrCreate(
+      sessionId,
+      channel: channel,
+      userKey: userKey,
+    );
+    final delta = DeltaCompactor(
+      maxBullets: config.deltaCompactionMaxBullets,
+      llm: auxiliaryLlm(),
+    );
+    final r = await delta.merge(
+      existingSummary: session.summary,
+      messages: history,
+    );
+    if (!r.stats.changed) {
+      return (
+        ok: false,
+        message: 'Tidak ada pesan baru untuk playbook delta — dilewati.',
+      );
+    }
+    final persisted = await sessions.compactSession(
+      sessionId,
+      summary: r.summary,
+      keepLastMessages: config.compactorKeepLastN.clamp(2, 50),
+    );
+    if (!persisted) {
+      return (
+        ok: false,
+        message: 'Store sesi tidak mendukung kompresi persist — riwayat utuh.',
+      );
+    }
+    events.emit('context.compacted.delta', {
+      'session': sessionId,
+      ...r.stats.toJson(),
+    });
+    return (
+      ok: true,
+      message: 'Kompaksi delta selesai: ${r.stats.unseenMessages} pesan baru '
+          '→ ${r.stats.newBullets} bullet '
+          '(+${r.stats.keptBullets} lama dipertahankan, '
+          '${r.stats.duplicatesDropped} duplikat dibuang), '
+          '${r.stats.evictedBullets} di-evict, '
+          'LLM: ${r.stats.usedLlm ? "ya" : "fallback heuristik"}. '
+          '${config.compactorKeepLastN.clamp(2, 50)} pesan terakhir tetap utuh.',
     );
   }
 

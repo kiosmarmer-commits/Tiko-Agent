@@ -37,6 +37,7 @@
 | F20 — Mission escalation | Eskalasi quarantine + self-healing + reset | ✅ selesai | event `mission.quarantined` sekali per sumber, tool/REST retention list+reset, GC entri basi > 14 hari — lihat §21 |
 | F21 — Mission board GUI & CLI | Papan misi + autopilot + retention di Flutter/CLI | ✅ selesai | REST `POST /v1/mission/scan`; halaman Flutter `Mission board` (kartu + Kerjakan, panel autopilot Jeda/Lanjut, retensi + reset); CLI `tiko mission execute|autopilot|retention`; tabel status fase §1 dilengkapi F15–F20 — lihat §22 |
 | F22 — Native FFI opsional | Akselerasi native fail-closed (Argon2id, BLAS dot, llama.cpp) | ✅ selesai | `NativeArgon2` (libargon2 → SecretStore unlock cepat), `NativeBlas` (cblas_ddot → BruteForceVectorIndex), `LlamaCppProvider` (inferensi lokal via FFI, config `providers.chat.*.type: llama_cpp` + `model_path`) — semuanya optional + fallback pure Dart — lihat §23 |
+| F23 — Kompaksi delta ACE | Playbook bullet delta anti context-collapse | ✅ selesai | `DeltaCompactor` (agent_core): ringkasan persist sebagai playbook append-only — bullet lama tak pernah direwrite, hanya pesan unseen (hash sha256) didistilasi jadi delta bullet (LLM auxiliar bila ada, fallback heuristik), merge deterministik (dedupe/evict FIFO cap); wiring `/compact` + idle compaction via config `agent.delta_compaction` (default off) — lihat §24 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -593,3 +594,41 @@ mengorbankan portabilitas — asalkan kontrak fail-closed dijaga.
 
 Semua jalur native kini akselerator opsional — kehadirannya mempercepat,
 ketidakhadirannya tidak pernah mengubah perilaku semantik.
+
+## 24. Fase F23 — Kompaksi delta ACE (playbook bullet anti context-collapse)
+
+Masalah: pipeline persist `/compact` + idle compaction melakukan rewrite
+penuh — LLM meringkas ulang seluruh riwayat (termasuk ringkasan lama) setiap
+kali. Riset ACE (Agentic Context Engineering, arXiv 2510.04618, ICLR 2026)
+menunjukkan pola ini menyebabkan *context collapse* (detail tergerus setiap
+generasi) dan *brevity bias* (heuristik domain dibuang demi ringkasan
+singkat). Update delta kecil yang digabung deterministik mempertahankan
+akumulasi pengetahuan.
+
+1. **Playbook append-only** — ✅: `agent_core/compaction_delta.dart` —
+   `DeltaPlaybook` parse/render format persist versi
+   `[tiko-delta-playbook/1]` (bullet satu baris + marker `[#covered ...]`
+   hash pesan FIFO cap 512). Bullet lama TIDAK PERNAH ditulis ulang.
+2. **Distilasi delta saja** — ✅: hanya pesan yang hash sha256-nya belum
+   tercakup playbook yang jadi kandidat; LLM auxiliar diminta maksimal 8
+   bullet ≤240 char (hanya baris `- ` valid dipakai); tanpa LLM / gagal /
+   output invalid → fallback heuristik deterministik (kutipan pesan unseen
+   terbaru). Tidak pernah melempar.
+3. **Merge deterministik** — ✅: dedupe hash teks bullet, evict FIFO bullet
+   tertua saat melewati cap (clamp 8..512, default 96), coverage hash
+   dipertahankan. Ringkasan lama non-playbook (warisan kompaksi penuh)
+   di-seed jadi satu bullet utuh — pengetahuan lama tidak dibuang.
+4. **Wiring** — ✅: `_compactSessionCore` bercabang ke
+   `_deltaCompactSessionCore` bila config `agent.delta_compaction: true`
+   (default **off**, opt-in) + `agent.delta_compaction_max_bullets`;
+   persist via `compactSession` yang sama tanpa perubahan skema store;
+   event `context.compacted.delta` ber-statistik. `/compact` manual dan
+   idle compaction latar otomatis ikut jalur delta saat aktif.
+5. **Uji** — ✅: `agent_core/test/compaction_delta_test.dart` (15:
+   parse/render roundtrip, seed warisan, baris asing ditolak, fallback
+   heuristik, parsing LLM hanya `- `, bullet lama identik byte-per-byte,
+   unseen hash skip, dedupe, evict FIFO cap, LLM gagal → fallback, pesan
+   kosong) + `tiko_config_test.dart` (flag default off, parse, clamp).
+
+Semua bullet lama dipertahankan verbatim — kompaksi berulang tidak pernah
+menggerus pengetahuan yang sudah terakumulasi.
