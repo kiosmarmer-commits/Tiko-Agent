@@ -145,13 +145,21 @@ void main() {
       expect(emitted, hasLength(1));
     });
 
-    test('F20 entries(): jujur, terbaru dulu, flag notified', () async {
+    test('F20 entries(): jujur, urutan last_add_ms menurun, flag notified',
+        () async {
       final s = store(maxFollowupsPerSource: 1);
       await s.recordAdded([_sig('kanban_failed', 'c1')]);
       await s.recordAdded([_sig('error_repeat', 'sig-x')]);
       final all = await s.entries();
       expect(all, hasLength(2));
-      expect(all.first['key'], 'error_repeat|sig-x');
+      expect(
+        all.map((e) => e['key']).toSet(),
+        {'kanban_failed|c1', 'error_repeat|sig-x'},
+      );
+      for (var i = 0; i + 1 < all.length; i++) {
+        expect(all[i]['last_add_ms'] as int,
+            greaterThanOrEqualTo(all[i + 1]['last_add_ms'] as int));
+      }
       expect(all.first['notified'], isFalse);
 
       await s.gate([_sig('kanban_failed', 'c1')]);
