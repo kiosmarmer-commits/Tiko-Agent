@@ -1353,6 +1353,14 @@ Future<void> main(List<String> args) async {
         missionAutopilotSnapshot: () async => rt.missionAutopilotSnapshot(),
         missionAutopilotPause: () async => rt.missionAutopilotPause(),
         missionAutopilotResume: () async => rt.missionAutopilotResume(),
+        missionRetentionProvider: () async => {
+              'enabled': rt.config.missionRetention.enabled,
+              'max_followups_per_source':
+                  rt.config.missionRetention.maxFollowupsPerSource,
+              'cooldown_sec': rt.config.missionRetention.cooldownSec,
+              'entries': await rt.missionRetentionEntries(),
+            },
+        missionRetentionReset: (key) async => rt.missionRetentionReset(key: key),
         swarmSnapshotProvider: () async {
           final file = File(
             '${rt.dataDir}/swarm/snapshot.json',

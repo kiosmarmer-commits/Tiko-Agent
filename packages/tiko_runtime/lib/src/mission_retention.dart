@@ -18,10 +18,17 @@ class MissionRetentionStore {
   MissionRetentionStore({
     required this.persistPath,
     required this.policy,
-  });
+    EventBus? events,
+  }) : _events = events;
 
   final String persistPath;
   final MissionRetentionCfg policy;
+  final EventBus? _events;
+
+  /// Entri tanpa aktivitas selama ini dianggap basi dan dibuang saat gate
+  /// (self-healing: sumber yang sudah lama tidak menimbulkan sinyal →
+  /// kebijakan mulai segar lagi bila suatu saat muncul kembali).
+  static const staleAfterMs = 14 * 24 * 3600 * 1000;
 
   Map<String, Map<String, dynamic>> _state = {};
   bool _loaded = false;
@@ -63,7 +70,8 @@ class MissionRetentionStore {
     }
   }
 
-  /// Saring sinyal: buang yang over-cap atau dalam cooldown.
+  /// Saring sinyal: buang yang over-cap atau dalam cooldown. Sekaligus GC
+  /// entri basi dan eskalasi sekali per sumber saat transisi ke over-cap.
   /// Returns (sinyal lolos, daftar kunci diblokir + alasan).
   Future<RetentionGate> gate(List<MissionSignal> signals) async {
     if (!policy.enabled) return RetentionGate(signals, const []);
@@ -73,20 +81,44 @@ class MissionRetentionStore {
     final now = DateTime.now().millisecondsSinceEpoch;
     final allowed = <MissionSignal>[];
     final blocked = <String>[];
+    var mutated = false;
     for (final s in signals) {
-      final entry = _state[MissionRetentionStore.keyOf(s.kind, s.source)];
+      final key = MissionRetentionStore.keyOf(s.kind, s.source);
+      final entry = _state[key];
       final added = (entry?['added'] as num?)?.toInt() ?? 0;
       final lastAdd = (entry?['last_add_ms'] as num?)?.toInt() ?? 0;
       if (added >= cap) {
-        blocked.add('${s.kind}|${s.source}: cap $cap tindak lanjut tercapai');
+        blocked.add('$key: cap $cap tindak lanjut tercapai');
+        if (entry != null && entry['notified_at_ms'] == null) {
+          entry['notified_at_ms'] = now;
+          mutated = true;
+          _events?.emit('mission.quarantined', {
+            'key': key,
+            'kind': s.kind,
+            'source': s.source,
+            'added': added,
+          });
+        }
         continue;
       }
       if (cooldownMs > 0 && lastAdd > 0 && now - lastAdd < cooldownMs) {
-        blocked.add('${s.kind}|${s.source}: cooldown ${policy.cooldownSec}s');
+        blocked.add('$key: cooldown ${policy.cooldownSec}s');
         continue;
       }
       allowed.add(s);
     }
+    final staleKeys = _state.entries
+        .where((e) {
+          final lastAdd = (e.value['last_add_ms'] as num?)?.toInt() ?? 0;
+          return lastAdd > 0 && now - lastAdd > staleAfterMs;
+        })
+        .map((e) => e.key)
+        .toList();
+    for (final k in staleKeys) {
+      _state.remove(k);
+      mutated = true;
+    }
+    if (mutated) await _persist();
     return RetentionGate(allowed, blocked);
   }
 
@@ -112,6 +144,37 @@ class MissionRetentionStore {
         'cooldown_sec': policy.cooldownSec,
         'tracked': _state.length,
       };
+
+  /// Daftar entri kebijakan (untuk tool/REST — observability), terbaru dulu.
+  Future<List<Map<String, dynamic>>> entries() async {
+    await _ensureLoaded();
+    final out = _state.entries.map((e) {
+      final v = e.value;
+      return {
+        'key': e.key,
+        'added': (v['added'] as num?)?.toInt() ?? 0,
+        'last_add_ms': (v['last_add_ms'] as num?)?.toInt() ?? 0,
+        'notified': v['notified_at_ms'] != null,
+      };
+    }).toList();
+    out.sort((a, b) =>
+        (b['last_add_ms'] as int).compareTo(a['last_add_ms'] as int));
+    return out;
+  }
+
+  /// Reset kebijakan: satu kunci atau semua; returns jumlah entri dihapus.
+  Future<int> reset({String? key}) async {
+    await _ensureLoaded();
+    if (key == null || key.isEmpty) {
+      final n = _state.length;
+      _state = {};
+      await _persist();
+      return n;
+    }
+    final removed = _state.remove(key) != null ? 1 : 0;
+    await _persist();
+    return removed;
+  }
 }
 
 /// Hasil gerbang retensi: sinyal yang lolos + kunci yang diblokir.

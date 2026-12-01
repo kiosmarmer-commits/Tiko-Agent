@@ -1637,6 +1637,19 @@ class TikoRuntime {
             'autopilot': rt.missionAutopilotSnapshot(),
           },
       },
+      (mode, key) async {
+        if (mode == 'reset') {
+          final removed = await rt.missionRetentionReset(
+            key: (key == null || key.isEmpty) ? null : key,
+          );
+          return {'ok': true, 'action': 'reset', 'removed': removed};
+        }
+        return {
+          'ok': true,
+          'action': 'list',
+          'entries': await rt.missionRetentionEntries(),
+        };
+      },
     ));
     // V4 otonomi (docs/15 §12) — self-dev loop: branch → gate eval replay →
     // push → PR → CI. Push fail-closed tanpa gerbang lulus.
@@ -4313,6 +4326,20 @@ class TikoRuntime {
     engine.resume();
     return true;
   }
+
+  /// F20 — entri kebijakan retensi sinyal misi (observability).
+  Future<List<Map<String, dynamic>>> missionRetentionEntries() async =>
+      MissionRetentionStore(
+        persistPath: p.join(dataDir, 'mission', 'retention.json'),
+        policy: config.missionRetention,
+      ).entries();
+
+  /// F20 — reset kebijakan retensi misi (satu kunci atau semua).
+  Future<int> missionRetentionReset({String? key}) async =>
+      MissionRetentionStore(
+        persistPath: p.join(dataDir, 'mission', 'retention.json'),
+        policy: config.missionRetention,
+      ).reset(key: key);
 
   /// P0.3 (Fase F): status kapabilitas untuk GUI onboarding — level jujur
   /// per grup: `available` (terdaftar, belum dikonfigurasi), `configured`
