@@ -64,8 +64,8 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET | `/v1/memories` | Daftar memory facts |
 | DELETE | `/v1/memories/{id}` | Hapus memory |
 | POST | `/v1/shutdown` | Shutdown terautentikasi |
-| GET/POST | `/v1/jobs` | Automation/cron CRUD (list + create) |
-| PATCH/DELETE | `/v1/jobs/{id}` | Update parsial (termasuk `paused`, `skill`) / hapus job |
+| GET/POST | `/v1/jobs` | Automation/cron CRUD (list + create; `bot` opsional untuk binding bot pelaksana — F15) |
+| PATCH/DELETE | `/v1/jobs/{id}` | Update parsial (termasuk `paused`, `skill`, `bot`/clear via `bot: null`) / hapus job |
 | POST | `/v1/jobs/{id}/run\|pause\|resume` | Run-now, pause/resume (Hermes-parity P2) |
 | POST | `/v1/chat/completions` | Endpoint OpenAI-compat (Hermes-parity P4): non-stream + SSE, auth sama seperti `/v1` lain |
 | GET/POST | `/v1/teams` | Daftar/simpan tim bot orkestra (Fase C) |
@@ -76,7 +76,8 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET/POST/PATCH/DELETE | `/v1/skills[/{slug}/...]` | CRUD skill + `feedback/evaluate/approve/rollback/history/metrics` + Skills Hub install/uninstall |
 | GET | `/v1/plugins` + POST `/v1/plugins/consent` | Plugin registry + consent; snapshot hook rules/stats di `hooks` |
 | GET/POST/PATCH/DELETE | `/v1/hooks[/{n}]` + POST `/v1/hooks/test` | Event hooks CRUD live (Hermes-parity P1) |
-| GET/POST | `/v1/bots` + `/v1/bots/{id}` + `/v1/bots/bindings` | Bot manager (create/update/share/owner) |
+| GET/POST | `/v1/bots` + `/v1/bots/{id}` + `/v1/bots/bindings` | Bot manager (create/update/share/owner; create `paused` opsional — F15) |
+| GET | `/v1/swarm/snapshot` | Snapshot status run swarm (baca file `data/swarm/snapshot.json`, F15) |
 | GET/POST/PATCH/DELETE | `/v1/tasks` | Kanban tasks |
 | GET | `/v1/audit`, `/v1/logs[/{id}]` | Audit trail dan log observability |
 | GET | `/v1/artifacts` + `/v1/artifacts/read\|diff\|download\|publish` | Artifact panel: baca, diff vs `.bak`, download, publish/share |

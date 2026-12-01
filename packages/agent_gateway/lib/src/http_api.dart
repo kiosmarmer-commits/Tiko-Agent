@@ -77,6 +77,7 @@ class HttpApiServer {
     this.listBotBindings,
     this.bindBot,
     this.unbindBot,
+    this.swarmSnapshotProvider,
     this.teamsProvider,
     this.getTeam,
     this.createTeam,
@@ -460,6 +461,7 @@ class HttpApiServer {
     'model',
     'greeting',
     'tool_allowlist',
+    'paused',
   };
   static const _botUpdateKeys = {
     'name',
@@ -467,6 +469,8 @@ class HttpApiServer {
     'model',
     'greeting',
     'tool_allowlist',
+    'paused',
+    'daily_credit_limit_usd',
   };
 
   /// Validasi payload `POST /v1/plugins/consent` (GUI-P1-06): plugin
@@ -789,6 +793,7 @@ class HttpApiServer {
       'skill',
       'context_from',
       'watch',
+      'bot',
     };
     for (final key in body.keys) {
       if (!allowed.contains(key)) {
@@ -950,6 +955,15 @@ class HttpApiServer {
         );
       }
     }
+    final bot = body['bot'];
+    if (bot != null &&
+        (bot is! String || !_botIdPattern.hasMatch(bot.trim()))) {
+      throw ApiRequestException(
+        400,
+        'invalid_request',
+        'bot wajib id bot [a-z0-9][a-z0-9_-]{0,63} atau null (hapus binding)',
+      );
+    }
   }
 
   void _validateBotPayload(
@@ -1013,6 +1027,26 @@ class HttpApiServer {
         400,
         'invalid_request',
         'tool_allowlist wajib berupa daftar string',
+      );
+    }
+    final paused = body['paused'];
+    if (paused != null && paused is! bool) {
+      throw ApiRequestException(
+        400,
+        'invalid_request',
+        'paused wajib boolean',
+      );
+    }
+    final creditLimit = body['daily_credit_limit_usd'];
+    if (creditLimit != null &&
+        (creditLimit is! num ||
+            creditLimit < 0 ||
+            creditLimit.isInfinite ||
+            creditLimit.isNaN)) {
+      throw ApiRequestException(
+        400,
+        'invalid_request',
+        'daily_credit_limit_usd wajib angka >= 0 (0 = tanpa limit)',
       );
     }
   }
@@ -1090,6 +1124,11 @@ class HttpApiServer {
   final Future<Map<String, String>> Function()? listBotBindings;
   final Future<bool> Function(String botId, String sessionId)? bindBot;
   final Future<bool> Function(String botId, String sessionId)? unbindBot;
+
+  /// F15 — snapshot status run swarm (`data/swarm/snapshot.json`). Null
+  /// membuat endpoint merespons 501; callback null-return = snapshot belum
+  /// ada (404).
+  final Future<Map<String, dynamic>?> Function()? swarmSnapshotProvider;
 
   /// Fase C — orkestra bot team. Callback yang null membuat endpoint
   /// terkait merespons 501 not_implemented. `teamRunStarter` berjalan
@@ -2408,6 +2447,18 @@ class HttpApiServer {
           _error(req, 404, 'not_found', 'bot or binding not found');
         } else {
           _json(req, {'ok': true, 'bound': bind});
+        }
+        // F15 — snapshot status run swarm (Mission Control lintas proses).
+      } else if (path == '/v1/swarm/snapshot' && req.method == 'GET') {
+        if (swarmSnapshotProvider == null) {
+          _error(req, 501, 'not_implemented', 'swarm snapshot not configured');
+          return;
+        }
+        final snapshot = await swarmSnapshotProvider!();
+        if (snapshot == null) {
+          _error(req, 404, 'not_found', 'no swarm snapshot yet');
+        } else {
+          _json(req, snapshot);
         }
         // Fase C — bot team endpoints
       } else if (path == '/v1/teams' && req.method == 'GET') {

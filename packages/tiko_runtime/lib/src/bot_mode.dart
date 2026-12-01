@@ -18,6 +18,8 @@ class BotProfile {
     this.owner = '',
     this.sharedWith = const [],
     this.learnings = const [],
+    this.paused = false,
+    this.dailyCreditLimitUsd = 0,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : createdAt = createdAt ?? DateTime.now().toUtc(),
@@ -44,6 +46,16 @@ class BotProfile {
   /// Fase 40 — pelajaran hasil review learnings yang sudah di-approve
   /// owner; terbatas jumlahnya agar persona injection tetap ramping.
   final List<String> learnings;
+
+  /// F15 — pause bot: turn (grup via mention maupun sesi ter-bind) ditolak
+  /// fail-closed dengan pesan jujur; binding tidak dihapus sehingga
+  /// resume mengembalikan perilaku persis. Default false.
+  final bool paused;
+
+  /// F15 — limit kredit harian bot (USD, 0 = tanpa limit bot — mengikuti
+  /// limit global host). Turn bot ditolak fail-closed saat exceeded.
+  final double dailyCreditLimitUsd;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -67,6 +79,9 @@ class BotProfile {
         'owner': owner,
         'shared_with': sharedWith,
         'learnings': learnings,
+        if (paused) 'paused': paused,
+        if (dailyCreditLimitUsd > 0)
+          'daily_credit_limit_usd': dailyCreditLimitUsd,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
       };
@@ -81,6 +96,10 @@ class BotProfile {
         owner: json['owner'] is String ? json['owner'] as String : '',
         sharedWith: _parseAllowlist(json['shared_with']),
         learnings: _parseAllowlist(json['learnings']),
+        paused: json['paused'] is bool ? json['paused'] as bool : false,
+        dailyCreditLimitUsd: json['daily_credit_limit_usd'] is num
+            ? (json['daily_credit_limit_usd'] as num).toDouble()
+            : 0,
         createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
         updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
       );
@@ -98,6 +117,9 @@ class BotProfile {
     List<String>? sharedWith,
     bool clearSharedWith = false,
     List<String>? learnings,
+    bool? paused,
+    double? dailyCreditLimitUsd,
+    bool clearDailyCreditLimitUsd = false,
   }) =>
       BotProfile(
         id: id,
@@ -113,6 +135,10 @@ class BotProfile {
             ? const []
             : (sharedWith ?? this.sharedWith),
         learnings: learnings ?? this.learnings,
+        paused: paused ?? this.paused,
+        dailyCreditLimitUsd: clearDailyCreditLimitUsd
+            ? 0
+            : (dailyCreditLimitUsd ?? this.dailyCreditLimitUsd),
         createdAt: createdAt,
         updatedAt: DateTime.now().toUtc(),
       );

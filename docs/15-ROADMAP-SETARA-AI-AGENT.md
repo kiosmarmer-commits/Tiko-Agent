@@ -300,3 +300,49 @@ Dengan ini roadmap otonomi V1–V5 lengkap: agen dapat bertahan (self-update),
 melatih diri (training cycle), mengusulkan tujuan (mission board),
 mengerjakan perubahan kode sendiri (self-dev loop), dan bertahan hidup
 secara ekonomi dengan model lokal saat kredit menipis.
+
+
+## 16. Fase F15 — Otonomi bot & jadwal (bot-job autonomy, paritas swarm)
+
+Masalah: bot dan schedule job sudah bisa dibuat/diubah/dihapus via tool
+(`bot_manage`, `schedule_job`) dan REST (`/v1/bots`, `/v1/jobs`), tetapi
+keduanya masih saling lepas: job selalu dijalankan agen tanpa persona, bot
+pause tidak punya efek ke pipeline otomatis, dan diskusi/kerja sama antar-bot
+belum ada. Bot belum bisa berjalan otonom, bersama, dan kooperatif.
+
+1. **Job↔bot binding** — ✅: `Job.bot` (id bot opsional) di
+   `packages/agent_scheduler/lib/src/job_store.dart` — divalidasi
+   fail-closed (pola sama dengan `BotProfile`), persisten di `jobs.json`,
+   di-load ulang jujur (JSON invalid → load error, bukan silent). Runtime
+   menjalankan job ter-bind via funnel sesi ter-bind: persona, model,
+   allowlist, dan budget bot berlaku penuh; bot hilang/pause = run gagal
+   dengan pesan eksplisit; `bot` dikosongkan melepas binding otomatis.
+2. **CRUD penuh bot oleh AI** — ✅: `bot_manage` (tool model) dan
+   `POST/PATCH/DELETE /v1/bots` (REST) mendukung `paused` (create opsional,
+   update) dan `daily_credit_limit_usd` (update; 0 = tanpa limit, di-clear
+   dengan mengirim 0) — bot dapat dibuat, diedit, di-pause, di-resume, dan
+   dihapus oleh agen maupun user dengan validasi identik.
+3. **Pause/resume bot** — ✅: `BotProfile.paused` + limit kredit per-bot
+   persisten (`<dataDir>/bots/<id>.json`); turn grup via mention maupun
+   sesi ter-bind ditolak saat pause; resume mengembalikan perilaku persis.
+4. **Swarm lintas proses** — ✅: `SwarmControl(persistPath: …)` menulis
+   snapshot JSON atomik (tmp+rename, best-effort never-raises) ke
+   `<dataDir>/swarm/snapshot.json` setiap perubahan state sehingga proses
+   lain (GUI, CLI, monitoring host) membaca status run tanpa menyentuh
+   memori proses runtime.
+5. **Diskusi antar-bot** — ✅: tool `bot_discuss`
+   (`packages/tiko_runtime/lib/src/bot_discussion.dart`) — beberapa bot
+   berdebat/kolaborasi multi-ronde atas satu topik via persona masing-masing
+   (bounded: maks 5 bot, 3 ronde, teks dipotong), lalu satu bot menyintesis
+   titik temuan dan ketidaksepakatan. Fail-soft per kontribusi; bot
+   pause/tanpa persona ditolak fail-closed.
+6. **Uji** — ✅: `packages/agent_scheduler/test/job_bot_binding_test.dart`
+   (4), `packages/tiko_runtime/test/bot_discussion_test.dart` (6), tambahan
+   `swarm_control_test.dart` (persist), `bot_mode_test.dart`
+   (pause/limit round-trip), `http_api_bots_test.dart` (paused + budget).
+
+Dengan ini bot berjalan otonom (job ter-bind dijalankan persona bot penuh),
+berjalan bersama (banyak bot + banyak job paralel, status swarm terlihat
+lintas proses), dan bekerja sama (`bot_discuss` untuk debat/kolaborasi plus
+`bot_team`/Mission Control untuk orkestrasi DAG) — setara fitur "bot teams"
+Grok/Claude untuk Tiko.

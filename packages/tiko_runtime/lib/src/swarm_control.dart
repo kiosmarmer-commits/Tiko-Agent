@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 /// Mission Control (swarm mode) — registri live run orkestra tim di dalam
 /// satu proses runtime. Memberi snapshot status per-node untuk UI/REST tanpa
 /// membaca file laporan, dan menjadi titik pembatalan kooperatif per run.
@@ -10,10 +13,20 @@
 /// - **Jujur:** status dihitung dari event nyata (node_started/node_finished),
 ///   bukan proklamasi sukses; output hanya dipotong ke [maxNodeOutputTail].
 class SwarmControl {
-  SwarmControl({this.maxRuns = 100, this.maxNodeOutputTail = 400});
+  SwarmControl({
+    this.maxRuns = 100,
+    this.maxNodeOutputTail = 400,
+    String? persistPath,
+  }) : _persistPath = persistPath;
 
   final int maxRuns;
   final int maxNodeOutputTail;
+
+  /// F15 — swarm lintas proses: bila diset, snapshot JSON ditulis atomik
+  /// (tmp+rename) setiap perubahan state sehingga proses lain (UI terpisah,
+  /// CLI, monitoring host) bisa membaca status tanpa mengganggu runtime.
+  /// Best-effort: kegagalan disk tidak pernah menggagalkan run.
+  final String? _persistPath;
 
   final List<TeamRunLive> _runs = [];
 
@@ -55,6 +68,7 @@ class SwarmControl {
       if (idx < 0) break;
       _runs.removeAt(idx);
     }
+    _persist();
     return live;
   }
 
@@ -71,6 +85,7 @@ class SwarmControl {
           previous[id] ?? TeamNodeLive(id: id, status: 'pending'),
       ]);
     run.status = 'running';
+    _persist();
   }
 
   void nodeStarted(String runId, String nodeId, String agentId) {
@@ -80,6 +95,7 @@ class SwarmControl {
       ..status = 'running'
       ..agentId = agentId
       ..startedAt = DateTime.now().toUtc();
+    _persist();
   }
 
   void nodeFinished(
@@ -100,6 +116,7 @@ class SwarmControl {
           : (output.length > maxNodeOutputTail
               ? output.substring(output.length - maxNodeOutputTail)
               : output);
+    _persist();
   }
 
   void runFinished(
@@ -117,6 +134,27 @@ class SwarmControl {
         node.status = 'cancelled';
       }
     }
+    _persist();
+  }
+
+  /// Tulis snapshot JSON atomik ke [_persistPath] (F15 — swarm lintas
+  /// proses). Best-effort: kegagalan disk diabaikan, never-raises.
+  void _persist() {
+    final path = _persistPath;
+    if (path == null || path.isEmpty) return;
+    try {
+      final file = File(path);
+      final tmp = File('$path.tmp');
+      final parent = file.parent;
+      if (!parent.existsSync()) parent.createSync(recursive: true);
+      tmp.writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert({
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+          'runs': snapshot(),
+        }),
+      );
+      tmp.renameSync(path);
+    } catch (_) {} // best-effort
   }
 
   void trackSession(String runId, String sessionId) {
