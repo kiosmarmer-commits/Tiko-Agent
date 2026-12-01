@@ -43,6 +43,11 @@ class ScheduleJobTool implements Tool {
           'description':
               'Id bot opsional yang menjalankan job ini (persona + model + allowlist + budget bot berlaku); bot harus ada dan tidak pause, else run gagal fail-closed',
         },
+        'team': {
+          'type': 'string',
+          'description':
+              'Id team opsional (F16) — job dijalankan sebagai orkestra swarm DAG oleh tim (planner → node paralel → sintesis); eksklusif dengan bot; team harus ada, else run gagal fail-closed',
+        },
         'context_from': {
           'type': 'array',
           'description':
@@ -95,6 +100,7 @@ class ScheduleJobTool implements Tool {
         timezone: timezone,
         skill: (args['skill'] as String?)?.trim(),
         bot: (args['bot'] as String?)?.trim(),
+        team: (args['team'] as String?)?.trim(),
         contextFrom: (args['context_from'] as List?)?.map((e) => e.toString()).toList(),
         watchProbe: (args['watch_url'] as String?)?.trim().isEmpty ?? true
             ? null
@@ -221,6 +227,12 @@ class UpdateJobTool implements Tool {
               'Id bot pelaksana; kirim string kosong atau clear_bot=true untuk melepas',
         },
         'clear_bot': {'type': 'boolean'},
+        'team': {
+          'type': 'string',
+          'description':
+              'Id team pelaksana orkestra swarm; kirim string kosong atau clear_team=true untuk melepas',
+        },
+        'clear_team': {'type': 'boolean'},
         'context_from': {
           'type': 'array',
           'description': 'Maks 5 id job sumber',
@@ -262,6 +274,8 @@ class UpdateJobTool implements Tool {
         skill: args['skill'] as String?,
         bot: (args['bot'] as String?)?.trim(),
         clearBot: args['clear_bot'] == true,
+        team: (args['team'] as String?)?.trim(),
+        clearTeam: args['clear_team'] == true,
         contextFrom: (args['context_from'] as List?)
             ?.map((e) => e.toString())
             .toList(),

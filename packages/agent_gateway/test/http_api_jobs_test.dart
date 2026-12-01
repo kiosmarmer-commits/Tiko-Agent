@@ -253,6 +253,23 @@ void main() {
     expect(r3['status'], 400);
   });
 
+  test('F16 — PATCH /v1/jobs/:id menerima team; pattern invalid 400', () async {
+    final ok = await send(
+      'PATCH',
+      '/v1/jobs/job-1',
+      body: {'team': 'release-crew'},
+    );
+    expect(ok['status'], 200);
+
+    final bad = await send(
+      'PATCH',
+      '/v1/jobs/job-1',
+      body: {'team': 'BAD TEAM'},
+    );
+    expect(bad['status'], 400);
+    expect(bad['body']['code'], 'invalid_request');
+  });
+
   test('daemon tanpa callback jobs 501 not_implemented', () async {
     final bare = HttpApiServer(
       onMessage: (_) async => 'ok',

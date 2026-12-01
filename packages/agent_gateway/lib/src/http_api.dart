@@ -794,6 +794,7 @@ class HttpApiServer {
       'context_from',
       'watch',
       'bot',
+      'team',
     };
     for (final key in body.keys) {
       if (!allowed.contains(key)) {
@@ -962,6 +963,15 @@ class HttpApiServer {
         400,
         'invalid_request',
         'bot wajib id bot [a-z0-9][a-z0-9_-]{0,63} atau null (hapus binding)',
+      );
+    }
+    final team = body['team'];
+    if (team != null &&
+        (team is! String || !_teamIdPattern.hasMatch(team.trim()))) {
+      throw ApiRequestException(
+        400,
+        'invalid_request',
+        'team wajib id team [a-z0-9][a-z0-9_-]{0,63} atau null (hapus binding)',
       );
     }
   }
