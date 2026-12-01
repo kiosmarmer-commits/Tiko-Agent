@@ -40,6 +40,7 @@
 | F23 — Kompaksi delta ACE | Playbook bullet delta anti context-collapse | ✅ selesai | `DeltaCompactor` (agent_core): ringkasan persist sebagai playbook append-only — bullet lama tak pernah direwrite, hanya pesan unseen (hash sha256) didistilasi jadi delta bullet (LLM auxiliar bila ada, fallback heuristik), merge deterministik (dedupe/evict FIFO cap); wiring `/compact` + idle compaction via config `agent.delta_compaction` (default off) — lihat §24 |
 | F24 — LlamaCppProvider v2 | Worker isolate persisten (model load sekali) + prompt format opsional | ✅ selesai | `LlamaCppProvider` v2: model dimuat sekali per provider di worker isolate berumur panjang (v1: spawn + load model per turn — dominan pada loop agent), protokol JSON-map serial ber-id, respawn-on-crash, `close()` idempoten; `prompt_format: plain\|chatml` (default plain = format v1 byte-identik); fail-closed & opaque-params dipertahankan — lihat §25 |
 | F25 — Memori bi-temporal | Event-time valid_from/valid_until ala Zep/Graphiti + harness LongMemEval-style | ✅ selesai | `Fact.validFrom/validUntil` + `isActiveAt` (agent_core); migrasi v7 + `searchAt` point-in-time + `invalidateFact` (supersede tanpa hapus) di `SqliteMemoryStore` & `PersistentMemoryStore`; harness `LongMemEval` deterministik (temporal_reasoning/knowledge_update/abstention/multi_session + `InMemoryTemporalIndex` referensi) di rag_benchmark — lihat §26 |
+| F26 — Arsip varian DGM | Evolusi non-greedy ala Darwin Gödel Machine | ✅ selesai | `DgmVariantArchive` + `DgmVariant` (tiko_runtime): snapshot append-only metrik empiris per skill ('initial'/'improved'/'regressed' saat konsolidasi, 'quarantined' saat demosi), persist atomik, korup → kosong (fail-closed), cap FIFO 256; `parentCandidate()` seleksi induk anti-regresi (hanya varian dengan bukti data lebih baik), `bestArchived` gerbang minSamples — lihat §27 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -728,3 +729,58 @@ pisahkan event-time (kapan fakta benar di dunia) dari transaction time
 
 Fakta terkoreksi tidak pernah hilang dari sejarah — dan tidak pernah bocor
 ke masa kini.
+
+## 27. Fase F26 — Arsip varian DGM (Darwin Gödel Machine)
+
+Masalah: self-evolution saat ini (B4/F-awal) bersifat **greedy destruktif** —
+skill yang metriknya runtuh langsung didemosi ke draft, dan varian skill
+yang pernah unggul tidak tersimpan; begitu regresi terjadi (perubahan skill
+yang tampak bagus di awal ternyata buruk), tidak ada cara kembali. Riset
+Darwin Gödel Machine (arXiv 2505.22954) menunjukkan evolusi self-improving
+yang lebih baik menyimpan **arsip varian** lengkap dengan metrik empirisnya,
+dan memilih induk (*parent*) secara **non-greedy** — varian lama yang unggul
+menjadi *stepping stone*, bukan dibuang.
+
+1. **`DgmVariant` + `DgmVariantArchive`** — ✅: `tiko_runtime/lib/src/
+   dgm_archive.dart` (library standalone, diekspor dari barrel).
+   `DgmVariant` = snapshot varian: `id` monotonik (`v1`, `v2`, … lanjut dari
+   id numerik terbesar — id varian yang ter-eviksi FIFO tidak dipakai ulang),
+   `slug`, `parentId` (lineage), `version`/`sha256` (identitas konten skill
+   saat snapshot), `meanReward`/`samples`/`successRate` (metrik empiris,
+   konsisten dengan bandit engine), `reason` (`initial` | `improved` |
+   `regressed` | `quarantined` | `manual`), `createdAt`.
+2. **Karakter arsip** — ✅: append-only; persist atomik (tmp + rename,
+   best-effort — kegagalan disk tidak pernah melempar); file korup/format
+   salah → arsip mulai kosong (runtime tidak pernah mati karenanya); cap
+   FIFO `maxVariants` (default 256) — arsip tidak tumbuh tak terbatas;
+   `load()` idempoten.
+3. **Kueri** — ✅: `history(slug)` (terbaru dulu), `activeVariant(slug)`
+   (snapshot terbaru), `bestArchived(slug, {minSamples})` (terbaik berdasar
+   `meanReward` dengan gerbang jumlah sampel), `parentCandidate({slug,
+   currentMean, minSamples})` — seleksi induk **anti-regresi fail-closed**:
+   hanya mengembalikan varian dengan bukti empiris `meanReward >
+   currentMean` dan sampel ≥ `minSamples`; tanpa bukti data → null (arsip
+   tidak pernah menebak), `report()` (ringkasan per slug untuk eval gate).
+4. **Wiring `SelfEvolutionEngine`** — ✅: field `variantArchive` (injeksi
+   via `injectedVariantArchive`, default `dataDir/evolution/
+   variant_archive.json`); `consolidate()` kini memanggil `_archiveSnapshots()`
+   setelah `_recomputeBandits()` — setiap skill dengan `count ≥
+   config.archiveMinSamples` (default 3) yang metriknya berubah signifikan
+   (≥ 1e-9) sejak snapshot terakhirnya dicatat sebagai `initial` (snapshot
+   pertama) / `improved` / `regressed`; `_quarantineCollapsed()` mencatat
+   snapshot `quarantined` berisi metrik bandit skill yang didemosi — jejak
+   lengkap kenapa dan dengan angka apa. Semua best-effort (try/catch):
+   konsolidasi tidak pernah gagal karenanya. Config baru additive:
+   `EvolutionConfig.archiveMaxVariants` (256), `archiveMinSamples` (3).
+5. **Uji** — ✅: `tiko_runtime/test/dgm_archive_test.dart` (DA-1..DA-10):
+   roundtrip persist antar restart, cap FIFO, file korup → kosong tanpa
+   lempar, gerbang `minSamples` `bestArchived`, `parentCandidate` menolak
+   regresi/sampel kurang/ghost, `history`+`activeVariant` ordering, id unik
+   lintas 20 record dengan eviksi (bug id dipakai ulang tertangkap test),
+   wiring engine: 3 turn gagal → `initial` lalu 3 turn sukses → `improved`
+   lalu 6 gagal → `regressed`, quarantine → snapshot `quarantined` dengan
+   metrik bandit, arsip injeksi + `archiveMinSamples` dihormati.
+
+Perbaikan diri tidak lagi destruktif: setiap varian skill yang pernah unggul
+tersimpan bersama bukti empirisnya, siap dipakai sebagai induk evolusi
+berikutnya — dan regresi selalu punya jalan pulang.

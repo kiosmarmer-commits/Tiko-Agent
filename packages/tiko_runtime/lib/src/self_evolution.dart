@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
+import 'dgm_archive.dart';
 import 'event_bus.dart';
 import 'reflection_loop.dart';
 
@@ -250,6 +251,8 @@ class EvolutionConfig {
     this.collapseMinSamples = 5,
     this.collapseThreshold = 0.2,
     this.ucbExploration = 1.414,
+    this.archiveMaxVariants = 256,
+    this.archiveMinSamples = 3,
   });
 
   final bool enabled;
@@ -270,6 +273,12 @@ class EvolutionConfig {
   /// Mean blended reward below which a skill is quarantined to draft.
   final double collapseThreshold;
   final double ucbExploration;
+
+  /// Cap FIFO arsip varian DGM (F26).
+  final int archiveMaxVariants;
+
+  /// Minimum sampel sebelum snapshot varian layak masuk arsip.
+  final int archiveMinSamples;
 }
 
 /// LLM-as-judge reward model with a hard daily budget (B4). Only ambiguous
@@ -412,6 +421,7 @@ class SelfEvolutionEngine {
     this.reflectionEngine,
     EventBus? events,
     this.config = const EvolutionConfig(),
+    DgmVariantArchive? injectedVariantArchive,
   })  : _events = events,
         _judge = llmProvider == null
             ? null
@@ -423,7 +433,13 @@ class SelfEvolutionEngine {
           path: p.join(dataDir, 'evolution', 'ledger.jsonl'),
           maxRecords: config.ledgerMaxRecords,
           autoPersist: false,
-        ) {
+        ),
+        variantArchive = injectedVariantArchive ??
+            DgmVariantArchive(
+              path: p.join(dataDir, 'evolution', 'variant_archive.json'),
+              maxVariants: config.archiveMaxVariants,
+            ) {
+    variantArchive.load();
     _loadState();
   }
 
@@ -436,6 +452,10 @@ class SelfEvolutionEngine {
 
   final TrajectoryLedger _ledger;
   final SelfRewardJudge? _judge;
+
+  /// F26 — arsip varian DGM: snapshot metrik per skill (append-only) untuk
+  /// seleksi induk non-greedy dan pemulihan dari regresi.
+  final DgmVariantArchive variantArchive;
   final Map<String, SkillBanditStats> _bandits = {};
   final Map<String, int> _judgeUsedByDay = {};
   final Map<String, int> _quarantinedByDay = {};
@@ -598,6 +618,7 @@ class SelfEvolutionEngine {
         }
       }
       _recomputeBandits();
+      _archiveSnapshots();
       final quarantined = _quarantineCollapsed(day);
       await _ledger.flush();
       _saveState();
@@ -609,6 +630,37 @@ class SelfEvolutionEngine {
       });
     } finally {
       _consolidating = false;
+    }
+  }
+
+  /// F26 — snapshot arsip varian DGM: skill dengan metrik berubah signifikan
+  /// sejak snapshot terakhirnya dicatat ('improved'/'regressed'), sehingga
+  /// varian unggul tersedia sebagai stepping stone sebelum regresi terjadi.
+  void _archiveSnapshots() {
+    try {
+      for (final e in _bandits.entries) {
+        final slug = e.key;
+        final stats = e.value;
+        if (stats.count < config.archiveMinSamples) continue;
+        final last = variantArchive.activeVariant(slug);
+        if (last != null && (stats.mean - last.meanReward).abs() < 1e-9) {
+          continue;
+        }
+        final skill = skills?.get(slug);
+        variantArchive.record(
+          slug: slug,
+          version: skill?.version,
+          sha256: skill?.sha256,
+          meanReward: stats.mean,
+          samples: stats.count,
+          successRate: skill?.successRate,
+          reason: last == null
+              ? 'initial'
+              : (stats.mean > last.meanReward ? 'improved' : 'regressed'),
+        );
+      }
+    } catch (_) {
+      // Arsip best-effort — konsolidasi tidak boleh gagal karenanya.
     }
   }
 
@@ -643,6 +695,19 @@ class SelfEvolutionEngine {
       skill.approvedBy = null;
       _quarantinedByDay[day] = (_quarantinedByDay[day] ?? 0) + 1;
       quarantined++;
+      try {
+        variantArchive.record(
+          slug: slug,
+          version: skill.version,
+          sha256: skill.sha256,
+          meanReward: stats.mean,
+          samples: stats.count,
+          successRate: skill.successRate,
+          reason: 'quarantined',
+        );
+      } catch (_) {
+        // Arsip best-effort.
+      }
       reflectionEngine?.recordCorrectiveLesson(
         trigger: 'skill $slug gagal berulang',
         insight: 'skill $slug memiliki reward rata-rata '
