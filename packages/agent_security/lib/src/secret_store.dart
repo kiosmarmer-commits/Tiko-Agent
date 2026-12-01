@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import 'native_argon2.dart';
+
 class SecretStoreException implements Exception {
   SecretStoreException(this.message);
 
@@ -147,7 +149,19 @@ class SecretStore {
     }
   }
 
+  /// F22 (P0): derivasi kunci memakai `libargon2` native bila tersedia
+  /// (jauh lebih cepat di Termux/perangkat lemah); fallback pure Dart dengan
+  /// parameter identik — Argon2id deterministik, hasil kedua jalur sama.
   Future<SecretKey> _deriveKey(List<int> salt) {
+    final native = NativeArgon2.deriveKey(
+      passphrase,
+      Uint8List.fromList(salt),
+      memoryKiB: 19456,
+      iterations: 2,
+      parallelism: 1,
+      hashLength: 32,
+    );
+    if (native != null) return Future.value(SecretKey(native));
     final argon = Argon2id(
       memory: 19456,
       iterations: 2,

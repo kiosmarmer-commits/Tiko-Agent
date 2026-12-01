@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
 
+import 'native_blas.dart';
+
 /// Brute-force cosine VectorIndex (DEC-05, TASK-04-03).
 /// Suitable for ≤ ~50k vectors on typical devices.
 class BruteForceVectorIndex implements VectorIndex {
@@ -23,8 +25,13 @@ class BruteForceVectorIndex implements VectorIndex {
     if (_data.isEmpty || k <= 0) return [];
     final qn = normalize(q);
     final scored = <VectorHit>[];
+    // F22 (P1): akselerator BLAS opsional — bila libopenblas/libblas tak ada,
+    // jalur pure Dart dipakai (hasil sama, toleransi pembulatan).
+    final nativeDot = NativeBlas.available;
     for (final e in _data.entries) {
-      final score = dot(qn, e.value.vector);
+      final score = nativeDot
+          ? (NativeBlas.ddot(qn, e.value.vector) ?? dot(qn, e.value.vector))
+          : dot(qn, e.value.vector);
       scored.add(VectorHit(id: e.key, score: score, meta: e.value.meta));
     }
     scored.sort((a, b) => b.score.compareTo(a.score));

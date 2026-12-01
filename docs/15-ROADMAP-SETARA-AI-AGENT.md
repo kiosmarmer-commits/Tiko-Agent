@@ -36,6 +36,7 @@
 | F19 — Mission governance | Kebijakan retensi sinyal + kontrol autopilot | ✅ selesai | `MissionRetentionStore` (anti-churn cap/cooldown, persist atomik), config `mission_retention:`, `pause()/resume()` engine, REST `GET /v1/mission/autopilot` + pause/resume, tool aksi `autopilot` — lihat §20 |
 | F20 — Mission escalation | Eskalasi quarantine + self-healing + reset | ✅ selesai | event `mission.quarantined` sekali per sumber, tool/REST retention list+reset, GC entri basi > 14 hari — lihat §21 |
 | F21 — Mission board GUI & CLI | Papan misi + autopilot + retention di Flutter/CLI | ✅ selesai | REST `POST /v1/mission/scan`; halaman Flutter `Mission board` (kartu + Kerjakan, panel autopilot Jeda/Lanjut, retensi + reset); CLI `tiko mission execute|autopilot|retention`; tabel status fase §1 dilengkapi F15–F20 — lihat §22 |
+| F22 — Native FFI opsional | Akselerasi native fail-closed (Argon2id, BLAS dot, llama.cpp) | ✅ selesai | `NativeArgon2` (libargon2 → SecretStore unlock cepat), `NativeBlas` (cblas_ddot → BruteForceVectorIndex), `LlamaCppProvider` (inferensi lokal via FFI, config `providers.chat.*.type: llama_cpp` + `model_path`) — semuanya optional + fallback pure Dart — lihat §23 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -548,3 +549,47 @@ belum punya halaman untuk papan misi/autopilot/retention, dan CLI
 
 Papan otonomi kini terlihat dan terkendali dari GUI, CLI, tool, dan REST —
 tanpa ada satu jalur pun yang lebih unggul secara diam-diam.
+
+## 23. Fase F22 — Native FFI opsional (akselerasi fail-closed: Argon2id, BLAS, llama.cpp)
+
+Masalah: beberapa jalur panas murni Dart — derivasi Argon2id (19 MiB × t=2)
+memperlambat unlock SecretStore di Termux/perangkat lemah, pencarian cosine
+brute-force tumbuh linear dengan korpus, dan inferensi lokal saat ini hanya
+bisa via subprocess eksternal. Dart FFI memungkinkan binding native tanpa
+mengorbankan portabilitas — asalkan kontrak fail-closed dijaga.
+
+1. **P0 — Argon2id native** — ✅: `agent_security/native_argon2.dart`
+   memuat `libargon2.so(.0/.1)` (env `TIKO_ARGON2_PATH`), bind
+   `argon2id_hash_raw`; `SecretStore._deriveKey` memakai jalur native bila
+   ada, fallback pure Dart identik (Argon2id deterministik — vault lama
+   tetap terbuka). Hasil native = pure Dart diverifikasi test.
+2. **P1 — Kernel BLAS** — ✅: `agent_memory/native_blas.dart` memuat
+   `libopenblas.so.0`/`libblas.so.3` (env `TIKO_BLAS_PATH`), bind
+   `cblas_ddot`; `BruteForceVectorIndex.topK` memakainya bila tersedia,
+   fallback pure Dart. Library dimuat sekali per proses.
+3. **P2 — Inferensi lokal llama.cpp** — ✅:
+   `agent_providers/llama_cpp_provider.dart` — `LlmProvider` via FFI
+   `libllama.so` (env `TIKO_LLAMA_PATH`): greedy decode (argmax logits,
+   tanpa sampler), token loop `llama_decode`+`llama_batch_get_one`,
+   generasi di isolate (event loop daemon tidak terblokir), context
+   per-panggilan, batas token clamp 1..1024. Param model/context
+   diteruskan **opaquely** dari `llama_*_default_params()` (head stabil
+   ditulis, tail byte identik) — tahan evolusi struct yang menambah
+   field di ekor. Wiring fail-closed: config
+   `providers.chat.<id>.type: llama_cpp` + `model_path: <file .gguf>`;
+   tanpa library → konfigurasi ditolak dengan pesan jelas. Batas jujur
+   v1: raw completion (tanpa chat template), tanpa tool calling/embedding,
+   streaming kasar (satu delta).
+4. **Prinsip** — ✅: semua binding opsional (library tidak ada → jalur
+   pure Dart / provider null), simbol wajib diverifikasi saat load
+   (ABI tidak cocok → fail-closed), tidak pernah crash host, tanpa
+   dependency build native baru di CI.
+5. **Uji** — ✅: `native_argon2_test.dart` (ekuivalensi native vs pure
+   Dart bila lib asli ada, roundtrip SecretStore, kontrak C via stub gcc),
+   `native_blas_test.dart` (konsistensi topK, ddot vs pure Dart, kontrak C
+   stub), `llama_cpp_provider_test.dart` (fail-closed tanpa lib, kontrak
+   ABI struct by-value return/pass/override via stub gcc). Stub
+   dikompilasi saat test bila gcc tersedia, dilewati diam-diam bila tidak.
+
+Semua jalur native kini akselerator opsional — kehadirannya mempercepat,
+ketidakhadirannya tidak pernah mengubah perilaku semantik.
