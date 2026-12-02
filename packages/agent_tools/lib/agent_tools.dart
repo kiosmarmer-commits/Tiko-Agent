@@ -103,3 +103,6 @@ export 'src/camofox_browser_tool.dart';
 export 'src/nous_portal_browser_tool.dart';
 export 'src/file_browser_tool.dart';
 export 'src/firecrawl_anydoc_tool.dart';
+export 'src/session_lens_tool.dart';
+export 'src/traceverse_otel_tool.dart';
+export 'src/alibaba_observability_tool.dart';
