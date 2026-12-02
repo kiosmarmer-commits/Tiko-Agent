@@ -14,6 +14,8 @@ void main() {
   late String swebenchPath;
   late String apibankPath;
   late String ragPath;
+  late String gaiaPath;
+  late String tau2Path;
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('tiko_bench_suite_');
@@ -56,6 +58,55 @@ providers:
     );
     ragPath =
         '${File.fromUri(libUri!).parent.path}/../test/fixtures/rag_benchmark.json';
+
+    gaiaPath = '${temp.path}/gaia.jsonl';
+    await File(gaiaPath).writeAsString([
+      jsonEncode({
+        'task_id': 'gaia-1',
+        'question': 'berapa jumlah total 3 + 9?',
+        'final_answer': '12',
+        'level': 1,
+      }),
+      jsonEncode({
+        'task_id': 'gaia-2',
+        'Question': 'Sebutkan nama menara di Paris.',
+        'Final answer': 'the Eiffel Tower',
+        'Level': '2',
+      }),
+      'bukan json valid {',
+      jsonEncode({
+        'task_id': 'gaia-3',
+        'question': '   ',
+        'final_answer': 'x',
+      }),
+      jsonEncode({
+        'task_id': 'gaia-4',
+        'question': 'pertanyaan tanpa jawaban',
+        'final_answer': '',
+      }),
+    ].join('\n'));
+
+    tau2Path = '${temp.path}/tau2.jsonl';
+    await File(tau2Path).writeAsString([
+      jsonEncode({
+        'case_id': 'tau2-1',
+        'policy': 'Selalu panggil tool datetime sebelum menjawab soal waktu.',
+        'user_turns': [
+          'Jam berapa sekarang?',
+          'Terima kasih, tolong ulangi.',
+        ],
+        'expected_actions': [
+          {'name': 'datetime'},
+          {'name': 'datetime'},
+        ],
+      }),
+      jsonEncode({
+        'case_id': 'tau2-2',
+        'user_turns': ['cek waktu dong'],
+        'expected_actions': ['datetime'],
+        'expected_answer': '2026-11-04T10:00:00Z',
+      }),
+    ].join('\n'));
   });
 
   tearDown(() async {
@@ -142,6 +193,98 @@ providers:
     expect(report.toJson()['errors'], isA<Map>());
   });
 
+  test('BENCH-GAIA-1: grader murni — normalisasi, numeric, artikel, tanda baca', () {
+    expect(gaiaNormalizeAnswer('The Eiffel Tower!'), 'eiffel tower');
+    expect(gaiaNormalizeAnswer('  an  Apple   a day '), 'apple day');
+    expect(gaiaExactMatch('12.0', '12'), isTrue);
+    expect(gaiaExactMatch('12', '12.5'), isFalse);
+    expect(gaiaExactMatch('The Eiffel Tower!', 'eiffel   tower'), isTrue);
+    expect(gaiaExactMatch('Paris, France', 'paris france'), isTrue);
+    expect(gaiaExactMatch('Paris', 'London'), isFalse);
+  });
+
+  test('BENCH-GAIA-2: parser JSONL — field resmi GAIA + baris korup dilewati', () {
+    final tasks = parseGaiaTasks(File(gaiaPath).readAsStringSync());
+    expect(tasks, hasLength(2), reason: 'baris korup/kosong dibuang');
+    expect(tasks[0].taskId, 'gaia-1');
+    expect(tasks[0].level, 1);
+    expect(tasks[1].taskId, 'gaia-2');
+    expect(tasks[1].finalAnswer, 'the Eiffel Tower');
+    expect(tasks[1].level, 2, reason: 'Level string tetap diparse');
+  });
+
+  test('BENCH-TAU2-1: multiset match + parser kasus', () {
+    expect(tau2ActionsMatch(['a', 'a', 'b'], ['x', 'a', 'b', 'a']), isTrue);
+    expect(tau2ActionsMatch(['a', 'a'], ['a', 'b']), isFalse,
+        reason: 'frekuensi kurang gagal');
+    expect(tau2ActionsMatch([], ['apa', 'saja']), isTrue);
+
+    final cases = parseTau2Cases(File(tau2Path).readAsStringSync());
+    expect(cases, hasLength(2));
+    expect(cases[0].expectedActions, ['datetime', 'datetime']);
+    expect(cases[0].policy, isNotEmpty);
+    expect(cases[1].expectedActions, ['datetime']);
+    expect(cases[1].expectedAnswer, '2026-11-04T10:00:00Z');
+  });
+
+  test('BENCH-GAIA-3 + BENCH-TAU2-2: suite end-to-end dua section baru', () async {
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      BenchmarkSuiteConfig(
+        label: 'suite-gaia-tau2',
+        gaiaTasksPath: gaiaPath,
+        gaiaLimit: 1,
+        tau2ScriptPath: tau2Path,
+      ),
+    );
+
+    expect(report.sectionsRun, ['gaia', 'tau2']);
+    expect(report.errors, isEmpty);
+
+    expect(report.gaia, isNotNull);
+    expect(report.gaia!['total'], 1, reason: 'gaiaLimit membatasi take()');
+    expect(report.gaiaScore, isA<num>());
+    expect((report.gaia!['entries'] as List), hasLength(1));
+
+    expect(report.tau2, isNotNull);
+    expect(report.tau2!['total'], 2);
+    expect(report.tau2!['action_match_rate'], 100.0,
+        reason: 'mock single_tool memanggil datetime tiap turn');
+    expect(report.tau2!['answer_match_rate'], isA<num>(),
+        reason: 'tau2-2 punya expected_answer');
+    final tau2Entries = report.tau2!['entries'] as List;
+    expect(
+      (tau2Entries.first as Map)['called_tools'],
+      contains('datetime'),
+    );
+
+    final summary = report.toJson()['summary'] as Map<String, dynamic>;
+    expect(summary['gaia_score'], isA<num>());
+    expect(summary['tau2_action_match_rate'], 100.0);
+    expect(summary['tau2_answer_match_rate'], isA<num>());
+
+    final md = report.toMarkdown();
+    expect(md, contains('## GAIA-style (exact-match ternormalisasi)'));
+    expect(md, contains('## tau2-style (action-sequence + jawaban akhir)'));
+  });
+
+  test('BENCH-GAIA-4: fail-soft dataset gaia korup — section lain tetap jalan',
+      () async {
+    final korup = '${temp.path}/gaia-korup.jsonl';
+    await File(korup).writeAsString('bukan json\n');
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      BenchmarkSuiteConfig(
+        label: 'suite-gaia-failsoft',
+        gaiaTasksPath: korup,
+        ragFixturePath: ragPath,
+      ),
+    );
+    expect(report.sectionsRun, ['rag_golden']);
+    expect(report.gaia, isNull);
+    expect(report.errors['gaia'], isNotNull);
+  });
+
   test('SUITE-5: gerbang regresi pasca-training — metrik turun/section hilang → gate gagal', () {
     final current = {
       'label': 'post-training',
@@ -151,6 +294,8 @@ providers:
       'summary': {
         'swebench_score': 80.0,
         'tool_precision_rate': 0.9,
+        'gaia_score': 50.0,
+        'tau2_action_match_rate': 75.0,
       },
     };
     final baselineBetter = {
@@ -160,6 +305,8 @@ providers:
       'summary': {
         'swebench_score': 90.0,
         'tool_precision_rate': 0.85,
+        'gaia_score': 75.0,
+        'tau2_action_match_rate': 75.0,
       },
     };
 
@@ -167,7 +314,7 @@ providers:
       current: current,
       baseline: baselineBetter,
     );
-    expect(regressed['regressed'], ['swebench_score']);
+    expect(regressed['regressed'], ['swebench_score', 'gaia_score']);
     expect(regressed['improved'], ['tool_precision_rate']);
     expect(regressed['missing_sections'], ['rag_golden']);
     expect(regressed['gate_passed'], isFalse);
@@ -180,6 +327,8 @@ providers:
           'swebench_score': 95.0,
           'tool_precision_rate': 0.95,
           'rag_precision_at_k': 0.8,
+          'gaia_score': 80.0,
+          'tau2_answer_match_rate': 90.0,
         },
       },
       baseline: baselineBetter,

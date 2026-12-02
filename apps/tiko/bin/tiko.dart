@@ -135,11 +135,13 @@ Evaluation:
                              S20-B: putar dataset SWE-bench JSONL sebagai
                              gate eval (skip baris korup/kosong)
   eval suite [--swebench s.jsonl] [--apibank a.jsonl] [--rag f.json]
+               [--gaia g.jsonl] [--gaia-limit N] [--tau2 t.jsonl]
                [--swebench-limit N] [--swebench-repo name] [--rag-k K]
                [--label L] [--out report.json] [--markdown report.md]
                [--baseline report.json]
                              aggregator benchmark gabungan: SWE-bench subset
-                             + tool-use (API-Bank) + RAG golden Q&A dalam
+                             + tool-use (API-Bank) + RAG golden Q&A + GAIA
+                             style exact-match + tau2 style tool-policy dalam
                              satu laporan JSON/Markdown (minimal satu
                              dataset; error per-section fail-soft);
                              --baseline = gerbang regresi pasca-training
@@ -1206,6 +1208,10 @@ Future<void> main(List<String> argv) async {
           apibankJsonlPath: opt('--apibank'),
           ragFixturePath: opt('--rag'),
           ragK: (int.tryParse(opt('--rag-k') ?? '') ?? 4).clamp(1, 20),
+          gaiaTasksPath: opt('--gaia'),
+          gaiaLimit:
+              (int.tryParse(opt('--gaia-limit') ?? '') ?? 20).clamp(1, 466),
+          tau2ScriptPath: opt('--tau2'),
         );
         try {
           final report =
