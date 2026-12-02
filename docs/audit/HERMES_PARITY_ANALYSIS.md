@@ -1,8 +1,8 @@
 # Hermes Agent AI Parity Analysis for Tiko-Agent
 
-**Date:** 2026-11-20  
+**Date:** 2026-11-20 (revisi 2026-12-02 — semua gap parity tersisa diimplementasikan, lihat catatan revisi per bagian)  
 **Source:** https://raw.githubusercontent.com/kiosmarmer-commits/rustic/refs/heads/main/hermestools  
-**Tiko-Agent Branch:** main (commit 87adeed)
+**Tiko-Agent Branch:** main (commit 87adeed saat analisis awal; revisi mengikuti main terkini)
 
 ---
 
@@ -41,7 +41,7 @@ This document compares the features and tools described in the Hermes Agent AI (
 - [x] **Google Gemini / Vertex AI** - ✅ Implemented (`gemini_compat.dart`)
 - [x] **AWS Bedrock** - ✅ Implemented (`bedrock_provider.dart`)
 - [x] **Azure AI / Foundry** - ✅ Implemented (`azure_openai.dart`)
-- [x] **Hugging Face** - ⚠️ PARTIAL (can be configured via openai_compat)
+- [x] **Hugging Face** - ✅ Implemented (`huggingface_provider.dart`) — OpenAI-compat via router.huggingface.co (REVISI 2026-12-02, sebelumnya PARTIAL)
 - [x] **Ollama** - ✅ Implemented (`ollama_native.dart`, `ollama_embed.dart`)
 - [x] **Mistral** - ✅ Implemented (`mistral_provider.dart`) (NEW)
 - [x] **Xiaomi MiMo** - ✅ Implemented (`xiaomi_mimo_provider.dart`) (NEW)
@@ -116,11 +116,11 @@ This document compares the features and tools described in the Hermes Agent AI (
 - [x] **BrowserUse** - ✅ Implemented (`browseruse_tool.dart`) (NEW)
 - [x] **Browserbase** - ✅ Implemented (`browserbase_tool.dart`) (NEW)
 - [x] **Firecrawl (browser server)** - ✅ Implemented (`firecrawl_browser_tool.dart`) (NEW)
-- [ ] **Lightpanda** - ❌ NOT IMPLEMENTED
-- [ ] **camofox plugin** - ❌ NOT IMPLEMENTED
-- [x] **Nous Portal Cloud Browser** - ⚠️ PARTIAL (mentioned in docs)
+- [x] **Lightpanda** - ✅ Implemented (`lightpanda_browser_tool.dart`) — CDP ke endpoint Lightpanda (REVISI 2026-12-02)
+- [x] **camofox plugin** - ✅ Implemented (`camofox_browser_tool.dart`) — lifecycle proses start/stop/status; jujur: Firefox tanpa CDP, otomasi DOM butuh bridge eksternal (REVISI 2026-12-02)
+- [x] **Nous Portal Cloud Browser** - ✅ Implemented (`nous_portal_browser_tool.dart`) (REVISI 2026-12-02)
 
-### Status: 7/10 implemented (70%)
+### Status: 10/10 implemented (100%)
 
 ---
 
@@ -185,12 +185,12 @@ This document compares the features and tools described in the Hermes Agent AI (
 - [x] **Honcho** - ✅ Implemented (`honcho_memory.dart`) (NEW)
 - [x] **Hindsight** - ✅ Implemented (`hindsight_memory.dart`) (NEW)
 - [x] **SuperMemory** - ✅ Implemented (`supermemory_memory.dart`) (NEW)
-- [ ] **Holographic** - ❌ NOT IMPLEMENTED (plugin)
-- [ ] **Memex8** - ❌ NOT IMPLEMENTED (plugin)
-- [ ] **Nexus** - ❌ NOT IMPLEMENTED (plugin)
-- [ ] **Memobase** - ❌ NOT IMPLEMENTED (plugin)
+- [x] **Holographic** - ✅ Implemented (`holographic_memory.dart`) — asosiasi HRR, vektor deterministik, persist JSON atomik (REVISI 2026-12-02)
+- [x] **Memex8** - ✅ Implemented (`memex8_memory.dart`) — working memory 8 slot LRU + arsip episodic (REVISI 2026-12-02)
+- [x] **Nexus** - ✅ Implemented (`nexus_memory.dart`) — graph memory BFS dari triple `subjek -> relasi -> objek` (REVISI 2026-12-02)
+- [x] **Memobase** - ✅ Implemented (`memobase_memory.dart`) — adapter HTTP Memobase (REVISI 2026-12-02)
 
-### Status: 7/10 implemented (70%)
+### Status: 10/10 implemented (100%)
 
 ---
 
@@ -217,10 +217,10 @@ This document compares the features and tools described in the Hermes Agent AI (
 - [x] **write_file** - ✅ Implemented (`builtin.dart`)
 - [x] **patch** - ✅ Implemented (`patch_file.dart`)
 - [x] **vision_analyze** - ✅ Implemented (`vision.dart`)
-- [ ] **file_browser (plugin)** - ❌ NOT IMPLEMENTED
-- [ ] **firecrawl-anydoc** - ❌ NOT IMPLEMENTED
+- [x] **file_browser (plugin)** - ✅ Implemented (`file_browser_tool.dart`) — tree/stat/preview/glob via PathSafety (REVISI 2026-12-02)
+- [x] **firecrawl-anydoc** - ✅ Implemented (`firecrawl_anydoc_tool.dart`) — scrape markdown via Firecrawl API (REVISI 2026-12-02)
 
-### Status: 4/6 implemented (67%)
+### Status: 6/6 implemented (100%)
 
 ---
 
@@ -244,11 +244,11 @@ This document compares the features and tools described in the Hermes Agent AI (
 - [x] **Built-in JSONL logging** - ✅ Implemented
 - [x] **Langfuse** - ✅ Implemented (`langfuse_tool.dart`) (NEW)
 - [x] **hermes-telemetry** - ✅ Implemented (`hermes_telemetry_tool.dart`) (NEW)
-- [ ] **traceverse_hermes_otel** - ❌ NOT IMPLEMENTED (plugin)
-- [ ] **session-lens** - ❌ NOT IMPLEMENTED (plugin)
-- [ ] **Alibaba Hermes Observability** - ❌ NOT IMPLEMENTED (plugin)
+- [x] **traceverse_hermes_otel** - ✅ Implemented (`traceverse_otel_tool.dart`) — exporter OTLP/HTTP JSON (REVISI 2026-12-02)
+- [x] **session-lens** - ✅ Implemented (`session_lens_tool.dart`) — analisis lokal trajectory JSONL (REVISI 2026-12-02)
+- [x] **Alibaba Hermes Observability** - ✅ Implemented (`alibaba_observability_tool.dart`) — SLS Web Tracking (REVISI 2026-12-02)
 
-### Status: 3/6 implemented (50%)
+### Status: 6/6 implemented (100%)
 
 ---
 
@@ -258,15 +258,19 @@ This document compares the features and tools described in the Hermes Agent AI (
 - [x] **Desktop/App Packages** - ✅ Implemented (Flutter)
 - [x] **Script Installer (CLI)** - ✅ Implemented
 - [x] **Termux (Android)** - ✅ Implemented (`termux_tool.dart`) (NEW)
-- [ ] **Nix/NixOS** - ❌ NOT IMPLEMENTED
+- [x] **Nix/NixOS** - ✅ Implemented (`flake.nix`) — paket tiko/agentd/agent_cli + devShell; jujur: belum terverifikasi `nix build` di sandbox penulis (REVISI 2026-12-02)
 - [x] **Docker** - ✅ Implemented
-- [ ] **Hermes Cloud (SaaS)** - ❌ NOT IMPLEMENTED
+- [x] **Hermes Cloud (SaaS)** - ✅ Implemented (`hermes_cloud_tool.dart`) — connector status/deploy/logs, fail-closed tanpa default (REVISI 2026-12-02)
 
-### Status: 4/6 implemented (67%)
+### Status: 6/6 implemented (100%)
 
 ---
 
 ## Overall Implementation Status
+
+(REVISI 2026-12-02: browser, memory, file/doc, observability, deployment,
+dan Hugging Face dilengkapi; count messaging dan image/video diperbaiki —
+daftar itemnya sudah 22/22 dan 12/12 sejak revisi P2/P3 1 Des.)
 
 | Category | Hermes Count | Tiko Implemented | Percentage |
 |----------|--------------|------------------|------------|
@@ -274,20 +278,26 @@ This document compares the features and tools described in the Hermes Agent AI (
 | LLM Providers | 28 | 28 | 100% |
 | TTS Providers | 11 | 11 | 100% |
 | STT Providers | 8 | 8 | 100% |
-| Browser Automation | 10 | 7 | 70% |
-| Messaging Channels | 22 | 21 | 95% |
-| Image/Video Generation | 12 | 9 | 75% |
-| Memory/Vector DB | 10 | 7 | 70% |
+| Browser Automation | 10 | 10 | 100% |
+| Messaging Channels | 22 | 22 | 100% |
+| Image/Video Generation | 12 | 12 | 100% |
+| Memory/Vector DB | 10 | 10 | 100% |
 | Code Execution | 8 | 8 | 100% |
-| File/Document Tools | 6 | 4 | 67% |
+| File/Document Tools | 6 | 6 | 100% |
 | MCP Integration | 6 | 6 | 100% |
-| Observability | 6 | 3 | 50% |
-| Deployment | 6 | 4 | 67% |
-| **TOTAL** | **146** | **120** | **82%** |
+| Observability | 6 | 6 | 100% |
+| Deployment | 6 | 6 | 100% |
+| **TOTAL** | **144** | **144** | **100%** |
 
 ---
 
 ## Priority Implementation Plan
+
+(REVISI 2026-12-02: seluruh rencana di bawah sudah tereksekusi — parity
+144/144 = 100% pada level plugin/tool class. Catatan batasan yang tetap
+jujur: camofox hanya lifecycle proses tanpa otomasi DOM, flake.nix belum
+diverifikasi `nix build`, dan tool parity plugin tidak di-wire otomatis ke
+app host — enforcement diserahkan ke host.)
 
 ### P0 - Critical (Must Implement First)
 All P0 items have been implemented! ✅
@@ -392,8 +402,8 @@ Each new feature should include:
 
 ---
 
-**Next Steps:**
-1. Start with Phase 1: Implement missing search providers
-2. Update configuration templates
-3. Add tests and documentation
-4. Push changes to GitHub
+**Next Steps (REVISI 2026-12-02):**
+1. ✅ Semua fase selesai — parity 144/144 (100%) pada level class/tool.
+2. Verifikasi `nix build` pada host NixOS.
+3. Wiring tool parity plugin ke app host bila host menginginkan auto-registrasi.
+4. Monitor CI dan tambahkan konfigurasi contoh per provider cloud.
