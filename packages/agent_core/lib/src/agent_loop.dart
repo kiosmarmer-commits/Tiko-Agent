@@ -994,6 +994,21 @@ class AgentLoop {
         // Proactive tool-result prune (Hermes): hasil tool lama yang besar
         // diganti stub tanpa LLM — jauh lebih murah daripada kompresi penuh.
         ctx = compactor.pruneToolResults(ctx);
+        // Scaffolding kompresi aktif (R5): nudge sistem berkala agar model
+        // menjaga konteks ramping — LLM tidak cost-aware tanpa pengingat.
+        final nudge =
+            compactor.consumeProgressNudge(ctx.recentToolCalls.length);
+        if (nudge != null) {
+          ctx = AgentContext(
+            messages: [
+              ...ctx.messages,
+              ChatMessage(role: 'system', content: nudge),
+            ],
+            tools: ctx.tools,
+            session: ctx.session,
+            systemPrompt: ctx.systemPrompt,
+          )..recentToolCalls.addAll(ctx.recentToolCalls);
+        }
       }
 
       // Loop for selesai tanpa jawaban final (iterasi habis).

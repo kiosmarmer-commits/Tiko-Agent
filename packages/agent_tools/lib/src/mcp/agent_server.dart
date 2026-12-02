@@ -17,12 +17,18 @@ class McpAgentTool {
     required this.description,
     required this.inputSchema,
     required this.handler,
+    this.category = '',
   });
 
   final String name;
   final String description;
   final Map<String, dynamic> inputSchema;
   final Future<McpToolResult> Function(Map<String, dynamic> arguments) handler;
+
+  /// Kategori opsional untuk deferred tool loading (R2): klien bisa meminta
+  /// subset via `tools/list {params: {category: "..."}}` alih-alih menerima
+  /// semua schema sekaligus. Kosong = tanpa kategori (selalu ikut list penuh).
+  final String category;
 }
 
 /// Model Context Protocol (MCP) server side — JSON-RPC 2.0 newline-delimited
@@ -158,20 +164,11 @@ class McpAgent {
       case 'ping':
         return {'jsonrpc': '2.0', 'id': id, 'result': {}};
       case 'tools/list':
-        return {
-          'jsonrpc': '2.0',
-          'id': id,
-          'result': {
-            'tools': [
-              for (final tool in tools)
-                {
-                  'name': tool.name,
-                  'description': tool.description,
-                  'inputSchema': tool.inputSchema,
-                },
-            ],
-          },
-        };
+        final listResult = _toolsListResult(params);
+        if (listResult.containsKey('error')) {
+          return {'jsonrpc': '2.0', 'id': id, 'error': listResult['error']};
+        }
+        return {'jsonrpc': '2.0', 'id': id, 'result': listResult};
       case 'tools/call':
         return {
           'jsonrpc': '2.0',
@@ -182,6 +179,73 @@ class McpAgent {
         return _error(id, -32601, 'Method not found: $method');
     }
   }
+
+  /// Return `result` map, atau map `{'error': {...}}` bila params invalid
+  /// (id request dilampirkan pemanggil).
+  ///
+  /// Deferred tool loading (R2): `tools/list` opsional mendukung pagination
+  /// (`cursor` + `limit`) dan filter `category`. Tanpa params, perilaku
+  /// default TIDAK berubah (list penuh) agar klien lama tetap kompatibel.
+  ///
+  /// - `limit` (int > 0, maks [_maxToolsListPage]) → respons menyertakan
+  ///   `nextCursor` bila masih ada tool tersisa.
+  /// - `cursor` (opaque, hasil [encodeToolsListCursor]) → offset halaman
+  ///   berikutnya; cursor tidak valid → error JSON-RPC -32602 (fail-closed).
+  /// - `category` (String) → hanya tool dengan kategori persis sama.
+  Map<String, dynamic> _toolsListResult(dynamic params) {
+    final map = params is Map<String, dynamic> ? params : const {};
+    final categoryRaw = map['category'];
+    final category = categoryRaw is String ? categoryRaw.trim() : '';
+    final selected = category.isEmpty
+        ? tools
+        : [
+            for (final tool in tools)
+              if (tool.category == category) tool,
+          ];
+
+    final limitRaw = map['limit'];
+    final limit = limitRaw is int && limitRaw > 0
+        ? limitRaw.clamp(1, _maxToolsListPage)
+        : _maxToolsListPage;
+    var offset = 0;
+    final cursorRaw = map['cursor'];
+    if (cursorRaw is String && cursorRaw.isNotEmpty) {
+      final decoded = decodeToolsListCursor(cursorRaw);
+      if (decoded == null) {
+        return _errorToolList(
+          'Invalid params: cursor tidak valid '
+          '(gunakan nextCursor dari respons sebelumnya)',
+        );
+      }
+      offset = decoded;
+      if (offset < 0 || offset > selected.length) {
+        return _errorToolList(
+          'Invalid params: cursor di luar jangkauan (offset $offset)',
+        );
+      }
+    }
+
+    final pageEnd = (offset + limit).clamp(offset, selected.length);
+    final page = selected.sublist(offset, pageEnd);
+    final hasMore = pageEnd < selected.length;
+    return {
+      'tools': [
+        for (final tool in page)
+          {
+            'name': tool.name,
+            'description': tool.description,
+            'inputSchema': tool.inputSchema,
+            if (tool.category.isNotEmpty) 'category': tool.category,
+          },
+      ],
+      if (hasMore) 'nextCursor': encodeToolsListCursor(pageEnd),
+    };
+  }
+
+  static const _maxToolsListPage = 1000;
+
+  Map<String, dynamic> _errorToolList(String message) =>
+      {'error': {'code': -32602, 'message': message}};
 
   Future<Map<String, dynamic>> _callTool(dynamic params) async {
     final map = params is Map<String, dynamic> ? params : const {};
@@ -226,3 +290,21 @@ class McpAgent {
         'error': {'code': code, 'message': message},
       };
 }
+
+/// Cursor opaque pagination `tools/list`: offset halaman dikodekan base64
+/// ber-prefix versi agar klien memperlakukannya sebagai token gelap.
+/// Return null bila payload tidak valid (fail-closed).
+int? decodeToolsListCursor(String cursor) {
+  try {
+    final raw = utf8.decode(base64.decode(cursor));
+    if (!raw.startsWith(_toolsListCursorPrefix)) return null;
+    return int.tryParse(raw.substring(_toolsListCursorPrefix.length));
+  } catch (_) {
+    return null;
+  }
+}
+
+String encodeToolsListCursor(int offset) =>
+    base64.encode(utf8.encode('$_toolsListCursorPrefix$offset'));
+
+const _toolsListCursorPrefix = 'v1:';

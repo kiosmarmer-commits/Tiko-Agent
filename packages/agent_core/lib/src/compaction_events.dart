@@ -35,6 +35,8 @@ const compactionMethods = {
   'deterministic_fallback',
   'deterministic_prune',
   'none',
+  'clear_at_least',
+  'thrashing_guard',
 };
 
 /// Hasil attempt: committed (riwayat benar-benar ditulis ulang),
