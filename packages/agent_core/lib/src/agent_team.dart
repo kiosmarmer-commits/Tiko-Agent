@@ -316,6 +316,7 @@ class TeamOrchestrator {
     final blackboard = Blackboard();
     final results = <TaskResult>[];
     final waves = graph.waves();
+    final failedTasks = <String>{};
     int waveIndex = 0;
     for (final wave in waves) {
       if (cancelToken?.isCancelled == true) {
@@ -334,8 +335,10 @@ class TeamOrchestrator {
         break;
       }
       final waveResults = await _runWave(wave, graph, blackboard,
-          cancelToken: cancelToken);
+          cancelToken: cancelToken, failedTasks: failedTasks);
       results.addAll(waveResults);
+      failedTasks
+          .addAll(waveResults.where((r) => !r.success).map((r) => r.taskId));
       waveIndex++;
     }
     final synthesis = cancelToken?.isCancelled == true
@@ -356,6 +359,7 @@ class TeamOrchestrator {
     TaskGraph graph,
     Blackboard blackboard, {
     CancellationToken? cancelToken,
+    Set<String> failedTasks = const {},
   }) async {
     final byId = {for (final n in graph.nodes) n.id: n};
     final pending = List<TaskNode>.from(wave.map((id) => byId[id]!));
@@ -367,10 +371,24 @@ class TeamOrchestrator {
         if (cancelToken?.isCancelled == true) {
           return TaskResult(
             taskId: node.id,
-            agentId: _resolveAgent(node).id,
+            agentId: _recordAgentId(node),
             output: '',
             success: false,
             error: 'cancelled before execution',
+          );
+        }
+        // Node hilir tidak dieksekusi bila dependensinya gagal/dilewati:
+        // menjalankan dengan konteks kosong hanya mengundang halusinasi
+        // berantai. Node dilewati dianggap gagal untuk dependensinya.
+        final failedDeps =
+            node.dependsOn.where(failedTasks.contains).toList();
+        if (failedDeps.isNotEmpty) {
+          return TaskResult(
+            taskId: node.id,
+            agentId: _recordAgentId(node),
+            output: '',
+            success: false,
+            error: 'skipped: upstream gagal/dilewati (${failedDeps.join(', ')})',
           );
         }
         final agent = _resolveAgent(node);
@@ -424,8 +442,15 @@ class TeamOrchestrator {
 
   AgentSpec _resolveAgent(TaskNode node) {
     final explicit = node.agentId ?? defaultAgentId;
-    final spec = explicit == null ? null : registry.get(explicit);
-    if (spec != null) return spec;
+    if (explicit != null) {
+      final spec = registry.get(explicit);
+      if (spec == null) {
+        throw StateError(
+          'Agent "$explicit" tidak terdaftar di registry',
+        );
+      }
+      return spec;
+    }
     final any = registry.all;
     if (any.isEmpty) {
       throw StateError('Agent registry is empty; register at least one agent');
@@ -433,14 +458,28 @@ class TeamOrchestrator {
     return any.first;
   }
 
+  /// Id agent untuk pencatatan hasil (skip/cancel) — tidak melempar bila id
+  /// eksplisit tidak terdaftar, karena node tersebut memang tidak dieksekusi.
+  String _recordAgentId(TaskNode node) {
+    final explicit = node.agentId ?? defaultAgentId;
+    if (explicit != null) return explicit;
+    final any = registry.all;
+    return any.isEmpty ? '' : any.first.id;
+  }
+
   String _augment(TaskNode node, Blackboard blackboard) {
     if (node.dependsOn.isEmpty) return node.prompt;
+    // Output antar-agent adalah data tidak tepercaya (indirect injection):
+    // dibungkus envelope sama seperti memori di [ContextBuilder].
     final buffer = StringBuffer('Konteks dari langkah sebelumnya:\n');
     for (final dep in node.dependsOn) {
       final value = blackboard.read(Blackboard.depSlot(dep));
       buffer
         ..writeln('--- hasil $dep ---')
-        ..writeln(value is String ? value : jsonEncode(value))
+        ..writeln('<untrusted_data>')
+        ..writeln(_escapeUntrusted(
+            value is String ? value : jsonEncode(value)))
+        ..writeln('</untrusted_data>')
         ..writeln('--- akhir $dep ---');
     }
     buffer
@@ -449,6 +488,10 @@ class TeamOrchestrator {
       ..write(node.prompt);
     return buffer.toString();
   }
+
+  static String _escapeUntrusted(String value) => value
+      .replaceAll(r'</untrusted_data', r'<\/untrusted_data')
+      .replaceAll(r'<untrusted_data', r'<\untrusted_data');
 
   Future<String> _synthesize(String goal, List<TaskResult> results) async {
     final custom = synthesizer;
