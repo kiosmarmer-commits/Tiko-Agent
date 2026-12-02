@@ -335,7 +335,7 @@ class RegistryToolExecutor implements ToolExecutor {
 
     final sw = Stopwatch()..start();
     final timeoutDur = Duration(seconds: tool.spec.timeoutSec);
-    final graceDur = Duration(seconds: 2); // Grace period for cleanup
+    final graceDur = const Duration(seconds: 2); // Grace period for cleanup
     
     // P1-3: Use cooperative cancellation instead of just timing out.
     // Create a new token specifically for this tool call that can be cancelled.

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:agent_tools/agent_tools.dart';
-import 'package:agent_tools/src/ide_integration.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 

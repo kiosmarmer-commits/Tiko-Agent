@@ -56,7 +56,7 @@ class UnzipArchiveTool implements Tool {
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
     final rel = (args['path'] as String?)?.trim() ?? '';
     if (rel.isEmpty) {
-      return ToolResult(callId: '', content: 'error: path kosong',
+      return const ToolResult(callId: '', content: 'error: path kosong',
         isError: true);
     }
     final zipResolved =
@@ -96,7 +96,7 @@ class UnzipArchiveTool implements Tool {
       final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
       final files = archive.where((e) => e.isFile).toList();
       if (files.isEmpty) {
-        return ToolResult(
+        return const ToolResult(
           callId: '',
           content: 'Arsip kosong (tidak ada file entry).',
         );

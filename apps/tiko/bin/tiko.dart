@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -2408,10 +2409,32 @@ Future<void> main(List<String> argv) async {
       }
 
     case 'mcp':
-      // MCP server side (stdio): AI agent lain (Claude Desktop, Hermes, dll.)
-      // menjalankan `tiko mcp` sebagai subprocess dan mengendalikan Tiko
-      // sepenuhnya. Sesi memakai prefix `mcp:` dan channel `mcp` supaya
-      // terpisah rapi dari chat CLI/web/gateway lain.
+      // MCP server side (stdio atau Streamable HTTP via --http): AI agent
+      // lain (Claude Desktop, Hermes, dll.) mengendalikan Tiko sepenuhnya.
+      // Sesi memakai prefix `mcp:` dan channel `mcp` supaya terpisah rapi
+      // dari chat CLI/web/gateway lain.
+      var mcpHttp = false;
+      var mcpPort = 0;
+      var mcpHost = '127.0.0.1';
+      String? mcpToken;
+      for (var i = 0; i < args.length; i++) {
+        switch (args[i]) {
+          case '--http':
+            mcpHttp = true;
+          case '--port':
+            mcpPort = int.tryParse(args[++i]) ?? 0;
+          case '--host':
+            mcpHost = args[++i];
+          case '--token':
+            mcpToken = args[++i];
+          default:
+            stdout.writeln('flag `tiko mcp` tidak dikenal: ${args[i]}');
+            stdout.writeln('mcp [--http] [--port N] [--host H] [--token T]');
+            exitCode = 2;
+            return;
+        }
+      }
+      final mcpTokenFromEnv = Platform.environment['TIKO_MCP_HTTP_TOKEN'];
       Future<McpToolResult> mcpChat(Map<String, dynamic> args) async {
         final text = (args['text'] as String?)?.trim() ?? '';
         if (text.isEmpty) {
@@ -2554,6 +2577,32 @@ Future<void> main(List<String> argv) async {
           ),
         ],
       );
+      if (mcpHttp) {
+        final token = (mcpToken?.isNotEmpty ?? false)
+            ? mcpToken
+            : (mcpTokenFromEnv?.isNotEmpty ?? false)
+                ? mcpTokenFromEnv
+                : null;
+        final httpServer = McpHttpServer(
+          agent: mcp,
+          host: mcpHost,
+          port: mcpPort,
+          authToken: token,
+        );
+        try {
+          await httpServer.serve();
+        } catch (e) {
+          stdout.writeln('GAGAL bind MCP HTTP $mcpHost:$mcpPort: $e');
+          exitCode = 1;
+          return;
+        }
+        stdout.writeln(
+          'MCP Streamable HTTP: http://$mcpHost:${httpServer.boundPort}/mcp'
+          '${token == null ? ' (tanpa token — loopback saja)' : ' (bearer token aktif)'}',
+        );
+        await Completer<void>().future;
+        return;
+      }
       await mcp.serve();
       return;
 
