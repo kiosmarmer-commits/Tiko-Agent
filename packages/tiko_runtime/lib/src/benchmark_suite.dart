@@ -16,6 +16,147 @@
 
 part of 'tiko_runtime.dart';
 
+/// Normalisasi jawaban gaya GAIA (aturan grading resmi): lowercase, buang
+/// artikel (a/an/the), buang tanda baca, rapatkan whitespace. Dipakai untuk
+/// exact-match jawaban akhir.
+String gaiaNormalizeAnswer(String raw) {
+  var s = raw.toLowerCase().trim();
+  s = s.replaceAll(RegExp(r'\b(a|an|the)\b'), ' ');
+  s = s.replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ');
+  s = s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return s;
+}
+
+/// Exact-match gaya GAIA: bila keduanya bisa diparse sebagai angka,
+/// bandingkan numerik (12.0 == 12); selain itu bandingkan string
+/// ternormalisasi.
+bool gaiaExactMatch(String expected, String actual) {
+  final eNum = double.tryParse(expected.trim());
+  final aNum = double.tryParse(actual.trim());
+  if (eNum != null && aNum != null) return eNum == aNum;
+  return gaiaNormalizeAnswer(expected) == gaiaNormalizeAnswer(actual);
+}
+
+/// Satu tugas gaya GAIA yang sudah diparse dari JSONL.
+class GaiaTask {
+  const GaiaTask({
+    required this.taskId,
+    required this.question,
+    required this.finalAnswer,
+    this.level,
+  });
+
+  final String taskId;
+  final String question;
+  final String finalAnswer;
+  final int? level;
+
+  /// Menerima nama field resmi GAIA (`Question`, `Final answer`, `Level`)
+  /// maupun snake_case biasa.
+  static GaiaTask? fromJson(Map<String, dynamic> j) {
+    final question = (j['question'] ?? j['Question']) as String?;
+    final answer = (j['final_answer'] ?? j['Final answer']) as String?;
+    if (question == null || question.trim().isEmpty) return null;
+    if (answer == null || answer.trim().isEmpty) return null;
+    return GaiaTask(
+      taskId: (j['task_id'] ?? j['id'])?.toString() ?? '',
+      question: question,
+      finalAnswer: answer,
+      level: (j['level'] ?? j['Level']) is int
+          ? (j['level'] ?? j['Level']) as int
+          : int.tryParse('${j['level'] ?? j['Level'] ?? ''}'),
+    );
+  }
+}
+
+/// Parse JSONL tugas gaya GAIA; baris korup/invalid dilewati.
+List<GaiaTask> parseGaiaTasks(String jsonl) {
+  final out = <GaiaTask>[];
+  for (final line in jsonl.split('\n')) {
+    final l = line.trim();
+    if (l.isEmpty) continue;
+    try {
+      final t = GaiaTask.fromJson(jsonDecode(l) as Map<String, dynamic>);
+      if (t != null) out.add(t);
+    } catch (_) {
+      // Baris korup dilewati — grading lanjut untuk baris valid. // best-effort
+    }
+  }
+  return out;
+}
+
+/// Satu kasus skrip gaya tau2-bench: user terskrip deterministik,
+/// kepatuhan action diukur dari toolCallTraces lintas turn.
+class Tau2Case {
+  const Tau2Case({
+    required this.caseId,
+    this.policy = '',
+    required this.userTurns,
+    this.expectedActions = const [],
+    this.expectedAnswer,
+  });
+
+  final String caseId;
+  final String policy;
+  final List<String> userTurns;
+  final List<String> expectedActions;
+  final String? expectedAnswer;
+
+  static Tau2Case? fromJson(Map<String, dynamic> j) {
+    final id = (j['case_id'] ?? j['id'])?.toString();
+    final turns = (j['user_turns'] as List<dynamic>?)
+        ?.map((t) => t.toString())
+        .where((t) => t.trim().isNotEmpty)
+        .toList();
+    if (id == null || id.isEmpty || turns == null || turns.isEmpty) {
+      return null;
+    }
+    return Tau2Case(
+      caseId: id,
+      policy: j['policy']?.toString() ?? '',
+      userTurns: turns,
+      expectedActions: (j['expected_actions'] as List<dynamic>? ?? const [])
+          .map((a) => a is Map && a['name'] != null
+              ? a['name'].toString()
+              : a.toString())
+          .toList(),
+      expectedAnswer: j['expected_answer']?.toString(),
+    );
+  }
+}
+
+/// Parse JSONL skrip gaya tau2; baris korup/invalid dilewati.
+List<Tau2Case> parseTau2Cases(String jsonl) {
+  final out = <Tau2Case>[];
+  for (final line in jsonl.split('\n')) {
+    final l = line.trim();
+    if (l.isEmpty) continue;
+    try {
+      final c = Tau2Case.fromJson(jsonDecode(l) as Map<String, dynamic>);
+      if (c != null) out.add(c);
+    } catch (_) {
+      // Baris korup dilewati. // best-effort
+    }
+  }
+  return out;
+}
+
+/// Multiset match: setiap action yang diharapkan harus dipanggil minimal
+/// sebanyak frekuensinya di expected (kelebihan panggilan tidak dihukum —
+/// agent boleh menjelajah, yang diukur adalah kepatuhan minimal).
+bool tau2ActionsMatch(List<String> expected, List<String> called) {
+  final counts = <String, int>{};
+  for (final c in called) {
+    counts[c] = (counts[c] ?? 0) + 1;
+  }
+  for (final e in expected) {
+    final left = counts[e] ?? 0;
+    if (left <= 0) return false;
+    counts[e] = left - 1;
+  }
+  return true;
+}
+
 /// Konfigurasi suite benchmark. Tiap path opsional; minimal satu diisi.
 class BenchmarkSuiteConfig {
   const BenchmarkSuiteConfig({
@@ -26,8 +167,12 @@ class BenchmarkSuiteConfig {
     this.apibankJsonlPath,
     this.ragFixturePath,
     this.ragK = 4,
+    this.gaiaTasksPath,
+    this.gaiaLimit = 20,
+    this.tau2ScriptPath,
   })  : assert(swebenchLimit >= 1 && swebenchLimit <= 200),
-        assert(ragK >= 1 && ragK <= 20);
+        assert(ragK >= 1 && ragK <= 20),
+        assert(gaiaLimit >= 1 && gaiaLimit <= 466);
 
   final String label;
 
@@ -46,10 +191,25 @@ class BenchmarkSuiteConfig {
   final String? ragFixturePath;
   final int ragK;
 
+  /// JSONL tugas gaya GAIA (`task_id`/`question`/`final_answer`/`level`).
+  /// Dataset resmi GAIA gated di Hugging Face — file di sini bisa fixture
+  /// in-repo atau dataset resmi milik pengguna yang sudah diterima
+  /// terms-nya. Grading: exact-match ternormalisasi (aturan GAIA).
+  final String? gaiaTasksPath;
+  final int gaiaLimit;
+
+  /// JSONL skrip gaya tau2-bench (`case_id`, `policy`, `user_turns`
+  /// terskrip, `expected_actions`, `expected_answer`). Bukan benchmark
+  /// resmi tau2 (butuh user simulator LLM) — yang diukur: kepatuhan
+  /// action-sequence + jawaban akhir pada skrip user deterministik.
+  final String? tau2ScriptPath;
+
   bool get hasAnySection =>
       swebenchDatasetPath != null ||
       apibankJsonlPath != null ||
-      ragFixturePath != null;
+      ragFixturePath != null ||
+      gaiaTasksPath != null ||
+      tau2ScriptPath != null;
 }
 
 /// Laporan gabungan ketiga section benchmark, dengan ekspor JSON + Markdown.
@@ -63,6 +223,10 @@ class BenchmarkSuiteReport {
     this.toolUseError,
     this.rag,
     this.ragError,
+    this.gaia,
+    this.gaiaError,
+    this.tau2,
+    this.tau2Error,
   }) : runAt = runAt.toUtc();
 
   final String label;
@@ -80,17 +244,38 @@ class BenchmarkSuiteReport {
   final RagBenchmarkReport? rag;
   final String? ragError;
 
+  /// Section GAIA-style: {total, passed, failed, score, entries}.
+  final Map<String, dynamic>? gaia;
+  final String? gaiaError;
+
+  /// Section tau2-style: {total, action_match_rate, answer_match_rate,
+  /// entries}.
+  final Map<String, dynamic>? tau2;
+  final String? tau2Error;
+
   List<String> get sectionsRun => [
         if (swebench != null) 'swebench',
         if (toolUse != null) 'tool_use',
         if (rag != null) 'rag_golden',
+        if (gaia != null) 'gaia',
+        if (tau2 != null) 'tau2',
       ];
 
   Map<String, String> get errors => {
         if (swebenchError != null) 'swebench': swebenchError!,
         if (toolUseError != null) 'tool_use': toolUseError!,
         if (ragError != null) 'rag_golden': ragError!,
+        if (gaiaError != null) 'gaia': gaiaError!,
+        if (tau2Error != null) 'tau2': tau2Error!,
       };
+
+  /// Skor GAIA (0..100).
+  double? get gaiaScore {
+    final g = gaia;
+    if (g == null) return null;
+    final v = g['score'];
+    return v is num ? v.toDouble() : null;
+  }
 
   /// Skor SWE-bench subset (0..100, dari gate).
   double? get swebenchScore {
@@ -115,10 +300,15 @@ class BenchmarkSuiteReport {
           if (rag != null) 'rag_gate_accepted_relevant': rag!.gateAcceptedRelevant,
           if (rag != null)
             'rag_gate_rejected_distractor': rag!.gateRejectedDistractor,
+          if (gaiaScore != null) 'gaia_score': gaiaScore,
+          if (tau2 != null) 'tau2_action_match_rate': tau2!['action_match_rate'],
+          if (tau2 != null) 'tau2_answer_match_rate': tau2!['answer_match_rate'],
         },
         if (swebench != null) 'swebench': swebench,
         if (toolUse != null) 'tool_use': toolUse!.toJson(),
         if (rag != null) 'rag_golden': rag!.toJson(),
+        if (gaia != null) 'gaia': gaia,
+        if (tau2 != null) 'tau2': tau2,
         if (errors.isNotEmpty)
           'errors': {for (final e in errors.entries) e.key: e.value},
       };
@@ -172,6 +362,45 @@ class BenchmarkSuiteReport {
       b.writeln('- gate terima relevan: ${r.gateAcceptedRelevant} | '
           'gate tolak distraktor: ${r.gateRejectedDistractor}\n');
     }
+    if (gaia != null) {
+      final g = gaia!;
+      b.writeln('## GAIA-style (exact-match ternormalisasi)\n');
+      b.writeln('- Tugas total/passed/failed: '
+          '${g['total']}/${g['passed']}/${g['failed']}');
+      b.writeln('- Skor: ${g['score']}\n');
+      final entries = g['entries'] as List<dynamic>? ?? const [];
+      if (entries.isNotEmpty) {
+        b.writeln('| task | passed | expected | got |');
+        b.writeln('|---|---|---|---|');
+        for (final e in entries) {
+          if (e is! Map<String, dynamic>) continue;
+          String cell(Object? v) =>
+              '$v'.replaceAll('|', '\\|').replaceAll('\n', ' ');
+          b.writeln('| ${cell(e['task_id'])} | ${e['passed']} | '
+              '${cell(e['expected'])} | ${cell(e['got'])} |');
+        }
+        b.writeln();
+      }
+    }
+    if (tau2 != null) {
+      final t = tau2!;
+      b.writeln('## tau2-style (action-sequence + jawaban akhir)\n');
+      b.writeln('- Kasus: ${t['total']}');
+      b.writeln('- action_match_rate: ${t['action_match_rate']} | '
+          'answer_match_rate: ${t['answer_match_rate']}\n');
+      final entries = t['entries'] as List<dynamic>? ?? const [];
+      if (entries.isNotEmpty) {
+        b.writeln('| kasus | action_match | answer_match | called |');
+        b.writeln('|---|---|---|---|');
+        for (final e in entries) {
+          if (e is! Map<String, dynamic>) continue;
+          b.writeln('| ${e['case_id']} | ${e['action_match']} | '
+              '${e['answer_match']} | '
+              '${(e['called_tools'] as List? ?? const []).join(', ')} |');
+        }
+        b.writeln();
+      }
+    }
     final errs = errors;
     if (errs.isNotEmpty) {
       b.writeln('## Error per-section\n');
@@ -208,6 +437,10 @@ class BenchmarkSuite {
     String? toolUseError;
     RagBenchmarkReport? rag;
     String? ragError;
+    Map<String, dynamic>? gaia;
+    String? gaiaError;
+    Map<String, dynamic>? tau2;
+    String? tau2Error;
 
     if (config.swebenchDatasetPath != null) {
       try {
@@ -275,12 +508,117 @@ class BenchmarkSuite {
       }
     }
 
-    if (swebench == null && toolUse == null && rag == null) {
+    if (config.gaiaTasksPath != null) {
+      try {
+        final tasks = parseGaiaTasks(
+            File(config.gaiaTasksPath!).readAsStringSync());
+        if (tasks.isEmpty) {
+          throw ArgumentError(
+              'tidak ada tugas GAIA valid di ${config.gaiaTasksPath}');
+        }
+        final limited = tasks.take(config.gaiaLimit).toList();
+        final entries = <Map<String, dynamic>>[];
+        var passed = 0;
+        for (final t in limited) {
+          final outcome = await rt.chatWithStatus(
+            t.question,
+            sessionId: 'benchmark:gaia:${t.taskId}',
+            channel: 'benchmark-gaia',
+            userKey: 'eval',
+          );
+          final ok = gaiaExactMatch(t.finalAnswer, outcome.text);
+          if (ok) passed++;
+          entries.add({
+            'task_id': t.taskId,
+            'level': t.level,
+            'passed': ok,
+            'expected': t.finalAnswer,
+            'got': outcome.text.length > 200
+                ? '${outcome.text.substring(0, 200)}…'
+                : outcome.text,
+          });
+        }
+        gaia = {
+          'total': limited.length,
+          'passed': passed,
+          'failed': limited.length - passed,
+          'score': limited.isEmpty
+              ? 0.0
+              : passed * 100.0 / limited.length,
+          'entries': entries,
+        };
+      } catch (e) {
+        gaiaError = '$e';
+      }
+    }
+
+    if (config.tau2ScriptPath != null) {
+      try {
+        final cases = parseTau2Cases(
+            File(config.tau2ScriptPath!).readAsStringSync());
+        if (cases.isEmpty) {
+          throw ArgumentError(
+              'tidak ada kasus tau2 valid di ${config.tau2ScriptPath}');
+        }
+        final entries = <Map<String, dynamic>>[];
+        var actionMatched = 0;
+        var answerMatched = 0;
+        var answerGraded = 0;
+        for (final c in cases) {
+          final calledTools = <String>[];
+          String lastText = '';
+          for (var i = 0; i < c.userTurns.length; i++) {
+            final turn = c.userTurns[i];
+            final prompt = (i == 0 && c.policy.trim().isNotEmpty)
+                ? 'Policy yang WAJIB dipatuhi:\n${c.policy}\n\n'
+                    '$turn'
+                : turn;
+            final outcome = await rt.chatWithStatus(
+              prompt,
+              sessionId: 'benchmark:tau2:${c.caseId}',
+              channel: 'benchmark-tau2',
+              userKey: 'eval',
+            );
+            lastText = outcome.text;
+            calledTools.addAll(
+                outcome.toolCallTraces.map((t) => t.name));
+          }
+          final actionsOk = tau2ActionsMatch(c.expectedActions, calledTools);
+          if (actionsOk) actionMatched++;
+          bool? answerOk;
+          if (c.expectedAnswer != null && c.expectedAnswer!.trim().isNotEmpty) {
+            answerOk = gaiaExactMatch(c.expectedAnswer!, lastText);
+            answerGraded++;
+            if (answerOk) answerMatched++;
+          }
+          entries.add({
+            'case_id': c.caseId,
+            'action_match': actionsOk,
+            'answer_match': answerOk,
+            'called_tools': calledTools.toSet().toList(),
+          });
+        }
+        tau2 = {
+          'total': cases.length,
+          'action_match_rate':
+              cases.isEmpty ? 0.0 : actionMatched * 100.0 / cases.length,
+          'answer_match_rate':
+              answerGraded == 0 ? null : answerMatched * 100.0 / answerGraded,
+          'entries': entries,
+        };
+      } catch (e) {
+        tau2Error = '$e';
+      }
+    }
+
+    if (swebench == null && toolUse == null && rag == null && gaia == null && tau2 == null) {
       throw ArgumentError(
           'benchmark suite gagal menjalankan semua section: '
           'swebench=${swebenchError ?? '-'}, '
           'tool_use=${toolUseError ?? '-'}, '
-          'rag_golden=${ragError ?? '-'}');
+          'rag_golden=${ragError ?? '-'}, '
+          'gaia=${gaiaError ?? '-'}, '
+          'tau2=${tau2Error ?? '-'}');
     }
 
     return BenchmarkSuiteReport(
@@ -292,6 +630,10 @@ class BenchmarkSuite {
       toolUseError: toolUseError,
       rag: rag,
       ragError: ragError,
+      gaia: gaia,
+      gaiaError: gaiaError,
+      tau2: tau2,
+      tau2Error: tau2Error,
     );
   }
 }
@@ -311,6 +653,9 @@ Map<String, dynamic> compareSuiteReports({
     'tool_precision_rate',
     'rag_precision_at_k',
     'rag_recall_at_k',
+    'gaia_score',
+    'tau2_action_match_rate',
+    'tau2_answer_match_rate',
   ];
   final curSummary =
       (current['summary'] as Map<String, dynamic>? ?? const {}).cast<String, dynamic>();
