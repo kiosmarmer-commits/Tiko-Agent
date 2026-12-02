@@ -75,6 +75,11 @@ class McpAgent {
 
   bool get isServing => _subscription != null;
 
+  /// Menangani satu pesan JSON-RPC dan mengembalikan balasan (null untuk
+  /// notifikasi). Dipakai transport stdio maupun Streamable HTTP server.
+  Future<Map<String, dynamic>?> handleMessage(Map<String, dynamic> message) =>
+      _dispatch(message);
+
   /// Starts serving requests until the input stream closes.
   Future<void> serve() async {
     if (isServing) return;
@@ -105,32 +110,35 @@ class McpAgent {
       _output(jsonEncode(_error(null, -32700, 'Parse error: JSON tidak valid')));
       return;
     }
-    unawaited(_dispatch(message));
+    unawaited(
+      _dispatch(message).then((response) {
+        if (response != null) _output(jsonEncode(response));
+      }),
+    );
   }
 
-  Future<void> _dispatch(Map<String, dynamic> message) async {
+  Future<Map<String, dynamic>?> _dispatch(Map<String, dynamic> message) async {
     final method = message['method'] as String?;
     final id = message['id'];
     final params = message['params'];
     if (method == null) {
-      _output(jsonEncode(_error(id, -32600, 'Invalid Request: method hilang')));
-      return;
+      return _error(id, -32600, 'Invalid Request: method hilang');
     }
     // Notification: tanpa field `id` — tidak boleh dibalas.
     if (id == null) {
       switch (method) {
         case 'notifications/initialized':
         case 'notifications/cancelled':
-          return;
+          return null;
         default:
-          return;
+          return null;
       }
     }
     switch (method) {
       case 'initialize':
         final map = params is Map<String, dynamic> ? params : const {};
         final requested = map['protocolVersion'];
-        _output(jsonEncode({
+        return {
           'jsonrpc': '2.0',
           'id': id,
           'result': {
@@ -146,13 +154,11 @@ class McpAgent {
               'version': serverVersion,
             },
           },
-        }));
-        return;
+        };
       case 'ping':
-        _output(jsonEncode({'jsonrpc': '2.0', 'id': id, 'result': {}}));
-        return;
+        return {'jsonrpc': '2.0', 'id': id, 'result': {}};
       case 'tools/list':
-        _output(jsonEncode({
+        return {
           'jsonrpc': '2.0',
           'id': id,
           'result': {
@@ -165,14 +171,15 @@ class McpAgent {
                 },
             ],
           },
-        }));
-        return;
+        };
       case 'tools/call':
-        _output(jsonEncode({'jsonrpc': '2.0', 'id': id, 'result': await _callTool(params)}));
-        return;
+        return {
+          'jsonrpc': '2.0',
+          'id': id,
+          'result': await _callTool(params),
+        };
       default:
-        _output(jsonEncode(_error(id, -32601, 'Method not found: $method')));
-        return;
+        return _error(id, -32601, 'Method not found: $method');
     }
   }
 

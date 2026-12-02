@@ -60,7 +60,7 @@ class MoaProvider implements LlmProvider {
     this.strategy = MoaStrategy.majority,
     this.rankTimeout = const Duration(seconds: 30),
     this.usageSink,
-  }) : assert(members.length >= 1, 'MoA butuh minimal 1 member');
+  }) : assert(members.isNotEmpty, 'MoA butuh minimal 1 member');
 
   /// Proposer kecil: jawab paralel.
   final List<LlmProvider> members;

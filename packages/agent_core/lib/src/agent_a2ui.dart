@@ -259,6 +259,7 @@ class A2uiCreateSurface extends A2uiMessage {
     this.dataModel,
   });
 
+  @override
   final String surfaceId;
   final String catalogId;
   final List<A2uiComponent> components;
@@ -279,6 +280,7 @@ class A2uiCreateSurface extends A2uiMessage {
 class A2uiUpdateComponents extends A2uiMessage {
   const A2uiUpdateComponents({required this.surfaceId, required this.components});
 
+  @override
   final String surfaceId;
   final List<A2uiComponent> components;
 
@@ -298,6 +300,7 @@ class A2uiUpdateDataModel extends A2uiMessage {
     required this.value,
   });
 
+  @override
   final String surfaceId;
   final String path;
   final dynamic value;
@@ -315,6 +318,7 @@ class A2uiUpdateDataModel extends A2uiMessage {
 class A2uiDeleteSurface extends A2uiMessage {
   const A2uiDeleteSurface({required this.surfaceId});
 
+  @override
   final String surfaceId;
 
   @override
@@ -521,7 +525,7 @@ dynamic _sanitizeDataValue(dynamic v, int depth) {
   }
   if (v == null || v is String || v is num || v is bool) {
     if (v is String && v.length > a2uiMaxTextChars) {
-      throw FormatException(
+      throw const FormatException(
           'a2ui: string data melebihi $a2uiMaxTextChars karakter');
     }
     return v;
@@ -602,7 +606,7 @@ List<A2uiComponent> _parseComponentList(
         throw const FormatException('a2ui: children wajib array id');
       }
       if (children.length > a2uiMaxChildren) {
-        throw FormatException(
+        throw const FormatException(
             'a2ui: children maksimal $a2uiMaxChildren elemen');
       }
       final idsList = <String>[];
@@ -631,7 +635,7 @@ List<A2uiComponent> _parseComponentList(
         throw const FormatException('a2ui: teks memuat karakter kontrol');
       }
       if (text.length > a2uiMaxTextChars) {
-        throw FormatException(
+        throw const FormatException(
             'a2ui: teks melebihi $a2uiMaxTextChars karakter');
       }
     }
@@ -755,7 +759,7 @@ dynamic _validateProperty(String type, String key, dynamic value) {
       throw const FormatException('a2ui: @path bukan properti level');
     case 'value':
       if (value is String && value.length > a2uiMaxTextChars) {
-        throw FormatException(
+        throw const FormatException(
             'a2ui: value melebihi $a2uiMaxTextChars karakter');
       }
       if (value is String ||
@@ -790,7 +794,7 @@ dynamic _validateProperty(String type, String key, dynamic value) {
             'a2ui: Tabs wajib punya labels[] non-kosong');
       }
       if (value.length > a2uiMaxTabs) {
-        throw FormatException('a2ui: Tabs maksimal $a2uiMaxTabs tab');
+        throw const FormatException('a2ui: Tabs maksimal $a2uiMaxTabs tab');
       }
       final labels = <String>[];
       for (final l in value) {
@@ -815,7 +819,7 @@ dynamic _validateProperty(String type, String key, dynamic value) {
         throw const FormatException('a2ui: Chart wajib punya points[]');
       }
       if (value.length > a2uiMaxChartPoints) {
-        throw FormatException(
+        throw const FormatException(
             'a2ui: Chart maksimal $a2uiMaxChartPoints titik');
       }
       final points = <Map<String, dynamic>>[];
@@ -848,7 +852,7 @@ dynamic _validateProperty(String type, String key, dynamic value) {
         throw const FormatException('a2ui: ChoicePicker wajib punya options[]');
       }
       if (value.length > a2uiMaxOptions) {
-        throw FormatException('a2ui: options maksimal $a2uiMaxOptions');
+        throw const FormatException('a2ui: options maksimal $a2uiMaxOptions');
       }
       final out = <Map<String, dynamic>>[];
       for (final o in value) {
@@ -961,7 +965,7 @@ int a2uiGraphDepth(Map<String, A2uiComponent> components, String rootId) {
 
   final d = depth(rootId, {});
   if (d > a2uiMaxDepth) {
-    throw FormatException('a2ui: kedalaman UI melebihi $a2uiMaxDepth');
+    throw const FormatException('a2ui: kedalaman UI melebihi $a2uiMaxDepth');
   }
   return d;
 }
@@ -1117,7 +1121,7 @@ class A2uiSurfaceSet {
     final changes = <A2uiSurfaceChange>[];
     for (final m in messages) {
       switch (m) {
-        case A2uiCreateSurface create:
+        case final A2uiCreateSurface create:
           if (_surfaces.containsKey(create.surfaceId)) {
             throw FormatException(
                 'a2ui: surface "${create.surfaceId}" sudah ada — hapus dulu '
@@ -1146,7 +1150,7 @@ class A2uiSurfaceSet {
           _collectActions(create.surfaceId, create.components);
           _recomputeRepeatable(create.surfaceId);
           changes.add(A2uiSurfaceChange(create.surfaceId, 'surface.created'));
-        case A2uiUpdateComponents update:
+        case final A2uiUpdateComponents update:
           final surface = _requireSurface(update.surfaceId);
           for (final c in update.components) {
             surface.components[c.id] = c;
@@ -1157,7 +1161,7 @@ class A2uiSurfaceSet {
           _recomputeRepeatable(update.surfaceId);
           changes
               .add(A2uiSurfaceChange(update.surfaceId, 'surface.updated'));
-        case A2uiUpdateDataModel data:
+        case final A2uiUpdateDataModel data:
           final surface = _requireSurface(data.surfaceId);
           surface.dataModel = _applyPointer(
             surface.dataModel,
@@ -1166,7 +1170,7 @@ class A2uiSurfaceSet {
           );
           changes
               .add(A2uiSurfaceChange(data.surfaceId, 'surface.updated'));
-        case A2uiDeleteSurface delete:
+        case final A2uiDeleteSurface delete:
           _requireSurface(delete.surfaceId);
           _surfaces.remove(delete.surfaceId);
           _surfaceActions.remove(delete.surfaceId);
@@ -1359,7 +1363,7 @@ List<Object> splitA2uiSegments(String text, {bool includeStreaming = false}) {
 /// Disuntik host bila generative UI aktif pada percakapan tersebut.
 String tikoA2uiSystemPromptAddon() => '''
 ## Antarmuka generatif: A2UI v1.0 (Tiko)
-Kamu bisa membuat UI interaktif dengan tool `render_a2ui` atau blok fence \`\`\`a2ui.
+Kamu bisa membuat UI interaktif dengan tool `render_a2ui` atau blok fence ```a2ui.
 Pesan berformat A2UI v1.0: {"version":"1.0","createSurface":{...}} dst. Komponen FLAT per id:
 {"id":"root","component":"Column","children":["t1","b1"]}.
 Whitelist komponen: Row, Column, Card, Divider, Text, Image, Icon, Button, TextField,

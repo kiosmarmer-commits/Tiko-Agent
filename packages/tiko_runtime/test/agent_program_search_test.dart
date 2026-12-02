@@ -107,7 +107,7 @@ void main() {
 
   group('MetaAgentSearch (F30)', () {
     test('MS-4 aturan penilaian task sama dengan eval gate F7', () {
-      final t = EvalTaskSpec(
+      final t = const EvalTaskSpec(
         id: 'x',
         prompt: 'p',
         expectContains: ['ok'],
@@ -241,7 +241,7 @@ void main() {
       final search = MetaAgentSearch(
         path: '${dir.path}/programs.json',
         baseline: _baseline(),
-        runner: (program, task) async => ProgramTurnResult(
+        runner: (program, task) async => const ProgramTurnResult(
           success: true,
           output: 'hasil benar',
           toolCalls: 1,

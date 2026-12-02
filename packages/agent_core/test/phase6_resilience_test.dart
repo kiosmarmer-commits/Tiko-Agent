@@ -129,7 +129,7 @@ void main() {
 
     test('summaryFromMarker: rehydrate ringkasan dari marker transcript',
         () {
-      final marker = ChatMessage(
+      final marker = const ChatMessage(
         role: 'system',
         content: '$microSummaryPrefix\n$microMarkerTag\nisi ringkasan',
       );

@@ -118,8 +118,9 @@ Future<void> main(List<String> args) async {
 
   try {
     final mcpCount = await rt.startMcp();
-    if (mcpCount > 0)
+    if (mcpCount > 0) {
       stdout.writeln('$mcpCount MCP tool(s) aktif dalam sandbox OS');
+    }
   } catch (error) {
     stderr.writeln('MCP startup gagal secara fail-closed: $error');
   }
@@ -639,8 +640,9 @@ Future<void> main(List<String> args) async {
             OutboundMessage(sessionKey: m.sessionKey, text: feedbackReply),
           ) ??
           Future.value());
-      if (gw == null && m.channel == 'cli')
+      if (gw == null && m.channel == 'cli') {
         stdout.writeln('assistant> $feedbackReply');
+      }
       return;
     }
 
@@ -1235,8 +1237,9 @@ Future<void> main(List<String> args) async {
           ];
         },
         logContentProvider: (name) async {
-          if (!name.startsWith('audit-') || !name.endsWith('.jsonl'))
+          if (!name.startsWith('audit-') || !name.endsWith('.jsonl')) {
             return null;
+          }
           final file = File('${logsDirectory.path}/$name');
           if (!await file.exists()) return null;
           const maxBytes = 64 * 1024;

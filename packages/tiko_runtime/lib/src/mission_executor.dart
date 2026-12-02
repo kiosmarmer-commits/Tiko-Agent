@@ -136,7 +136,7 @@ extension MissionExecutor on TikoRuntime {
         channel: 'mission',
         userKey: 'mission',
         internalCommand: true,
-        configOverride: AgentConfig(
+        configOverride: const AgentConfig(
           maxIterations: 12,
           maxToolCalls: 40,
           maxTokensPerTask: 30000,

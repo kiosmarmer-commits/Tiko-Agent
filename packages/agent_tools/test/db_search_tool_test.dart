@@ -35,25 +35,25 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
-  ToolContext _ctx() => ToolContext(
+  ToolContext ctx() => ToolContext(
         session: Session(id: 's', channel: 'cli', userKey: 'u'),
         workspacePath: tmp.path,
       );
 
   test('allowlist kosong menolak semua path', () async {
     final empty = DbSearchTool(allowedPaths: []);
-    final r = await empty.run({'db_path': dbPath}, _ctx());
+    final r = await empty.run({'db_path': dbPath}, ctx());
     expect(r.isError, isTrue);
     expect(r.content, contains('allowlist'));
   });
 
   test('path luar allowlist ditolak', () async {
-    final r = await tool.run({'db_path': '/etc/passwd'}, _ctx());
+    final r = await tool.run({'db_path': '/etc/passwd'}, ctx());
     expect(r.isError, isTrue);
   });
 
   test('introspeksi skema tanpa query', () async {
-    final r = await tool.run({'db_path': dbPath}, _ctx());
+    final r = await tool.run({'db_path': dbPath}, ctx());
     expect(r.isError, isFalse);
     final out = jsonDecode(r.content) as Map<String, dynamic>;
     final tables = (out['tables'] as List).cast<Map<String, dynamic>>();
@@ -64,7 +64,7 @@ void main() {
   test('SELECT sederhana mengembalikan baris', () async {
     final r = await tool.run(
       {'db_path': dbPath, 'query': 'SELECT item, qty FROM orders ORDER BY qty DESC'},
-      _ctx(),
+      ctx(),
     );
     expect(r.isError, isFalse);
     final out = jsonDecode(r.content) as Map<String, dynamic>;
@@ -76,7 +76,7 @@ void main() {
       () async {
     final r = await tool.run(
       {'db_path': dbPath, 'query': "DELETE FROM orders WHERE id = 1"},
-      _ctx(),
+      ctx(),
     );
     expect(r.isError, isTrue);
     expect(r.content, contains('delete'));
@@ -85,7 +85,7 @@ void main() {
   test('INSERT lewat WITH/CTE-like juga ditolak', () async {
     final r = await tool.run(
       {'db_path': dbPath, 'query': "WITH x AS (SELECT 1) INSERT INTO orders VALUES (9, 'x', 1)"},
-      _ctx(),
+      ctx(),
     );
     expect(r.isError, isTrue);
   });
@@ -93,12 +93,12 @@ void main() {
   test('PRAGMA dan ATTACH ditolak', () async {
     final r1 = await tool.run(
       {'db_path': dbPath, 'query': 'PRAGMA table_info(orders)'},
-      _ctx(),
+      ctx(),
     );
     expect(r1.isError, isTrue);
     final r2 = await tool.run(
       {'db_path': dbPath, 'query': "ATTACH DATABASE 'x.db' AS x"},
-      _ctx(),
+      ctx(),
     );
     expect(r2.isError, isTrue);
   });
@@ -106,7 +106,7 @@ void main() {
   test('multi-statement ditolak', () async {
     final r = await tool.run(
       {'db_path': dbPath, 'query': 'SELECT 1; SELECT 2'},
-      _ctx(),
+      ctx(),
     );
     expect(r.isError, isTrue);
   });
@@ -118,7 +118,7 @@ void main() {
     db.dispose();
     final r = await tool.run(
       {'db_path': dbPath, 'query': "SELECT item FROM orders WHERE item LIKE '%event%'"},
-      _ctx(),
+      ctx(),
     );
     expect(r.isError, isFalse);
     expect(r.content, contains('create event log'));
@@ -127,7 +127,7 @@ void main() {
   test('file db korup/bukan sqlite gagal jujur', () async {
     final badPath = '${tmp.path}/bad.db';
     File(badPath).writeAsStringSync('bukan database');
-    final r = await tool.run({'db_path': badPath}, _ctx());
+    final r = await tool.run({'db_path': badPath}, ctx());
     expect(r.isError, isTrue);
   });
 }

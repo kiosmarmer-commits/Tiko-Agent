@@ -191,7 +191,7 @@ void main() {
     test('blok think di-strip', () {
       final open = String.fromCharCode(0x3C);
       final text =
-          'jawaban${open}think>rahasia${open}/think> final';
+          'jawaban${open}think>rahasia$open/think> final';
       expect(sanitizeModelText(text), 'jawaban final');
     });
 

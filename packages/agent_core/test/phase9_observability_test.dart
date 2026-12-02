@@ -142,7 +142,7 @@ void main() {
         ChatMessage(
           role: 'user',
           content: 'y' * 400,
-          images: [ChatImage(base64: 'a'), ChatImage(base64: 'b')],
+          images: [const ChatImage(base64: 'a'), const ChatImage(base64: 'b')],
         ),
       ];
       // teks saja = 1000 + 50 + 100 = 1150; real = 1150 + 2*1000.
@@ -167,7 +167,7 @@ void main() {
         ChatMessage(
           role: 'user',
           content: 'y' * 400,
-          images: [ChatImage(base64: 'a')],
+          images: [const ChatImage(base64: 'a')],
         ),
       ];
       // Observasi 1: teks=1150, real=2150 → perImage=1000.
@@ -196,7 +196,7 @@ void main() {
         ChatMessage(
           role: 'user',
           content: 'y' * 400,
-          images: [ChatImage(base64: 'a')],
+          images: [const ChatImage(base64: 'a')],
         ),
       ];
       // perImage = (1151 - 1150) = 1 < 64 → null.
@@ -251,7 +251,7 @@ void main() {
             ChatMessage(
               role: 'user',
               content: 'y' * 400,
-              images: [ChatImage(base64: 'a')],
+              images: [const ChatImage(base64: 'a')],
             ),
           ],
         );
@@ -491,7 +491,7 @@ void main() {
   });
 
   group('PreflightGate anchored (C5+C7 wiring)', () {
-    AgentContext _ctx(
+    AgentContext ctxFor(
       List<ChatMessage> messages, {
       String system = '',
     }) {
@@ -507,7 +507,7 @@ void main() {
       final m1 = ChatMessage(role: 'user', content: 'x' * 400);
       final gate = PreflightGate();
       gate.usageAnchor = UsageAnchor.capture(500, 30, [m1]);
-      final ctx = _ctx([m1]);
+      final ctx = ctxFor([m1]);
       final verdict = await gate.run(
         ctx,
         compactor: Compactor(enabled: false),
@@ -524,7 +524,7 @@ void main() {
         30,
         [const ChatMessage(role: 'user', content: 'transcript lama')],
       );
-      final ctx = _ctx([const ChatMessage(role: 'user', content: 'baru')]);
+      final ctx = ctxFor([const ChatMessage(role: 'user', content: 'baru')]);
       final verdict = await gate.run(
         ctx,
         compactor: Compactor(enabled: false),

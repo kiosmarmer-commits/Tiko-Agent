@@ -10,6 +10,7 @@
 ///
 /// Batas keras: kedalaman ≤ 3, maks node per level, maks anak per node —
 /// semua deterministik dan never-raises terhadap caller.
+library;
 
 import 'dart:convert';
 import 'dart:io';

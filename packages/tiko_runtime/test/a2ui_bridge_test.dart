@@ -18,7 +18,7 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
-  final messages = () => parseA2uiMessages({
+  List<A2uiMessage> messages() => parseA2uiMessages({
         'version': '1.0',
         'createSurface': {
           'surfaceId': 's-ui-1',
@@ -175,7 +175,7 @@ void main() {
   });
 
   group('applyInput (Fase E6)', () {
-    final formMessages = () => parseA2uiMessages({
+    List<A2uiMessage> formMessages() => parseA2uiMessages({
           'version': '1.0',
           'createSurface': {
             'surfaceId': 's-form',

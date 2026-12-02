@@ -80,7 +80,7 @@ hooks:
       final exec = HookExecutor(
         events: events,
         rules: [
-          HookRuleConfig(event: 'model.switched', script: 'on_event.sh'),
+          const HookRuleConfig(event: 'model.switched', script: 'on_event.sh'),
         ],
         workspace: temp.path,
       )..start();
@@ -104,7 +104,7 @@ hooks:
       final exec = HookExecutor(
         events: events,
         rules: [
-          HookRuleConfig(event: 'model.switched', script: 'on_event.sh'),
+          const HookRuleConfig(event: 'model.switched', script: 'on_event.sh'),
         ],
         workspace: temp.path,
       )..start();
@@ -122,7 +122,7 @@ hooks:
       final exec = HookExecutor(
         events: events,
         rules: [
-          HookRuleConfig(event: 'model.switched', script: 'bad.sh'),
+          const HookRuleConfig(event: 'model.switched', script: 'bad.sh'),
         ],
         workspace: temp.path,
       )..start();
@@ -149,7 +149,7 @@ hooks:
       final exec = HookExecutor(
         events: events,
         rules: [
-          HookRuleConfig(event: 'model.switched', script: 'hilang.sh'),
+          const HookRuleConfig(event: 'model.switched', script: 'hilang.sh'),
         ],
         workspace: temp.path,
       )..start();
@@ -177,7 +177,7 @@ hooks:
       final exec = HookExecutor(
         events: events,
         rules: [
-          HookRuleConfig(event: '*', script: 'on_event.sh'),
+          const HookRuleConfig(event: '*', script: 'on_event.sh'),
         ],
         workspace: temp.path,
       )..start();
@@ -277,7 +277,7 @@ hooks:
       temp.deleteSync(recursive: true);
     });
 
-    Future<String> _prepare(String hooksSection) async {
+    Future<String> prepare(String hooksSection) async {
       final ws = temp.path;
       final hookDir = Directory(p.join(ws, 'hooks'))..createSync();
       File(p.join(hookDir.path, 'on_event.sh')).writeAsStringSync(
@@ -303,7 +303,7 @@ $hooksSection
     }
 
     test('runtime memasang HookExecutor bila aturan ada', () async {
-      final configPath = await _prepare('''
+      final configPath = await prepare('''
 hooks:
   - event: "*"
     script: hooks/on_event.sh
@@ -325,7 +325,7 @@ hooks:
     });
 
     test('tanpa section hooks -> executor null, snapshot kosong', () async {
-      final configPath = await _prepare('');
+      final configPath = await prepare('');
       final rt = await TikoRuntime.create(configPath: configPath);
       addTearDown(rt.close);
       expect(rt.hookExecutor, isNull);
@@ -335,7 +335,7 @@ hooks:
     });
 
     test('hooks invalid (warn) tetap boot runtime', () async {
-      final configPath = await _prepare('hooks: 42\n');
+      final configPath = await prepare('hooks: 42\n');
       final rt = await TikoRuntime.create(configPath: configPath);
       addTearDown(rt.close);
       expect(rt.hookExecutor, isNull);

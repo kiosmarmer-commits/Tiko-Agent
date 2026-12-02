@@ -18,6 +18,7 @@ class CdpSession {
     this.allowPrivateUrls = false,
     this.maxResultBytes = 64 * 1024,
     this.wsEndpoint,
+    this.profileDir,
   });
 
   /// Explicit Chromium/Chrome executable. Auto-detected when null.
@@ -31,6 +32,12 @@ class CdpSession {
   /// Explicit CDP WebSocket endpoint (e.g. from a cloud browser backend).
   /// When set, no local browser process is launched.
   final String? wsEndpoint;
+
+  /// Persistent Chromium user-data directory (R5 — browser login sessions).
+  /// When set (or when env `TIKO_BROWSER_PROFILE_DIR` is non-empty), the local
+  /// browser launches with this directory as `--user-data-dir` so cookies and
+  /// login state survive restarts. Otherwise a throwaway temp profile is used.
+  final String? profileDir;
 
   Process? _process;
   WebSocket? _ws;
@@ -70,6 +77,21 @@ class CdpSession {
     return null;
   }
 
+  /// Resolves the persistent profile directory (R5). Priority: explicit
+  /// [profileDir] param, then env `TIKO_BROWSER_PROFILE_DIR`. Returns null
+  /// (throwaway temp profile) when both are unset/empty. The directory is
+  /// created on demand; errors propagate to the caller (fail-closed).
+  static Directory? resolveProfileDir(String? profileDir,
+      {Map<String, String>? env}) {
+    final e = env ?? Platform.environment;
+    final candidate =
+        (profileDir ?? e['TIKO_BROWSER_PROFILE_DIR'])?.trim() ?? '';
+    if (candidate.isEmpty) return null;
+    final dir = Directory(candidate);
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    return dir;
+  }
+
   /// Launches the browser, opens a WebSocket, and creates one blank target.
   Future<void> open() async {
     if (isOpen || _opening) return;
@@ -85,7 +107,8 @@ class CdpSession {
             'Chromium/Chrome tidak ditemukan. Set TIKO_CHROME_PATH.',
           );
         }
-        final userDataDir = await Directory.systemTemp.createTemp('tiko-cdp-');
+        final userDataDir = resolveProfileDir(profileDir) ??
+            await Directory.systemTemp.createTemp('tiko-cdp-');
         final proc = await Process.start(executable, [
           if (headless) '--headless=new' else '--headless=old',
           '--remote-debugging-port=0',

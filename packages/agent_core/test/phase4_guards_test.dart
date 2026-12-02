@@ -128,7 +128,7 @@ void main() {
       final unit = StringBuffer('loop-marker-');
       unit.write('a' * 48);
       final text =
-          List.generate(12, (i) => '${unit}#$i').join('\n');
+          List.generate(12, (i) => '$unit#$i').join('\n');
       expect(text.length, greaterThan(minFragmentLength));
       expect(isRepetitionDominated(text), isTrue);
     });
@@ -332,7 +332,7 @@ void main() {
         reply: (m, text) async => replies.add(text),
       );
       await loop.handle(
-        InboundMessage(
+        const InboundMessage(
           channel: 'cli', userKey: 'u1', sessionKey: 'cli:u1', text: 'halo',
         ),
         Session(id: 's', channel: 'cli', userKey: 'u1'),
@@ -363,7 +363,7 @@ void main() {
         reply: (m, text) async => replies.add(text),
       );
       await loop.handle(
-        InboundMessage(
+        const InboundMessage(
           channel: 'cli', userKey: 'u1', sessionKey: 'cli:u1', text: 'halo',
         ),
         Session(id: 's', channel: 'cli', userKey: 'u1'),

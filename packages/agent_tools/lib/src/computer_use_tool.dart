@@ -269,7 +269,7 @@ class ComputerUseTool implements Tool {
       final r = await runner.run(['python3', '-c', script], timeout: timeout);
       return _okOr(r, 'click $x,$y', isDouble ? 'double' : 'single');
     }
-    return ToolResult(callId: '', content: _engineHint, isError: true);
+    return const ToolResult(callId: '', content: _engineHint, isError: true);
   }
 
   Future<ToolResult> _type(Map<String, dynamic> args) async {
@@ -294,7 +294,7 @@ class ComputerUseTool implements Tool {
       final r = await runner.run(['python3', '-c', script], timeout: timeout);
       return _okOr(r, 'type', '${text.length} karakter');
     }
-    return ToolResult(callId: '', content: _engineHint, isError: true);
+    return const ToolResult(callId: '', content: _engineHint, isError: true);
   }
 
   Future<ToolResult> _key(Map<String, dynamic> args) async {
@@ -322,7 +322,7 @@ class ComputerUseTool implements Tool {
       final r = await runner.run(['python3', '-c', script], timeout: timeout);
       return _okOr(r, 'key', combo);
     }
-    return ToolResult(callId: '', content: _engineHint, isError: true);
+    return const ToolResult(callId: '', content: _engineHint, isError: true);
   }
 
   Future<ToolResult> _scroll(Map<String, dynamic> args) async {
@@ -366,7 +366,7 @@ class ComputerUseTool implements Tool {
       final r = await runner.run(['python3', '-c', script], timeout: timeout);
       return _okOr(r, 'scroll $x,$y', '${clicks.abs()} langkah');
     }
-    return ToolResult(callId: '', content: _engineHint, isError: true);
+    return const ToolResult(callId: '', content: _engineHint, isError: true);
   }
 
   String _pyLiteral(String value) {

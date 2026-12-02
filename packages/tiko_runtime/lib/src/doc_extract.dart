@@ -78,7 +78,7 @@ ExtractAttempt extractDocumentText({
       final decoded = utf8.decode(bytes, allowMalformed: true);
       return _limit(decoded, maxChars, 'teks');
     }
-    return ExtractAttempt(
+    return const ExtractAttempt(
       text: null,
       note: 'tipe dokumen tidak didukung ekstraktor runtime',
     );

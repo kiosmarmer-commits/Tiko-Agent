@@ -14,6 +14,7 @@
 ///    ulang sampai [DeepSolveCfg.depth].
 /// Semua kegagalan LLM degenerate ke hasil terbaik yang tersedia —
 /// never-raises terhadap caller.
+library;
 
 import 'dart:convert';
 

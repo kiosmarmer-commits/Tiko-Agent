@@ -647,7 +647,7 @@ void main() {
 
   group('extractA2uiBlocks', () {
     test('mengekstrak blok a2ui dari teks campuran', () {
-      final text = 'Status sistem:\n\`\`\`a2ui\n'
+      final text = 'Status sistem:\n```a2ui\n'
           '${jsonEncode(validEnvelope)}\n'
           '```\nSelesai.';
       final blocks = extractA2uiBlocks(text);
@@ -656,13 +656,13 @@ void main() {
     });
 
     test('menerima info string a2ui v1', () {
-      final text = '\`\`\`a2ui v1\n'
+      final text = '```a2ui v1\n'
           '${jsonEncode(validEnvelope)}\n```';
       expect(extractA2uiBlocks(text), hasLength(1));
     });
 
     test('blok tidak valid dibiarkan sebagai teks', () {
-      final text = '\`\`\`a2ui\nbukan json\n```';
+      final text = '```a2ui\nbukan json\n```';
       expect(extractA2uiBlocks(text), isEmpty);
     });
 
@@ -676,12 +676,12 @@ void main() {
           ],
         },
       };
-      final text = '\`\`\`a2ui\n${jsonEncode(big)}\n```';
+      final text = '```a2ui\n${jsonEncode(big)}\n```';
       expect(extractA2uiBlocks(text), isEmpty);
     });
 
     test('splitA2uiSegments memisahkan teks dan pesan', () {
-      final text = 'sebelum\n\`\`\`a2ui\n'
+      final text = 'sebelum\n```a2ui\n'
           '${jsonEncode(validEnvelope)}\n```\nsesudah';
       final segs = splitA2uiSegments(text);
       expect(segs, hasLength(3));
@@ -691,7 +691,7 @@ void main() {
     });
 
     test('includeStreaming: fence belum tertutup jadi blok complete:false', () {
-      final text = 'teks\n\`\`\`a2ui\n'
+      final text = 'teks\n```a2ui\n'
           '{"version":"1.0","createSurface":{"surfaceId":"s-stream",'
           '"components":[{"id":"root","component":"Division"}]}}';
       expect(extractA2uiBlocks(text), isEmpty);
@@ -707,7 +707,7 @@ void main() {
     });
 
     test('fence streaming melebihi 24KiB tetap diabaikan', () {
-      final text = '\`\`\`a2ui\n${'x' * 25000}';
+      final text = '```a2ui\n${'x' * 25000}';
       expect(extractA2uiBlocks(text, includeStreaming: true), isEmpty);
     });
   });
@@ -804,7 +804,7 @@ void main() {
   });
 
   group('A2uiSurfaceSet form input (Fase E6)', () {
-    final formMessages = () => parseA2uiMessages({
+    List<A2uiMessage> formMessages() => parseA2uiMessages({
           'version': '1.0',
           'createSurface': {
             'surfaceId': 's-form',

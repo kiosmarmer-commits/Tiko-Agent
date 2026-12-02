@@ -193,9 +193,9 @@ class ProactiveCheckinEngine {
     try {
       targets = await listIdleSessions();
     } catch (_) {
-      return ProactiveCheckinTickReport(
+      return const ProactiveCheckinTickReport(
         idleSessions: 0,
-        proposed: const [],
+        proposed: [],
         skipped: 0,
         errors: 1,
       );

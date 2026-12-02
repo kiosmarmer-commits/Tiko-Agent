@@ -217,7 +217,7 @@ class WebSearchTool implements Tool {
     try {
       final query = args['query'] as String?;
       if (query == null || query.trim().isEmpty) {
-        return ToolResult(callId: '', content: 'query wajib diisi', isError: true);
+        return const ToolResult(callId: '', content: 'query wajib diisi', isError: true);
       }
       final limit = (args['limit'] as num?)?.toInt() ?? 5;
       

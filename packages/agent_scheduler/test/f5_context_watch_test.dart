@@ -211,7 +211,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync();
       final path = '${dir.path}/job_outputs.json';
       await File(path).writeAsString('{bukan json');
-      await File('${path}.tmp').writeAsString('x');
+      await File('$path.tmp').writeAsString('x');
       final store = JobOutputStore(persistPath: path);
       await store.load();
       expect(store.length, 0);

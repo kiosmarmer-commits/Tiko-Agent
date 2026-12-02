@@ -117,7 +117,7 @@ void main() {
         return harness.run(
           cases,
           (c, _) async =>
-              SkillBenchmarkTurn(text: 'ok', success: true, toolNames: const []),
+              const SkillBenchmarkTurn(text: 'ok', success: true, toolNames: []),
         );
       },
       defaultCasesPath: p.join(temp.path, 'skill_cases.json'),

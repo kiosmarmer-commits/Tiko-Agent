@@ -11,7 +11,7 @@ import 'agent_loop.dart';
 /// SessionLock tidak re-entrant).
 ///
 /// P1.2 lanjutan (round-4): output riil per langkah KINI ditangkap —
-/// handler dari [loopFactory] mengembalikan balasan langkah (Future<String>)
+/// handler dari [loopFactory] mengembalikan balasan langkah (`Future<String>`)
 /// dan outcomes memuat potongan balasan itu (bukan lagi placeholder
 /// `(selesai)`). Klaim penuh plan-execute masih menunggu: dependency
 /// antar-step sebagai konteks terstruktur, acceptance criteria + retry/skip

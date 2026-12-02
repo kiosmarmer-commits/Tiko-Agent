@@ -122,5 +122,5 @@ String planFileName(DateTime nowUtc, String task) {
   while (slug.endsWith('-')) {
     slug = slug.substring(0, slug.length - 1);
   }
-  return '${stamp}-${slug.isEmpty ? 'plan' : slug}.md';
+  return '$stamp-${slug.isEmpty ? 'plan' : slug}.md';
 }

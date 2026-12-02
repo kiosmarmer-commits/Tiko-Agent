@@ -24,19 +24,19 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
-  ToolContext _ctx() => ToolContext(
+  ToolContext ctx() => ToolContext(
         session: Session(id: 's', channel: 'cli', userKey: 'u'),
         workspacePath: tmp.path,
       );
 
   test('path di luar workspace ditolak', () async {
-    final r = await tool.run({'path': '/etc'}, _ctx());
+    final r = await tool.run({'path': '/etc'}, ctx());
     expect(r.isError, isTrue);
     expect(r.content, contains('di luar workspace'));
   });
 
   test('path tidak ada ditolak jujur', () async {
-    final r = await tool.run({'path': 'docs/tidak-ada'}, _ctx());
+    final r = await tool.run({'path': 'docs/tidak-ada'}, ctx());
     expect(r.isError, isTrue);
   });
 
@@ -46,13 +46,13 @@ void main() {
         '# Setup\nGunakan flume pipeline untuk streaming event batch nightly.');
     await File('${tmp.path}/docs/style.md')
         .writeAsString('# Style\nSelalu tulis laporan singkat dan padat.');
-    final r = await tool.run({'path': 'docs'}, _ctx());
+    final r = await tool.run({'path': 'docs'}, ctx());
     expect(r.isError, isFalse);
     final out = jsonDecode(r.content) as Map<String, dynamic>;
     expect(out['files_indexed'], 2);
     expect(out['chunks_total'], greaterThan(0));
 
-    final q = await RagQueryTool(rag).run({'query': 'flume streaming'}, _ctx());
+    final q = await RagQueryTool(rag).run({'query': 'flume streaming'}, ctx());
     expect(q.isError, isFalse);
     expect(q.content, contains('flume'));
   });
@@ -62,11 +62,11 @@ void main() {
     final f = File('${tmp.path}/docs/guide.md');
     await f.writeAsString(
         'alpha paragraph about sqlite internals. ' * 40);
-    await tool.run({'path': 'docs'}, _ctx());
+    await tool.run({'path': 'docs'}, ctx());
     final count1 = rag.chunks.map((c) => c.text).where((t) => t.contains('sqlite')).length;
 
     await f.writeAsString('totally new content about mango farming only.');
-    await tool.run({'path': 'docs'}, _ctx());
+    await tool.run({'path': 'docs'}, ctx());
     final stale = rag.chunks.map((c) => c.text).where((t) => t.contains('sqlite')).length;
     final fresh = rag.chunks.map((c) => c.text)
         .where((t) => t.contains('mango farming'))
@@ -82,11 +82,11 @@ void main() {
         '<html><head><style>.x{color:red}</style></head>'
         '<body><h1>Deploy Guide</h1><p>rollback procedure via git revert</p>'
         '<script>evil()</script></body></html>');
-    final r = await tool.run({'path': 'docs'}, _ctx());
+    final r = await tool.run({'path': 'docs'}, ctx());
     final out = jsonDecode(r.content) as Map<String, dynamic>;
     expect(out['files_indexed'], 1);
 
-    final q = await RagQueryTool(rag).run({'query': 'rollback revert'}, _ctx());
+    final q = await RagQueryTool(rag).run({'query': 'rollback revert'}, ctx());
     expect(q.content, contains('rollback'));
     expect(q.content, isNot(contains('evil()')));
     expect(q.content, isNot(contains('color:red')));
@@ -96,7 +96,7 @@ void main() {
     await Directory('${tmp.path}/docs').create();
     await File('${tmp.path}/docs/data.json').writeAsString('{"a": 1}');
     await File('${tmp.path}/docs/readme.md').writeAsString('readme content here');
-    final r = await tool.run({'path': 'docs'}, _ctx());
+    final r = await tool.run({'path': 'docs'}, ctx());
     final out = jsonDecode(r.content) as Map<String, dynamic>;
     expect(out['files_indexed'], 1);
   });

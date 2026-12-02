@@ -14,13 +14,13 @@ MissionSignal _sig(String kind, String source) => MissionSignal(
       detail: 'detail $source',
     );
 
-MissionScanReport _scanReport() => MissionScanReport(
+MissionScanReport _scanReport() => const MissionScanReport(
       ok: true,
       signalCount: 1,
-      signals: const [],
-      proposals: const [],
-      addedCardIds: const ['c1'],
-      skippedExisting: const [],
+      signals: [],
+      proposals: [],
+      addedCardIds: ['c1'],
+      skippedExisting: [],
       usedFallback: false,
     );
 

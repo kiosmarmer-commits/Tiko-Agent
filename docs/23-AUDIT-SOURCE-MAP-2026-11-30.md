@@ -124,8 +124,8 @@ Backend SQLite/FTS5 + seluruh modul memori lanjutan. Rincian algoritme ada di do
 
 Urutan prioritas mengikuti docs/22 §3:
 
-1. **R5 — browser login sessions** (persistent login state untuk browser tool).
-2. **MCP Streamable HTTP server transport** — MCP saat ini stdio client + server stdio; transport HTTP server belum ada.
+1. ~~**R5 — browser login sessions** (persistent login state untuk browser tool)~~ — **implemented**: env `TIKO_BROWSER_PROFILE_DIR` (atau param `CdpSession.profileDir`) menjadikan direktori itu `--user-data-dir` Chromium sehingga cookie/login bertahan antar-run; tanpa env perilaku lama (profil temp sekali pakai) tetap.
+2. ~~**MCP Streamable HTTP server transport**~~ — **implemented**: `McpHttpServer` (`tiko mcp --http`) — POST JSON-RPC + header `Mcp-Session-Id` fail-closed, notifikasi 202, DELETE terminate, GET 405, bearer token opsional; tanpa server-initiated SSE.
 3. **AST tree-sitter chunking** — R6-lite saat ini regex/line-based; AST parse belum.
 4. **NL-to-SQL** — `db_search` berbasis metadata/query terstruktur, bukan NL-to-SQL penuh.
 5. **R10b — ekstraksi metadata paper** (DOI/venue/bibtex) belum ada.

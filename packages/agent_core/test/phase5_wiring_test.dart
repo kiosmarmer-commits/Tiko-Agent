@@ -6,7 +6,7 @@ void main() {
   group('SideQuestionLease', () {
     test('acquire → held; release pemegang sama → lepas', () {
       final lease = SideQuestionLease();
-      var now = 1000.0;
+      final now = 1000.0;
       double clock() => now;
       expect(lease.isHeld('s1', clock: clock), isFalse);
       expect(
@@ -59,7 +59,7 @@ void main() {
   });
 
   group('Compactor force (kompresi manual /compact)', () {
-    AgentContext _ctx(List<String> texts) {
+    AgentContext ctxFor(List<String> texts) {
       return AgentContext(
         messages: [
           for (final t in texts) ChatMessage(role: 'user', content: t),
@@ -71,7 +71,7 @@ void main() {
 
     test('di bawah ambang tanpa force → tidak dikompres', () async {
       final c = Compactor(keepLastN: 2);
-      final ctx = _ctx(List.generate(6, (i) => 'pesan pendek $i'));
+      final ctx = ctxFor(List.generate(6, (i) => 'pesan pendek $i'));
       final out = await c.maybeCompact(ctx);
       expect(c.lastCompaction, isNull);
       expect(out.messages.length, 6);
@@ -79,7 +79,7 @@ void main() {
 
     test('force → dikompres meski di bawah ambang', () async {
       final c = Compactor(keepLastN: 2);
-      final ctx = _ctx(List.generate(6, (i) => 'pesan pendek $i'));
+      final ctx = ctxFor(List.generate(6, (i) => 'pesan pendek $i'));
       final out = await c.maybeCompact(ctx, force: true);
       expect(c.lastCompaction, isNotNull);
       expect(c.lastCompaction!.compacted, isTrue);
@@ -132,7 +132,7 @@ void main() {
         onTextDelta: (_) => forwarded++,
       );
       await loop.handle(
-        InboundMessage(
+        const InboundMessage(
           channel: 'cli', userKey: 'u1', sessionKey: 'cli:u1', text: 'halo',
         ),
         Session(id: 's', channel: 'cli', userKey: 'u1'),
@@ -161,7 +161,7 @@ void main() {
         reply: (m, text) async => replies.add(text),
       );
       await loop.handle(
-        InboundMessage(
+        const InboundMessage(
           channel: 'cli', userKey: 'u1', sessionKey: 'cli:u1', text: 'halo',
         ),
         Session(id: 's', channel: 'cli', userKey: 'u1'),

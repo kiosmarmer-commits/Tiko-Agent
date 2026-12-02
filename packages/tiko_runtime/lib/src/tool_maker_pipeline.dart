@@ -18,6 +18,7 @@
 /// Prinsip kontrak: never-raises terhadap caller, fail-closed (def tidak
 /// valid / uji gagal / nama bentrok → tidak ada instalasi), event telemetry
 /// bebas-konten. Default off (panggilan LLM + eksekusi sandbox).
+library;
 
 import 'dart:convert';
 

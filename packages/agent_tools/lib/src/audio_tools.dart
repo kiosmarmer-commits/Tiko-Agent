@@ -227,7 +227,7 @@ class TextToSpeechTool implements Tool {
   TextToSpeechTool({required this.provider});
 
   @override
-  ToolSpec get spec => ToolSpec(
+  ToolSpec get spec => const ToolSpec(
         name: 'text_to_speech',
         description: 'Ubah teks menjadi suara (audio). Mengembalikan path file audio.',
         inputSchema: {
@@ -247,7 +247,7 @@ class TextToSpeechTool implements Tool {
     try {
       final text = args['text'] as String?;
       if (text == null || text.trim().isEmpty) {
-        return ToolResult(callId: '', content: 'text wajib diisi', isError: true);
+        return const ToolResult(callId: '', content: 'text wajib diisi', isError: true);
       }
       final voice = args['voice'] as String? ?? 'default';
       
@@ -276,7 +276,7 @@ class SpeechToTextTool implements Tool {
   SpeechToTextTool({required this.provider});
 
   @override
-  ToolSpec get spec => ToolSpec(
+  ToolSpec get spec => const ToolSpec(
         name: 'speech_to_text',
         description: 'Ubah file audio menjadi teks (transkripsi).',
         inputSchema: {
@@ -296,7 +296,7 @@ class SpeechToTextTool implements Tool {
     try {
       final filePath = args['file_path'] as String?;
       if (filePath == null || filePath.trim().isEmpty) {
-        return ToolResult(callId: '', content: 'file_path wajib diisi', isError: true);
+        return const ToolResult(callId: '', content: 'file_path wajib diisi', isError: true);
       }
       final format = args['format'] as String? ?? 'wav';
       

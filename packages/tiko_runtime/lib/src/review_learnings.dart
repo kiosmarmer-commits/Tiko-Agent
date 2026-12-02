@@ -87,10 +87,10 @@ class LearningProposal {
 /// Store antrian pembelajaran. Fail-open terhadap file korup.
 class ReviewLearningsStore {
   ReviewLearningsStore({
-    required String path,
+    required this.path,
     this.maxProposals = 200,
     this.maxContentChars = 4000,
-  }) : path = path;
+  });
 
   final String path;
   final int maxProposals;

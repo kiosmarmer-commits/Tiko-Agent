@@ -57,7 +57,7 @@ void main() {
     });
 
     test('HG-3 hasil deterministik — dua eksekusi identik', () {
-      final build = () {
+      List<Map<String, dynamic>> build() {
         final g = EntityGraphMemory(path: '/tmp/tiko_hg_det.json');
         final facts = {
           'f1': _fact('f1', 'Bob joined Vertex Labs.'),
@@ -68,7 +68,7 @@ void main() {
         return g.search('Bob rockets?', facts: facts)
             .map((h) => h.toJson())
             .toList();
-      };
+      }
       final a = build();
       final b = build();
       expect(a, b);

@@ -228,6 +228,7 @@ class SelfDevTool implements Tool {
     );
   }
 
+  @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
     final action = (args['action'] as String?)?.trim() ?? '';
     try {

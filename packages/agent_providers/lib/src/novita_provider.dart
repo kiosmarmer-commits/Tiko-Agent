@@ -141,7 +141,7 @@ class NovitaProvider implements LlmProvider {
         }
       }
 
-      yield LlmUsage(TokenUsage(prompt: 0, completion: 0, total: 0));
+      yield const LlmUsage(TokenUsage(prompt: 0, completion: 0, total: 0));
     } catch (e) {
       yield LlmError('Novita error: $e', code: 'network_error');
     } finally {

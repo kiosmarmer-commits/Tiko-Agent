@@ -144,7 +144,7 @@ void main() {
   });
 
   test('single-flight: tick tumpang tindih di-skip', () async {
-    var completes = Completer<void>();
+    final completes = Completer<void>();
     var executes = 0;
     final engine = MissionAutopilotEngine(
       config: const MissionAutopilotConfig(enabled: true),

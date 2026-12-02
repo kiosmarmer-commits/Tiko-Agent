@@ -54,8 +54,9 @@ tiko chat
 
 - Built-in tools untuk file, shell terjaga, kalkulasi, memory, scheduler, search, vision, image/video, sandbox, worktree, skill hub, dan subagent.
 - MCP stdio dan Streamable HTTP dengan OAuth client-credentials/authorization-code, reconnect, session recovery, sampling, tools/list, dan tools/call.
-- Browser CDP lokal dan backend remote Browserbase/Browser Use; router dapat fallback ke Chromium lokal.
+- Browser CDP lokal dan backend remote Browserbase/Browser Use; router dapat fallback ke Chromium lokal. Login sessions dapat persisten antar-run dengan env `TIKO_BROWSER_PROFILE_DIR` (direktori profil Chromium yang sama dipakai ulang).
 - Search provider berlapis dengan parallel search dan fallback terukur.
+- Tiko bisa menjadi MCP server melalui stdio (`tiko mcp`) maupun Streamable HTTP (`tiko mcp --http`) agar agent lain mengendalikannya tanpa subprocess.
 
 ### Memory dan data
 

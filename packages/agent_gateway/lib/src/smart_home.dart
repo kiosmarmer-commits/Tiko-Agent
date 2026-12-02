@@ -89,11 +89,10 @@ class HomeAssistantSmartHomeProvider extends _HttpSmartHomeProvider {
   HomeAssistantSmartHomeProvider({
     required String baseUrl,
     required this.accessToken,
-    http.Client? client,
+    super.client,
     this.timeout = const Duration(seconds: 15),
     this.allowedEntityIds = const {},
-  }) : baseUrl = _trimBaseUrl(baseUrl),
-       super(client: client);
+  }) : baseUrl = _trimBaseUrl(baseUrl);
 
   final String baseUrl;
   final String accessToken;
@@ -166,7 +165,7 @@ class HomeAssistantSmartHomeProvider extends _HttpSmartHomeProvider {
   Future<void> startEvents() async {
     if (_socket != null) return;
     final uri = Uri.parse(
-      baseUrl.replaceFirst(RegExp('^http'), 'ws') + '/api/websocket',
+      '${baseUrl.replaceFirst(RegExp('^http'), 'ws')}/api/websocket',
     );
     final socket = await WebSocket.connect(uri.toString());
     _socket = socket;
@@ -234,8 +233,9 @@ class HomeAssistantSmartHomeProvider extends _HttpSmartHomeProvider {
   }
 
   void _requireAllowed(String id) {
-    if (!_allowed(id))
+    if (!_allowed(id)) {
       throw StateError('Home Assistant entity tidak diizinkan: $id');
+    }
   }
 
   static void _check(http.Response response, String operation) {
@@ -254,10 +254,10 @@ class TuyaSmartHomeProvider extends _HttpSmartHomeProvider {
     required this.clientSecret,
     required this.accessToken,
     this.baseUrl = 'https://openapi.tuyaus.com',
-    http.Client? client,
+    super.client,
     this.timeout = const Duration(seconds: 15),
     this.allowedDeviceIds = const {},
-  }) : super(client: client);
+  });
 
   final String clientId;
   final String clientSecret;
@@ -378,11 +378,10 @@ class EwelinkCubeSmartHomeProvider extends _HttpSmartHomeProvider {
   EwelinkCubeSmartHomeProvider({
     required String baseUrl,
     required this.accessToken,
-    http.Client? client,
+    super.client,
     this.timeout = const Duration(seconds: 15),
     this.allowedDeviceIds = const {},
-  }) : baseUrl = _trimBaseUrl(baseUrl),
-       super(client: client);
+  }) : baseUrl = _trimBaseUrl(baseUrl);
 
   final String baseUrl;
   final String accessToken;

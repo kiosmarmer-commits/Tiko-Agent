@@ -83,8 +83,8 @@ class SopTemplate {
     required this.steps,
     required this.createdAt,
     required this.updatedAt,
-  })  : assert(steps.length >= 1 && steps.length <= 32),
-        assert(roles.length >= 1 && roles.length <= 8);
+  })  : assert(steps.isNotEmpty && steps.length <= 32),
+        assert(roles.isNotEmpty && roles.length <= 8);
 
   final String id;
   final String name;
