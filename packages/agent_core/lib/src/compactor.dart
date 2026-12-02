@@ -16,6 +16,7 @@ class CompactionStats {
     required this.usedLlm,
     this.summary,
     this.rulesRetained = 0,
+    this.recoveredPaths = const <String>[],
   });
 
   final bool compacted;
@@ -33,6 +34,12 @@ class CompactionStats {
   /// verbatim dan tidak pernah masuk ringkasan yang dipangkas.
   final int rulesRetained;
 
+  /// Post-compact recovery (R6): path file yang diekstrak deterministik dari
+  /// pesan yang dibuang dan di-re-inject ke akhir ringkasan (maks
+  /// [Compactor.recoveredPathLimit]) — paper menunjukkan kegagalan task
+  /// akibat path/file hilang setelah kompresi.
+  final List<String> recoveredPaths;
+
   Map<String, dynamic> toJson() => {
     'compacted': compacted,
     'messages_before': messagesBefore,
@@ -41,6 +48,7 @@ class CompactionStats {
     'est_tokens_after': estTokensAfter,
     'used_llm': usedLlm,
     'rules_retained': rulesRetained,
+    'recovered_paths': recoveredPaths,
   };
 }
 
@@ -83,6 +91,12 @@ class Compactor {
     this.maxToolResultChars = 8000,
     this.keepLastToolResults = 2,
     this.maxArchivedToolResults = 32,
+    this.clearAtLeastTokens = 0,
+    this.excludeTools = const <String>{},
+    this.maxCompactionsPerWindow = 0,
+    this.thrashWindow = const Duration(minutes: 5),
+    this.recoveredPathLimit = 5,
+    this.nudgeAfterToolCalls = 0,
   });
 
   /// False menonaktifkan kompresi penuh: ctx selalu dilewati tanpa diubah.
@@ -125,6 +139,64 @@ class Compactor {
   /// tidak tumbuh tanpa batas sepanjang sesi.
   final int maxArchivedToolResults;
 
+  /// Cache-aware knob (R3, Hermes `clear_at_least`): kompresi dilewati bila
+  /// estimasi penghematan di bawah nilai ini (token). Kompaksi marginal
+  /// menulis ulang prefix prompt dan memutus provider prompt cache (biaya
+  /// cached 0.1x) — penghematan kecil sering tidak sebanding. 0 = off.
+  final int clearAtLeastTokens;
+
+  /// Content-type knob (R4, TRC-style): nama tool yang hasilnya TIDAK pernah
+  /// di-prune (mis. tool keputusan/persisten yang kontennya selalu relevan).
+  final Set<String> excludeTools;
+
+  /// Thrashing guard (R4): bila > 0, kompresi otomatis dilewati setelah
+  /// [maxCompactionsPerWindow] kompresi dalam [thrashWindow] terakhir —
+  /// mencegah siklus compact berulang yang memakan LLM call tanpa progres.
+  /// Manual /compact (force) tidak dibatasi guard ini.
+  final int maxCompactionsPerWindow;
+
+  /// Jendela waktu thrashing guard. Default 5 menit (Claude Code pakai
+  /// pola serupa untuk auto-compact thrashing guard).
+  final Duration thrashWindow;
+
+  /// Post-compact recovery (R6): jumlah maksimum path file yang di-re-inject
+  /// ke akhir ringkasan setelah kompresi.
+  final int recoveredPathLimit;
+
+  /// Scaffolding kompresi aktif (R5, Active Context Compression): LLM tidak
+  /// punya cost-awareness intrinsik — nudge sistem berkala setiap N tool
+  /// call mengingatkan model menjaga konteks ramping (paper melaporkan
+  /// 18–57% hemat pada tugas eksplorasi). 0 = off.
+  final int nudgeAfterToolCalls;
+
+  /// Timestamp kompresi terakhir (untuk thrashing guard). Dipangkas ke
+  /// jendela [thrashWindow] setiap pemeriksaan agar tidak tumbuh.
+  final List<DateTime> _compactionTimes = [];
+
+  int _lastNudgedWindow = 0;
+  int _lastNudgeToolCount = 0;
+
+  /// Nudge scaffolding (R5): teks pengingat sistem bila [toolCallsSoFar]
+  /// baru melewati kelipatan [nudgeAfterToolCalls] (sekali per jendela).
+  /// Null bila knob off, belum mencapai ambang, atau jendela sudah dinudge.
+  /// Reset otomatis saat counter per-turn dimulai dari nol lagi.
+  String? consumeProgressNudge(int toolCallsSoFar) {
+    if (nudgeAfterToolCalls <= 0) return null;
+    if (toolCallsSoFar < _lastNudgeToolCount) {
+      _lastNudgeToolCount = 0;
+      _lastNudgedWindow = 0;
+    }
+    if (toolCallsSoFar < nudgeAfterToolCalls) return null;
+    final window = toolCallsSoFar ~/ nudgeAfterToolCalls;
+    if (window <= _lastNudgedWindow) return null;
+    _lastNudgedWindow = window;
+    _lastNudgeToolCount = toolCallsSoFar;
+    return 'Catatan efisiensi: sudah $toolCallsSoFar tool call di turn ini. '
+        'Sebelum melanjutkan, pastikan fakta, keputusan, dan path file '
+        'penting tercatat ringkas; hindari membaca ulang file besar yang '
+        'sama dan jaga konteks tetap ramping.';
+  }
+
   /// Arsip in-memory konten asli hasil tool yang di-prune, dikunci dengan
   /// key stub. Baca lewat [recallToolResult]. LRU: entri terlama dibuang.
   final Map<String, String> _pruneArchive = {};
@@ -160,11 +232,19 @@ class Compactor {
         ? const <int>[]
         : toolIndexes.sublist(0, toolIndexes.length - keepLastToolResults);
     if (cold.isEmpty) return ctx;
+    // Content-type knob (R4): hasil tool yang di-exclude (mis. tool keputusan)
+    // tetap panas — kontennya tidak pernah di-stub.
+    final prunable = [
+      for (final i in cold)
+        if (!(messages[i].name != null && excludeTools.contains(messages[i].name)))
+          i,
+    ];
+    if (prunable.isEmpty) return ctx;
 
     var prunedCount = 0;
     final charsBefore = messages.fold<int>(0, (s, m) => s + m.content.length);
     final next = List<ChatMessage>.from(messages);
-    for (final i in cold) {
+    for (final i in prunable) {
       final m = next[i];
       if (m.content.length <= maxToolResultChars) continue;
       if (m.content.startsWith(_pruneStubPrefix)) continue;
@@ -279,12 +359,12 @@ class Compactor {
     final watch = Stopwatch()..start();
 
     // Attempt /compact yang tidak menghasilkan rewrite → record `skipped`.
-    void emitSkipped() {
+    void emitSkipped([String method = 'none']) {
       try {
         onCompactionEvent?.call(CompactionEvent(
           kind: 'summarize',
           trigger: force ? 'manual' : trigger,
-          method: 'none',
+          method: method,
           outcome: 'skipped',
           tokensBefore: estTokensBefore,
           tokensAfter: estTokensBefore,
@@ -294,6 +374,19 @@ class Compactor {
           ts: DateTime.now().toUtc(),
         ));
       } catch (_) {} // best-effort
+    }
+
+    // Thrashing guard (R4): terlalu banyak kompresi otomatis dalam jendela
+    // waktu → lewati pass ini. Siklus compact berulang memakan LLM call
+    // tanpa progres dan terus memutus prompt cache. Manual /compact tidak
+    // dibatasi (user eksplisit meminta).
+    if (!force && maxCompactionsPerWindow > 0) {
+      final now = DateTime.now();
+      _compactionTimes.removeWhere((t) => now.difference(t) > thrashWindow);
+      if (_compactionTimes.length >= maxCompactionsPerWindow) {
+        emitSkipped('thrashing_guard');
+        return ctx;
+      }
     }
 
     final messagesBefore = ctx.messages.length;
@@ -331,18 +424,41 @@ class Compactor {
     }
 
     final summarizer = llmOverride ?? llm;
+    // Cache-aware knob (R3, Hermes `clear_at_least`): bila estimasi
+    // penghematan di bawah [clearAtLeastTokens], lewati kompresi — kompaksi
+    // marginal menulis ulang prefix prompt dan memutus provider prompt
+    // cache, jadi penghematan kecil sering rugi secara ekonomi.
+    if (clearAtLeastTokens > 0) {
+      final summaryBudget = summarizer != null
+          ? 800
+          : _naiveSummary(dropped).length ~/ 4;
+      final savings = _estTokens(dropped) - summaryBudget;
+      if (savings < clearAtLeastTokens) {
+        emitSkipped('clear_at_least');
+        return ctx;
+      }
+    }
+
     // Sumber ringkasan hanya pesan yang benar-benar dibuang; pesan aturan
     // dipertahankan verbatim, bukan ditebak oleh peringkas.
     final summary = summarizer != null
         ? await _llmSummary(summarizer, dropped)
         : _naiveSummary(dropped);
+    // Post-compact recovery (R6): path file terbaru dari pesan yang dibuang
+    // di-re-inject setelah ringkasan — paper menunjukkan task sering gagal
+    // setelah kompresi karena path/file yang sedang dikerjakan hilang.
+    final recoveredPaths = _recoverPaths(dropped);
+    final summaryText = recoveredPaths.isEmpty
+        ? summary
+        : '$summary\nFile/path terakhir yang disentuh (dipulihkan otomatis): '
+            '${recoveredPaths.join(', ')}';
     final retained = [...rules, ...keep];
-    final estTokensAfter = summary.length ~/ 4 + _estTokens(retained);
+    final estTokensAfter = summaryText.length ~/ 4 + _estTokens(retained);
 
     final compacted = <ChatMessage>[
       ChatMessage(
         role: 'system',
-        content: '$_summaryPrefix\n$summary',
+        content: '$_summaryPrefix\n$summaryText',
       ),
       ...retained,
     ];
@@ -354,10 +470,12 @@ class Compactor {
       estTokensBefore: estTokensBefore,
       estTokensAfter: estTokensAfter,
       usedLlm: summarizer != null,
-      summary: summary,
+      summary: summaryText,
       rulesRetained: rules.length,
+      recoveredPaths: recoveredPaths,
     );
     lastCompaction = stats;
+    _compactionTimes.add(DateTime.now());
     try {
       onCompaction?.call(stats);
     } catch (_) {} // best-effort
@@ -379,7 +497,7 @@ class Compactor {
     return AgentContext(
       messages: compacted,
       tools: ctx.tools,
-      session: ctx.session..summary = summary,
+      session: ctx.session..summary = summaryText,
       systemPrompt: ctx.systemPrompt,
     )..recentToolCalls.addAll(ctx.recentToolCalls);
   }
@@ -442,6 +560,29 @@ class Compactor {
 
   int _estTokens(List<ChatMessage> messages) =>
       messages.fold<int>(0, (s, m) => s + m.content.length ~/ 4);
+
+  /// Pola path file/direktori untuk recovery (R6): absolut, relatif ber-folder,
+  /// atau ~/ — cukup deterministic untuk heuristik re-inject, bukan parser
+  /// lengkap.
+  static final RegExp _pathPattern = RegExp(
+    r'(?:[A-Za-z]:[\\/]|~/|\./)?[A-Za-z0-9._\-\\/]{2,}[/\\][A-Za-z0-9._\-]{1,}',
+  );
+
+  /// Ekstrak path file unik dari pesan yang dibuang, TERBARU lebih dulu
+  /// (pesan akhir transkrip paling relevan untuk keberlanjutan task),
+  /// dibatasi [recoveredPathLimit].
+  List<String> _recoverPaths(List<ChatMessage> messages) {
+    if (recoveredPathLimit <= 0) return const <String>[];
+    final found = <String>[];
+    for (final m in messages.reversed) {
+      for (final match in _pathPattern.allMatches(m.content)) {
+        final path = match.group(0)!;
+        if (!found.contains(path)) found.add(path);
+        if (found.length >= recoveredPathLimit) return found;
+      }
+    }
+    return found;
+  }
 
   String _naiveSummary(List<ChatMessage> messages) {
     final parts = <String>[];

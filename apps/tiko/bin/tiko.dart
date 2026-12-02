@@ -100,6 +100,7 @@ Direct (tanpa LLM):
   calc <ekspresi>
   datetime
   tools list
+  token-baseline [--top N]  estimasi token payload tools/list (R1)
 
 Skills:
   skills list|scan|evaluate|approve|rollback|feedback
@@ -228,6 +229,7 @@ const _helpTopics = <String, List<String>>{
   'calc': ['Direct (tanpa LLM)'],
   'datetime': ['Direct (tanpa LLM)'],
   'tools': ['Direct (tanpa LLM)'],
+  'token-baseline': ['Direct (tanpa LLM)'],
   'skills': ['Skills'],
   'offline': ['Skills'],
   'session': ['Session'],
@@ -473,6 +475,30 @@ Future<void> main(List<String> argv) async {
             .join('\n');
         emit({'tools': rt.registry.specs.map((s) => s.name).toList()}, lines);
       }
+      return;
+
+    case 'token-baseline':
+      // R1 (token efficiency): ukur estimasi token payload tools/list
+      // (name + description + inputSchema) untuk seluruh registry —
+      // baseline sebelum optimasi deferred tool loading / filter kategori.
+      final topN = args.contains('--top')
+          ? int.tryParse(
+              args.length > args.indexOf('--top') + 1
+                  ? args[args.indexOf('--top') + 1]
+                  : '',
+            )
+          : null;
+      final baseline = const ToolTokenBaseline().measure(
+        rt.registry.specs,
+        topN: topN ?? 10,
+      );
+      emit(
+        {'token_baseline': baseline.toJson()},
+        'Tools: ${baseline.toolCount} — estimasi total '
+            '${baseline.totalTokens} token (${baseline.totalChars} chars, '
+            'rata-rata ${baseline.averageTokens}/tool). '
+            'Terboros: ${baseline.top.map((e) => '${e.name}(${e.tokens})').join(', ')}',
+      );
       return;
 
     case 'models':

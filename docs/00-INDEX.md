@@ -34,6 +34,7 @@
 | 22 | [22-REFERENSI-SEARCH-2026-11-30.md](22-REFERENSI-SEARCH-2026-11-30.md) | Referensi pencarian 12 domain (file, memori, web, kode, database, RAG, docs, paper, real-time, tool, log, web ber-login) — 30 paper + status per domain + roadmap R1–R13; provider keyless `ddg_html` + fallback chain anti-kosong + R6-lite call-edge graph & chunking per-definisi implemented |
 | 23 | [23-AUDIT-SOURCE-MAP-2026-11-30.md](23-AUDIT-SOURCE-MAP-2026-11-30.md) | Audit source-vs-docs tertanggal: peta package → modul → algoritma utama (~192k LOC), inventaris kontrak eksternal (34 tipe provider, ~130 tool, ~75 endpoint, command CLI), tabel divergensi docs yang ditemukan/diperbaiki, dan gap tersisa (R5, MCP HTTP server, AST, NL-to-SQL, dll.) |
 | 24 | [24-BENCHMARK-LANDSCAPE-2026-12.md](24-BENCHMARK-LANDSCAPE-2026-12.md) | Riset eksternal 2026-12: pembanding agent (Hermes/Goose/OpenHands/SWE-agent/Aider/Cline), ekosistem memori (Mem0/Zep/Letta vs bi-temporal Tiko), lanskap benchmark (SWE-bench Verified pensiun, GAIA, tau2-bench, LiveCodeBench, HAL, reward hacking), posisi Tiko jujur (unggul/lemah) + sumber |
+| 25 | [25-TOKEN-EFFICIENCY-2026-12.md](25-TOKEN-EFFICIENCY-2026-12.md) | Implementasi riset penghematan token R1–R6 (paper ACON/MemGPT/Active Context Compression/dll.): baseline token skema tool (`tiko token-baseline`), pagination + kategori `tools/list` MCP, knob compactor `clear_at_least`/`exclude_tools`/thrashing guard, nudge kompresi aktif, post-compact recovery path — semua additive, default off |
 
 ## Status implementasi
 
