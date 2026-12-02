@@ -29,3 +29,7 @@ export 'src/hdc_memory.dart';
 export 'src/retaindb_memory.dart';
 export 'src/byterover_memory.dart';
 export 'src/supermemory_memory.dart';
+export 'src/holographic_memory.dart';
+export 'src/memex8_memory.dart';
+export 'src/nexus_memory.dart';
+export 'src/memobase_memory.dart';
