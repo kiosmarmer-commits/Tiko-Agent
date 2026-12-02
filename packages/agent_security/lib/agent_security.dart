@@ -2,6 +2,7 @@ library;
 
 export 'src/permission_gate.dart';
 export 'src/audit_log.dart';
+export 'src/audit_query_tool.dart';
 export 'src/redactor.dart';
 export 'src/kill_switch.dart';
 export 'src/taint.dart';

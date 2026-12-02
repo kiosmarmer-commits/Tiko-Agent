@@ -208,6 +208,188 @@ class GitLogTool implements Tool {
   }
 }
 
+/// `git blame --porcelain [-L start,end] -- <path>` — read-only. Melacak
+/// commit dan penulis tiap baris file untuk mencari penyebab bug.
+class GitBlameTool implements Tool {
+  GitBlameTool({required this.runner});
+
+  final GitCommandRunner runner;
+
+  @override
+  ToolSpec get spec => const ToolSpec(
+        name: 'git_blame',
+        description:
+            'Blame per baris file (hash, penulis, tanggal, isi baris). '
+            'Read-only, tanpa shell.',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'path': {
+              'type': 'string',
+              'description': 'Path file relatif workspace (wajib).',
+            },
+            'start_line': {
+              'type': 'integer',
+              'description': 'Baris awal rentang (opsional).',
+            },
+            'end_line': {
+              'type': 'integer',
+              'description': 'Baris akhir rentang (opsional).',
+            },
+            'limit': {
+              'type': 'integer',
+              'description': 'Maks baris blame dikembalikan (default 200, '
+                  'maks 1000).',
+            },
+          },
+          'required': ['path'],
+        },
+        risk: 'low',
+        parallelSafe: true,
+        timeoutSec: 60,
+        maxOutputChars: 30000,
+      );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    if (!runner.hasGit) {
+      return const ToolResult(
+        callId: '',
+        content: 'git tidak tersedia / bukan repo git',
+        isError: true,
+      );
+    }
+    final rel = ((args['path'] as String?) ?? '').trim();
+    if (rel.isEmpty) {
+      return const ToolResult(
+        callId: '',
+        content: 'error: path wajib',
+        isError: true,
+      );
+    }
+    final resolved = PathSafety.resolveInRoot(runner.workspaceRoot, rel);
+    if (resolved == null) {
+      return const ToolResult(
+        callId: '',
+        content: 'Path di luar workspace',
+        isError: true,
+      );
+    }
+    final f = File(resolved);
+    if (!f.existsSync()) {
+      return ToolResult(
+        callId: '',
+        content: 'error: file tidak ditemukan: $rel',
+        isError: true,
+      );
+    }
+    var limit = (args['limit'] as num?)?.toInt() ?? 200;
+    if (limit < 1) limit = 1;
+    if (limit > 1000) limit = 1000;
+
+    final startLine = (args['start_line'] as num?)?.toInt();
+    final endLine = (args['end_line'] as num?)?.toInt();
+    final argv = <String>['blame', '--porcelain'];
+    if (startLine != null && startLine >= 1) {
+      final end = (endLine != null && endLine >= startLine) ? endLine : startLine;
+      argv..add('-L')..add('$startLine,$end');
+    }
+    argv..add('--')..add(p.relative(resolved, from: runner.workspaceRoot));
+    final r = await runner.run(argv);
+    if (r.exitCode != 0) {
+      return ToolResult(
+        callId: '',
+        content: 'git error: ${r.stderr.trim()}',
+        isError: true,
+      );
+    }
+    final lines = _parseBlamePorcelain(r.stdout);
+    if (lines.isEmpty) {
+      return const ToolResult(callId: '', content: '(file kosong / tanpa blame)');
+    }
+    final truncated = lines.length > limit;
+    final shown = truncated ? lines.sublist(0, limit) : lines;
+    final buf = StringBuffer()
+      ..writeln('line\thash\tauthor\tdate\ttext');
+    for (final e in shown) {
+      buf.writeln(
+        '${e.line}\t${e.hash}\t${e.author}\t${e.date}\t${_cutBlame(e.text)}',
+      );
+    }
+    if (truncated) buf.writeln('… ${lines.length - limit} baris lain dipotong');
+    return ToolResult(callId: '', content: _tail(buf.toString(), 28000));
+  }
+
+  String _cutBlame(String s) => s.length <= 200 ? s : '${s.substring(0, 200)}…';
+}
+
+/// Satu entri hasil `git blame --porcelain`.
+class GitBlameLine {
+  const GitBlameLine({
+    required this.line,
+    required this.hash,
+    required this.author,
+    required this.date,
+    required this.text,
+  });
+
+  final int line;
+  final String hash;
+  final String author;
+  final String date;
+  final String text;
+
+  Map<String, dynamic> toJson() => {
+        'line': line,
+        'hash': hash,
+        'author': author,
+        'date': date,
+        'text': text,
+      };
+}
+
+/// Parser `git blame --porcelain`: blok per komit diawali baris
+/// `<sha> <orig> <final> [<num>]` (lihat dokumentasi git porcelain), diikuti metadata (author, author-time, summary), lalu
+/// baris konten berprefiks tab. Baris konten tanpa blok ulang mewarisi
+/// metadata komit sebelumnya (perilaku porcelain). Parser null-tolerant:
+/// metadata yang hilang dibiarkan kosong, parsing tidak pernah throw.
+List<GitBlameLine> _parseBlamePorcelain(String stdout) {
+  final out = <GitBlameLine>[];
+  String hash = '';
+  String author = '';
+  String date = '';
+  for (final raw in stdout.split('\n')) {
+    if (raw.startsWith('\t')) {
+      final lineNo = out.isEmpty ? 1 : out.last.line + 1;
+      out.add(GitBlameLine(
+        line: lineNo,
+        hash: hash.isEmpty ? '?' : hash.substring(0, hash.length.clamp(0, 8)),
+        author: author.isEmpty ? '?' : author,
+        date: date,
+        text: raw.substring(1),
+      ));
+      continue;
+    }
+    final header = RegExp(r'^([0-9a-f]{7,40})\s+\d+\s+\d+').firstMatch(raw);
+    if (header != null) {
+      hash = header.group(1)!;
+      continue;
+    }
+    if (raw.startsWith('author ')) {
+      author = raw.substring('author '.length);
+    } else if (raw.startsWith('author-time ')) {
+      final secs = int.tryParse(raw.substring('author-time '.length));
+      if (secs != null) {
+        date = DateTime.fromMillisecondsSinceEpoch(
+          secs * 1000,
+          isUtc: true,
+        ).toIso8601String();
+      }
+    }
+  }
+  return out;
+}
+
 final _gitControlChars = RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]');
 
 /// Fase F2 — `git commit` (risk medium): hanya commit yang SUDAH distage

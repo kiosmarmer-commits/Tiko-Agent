@@ -1,8 +1,10 @@
 import 'package:agent_core/agent_core.dart';
+import 'package:path/path.dart' as p;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:io' as self show pid;
 
 /// Registry proses background (Hermes `terminal(background=true)`): proses
 /// jangka panjang diluncurkan tanpa memblokir turn, outputnya ditampung
@@ -289,14 +291,15 @@ class BackgroundProcessTool implements Tool {
   ToolSpec get spec => const ToolSpec(
     name: 'process_bg',
     description:
-        'Kelola proses background: start/poll/log/wait/kill. Output rolling '
-        'buffer, bertahan lintas turn, dipulihkan setelah crash.',
+        'Kelola proses background: start/poll/log/wait/kill/list + inspeksi '
+        'proses sistem (ps) dan kill by pid. Output rolling buffer, '
+        'bertahan lintas turn, dipulihkan setelah crash.',
     inputSchema: {
       'type': 'object',
       'properties': {
         'action': {
           'type': 'string',
-          'enum': ['start', 'poll', 'log', 'wait', 'kill'],
+          'enum': ['start', 'poll', 'log', 'wait', 'kill', 'list', 'ps', 'kill_pid'],
         },
         'id': {
           'type': 'string',
@@ -323,6 +326,12 @@ class BackgroundProcessTool implements Tool {
     final action = (args['action'] as String?)?.trim() ?? '';
     final id = (args['id'] as String?)?.trim();
     switch (action) {
+      case 'list':
+        return ToolResult(callId: '', content: _cap(_registryList()));
+      case 'ps':
+        return ToolResult(callId: '', content: _cap(_systemPs(args)));
+      case 'kill_pid':
+        return _killPid(args);
       case 'start':
         final raw = args['command'];
         final command = raw is List
@@ -397,14 +406,194 @@ class BackgroundProcessTool implements Tool {
         return ToolResult(
           callId: '',
           content:
-              'action tidak dikenal: $action (start/poll/log/wait/kill).',
+              'action tidak dikenal: $action '
+              '(start/poll/log/wait/kill/list/ps/kill_pid).',
           isError: true,
         );
     }
   }
 
+  /// Daftar proses background yang terdaftar di registry ini.
+  String _registryList() {
+    final all = registry.all.toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    if (all.isEmpty) return '(tidak ada proses background terdaftar)';
+    final buf = StringBuffer('id\tpid\tstatus\tcommand');
+    for (final bp in all.take(100)) {
+      buf.writeln();
+      final cmd = bp.command.length > 120
+          ? '${bp.command.substring(0, 120)}…'
+          : bp.command;
+      buf.write('${bp.id}\t${bp.pid}\t${bp.status}\t$cmd');
+    }
+    if (all.length > 100) buf.writeln('\n… ${all.length - 100} entri lain dipotong');
+    return buf.toString();
+  }
+
+  /// Inspeksi proses sistem via /proc (Linux-only, read-only). Kolom:
+  /// pid, name, status, mem_mb (RSS), cpu_s (utime+stime kumulatif), cmd.
+  String _systemPs(Map<String, dynamic> args) {
+    if (!Platform.isLinux) {
+      return 'ps hanya didukung di Linux (/proc tidak tersedia)';
+    }
+    final nameFilter =
+        ((args['name_filter'] as String?) ?? '').trim().toLowerCase();
+    final sortBy = ((args['sort_by'] as String?) ?? 'mem').trim().toLowerCase();
+    var limit = (args['limit'] as num?)?.toInt() ?? 30;
+    if (limit < 1) limit = 1;
+    if (limit > 200) limit = 200;
+
+    final rows = <_ProcStat>[];
+    try {
+      final procDir = Directory('/proc');
+      for (final e in procDir.listSync(followLinks: false)) {
+        final pid = int.tryParse(p.basename(e.path));
+        if (pid == null) continue;
+        final stat = _readProcStat(pid);
+        if (stat == null) continue;
+        if (nameFilter.isNotEmpty &&
+            !stat.name.toLowerCase().contains(nameFilter) &&
+            !stat.cmd.toLowerCase().contains(nameFilter)) {
+          continue;
+        }
+        rows.add(stat);
+      }
+    } on FileSystemException {
+      return 'gagal membaca /proc (izin OS / mount hilang)';
+    }
+    int cmp(_ProcStat a, _ProcStat b) {
+      switch (sortBy) {
+        case 'cpu':
+          return b.cpuSeconds.compareTo(a.cpuSeconds);
+        case 'pid':
+          return a.pid.compareTo(b.pid);
+        default:
+          return b.memBytes.compareTo(a.memBytes);
+      }
+    }
+
+    rows.sort(cmp);
+    final buf = StringBuffer('pid\tname\tstatus\tmem_mb\tcpu_s\tcmd');
+    for (final r in rows.take(limit)) {
+      buf.writeln();
+      final cmd = r.cmd.length > 100 ? '${r.cmd.substring(0, 100)}…' : r.cmd;
+      buf.write('${r.pid}\t${r.name}\t${r.status}\t'
+          '${(r.memBytes / (1024 * 1024)).toStringAsFixed(1)}\t'
+          '${r.cpuSeconds.toStringAsFixed(1)}\t$cmd');
+    }
+    if (rows.isEmpty) buf.writeln('\n(tidak ada proses cocok)');
+    return buf.toString();
+  }
+
+  /// Kill proses arbitrer by pid (destructive — risk tool high + gate).
+  /// Tolak pid <= 1 dan pid proses runtime sendiri (fail-closed).
+  Future<ToolResult> _killPid(Map<String, dynamic> args) async {
+    final pid = (args['pid'] as num?)?.toInt();
+    if (pid == null || pid <= 1) {
+      return const ToolResult(
+        callId: '',
+        content: 'pid wajib (angka > 1).',
+        isError: true,
+      );
+    }
+    if (pid == self.pid) {
+      return const ToolResult(
+        callId: '',
+        content: 'menolak kill pid proses runtime sendiri (fail-closed).',
+        isError: true,
+      );
+    }
+    final signalName = ((args['signal'] as String?) ?? 'TERM').trim().toUpperCase();
+    final signal = switch (signalName) {
+      'KILL' => ProcessSignal.sigkill,
+      'INT' => ProcessSignal.sigint,
+      _ => ProcessSignal.sigterm,
+    };
+    if (!ProcessRegistry.pidAlive(pid)) {
+      return ToolResult(
+        callId: '',
+        content: 'pid $pid tidak hidup (atau /proc tidak tersedia).',
+        isError: true,
+      );
+    }
+    final ok = Process.killPid(pid, signal);
+    return ToolResult(
+      callId: '',
+      content: ok ? 'sinyal $signalName dikirim ke $pid' : 'gagal kirim sinyal ke $pid',
+      isError: !ok,
+    );
+  }
+
   String _cap(String text) {
     if (text.length <= maxOutputChars) return text;
     return '${text.substring(text.length - maxOutputChars)}\n…[truncated]';
+  }
+}
+
+/// Satu baris hasil `ps` dari /proc.
+class _ProcStat {
+  const _ProcStat({
+    required this.pid,
+    required this.name,
+    required this.status,
+    required this.memBytes,
+    required this.cpuSeconds,
+    required this.cmd,
+  });
+
+  final int pid;
+  final String name;
+  final String status;
+  final int memBytes;
+  final double cpuSeconds;
+  final String cmd;
+}
+
+/// Parse `/proc/<pid>/stat` + `/proc/<pid>/status` (RSS) — null bila proses
+/// hilang di tengah baca (race normal) atau field tidak bisa diparse.
+_ProcStat? _readProcStat(int pid) {
+  try {
+    final stat = File('/proc/$pid/stat').readAsStringSync();
+    // comm bisa memuat spasi — ambil dalam tanda kurung terakhir.
+    final open = stat.indexOf('(');
+    final close = stat.lastIndexOf(')');
+    if (open < 0 || close < 0 || close <= open) return null;
+    final name = stat.substring(open + 1, close);
+    final rest = stat.substring(close + 2).split(' ');
+    // rest[0] = state; utime/stime = field 14/15 (1-based) → index 11/12.
+    if (rest.length < 13) return null;
+    final status = rest[0];
+    final utime = int.tryParse(rest[11]) ?? 0;
+    final stime = int.tryParse(rest[12]) ?? 0;
+    const hz = 100.0; // CLK_TCK standar Linux.
+    var memBytes = 0;
+    for (final line in File('/proc/$pid/status').readAsLinesSync()) {
+      if (line.startsWith('VmRSS:')) {
+        final parts = line.split(RegExp(r'\s+'));
+        if (parts.length > 1) {
+          final kb = int.tryParse(parts[1]);
+          if (kb != null) memBytes = kb * 1024;
+        }
+        break;
+      }
+    }
+    var cmd = name;
+    try {
+      final raw = File('/proc/$pid/cmdline').readAsStringSync();
+      cmd = raw.replaceAll('\x00', ' ').trim();
+      if (cmd.isEmpty) cmd = '[$name]';
+    } on FileSystemException {
+      cmd = '[$name]';
+    }
+    return _ProcStat(
+      pid: pid,
+      name: name,
+      status: status,
+      memBytes: memBytes,
+      cpuSeconds: (utime + stime) / hz,
+      cmd: cmd,
+    );
+  } on FileSystemException {
+    return null;
   }
 }
