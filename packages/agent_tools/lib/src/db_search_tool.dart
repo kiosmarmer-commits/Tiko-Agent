@@ -74,11 +74,25 @@ class DbSearchTool implements Tool {
         isError: true,
       );
     }
-    final resolved = p.normalize(p.absolute(
+    // Path kandidat: relatif di-resolve terhadap workspace, lalu absolut.
+    final candidate = p.normalize(p.absolute(
       p.isAbsolute(dbPathRaw) ? dbPathRaw : p.join(ctx.workspacePath, dbPathRaw),
     ));
+    // Realpath: symlink di dalam allowlist tidak boleh menembus keluar.
+    final resolved = _canonical(candidate);
+    // Entri allowlist juga di-absolutkan terhadap workspace (entri relatif
+    // seperti `data/db` sebelumnya tidak pernah cocok dengan path absolut).
     final allowed = allowedPaths.any(
-      (a) => a == resolved || resolved.startsWith('$a${p.separator}'),
+      (a) {
+        final abs = p.normalize(
+          p.isAbsolute(a) ? a : p.join(ctx.workspacePath, a),
+        );
+        final real = _canonical(abs);
+        return real == resolved ||
+            resolved.startsWith('$real${p.separator}') ||
+            abs == resolved ||
+            resolved.startsWith('$abs${p.separator}');
+      },
     );
     if (!allowed) {
       return ToolResult(
@@ -164,7 +178,7 @@ class DbSearchTool implements Tool {
         final rows = <Map<String, dynamic>>[];
         var cells = 0;
         for (final row in stmt.select()) {
-          if (rows.length >= _maxRows) break;
+          if (rows.length >= _maxRows || cells >= _maxCells) break;
           final m = <String, dynamic>{};
           for (final entry in row.entries) {
             if (cells >= _maxCells) break;
@@ -199,16 +213,19 @@ class DbSearchTool implements Tool {
   }
 
   /// Fail-closed: hanya satu pernyataan SELECT/WITH; token tulis/DDL,
-  /// ATTACH/DETACH/PRAGMA, dan multi-statement ditolak.
+  /// ATTACH/DETACH/PRAGMA, dan multi-statement ditolak. Literal string dan
+  /// komentar dihapus SEBELUM pemeriksaan `;` agar `SELECT 'a;b'` tidak
+  /// salah ditolak sebagai multi-statement.
   String? _validate(String query) {
-    final single = query.endsWith(';') ? query.substring(0, query.length - 1) : query;
-    if (single.contains(';')) {
-      return 'hanya satu pernyataan — tanda ; tambahan tidak diizinkan';
-    }
+    final single =
+        query.endsWith(';') ? query.substring(0, query.length - 1) : query;
     var s = single.toLowerCase();
     s = s.replaceAll(RegExp(r"'([^']|'')*'"), ' ');
     s = s.replaceAll(RegExp(r'--[^\n]*'), ' ');
     s = s.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), ' ');
+    if (s.contains(';')) {
+      return 'hanya satu pernyataan — tanda ; tambahan tidak diizinkan';
+    }
     final firstWord = RegExp(r'^\s*([a-z]+)').firstMatch(s)?[1] ?? '';
     if (firstWord != 'select' && firstWord != 'with') {
       return "hanya pernyataan SELECT atau WITH — ditemukan '$firstWord'";
@@ -219,6 +236,20 @@ class DbSearchTool implements Tool {
       }
     }
     return null;
+  }
+
+  /// Canonical path: symlink di-resolve bila path ada; path yang belum ada
+  /// dikembalikan ternormalisasi (cek eksistensi menyusul).
+  static String _canonical(String path) {
+    try {
+      return File(path).resolveSymbolicLinksSync();
+    } catch (_) {
+      try {
+        return Directory(path).resolveSymbolicLinksSync();
+      } catch (_) {
+        return p.normalize(p.absolute(path));
+      }
+    }
   }
 
   static String _quoteIdent(String name) =>

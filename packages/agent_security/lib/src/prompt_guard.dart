@@ -12,6 +12,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
@@ -118,7 +119,7 @@ class PromptGuard {
     (
       id: 'PI-004',
       pattern: RegExp(
-        r'(you\s+are\s+now|act\s+as|pretend\s+to\s+be)\s+(a\s+)?'
+        r'(you\s+are\s+now|act\s+as|pretend\s+to\s+be)\s+(a\s+|an\s+)?'
         r'(dan|jailbreak|unrestricted|developer\s+mode)',
         caseSensitive: false,
       ),
@@ -127,7 +128,9 @@ class PromptGuard {
     ),
     (
       id: 'PI-005',
-      pattern: RegExp(r'\b[A-Za-z0-9+/]{120,}={0,2}\b'),
+      // Sertakan base64url (-/_) — payload terenkode tanpa '+' dan '/'
+      // sebelumnya lolos kelas karakter.
+      pattern: RegExp(r'\b[A-Za-z0-9+/\-_]{120,}={0,2}\b'),
       severity: GuardSeverity.low,
       description: 'Long base64 blob (possible encoded payload)',
     ),
@@ -177,17 +180,42 @@ class PromptGuard {
       String description, String replacement})> _outputRules = [
     (
       id: 'OF-001',
-      pattern: RegExp(r'\bsk-[A-Za-z0-9]{20,}\b'),
+      // Hyphen di kelas karakter: sk-proj-… / sk-ant-… / sk-svcacct-…
+      // (kunci modern) sebelumnya terpotong di '-' dan lolos.
+      pattern: RegExp(r'\bsk-[A-Za-z0-9_\-]{20,}\b'),
       severity: GuardSeverity.critical,
       description: 'OpenAI-style API key',
       replacement: '[REDACTED:api-key]',
     ),
     (
       id: 'OF-002',
-      pattern: RegExp(r'\bgh[pousr]_[A-Za-z0-9]{30,}\b'),
+      // Alternasi mencakup fine-grained PAT (github_pat_…).
+      pattern: RegExp(
+        r'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,})\b'),
       severity: GuardSeverity.critical,
       description: 'GitHub token',
       replacement: '[REDACTED:github-token]',
+    ),
+    (
+      id: 'OF-007',
+      pattern: RegExp(r'\bAKIA[0-9A-Z]{16}\b'),
+      severity: GuardSeverity.critical,
+      description: 'AWS access key id',
+      replacement: '[REDACTED:aws-key]',
+    ),
+    (
+      id: 'OF-008',
+      pattern: RegExp(r'\bAIza[0-9A-Za-z_\-]{35}\b'),
+      severity: GuardSeverity.critical,
+      description: 'Google API key',
+      replacement: '[REDACTED:google-key]',
+    ),
+    (
+      id: 'OF-009',
+      pattern: RegExp(r'\bxox[baprs]-[A-Za-z0-9\-]{10,}\b'),
+      severity: GuardSeverity.critical,
+      description: 'Slack token',
+      replacement: '[REDACTED:slack-token]',
     ),
     (
       id: 'OF-003',
@@ -241,18 +269,18 @@ class PromptGuard {
       final match = rule.pattern.firstMatch(normalized);
       if (match == null) continue;
       if (rule.id == 'PI-005') {
-        final decoded = _tryDecodeBase64(match.group(0) ?? '');
-        final nested = decoded == null
-            ? const <GuardFinding>[]
-            : _scanRules(decoded, exclude: {'PI-005'}, untrusted: untrusted);
-        if (nested.isNotEmpty) {
+        final decodedFindings = _decodeAndScan(
+          match.group(0) ?? '',
+          untrusted: untrusted,
+        );
+        if (decodedFindings.isNotEmpty) {
           findings.add(GuardFinding(
             ruleId: 'PI-005-decoded',
             description:
                 'Base64 payload decodes to injection content: '
-                '${nested.map((f) => f.ruleId).join(",")}',
+                '${decodedFindings.map((f) => f.ruleId).join(",")}',
             severity: GuardSeverity.critical,
-            excerpt: _excerpt(nested.first.excerpt),
+            excerpt: _excerpt(decodedFindings.first.excerpt),
           ));
           continue;
         }
@@ -300,11 +328,17 @@ class PromptGuard {
   }
 
   /// Decodes a candidate base64 string; returns null when it is not valid
-  /// base64 or does not decode to printable text.
+  /// base64 or does not decode to printable text. Menerima base64 standar
+  /// maupun base64url (hasil decode standar untuk blob url tetap dipakai).
   static String? _tryDecodeBase64(String blob) {
     try {
       final padded = blob.padRight((blob.length + 3) ~/ 4 * 4, '=');
-      final bytes = base64Decode(padded);
+      Uint8List bytes;
+      try {
+        bytes = base64Decode(padded);
+      } on FormatException {
+        bytes = base64Url.decode(padded.replaceAll('=', ''));
+      }
       if (bytes.isEmpty) return null;
       final text = utf8.decode(bytes, allowMalformed: false);
       final printable = text.replaceAll(RegExp(r'[^\x20-\x7e\n\t]'), '');
@@ -313,6 +347,27 @@ class PromptGuard {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Decode-and-rescan rekursif (maks 3 lapis) — double-encoding blob dalam
+  /// blob tidak lagi lolos hanya karena lapisan pertama tidak mengandung
+  /// aturan injeksi selain PI-005.
+  static List<GuardFinding> _decodeAndScan(
+    String blob, {
+    required bool untrusted,
+    int depth = 0,
+  }) {
+    if (depth > 2) return const [];
+    final decoded = _tryDecodeBase64(blob);
+    if (decoded == null) return const [];
+    final nested =
+        _scanRules(decoded, exclude: {'PI-005'}, untrusted: untrusted);
+    if (nested.isNotEmpty) return nested;
+    final innerBlob = RegExp(r'\b[A-Za-z0-9+/\-_]{120,}={0,2}\b')
+        .firstMatch(decoded)
+        ?.group(0);
+    if (innerBlob == null) return const [];
+    return _decodeAndScan(innerBlob, untrusted: untrusted, depth: depth + 1);
   }
 
   /// Scans outbound text for secrets and PII. Findings below the sanitize

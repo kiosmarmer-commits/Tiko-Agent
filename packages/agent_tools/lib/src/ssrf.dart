@@ -133,28 +133,71 @@ class SsrfGuard {
     if (addr.isLoopback || addr.isLinkLocal) return true;
     final bytes = addr.rawAddress;
     if (addr.type == InternetAddressType.IPv4 && bytes.length == 4) {
-      final a = bytes[0], b = bytes[1];
-      // 10.0.0.0/8
-      if (a == 10) return true;
-      // 172.16.0.0/12
-      if (a == 172 && b >= 16 && b <= 31) return true;
-      // 192.168.0.0/16
-      if (a == 192 && b == 168) return true;
-      // 169.254.0.0/16 link-local / cloud metadata
-      if (a == 169 && b == 254) return true;
-      // 127.0.0.0/8
-      if (a == 127) return true;
-      // 0.0.0.0/8
-      if (a == 0) return true;
-      // 100.64.0.0/10 CGNAT
-      if (a == 100 && b >= 64 && b <= 127) return true;
+      return _isPrivateIPv4(bytes);
     }
-    if (addr.type == InternetAddressType.IPv6) {
-      // ::1 already covered by isLoopback
+    if (addr.type == InternetAddressType.IPv6 && bytes.length == 16) {
+      // :: (unspecified) dan ::1 di luar isLoopback bila flag host berbeda.
+      if (bytes.every((b) => b == 0)) return true;
       // fc00::/7 unique local
-      if (bytes.isNotEmpty && (bytes[0] & 0xfe) == 0xfc) return true;
-      // fe80::/10 link-local already isLinkLocal
+      if ((bytes[0] & 0xfe) == 0xfc) return true;
+      // fe80::/10 link-local sudah ditangani isLinkLocal, tapi jaga
+      // secara eksplisit untuk host yang tidak mengeset flag.
+      if (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80) return true;
+      // IPv4-mapped ::ffff:0:0/96 — ekstrak IPv4-nya dan cek ulang agar
+      // AAAA ::ffff:127.0.0.1 / ::ffff:169.254.169.254 tidak menembus guard
+      // di stack dual-stack.
+      final mapped = bytes[0] == 0 &&
+          bytes[1] == 0 &&
+          bytes[2] == 0 &&
+          bytes[3] == 0 &&
+          bytes[4] == 0 &&
+          bytes[5] == 0 &&
+          bytes[6] == 0 &&
+          bytes[7] == 0 &&
+          bytes[8] == 0 &&
+          bytes[9] == 0 &&
+          bytes[10] == 0xff &&
+          bytes[11] == 0xff;
+      if (mapped) return _isPrivateIPv4(bytes.sublist(12));
+      // NAT64 well-known prefix 64:ff9b::/96 — IPv4 literal di 96 bit akhir.
+      // Catatan: '64:ff9b::' = bytes 00 64 ff 9b (grup pertama 0x0064).
+      final nat64 = bytes[0] == 0x00 &&
+          bytes[1] == 0x64 &&
+          bytes[2] == 0xff &&
+          bytes[3] == 0x9b &&
+          bytes.sublist(4, 12).every((b) => b == 0);
+      if (nat64) return _isPrivateIPv4(bytes.sublist(12));
+      // Teredo 2001::/32 tidak diblokir penuh; client-addr terembedding
+      // sudah jarang dipakai untuk metadata endpoint dan obfuscation XOR.
     }
+    return false;
+  }
+
+  static bool _isPrivateIPv4(List<int> bytes) {
+    if (bytes.length != 4) return false;
+    final a = bytes[0], b = bytes[1], c = bytes[2];
+    // 10.0.0.0/8
+    if (a == 10) return true;
+    // 172.16.0.0/12
+    if (a == 172 && b >= 16 && b <= 31) return true;
+    // 192.168.0.0/16
+    if (a == 192 && b == 168) return true;
+    // 169.254.0.0/16 link-local / cloud metadata
+    if (a == 169 && b == 254) return true;
+    // 127.0.0.0/8
+    if (a == 127) return true;
+    // 0.0.0.0/8
+    if (a == 0) return true;
+    // 100.64.0.0/10 CGNAT
+    if (a == 100 && b >= 64 && b <= 127) return true;
+    // 192.0.0.0/24 (IETF protocol assignments)
+    if (a == 192 && b == 0 && c == 0) return true;
+    // 198.18.0.0/15 (benchmark)
+    if (a == 198 && (b == 18 || b == 19)) return true;
+    // 224.0.0.0/4 multicast
+    if (a >= 224 && a <= 239) return true;
+    // 240.0.0.0/4 reserved + broadcast
+    if (a >= 240) return true;
     return false;
   }
 }
