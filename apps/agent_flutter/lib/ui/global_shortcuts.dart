@@ -20,6 +20,7 @@ class GlobalShortcuts extends StatelessWidget {
     this.onPreviousSession,
     this.onNextSession,
     this.onEscape,
+    this.onCheatSheet,
     required this.child,
   });
 
@@ -32,6 +33,9 @@ class GlobalShortcuts extends StatelessWidget {
   /// `Esc` global: menutup panel terbuka (preview artifact, inspector).
   /// Aman untuk dialog — fokus di dalam dialog tidak melewati subtree ini.
   final VoidCallback? onEscape;
+
+  /// `Shift+/` (tanda `?`): buka cheat-sheet shortcut keyboard.
+  final VoidCallback? onCheatSheet;
   final Widget child;
 
   Map<ShortcutActivator, VoidCallback> get _bindings => {
@@ -72,6 +76,9 @@ class GlobalShortcuts extends StatelessWidget {
     },
     if (onEscape != null)
       const SingleActivator(LogicalKeyboardKey.escape): onEscape!,
+    if (onCheatSheet != null)
+      const SingleActivator(LogicalKeyboardKey.slash, shift: true):
+          onCheatSheet!,
   };
 
   @override

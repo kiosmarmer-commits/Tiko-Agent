@@ -236,13 +236,16 @@ class _SidebarState extends State<_Sidebar> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-          child: Text(
-            sectionLabel(loc, sectionKey).toUpperCase(),
-            style: TextStyle(
-              color: context.simpulMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1,
+          child: Semantics(
+            header: true,
+            child: Text(
+              sectionLabel(loc, sectionKey).toUpperCase(),
+              style: TextStyle(
+                color: context.simpulMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+              ),
             ),
           ),
         ),

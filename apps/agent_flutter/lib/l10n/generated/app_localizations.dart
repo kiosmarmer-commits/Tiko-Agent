@@ -4993,6 +4993,48 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Pengetahuan, koneksi, dan kontrol'**
   String get moreSubtitle;
+
+  /// No description provided for @shortcutsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Shortcut keyboard'**
+  String get shortcutsTitle;
+
+  /// No description provided for @shortcutNewChat.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi/chat baru'**
+  String get shortcutNewChat;
+
+  /// No description provided for @shortcutOpenHistory.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka riwayat sesi'**
+  String get shortcutOpenHistory;
+
+  /// No description provided for @shortcutSwitchSession.
+  ///
+  /// In id, this message translates to:
+  /// **'Pindah sesi sebelumnya/berikutnya'**
+  String get shortcutSwitchSession;
+
+  /// No description provided for @shortcutComposer.
+  ///
+  /// In id, this message translates to:
+  /// **'Kirim pesan / baris baru di composer'**
+  String get shortcutComposer;
+
+  /// No description provided for @shortcutEscape.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup panel/dialog aktif'**
+  String get shortcutEscape;
+
+  /// No description provided for @shortcutOpenCheatSheet.
+  ///
+  /// In id, this message translates to:
+  /// **'Shortcut keyboard'**
+  String get shortcutOpenCheatSheet;
 }
 
 class _AppLocalizationsDelegate

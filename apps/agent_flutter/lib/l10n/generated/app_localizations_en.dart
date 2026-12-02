@@ -2943,4 +2943,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moreSubtitle => 'Knowledge, connections, and controls';
+
+  @override
+  String get shortcutsTitle => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutNewChat => 'New session/chat';
+
+  @override
+  String get shortcutOpenHistory => 'Open session history';
+
+  @override
+  String get shortcutSwitchSession => 'Previous/next session';
+
+  @override
+  String get shortcutComposer => 'Send message / new line in composer';
+
+  @override
+  String get shortcutEscape => 'Close active panel/dialog';
+
+  @override
+  String get shortcutOpenCheatSheet => 'Keyboard shortcuts';
 }

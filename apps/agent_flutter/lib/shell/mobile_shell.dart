@@ -61,14 +61,21 @@ class MobileShell extends StatelessWidget {
               ),
             NavigationDestination(
               icon: approvalStatusUnavailable
-                  ? const Badge(
-                      label: Text('!'),
-                      child: Icon(Icons.more_horiz),
+                  ? Semantics(
+                      label: loc.approvalsStatusUnavailable,
+                      child: const Badge(
+                        label: Text('!'),
+                        child: Icon(Icons.more_horiz),
+                      ),
                     )
                   : pendingApprovals > 0
-                  ? Badge(
-                      label: Text('$pendingApprovals'),
-                      child: const Icon(Icons.more_horiz),
+                  ? Semantics(
+                      label:
+                          '${loc.navRouteApprovals}: $pendingApprovals',
+                      child: Badge(
+                        label: Text('$pendingApprovals'),
+                        child: const Icon(Icons.more_horiz),
+                      ),
                     )
                   : const Icon(Icons.more_horiz),
               label: loc.navMore,

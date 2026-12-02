@@ -2947,4 +2947,25 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get moreSubtitle => 'Pengetahuan, koneksi, dan kontrol';
+
+  @override
+  String get shortcutsTitle => 'Shortcut keyboard';
+
+  @override
+  String get shortcutNewChat => 'Sesi/chat baru';
+
+  @override
+  String get shortcutOpenHistory => 'Buka riwayat sesi';
+
+  @override
+  String get shortcutSwitchSession => 'Pindah sesi sebelumnya/berikutnya';
+
+  @override
+  String get shortcutComposer => 'Kirim pesan / baris baru di composer';
+
+  @override
+  String get shortcutEscape => 'Tutup panel/dialog aktif';
+
+  @override
+  String get shortcutOpenCheatSheet => 'Shortcut keyboard';
 }

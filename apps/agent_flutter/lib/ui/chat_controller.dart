@@ -233,6 +233,7 @@ class ChatController extends ChangeNotifier {
     messages.add({
       'role': 'assistant',
       'text': '…',
+      'pending': '1',
       'ts': DateTime.now().toIso8601String(),
     });
     notifyListeners();
@@ -258,12 +259,14 @@ class ChatController extends ChangeNotifier {
           if (type == 'typing') {
             activityPhase = AgentActivityPhase.writing;
             messages[aiIndex]['text'] = labels.typing;
+            messages[aiIndex]['pending'] = '1';
             notifyListeners();
           } else if (type == 'chat.status') {
             final state = ev['state'] as String? ?? '';
             if (state == 'running') {
               activityPhase = AgentActivityPhase.processing;
               messages[aiIndex]['text'] = labels.composing;
+              messages[aiIndex]['pending'] = '1';
               notifyListeners();
             }
           } else if (type == 'chat.delta') {
@@ -271,9 +274,10 @@ class ChatController extends ChangeNotifier {
             if (d.isNotEmpty) {
               activityPhase = AgentActivityPhase.writing;
               final cur = messages[aiIndex]['text'] ?? '';
-              final placeholder = cur == '…' ||
-                  cur == labels.typing ||
-                  cur == labels.composing;
+              final placeholder = messages[aiIndex]['pending'] == '1';
+              messages[aiIndex]
+                  ..remove('pending')
+                  ..remove('error');
               messages[aiIndex]['text'] = placeholder ? d : cur + d;
               notifyListeners();
             }
@@ -336,7 +340,10 @@ class ChatController extends ChangeNotifier {
             final t = ev['text'] as String? ?? '';
             if (t.isNotEmpty) {
               activityPhase = AgentActivityPhase.writing;
-              messages[aiIndex]['text'] = t;
+              messages[aiIndex]
+                ..remove('pending')
+                ..remove('error')
+                ..['text'] = t;
             }
             notifyListeners();
           } else if (type == 'confirm') {
@@ -387,6 +394,9 @@ class ChatController extends ChangeNotifier {
             retryText = t;
             retryAttachments = List.of(attachments);
             messages[aiIndex]['text'] = labels.failed(ev['message']);
+            messages[aiIndex]
+              ..remove('pending')
+              ..['error'] = '1';
             notifyListeners();
           } else if (type == 'done') {
             receivedTerminalFrame = true;
@@ -395,14 +405,12 @@ class ChatController extends ChangeNotifier {
                 : stopRequested
                 ? AgentActivityPhase.cancelled
                 : AgentActivityPhase.complete;
-            final cur = messages[aiIndex]['text'];
-            if (cur == '…' ||
-                cur == labels.typing ||
-                cur == labels.composing) {
+            if (messages[aiIndex]['pending'] == '1') {
               messages[aiIndex]['text'] = stopRequested
                   ? labels.turnStopped
                   : labels.turnDone;
             }
+            messages[aiIndex].remove('pending');
             if (stopRequested) messages[aiIndex]['interrupted'] = '1';
             if (!failed && !stopRequested) _stashVariant(aiIndex);
             _applyTurnFiles(aiIndex);
@@ -418,6 +426,9 @@ class ChatController extends ChangeNotifier {
           retryText = t;
           retryAttachments = List.of(attachments);
           messages[aiIndex]['text'] = labels.failedConnection;
+          messages[aiIndex]
+            ..remove('pending')
+            ..['error'] = '1';
           notifyListeners();
         }
       } else {
@@ -429,6 +440,9 @@ class ChatController extends ChangeNotifier {
           attachments: attachments,
         );
         messages[aiIndex]['text'] = reply.isEmpty ? '(kosong)' : reply;
+        messages[aiIndex]
+          ..remove('pending')
+          ..remove('error');
         activityPhase = AgentActivityPhase.complete;
         notifyListeners();
       }
@@ -437,6 +451,9 @@ class ChatController extends ChangeNotifier {
       // the server may already have accepted it and started side effects.
       // The user can explicitly retry after checking the session state.
       messages[aiIndex]['text'] = labels.failed(e);
+      messages[aiIndex]
+        ..remove('pending')
+        ..['error'] = '1';
       activityPhase = AgentActivityPhase.failed;
       retryText = t;
       retryAttachments = List.of(attachments);
@@ -640,7 +657,7 @@ class ChatController extends ChangeNotifier {
       'text': echo,
       if (surfaceId != null) 'surface_id': surfaceId,
     });
-    messages.add({'role': 'assistant', 'text': '…'});
+    messages.add({'role': 'assistant', 'text': '…', 'pending': '1'});
     notifyListeners();
     final aiIndex = messages.length - 1;
     try {
@@ -651,6 +668,9 @@ class ChatController extends ChangeNotifier {
         surfaceId: surfaceId,
       );
       messages[aiIndex]['text'] = reply.isEmpty ? '(kosong)' : reply;
+      messages[aiIndex]
+        ..remove('pending')
+        ..remove('error');
       activityPhase = AgentActivityPhase.complete;
     } catch (e) {
       messages.removeRange(messages.length - 2, messages.length);

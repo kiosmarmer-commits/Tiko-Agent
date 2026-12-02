@@ -1405,5 +1405,12 @@
   "navExplore": "Explore",
   "navMore": "More",
   "appSubtitle": "Agent workspace",
-  "moreSubtitle": "Knowledge, connections, and controls"
+  "moreSubtitle": "Knowledge, connections, and controls",
+  "shortcutsTitle": "Keyboard shortcuts",
+  "shortcutNewChat": "New session/chat",
+  "shortcutOpenHistory": "Open session history",
+  "shortcutSwitchSession": "Previous/next session",
+  "shortcutComposer": "Send message / new line in composer",
+  "shortcutEscape": "Close active panel/dialog",
+  "shortcutOpenCheatSheet": "Keyboard shortcuts"
 }

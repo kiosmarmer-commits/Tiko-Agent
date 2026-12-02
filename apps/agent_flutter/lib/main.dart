@@ -28,6 +28,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'ui/link_launcher.dart';
 import 'l10n/loc.dart';
 import 'ui/page_header.dart';
+import 'ui/shortcut_cheatsheet.dart';
 import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';
 import 'ui/plugin_manager_view.dart';
@@ -1023,6 +1024,11 @@ class _AgentAppState extends State<AgentApp> {
               .openPageHint(routeLabel(_locOf(context), entry.route)),
         ),
       PaletteAction(
+        _locOf(context).shortcutOpenCheatSheet,
+        () => showShortcutCheatSheet(context),
+        hint: 'Shift+/',
+      ),
+      PaletteAction(
         _locOf(context).reloadAdminData,
         () => refreshAdmin(force: true),
         hint: _locOf(context).reloadAdminHint,
@@ -1070,6 +1076,7 @@ class _AgentAppState extends State<AgentApp> {
         onPreviousSession: () => _cycleSession(-1),
         onNextSession: () => _cycleSession(1),
         onEscape: _globalEscape,
+        onCheatSheet: () => showShortcutCheatSheet(context),
         child: Scaffold(
           body: wide
               ? DesktopShell(
@@ -2638,10 +2645,9 @@ class _ChatPageState extends State<_ChatPage> {
     final user = message['role'] == 'user';
     final isAssistant = message['role'] == 'assistant';
     final messageText = (message['text'] ?? '').toString();
-    final isPlaceholder =
-        messageText == '…' ||
-        messageText == 'Menulis…' ||
-        messageText == 'Menyusun…';
+    // Flag eksplisit dari ChatController — bukan string-matching label,
+    // supaya perubahan/l10n label placeholder tidak merusak logika.
+    final isPlaceholder = message['pending'] == '1';
     final lastAssistantIndex = chat.messages.lastIndexWhere(
       (m) => m['role'] == 'assistant',
     );
@@ -2680,7 +2686,7 @@ class _ChatPageState extends State<_ChatPage> {
           onPressed: () => _editAndResend(i, messageText),
           icon: const Icon(Icons.edit_outlined),
         ),
-      if (isAssistant && messageText.startsWith('Gagal:'))
+      if (isAssistant && message['error'] == '1')
         IconButton(
           key: Key('btn-retry-msg-$i'),
           tooltip: loc.retry,
@@ -2696,7 +2702,7 @@ class _ChatPageState extends State<_ChatPage> {
         ),
       if (isAssistant &&
           !isPlaceholder &&
-          !messageText.startsWith('Gagal:') &&
+          message['error'] != '1' &&
           isLastAssistant &&
           hasPromptBefore &&
           !chat.busy)

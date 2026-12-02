@@ -2600,5 +2600,12 @@
   "navExplore": "Jelajahi",
   "navMore": "Lainnya",
   "appSubtitle": "Ruang kerja agen",
-  "moreSubtitle": "Pengetahuan, koneksi, dan kontrol"
+  "moreSubtitle": "Pengetahuan, koneksi, dan kontrol",
+  "shortcutsTitle": "Shortcut keyboard",
+  "shortcutNewChat": "Sesi/chat baru",
+  "shortcutOpenHistory": "Buka riwayat sesi",
+  "shortcutSwitchSession": "Pindah sesi sebelumnya/berikutnya",
+  "shortcutComposer": "Kirim pesan / baris baru di composer",
+  "shortcutEscape": "Tutup panel/dialog aktif",
+  "shortcutOpenCheatSheet": "Shortcut keyboard"
 }
