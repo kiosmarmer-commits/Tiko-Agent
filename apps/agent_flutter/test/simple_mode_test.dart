@@ -55,16 +55,16 @@ void main() {
         ),
       );
 
-      for (final label in ['Chat', 'Workspace', 'Approvals', 'Explore']) {
+      for (final label in ['Chat', 'Workspace', 'Approvals', 'Jelajahi']) {
         expect(find.text(label), findsOneWidget);
       }
-      expect(find.text('Settings'), findsNothing);
-      await tester.tap(find.text('Explore'));
+      expect(find.text('Pengaturan'), findsNothing);
+      await tester.tap(find.text('Jelajahi'));
       await tester.pump();
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Providers'), findsNothing);
-      expect(find.text('Bots'), findsNothing);
-      expect(find.text('Skills'), findsNothing);
+      expect(find.text('Pengaturan'), findsOneWidget);
+      expect(find.text('Model & penyedia'), findsNothing);
+      expect(find.text('Bot'), findsNothing);
+      expect(find.text('Skill'), findsNothing);
     },
   );
 
@@ -85,7 +85,7 @@ void main() {
         ),
       );
 
-      expect(find.text('More'), findsOneWidget);
+      expect(find.text('Lainnya'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationDestination), findsNWidgets(4));
     },

@@ -4783,6 +4783,258 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Hasil operasi terakhir'**
   String get trainingLastResultTitle;
+
+  /// No description provided for @navRouteChat.
+  ///
+  /// In id, this message translates to:
+  /// **'Chat'**
+  String get navRouteChat;
+
+  /// No description provided for @navRouteDashboard.
+  ///
+  /// In id, this message translates to:
+  /// **'Workspace'**
+  String get navRouteDashboard;
+
+  /// No description provided for @navRouteApprovals.
+  ///
+  /// In id, this message translates to:
+  /// **'Approvals'**
+  String get navRouteApprovals;
+
+  /// No description provided for @navRouteSurfaces.
+  ///
+  /// In id, this message translates to:
+  /// **'UI Interaktif'**
+  String get navRouteSurfaces;
+
+  /// No description provided for @navRouteSessions.
+  ///
+  /// In id, this message translates to:
+  /// **'Riwayat chat'**
+  String get navRouteSessions;
+
+  /// No description provided for @navRouteTasks.
+  ///
+  /// In id, this message translates to:
+  /// **'Tugas'**
+  String get navRouteTasks;
+
+  /// No description provided for @navRouteSkills.
+  ///
+  /// In id, this message translates to:
+  /// **'Skill'**
+  String get navRouteSkills;
+
+  /// No description provided for @navRouteTraining.
+  ///
+  /// In id, this message translates to:
+  /// **'Pelatihan AI'**
+  String get navRouteTraining;
+
+  /// No description provided for @navRouteBots.
+  ///
+  /// In id, this message translates to:
+  /// **'Bot'**
+  String get navRouteBots;
+
+  /// No description provided for @navRouteProviders.
+  ///
+  /// In id, this message translates to:
+  /// **'Model & penyedia'**
+  String get navRouteProviders;
+
+  /// No description provided for @navRoutePlugins.
+  ///
+  /// In id, this message translates to:
+  /// **'Ekstensi'**
+  String get navRoutePlugins;
+
+  /// No description provided for @navRouteChannels.
+  ///
+  /// In id, this message translates to:
+  /// **'Kanal pesan'**
+  String get navRouteChannels;
+
+  /// No description provided for @navRouteSmartHome.
+  ///
+  /// In id, this message translates to:
+  /// **'Rumah pintar'**
+  String get navRouteSmartHome;
+
+  /// No description provided for @navRouteAutomations.
+  ///
+  /// In id, this message translates to:
+  /// **'Otomatisasi'**
+  String get navRouteAutomations;
+
+  /// No description provided for @navRouteSecurity.
+  ///
+  /// In id, this message translates to:
+  /// **'Keamanan'**
+  String get navRouteSecurity;
+
+  /// No description provided for @navRouteAudit.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktivitas keamanan'**
+  String get navRouteAudit;
+
+  /// No description provided for @navRouteArtifacts.
+  ///
+  /// In id, this message translates to:
+  /// **'File & output'**
+  String get navRouteArtifacts;
+
+  /// No description provided for @navRouteRuns.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktivitas'**
+  String get navRouteRuns;
+
+  /// No description provided for @navRouteMission.
+  ///
+  /// In id, this message translates to:
+  /// **'Run tim'**
+  String get navRouteMission;
+
+  /// No description provided for @navRouteMissionBoard.
+  ///
+  /// In id, this message translates to:
+  /// **'Papan misi'**
+  String get navRouteMissionBoard;
+
+  /// No description provided for @navRouteMemory.
+  ///
+  /// In id, this message translates to:
+  /// **'Memori'**
+  String get navRouteMemory;
+
+  /// No description provided for @navRouteEvents.
+  ///
+  /// In id, this message translates to:
+  /// **'Peristiwa'**
+  String get navRouteEvents;
+
+  /// No description provided for @navRouteLogs.
+  ///
+  /// In id, this message translates to:
+  /// **'Log'**
+  String get navRouteLogs;
+
+  /// No description provided for @navRouteHooks.
+  ///
+  /// In id, this message translates to:
+  /// **'Aturan peristiwa'**
+  String get navRouteHooks;
+
+  /// No description provided for @navRouteSettings.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengaturan'**
+  String get navRouteSettings;
+
+  /// No description provided for @navSectionWorkspace.
+  ///
+  /// In id, this message translates to:
+  /// **'Workspace'**
+  String get navSectionWorkspace;
+
+  /// No description provided for @navSectionAgents.
+  ///
+  /// In id, this message translates to:
+  /// **'Agen'**
+  String get navSectionAgents;
+
+  /// No description provided for @navSectionKnowledge.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengetahuan'**
+  String get navSectionKnowledge;
+
+  /// No description provided for @navSectionConnections.
+  ///
+  /// In id, this message translates to:
+  /// **'Koneksi'**
+  String get navSectionConnections;
+
+  /// No description provided for @navSectionControl.
+  ///
+  /// In id, this message translates to:
+  /// **'Kontrol'**
+  String get navSectionControl;
+
+  /// No description provided for @navSectionSettings.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengaturan'**
+  String get navSectionSettings;
+
+  /// No description provided for @navExplore.
+  ///
+  /// In id, this message translates to:
+  /// **'Jelajahi'**
+  String get navExplore;
+
+  /// No description provided for @navMore.
+  ///
+  /// In id, this message translates to:
+  /// **'Lainnya'**
+  String get navMore;
+
+  /// No description provided for @appSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Ruang kerja agen'**
+  String get appSubtitle;
+
+  /// No description provided for @moreSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengetahuan, koneksi, dan kontrol'**
+  String get moreSubtitle;
+
+  /// No description provided for @shortcutsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Shortcut keyboard'**
+  String get shortcutsTitle;
+
+  /// No description provided for @shortcutNewChat.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi/chat baru'**
+  String get shortcutNewChat;
+
+  /// No description provided for @shortcutOpenHistory.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka riwayat sesi'**
+  String get shortcutOpenHistory;
+
+  /// No description provided for @shortcutSwitchSession.
+  ///
+  /// In id, this message translates to:
+  /// **'Pindah sesi sebelumnya/berikutnya'**
+  String get shortcutSwitchSession;
+
+  /// No description provided for @shortcutComposer.
+  ///
+  /// In id, this message translates to:
+  /// **'Kirim pesan / baris baru di composer'**
+  String get shortcutComposer;
+
+  /// No description provided for @shortcutEscape.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup panel/dialog aktif'**
+  String get shortcutEscape;
+
+  /// No description provided for @shortcutOpenCheatSheet.
+  ///
+  /// In id, this message translates to:
+  /// **'Shortcut keyboard'**
+  String get shortcutOpenCheatSheet;
 }
 
 class _AppLocalizationsDelegate

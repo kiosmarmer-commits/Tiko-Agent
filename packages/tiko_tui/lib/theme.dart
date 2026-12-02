@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 /// Small, capability-aware visual language shared by Tiko terminal surfaces.
 /// It deliberately stays ANSI-only so the same output remains readable in
@@ -34,8 +35,15 @@ final class TuiTheme {
       return '│ ${value.padRight(contentWidth)} │';
     }
 
-    final headingPadding = width - heading.length - 4;
-    final paddedHeading = heading.padRight(
+    // Heading lebih panjang dari bingkai dipotong dengan ellipsis agar
+    // border kanan panel tetap sejajar (sebelumnya heading memaksa baris
+    // atas lebih lebar dari width dan merusak sudut panel).
+    final maxHeadingWidth = width - 6;
+    final visibleHeading = heading.length > maxHeadingWidth
+        ? '${heading.substring(0, math.max(0, maxHeadingWidth - 1))}…'
+        : heading;
+    final headingPadding = width - visibleHeading.length - 4;
+    final paddedHeading = visibleHeading.padRight(
       headingPadding < 1 ? 1 : headingPadding,
     );
     return [

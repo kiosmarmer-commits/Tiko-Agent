@@ -80,6 +80,7 @@ class ChatSession {
     this.streaming = true;
     this.cancelRequested = false;
     this.answer = '';
+    this.post({ type: 'ask', text });
     this.post({ type: 'status', state: 'running' });
     let lastError = '';
     try {
@@ -147,6 +148,11 @@ function webviewHtml(nonce: string): string {
   .tool { color: var(--vscode-descriptionForeground); }
   .tool.error { color: var(--vscode-errorForeground); }
   .status { color: var(--vscode-charts-yellow); }
+  .answer, .answer-raw { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .answer strong { font-weight: 700; }
+  .answer code { font-family: var(--vscode-editor-font-family); background: var(--vscode-textCodeBlock-background); padding: 0 3px; border-radius: 3px; }
+  .answer a { color: var(--vscode-textLink-foreground); }
+  hr { border: none; border-top: 1px solid var(--vscode-panel-border); margin: 8px 0; }
   #row { display: flex; gap: 6px; margin-top: 8px; }
   textarea { flex: 1; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border); resize: vertical; }
   button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; cursor: pointer; }
@@ -161,6 +167,7 @@ function webviewHtml(nonce: string): string {
 <div id="row">
   <button id="send">Kirim</button>
   <button id="cancel" class="secondary">Batal</button>
+  <button id="clear" class="secondary">Bersihkan</button>
 </div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
@@ -172,6 +179,38 @@ function webviewHtml(nonce: string): string {
     el.textContent = text;
     log.appendChild(el);
     el.scrollIntoView({ block: 'end' });
+  }
+
+  // Markdown-lite pada jawaban final (bold, code, link tappable) —
+  // subset sama dengan renderer markdown Tiko; teks di-escape dulu.
+  function renderAnswer(text) {
+    const el = document.createElement('div');
+    el.className = 'answer';
+    const escaped = escapeHtml(text);
+    el.innerHTML = escaped
+      .replace(/\*\*([^\n]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\`([^\`\n]+?)\`/g, '<code>$1</code>')
+      .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    log.appendChild(el);
+    el.scrollIntoView({ block: 'end' });
+  }
+
+  function appendUsage(frame) {
+    const usage = frame['usage'] !== null && typeof frame['usage'] === 'object'
+      ? frame['usage']
+      : frame;
+    const p = typeof usage['prompt_tokens'] === 'number' ? usage['prompt_tokens'] : undefined;
+    const c = typeof usage['completion_tokens'] === 'number' ? usage['completion_tokens'] : undefined;
+    const t = typeof usage['total_tokens'] === 'number' ? usage['total_tokens'] : undefined;
+    if (p === undefined && c === undefined && t === undefined) {
+      append('tool', 'usage: ' + JSON.stringify(frame));
+      return;
+    }
+    append('tool', 'token: ' +
+      (p !== undefined ? 'prompt ' + p : '') +
+      (c !== undefined ? (p !== undefined ? ' + ' : '') + 'completion ' + c : '') +
+      (t !== undefined ? ' = ' + t + ' total' : ''));
   }
   document.getElementById('send').addEventListener('click', () => {
     const text = q.value.trim();
@@ -188,16 +227,33 @@ function webviewHtml(nonce: string): string {
   document.getElementById('cancel').addEventListener('click', () => {
     vscode.postMessage({ type: 'cancel' });
   });
+  document.getElementById('clear').addEventListener('click', () => {
+    log.replaceChildren();
+  });
   window.addEventListener('message', (e) => {
     const f = e.data;
     switch (f.type) {
-      case 'delta': append('', f.text); break;
+      case 'ask': {
+        if (log.childElementCount > 0) {
+          const hr = document.createElement('hr');
+          log.appendChild(hr);
+        }
+        append('status', 'Anda: ' + f.text);
+        break;
+      }
+      case 'delta': append('answer-raw', f.text); break;
       case 'tool': append('tool' + (f.state === 'error' ? ' error' : ''), '[' + f.name + ' ' + f.state + ']'); break;
       case 'status': append('status', 'state: ' + f.state); break;
-      case 'usage': append('tool', 'usage: ' + JSON.stringify(f.usage)); break;
+      case 'usage': appendUsage(f.usage ?? {}); break;
       case 'prefill': q.value = f.text ?? ''; q.focus(); break;
       case 'error': append('error', f.message); break;
-      case 'done': append('status', 'selesai'); break;
+      case 'done': {
+        // Jawaban final dirender ulang dengan markdown-lite; blok delta
+        // mentah untuk turn yang sama dibuang.
+        log.querySelectorAll('.answer-raw').forEach((el) => el.remove());
+        renderAnswer(f.text ?? '');
+        break;
+      }
       default: break;
     }
   });

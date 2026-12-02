@@ -2838,4 +2838,130 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trainingLastResultTitle => 'Last operation result';
+
+  @override
+  String get navRouteChat => 'Chat';
+
+  @override
+  String get navRouteDashboard => 'Workspace';
+
+  @override
+  String get navRouteApprovals => 'Approvals';
+
+  @override
+  String get navRouteSurfaces => 'Interactive UI';
+
+  @override
+  String get navRouteSessions => 'Chat history';
+
+  @override
+  String get navRouteTasks => 'Tasks';
+
+  @override
+  String get navRouteSkills => 'Skills';
+
+  @override
+  String get navRouteTraining => 'AI training';
+
+  @override
+  String get navRouteBots => 'Bots';
+
+  @override
+  String get navRouteProviders => 'Models & providers';
+
+  @override
+  String get navRoutePlugins => 'Extensions';
+
+  @override
+  String get navRouteChannels => 'Messaging channels';
+
+  @override
+  String get navRouteSmartHome => 'Smart home';
+
+  @override
+  String get navRouteAutomations => 'Automations';
+
+  @override
+  String get navRouteSecurity => 'Security';
+
+  @override
+  String get navRouteAudit => 'Security activity';
+
+  @override
+  String get navRouteArtifacts => 'Files & outputs';
+
+  @override
+  String get navRouteRuns => 'Activity';
+
+  @override
+  String get navRouteMission => 'Team runs';
+
+  @override
+  String get navRouteMissionBoard => 'Mission board';
+
+  @override
+  String get navRouteMemory => 'Memory';
+
+  @override
+  String get navRouteEvents => 'Events';
+
+  @override
+  String get navRouteLogs => 'Logs';
+
+  @override
+  String get navRouteHooks => 'Event rules';
+
+  @override
+  String get navRouteSettings => 'Settings';
+
+  @override
+  String get navSectionWorkspace => 'Workspace';
+
+  @override
+  String get navSectionAgents => 'Agents';
+
+  @override
+  String get navSectionKnowledge => 'Knowledge';
+
+  @override
+  String get navSectionConnections => 'Connections';
+
+  @override
+  String get navSectionControl => 'Control';
+
+  @override
+  String get navSectionSettings => 'Settings';
+
+  @override
+  String get navExplore => 'Explore';
+
+  @override
+  String get navMore => 'More';
+
+  @override
+  String get appSubtitle => 'Agent workspace';
+
+  @override
+  String get moreSubtitle => 'Knowledge, connections, and controls';
+
+  @override
+  String get shortcutsTitle => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutNewChat => 'New session/chat';
+
+  @override
+  String get shortcutOpenHistory => 'Open session history';
+
+  @override
+  String get shortcutSwitchSession => 'Previous/next session';
+
+  @override
+  String get shortcutComposer => 'Send message / new line in composer';
+
+  @override
+  String get shortcutEscape => 'Close active panel/dialog';
+
+  @override
+  String get shortcutOpenCheatSheet => 'Keyboard shortcuts';
 }

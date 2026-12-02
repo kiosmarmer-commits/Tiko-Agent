@@ -2842,4 +2842,130 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get trainingLastResultTitle => 'Hasil operasi terakhir';
+
+  @override
+  String get navRouteChat => 'Chat';
+
+  @override
+  String get navRouteDashboard => 'Workspace';
+
+  @override
+  String get navRouteApprovals => 'Approvals';
+
+  @override
+  String get navRouteSurfaces => 'UI Interaktif';
+
+  @override
+  String get navRouteSessions => 'Riwayat chat';
+
+  @override
+  String get navRouteTasks => 'Tugas';
+
+  @override
+  String get navRouteSkills => 'Skill';
+
+  @override
+  String get navRouteTraining => 'Pelatihan AI';
+
+  @override
+  String get navRouteBots => 'Bot';
+
+  @override
+  String get navRouteProviders => 'Model & penyedia';
+
+  @override
+  String get navRoutePlugins => 'Ekstensi';
+
+  @override
+  String get navRouteChannels => 'Kanal pesan';
+
+  @override
+  String get navRouteSmartHome => 'Rumah pintar';
+
+  @override
+  String get navRouteAutomations => 'Otomatisasi';
+
+  @override
+  String get navRouteSecurity => 'Keamanan';
+
+  @override
+  String get navRouteAudit => 'Aktivitas keamanan';
+
+  @override
+  String get navRouteArtifacts => 'File & output';
+
+  @override
+  String get navRouteRuns => 'Aktivitas';
+
+  @override
+  String get navRouteMission => 'Run tim';
+
+  @override
+  String get navRouteMissionBoard => 'Papan misi';
+
+  @override
+  String get navRouteMemory => 'Memori';
+
+  @override
+  String get navRouteEvents => 'Peristiwa';
+
+  @override
+  String get navRouteLogs => 'Log';
+
+  @override
+  String get navRouteHooks => 'Aturan peristiwa';
+
+  @override
+  String get navRouteSettings => 'Pengaturan';
+
+  @override
+  String get navSectionWorkspace => 'Workspace';
+
+  @override
+  String get navSectionAgents => 'Agen';
+
+  @override
+  String get navSectionKnowledge => 'Pengetahuan';
+
+  @override
+  String get navSectionConnections => 'Koneksi';
+
+  @override
+  String get navSectionControl => 'Kontrol';
+
+  @override
+  String get navSectionSettings => 'Pengaturan';
+
+  @override
+  String get navExplore => 'Jelajahi';
+
+  @override
+  String get navMore => 'Lainnya';
+
+  @override
+  String get appSubtitle => 'Ruang kerja agen';
+
+  @override
+  String get moreSubtitle => 'Pengetahuan, koneksi, dan kontrol';
+
+  @override
+  String get shortcutsTitle => 'Shortcut keyboard';
+
+  @override
+  String get shortcutNewChat => 'Sesi/chat baru';
+
+  @override
+  String get shortcutOpenHistory => 'Buka riwayat sesi';
+
+  @override
+  String get shortcutSwitchSession => 'Pindah sesi sebelumnya/berikutnya';
+
+  @override
+  String get shortcutComposer => 'Kirim pesan / baris baru di composer';
+
+  @override
+  String get shortcutEscape => 'Tutup panel/dialog aktif';
+
+  @override
+  String get shortcutOpenCheatSheet => 'Shortcut keyboard';
 }

@@ -2427,20 +2427,56 @@
   "trainingTitle": "Training AI lokal",
   "trainingSubtitleOff": "Status training belum dimuat",
   "trainingSubtitle": "Training {state} · kualitas minimal {quality} · format {format}",
-  "@trainingSubtitle": {"placeholders": {"state": {"type": "String"}, "quality": {"type": "String"}, "format": {"type": "String"}}},
+  "@trainingSubtitle": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      },
+      "quality": {
+        "type": "String"
+      },
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "trainingEnabled": "aktif",
   "trainingDisabled": "nonaktif",
   "noTrainingData": "Status training tidak tersedia — jalankan agentd dengan --api lalu muat ulang.",
   "trainingConsentTitle": "Izin data (consent)",
   "trainingConsentSubtitle": "Ketuk scope untuk memberi/menarik izin. Semua fitur training gagal tertutup tanpa izin eksplisit.",
   "trainingConsentGranted": "Izin \"{scope}\" diberikan",
-  "@trainingConsentGranted": {"placeholders": {"scope": {"type": "String"}}},
+  "@trainingConsentGranted": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "trainingConsentRevoked": "Izin \"{scope}\" ditarik",
-  "@trainingConsentRevoked": {"placeholders": {"scope": {"type": "String"}}},
+  "@trainingConsentRevoked": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "trainingGrantTooltip": "Beri izin {scope}",
-  "@trainingGrantTooltip": {"placeholders": {"scope": {"type": "String"}}},
+  "@trainingGrantTooltip": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "trainingRevokeTooltip": "Tarik izin {scope}",
-  "@trainingRevokeTooltip": {"placeholders": {"scope": {"type": "String"}}},
+  "@trainingRevokeTooltip": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
   "trainingBuildTitle": "Bangun dataset",
   "trainingBuildSubtitle": "Trayektori + memori + file ber-izin menjadi dataset JSONL dengan redaksi secret, dedupe, dan manifest hash.",
   "trainingBuildButton": "Bangun dataset",
@@ -2452,7 +2488,13 @@
   "trainingSensitive": "Data sensitif",
   "trainingJudge": "Judge LLM (DPO)",
   "trainingBuildDone": "Dataset dibuat: {written} baris",
-  "@trainingBuildDone": {"placeholders": {"written": {"type": "String"}}},
+  "@trainingBuildDone": {
+    "placeholders": {
+      "written": {
+        "type": "String"
+      }
+    }
+  },
   "trainingInduceTitle": "Induksi workflow (kandidat)",
   "trainingInduceSubtitle": "Cari urutan tool yang berulang di trayektori sukses. Kandidat hanya review — tidak pernah aktif otomatis.",
   "trainingInduceButton": "Induksi workflow",
@@ -2460,11 +2502,35 @@
   "trainingMaxCandidatesLabel": "Maks kandidat",
   "trainingEmitSkillMd": "Tulis draft SKILL.md",
   "trainingInduceDone": "{count} kandidat workflow ditemukan",
-  "@trainingInduceDone": {"placeholders": {"count": {"type": "String"}}},
+  "@trainingInduceDone": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "trainingCandidatesLabel": "Kandidat ({count}):",
-  "@trainingCandidatesLabel": {"placeholders": {"count": {"type": "String"}}},
+  "@trainingCandidatesLabel": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "trainingCandidateMeta": "{occ}x · {sessions} sesi · kualitas rata-rata {quality}",
-  "@trainingCandidateMeta": {"placeholders": {"occ": {"type": "String"}, "sessions": {"type": "String"}, "quality": {"type": "String"}}},
+  "@trainingCandidateMeta": {
+    "placeholders": {
+      "occ": {
+        "type": "String"
+      },
+      "sessions": {
+        "type": "String"
+      },
+      "quality": {
+        "type": "String"
+      }
+    }
+  },
   "trainingReviewOnlyHint": "Aktivasi tetap lewat review + approval skill (Skills). Nama tool saja — tanpa argumen atau isi data.",
   "trainingUnlearnTitle": "Unlearning",
   "trainingUnlearnSubtitle": "Tarik izin dan hapus dataset turunan (tercatat di audit log unlearning).",
@@ -2473,10 +2539,73 @@
   "trainingScopeLabel": "Scope",
   "trainingUnlearnConfirmTitle": "Tarik izin & hapus dataset?",
   "trainingUnlearnConfirmBody": "Scope {scope}: {dataset} akan dihapus dan consent ditarik. Tindakan ini tercatat di audit log.",
-  "@trainingUnlearnConfirmBody": {"placeholders": {"scope": {"type": "String"}, "dataset": {"type": "String"}}},
+  "@trainingUnlearnConfirmBody": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      },
+      "dataset": {
+        "type": "String"
+      }
+    }
+  },
   "trainingUnlearnDone": "Unlearning selesai: {action}",
-  "@trainingUnlearnDone": {"placeholders": {"action": {"type": "String"}}},
+  "@trainingUnlearnDone": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
   "trainingOperationFailed": "Operasi gagal: {error}",
-  "@trainingOperationFailed": {"placeholders": {"error": {"type": "String"}}},
-  "trainingLastResultTitle": "Hasil operasi terakhir"
+  "@trainingOperationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trainingLastResultTitle": "Hasil operasi terakhir",
+  "navRouteChat": "Chat",
+  "navRouteDashboard": "Workspace",
+  "navRouteApprovals": "Approvals",
+  "navRouteSurfaces": "UI Interaktif",
+  "navRouteSessions": "Riwayat chat",
+  "navRouteTasks": "Tugas",
+  "navRouteSkills": "Skill",
+  "navRouteTraining": "Pelatihan AI",
+  "navRouteBots": "Bot",
+  "navRouteProviders": "Model & penyedia",
+  "navRoutePlugins": "Ekstensi",
+  "navRouteChannels": "Kanal pesan",
+  "navRouteSmartHome": "Rumah pintar",
+  "navRouteAutomations": "Otomatisasi",
+  "navRouteSecurity": "Keamanan",
+  "navRouteAudit": "Aktivitas keamanan",
+  "navRouteArtifacts": "File & output",
+  "navRouteRuns": "Aktivitas",
+  "navRouteMission": "Run tim",
+  "navRouteMissionBoard": "Papan misi",
+  "navRouteMemory": "Memori",
+  "navRouteEvents": "Peristiwa",
+  "navRouteLogs": "Log",
+  "navRouteHooks": "Aturan peristiwa",
+  "navRouteSettings": "Pengaturan",
+  "navSectionWorkspace": "Workspace",
+  "navSectionAgents": "Agen",
+  "navSectionKnowledge": "Pengetahuan",
+  "navSectionConnections": "Koneksi",
+  "navSectionControl": "Kontrol",
+  "navSectionSettings": "Pengaturan",
+  "navExplore": "Jelajahi",
+  "navMore": "Lainnya",
+  "appSubtitle": "Ruang kerja agen",
+  "moreSubtitle": "Pengetahuan, koneksi, dan kontrol",
+  "shortcutsTitle": "Shortcut keyboard",
+  "shortcutNewChat": "Sesi/chat baru",
+  "shortcutOpenHistory": "Buka riwayat sesi",
+  "shortcutSwitchSession": "Pindah sesi sebelumnya/berikutnya",
+  "shortcutComposer": "Kirim pesan / baris baru di composer",
+  "shortcutEscape": "Tutup panel/dialog aktif",
+  "shortcutOpenCheatSheet": "Shortcut keyboard"
 }
