@@ -148,6 +148,139 @@ void main() {
     });
   });
 
+  group('McpRegistryPreviewTool', () {
+    test('paket npm → snippet stdio npx dengan id tersanitasi', () async {
+      final server = await _startRegistry((request) {
+        expect(request.uri.path, '/v0/servers/io.github.user%2Fgithub-mcp');
+        return {
+          'body': {
+            'server': {
+              'name': 'io.github.user/github-mcp',
+              'description': 'GitHub tools',
+              'version': '1.2.3',
+              'packages': [
+                {
+                  'registryType': 'npm',
+                  'identifier': '@user/github-mcp',
+                  'version': '1.2.3',
+                },
+              ],
+            },
+          },
+        };
+      });
+      addTearDown(server.close);
+      final client = McpRegistryClient(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        allowInsecureBase: true,
+      );
+      final tool = McpRegistryPreviewTool(client: client);
+      final result = await tool.run({
+        'name': 'io.github.user/github-mcp',
+        'allow': ['search_repositories', 'create_issue'],
+      }, _ctx);
+      expect(result.isError, isFalse);
+      final payload = jsonDecode(result.content) as Map<String, dynamic>;
+      expect(payload['config_id'], 'io_github_user_github-mcp');
+      final snippet = payload['snippet'] as String;
+      expect(snippet, contains("id: 'io_github_user_github-mcp'"));
+      expect(snippet, contains('type: stdio'));
+      expect(snippet, contains("command: 'npx'"));
+      expect(snippet, contains("'@user/github-mcp@1.2.3'"));
+      expect(snippet, contains("- 'search_repositories'"));
+      expect(snippet, contains('risk: medium'));
+      final catatan = (payload['catatan'] as List).join(' ');
+      expect(catatan, contains('tidak menulis config'));
+    });
+
+    test('remote https tanpa paket → snippet type http url', () async {
+      final server = await _startRegistry((request) {
+        return {
+          'body': {
+            'server': {
+              'name': 'io.github.user/remote-svc',
+              'description': 'Remote MCP',
+              'version': '2.0.0',
+              'remotes': [
+                {'type': 'http', 'url': 'https://mcp.example.com/sse'},
+              ],
+            },
+          },
+        };
+      });
+      addTearDown(server.close);
+      final client = McpRegistryClient(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        allowInsecureBase: true,
+      );
+      final tool = McpRegistryPreviewTool(client: client);
+      final result = await tool.run({
+        'name': 'io.github.user/remote-svc',
+        'allow': ['tool_x'],
+        'risk': 'high',
+        'enabled': false,
+      }, _ctx);
+      expect(result.isError, isFalse);
+      final snippet =
+          (jsonDecode(result.content) as Map<String, dynamic>)['snippet']
+              as String;
+      expect(snippet, contains('type: http'));
+      expect(snippet, contains("url: 'https://mcp.example.com/sse'"));
+      expect(snippet, contains('risk: high'));
+      expect(snippet, contains('enabled: false'));
+    });
+
+    test('fail-closed: allow kosong, risk salah, server tidak ada, tanpa paket',
+        () async {
+      final server = await _startRegistry((request) {
+        if (request.uri.path.contains('tidak-ada')) {
+          return {'status': 404, 'body': {}};
+        }
+        return {
+          'body': {
+            'server': {
+              'name': 'io.github.user/tanpa-paket',
+              'description': 'tidak ada packages/remotes',
+              'version': '0.1.0',
+            },
+          },
+        };
+      });
+      addTearDown(server.close);
+      final client = McpRegistryClient(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        allowInsecureBase: true,
+      );
+      final tool = McpRegistryPreviewTool(client: client);
+
+      final noAllow = await tool.run({'name': 'io.github.user/x'}, _ctx);
+      expect(noAllow.isError, isTrue);
+      expect(noAllow.content, contains('allow wajib non-empty'));
+
+      final badRisk = await tool.run({
+        'name': 'io.github.user/x',
+        'allow': ['t'],
+        'risk': 'low',
+      }, _ctx);
+      expect(badRisk.isError, isTrue);
+      expect(badRisk.content, contains("risk harus 'medium'"));
+
+      final notFound = await tool.run(
+        {'name': 'io.github.user/tidak-ada', 'allow': ['t']},
+        _ctx,
+      );
+      expect(notFound.isError, isTrue);
+      expect(notFound.content, contains('tidak ditemukan'));
+
+      final noPackages = await tool.run(
+        {'name': 'io.github.user/tanpa-paket', 'allow': ['t']},
+        _ctx,
+      );
+      expect(noPackages.isError, isTrue);
+      expect(noPackages.content, contains('packages'));
+    });
+  });
+
   group('A2aHttpServer', () {
     test('agent card + message/send + tasks/get end-to-end', () async {
       final server = A2aHttpServer(

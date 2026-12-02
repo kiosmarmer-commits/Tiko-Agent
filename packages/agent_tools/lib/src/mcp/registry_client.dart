@@ -160,6 +160,7 @@ class McpRegistryServer {
     required this.version,
     required this.repositoryUrl,
     required this.packages,
+    this.remotes = const [],
   });
 
   final String name;
@@ -170,6 +171,10 @@ class McpRegistryServer {
   /// Paket instalasi yang dideklarasikan registry
   /// (mis. `[{registryType: npm, identifier: @scope/pkg, version: 1.2.0}]`).
   final List<Map<String, String>> packages;
+
+  /// Endpoint remote yang dideklarasikan registry
+  /// (mis. `[{type: http, url: https://...}]`) — untuk server tanpa paket.
+  final List<Map<String, String>> remotes;
 
   /// Toleran terhadap dua bentuk entri API: `{server: {...}}` (registry
   /// resmi) atau objek server langsung.
@@ -205,12 +210,26 @@ class McpRegistryServer {
       repositoryUrl = repo;
     }
 
+    final remotes = <Map<String, String>>[];
+    final rawRemotes = server['remotes'];
+    if (rawRemotes is List) {
+      for (final remote in rawRemotes) {
+        if (remote is! Map) continue;
+        final r = Map<String, dynamic>.from(remote);
+        remotes.add({
+          'type': r['type']?.toString() ?? '',
+          'url': r['url']?.toString() ?? '',
+        });
+      }
+    }
+
     return McpRegistryServer(
       name: name,
       description: server['description']?.toString() ?? '',
       version: server['version']?.toString() ?? '',
       repositoryUrl: repositoryUrl,
       packages: packages,
+      remotes: remotes,
     );
   }
 
@@ -221,6 +240,7 @@ class McpRegistryServer {
     if (repositoryUrl.isNotEmpty) 'repository': repositoryUrl,
     if (packages.isNotEmpty)
       'packages': [for (final p in packages) p],
+    if (remotes.isNotEmpty) 'remotes': [for (final r in remotes) r],
   };
 }
 
@@ -295,5 +315,236 @@ class McpRegistrySearchTool implements Tool {
       'servers': [for (final s in result.servers) s.toJson()],
     };
     return ToolResult(callId: '', content: const JsonEncoder.withIndent('  ').convert(payload));
+  }
+}
+
+/// `mcp_registry_preview` — "auto-install bertahap" yang jujur: Tiko TIDAK
+/// menulis config otomatis. Tool ini mengambil detail satu server dari MCP
+/// Registry dan menghasilkan snippet YAML `mcp.servers` siap-tempel yang
+/// cocok dengan skema config Tiko (`tiko_config.dart`): id `[a-z][a-z0-9_-]{0,31}`,
+/// `allow` wajib non-empty, `risk` minimal medium. Operator yang mereview
+/// dan memasang snippet ke `config/agent.yaml` secara manual (fail-closed).
+class McpRegistryPreviewTool implements Tool {
+  McpRegistryPreviewTool({McpRegistryClient? client})
+    : client = client ?? McpRegistryClient();
+
+  final McpRegistryClient client;
+
+  @override
+  ToolSpec get spec => const ToolSpec(
+    name: 'mcp_registry_preview',
+    description: 'Ambil detail satu server MCP dari registry resmi dan '
+        'hasilkan snippet YAML mcp.servers siap-tempel (stdio npx/uvx untuk '
+        'paket npm/pypi, http untuk remote). Wajib argumen allow (allowlist '
+        'nama tool, non-empty). Tiko TIDAK menulis config — operator review '
+        'dan pasang manual ke config/agent.yaml.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'name': {
+          'type': 'string',
+          'description': 'Nama unik server di registry (mis. io.github.user/pkg).',
+        },
+        'allow': {
+          'type': 'array',
+          'items': {'type': 'string'},
+          'description': 'Allowlist nama tool yang diizinkan (wajib non-empty).',
+        },
+        'risk': {
+          'type': 'string',
+          'description': 'Label risiko: medium | high (default medium).',
+        },
+        'enabled': {
+          'type': 'boolean',
+          'description': 'Server aktif saat dipasang (default true).',
+        },
+      },
+      'required': ['name', 'allow'],
+    },
+    risk: 'medium',
+    timeoutSec: 30,
+  );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final name = (args['name'] as String?)?.trim() ?? '';
+    if (name.isEmpty) {
+      return const ToolResult(callId: '', content: 'name wajib diisi', isError: true);
+    }
+    final rawAllow = args['allow'];
+    final allow = <String>[];
+    if (rawAllow is List) {
+      for (final item in rawAllow) {
+        if (item is! String || item.trim().isEmpty) {
+          return const ToolResult(
+            callId: '',
+            content: 'allow wajib berupa daftar nama tool non-kosong',
+            isError: true,
+          );
+        }
+        allow.add(item.trim());
+      }
+    }
+    if (allow.isEmpty) {
+      return const ToolResult(
+        callId: '',
+        content: 'allow wajib non-empty — tanpa allowlist, server tidak boleh dipasang',
+        isError: true,
+      );
+    }
+    if (allow.length > 128) {
+      return const ToolResult(
+        callId: '',
+        content: 'allow maksimal 128 tool (sesuai skema config Tiko)',
+        isError: true,
+      );
+    }
+    final risk = ((args['risk'] as String?)?.trim() ?? 'medium').toLowerCase();
+    if (!const {'medium', 'high'}.contains(risk)) {
+      return const ToolResult(
+        callId: '',
+        content: "risk harus 'medium' atau 'high' (sesuai skema config Tiko)",
+        isError: true,
+      );
+    }
+    final enabled = args['enabled'] != false;
+
+    final result = await client.get(name);
+    if (!result.ok) {
+      return ToolResult(callId: '', content: 'MCP registry: ${result.error}', isError: true);
+    }
+    if (result.servers.isEmpty) {
+      return ToolResult(
+        callId: '',
+        content: 'Server "$name" tidak ditemukan di MCP registry.',
+        isError: true,
+      );
+    }
+    final server = result.servers.first;
+    final id = _sanitizeId(server.name);
+    if (id == null) {
+      return ToolResult(
+        callId: '',
+        content: 'Nama server "${server.name}" tidak bisa disanitasi menjadi '
+            'id config Tiko ([a-z][a-z0-9_-]{0,31}) — pilih id manual.',
+        isError: true,
+      );
+    }
+
+    final entry = _buildEntry(server, id);
+    if (entry == null) {
+      return ToolResult(
+        callId: '',
+        content: 'Server "${server.name}" tidak mendeklarasikan packages '
+            '(npm/pypi) maupun remotes — snippet config tidak bisa dibuat. '
+            'Cek repository: ${server.repositoryUrl.isEmpty ? '(tidak ada)' : server.repositoryUrl}',
+        isError: true,
+      );
+    }
+
+    final yaml = _renderYaml(entry, allow, risk, enabled);
+    final payload = {
+      'registry_name': server.name,
+      'description': server.description,
+      'version': server.version,
+      'config_id': id,
+      'snippet': yaml,
+      'catatan': [
+        'Review & pasang manual — Tiko tidak menulis config otomatis.',
+        'Tempel ke mcp.servers di config/agent.yaml (maks 8 server).',
+        'Secret lewat env:VAR (headers/env), bukan nilai mentah.',
+        if (entry['type'] == 'stdio')
+          'Server stdio dieksekusi lokal (npx/uvx) — pastikan command terpercaya.',
+      ],
+    };
+    return ToolResult(
+      callId: '',
+      content: const JsonEncoder.withIndent('  ').convert(payload),
+    );
+  }
+
+  /// Entry config mentah: `type` + `command`/`args` (stdio) atau `url` (http).
+  Map<String, String>? _buildEntry(McpRegistryServer server, String id) {
+    for (final pkg in server.packages) {
+      final registryType = pkg['registry_type']?.toLowerCase() ?? '';
+      final identifier = pkg['identifier'] ?? '';
+      final version = pkg['version'] ?? '';
+      if (identifier.isEmpty) continue;
+      if (registryType == 'npm') {
+        return {
+          '__id__': id,
+          'type': 'stdio',
+          'command': 'npx',
+          'args': version.isEmpty ? identifier : '$identifier@$version',
+        };
+      }
+      if (registryType == 'pypi') {
+        return {
+          '__id__': id,
+          'type': 'stdio',
+          'command': 'uvx',
+          'args': version.isEmpty ? identifier : '$identifier==$version',
+        };
+      }
+    }
+    for (final remote in server.remotes) {
+      final url = remote['url'] ?? '';
+      if (url.startsWith('https://')) {
+        return {'__id__': id, 'type': 'http', 'url': url};
+      }
+    }
+    return null;
+  }
+
+  /// Sanitasi nama registry (`io.github.user/pkg`) menjadi id config Tiko:
+  /// huruf kecil, digit, `_`, `-`; wajib mulai huruf; maks 32 karakter.
+  String? _sanitizeId(String name) {
+    final lowered = name.toLowerCase();
+    final buffer = StringBuffer();
+    for (final rune in lowered.runes) {
+      final ch = String.fromCharCode(rune);
+      if (RegExp(r'[a-z0-9_-]').hasMatch(ch)) {
+        buffer.write(ch);
+      } else {
+        buffer.write('_');
+      }
+    }
+    var id = buffer.toString();
+    id = id.replaceFirst(RegExp(r'^[^a-z]+'), '');
+    id = id.replaceAll(RegExp('_+'), '_');
+    if (id.length > 32) id = id.substring(0, 32);
+    if (id.length < 2) return null;
+    return id;
+  }
+
+  String _quote(String value) => "'${value.replaceAll("'", "''")}'";
+
+  String _renderYaml(
+    Map<String, String> entry,
+    List<String> allow,
+    String risk,
+    bool enabled,
+  ) {
+    final buffer = StringBuffer('mcp:\n  servers:\n    - id: ${_quote(entry['__id__']!)}\n');
+    final lines = <String>[];
+    if (entry['type'] == 'stdio') {
+      lines.add('      type: stdio');
+      lines.add('      command: ${_quote(entry['command']!)}');
+      lines.add('      args:');
+      lines.add('        - ${_quote('-y')}');
+      lines.add('        - ${_quote(entry['args']!)}');
+    } else {
+      lines.add('      type: http');
+      lines.add('      url: ${_quote(entry['url']!)}');
+    }
+    lines.add('      allow:');
+    for (final tool in allow) {
+      lines.add('        - ${_quote(tool)}');
+    }
+    lines.add('      risk: $risk');
+    lines.add('      enabled: $enabled');
+    buffer.write(lines.join('\n'));
+    buffer.write('\n');
+    return buffer.toString();
   }
 }
