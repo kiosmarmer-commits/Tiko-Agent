@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_routes.dart';
+import '../app/route_labels.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 
 /// Narrow-layout shell (Android / narrow browser): three daily destinations
@@ -32,6 +34,7 @@ class MobileShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     final primary = mobilePrimaryRoutes(entries);
     final moreIndex = primary.length;
     final currentIndex = selected == null
@@ -54,7 +57,7 @@ class MobileShell extends StatelessWidget {
             for (final entry in primary)
               NavigationDestination(
                 icon: _navIcon(entry, pendingApprovals),
-                label: entry.navigationLabel,
+                label: routeLabel(loc, entry.route),
               ),
             NavigationDestination(
               icon: approvalStatusUnavailable
@@ -68,7 +71,7 @@ class MobileShell extends StatelessWidget {
                       child: const Icon(Icons.more_horiz),
                     )
                   : const Icon(Icons.more_horiz),
-              label: kMobileMoreLabel,
+              label: loc.navMore,
             ),
           ],
         ),

@@ -13,6 +13,7 @@ import 'dart:convert';
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -251,11 +252,18 @@ final RegExp _inline = RegExp(
 /// Ubah teks dengan markup inline menjadi [TextSpan] beranak:
 /// `**bold**`, `*italic*`, `` `code` ``, `[label](url)`, `![alt](url)`
 /// (dirender [WidgetSpan] gambar dengan fallback teks), dan `~~strike~~`.
+///
+/// Bila [onOpenLink] diberikan, link `[label](url)` mendapat recognizer tap
+/// yang memanggilnya; recognizer yang dibuat dilaporkan lewat [onRecognizer]
+/// agar pemilik state bisa memanggil dispose (pola lifecycle flutter). Tanpa
+/// [onOpenLink], link hanya diberi gaya — perilaku lama (fail-closed).
 TextSpan buildInlineSpans(
   String text, {
   required TextStyle base,
   required TextStyle codeStyle,
   required TextStyle linkStyle,
+  void Function(Uri url)? onOpenLink,
+  void Function(TapGestureRecognizer recognizer)? onRecognizer,
 }) {
   final spans = <InlineSpan>[];
   var last = 0;
@@ -296,10 +304,21 @@ TextSpan buildInlineSpans(
         ),
       ));
     } else if (m.group(10) != null) {
+      TapGestureRecognizer? recognizer;
+      if (onOpenLink != null) {
+        final urlText = m.group(12)!;
+        final uri = Uri.tryParse(urlText);
+        if (uri != null &&
+            (uri.scheme == 'http' || uri.scheme == 'https')) {
+          recognizer = TapGestureRecognizer()
+            ..onTap = () => onOpenLink(uri);
+          onRecognizer?.call(recognizer);
+        }
+      }
       spans.add(TextSpan(
         text: m.group(11),
         style: linkStyle,
-        recognizer: null,
+        recognizer: recognizer,
       ));
     } else if (m.group(13) != null) {
       spans.add(TextSpan(
@@ -311,6 +330,28 @@ TextSpan buildInlineSpans(
   }
   if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
   return TextSpan(style: base, children: spans);
+}
+
+/// Sumber aksi buka-link untuk semua [TikoMarkdownView] di bawahnya
+/// (pola sama dengan [StatusLabelsScope]): host meng-inject cara membuka URL
+/// (web: window.open, desktop: launcher platform) tanpa menambah dependency
+/// pada tiko_widgets. Tanpa scope, link hanya diberi gaya — tidak tappable.
+class MarkdownLinkScope extends InheritedWidget {
+  const MarkdownLinkScope({
+    super.key,
+    required this.onOpenLink,
+    required super.child,
+  });
+
+  final void Function(Uri url) onOpenLink;
+
+  static void Function(Uri url)? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MarkdownLinkScope>()
+          ?.onOpenLink;
+
+  @override
+  bool updateShouldNotify(MarkdownLinkScope oldWidget) =>
+      onOpenLink != oldWidget.onOpenLink;
 }
 
 class TikoMarkdownView extends StatelessWidget {
@@ -361,13 +402,11 @@ class TikoMarkdownView extends StatelessWidget {
           ),
         );
       case MdParagraph(:final text):
-        return SelectableText.rich(
-          buildInlineSpans(
-            text,
-            base: base,
-            codeStyle: codeStyle,
-            linkStyle: linkStyle,
-          ),
+        return _LinkAwareText(
+          text: text,
+          base: base,
+          codeStyle: codeStyle,
+          linkStyle: linkStyle,
         );
       case MdQuote(:final text):
         return Container(
@@ -410,13 +449,11 @@ class TikoMarkdownView extends StatelessWidget {
                             ),
                     ),
                     Expanded(
-                      child: SelectableText.rich(
-                        buildInlineSpans(
-                          items[i],
-                          base: base,
-                          codeStyle: codeStyle,
-                          linkStyle: linkStyle,
-                        ),
+                      child: _LinkAwareText(
+                        text: items[i],
+                        base: base,
+                        codeStyle: codeStyle,
+                        linkStyle: linkStyle,
                       ),
                     ),
                   ],
@@ -522,13 +559,11 @@ class TikoMarkdownView extends StatelessWidget {
           for (final cell in cells)
             SizedBox(
               width: columnWidth - 20,
-              child: SelectableText.rich(
-                buildInlineSpans(
-                  cell,
-                  base: style,
-                  codeStyle: codeStyle,
-                  linkStyle: linkStyle,
-                ),
+              child: _LinkAwareText(
+                text: cell,
+                base: style,
+                codeStyle: codeStyle,
+                linkStyle: linkStyle,
               ),
             ),
         ],
@@ -610,6 +645,54 @@ class _MdCodeBlock extends StatelessWidget {
     unawaited(Clipboard.setData(ClipboardData(text: code)));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Kode tersalin'), duration: Duration(seconds: 1)),
+    );
+  }
+}
+
+/// SelectableText.rich dengan link tappable: recognizer dilacak di State dan
+/// di-dispose bersama widget (syarat lifecycle TapGestureRecognizer). Aksi
+/// buka berasal dari [MarkdownLinkScope]; tanpa scope, teks tetap selectable
+/// dengan link bergaya (perilaku lama).
+class _LinkAwareText extends StatefulWidget {
+  const _LinkAwareText({
+    required this.text,
+    required this.base,
+    required this.codeStyle,
+    required this.linkStyle,
+  });
+
+  final String text;
+  final TextStyle base;
+  final TextStyle codeStyle;
+  final TextStyle linkStyle;
+
+  @override
+  State<_LinkAwareText> createState() => _LinkAwareTextState();
+}
+
+class _LinkAwareTextState extends State<_LinkAwareText> {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  @override
+  void dispose() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onOpenLink = MarkdownLinkScope.of(context);
+    return SelectableText.rich(
+      buildInlineSpans(
+        widget.text,
+        base: widget.base,
+        codeStyle: widget.codeStyle,
+        linkStyle: widget.linkStyle,
+        onOpenLink: onOpenLink,
+        onRecognizer: _recognizers.add,
+      ),
     );
   }
 }

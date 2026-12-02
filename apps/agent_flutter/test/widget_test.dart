@@ -22,9 +22,9 @@ void main() {
     expect(find.text('Chat'), findsWidgets);
     expect(find.text('Workspace'), findsOneWidget);
     expect(find.text('Approvals'), findsNothing);
-    expect(find.text('Activity'), findsOneWidget);
-    expect(find.text('Chat history'), findsNothing);
-    expect(find.text('More'), findsOneWidget);
+    expect(find.text('Aktivitas'), findsOneWidget);
+    expect(find.text('Riwayat chat'), findsNothing);
+    expect(find.text('Lainnya'), findsOneWidget);
     expect(find.text('Pesan ke Tiko…'), findsOneWidget);
   });
 
@@ -47,9 +47,9 @@ void main() {
 
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.text('Workspace'), findsOneWidget);
-    expect(find.text('Explore'), findsOneWidget);
-    await tester.tap(find.text('Explore'));
+    expect(find.text('Jelajahi'), findsOneWidget);
+    await tester.tap(find.text('Jelajahi'));
     await tester.pump();
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Pengaturan'), findsOneWidget);
   });
 }

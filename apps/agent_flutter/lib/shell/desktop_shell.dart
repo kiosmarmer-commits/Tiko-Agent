@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_routes.dart';
+import '../app/route_labels.dart';
+import '../l10n/generated/app_localizations.dart' show AppLocalizations;
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import '../ui/tiko_mark.dart';
 
@@ -90,6 +93,7 @@ class _SidebarState extends State<_Sidebar> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     const primarySections = {'Workspace', 'Agents'};
     final primary = widget.entries
         .where((entry) => primarySections.contains(entry.section))
@@ -125,7 +129,7 @@ class _SidebarState extends State<_Sidebar> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       Text(
-                        'Agent workspace',
+                        loc.appSubtitle,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.simpulMuted,
                         ),
@@ -145,12 +149,14 @@ class _SidebarState extends State<_Sidebar> {
                 children: [
                   _section(
                     context,
+                    loc,
                     'Workspace',
                     primary,
                     filter: (e) => e.section == 'Workspace',
                   ),
                   _section(
                     context,
+                    loc,
                     'Agents',
                     primary,
                     filter: (e) => e.section == 'Agents',
@@ -162,7 +168,7 @@ class _SidebarState extends State<_Sidebar> {
                       dense: true,
                       minTileHeight: 44,
                       title: Text(
-                        'Explore',
+                        loc.navExplore,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: context.simpulMuted,
                           fontWeight: FontWeight.w700,
@@ -180,24 +186,28 @@ class _SidebarState extends State<_Sidebar> {
                   if (toolsExpanded) ...[
                     _section(
                       context,
+                      loc,
                       'Knowledge',
                       tools,
                       filter: (e) => e.section == 'Knowledge',
                     ),
                     _section(
                       context,
+                      loc,
                       'Connections',
                       tools,
                       filter: (e) => e.section == 'Connections',
                     ),
                     _section(
                       context,
+                      loc,
                       'Control',
                       tools,
                       filter: (e) => e.section == 'Control',
                     ),
                     _section(
                       context,
+                      loc,
                       'Settings',
                       tools,
                       filter: (e) => e.section == 'Settings',
@@ -214,7 +224,8 @@ class _SidebarState extends State<_Sidebar> {
 
   Widget _section(
     BuildContext context,
-    String title,
+    AppLocalizations loc,
+    String sectionKey,
     List<AppRouteInfo> all, {
     required bool Function(AppRouteInfo) filter,
   }) {
@@ -226,7 +237,7 @@ class _SidebarState extends State<_Sidebar> {
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
           child: Text(
-            title.toUpperCase(),
+            sectionLabel(loc, sectionKey).toUpperCase(),
             style: TextStyle(
               color: context.simpulMuted,
               fontSize: 12,
@@ -243,7 +254,7 @@ class _SidebarState extends State<_Sidebar> {
               borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
             ),
             leading: _icon(entry),
-            title: Text(entry.navigationLabel),
+            title: Text(routeLabel(loc, entry.route)),
             onTap: () => widget.onSelect(entry.route),
           ),
       ],

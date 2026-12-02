@@ -1,9 +1,16 @@
 import 'package:agent_flutter/app/app_routes.dart';
+import 'package:agent_flutter/app/route_labels.dart';
+import 'package:agent_flutter/l10n/generated/app_localizations.dart';
 import 'package:agent_flutter/shell/desktop_shell.dart';
 import 'package:agent_flutter/shell/mobile_shell.dart';
 import 'package:agent_flutter/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Label yang dirender shell: tanpa delegates, locOf fallback ke Bahasa
+/// Indonesia — sama dengan runtime test.
+final _idLoc = lookupAppLocalizations(const Locale('id'));
+String _label(AppRouteInfo entry) => routeLabel(_idLoc, entry.route);
 
 void main() {
   group('GUI-P0-01: route map tunggal', () {
@@ -56,15 +63,15 @@ void main() {
       await tester.pump();
 
       expect(find.byType(NavigationRail), findsNothing);
-      expect(find.text('Explore'), findsOneWidget);
+      expect(find.text('Jelajahi'), findsOneWidget);
       for (final entry in kAppRoutes.where(
           (entry) => const {'Workspace', 'Agents'}.contains(entry.section))) {
-        expect(find.text(entry.navigationLabel), findsOneWidget);
+        expect(find.text(_label(entry)), findsOneWidget);
       }
-      await tester.ensureVisible(find.text('Explore'));
-      await tester.tap(find.text('Explore'));
+      await tester.ensureVisible(find.text('Jelajahi'));
+      await tester.tap(find.text('Jelajahi'));
       await tester.pump();
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Pengaturan'), findsOneWidget);
     });
 
     testWidgets('tap destinasi memanggil onSelect dengan route yang tepat',
@@ -138,9 +145,9 @@ void main() {
 
       expect(find.byType(NavigationBar), findsOneWidget);
       for (final entry in kMobilePrimaryRoutes) {
-        expect(find.text(entry.navigationLabel), findsOneWidget);
+        expect(find.text(_label(entry)), findsOneWidget);
       }
-      expect(find.text(kMobileMoreLabel), findsOneWidget);
+      expect(find.text(_idLoc.navMore), findsOneWidget);
       expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.text('Approvals'), findsNothing);
       expect(find.text('Memory'), findsNothing);
@@ -161,11 +168,11 @@ void main() {
       ));
       await tester.pump();
 
-      await tester.tap(find.text(kMobileMoreLabel));
+      await tester.tap(find.text(_idLoc.navMore));
       await tester.pump();
       expect(picked, isNull);
 
-      await tester.tap(find.text('Chat'));
+      await tester.tap(find.text(_label(kAppRoutes.first)));
       await tester.pump();
       expect(picked, AppRoute.chat);
     });
@@ -185,7 +192,7 @@ void main() {
       await tester.pump();
 
       final moreDestination = find.ancestor(
-        of: find.text(kMobileMoreLabel),
+        of: find.text(_idLoc.navMore),
         matching: find.byType(NavigationDestination),
       );
       expect(moreDestination, findsOneWidget);
@@ -213,7 +220,7 @@ void main() {
       await tester.pump();
 
       final moreDestination = find.ancestor(
-        of: find.text(kMobileMoreLabel),
+        of: find.text(_idLoc.navMore),
         matching: find.byType(NavigationDestination),
       );
       expect(

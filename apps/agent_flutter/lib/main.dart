@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'agent_api_client.dart';
 import 'app/app_routes.dart';
+import 'app/route_labels.dart';
 import 'daemon/desktop_daemon.dart';
 import 'data/admin_event_feed.dart';
 import 'data/agent_repository.dart';
@@ -24,6 +25,7 @@ import 'ui/draft_store.dart';
 import 'ui/global_shortcuts.dart';
 import 'ui/logs_view.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'ui/link_launcher.dart';
 import 'l10n/loc.dart';
 import 'ui/page_header.dart';
 import 'ui/bot_manager_view.dart';
@@ -1015,9 +1017,10 @@ class _AgentAppState extends State<AgentApp> {
     final actions = [
       for (final entry in visibleRoutes(advanced: settings.advancedMode))
         PaletteAction(
-          entry.label,
+          routeLabel(_locOf(context), entry.route),
           () => _selectRoute(entry.route),
-          hint: _locOf(context).openPageHint(entry.label),
+          hint: _locOf(context)
+              .openPageHint(routeLabel(_locOf(context), entry.route)),
         ),
       PaletteAction(
         _locOf(context).reloadAdminData,
@@ -1052,7 +1055,12 @@ class _AgentAppState extends State<AgentApp> {
             retry: loc.retryLabel,
             errorPrefix: loc.errorPrefix,
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: MarkdownLinkScope(
+            onOpenLink: (uri) => unawaited(
+              openExternalLink(context, uri),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       home: GlobalShortcuts(
@@ -3993,19 +4001,20 @@ class _MorePageState extends State<_MorePage> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = _locOf(context);
     final menuEntries = widget.entries
         .where((entry) => !entry.primaryOnMobile)
         .where(
           (entry) =>
-              _query.isEmpty || entry.label.toLowerCase().contains(_query),
+              _query.isEmpty ||
+              routeLabel(loc, entry.route).toLowerCase().contains(_query),
         )
         .toList();
-    final loc = _locOf(context);
     return Column(
       children: [
         PageHeader(
           title: loc.moreTitle,
-          subtitle: 'Knowledge, connections, and controls',
+          subtitle: loc.moreSubtitle,
           online: widget.online,
         ),
         if (widget.approvalStatusUnavailable || widget.pendingApprovals > 0)
@@ -4104,7 +4113,7 @@ class _MorePageState extends State<_MorePage> {
                               ),
                             )
                           : Icon(entry.icon),
-                      title: Text(entry.navigationLabel),
+                      title: Text(routeLabel(loc, entry.route)),
                       subtitle: entry.route == AppRoute.approvals
                           ? Text(
                               widget.approvalStatusUnavailable
