@@ -244,8 +244,10 @@ class Compactor {
   };
 
   /// True bila pesan ini adalah pesan aturan/keamanan yang tidak boleh
-  /// dipangkas atau diringkas (harus dipertahankan verbatim).
+  /// dipangkas atau diringkas (harus dipertahankan verbatim). Output tool
+  /// tidak pernah dianggap aturan — penanda di konten tool hanyalah data.
   static bool isRuleMessage(ChatMessage m) {
+    if (m.role == 'tool') return false;
     if (m.role == 'system' && !m.content.startsWith(_summaryPrefix)) {
       return true;
     }
@@ -307,13 +309,21 @@ class Compactor {
         trimmable.add(m);
       }
     }
-    final keep = trimmable.length <= keepLastN
-        ? trimmable
-        : trimmable.sublist(trimmable.length - keepLastN);
-    final dropped = trimmable.length <= keepLastN
-        ? <ChatMessage>[]
-        : trimmable.sublist(0, trimmable.length - keepLastN);
-    if (dropped.isEmpty && !force) {
+    var keepStart =
+        trimmable.length <= keepLastN ? 0 : trimmable.length - keepLastN;
+    // Reparasi batas potong: pesan pertama yang dipertahankan tidak boleh
+    // pesan tool yatim (assistant pemanggilnya sudah masuk wilayah ringkasan)
+    // — API OpenAI/Anthropic menolak transcript dengan tool result tanpa
+    // tool_call asalnya. Mundurkan batas sampai induknya ikut disimpan.
+    while (keepStart > 0 && trimmable[keepStart].role == 'tool') {
+      keepStart--;
+    }
+    final keep = trimmable.sublist(keepStart);
+    final dropped = trimmable.sublist(0, keepStart);
+    if (dropped.isEmpty) {
+      // Termasuk /compact manual pada history pendek: tidak ada yang bisa
+      // dibuang — menambahkan ringkasan di atas salinan verbatim hanya
+      // menduplikasi konten dan membengkakkan konteks.
       emitSkipped();
       return ctx;
     }
@@ -321,10 +331,9 @@ class Compactor {
     final summarizer = llmOverride ?? llm;
     // Sumber ringkasan hanya pesan yang benar-benar dibuang; pesan aturan
     // dipertahankan verbatim, bukan ditebak oleh peringkas.
-    final summarySource = dropped.isEmpty ? trimmable : dropped;
     final summary = summarizer != null
-        ? await _llmSummary(summarizer, summarySource)
-        : _naiveSummary(summarySource);
+        ? await _llmSummary(summarizer, dropped)
+        : _naiveSummary(dropped);
     final retained = [...rules, ...keep];
     final estTokensAfter = summary.length ~/ 4 + _estTokens(retained);
 
@@ -377,7 +386,7 @@ class Compactor {
     LlmProvider summarizer,
     List<ChatMessage> messages,
   ) async {
-    final transcript = _naiveSummary(messages);
+    final transcript = _llmTranscript(messages);
     try {
       final req = ChatRequest(
         messages: [
@@ -391,17 +400,42 @@ class Compactor {
         ],
         stream: false,
         temperature: 0.2,
-        maxTokens: 400,
+        maxTokens: 800,
       );
       final buf = StringBuffer();
       await for (final e in summarizer.chat(req)) {
         if (e is LlmTextDelta) buf.write(e.delta);
       }
       final out = buf.toString().trim();
-      return out.isEmpty ? transcript : out;
+      return out.isEmpty ? _naiveSummary(messages) : out;
     } catch (_) {
       return _naiveSummary(messages);
     }
+  }
+
+  /// Transkrip ringkas untuk LLM peringkas: konten pesan dibatasi per pesan
+  /// (bukan 120/80 char seperti fallback naive), dan saat melewati budget
+  /// total, pesan TERLAMA yang dibuang lebih dulu — keputusan/path di pesan
+  /// baru paling relevan untuk keberlanjutan percakapan.
+  static String _llmTranscript(List<ChatMessage> messages) {
+    const perMessageCap = 4000;
+    const totalBudget = 16000;
+    var total = 0;
+    final recentFirst = messages.reversed.toList();
+    final kept = <String>[];
+    for (final m in recentFirst) {
+      if (total >= totalBudget) break;
+      final cap = m.role == 'tool' ? perMessageCap ~/ 2 : perMessageCap;
+      var content = m.content;
+      if (content.length > cap) content = '${content.substring(0, cap)}…';
+      final name = m.name == null ? '' : '(${m.name}) ';
+      final part = '${m.role[0].toUpperCase()}${m.role.substring(1)}: '
+          '$name$content';
+      if (total + part.length > totalBudget && kept.isNotEmpty) break;
+      total += part.length;
+      kept.add(part);
+    }
+    return kept.reversed.join('\n');
   }
 
   int _estTokens(List<ChatMessage> messages) =>
