@@ -26,9 +26,11 @@ class MemoryReranker {
         Provenance.unknown => 0.3,
       };
 
+  /// T2: tokenizer unicode (konsisten dengan FTS agent_memory) — teks
+  /// beraksara/CJK tidak lagi menghasilkan lexical overlap 0 diam-diam.
   static Set<String> tokenize(String text) => text
       .toLowerCase()
-      .split(RegExp(r'[^a-z0-9]+'))
+      .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
       .where((token) => token.isNotEmpty)
       .toSet();
 

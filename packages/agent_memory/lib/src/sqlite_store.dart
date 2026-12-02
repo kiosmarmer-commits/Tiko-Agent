@@ -334,12 +334,15 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       // pola LIKE; escape hanya berlaku bila FTS gagal dipakai.
       final likePattern =
           '%${_escapeLike(query)}%';
+      // T4: fallback LIKE tanpa ranking BM25 — setidaknya deterministik
+      // (importance turun, lalu terbaru) daripada urutan rowid arbitrer.
       final rows = db.select(
         '''SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at, valid_from, valid_until
            FROM facts WHERE text LIKE ? ESCAPE '\\' AND (? IS NULL OR owner_key = ?)
            AND (ttl_days IS NULL OR datetime(created_at, '+' || ttl_days || ' days') > datetime(?))
            AND (valid_from IS NULL OR datetime(valid_from) <= datetime(?))
            AND (valid_until IS NULL OR datetime(valid_until) > datetime(?))
+           ORDER BY importance DESC, created_at DESC
            LIMIT ?''',
         [likePattern, ownerKey, ownerKey, asOfParam, asOfParam, asOfParam, k],
       );
@@ -368,17 +371,22 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
         if (emb.isNotEmpty) {
           final vHits = await vectorIndex!.topK(emb, k);
           final asOf = at ?? now;
+          // T5: satu SELECT IN(...) untuk semua hit — bukan 1 SELECT per hit.
+          final byId = <String, Map<String, dynamic>>{};
+          if (vHits.isNotEmpty) {
+            final placeholders = List.filled(vHits.length, '?').join(',');
+            final factRows = db.select(
+              'SELECT id, text, provenance, confidence, state, owner_key, created_at, ttl_days, valid_from, valid_until FROM facts WHERE id IN ($placeholders)',
+              [for (final v in vHits) v.id],
+            );
+            for (final r in factRows) {
+              byId[r['id'] as String] = r;
+            }
+          }
           for (final v in vHits) {
             if (vecRanked.any((h) => h.id == v.id)) continue;
-            // Satu SELECT per hit (bukan N+1): semua kolom yang dibutuhkan
-            // diambil sekaligus, termasuk text/provenance/confidence/state
-            // yang sebelumnya memicu 4 SELECT tambahan per hit.
-            final factRows = db.select(
-              'SELECT text, provenance, confidence, state, owner_key, created_at, ttl_days, valid_from, valid_until FROM facts WHERE id = ? LIMIT 1',
-              [v.id],
-            );
-            if (factRows.isEmpty) continue;
-            final row = factRows.first;
+            final row = byId[v.id];
+            if (row == null) continue;
             final owner = row['owner_key'] as String?;
             if (ownerKey != null && owner != ownerKey) continue;
             final createdAt =

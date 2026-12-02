@@ -978,6 +978,8 @@ class TikoConfig {
     this.hooks = const [],
     this.searxngBaseUrl = 'http://127.0.0.1:8080',
     this.tavilyApiKeyRef,
+    this.brightdataApiKeyRef,
+    this.apifyApiKeyRef,
     this.falApiKeyRef,
     this.openaiApiKeyRef,
     this.maxIterations = 12,
@@ -1217,6 +1219,14 @@ class TikoConfig {
   /// null berarti fallback nonaktif.
   final String? tavilyApiKeyRef;
 
+  /// SecretRef `env:BRIGHTDATA_API_TOKEN` untuk provider BrightData SERP;
+  /// null berarti provider nonaktif.
+  final String? brightdataApiKeyRef;
+
+  /// SecretRef `env:APIFY_API_TOKEN` untuk provider Apify; null berarti
+  /// provider nonaktif.
+  final String? apifyApiKeyRef;
+
   /// SecretRef `env:FAL_KEY` untuk FAL.ai image generation
   final String? falApiKeyRef;
 
@@ -1443,6 +1453,24 @@ class TikoConfig {
 
     String str(Object? v, String d) => v is String && v.isNotEmpty ? v : d;
     int intOf(Object? v, int d) => v is int ? v : d;
+
+    // SecretRef untuk search API key: null = nonaktif; wajib bentuk
+    // 'env:NAMA_VAR' (sama dengan aturan tavily_api_key).
+    String? searchEnvRef(Object? v, String field) {
+      if (v == null) return null;
+      if (v is! String) {
+        issues.add(ConfigIssue(field, 'harus berupa string'));
+        return null;
+      }
+      if (v.isEmpty || !v.startsWith('env:')) {
+        issues.add(ConfigIssue(
+          field,
+          "gunakan SecretRef 'env:NAMA_VAR', jangan menulis secret di file",
+        ));
+        return null;
+      }
+      return v;
+    }
     List<String> strList(Object? v, List<String> d) =>
         v is YamlList ? v.map((e) => '$e').toList() : d;
     YamlMap sec(String k) {
@@ -2296,6 +2324,10 @@ class TikoConfig {
           tavilyKeyValue is String && tavilyKeyValue.startsWith('env:')
               ? tavilyKeyValue
               : null,
+      brightdataApiKeyRef:
+          searchEnvRef(search['brightdata_api_key'], 'search.brightdata_api_key'),
+      apifyApiKeyRef:
+          searchEnvRef(search['apify_api_token'], 'search.apify_api_token'),
       maxIterations: intOf(agent['max_iterations'], 12),
       maxTokensPerTask: intOf(agent['max_tokens_per_task'], 60000),
       maxWallClockSec: intOf(agent['max_wall_clock_sec'], 300),

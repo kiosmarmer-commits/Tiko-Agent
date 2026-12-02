@@ -466,9 +466,10 @@ class SemanticCodeIndexer {
       final c = bm25[i].$1;
       final br = i + 1;
       final cr = cosRankByChunk[c];
+      // T6: boost definition cukup sekali (1.5x di _bm25Rank yang sudah
+      // memengaruhi rank) — boost kedua di sini mendominasi ganda.
       var s = 1 / (rrfK + br);
       if (cr != null) s += 1 / (rrfK + cr);
-      if (c.definition) s *= 1.2;
       seen.add(c);
       fused.add(SemanticHit(
         chunk: c,

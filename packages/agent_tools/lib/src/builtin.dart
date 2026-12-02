@@ -68,6 +68,8 @@ List<Tool> createBuiltinTools({
   String? exaApiKey,
   String? firecrawlApiKey,
   String? parallelApiKey,
+  String? brightdataApiKey,
+  String? apifyApiKey,
 }) {
   final root = workspaceRoot ?? Directory.current.path;
   final guard = ssrf ?? SsrfGuard();
@@ -134,6 +136,8 @@ List<Tool> createBuiltinTools({
         xaiApiKey: xaiApiKey,
         openaiCodexApiKey: openaiCodexApiKey,
         nousPortalApiKey: nousPortalApiKey,
+        brightdataApiKey: brightdataApiKey,
+        apifyApiKey: apifyApiKey,
         ssrf: guard,
       ),
     if (enableImageGeneration && imageProvider != null)

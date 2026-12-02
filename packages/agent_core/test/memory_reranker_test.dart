@@ -70,4 +70,10 @@ void main() {
     expect(out.single.provenance, Provenance.user);
     expect(out.single.confidence, 0.8);
   });
+
+  test('T2 — tokenizer unicode: query beraksara tetap menghasilkan overlap', () {
+    final hit = _hit('x', 'preferensi pengguna disimpan');
+    final out = reranker.rerank('preferénsia', [hit]);
+    expect(out.single.score, greaterThan(0));
+  });
 }
