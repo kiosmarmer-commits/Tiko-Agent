@@ -3134,7 +3134,7 @@ class _ComposerState extends State<_Composer> {
     final prefix = suggestion.targetPrefix;
     final slash = prefix.lastIndexOf('/');
     final dir = slash < 0 ? '' : prefix.substring(0, slash);
-    if (dir == _entriesDir || _entriesDebounce?.isActive == true) return;
+    if (dir == _entriesDir) return;
     _entriesDebounce?.cancel();
     _entriesDebounce = Timer(const Duration(milliseconds: 180), () {
       unawaited(_loadEntries(dir, callback));
