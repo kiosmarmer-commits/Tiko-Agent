@@ -30,6 +30,8 @@ export 'src/mcp/github_mcp.dart';
 export 'src/subagent.dart';
 export 'src/memory_tools.dart';
 export 'src/http_request.dart';
+export 'src/webhook_post_tool.dart';
+export 'src/file_ops_tools.dart';
 export 'src/plan_tool.dart';
 export 'src/mcp/http_client.dart';
 export 'src/mcp/http_server_handler.dart';

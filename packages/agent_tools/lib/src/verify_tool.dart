@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
@@ -61,6 +62,114 @@ List<String> detectVerifyCandidates(String root) {
     out.add('npx tsc --noEmit');
   }
   return out;
+}
+
+/// Ringkasan hasil test yang diparse dari output runner (heuristik
+/// multi-runner, null-tolerant: field yang tidak bisa ditentukan tetap
+/// null, parsing tidak pernah throw). Didukung: dart/flutter test,
+/// pytest, go test, cargo test, jest/vitest/mocha (npm).
+Map<String, dynamic> parseTestSummary(String output) {
+  int? passed;
+  int? failed;
+  int? skipped;
+  final failures = <Map<String, String>>[];
+
+  // dart/flutter test — token progres terakhir '+N -M' dan marker.
+  final dartProgress =
+      RegExp(r'\+(\d+)(?:\s+-(\d+))?(?::|$)').allMatches(output).toList();
+  final allPassed = output.contains('All tests passed!');
+  final someFailed = output.contains('Some tests failed');
+  if (allPassed || someFailed || dartProgress.isNotEmpty) {
+    if (dartProgress.isNotEmpty) {
+      final last = dartProgress.last;
+      passed = int.tryParse(last.group(1)!);
+      failed = int.tryParse(last.group(2) ?? '') ?? (someFailed ? null : 0);
+    }
+    for (final m in RegExp(r':\s*(.+?)\s*\[E\]\s*$', multiLine: true)
+        .allMatches(output)) {
+      failures.add({'name': m.group(1)!.trim(), 'message': ''});
+    }
+    if (failed == null && failures.isNotEmpty) failed = failures.length;
+  }
+
+  // pytest — baris ringkasan 'N passed, M failed, K skipped' (dengan atau
+  // tanpa pembungkus '=== ... ===').
+  final pytest = RegExp(r'\b(\d+) passed\b').firstMatch(output) ??
+      RegExp(r'\b(\d+) failed\b').firstMatch(output);
+  if (pytest != null) {
+    int? grab(String unit) {
+      final m = RegExp('(\\d+) $unit').firstMatch(output);
+      return m == null ? null : int.tryParse(m.group(1)!);
+    }
+
+    passed ??= grab('passed');
+    failed ??= grab('failed');
+    skipped ??= grab('skipped');
+    for (final m in RegExp(r'^(?:FAILED|ERROR)\s+(\S+)', multiLine: true)
+        .allMatches(output)) {
+      failures.add({'name': m.group(1)!, 'message': ''});
+    }
+  }
+
+  // go test — '--- FAIL: TestX' + 'ok'/'FAIL' per paket.
+  final goFails =
+      RegExp(r'^--- FAIL:\s*(\S+)', multiLine: true).allMatches(output);
+  if (goFails.isNotEmpty) {
+    for (final m in goFails) {
+      failures.add({'name': m.group(1)!, 'message': ''});
+    }
+    failed ??= goFails.length;
+  }
+  final goOk = RegExp(r'^ok\s+\S+\s+[\d.]+s', multiLine: true).allMatches(output);
+  if (goOk.isNotEmpty && passed == null && failed == null) {
+    passed = goOk.length;
+  }
+
+  // cargo test — 'test result: ok. N passed; M failed; K ignored'.
+  final cargo = RegExp(
+    r'test result:\s*\w+\.\s*(\d+) passed;\s*(\d+) failed;\s*(\d+) ignored',
+  ).firstMatch(output);
+  if (cargo != null) {
+    passed = int.tryParse(cargo.group(1)!);
+    failed = int.tryParse(cargo.group(2)!);
+    skipped = int.tryParse(cargo.group(3)!);
+  }
+
+  // jest/vitest — 'Tests: N passed, M failed' / mocha 'N passing, M failing'.
+  final jest = RegExp(r'Tests:\s*(\d+) passed(?:,\s*(\d+) failed)?')
+      .firstMatch(output);
+  final mochaPassing =
+      RegExp(r'^\s*(\d+) passing', multiLine: true).firstMatch(output);
+  final mochaFailing =
+      RegExp(r'^\s*(\d+) failing', multiLine: true).firstMatch(output);
+  if (jest != null) {
+    passed = int.tryParse(jest.group(1)!);
+    failed = jest.group(2) == null ? 0 : int.tryParse(jest.group(2)!);
+  } else if (mochaPassing != null || mochaFailing != null) {
+    passed = mochaPassing == null ? null : int.tryParse(mochaPassing.group(1)!);
+    failed = mochaFailing == null ? null : int.tryParse(mochaFailing.group(1)!);
+  }
+
+  // Analisis statis dart analyzer — 'N issues found' + 'No issues found!'.
+  final noIssues = output.contains('No issues found!');
+  final issuesFound =
+      RegExp(r'(\d+) issues? found').firstMatch(output);
+
+  final hasAny = passed != null ||
+      failed != null ||
+      skipped != null ||
+      failures.isNotEmpty ||
+      noIssues ||
+      issuesFound != null;
+  if (!hasAny) return const {};
+  return {
+    if (passed != null) 'passed': passed,
+    if (failed != null) 'failed': failed,
+    if (skipped != null) 'skipped': skipped,
+    'failures': failures.take(20).toList(),
+    if (noIssues) 'analysis_clean': true,
+    if (issuesFound != null) 'analysis_issues': int.tryParse(issuesFound.group(1)!),
+  };
 }
 
 /// Metacharacter yang dilarang — kontrak sama dengan `ShellTool`.
@@ -246,13 +355,10 @@ class VerifyProjectTool implements Tool {
         if (outcome.processError != null) continue;
         return ToolResult(
           callId: '',
-          content: [
-            '[auto] kandidat: $candidate',
-            outcome.ok ? 'VERIFIKASI OK' : 'VERIFIKASI GAGAL',
-            'exit: ${outcome.exitCode}',
-            '--- output ---',
-            outcome.output,
-          ].join('\n'),
+          content: _contentWithSummary(
+            prefix: '[auto] kandidat: $candidate',
+            outcome: outcome,
+          ),
           isError: !outcome.ok,
         );
       }
@@ -275,13 +381,31 @@ class VerifyProjectTool implements Tool {
     );
     return ToolResult(
       callId: '',
-      content: [
-        outcome.ok ? 'VERIFIKASI OK' : 'VERIFIKASI GAGAL',
-        'exit: ${outcome.exitCode}',
-        '--- output ---',
-        outcome.output,
-      ].join('\n'),
+      content: _contentWithSummary(prefix: null, outcome: outcome),
       isError: !outcome.ok,
     );
+  }
+
+  /// Output + blok ringkasan test terstruktur (parseTestSummary) bila
+  /// output dikenali sebagai hasil test/analyze.
+  static String _contentWithSummary({
+    required String? prefix,
+    required VerifyOutcome outcome,
+  }) {
+    final parts = <String>[
+      if (prefix != null) prefix,
+      outcome.ok ? 'VERIFIKASI OK' : 'VERIFIKASI GAGAL',
+      'exit: ${outcome.exitCode}',
+    ];
+    final summary = parseTestSummary(outcome.output);
+    if (summary.isNotEmpty) {
+      parts
+        ..add('--- ringkasan ---')
+        ..add(jsonEncode(summary));
+    }
+    parts
+      ..add('--- output ---')
+      ..add(outcome.output);
+    return parts.join('\n');
   }
 }

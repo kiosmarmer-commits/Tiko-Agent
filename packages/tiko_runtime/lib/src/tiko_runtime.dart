@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:agent_core/agent_core.dart';
+import 'package:agent_gateway/agent_gateway.dart' as gateway;
 import 'package:agent_memory/agent_memory.dart';
 import 'package:agent_providers/agent_providers.dart';
 import 'package:agent_security/agent_security.dart' hide RateLimitTracker;
@@ -1428,7 +1429,28 @@ class TikoRuntime {
       ..register(GitStatusTool(runner: gitRunner))
       ..register(GitDiffTool(runner: gitRunner))
       ..register(GitLogTool(runner: gitRunner))
-      ..register(GitCommitTool(runner: gitRunner));
+      ..register(GitCommitTool(runner: gitRunner))
+      ..register(GitBlameTool(runner: gitRunner));
+
+    // Paritas tool debugging: proses background (start/poll/log/wait/kill
+    // plus list/ps/kill_pid), file ops terjail PathSafety, webhook outbound
+    // ber-SSRF/HMAC, kirim pesan via gateway channel, dan query audit log.
+    final bgRegistry = ProcessRegistry(
+      checkpointPath: p.join(dataDir, 'process_bg.json'),
+      defaultWorkingDirectory: workspace,
+    );
+    registry
+      ..register(BackgroundProcessTool(registry: bgRegistry))
+      ..register(FileInfoTool(workspaceRoot: workspace))
+      ..register(MoveCopyTool(workspaceRoot: workspace))
+      ..register(DiffFilesTool(workspaceRoot: workspace))
+      ..register(DeleteFileTool(workspaceRoot: workspace))
+      ..register(FileWatchTool(workspaceRoot: workspace))
+      ..register(DataParseTool(workspaceRoot: workspace))
+      ..register(WebhookPostTool())
+      ..register(gateway.SendMessageTool(env: effectiveEnv))
+      ..register(gateway.SendFileTool(workspaceRoot: workspace, env: effectiveEnv))
+      ..register(AuditQueryTool(directory: p.join(dataDir, 'logs')));
     // Agent-ops (opsi 2/3/5/8/10 riset eksternal): guardrail pre-flight,
     // validasi pasca-aksi, harness evaluasi tool, klien A2A, laporan usage,
     // dan self-editing memory ops. Semua fail-closed dan tanpa API key.

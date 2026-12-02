@@ -6,7 +6,8 @@ import 'package:path/path.dart' as p;
 
 import 'path_safety.dart';
 
-/// A.2 — `unzip_archive`: ekstrak arsip zip di dalam workspace dengan
+/// A.2 — `unzip_archive`: ekstrak arsip (zip/tar/tar.gz/tgz) di dalam
+/// workspace dengan
 /// batasan aman (anti path traversal, anti zip bomb). Agent lain (mis. user
 /// upload zip proyek via gateway) maupun turn agent biasa memakai tool ini
 /// untuk membongkar arsip lalu menjelajah isinya seperti folder biasa.
@@ -30,15 +31,16 @@ class UnzipArchiveTool implements Tool {
   ToolSpec get spec => const ToolSpec(
         name: 'unzip_archive',
         description:
-            'Ekstrak arsip .zip di dalam workspace ke folder tujuan '
-            '(default: folder `<nama-arsip>/` di sebelah berkas).'
-            ' Entry berbahaya (path traversal) dan arsip bomb dibatasi.',
+            'Ekstrak arsip (.zip/.tar/.tar.gz/.tgz) di dalam workspace ke '
+            'folder tujuan (default: folder `<nama-arsip>/` di sebelah '
+            'berkas). Entry berbahaya (path traversal) dan arsip bomb '
+            'dibatasi.',
         inputSchema: {
           'type': 'object',
           'properties': {
             'path': {
               'type': 'string',
-              'description': 'Path arsip .zip relatif workspace.',
+              'description': 'Path arsip (.zip/.tar/.tar.gz/.tgz) relatif workspace.',
             },
             'dest': {
               'type': 'string',
@@ -78,7 +80,16 @@ class UnzipArchiveTool implements Tool {
     }
 
     final destRel = (args['dest'] as String?)?.trim() ?? '';
-    final defaultDir = p.withoutExtension(zipResolved);
+    // Default folder: nama arsip tanpa ekstensi .zip/.tar.gz/.tgz/.tar.
+    final baseLower = zipResolved.toLowerCase();
+    final String defaultDir;
+    if (baseLower.endsWith('.tar.gz')) {
+      defaultDir = zipResolved.substring(0, zipResolved.length - 7);
+    } else if (baseLower.endsWith('.tgz')) {
+      defaultDir = zipResolved.substring(0, zipResolved.length - 4);
+    } else {
+      defaultDir = p.withoutExtension(zipResolved);
+    }
     final destPath = destRel.isEmpty
         ? defaultDir
         : p.join(p.dirname(zipResolved), destRel);
@@ -93,8 +104,7 @@ class UnzipArchiveTool implements Tool {
     }
 
     try {
-      final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
-      final files = archive.where((e) => e.isFile).toList();
+      final files = _readEntries(zipFile, rel).where((e) => e.isFile).toList();
       if (files.isEmpty) {
         return const ToolResult(
           callId: '',
@@ -171,4 +181,25 @@ class UnzipArchiveTool implements Tool {
       );
     }
   }
+}
+
+/// Decode arsip sesuai ekstensi: .zip, .tar, .tar.gz/.tgz. Format tak
+/// dikenal → error jelas (fail-closed). Entry adalah `ArchiveFile` untuk
+/// semua format (archive package menyatukan antarmukanya).
+List<ArchiveFile> _readEntries(File file, String rel) {
+  final lower = rel.toLowerCase();
+  final bytes = file.readAsBytesSync();
+  if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
+    final gz = GZipDecoder().decodeBytes(bytes);
+    return TarDecoder().decodeBytes(gz).files.toList();
+  }
+  if (lower.endsWith('.tar')) {
+    return TarDecoder().decodeBytes(bytes).files.toList();
+  }
+  if (lower.endsWith('.zip')) {
+    return ZipDecoder().decodeBytes(bytes).files.toList();
+  }
+  throw FormatException(
+    'format arsip tidak didukung: $rel (didukung: .zip, .tar, .tar.gz, .tgz)',
+  );
 }
