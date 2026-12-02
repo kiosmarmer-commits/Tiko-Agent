@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
@@ -253,13 +254,30 @@ class TelegramGateway implements Gateway {
 
       tempDir = await Directory.systemTemp.createTemp('agent_dart_telegram_');
       final localPath = '${tempDir.path}/${filePath.split('/').last}';
+      // Cap unduhan: file raksasa tidak boleh dibuffer utuh di memori (OOM).
+      const maxVoiceBytes = 20 * 1024 * 1024; // batas Bot API Telegram.
       final client = httpClient ?? http.Client();
       try {
-        final response = await client.get(
-          Uri.parse('https://api.telegram.org/file/bot$token/$filePath'),
+        final streamed = await client.send(
+          http.Request('GET',
+              Uri.parse('https://api.telegram.org/file/bot$token/$filePath')),
         );
-        if (response.statusCode >= 400) return null;
-        await File(localPath).writeAsBytes(response.bodyBytes, flush: true);
+        if (streamed.statusCode >= 400 ||
+            (streamed.contentLength ?? 0) > maxVoiceBytes) {
+          await streamed.stream.drain<void>();
+          return null;
+        }
+        final builder = BytesBuilder();
+        var overCap = false;
+        await for (final chunk in streamed.stream) {
+          builder.add(chunk);
+          if (builder.length > maxVoiceBytes) {
+            overCap = true;
+            break;
+          }
+        }
+        if (overCap) return null;
+        await File(localPath).writeAsBytes(builder.toBytes(), flush: true);
       } finally {
         if (httpClient == null) client.close();
       }
@@ -356,11 +374,22 @@ class TelegramGateway implements Gateway {
       ),
     );
 
-    final result = await Future.any([
-      completer.future,
-      noCompleter.future.then((_) => false),
-      Future<bool>.delayed(timeout, () => false),
-    ]);
+    // Timer timeout dibatalkan saat confirm selesai lebih cepat —
+    // Future.delayed yang ditinggal hidup menahan resource sampai habis.
+    final timeoutCompleter = Completer<bool>();
+    final timer = Timer(timeout, () {
+      if (!timeoutCompleter.isCompleted) timeoutCompleter.complete(false);
+    });
+    late bool result;
+    try {
+      result = await Future.any([
+        completer.future,
+        noCompleter.future.then((_) => false),
+        timeoutCompleter.future,
+      ]);
+    } finally {
+      timer.cancel();
+    }
     _pendingConfirm.remove('$id:yes');
     _pendingConfirm.remove('$id:no');
     _confirmOwner.remove('$id:yes');

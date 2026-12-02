@@ -445,8 +445,9 @@ class Router {
     var s = 0.5;
     if (p.capabilities.toolCalling && needTools) s += 0.2;
     if (!p.capabilities.toolCalling && !needTools) s += 0.1;
-    // prefer local-looking ids
-    if (id.contains('ollama') || id.contains('local') || id.contains('mock')) {
+    // prefer local-looking ids — id 'mock' sengaja TIDAK diikutkan: bonus
+    // untuk provider mock yang tertinggal di config produksi adalah footgun.
+    if (id.contains('ollama') || id.contains('local')) {
       s += 0.15;
     }
     s += 0.1 * (1.0 / (1.0 + h.failures));

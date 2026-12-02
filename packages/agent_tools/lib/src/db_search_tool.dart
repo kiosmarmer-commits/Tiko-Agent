@@ -177,11 +177,24 @@ class DbSearchTool implements Tool {
       try {
         final rows = <Map<String, dynamic>>[];
         var cells = 0;
+        var rowsCapped = false;
+        var cellsCapped = false;
+        outer:
         for (final row in stmt.select()) {
-          if (rows.length >= _maxRows || cells >= _maxCells) break;
+          if (rows.length >= _maxRows) {
+            // Tepat _maxRows baris bukan berarti terpotong — flag hanya
+            // bila ada baris ke-_maxRows+1.
+            rowsCapped = true;
+            break;
+          }
           final m = <String, dynamic>{};
           for (final entry in row.entries) {
-            if (cells >= _maxCells) break;
+            if (cells >= _maxCells) {
+              // Baris parsial tidak boleh masuk hasil — data setengah
+              // kolom menyesatkan pembaca.
+              cellsCapped = true;
+              break outer;
+            }
             final v = entry.value;
             m[entry.key] = v is Uint8List ? '<blob ${v.length}B>' : v;
             cells++;
@@ -194,7 +207,8 @@ class DbSearchTool implements Tool {
             'db': resolved,
             'query': query,
             'rows_returned': rows.length,
-            'rows_capped': rows.length >= _maxRows,
+            'rows_capped': rowsCapped,
+            'cells_capped': cellsCapped,
             'results': rows,
           }),
         );

@@ -47,7 +47,11 @@ class FtsIndex {
 
   Future<void> save() async {
     await File(path).parent.create(recursive: true);
-    await File(path).writeAsString(jsonEncode({'docs': _docs}));
+    // Tulis atomik (tmp + rename): crash di tengah tulis tidak boleh
+    // meninggalkan index korup yang termuat sebagai kosong diam-diam.
+    final tmp = File('$path.tmp');
+    await tmp.writeAsString(jsonEncode({'docs': _docs}));
+    await tmp.rename(path);
   }
 
   void upsert(String id, String text) {
@@ -66,7 +70,11 @@ class FtsIndex {
     _docLens.remove(id);
     if (text == null) return;
     for (final t in _tokens(text)) {
-      _postings[t]?.remove(id);
+      final perDoc = _postings[t];
+      if (perDoc == null) continue;
+      perDoc.remove(id);
+      // GC: posting tanpa dokumen tidak boleh menumpuk selamanya.
+      if (perDoc.isEmpty) _postings.remove(t);
     }
   }
 
@@ -123,11 +131,14 @@ class FtsIndex {
     }
   }
 
+  /// Tokenizer unicode-aware: `\w` ASCII-only membuang teks CJK dan aksen
+  /// non-Latin sama sekali; [\p{L}\p{N}] dengan flag unicode mempertahankan
+  /// huruf/nomer dari skrip mana pun. Token 1 karakter tetap diindeks
+  /// (mis. model "C", angka "5") — tantangan kualitas, bukan hilang total.
   List<String> _tokenList(String s) => s
       .toLowerCase()
-      .replaceAll(RegExp(r'[^\w\s]'), ' ')
-      .split(RegExp(r'\s+'))
-      .where((t) => t.length > 1)
+      .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+      .where((t) => t.isNotEmpty)
       .toList();
 
   Set<String> _tokens(String s) => _tokenList(s).toSet();

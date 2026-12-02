@@ -55,6 +55,44 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
 
   void _migrate() {
     DriftStyleMigrations.migrate(db);
+    _ensureFtsTriggers();
+  }
+
+  /// Sinkronisasi facts_fts (external-content) via trigger — jalur lain yang
+  /// mengubah facts (mis. tool memory_update) tidak lagi berisiko membuat
+  /// indeks FTS basi. Bila trigger aktif, sinkronisasi manual di
+  /// [upsertFact]/[deleteFact] dilewati agar tidak double-index.
+  bool _ftsTriggersActive = false;
+
+  void _ensureFtsTriggers() {
+    try {
+      db.execute(
+        'CREATE TRIGGER IF NOT EXISTS facts_fts_ai AFTER INSERT ON facts '
+        'BEGIN '
+        'INSERT INTO facts_fts(rowid, text) VALUES (new.rowid, new.text); '
+        'END');
+      db.execute(
+        'CREATE TRIGGER IF NOT EXISTS facts_fts_ad AFTER DELETE ON facts '
+        'BEGIN '
+        "INSERT INTO facts_fts(facts_fts, rowid, text) "
+        "VALUES('delete', old.rowid, old.text); "
+        'END');
+      db.execute(
+        'CREATE TRIGGER IF NOT EXISTS facts_fts_au AFTER UPDATE OF text ON facts '
+        'BEGIN '
+        "INSERT INTO facts_fts(facts_fts, rowid, text) "
+        "VALUES('delete', old.rowid, old.text); "
+        'INSERT INTO facts_fts(rowid, text) VALUES (new.rowid, new.text); '
+        'END');
+      final active = db.select(
+        "SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger' "
+        "AND name IN ('facts_fts_ai', 'facts_fts_ad', 'facts_fts_au')",
+      );
+      _ftsTriggersActive =
+          (active.first['n'] as int? ?? 0) == 3;
+    } catch (_) {
+      _ftsTriggersActive = false; // FTS5 mungkin tidak tersedia — manual sync.
+    }
   }
 
   @override
@@ -75,8 +113,19 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
 
   @override
   Future<void> upsertFact(Fact f) async {
-    if (f.text.length > 300) return;
-    if (_looksSecret(f.text)) return;
+    if (f.text.length > 300) {
+      // Jangan buang diam-diam: caller yang mengira tersimpan akan
+      // berasumsi salah. Fakta panjang tetap ditolak (guard bloat), tapi
+      // alasannya harus terlihat di log.
+      stderr.writeln(
+        'sqlite_store: fakta ditolak (panjang ${f.text.length} > 300 char)',
+      );
+      return;
+    }
+    if (_looksSecret(f.text)) {
+      stderr.writeln('sqlite_store: fakta ditolak (pola kredensial)');
+      return;
+    }
 
     // dedup by simple equality
     final existing = db.select(
@@ -135,10 +184,12 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       ],
     );
     try {
-      db.execute(
-        'INSERT INTO facts_fts(rowid, text) SELECT rowid, text FROM facts WHERE id = ?',
-        [id],
-      );
+      if (!_ftsTriggersActive) {
+        db.execute(
+          'INSERT INTO facts_fts(rowid, text) SELECT rowid, text FROM facts WHERE id = ?',
+          [id],
+        );
+      }
     } catch (e) {
       stderr.writeln('sqlite_store: backfill facts_fts gagal: $e');
     }
@@ -279,14 +330,18 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       }
     } catch (_) {
       // LIKE fallback (FTS5 may be unavailable on a minimal SQLite build).
+      // Wildcard user di-escape agar query seperti "100%" tidak menjadi
+      // pola LIKE; escape hanya berlaku bila FTS gagal dipakai.
+      final likePattern =
+          '%${_escapeLike(query)}%';
       final rows = db.select(
         '''SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at, valid_from, valid_until
-           FROM facts WHERE text LIKE ? AND (? IS NULL OR owner_key = ?)
+           FROM facts WHERE text LIKE ? ESCAPE '\\' AND (? IS NULL OR owner_key = ?)
            AND (ttl_days IS NULL OR datetime(created_at, '+' || ttl_days || ' days') > datetime(?))
            AND (valid_from IS NULL OR datetime(valid_from) <= datetime(?))
            AND (valid_until IS NULL OR datetime(valid_until) > datetime(?))
            LIMIT ?''',
-        ['%$query%', ownerKey, ownerKey, asOfParam, asOfParam, asOfParam, k],
+        [likePattern, ownerKey, ownerKey, asOfParam, asOfParam, asOfParam, k],
       );
       for (final r in rows) {
         ftsRanked.add(
@@ -312,36 +367,50 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
         final emb = await embedder!(query);
         if (emb.isNotEmpty) {
           final vHits = await vectorIndex!.topK(emb, k);
+          final asOf = at ?? now;
           for (final v in vHits) {
             if (vecRanked.any((h) => h.id == v.id)) continue;
+            // Satu SELECT per hit (bukan N+1): semua kolom yang dibutuhkan
+            // diambil sekaligus, termasuk text/provenance/confidence/state
+            // yang sebelumnya memicu 4 SELECT tambahan per hit.
             final factRows = db.select(
-              'SELECT owner_key, created_at, ttl_days, valid_from, valid_until FROM facts WHERE id = ? LIMIT 1',
+              'SELECT text, provenance, confidence, state, owner_key, created_at, ttl_days, valid_from, valid_until FROM facts WHERE id = ? LIMIT 1',
               [v.id],
             );
             if (factRows.isEmpty) continue;
-            final owner = factRows.first['owner_key'] as String?;
+            final row = factRows.first;
+            final owner = row['owner_key'] as String?;
             if (ownerKey != null && owner != ownerKey) continue;
-            final createdAt = DateTime.tryParse(factRows.first['created_at'] as String? ?? '')?.toUtc();
-            final ttl = factRows.first['ttl_days'] as int?;
-            if (ttl != null && createdAt != null &&
-                !createdAt.add(Duration(days: ttl)).isAfter(now)) {
+            final createdAt =
+                DateTime.tryParse(row['created_at']?.toString() ?? '')?.toUtc();
+            final ttl = row['ttl_days'] as int?;
+            // TTL dievaluasi pada titik waktu kueri yang sama dengan jalur
+            // FTS/LIKE (asOf) — bukan `now` — agar klaim bi-temporal
+            // [searchAt] konsisten di kedua ranking.
+            if (ttl != null &&
+                createdAt != null &&
+                !createdAt.add(Duration(days: ttl)).isAfter(asOf)) {
               continue;
             }
             // Validity event-time (F25) dievaluasi di Dart — format kolom
             // legacy tidak selalu dapat dibandingkan lewat datetime() SQL.
-            final asOf = at ?? now;
-            final vFrom = DateTime.tryParse(factRows.first['valid_from']?.toString() ?? '')?.toUtc();
-            final vUntil = DateTime.tryParse(factRows.first['valid_until']?.toString() ?? '')?.toUtc();
+            final vFrom =
+                DateTime.tryParse(row['valid_from']?.toString() ?? '')?.toUtc();
+            final vUntil =
+                DateTime.tryParse(row['valid_until']?.toString() ?? '')?.toUtc();
             if (vFrom != null && asOf.isBefore(vFrom)) continue;
             if (vUntil != null && !asOf.isBefore(vUntil)) continue;
             vecRanked.add(
               MemoryHit(
                 id: v.id,
-                text: (v.meta['text'] as String?) ?? factsText(v.id),
+                text: (v.meta['text'] as String?) ??
+                    (row['text'] as String? ?? v.id),
                 score: v.score,
-                provenance: _factProvenance(v.id),
-                confidence: _factConfidence(v.id),
-                state: _factState(v.id),
+                provenance: Fact.provenanceFromName(
+                    row['provenance'] as String?),
+                confidence:
+                    (row['confidence'] as num?)?.toDouble() ?? 0.7,
+                state: row['state'] as String? ?? 'active',
                 ttlDays: ttl,
                 ownerKey: owner,
                 createdAt: createdAt,
@@ -473,41 +542,24 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       [id],
     );
     if (rows.isEmpty) return false;
-    // facts_fts is an external-content table without delete triggers. Remove
-    // its index row explicitly before deleting the source row.
-    try {
-      db.execute(
-        "INSERT INTO facts_fts(facts_fts, rowid, text) VALUES('delete', ?, ?)",
-        [rows.first['rowid'], rows.first['text']],
-      );
-    } catch (_) {
-      // FTS5 may be unavailable on a minimal SQLite build; the facts row is
-      // still authoritative and will no longer be returned by safe retrieval.
+    // facts_fts is an external-content table. Dengan trigger sinkronisasi
+    // aktif indeks terurus otomatis; tanpa trigger (FTS5 minimal), baris
+    // indeksnya dihapus eksplisit sebelum baris sumber.
+    if (!_ftsTriggersActive) {
+      try {
+        db.execute(
+          "INSERT INTO facts_fts(facts_fts, rowid, text) VALUES('delete', ?, ?)",
+          [rows.first['rowid'], rows.first['text']],
+        );
+      } catch (_) {
+        // FTS5 may be unavailable on a minimal SQLite build; the facts row is
+        // still authoritative and will no longer be returned by safe retrieval.
+      }
     }
     db.execute('DELETE FROM facts WHERE id = ?', [id]);
     return true;
   }
 
-
-  String factsText(String id) {
-    final rows = db.select('SELECT text FROM facts WHERE id = ? LIMIT 1', [id]);
-    return rows.isEmpty ? id : (rows.first['text'] as String? ?? id);
-  }
-
-  Provenance _factProvenance(String id) {
-    final rows = db.select('SELECT provenance FROM facts WHERE id = ? LIMIT 1', [id]);
-    return rows.isEmpty ? Provenance.unknown : Fact.provenanceFromName(rows.first['provenance']);
-  }
-
-  double _factConfidence(String id) {
-    final rows = db.select('SELECT confidence FROM facts WHERE id = ? LIMIT 1', [id]);
-    return rows.isEmpty ? 0.5 : (rows.first['confidence'] as num?)?.toDouble() ?? 0.5;
-  }
-
-  String _factState(String id) {
-    final rows = db.select('SELECT state FROM facts WHERE id = ? LIMIT 1', [id]);
-    return rows.isEmpty ? 'pending' : (rows.first['state'] as String? ?? 'pending');
-  }
 
   Provenance _mergeProvenance(Provenance a, Provenance b) {
     // An explicit new user confirmation may rehabilitate a legacy record
@@ -533,10 +585,19 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
   void close() => db.dispose();
 
   bool _looksSecret(String t) {
-    final lower = t.toLowerCase();
-    return lower.contains('api_key') ||
-        lower.contains('password') ||
-        lower.contains('secret') ||
-        RegExp(r'sk-[a-zA-Z0-9]{20,}').hasMatch(t);
+    // Kata "password"/"secret" yang sekadar disebut (mis. "saya lupa
+    // password wifi") bukan rahasia — hanya pola kredensial eksplisit
+    // (penugasan nilai atau format kunci API) yang ditolak.
+    final credentialPattern = RegExp(
+      r'(?:api[_-]?key|passwd|password|secret|token|bearer)\s*[=:]\s*\S+'
+      r'|\bsk-[a-zA-Z0-9_\-]{20,}\b',
+      caseSensitive: false,
+    );
+    return credentialPattern.hasMatch(t);
   }
+
+  static String _escapeLike(String s) => s
+      .replaceAll(r'\', r'\\')
+      .replaceAll('%', r'\%')
+      .replaceAll('_', r'\_');
 }

@@ -6,7 +6,7 @@ class BudgetGuard {
   int _iterations = 0;
   int _toolCalls = 0;
   int _tokens = 0;
-  late DateTime _start;
+  late Stopwatch _watch;
   late int _maxIterations;
   late int _maxTokens;
   late int _maxWallClockSec;
@@ -24,7 +24,10 @@ class BudgetGuard {
     _tokens = 0;
     _promptTokens = 0;
     _completionTokens = 0;
-    _start = DateTime.now().toUtc();
+    // Monotonic (bukan wall-clock DateTime.now()): langkah NTP atau perubahan
+    // jam sistem tidak boleh memicu maxWallClock palsu — pola sama dengan
+    // audit_log.
+    _watch = Stopwatch()..start();
     _maxIterations = maxIterations;
     _maxTokens = maxTokens;
     _maxWallClockSec = maxWallClockSec;
@@ -58,7 +61,7 @@ class BudgetGuard {
       reason = 'maxTokens';
       return true;
     }
-    final elapsed = DateTime.now().toUtc().difference(_start).inSeconds;
+    final elapsed = _watch.elapsed.inSeconds;
     if (elapsed >= _maxWallClockSec) {
       reason = 'maxWallClock';
       return true;
