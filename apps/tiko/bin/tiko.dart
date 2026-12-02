@@ -47,6 +47,8 @@ Perintah utama:
   route explain --task "..."
   status
   version
+  help [topik]               bantuan per topik (setup, config, eval, mcp,
+                             ...) — 'tiko help' daftar semua topik
 
 Config:
   settings                   TUI pengaturan layar penuh (provider, model,
@@ -197,6 +199,120 @@ Training data (docs/20 §6 — default off, fail-closed):
 Opsi: --config PATH  --json  --no-safe  --fix  --mode auto|embedded
 ''';
 
+/// Pemetaan topik bantuan -> nama section di [_usage]. Nama section dicocokkan
+/// dengan awalan sehingga header panjang (mis. Training data) tetap cocok.
+const _helpTopics = <String, List<String>>{
+  'setup': ['Perintah utama'],
+  'chat': ['Perintah utama'],
+  'run': ['Perintah utama'],
+  'daemon': ['Perintah utama'],
+  'ui': ['Perintah utama'],
+  'doctor': ['Perintah utama'],
+  'update': ['Perintah utama'],
+  'mission': ['Perintah utama'],
+  'route': ['Perintah utama'],
+  'status': ['Perintah utama'],
+  'config': ['Config'],
+  'settings': ['Config'],
+  'context': ['Config'],
+  'code-index': ['Config'],
+  'fix': ['Config'],
+  'research': ['Config'],
+  'team': ['Config'],
+  'safety': ['Safety'],
+  'approvals': ['Safety'],
+  'approve': ['Safety'],
+  'deny': ['Safety'],
+  'surface': ['Surface (A2UI, Fase E)'],
+  'a2ui': ['Surface (A2UI, Fase E)'],
+  'calc': ['Direct (tanpa LLM)'],
+  'datetime': ['Direct (tanpa LLM)'],
+  'tools': ['Direct (tanpa LLM)'],
+  'skills': ['Skills'],
+  'offline': ['Skills'],
+  'session': ['Session'],
+  'sessions': ['Session'],
+  'feedback': ['Session'],
+  'migrate': ['Migration'],
+  'migration': ['Migration'],
+  'acp': ['IDE / API'],
+  'mcp': ['IDE / API'],
+  'ide': ['IDE / API'],
+  'api': ['IDE / API'],
+  'eval': ['Evaluation'],
+  'benchmark': ['Evaluation'],
+  'swebench': ['Evaluation'],
+  'gaia': ['Evaluation'],
+  'tau2': ['Evaluation'],
+  'batch': ['Batch'],
+  'training': ['Training data'],
+};
+
+/// Pecah [_usage] menjadi pasangan (nama section, isi section). Header section
+/// adalah baris tak ber-indent yang diakhiri ':' (isi selalu ber-indent dua
+/// spasi), jadi entri seperti "Opsi: --config PATH" tidak ikut tertangkap.
+List<MapEntry<String, String>> _usageSections() {
+  final headerRe = RegExp(r'^([^ ].*?):\s*$');
+  final sections = <MapEntry<String, String>>[];
+  String? current;
+  final body = StringBuffer();
+  for (final line in _usage.split('\n')) {
+    final m = headerRe.firstMatch(line);
+    if (m != null) {
+      if (current != null) sections.add(MapEntry(current, body.toString()));
+      current = m.group(1)!;
+      body.clear();
+    } else if (current != null) {
+      body.writeln(line);
+    }
+  }
+  if (current != null) sections.add(MapEntry(current, body.toString()));
+  return sections;
+}
+
+void _printHelpTopics() {
+  stdout.writeln('Topik bantuan tersedia (tiko help <topik>):');
+  final bySection = <String, List<String>>{};
+  _helpTopics.forEach((topic, secs) {
+    for (final s in secs) {
+      bySection.putIfAbsent(s, () => []).add(topic);
+    }
+  });
+  bySection.forEach((section, topics) {
+    stdout.writeln('  ${section.padRight(14)} ${topics.join(', ')}');
+  });
+  stdout.writeln("");
+  stdout.writeln("Jalankan 'tiko' tanpa argumen untuk usage lengkap.");
+}
+
+void _printHelpTopic(String? topic) {
+  if (topic == null) {
+    _printHelpTopics();
+    return;
+  }
+  final wanted = _helpTopics[topic];
+  if (wanted == null) {
+    stderr.writeln('Topik bantuan tidak dikenal: $topic');
+    _printHelpTopics();
+    exitCode = 2;
+    return;
+  }
+  final sections = _usageSections();
+  for (final name in wanted) {
+    final matches =
+        sections.where((s) => s.key == name || s.key.startsWith(name));
+    if (matches.isEmpty) {
+      stderr.writeln('Section "$name" tidak ditemukan di usage (bug bantuan).');
+      exitCode = 2;
+      return;
+    }
+    for (final s in matches) {
+      stdout.writeln('${s.key}:');
+      stdout.write(s.value);
+    }
+  }
+}
+
 String? _siblingAgentdBinary() {
   final candidate =
       p.join(p.dirname(Platform.resolvedExecutable), 'agentd');
@@ -224,6 +340,11 @@ Future<void> main(List<String> argv) async {
 
   final cmd = rest.first;
   final args = rest.skip(1).toList();
+
+  if (cmd == 'help') {
+    _printHelpTopic(args.isEmpty ? null : args.first.trim().toLowerCase());
+    return;
+  }
 
   if (cmd == 'version') {
     stdout.writeln('tiko $tikoVersion');
