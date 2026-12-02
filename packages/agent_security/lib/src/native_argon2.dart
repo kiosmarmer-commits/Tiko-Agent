@@ -52,6 +52,8 @@ class NativeArgon2 {
   }
 
   static NativeArgon2? _open() {
+    // Cache sekali per proses (konsisten dengan NativeBlas._open).
+    if (_instance != null) return _instance;
     final envPath = Platform.environment['TIKO_ARGON2_PATH'];
     final candidates = [
       if (envPath != null && envPath.isNotEmpty) envPath,
@@ -61,7 +63,24 @@ class NativeArgon2 {
     ];
     for (final candidate in candidates) {
       try {
-        return _instance = NativeArgon2._(DynamicLibrary.open(candidate));
+        final lib = DynamicLibrary.open(candidate);
+        // Validasi simbol saat load — library yang salah (tanpa
+        // argon2id_hash_raw) tidak boleh men-set _instance sehingga
+        // [available] melaporkan true palsu.
+        lib
+            .lookup<
+                NativeFunction<
+                    Int32 Function(
+                        Uint32,
+                        Uint32,
+                        Uint32,
+                        Pointer<Uint8>,
+                        IntPtr,
+                        Pointer<Uint8>,
+                        IntPtr,
+                        Pointer<Uint8>,
+                        IntPtr)>>('argon2id_hash_raw');
+        return _instance = NativeArgon2._(lib);
       } catch (_) {
         // Coba kandidat berikutnya; bila semua gagal, jalur native tidak
         // tersedia dan pemanggil memakai fallback pure Dart. // best-effort
