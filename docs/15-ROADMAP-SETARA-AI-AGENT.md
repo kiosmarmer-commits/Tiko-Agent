@@ -44,6 +44,7 @@
 | F27 — Pemulihan non-greedy aktif | Rollback skill ke varian arsip saat regresi (menutup lingkaran DGM) | ✅ selesai | `_recoverRegressed()` di `SelfEvolutionEngine`: bila varian arsip mengungguli varian aktif (mean + `rollbackMinImprovement` 0.05, sampel ≥ `archiveMinSamples`, body tersimpan, sha256 ≠ aktif), konten skill dipulihkan ke varian arsip (status `trial`, cap `maxRollbacksPerDay` 2, event `evolution.rolled_back`, snapshot `rolled_back` dengan lineage `parentId` + body lama terjaga); skill runtuh dengan kandidat layak dipulihkan alih-alih didemosi; tanpa bukti → jalur quarantine lama — lihat §28 |
 | F28 — Kurikulum otomatis frontier | Agent mengusulkan sendiri tugas latihan di frontier kemampuan (Voyager) | ✅ selesai | `FrontierCurriculum` + `FrontierTask` (tiko_runtime, arXiv 2305.16291): tugas latihan baru dibangkitkan deterministik (tanpa LLM) dari bukti bandit — `recover` (mean < 0.2, latihan dasar), `drill` (band 0.2..0.8, difficulty 1..3 naik seiring mean), `extension` (mean ≥ 0.8, komposisi dengan skill kuat lain, pasangan mean tertinggi tie-break slug); fail-closed (sampel < minSamples → tanpa usulan), dedup open task per skill + cap global open/FIFO total, persist atomik korup → kosong, `next()` prioritas recover→drill→extension difficulty asc, `recordOutcome` + event; `proposeFrom(engine)` wiring bandit — lihat §29 |
 | F29 — Memori graf entitas | Retrieval multi-hop ala HippoRAG di atas fakta teks | ✅ selesai | `EntityGraphMemory` (agent_memory, arXiv 2405.14831): ekstraksi entitas deterministik tanpa LLM (rangkaian token kapital + nama berkutip, minus stopword), relasi ko-okurensi berbobot (bobot = jumlah fakta bersama), retrieval **Personalized PageRank** dari seed query → fakta diranking massa PPR entitasnya dengan jarak hop BFS — pertanyaan tanpa kata bersama tetap terjawab via entitas perantara (Alice → Acme → Paris); fail-closed (query tanpa entitas → kosong), fakta inaktif/bi-temporal disaring pemanggil, persist atomik korup → kosong, cap entitas deterministik, `removeFact`; test HG-1..HG-9 — lihat §30 |
+| F30 — Meta Agent Search | Agent menemukan varian agent sendiri, diuji vs baseline | ✅ selesai | `MetaAgentSearch` + `AgentProgram` + `AgentProgramArchive` (tiko_runtime, arXiv 2408.08435): program agent = spesifikasi deklaratif aman (system prompt, tool filter, parameter loop) — bukan kode arbitrer; loop generasi: seed baseline → mutasi deterministik (5 strategi berputar: narrow/widen tools, raise iterations, lower tokens, prompt guard — strategi tak relevan dilewati) → evaluasi empiris via runner host dengan aturan penilaian identik eval gate F7 → arsip ala DGM (id monotonik, FIFO 128, atomik, korup → kosong); `champion()` fail-closed (sampel ≥ minSamples, meanPassRate > baseline + minImprovement, tie-break token lebih hemat) — test MS-1..MS-10 — lihat §31 |
 
 ## 2. Fase F1 — Daya eksekusi nyata
 
@@ -937,3 +938,52 @@ multi-hop yang alami.
 Pertanyaan yang tidak berbagi satu kata pun dengan fakta target kini tetap
 terjawab — memori agent memperoleh jalur asosiatif ala hippocampus, tanpa
 LLM, tanpa dependensi baru, dan tetap fail-closed.
+
+## 31. Fase F30 — Meta Agent Search (ADAS)
+
+Masalah: semua evolusi sejauh ini menyasar **unit kecil** — skill (F26/F27)
+dan tugas latihan (F28). Belum ada mekanisme yang menemukan **varian agent
+secara utuh** (prompt + tool + parameter loop) dan membuktikannya lebih baik
+dari baseline dengan eksperimen. Meta Agent Search (ADAS, arXiv 2408.08435)
+menunjukkan meta-agent dapat menemukan agen baru yang mengungguli baseline
+manusia-rancang — di Tiko diwujudkan aman: "program agent" adalah **spesifikasi
+deklaratif** yang dieksekusi host, bukan kode arbitrer yang di-eval.
+
+1. **`AgentProgram`** — ✅: `tiko_runtime/lib/src/agent_program_search.dart`
+   (part dari lib utama agar memakai `EvalTaskSpec` eval gate F7 — satu
+   bahasa task emas). Field: system prompt, `toolFilter`, `maxIterations`,
+   `maxToolCalls`, `maxTokensPerTask`, lineage `parentId`, `reason`
+   (`baseline` | `mutated`), `note` strategi, metrik akumulatif (`runs`
+   batch, `executions` task, `passes`, `tokensTotal`, `lastPassRate`;
+   `meanPassRate = passes/executions` — bug pencampuran unit batch/task
+   tertangkap test MS-5).
+2. **`AgentProgramArchive`** — ✅: pola archive DGM (F26): id monotonik
+   `p<n>` tanpa pemakaian ulang, cap FIFO `maxPrograms` (128), persist
+   atomik best-effort, korup → kosong tanpa melempar, `updateMetrics` untuk
+   metrik akumulatif.
+3. **Mutasi deterministik tanpa LLM** — ✅: 5 strategi berputar dengan
+   jendela bergeser per generasi (semua strategi tersentuh): `narrow_tools`
+   (buang tool terakhir sorted), `widen_tools` (tambah dari `allTools`),
+   `raise_iterations`, `lower_tokens` (×3/4), `prompt_guard` (tambah
+   guardrail bukti). Strategi tak relevan (mis. narrow saat 1 tool, widen
+   tanpa katalog) **dilewati dan digantikan** — diverifikasi test MS-6.
+4. **Loop generasi** — ✅: `runGeneration()` — baseline di-seed dan
+   **dievaluasi sekali** di generasi pertama (bukti pembanding); induk =
+   juara arsip dengan bukti, fallback baseline; tiap varian dievaluasi
+   via `ProgramTaskRunner` yang diinjeksi host (eksekusi nyata tetap milik
+   host), aturan lulus identik eval gate F7 (`agentProgramTaskPassed`),
+   error runner dihitung gagal task; event `agent_search.program_evaluated`
+   + `agent_search.generation`.
+5. **`champion()` fail-closed** — ✅: hanya program dengan `runs ≥
+   minSamples` (default 3) dan `meanPassRate > baseline + minImprovement`
+   (default 0); tie-break token rata-rata lebih hemat; tanpa bukti → null
+   (tidak pernah merekomendasikan varian setara baseline — test MS-8).
+6. **Uji** — ✅: `tiko_runtime/test/agent_program_search_test.dart`
+   (MS-1..MS-10): arsip roundtrip+korup, id monotonik+FIFO, updateMetrics,
+   tabel aturan penilaian, baseline dievaluasi + varian bermutu, mutasi
+   deterministik+rotasi+skip, prompt_guard menambal kegagalan → juara,
+   fail-closed tanpa bukti, persist antar restart, report.
+
+Agent kini dapat menemukan konfigurasi dirinya yang lebih baik — bukti
+empiris menggantikan intuisi, arsip menjaga setiap varian, dan rekomendasi
+hanya keluar bila data mendukung.

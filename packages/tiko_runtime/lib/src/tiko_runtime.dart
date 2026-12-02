@@ -91,6 +91,7 @@ part 'mission_autopilot.dart';
 part 'mission_retention.dart';
 part 'self_dev.dart';
 part 'credit_economy.dart';
+part 'agent_program_search.dart';
 
 const tikoVersion = '0.2.0';
 
