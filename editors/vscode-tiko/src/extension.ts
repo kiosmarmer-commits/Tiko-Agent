@@ -181,7 +181,7 @@ function webviewHtml(nonce: string): string {
     el.scrollIntoView({ block: 'end' });
   }
 
-  // Markdown-lite pada jawaban final (bold, `code`, link tappable) —
+  // Markdown-lite pada jawaban final (bold, code, link tappable) —
   // subset sama dengan renderer markdown Tiko; teks di-escape dulu.
   function renderAnswer(text) {
     const el = document.createElement('div');
@@ -189,7 +189,7 @@ function webviewHtml(nonce: string): string {
     const escaped = escapeHtml(text);
     el.innerHTML = escaped
       .replace(/\*\*([^\n]+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/`([^`\n]+?)`/g, '<code>$1</code>')
+      .replace(/\`([^\`\n]+?)\`/g, '<code>$1</code>')
       .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g,
         '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     log.appendChild(el);
