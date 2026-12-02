@@ -9,9 +9,17 @@ import 'theme.dart';
 /// via cancel token runtime — tidak ada jaminan langsung). Setelah turn,
 /// jadi ringkasan collapsible: jumlah tool + durasi total + status error.
 class TurnProgressStrip extends StatelessWidget {
-  const TurnProgressStrip({super.key, required this.chat});
+  const TurnProgressStrip({super.key, required this.chat, this.onUndoTurn});
 
   final ChatController chat;
+
+  /// R1 (UX agent, Amershi CHI 2019 — easy undo): callback `/undo` GUI.
+  /// Null = tombol undo disembunyikan (mis. saat agent busy).
+  final VoidCallback? onUndoTurn;
+
+  bool get _turnTouchedFiles => chat.lastTurnTrace.any(
+        (t) => t['name'] == 'write_file' || t['name'] == 'patch_file',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -200,6 +208,16 @@ class TurnProgressStrip extends StatelessWidget {
           style: TextStyle(fontSize: 12, color: context.simpulMuted),
         ),
         children: [
+          if (_turnTouchedFiles && onUndoTurn != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                key: const Key('btn-turn-undo'),
+                tooltip: loc.undoTurnTooltip,
+                icon: Icon(Icons.undo, size: 18, color: context.simpulMuted),
+                onPressed: onUndoTurn,
+              ),
+            ),
           for (final t in chat.lastTurnTrace)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -220,12 +238,29 @@ class TurnProgressStrip extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      '${t['name']}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontFamily: 'monospace',
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${t['name']}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                        if ('${t['path'] ?? ''}'.isNotEmpty)
+                          Text(
+                            '${t['path'] ?? ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontFamily: 'monospace',
+                              color: context.simpulMuted,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   Text(

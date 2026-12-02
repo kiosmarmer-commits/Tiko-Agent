@@ -140,6 +140,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get deny => 'Tolak';
 
   @override
+  String approvalRiskLabel(String risk) {
+    return 'Risiko: $risk';
+  }
+
+  @override
+  String get approvalToolUnknown => 'tool tidak diketahui';
+
+  @override
+  String get undoTurnTooltip => 'Batalkan perubahan file turn ini (/undo)';
+
+  @override
   String get stoppedByUser => 'Dihentikan pengguna';
 
   @override

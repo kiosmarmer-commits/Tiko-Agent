@@ -338,6 +338,24 @@ abstract class AppLocalizations {
   /// **'Tolak'**
   String get deny;
 
+  /// No description provided for @approvalRiskLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Risiko: {risk}'**
+  String approvalRiskLabel(String risk);
+
+  /// No description provided for @approvalToolUnknown.
+  ///
+  /// In id, this message translates to:
+  /// **'tool tidak diketahui'**
+  String get approvalToolUnknown;
+
+  /// No description provided for @undoTurnTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Batalkan perubahan file turn ini (/undo)'**
+  String get undoTurnTooltip;
+
   /// No description provided for @stoppedByUser.
   ///
   /// In id, this message translates to:

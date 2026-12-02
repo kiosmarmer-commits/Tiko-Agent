@@ -75,6 +75,16 @@
   },
   "allow": "Izinkan",
   "deny": "Tolak",
+  "approvalRiskLabel": "Risiko: {risk}",
+  "@approvalRiskLabel": {
+    "placeholders": {
+      "risk": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalToolUnknown": "tool tidak diketahui",
+  "undoTurnTooltip": "Batalkan perubahan file turn ini (/undo)",
   "stoppedByUser": "Dihentikan pengguna",
   "listen": "Dengarkan",
   "stopAudio": "Hentikan audio",

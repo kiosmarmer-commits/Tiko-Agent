@@ -181,6 +181,48 @@ void main() {
     expect(controller.pendingConfirm?.id, 'apr_retry');
   });
 
+  test('frame confirm dengan payload approval mengisi tool/risk/args', () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {
+          'type': 'confirm',
+          'id': 'apr_r2',
+          'prompt': 'Izinkan write_file? {"path": "/tmp/a.txt"}',
+          'approval': {
+            'id': 'apr_r2',
+            'tool': 'write_file',
+            'risk': 'high',
+            'args': {'path': '/tmp/a.txt'},
+            'expires_at': '2026-12-02T00:00:00.000',
+          },
+        };
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('buat file');
+
+    expect(controller.pendingConfirm?.tool, 'write_file');
+    expect(controller.pendingConfirm?.risk, 'high');
+    expect(controller.pendingConfirm?.args, '{path: /tmp/a.txt}');
+  });
+
+  test('frame confirm tanpa payload approval tetap aman (field kosong)',
+      () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'confirm', 'id': 'apr_lama', 'prompt': 'Izinkan tool?'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('buat file');
+
+    expect(controller.pendingConfirm?.tool, '');
+    expect(controller.pendingConfirm?.risk, '');
+    expect(controller.pendingConfirm?.args, '');
+  });
+
   test('chat approval sends the broker request ID to the API', () async {
     final client = _FakeAgentApiClient()
       ..streamHandler = (_) async* {

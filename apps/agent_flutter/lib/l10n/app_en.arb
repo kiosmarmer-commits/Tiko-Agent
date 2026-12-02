@@ -40,6 +40,16 @@
   "confirmPrompt": "Confirm: {prompt}",
   "allow": "Allow",
   "deny": "Deny",
+  "approvalRiskLabel": "Risk: {risk}",
+  "@approvalRiskLabel": {
+    "placeholders": {
+      "risk": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalToolUnknown": "unknown tool",
+  "undoTurnTooltip": "Undo this turn's file changes (/undo)",
   "stoppedByUser": "Stopped by user",
   "listen": "Listen",
   "stopAudio": "Stop audio",

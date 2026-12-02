@@ -18,9 +18,22 @@ class ChatMessageVm {
 }
 
 class ConfirmRequest {
-  ConfirmRequest({required this.id, required this.prompt});
+  ConfirmRequest({
+    required this.id,
+    required this.prompt,
+    this.tool = '',
+    this.risk = '',
+    this.args = '',
+  });
   final String id;
   final String prompt;
+
+  /// R2 (paper 2512.00742): konteks approval — nama tool, level risiko,
+  /// dan args dari event `approval.pending` yang dibawa frame `confirm`
+  /// (`approval` field). Kosong bila transport tidak menyediakannya.
+  final String tool;
+  final String risk;
+  final String args;
 }
 
 enum AgentActivityPhase {
@@ -350,9 +363,18 @@ class ChatController extends ChangeNotifier {
             final id = ev['id'] as String? ?? '';
             if (id.isNotEmpty) {
               activityPhase = AgentActivityPhase.approval;
+              final approval = ev['approval'];
+              final approvalMap = approval is Map
+                  ? Map<String, dynamic>.from(approval)
+                  : const <String, dynamic>{};
               pendingConfirm = ConfirmRequest(
                 id: id,
                 prompt: ev['prompt'] as String? ?? 'Izinkan tool?',
+                tool: approvalMap['tool'] as String? ?? '',
+                risk: approvalMap['risk'] as String? ?? '',
+                args: approvalMap['args'] == null
+                    ? ''
+                    : approvalMap['args'].toString(),
               );
               notifyListeners();
             }
