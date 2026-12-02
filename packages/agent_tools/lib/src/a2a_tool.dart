@@ -49,6 +49,16 @@ class A2aSendTaskTool implements Tool {
           'type': 'integer',
           'description': 'Timeout request 1-60 detik (default 30).',
         },
+        'push_url': {
+          'type': 'string',
+          'description':
+              'Callback URL push notification (opsional): agen tujuan '
+              'akan POST status/hasil task ke URL ini.',
+        },
+        'push_token': {
+          'type': 'string',
+          'description': 'Token bearer untuk callback push_url (opsional).',
+        },
       },
       'required': ['url', 'message'],
     },
@@ -85,6 +95,19 @@ class A2aSendTaskTool implements Tool {
       return ToolResult(callId: '', content: ssrfError, isError: true);
     }
 
+    final pushUrl = (args['push_url'] as String?)?.trim() ?? '';
+    final pushToken = (args['push_token'] as String?)?.trim() ?? '';
+    if (pushUrl.isNotEmpty) {
+      final pushSsrfError = await ssrf.checkUrl(pushUrl);
+      if (pushSsrfError != null) {
+        return ToolResult(
+          callId: '',
+          content: 'push_url ditolak: $pushSsrfError',
+          isError: true,
+        );
+      }
+    }
+
     final messageId =
         'msg-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
     final body = jsonEncode({
@@ -102,6 +125,13 @@ class A2aSendTaskTool implements Tool {
           ],
         },
         'metadata': {'agent': agentId},
+        if (pushUrl.isNotEmpty)
+          'configuration': {
+            'pushNotification': {
+              'url': pushUrl,
+              if (pushToken.isNotEmpty) 'token': pushToken,
+            },
+          },
       },
     });
 

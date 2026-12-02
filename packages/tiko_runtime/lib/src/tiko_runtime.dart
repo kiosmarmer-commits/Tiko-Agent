@@ -1464,6 +1464,7 @@ class TikoRuntime {
       // opt-in. Semua fail-closed; remote sandbox hanya aktif dengan env.
       ..register(A2aAgentCardTool())
       ..register(McpRegistrySearchTool())
+      ..register(McpRegistryPreviewTool())
       ..register(const SqlGuardTool())
       ..register(const PaperMetadataTool())
       ..register(RemoteCodeExecutionTool(env: effectiveEnv))
