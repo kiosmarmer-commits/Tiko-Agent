@@ -16,6 +16,7 @@ class TelegramGateway implements Gateway {
     required this.allowedUserIds,
     this.httpClient,
     this.pollTimeoutSec = 25,
+    this.offsetStatePath,
   });
 
   final String token;
@@ -23,6 +24,12 @@ class TelegramGateway implements Gateway {
   final Set<int> allowedUserIds;
   final http.Client? httpClient;
   final int pollTimeoutSec;
+
+  /// File persistensi offset update (opsional). Bila diset, offset terakhir
+  /// yang sudah diproses disimpan atomik (tmp+rename) SETELAH update
+  /// selesai diproses, sehingga restart tidak memicu turn duplikat dan
+  /// update yang diproses setengah jalan dikirim ulang Telegram (at-least-once).
+  final String? offsetStatePath;
 
   final _inbound = StreamController<InboundMessage>.broadcast();
   final _pendingConfirm = <String, Completer<bool>>{};
@@ -67,7 +74,33 @@ class TelegramGateway implements Gateway {
   Future<void> start() async {
     if (_running) return;
     _running = true;
+    _loadOffset();
     unawaited(_pollLoop());
+  }
+
+  void _loadOffset() {
+    final path = offsetStatePath;
+    if (path == null || path.isEmpty) return;
+    try {
+      final raw = File(path).readAsStringSync().trim();
+      final saved = int.tryParse(raw);
+      if (saved != null && saved > _offset) _offset = saved;
+    } catch (_) {
+      // file belum ada / tidak terbaca: mulai dari offset default.
+    }
+  }
+
+  void _persistOffset() {
+    final path = offsetStatePath;
+    if (path == null || path.isEmpty) return;
+    try {
+      final f = File(path);
+      final tmp = File('$path.tmp');
+      tmp.writeAsStringSync('$_offset');
+      tmp.renameSync(f.path);
+    } catch (e) {
+      stderr.writeln('telegram: persist offset gagal: $e');
+    }
   }
 
   Future<void> stop() async {
@@ -108,8 +141,17 @@ class TelegramGateway implements Gateway {
 
   Future<void> _handleUpdate(Map<String, dynamic> update) async {
     final updateId = update['update_id'] as int? ?? 0;
-    if (updateId >= _offset) _offset = updateId + 1;
+    // Dedupe: update dengan id di bawah offset sudah pernah diproses
+    // (redelivery pasca-restart) — jangan proses dua kali.
+    if (updateId < _offset) return;
+    _offset = updateId + 1;
+    await _processUpdate(update);
+    // Commit offset SETELAH proses: crash di tengah proses berarti update
+    // dikirim ulang Telegram (at-least-once), bukan hilang.
+    _persistOffset();
+  }
 
+  Future<void> _processUpdate(Map<String, dynamic> update) async {
     // Callback query (inline confirm buttons)
     final cb = update['callback_query'] as Map<String, dynamic>?;
     if (cb != null) {
@@ -256,7 +298,20 @@ class TelegramGateway implements Gateway {
           ],
         };
       }
-      await _post('sendMessage', body);
+      try {
+        await _post('sendMessage', body);
+      } catch (e) {
+        // Markdown legacy tanpa escaping sering gagal 400 "can't parse
+        // entities" (_ atau * tak seimbang dari output agent). Kirim ulang
+        // polos — balasan sampai, hanya tanpa formatting.
+        if (body.containsKey('parse_mode') &&
+            e.toString().toLowerCase().contains('parse')) {
+          body.remove('parse_mode');
+          await _post('sendMessage', body);
+        } else {
+          rethrow;
+        }
+      }
     }
   }
 

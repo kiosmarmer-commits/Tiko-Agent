@@ -326,7 +326,12 @@ Future<void> main(List<String> args) async {
         geminiModel: envKey('GEMINI_STT_MODEL') ?? 'gemini-2.0-flash',
       );
     }
-    tg = TelegramGateway(token: token, allowedUserIds: allow, stt: stt);
+    tg = TelegramGateway(
+      token: token,
+      allowedUserIds: allow,
+      stt: stt,
+      offsetStatePath: '${rt.dataDir}/telegram_offset.txt',
+    );
     addGateway(tg);
     await tg.start();
     stdout.writeln('Telegram aktif');
