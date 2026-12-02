@@ -106,5 +106,7 @@ TIDAK lagi akurat untuk HEAD. Status terkini (verifikasi source `main`):
    arahan); jalur terdekatnya dataset training lokal T0–T5 (docs/21).
 
 Item gap yang masih terbuka per HEAD terdokumentasi di docs/22 §3 (R5
-website ber-login, AST tree-sitter nyata, NL-to-SQL) dan docs/03 (MCP
-Streamable HTTP server transport).
+website ber-login, AST tree-sitter nyata). Catatan: NL-to-SQL sudah
+tertutup (tool `nl_to_sql` opt-in, R7-lanjutan) dan MCP Streamable HTTP
+server transport sudah implemented (`McpHttpServer`, docs/03 §4) — dua
+klaim lama di kalimat ini sudah usai.

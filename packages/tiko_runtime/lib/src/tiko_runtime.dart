@@ -1771,6 +1771,40 @@ class TikoRuntime {
         return buf.toString();
       };
     }
+    // R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
+    // default false): generator LLM auxiliar di-inject; tanpa provider
+    // auxiliar tool tetap terdaftar tapi menolak fail-closed dengan pesan
+    // jujur. Eksekusi tetap lewat db_search (allowlist + read-only).
+    if (cfg.agentNlToSql) {
+      rt.registry.register(NlToSqlTool(
+        allowedPaths: cfg.agentDbSearchPaths,
+        generateSql: (prompt) async {
+          final aux = rt.auxiliaryLlm();
+          if (aux == null) return null;
+          final req = ChatRequest(
+            messages: [
+              ChatMessage(role: 'user', content: prompt),
+            ],
+            stream: false,
+            temperature: 0.1,
+            maxTokens: 400,
+          );
+          final buf = StringBuffer();
+          await for (final e
+              in aux.chat(req).timeout(const Duration(seconds: 30))) {
+            switch (e) {
+              case LlmTextDelta(:final delta):
+                buf.write(delta);
+              case LlmError():
+                return null;
+              default:
+                break;
+            }
+          }
+          return buf.toString();
+        },
+      ));
+    }
     // Fase F3 (docs/15 §4): probe log read-only + ringkasan run terakhir.
     rt.registry.register(LogProbeTool(
       logsDir: abs(cfg.logsDir),

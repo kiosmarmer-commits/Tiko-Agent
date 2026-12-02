@@ -1007,6 +1007,7 @@ class TikoConfig {
     this.agentComputerUse = false,
     this.agentDbSearchPaths = const [],
     this.agentRagHyde = false,
+    this.agentNlToSql = false,
     this.agentErrorRecall = true,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
@@ -1286,6 +1287,13 @@ class TikoConfig {
   /// dokumen hipotetis dibangkitkan LLM auxiliar per query retrieval;
   /// menambah biaya satu panggilan LLM per rag_query.
   final bool agentRagHyde;
+
+  /// R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
+  /// default false): tool `nl_to_sql` menerjemahkan pertanyaan bahasa
+  /// natural menjadi satu pernyataan SELECT/WITH read-only via LLM
+  /// auxiliar lalu eksekusi via db_search (allowlist `db_search_paths`
+  /// tetap berlaku). Menambah biaya satu panggilan LLM per pemanggilan.
+  final bool agentNlToSql;
 
   /// Fase F3 — auto-recall error memory (`agent.error_recall`, default true):
   /// ContextBuilder menarik maks 3 kecocokan dari ErrorMemoryStore per turn
@@ -2397,6 +2405,9 @@ class TikoConfig {
       agentRagHyde:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['rag_hyde'] == true,
+      agentNlToSql:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['nl_to_sql'] == true,
       agentErrorRecall: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['error_recall'] != false
           : true,
