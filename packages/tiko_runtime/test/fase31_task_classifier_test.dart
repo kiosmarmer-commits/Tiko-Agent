@@ -107,7 +107,7 @@ void main() {
           'deep': ['migration plan'],
         },
       );
-      final a = TaskClassifier(config: cfg)
+      final a = const TaskClassifier(config: cfg)
           .classify('Kami butuh migration plan untuk database.');
       expect(a.mode, TaskMode.deepReasoning);
       expect(a.signals, contains('deep_keyword_custom'));

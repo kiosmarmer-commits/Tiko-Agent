@@ -201,7 +201,7 @@ void main() {
     late Directory temp;
 
     setUp(() async {
-      temp = await Directory.systemTemp.createTempSync('mission-board-test');
+      temp = Directory.systemTemp.createTempSync('mission-board-test');
     });
 
     tearDown(() {

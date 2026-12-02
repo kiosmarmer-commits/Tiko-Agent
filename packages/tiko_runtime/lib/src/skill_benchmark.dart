@@ -7,6 +7,7 @@
 /// Laporan dipersist ke `data/benchmarks/skill_benchmark.json` dan event
 /// `eval.skill_benchmark` dipancarkan (bebas-konten). Never-raises terhadap
 /// caller: kasus gagal runner dihitung sebagai gagal, bukan exception.
+library;
 
 import 'dart:convert';
 import 'dart:io';

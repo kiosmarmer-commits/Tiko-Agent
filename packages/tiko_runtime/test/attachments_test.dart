@@ -33,7 +33,7 @@ void main() {
     final r = expandAttachments([
       doc('cfg.json', '{"a": 1}', 'application/json'),
     ]);
-    expect(r.text, contains('\"a\"'));
+    expect(r.text, contains('"a"'));
     expect(r.stats.single['status'], 'ok');
   });
 
@@ -77,7 +77,7 @@ void main() {
 
   test('data bukan byte → penanda error inline, tidak throw', () {
     final r = expandAttachments([
-      Attachment(type: 'document', urlOrBytes: 'bukan-bytes', mime: 'text/plain', name: 'a.txt'),
+      const Attachment(type: 'document', urlOrBytes: 'bukan-bytes', mime: 'text/plain', name: 'a.txt'),
     ]);
     expect(r.text, contains('bentuk data tidak dapat dibaca'));
     expect(r.stats.single['status'], 'error');

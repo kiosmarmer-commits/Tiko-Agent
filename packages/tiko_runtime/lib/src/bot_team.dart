@@ -558,7 +558,7 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
         ),
     ];
     final allNodesOk = teamRun.allSucceeded;
-    var synthesis = teamRun.synthesis;
+    final synthesis = teamRun.synthesis;
 
     // Dibatalkan kooperatif: lompati review/verify — node tersisa memang
     // sudah dicatat gagal/cancel oleh orkestrator, tidak ada kerja lanjut.

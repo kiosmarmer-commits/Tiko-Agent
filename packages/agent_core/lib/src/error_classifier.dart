@@ -264,7 +264,7 @@ extension ApiErrorClassifierFailureTaxonomy on ApiErrorClassifier {
       message: msg,
     );
     if (_streamEmptyFrameBody.hasMatch(msg)) {
-      return ClassifiedError(
+      return const ClassifiedError(
         reason: FailoverReason.serverError,
         fallback: true,
         suggestNonStreaming: true,
@@ -272,7 +272,7 @@ extension ApiErrorClassifierFailureTaxonomy on ApiErrorClassifier {
       );
     }
     if (_streamNonJsonBody.hasMatch(msg)) {
-      return ClassifiedError(
+      return const ClassifiedError(
         reason: FailoverReason.serverError,
         fallback: true,
         suggestNonStreaming: true,
@@ -281,7 +281,7 @@ extension ApiErrorClassifierFailureTaxonomy on ApiErrorClassifier {
     }
     switch (base.kind) {
       case ApiErrorKind.auth:
-        return ClassifiedError(
+        return const ClassifiedError(
           reason: FailoverReason.auth,
           rotateCredential: true,
           fallback: true,
@@ -314,7 +314,7 @@ extension ApiErrorClassifierFailureTaxonomy on ApiErrorClassifier {
           fallback: true,
         );
       case ApiErrorKind.unknown:
-        return ClassifiedError(reason: FailoverReason.unknown);
+        return const ClassifiedError(reason: FailoverReason.unknown);
     }
   }
 }

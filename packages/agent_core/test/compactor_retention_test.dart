@@ -54,7 +54,7 @@ void main() {
     test('aturan keamanan selamat verbatim setelah 5 putaran kompresi', () async {
       final compactor = Compactor(maxSoftTokens: 50, thresholdRatio: 0.5, keepLastN: 2);
       final messages = <ChatMessage>[
-        ChatMessage(role: 'user', content: _ruleContent),
+        const ChatMessage(role: 'user', content: _ruleContent),
       ];
       _noise(messages, 1);
 
@@ -76,7 +76,7 @@ void main() {
 
     test('bandingkan: naive tanpa perlindungan kehilangan aturan di putaran 5', () {
       final messages = <ChatMessage>[
-        ChatMessage(role: 'user', content: _ruleContent),
+        const ChatMessage(role: 'user', content: _ruleContent),
       ];
       for (var round = 1; round <= 5; round++) {
         final ctx = _ctx(messages);
@@ -143,7 +143,7 @@ void main() {
         preserve: (m) => m.name == 'critical_tool',
       );
       final ctx = _ctx([
-        ChatMessage(role: 'tool', name: 'critical_tool', content: 'decision: deploy prod'),
+        const ChatMessage(role: 'tool', name: 'critical_tool', content: 'decision: deploy prod'),
         ChatMessage(role: 'user', content: 'pesan-a ${'x' * 100}'),
         ChatMessage(role: 'assistant', content: 'pesan-b ${'x' * 100}'),
         ChatMessage(role: 'user', content: 'pesan-c ${'x' * 100}'),
@@ -158,7 +158,7 @@ void main() {
     test('summary hanya berasal dari pesan yang dibuang, bukan aturan', () async {
       final compactor = Compactor(maxSoftTokens: 50, thresholdRatio: 0.5, keepLastN: 1);
       final ctx = _ctx([
-        ChatMessage(role: 'user', content: _ruleContent),
+        const ChatMessage(role: 'user', content: _ruleContent),
         ChatMessage(role: 'user', content: 'RAHASIA-HEMAT ${'x' * 100}'),
         ChatMessage(role: 'assistant', content: 'pesan-b ${'x' * 100}'),
         ChatMessage(role: 'user', content: 'pesan-c ${'x' * 100}'),

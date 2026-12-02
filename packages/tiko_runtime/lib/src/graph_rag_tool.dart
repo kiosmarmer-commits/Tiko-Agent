@@ -4,6 +4,7 @@
 /// AI access policy note-level (AI-42) tetap milik jalur simpul — tool ini
 /// hanya membaca file markdown biasa yang sudah bisa dibaca agent via
 /// permission file normal.
+library;
 import 'dart:convert';
 
 import 'package:agent_core/agent_core.dart';

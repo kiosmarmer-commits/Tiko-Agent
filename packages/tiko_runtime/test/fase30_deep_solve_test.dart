@@ -58,19 +58,19 @@ class _ScriptedLlm implements LlmProvider {
     final prompt = req.messages.last.content;
     prompts.add(prompt);
     if (prompt.contains('SCORE:')) {
-      yield LlmTextDelta('SCORE: 0.80\nREASON: pendekatan layak diuji.');
+      yield const LlmTextDelta('SCORE: 0.80\nREASON: pendekatan layak diuji.');
       return;
     }
     if (prompt.contains('maksimal 6 langkah')) {
-      yield LlmTextDelta('1. Siapkan data uji\n2. Jalankan pendekatan\n'
+      yield const LlmTextDelta('1. Siapkan data uji\n2. Jalankan pendekatan\n'
           '3. Verifikasi hasil');
       return;
     }
     if (prompt.contains('Perdalam')) {
-      yield LlmTextDelta('1. Varian A lebih konkret\n2. Varian B lebih murah');
+      yield const LlmTextDelta('1. Varian A lebih konkret\n2. Varian B lebih murah');
       return;
     }
-    yield LlmTextDelta(
+    yield const LlmTextDelta(
         '1. Pendekatan mikro-benchmark\n2. Pendekatan analisis statis');
   }
 

@@ -195,6 +195,6 @@ void main() {
       expect((await broker.all()).single.state, ApprovalState.pending);
     });
     },
-    timeout: Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 }

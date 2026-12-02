@@ -10,6 +10,7 @@
 ///
 /// Konversi memakai infrastruktur [EvalCase]/[EvalHarness] yang sudah ada
 /// (kind `tool_precision`) — tidak ada harness kedua.
+library;
 
 import 'dart:convert';
 

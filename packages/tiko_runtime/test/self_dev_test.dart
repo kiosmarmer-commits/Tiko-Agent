@@ -17,7 +17,7 @@ class _FakeGit {
 
   SelfDevProcOut _run(List<String> argv) {
     executed.add(argv);
-    final rest = argv.indexOf('-C') >= 0 && argv.length > 2
+    final rest = argv.contains('-C') && argv.length > 2
         ? argv.sublist(argv.indexOf('-C') + 2)
         : (argv.length > 1 ? argv.sublist(1) : <String>[]);
     if (rest.isEmpty) return const SelfDevProcOut(exitCode: 0, stdout: '', stderr: '');
@@ -38,7 +38,7 @@ class _FakeGit {
         return SelfDevProcOut(exitCode: 0, stdout: remoteUrl, stderr: '');
       case 'checkout':
         if (failCheckout) {
-          return SelfDevProcOut(exitCode: 1, stdout: '', stderr: 'fatal: Branch sudah ada');
+          return const SelfDevProcOut(exitCode: 1, stdout: '', stderr: 'fatal: Branch sudah ada');
         }
         final nameIdx = rest.indexOf('-b');
         branch = rest[nameIdx + 1];
@@ -52,7 +52,7 @@ class _FakeGit {
         return const SelfDevProcOut(exitCode: 0, stdout: '[dev 1a2b3c4] ok', stderr: '');
       case 'push':
         if (failPush) {
-          return SelfDevProcOut(exitCode: 128, stdout: '', stderr: 'remote: protected branch');
+          return const SelfDevProcOut(exitCode: 128, stdout: '', stderr: 'remote: protected branch');
         }
         return SelfDevProcOut(exitCode: 0, stdout: "* [new branch]      ${argv.last} -> ${argv.last}", stderr: '');
       default:

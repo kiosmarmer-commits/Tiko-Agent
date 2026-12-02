@@ -209,10 +209,10 @@ void main() {
   });
 
   group('EconomyCfg parse config (F14)', () {
-    TikoConfig _cfg(String yaml) => TikoConfig.parse(yaml).$1;
+    TikoConfig cfg(String yaml) => TikoConfig.parse(yaml).$1;
 
     test('default: off, ratio 0.8, local null', () {
-      final c = _cfg('''
+      final c = cfg('''
 profile: test
 workspace: /tmp/ws
 data_dir: /tmp/ws/.tiko
@@ -226,7 +226,7 @@ providers:
     });
 
     test('agent.economy lengkap: enabled + ratio + local_provider', () {
-      final c = _cfg('''
+      final c = cfg('''
 profile: test
 workspace: /tmp/ws
 data_dir: /tmp/ws/.tiko
@@ -245,7 +245,7 @@ providers:
     });
 
     test('ratio di luar rentang di-clamp 0.1..1.0 (fail-open)', () {
-      final c = _cfg('''
+      final c = cfg('''
 profile: test
 workspace: /tmp/ws
 data_dir: /tmp/ws/.tiko
@@ -261,7 +261,7 @@ providers:
     });
 
     test('nilai invalid: fallback default tanpa gagal parse', () {
-      final c = _cfg('''
+      final c = cfg('''
 profile: test
 workspace: /tmp/ws
 data_dir: /tmp/ws/.tiko
@@ -283,7 +283,7 @@ providers:
   group('Wiring runtime (F14)', () {
     test('router ekonomi terpasang: downgrade aktif saat kredit mendekati limit',
         () async {
-      final temp = await Directory.systemTemp.createTempSync('economy-wiring');
+      final temp = Directory.systemTemp.createTempSync('economy-wiring');
       addTearDown(() => temp.deleteSync(recursive: true));
       final configDir = Directory(p.join(temp.path, 'config'))..createSync();
       final config = File(p.join(configDir.path, 'agent.yaml'));
@@ -321,7 +321,7 @@ agent:
     });
 
     test('economy off (default): tidak ada downgrade', () async {
-      final temp = await Directory.systemTemp.createTempSync('economy-off');
+      final temp = Directory.systemTemp.createTempSync('economy-off');
       addTearDown(() => temp.deleteSync(recursive: true));
       final configDir = Directory(p.join(temp.path, 'config'))..createSync();
       final config = File(p.join(configDir.path, 'agent.yaml'));

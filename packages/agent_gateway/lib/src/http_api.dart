@@ -2752,7 +2752,7 @@ class HttpApiServer {
         try {
           _json(req, await providerModels!(providerId));
         } on StateError catch (e) {
-          _error(req, 404, 'not_found', '${e.message}');
+          _error(req, 404, 'not_found', e.message);
         }
       } else if (path == '/v1/providers/session' && req.method == 'POST') {
         if (sessionProviderSetter == null) {

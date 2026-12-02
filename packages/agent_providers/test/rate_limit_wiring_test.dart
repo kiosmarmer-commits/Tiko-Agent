@@ -37,8 +37,8 @@ void main() {
         rateLimitTracker: tracker,
       );
       final out = await provider
-          .chat(ChatRequest(
-            messages: const [ChatMessage(role: 'user', content: 'hai')],
+          .chat(const ChatRequest(
+            messages: [ChatMessage(role: 'user', content: 'hai')],
             stream: false,
           ))
           .toList();
@@ -69,8 +69,8 @@ void main() {
         rateLimitTracker: tracker,
       );
       await provider
-          .chat(ChatRequest(
-            messages: const [ChatMessage(role: 'user', content: 'hai')],
+          .chat(const ChatRequest(
+            messages: [ChatMessage(role: 'user', content: 'hai')],
             stream: true,
           ))
           .toList();
@@ -97,7 +97,7 @@ void main() {
             )),
       );
       final out = await provider
-          .chat(ChatRequest(messages: const [ChatMessage(role: 'user', content: 'hai')], stream: false))
+          .chat(const ChatRequest(messages: [ChatMessage(role: 'user', content: 'hai')], stream: false))
           .toList();
       expect(out.whereType<LlmTextDelta>(), isNotEmpty);
     });
@@ -121,7 +121,7 @@ void main() {
         rateLimitTracker: tracker,
       );
       await provider
-          .chat(ChatRequest(messages: const [ChatMessage(role: 'user', content: 'hai')], stream: false))
+          .chat(const ChatRequest(messages: [ChatMessage(role: 'user', content: 'hai')], stream: false))
           .toList();
       expect(tracker.stateFor('p4')?.hasData ?? false, isFalse);
     });
@@ -145,7 +145,7 @@ void main() {
         rateLimitTracker: tracker,
       );
       await provider
-          .chat(ChatRequest(messages: const [ChatMessage(role: 'user', content: 'hai')]))
+          .chat(const ChatRequest(messages: [ChatMessage(role: 'user', content: 'hai')]))
           .toList();
       final s = tracker.stateFor('anthropic');
       expect(s, isNotNull);
@@ -176,7 +176,7 @@ void main() {
         rateLimitTracker: tracker,
       );
       await provider
-          .chat(ChatRequest(messages: const [ChatMessage(role: 'user', content: 'hai')]))
+          .chat(const ChatRequest(messages: [ChatMessage(role: 'user', content: 'hai')]))
           .toList();
       final s = tracker.stateFor('gemini');
       expect(s, isNotNull);
@@ -198,7 +198,7 @@ void main() {
         rateLimitTracker: tracker,
       );
       await provider
-          .chat(ChatRequest(messages: const [ChatMessage(role: 'user', content: 'hai')]))
+          .chat(const ChatRequest(messages: [ChatMessage(role: 'user', content: 'hai')]))
           .toList();
       final s = tracker.stateFor('openrouter');
       expect(s, isNotNull);

@@ -303,7 +303,7 @@ extension MissionBoardWiring on TikoRuntime {
         userKey: 'mission',
         toolFilter: const <String>{},
         internalCommand: true,
-        configOverride: AgentConfig(
+        configOverride: const AgentConfig(
           maxIterations: 2,
           maxToolCalls: 0,
           maxTokensPerTask: 4000,
@@ -348,7 +348,7 @@ extension MissionBoardWiring on TikoRuntime {
         );
         addedIds.add(task.id);
       } catch (e) {
-        if (llmError == null) llmError = 'gagal menambah kartu: $e';
+        llmError ??= 'gagal menambah kartu: $e';
       }
     }
     if (addedIds.isNotEmpty) {

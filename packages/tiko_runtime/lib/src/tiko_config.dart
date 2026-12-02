@@ -2214,10 +2214,10 @@ class TikoConfig {
       'grep', 'wc', 'head', 'tail', 'find',
     ];
     final baseAllowlist = const ['ls', 'cat', 'git status', 'pwd', 'echo'];
-    var permissionMode = modeRaw == null
+    final permissionMode = modeRaw == null
         ? (secProfile == 'strict' ? 'ask' : 'guided')
         : (const {'auto', 'guided', 'ask', 'deny'}.contains(mode) ? mode : 'ask');
-    var shellAllowlist = security['shell_allowlist'] == null
+    final shellAllowlist = security['shell_allowlist'] == null
         ? (secProfile == 'strict'
             ? baseAllowlist
             : [...baseAllowlist, ...devTools])

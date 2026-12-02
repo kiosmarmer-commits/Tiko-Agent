@@ -33,7 +33,7 @@ void main() {
   late Directory temp;
 
   setUp(() async {
-    temp = await Directory.systemTemp.createTempSync('mission-executor-test');
+    temp = Directory.systemTemp.createTempSync('mission-executor-test');
   });
 
   tearDown(() {

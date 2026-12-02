@@ -121,11 +121,11 @@ class AuthorizationCheckResult {
 
 class AuthorizationMemory {
   AuthorizationMemory({
-    required String path,
+    required this.path,
     this.ttl = const Duration(minutes: 60),
     this.maxEntries = 256,
     this.neverCacheTools = const <String>{},
-  }) : path = path;
+  });
 
   final String path;
   final Duration ttl;

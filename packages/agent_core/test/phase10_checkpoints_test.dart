@@ -227,7 +227,7 @@ void main() {
     });
 
     test('formatLines: row nol opsional dihilangkan, conversation selalu', () {
-      final zero = ContextBreakdownResult(
+      final zero = const ContextBreakdownResult(
         systemPromptTokens: 0,
         toolDefinitionsTokens: 0,
         conversationTokens: 0,
@@ -240,7 +240,7 @@ void main() {
       expect(lines.join('\n'), contains('percakapan: 0 token'));
       expect(lines.join('\n'), isNot(contains('skema tool')));
       expect(lines.join('\n'), isNot(contains('gambar:')));
-      final withTool = ContextBreakdownResult(
+      final withTool = const ContextBreakdownResult(
         systemPromptTokens: 10,
         toolDefinitionsTokens: 20,
         conversationTokens: 30,
@@ -255,7 +255,7 @@ void main() {
     });
 
     test('toJson: row nol opsional hilang; fromJson default aman', () {
-      final zero = ContextBreakdownResult(
+      final zero = const ContextBreakdownResult(
         systemPromptTokens: 0,
         toolDefinitionsTokens: 0,
         conversationTokens: 5,

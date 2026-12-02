@@ -17,6 +17,7 @@
 /// event telemetry bebas-konten (id anggota + putaran + panjang char, tanpa
 /// isi pesan), dan jalur chat default tidak berubah — dieksekusi lewat tool
 /// `group_chat` yang hanya terdaftar bila config enabled.
+library;
 
 import 'dart:convert';
 

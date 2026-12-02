@@ -301,7 +301,7 @@ void main() {
           ToolchainRecipe(bin: 'nim', languages: 'nim', aptPackages: ['nim']),
         ],
       );
-      final probe = ToolchainProcOut(0, '');
+      final probe = const ToolchainProcOut(0, '');
       final spawnCalls = <List<String>>[];
       final result = await applyToolchainPlan(
         plan,

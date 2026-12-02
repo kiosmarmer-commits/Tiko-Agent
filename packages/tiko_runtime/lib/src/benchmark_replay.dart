@@ -6,7 +6,7 @@
 part of 'tiko_runtime.dart';
 
 /// Overlay ekspektasi per-task untuk replay (opsional): satu objek JSON per
-/// baris `{"id": "<session>", "expect_contains": [...], "expect_not_contains":
+/// baris `{"id": "session-id", "expect_contains": [...], "expect_not_contains":
 /// [...], "min_tool_calls": n, "expect_success": bool}`. Id yang tidak cocok
 /// diabaikan; field kosong/null tidak menimpa derivasi otomatis.
 class ReplayOverlay {

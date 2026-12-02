@@ -3,6 +3,7 @@
 /// dan status. Deterministik, bounded, never-raises. Pohon persist ke
 /// [treePath] agar tidak rebuild tiap restart; query return ringkasan +
 /// id chunk sumber untuk drill-down/citation lewat jalur RAG biasa.
+library;
 import 'dart:convert';
 
 import 'package:agent_core/agent_core.dart';

@@ -67,7 +67,7 @@ const Map<String, String> fastArgAliases = {
 /// `agent.service_tier` untuk kata user/config; null untuk normal dan kata
 /// tak dikenal (fail-open — config salah tidak pernah mengubah perilaku).
 String? parseServiceTier(Object? raw) {
-  var value = raw?.toString().trim().toLowerCase() ?? '';
+  final value = raw?.toString().trim().toLowerCase() ?? '';
   if (_normalTierWords.contains(value)) return null;
   return serviceTierWords[value];
 }
@@ -76,7 +76,7 @@ String? parseServiceTier(Object? raw) {
 /// null (pin normal), kata tak dikenal → ArgumentError (bukan diam-diam
 /// dibaca normal).
 String? parseExactServiceTier(Object? raw) {
-  var value = raw?.toString().trim().toLowerCase() ?? '';
+  final value = raw?.toString().trim().toLowerCase() ?? '';
   if (_normalTierWords.contains(value)) return null;
   final tier = serviceTierWords[value];
   if (tier == null) {

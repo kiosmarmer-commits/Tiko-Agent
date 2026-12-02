@@ -149,7 +149,7 @@ class BotManageTool implements Tool {
     }
     final name = (args['name'] as String?)?.trim() ?? '';
     if (name.isEmpty || name.length > _maxNameLength) {
-      return ToolResult(
+      return const ToolResult(
         callId: '',
         content: 'name wajib string non-kosong maks $_maxNameLength karakter.',
         isError: true,
@@ -215,7 +215,7 @@ class BotManageTool implements Tool {
     if (allowlist.error != null) return allowlist.error!;
     final name = (args['name'] as String?)?.trim();
     if (name != null && (name.isEmpty || name.length > _maxNameLength)) {
-      return ToolResult(
+      return const ToolResult(
         callId: '',
         content: 'name wajib string non-kosong maks $_maxNameLength karakter.',
         isError: true,
@@ -386,7 +386,7 @@ class BotManageTool implements Tool {
       }
       names.add(name);
       if (names.length > _maxAllowlist) {
-        return _AllowlistCheck(
+        return const _AllowlistCheck(
           error: ToolResult(
             callId: '',
             content: 'tool_allowlist maks $_maxAllowlist tool.',

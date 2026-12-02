@@ -731,7 +731,7 @@ Future<ToolchainApplyResult> applyToolchainPlan(
       );
     }
     var installed = List<String>.of(available);
-    var failed = <String>[];
+    final failed = <String>[];
     if (code != 0) {
       installed = <String>[];
       for (final pkg in available) {

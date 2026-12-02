@@ -93,7 +93,7 @@ AgentLoop _buildLoop({
 
 Future<void> _handle(AgentLoop loop, Session session) {
   return loop.handle(
-    InboundMessage(
+    const InboundMessage(
       channel: 'cli',
       userKey: 'user1',
       sessionKey: 'cli:user1',
@@ -119,7 +119,7 @@ void main() {
   test('footer muncul saat klaim mutasi tetapi penulisan gagal', () async {
     final replies = <String>[];
     final provider = _WriteFileProvider(path: 'laporan.md', failTool: true);
-    final loop = await _buildLoop(
+    final loop = _buildLoop(
       provider: provider,
       executor: _WriteFileExecutor(
         fail: true,
@@ -145,7 +145,7 @@ void main() {
       () async {
     final replies = <String>[];
     final provider = _WriteFileProvider(path: 'hilang.md', failTool: false);
-    final loop = await _buildLoop(
+    final loop = _buildLoop(
       provider: provider,
       executor: _WriteFileExecutor(
         fail: false,
@@ -166,7 +166,7 @@ void main() {
       () async {
     final replies = <String>[];
     final provider = _WriteFileProvider(path: 'ada.md', failTool: false);
-    final loop = await _buildLoop(
+    final loop = _buildLoop(
       provider: provider,
       executor: _WriteFileExecutor(
         fail: false,
@@ -185,7 +185,7 @@ void main() {
   test('turn-end reason terisi untuk jalur cancel', () async {
     final replies = <String>[];
     final provider = _WriteFileProvider(path: 'x.md', failTool: true);
-    final loop = await _buildLoop(
+    final loop = _buildLoop(
       provider: provider,
       executor: _WriteFileExecutor(
         fail: true,
@@ -198,7 +198,7 @@ void main() {
     final cancel = CancellationToken();
     cancel.cancel();
     await loop.handle(
-      InboundMessage(
+      const InboundMessage(
         channel: 'cli',
         userKey: 'user1',
         sessionKey: 'cli:user1',

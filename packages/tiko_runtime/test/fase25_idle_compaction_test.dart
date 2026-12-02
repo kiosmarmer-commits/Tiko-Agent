@@ -317,7 +317,7 @@ idle_compaction:
       temp.deleteSync(recursive: true);
     });
 
-    Future<String> _prepare(String idleSection) async {
+    Future<String> prepare(String idleSection) async {
       final ws = temp.path;
       final configDir = Directory(p.join(ws, 'config'))..createSync();
       final config = File(p.join(configDir.path, 'agent.yaml'));
@@ -337,7 +337,7 @@ $idleSection
     }
 
     test('enabled: engine terpasang + snapshot terekspos', () async {
-      final configPath = await _prepare('''
+      final configPath = await prepare('''
 idle_compaction:
   enabled: true
   after_sec: 600
@@ -354,7 +354,7 @@ idle_compaction:
     });
 
     test('default: engine null + snapshot jujur disabled', () async {
-      final configPath = await _prepare('');
+      final configPath = await prepare('');
       final rt = await TikoRuntime.create(configPath: configPath);
       addTearDown(rt.close);
       expect(rt.idleCompaction, isNull);

@@ -1471,7 +1471,7 @@ class TikoRuntime {
     // mengaktifkan `agent.computer_use: true` (fail-closed default off).
     if (cfg.agentComputerUse) {
       registry.register(
-        ComputerUseTool(timeout: const Duration(seconds: 45)),
+        const ComputerUseTool(timeout: Duration(seconds: 45)),
       );
     }
 
@@ -2037,7 +2037,7 @@ class TikoRuntime {
               sessionId: sessionId,
               channel: 'bot-discuss',
               userKey: bot.owner.isEmpty ? 'bot-discuss' : bot.owner,
-              configOverride: AgentConfig(
+              configOverride: const AgentConfig(
                 maxIterations: 4,
                 maxToolCalls: 8,
                 maxTokensPerTask: 8000,
@@ -5971,7 +5971,7 @@ class TikoRuntime {
         success: false,
       );
     }
-    final clock = () => DateTime.now().microsecondsSinceEpoch / 1e6;
+    double clock() => DateTime.now().microsecondsSinceEpoch / 1e6;
     final owner = 'btw-${DateTime.now().microsecondsSinceEpoch}';
     if (!_sideQuestionLeases.tryAcquire(sessionId, owner: owner, clock: clock)) {
       return const ChatRunResult(
