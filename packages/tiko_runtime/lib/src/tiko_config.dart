@@ -970,6 +970,8 @@ class TikoConfig {
     this.a2uiOpenUrlAllow = const [],
     this.mcpServers = const [],
     this.mcpAnswerServerRequests = false,
+    this.mcpLazySchemas = false,
+    this.mcpAllowFlaggedTools = false,
     this.decision = const DecisionConfig(),
     this.memoryEmbed = const MemoryEmbedConfig(),
     this.codeIndex = const CodeIndexConfig(),
@@ -1109,6 +1111,14 @@ class TikoConfig {
   /// Opt-in (C2): jawab request JSON-RPC ber-ID yang diinisiasi server MCP
   /// HTTP via GET SSE. Default false — request hanya dicatat (fail-closed).
   final bool mcpAnswerServerRequests;
+
+  /// Mode lazy schema proxy tool MCP (hemat token, gaya MCP-Zero):
+  /// deskripsi ringkas + argumen bebas; server memvalidasi skema penuh.
+  final bool mcpLazySchemas;
+
+  /// Bila true, tool MCP terindikasi poisoning oleh screening tetap dimuat
+  /// (operator menanggung risiko). Default false = fail-closed.
+  final bool mcpAllowFlaggedTools;
 
   /// Opt-in (D3): loop koreksi-diri script (`script_selfheal`) — saat script
   /// gagal, error dikirim ke LLM auxiliar untuk patch, retry ≤3. Default
@@ -1858,6 +1868,19 @@ class TikoConfig {
         ? rawAnswerServerRequests
         : false;
 
+    final rawLazySchemas = mcp['lazy_schemas'];
+    if (rawLazySchemas != null && rawLazySchemas is! bool) {
+      issues.add(const ConfigIssue('mcp.lazy_schemas', 'harus boolean'));
+    }
+    final mcpLazySchemas = rawLazySchemas is bool ? rawLazySchemas : false;
+
+    final rawAllowFlagged = mcp['allow_flagged_tools'];
+    if (rawAllowFlagged != null && rawAllowFlagged is! bool) {
+      issues.add(const ConfigIssue('mcp.allow_flagged_tools', 'harus boolean'));
+    }
+    final mcpAllowFlaggedTools =
+        rawAllowFlagged is bool ? rawAllowFlagged : false;
+
     final rawScriptSelfRepair = scriptSec['self_repair'];
     if (rawScriptSelfRepair != null && rawScriptSelfRepair is! bool) {
       issues.add(const ConfigIssue(
@@ -2283,6 +2306,8 @@ class TikoConfig {
       a2uiOpenUrlAllow: strList(a2ui['open_url_allow'], const []),
       mcpServers: mcpServers,
       mcpAnswerServerRequests: mcpAnswerServerRequests,
+      mcpLazySchemas: mcpLazySchemas,
+      mcpAllowFlaggedTools: mcpAllowFlaggedTools,
       scriptSelfRepair: scriptSelfRepair,
       tokenAnomaly: tokenAnomalyCfg,
       idleConsolidation: idleConsolidationCfg,

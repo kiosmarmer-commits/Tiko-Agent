@@ -1515,6 +1515,9 @@ class TikoRuntime {
       registry,
       sandbox: sandbox,
       answerServerRequests: cfg.mcpAnswerServerRequests,
+      fingerprintPath: p.join(dataDir, 'mcp_fingerprints.json'),
+      lazySchemas: cfg.mcpLazySchemas,
+      allowFlaggedTools: cfg.mcpAllowFlaggedTools,
     );
 
     final safety = SafetyState();

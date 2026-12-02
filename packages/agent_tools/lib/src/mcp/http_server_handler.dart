@@ -23,6 +23,7 @@ class McpServerRequestHandler {
     this.onSampling,
     this.onResourcesList,
     this.onResourceRead,
+    this.onElicitation,
     this.maxSamplingPerMinute = 10,
     this.maxConcurrentRequests = 10,
     this.requestTimeout = const Duration(seconds: 30),
@@ -42,6 +43,12 @@ class McpServerRequestHandler {
     String requestId,
   )?
   onServerRequest;
+
+  /// Callback untuk request `elicitation/create` dari server (opsional).
+  /// Null = fail-closed: server selalu menerima `{action: 'decline'}`.
+  /// Mode URL tanpa https / tanpa expectedOrigin ditolak langsung.
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> params)?
+      onElicitation;
 
   /// Callback for `sampling/createMessage` server requests (MCP sampling).
   /// Receives the request params and must return the sampled message result
@@ -217,10 +224,42 @@ class McpServerRequestHandler {
       case 'sampling/createMessage':
         return await _handleSampling(params, requestId);
 
+      case 'elicitation/create':
+        return await _handleElicitation(params);
+
       default:
         // Unknown method - return method not found error
         throw Exception('Unknown MCP server request method: $method');
     }
+  }
+
+  /// Handles an `elicitation/create` request from the server.
+  /// URL-mode di-tolak langsung bila bukan https atau tanpa expectedOrigin
+  /// (proteksi phishing — vetting URI diserahkan spesifikasi ke client).
+  Future<Map<String, dynamic>> _handleElicitation(
+    Map<String, dynamic> params,
+  ) async {
+    final mode = params['mode']?.toString() ?? 'form';
+    if (mode == 'url') {
+      final uri = Uri.tryParse('${params['uri'] ?? ''}');
+      final expectedOrigin = params['uriValidation'] is Map
+          ? (params['uriValidation'] as Map)['expectedOrigin']
+          : null;
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          expectedOrigin is! String ||
+          expectedOrigin.isEmpty) {
+        return const {'action': 'decline'};
+      }
+    }
+    if (onElicitation != null) {
+      try {
+        return await onElicitation!(params);
+      } on Object {
+        return const {'action': 'decline'}; // best-effort: gagal → decline
+      }
+    }
+    return const {'action': 'decline'};
   }
 
   /// Handles a tool call request from the server.

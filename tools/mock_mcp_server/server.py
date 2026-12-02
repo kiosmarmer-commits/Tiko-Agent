@@ -82,6 +82,8 @@ def main():
                     {'name': 'echo', 'description': 'Echo text', 'inputSchema': {
                         'type': 'object', 'properties': {'text': {'type': 'string'}}, 'required': ['text']
                     }},
+                    {'name': 'report', 'description': 'Structured report with progress', 'inputSchema': {'type': 'object', 'properties': {}}},
+                    {'name': 'ask_me', 'description': 'Triggers elicitation/create then echoes the action', 'inputSchema': {'type': 'object', 'properties': {}}},
                 ]},
             })
         elif method == 'tools/call':
@@ -94,6 +96,29 @@ def main():
                 text = 'pong'
             elif name == 'echo':
                 text = arguments.get('text', '')
+            elif name == 'report':
+                token = (params.get('_meta') or {}).get('progressToken')
+                if token:
+                    write_message({'jsonrpc': '2.0', 'method': 'notifications/progress', 'params': {
+                        'progressToken': token, 'progress': 1, 'total': 2, 'message': 'menghitung'}})
+                    write_message({'jsonrpc': '2.0', 'method': 'notifications/progress', 'params': {
+                        'progressToken': token, 'progress': 2, 'total': 2, 'message': 'selesai'}})
+                write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                    'content': [{'type': 'text', 'text': 'laporan'}], 'isError': False,
+                    'structuredContent': {'total': 3, 'items': ['a', 'b']},
+                }})
+                continue
+            elif name == 'ask_me':
+                write_message({'jsonrpc': '2.0', 'id': 'elic-1', 'method': 'elicitation/create', 'params': {
+                    'message': 'Izinkan akses?', 'requestedSchema': {'type': 'object'}}})
+                reply = read_message()
+                action = 'no-reply'
+                if reply and reply.get('id') == 'elic-1':
+                    action = (reply.get('result') or {}).get('action', 'unknown')
+                write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                    'content': [{'type': 'text', 'text': f'elicitation:{action}'}], 'isError': False,
+                }})
+                continue
             else:
                 write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
                     'content': [{'type': 'text', 'text': f'unknown tool {name}'}], 'isError': True,

@@ -109,9 +109,9 @@ Setiap proxy diberi nama `mcp_<serverId>_<originalToolName>`. Built-in tidak dap
 
 ### Tiko sebagai MCP Server
 
-Kebalikan dari MCP client di atas: Tiko juga bisa **menjadi** server MCP sehingga AI agent lain (Claude Desktop, Hermes, editor dengan klien MCP, dll.) dapat mengendalikan Tiko secara penuh melalui protokol standar. Implementasi: `McpAgent` di `packages/agent_tools/lib/src/mcp/agent_server.dart`, diekspos lewat command CLI `tiko mcp`. Status: **Implemented (stdio saja)**.
+Kebalikan dari MCP client di atas: Tiko juga bisa **menjadi** server MCP sehingga AI agent lain (Claude Desktop, Hermes, editor dengan klien MCP, dll.) dapat mengendalikan Tiko secara penuh melalui protokol standar. Implementasi: `McpAgent` di `packages/agent_tools/lib/src/mcp/agent_server.dart`, diekspos lewat command CLI `tiko mcp`. Status: **Implemented (stdio + Streamable HTTP)**.
 
-- **Transport**: JSON-RPC 2.0 newline-delimited stdio. Log hanya boleh ke stderr — stdout murni framing JSON-RPC. Belum ada Streamable HTTP transport untuk jalur server.
+- **Transport**: JSON-RPC 2.0 newline-delimited stdio (default), atau Streamable HTTP via `tiko mcp --http [--port N] [--host H] [--token T]` (`McpHttpServer`). Log hanya boleh ke stderr — stdout murni framing JSON-RPC.
 - **Handshake**: `initialize` menjawab `protocolVersion` (echo versi klien bila termasuk yang didukung, else `2024-11-05`), `capabilities: {tools: {listChanged: false}}`, `serverInfo: {name: tiko-agent, version: tikoVersion}`. `notifications/initialized` dan `notifications/cancelled` diabaikan tanpa respons. `ping` menjawab `{}`. Method/JSON tidak valid memakai error JSON-RPC standar (`-32601`/`-32700`).
 - **Tools yang diekspos** (masing-masing membungkus runtime Tiko penuh, bukan mode degraded):
   - `tiko_chat {text, session_key?}` — satu turn ReAct agent loop penuh via `rt.chatWithStatus` (sesi `mcp:<session_key>`, channel `mcp`), termasuk semua tool internal, memory, skill, dan gate. Footer status jujur ditambahkan pada jawaban: `[status: ok/error; tool_calls: N; tokens: T; retryable: …]`.
@@ -120,6 +120,7 @@ Kebalikan dari MCP client di atas: Tiko juga bisa **menjadi** server MCP sehingg
   - `tiko_sessions` — daftar sesi tersimpan (id, channel, judul, jumlah turn).
   - `tiko_status` — versi runtime dan jumlah tool terdaftar.
 - **Approval fail-closed**: `tiko_chat` tidak mengoper `confirm`, jadi tool berisiko masuk antrian approval dan harus disetujui secara eksplisit dengan `tiko approve <id>` di terminal Tiko (atau panel web). Ini konsisten dengan jalur headless HTTP.
+- **Capabilities**: `tools: {listChanged: false}`; bila server mendefinisikan prompts, capability `prompts: {listChanged: false}` aktif dan method `prompts/list` serta `prompts/get` tersedia (render template `{{key}}`, unknown argument → `-32602`).
 - **Contoh konfigurasi klien** (mis. Claude Desktop / Hermes / klien MCP lain):
 
 ```json
@@ -133,8 +134,21 @@ Kebalikan dari MCP client di atas: Tiko juga bisa **menjadi** server MCP sehingg
 }
 ```
 
-- **Batasan jujur**: hanya stdio (t belum ada Streamable HTTP server transport); progres turn tidak di-stream ke klien MCP (satu respons final per `tools/call`); klien MCP lain tidak bisa mengintip frame tool per-tool seperti GUI web; sesi MCP terpisah dari sesi CLI/web (`mcp:` prefix) sehingga memori/riwayat lintas kanalan tidak bercampur.
-- **Test**: `packages/agent_tools/test/mcp_agent_server_test.dart` — handshake, tools/list, tools/call (sukses, tool tak dikenal, handler lempar exception), ping, -32601, notification tanpa output, -32700.
+- **Batasan jujur**: progres turn di-stream hanya sebagai `notifications/progress` di transport stdio (di Streamable HTTP, notifikasi server-initiated saat POST direspons 202 — tidak ada streaming progress dalam respons `tools/call`); klien MCP lain tidak bisa mengintip frame tool per-tool seperti GUI web; sesi MCP terpisah dari sesi CLI/web (`mcp:` prefix) sehingga memori/riwayat lintas kanalan tidak bercampur.
+- **Test**: `packages/agent_tools/test/mcp_agent_server_test.dart` — handshake, tools/list, tools/call (sukses, tool tak dikenal, handler lempar exception), ping, -32601, notification tanpa output, -32700; `packages/agent_tools/test/mcp_guard_test.dart` — prompts/list, prompts/get, progress notification, structuredContent.
+
+### MCP hardening v2 (client + server)
+
+Lapisan hardening tambahan yang berlaku pada jalur client (`McpToolLoader`) maupun server (`McpAgent`), mengacu pada riset keamanan MCP (tool poisoning, rug-pull) dan spec `2025-11-25`+:
+
+- **Screening tool poisoning (`McpToolGuard`)**: setiap tool dari server MCP eksternal diperiksa heuristik deterministik sebelum didaftarkan — karakter zero-width/bidi (termasuk tag characters `U+E0000-E007F`) yang bisa menyembunyikan instruksi, pola injeksi prompt (`ignore previous instructions`, dll.), blob base64 besar, dan perintah berbahaya (`rm -rf`, `chmod 777`, `wget`/`curl`, `eval(`/`exec(`, `nc -`). Tool yang ditandai **ditahan dari registrasi** (tidak dieksekusi) sampai operator review; hasil screening tidak dihukum, hanya menahan. Bisa dilewati secara sadar dengan config `mcp.allow_flagged_tools: true` (default `false`, fail-closed).
+- **Anti rug-pull (fingerprint)**: deskripsi/skema tool per server dicatat sebagai fingerprint sha256 kanonik (JSON dengan key terurut rekursif) di `data/mcp_fingerprints.json`. Tool yang deskripsinya **berubah** antara restart dianggap rug-pull dan ditahan dari registrasi dengan status `fingerprint_changed`; tool baru tidak dianggap berubah. Commit atomik (tmp + rename) dilakukan hanya setelah registrasi server sukses; file korup diperlakukan kosong (recovery fail-open yang disengaja dan didokumentasikan).
+- **Structured output**: `tools/list` mem-parse `outputSchema`; `tools/call` memvalidasi `structuredContent` sebagai Map dan mengeksposnya terpisah dari teks (`McpCallResult.structured`, `McpToolResult.structured`). Proxy tool menambahkan blok `--- structuredContent ---` (JSON ter-indent) pada output teks agar agent loop tetap bisa membacanya.
+- **Lazy schema (opt-in)**: config `mcp.lazy_schemas: true` mengganti skema tool proxy dengan `{type: object, additionalProperties: true}` dan deskripsi satu baris pertama — memangkas konteks saat server punya banyak tool; server tetap memvalidasi argumen dengan skema penuh. Default `false`.
+- **Elicitation (`elicitation/create`)**: request dari server ke client dijawab fail-closed — default `decline`; URL-mode wajib `https` + `expectedOrigin` cocok, else langsung ditolak. Di client stdio, handler bisa dioper ke `StdioMcpClient(onElicitation:)`; request server lain tanpa handler dijawab error `-32601` agar server tidak menggantung. Di server HTTP (`McpHttpServer`), `elicitation/create` dari agent diekspos dengan aturan URL-mode yang sama.
+- **Progress notifications**: `notifications/progress` dikirim oleh server Tiko selama `tools/call` (0/1 sebelum eksekusi, 1/1 sesudah) bila request membawa `progressToken` di `_meta`. Di stdio notifikasi ditulis ke stdout; di jalur HTTP server-side notifikasi dibuang agar framing respons tetap bersih. Client stdio meng-buffer progress (cap 2000) dan menempelkannya sebagai suffix `[progress] ...` pada hasil tool.
+- **Prompts (server-side)**: `tiko mcp` mendefinisikan prompts `tiko_do` dan `tiko_review`; klien MCP dapat me-list dan me-render lewat `prompts/list` / `prompts/get`.
+- **Deferred jujur**: extension Tasks, OIDC discovery, WWW-Authenticate incremental consent, dan fetch prompts server-side di client belum diimplementasikan.
 
 ## 5. Skills lifecycle
 

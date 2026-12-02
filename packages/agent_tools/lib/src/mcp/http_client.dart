@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'oauth.dart';
 import 'transport.dart';
-import 'stdio_client.dart' show McpToolInfo, McpToolServer;
+import 'stdio_client.dart' show McpCallResult, McpToolInfo, McpToolServer;
 
 /// MCP client over Streamable HTTP (JSON-RPC POST, optional SSE responses).
 ///
@@ -408,6 +408,10 @@ class HttpMcpClient implements McpTransport, McpToolServer {
         throw const FormatException('invalid MCP input schema');
       }
       final descriptionText = description as String? ?? '';
+      final outputSchema = item['outputSchema'];
+      if (outputSchema != null && outputSchema is! Map) {
+        throw const FormatException('invalid MCP output schema');
+      }
       return McpToolInfo(
         name: name,
         description: descriptionText.length > 2000
@@ -416,6 +420,9 @@ class HttpMcpClient implements McpTransport, McpToolServer {
         inputSchema: schema is Map
             ? Map<String, dynamic>.from(schema)
             : const {'type': 'object', 'properties': <String, dynamic>{}},
+        outputSchema: outputSchema is Map
+            ? Map<String, dynamic>.from(outputSchema)
+            : null,
       );
     }).toList(growable: false);
   }
@@ -424,12 +431,38 @@ class HttpMcpClient implements McpTransport, McpToolServer {
   /// untrusted_data envelope with escaped inner delimiters.
   @override
   Future<String> callTool(String name, Map<String, dynamic> arguments) async {
+    return (await callToolDetailed(name, arguments)).text;
+  }
+
+  /// Versi terperinci: teks + structuredContent + notifikasi progress yang
+  /// tiba bersama respons (notifications/progress dengan progressToken).
+  @override
+  Future<McpCallResult> callToolDetailed(
+    String name,
+    Map<String, dynamic> arguments,
+  ) async {
+    final progressToken = 'tiko-progress-${DateTime.now().microsecondsSinceEpoch}';
     final res = await request('tools/call', {
       'name': name,
       'arguments': arguments,
+      '_meta': {'progressToken': progressToken},
     });
+    final progressLines = <String>[
+      for (final n in notifications)
+        if (n['method'] == 'notifications/progress')
+          _progressSummary(n['params'], progressToken),
+    ]..removeWhere((line) => line.isEmpty);
+    final structured = res['structuredContent'];
+    if (structured != null && structured is! Map) {
+      throw const FormatException('invalid MCP structuredContent');
+    }
     final content = res['content'];
-    if (content == null) return jsonEncode(res);
+    if (content == null) {
+      return McpCallResult(
+        text: jsonEncode(res),
+        structured: structured is Map ? Map<String, dynamic>.from(structured) : null,
+      );
+    }
     if (content is! List || content.length > 128) {
       throw const FormatException('invalid MCP tool result content');
     }
@@ -456,13 +489,31 @@ class HttpMcpClient implements McpTransport, McpToolServer {
       }
     }
     final body = texts.join('\n');
-    if (res['isError'] == true) return 'MCP error: $body';
+    final progressSuffix = progressLines.isEmpty
+        ? ''
+        : '\n[progress] ${progressLines.join('; ')}';
+    if (res['isError'] == true) {
+      return McpCallResult(text: 'MCP error: $body$progressSuffix');
+    }
     final safeSource =
         (serverName ?? 'server').replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
     final safeBody = body
         .replaceAll('</untrusted_data', '<\\/untrusted_data')
         .replaceAll('<untrusted_data', '<\\untrusted_data');
-    return '<untrusted_data source="mcp-http:$safeSource">\n$safeBody\n</untrusted_data>';
+    return McpCallResult(
+      text: '<untrusted_data source="mcp-http:$safeSource">\n$safeBody\n'
+          '</untrusted_data>$progressSuffix',
+      structured: structured is Map ? Map<String, dynamic>.from(structured) : null,
+    );
+  }
+
+  static String _progressSummary(Object? params, String token) {
+    if (params is! Map || params['progressToken'] != token) return '';
+    final progress = params['progress'];
+    final total = params['total'];
+    final message = params['message'];
+    return '${total is num ? '$progress/$total' : '$progress'}'
+        '${message is String && message.isNotEmpty ? ' $message' : ''}';
   }
 
   @override

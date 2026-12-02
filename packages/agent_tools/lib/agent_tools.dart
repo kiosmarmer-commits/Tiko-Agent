@@ -24,6 +24,7 @@ export 'src/web_search.dart';
 export 'src/mcp/transport.dart';
 export 'src/mcp/stdio_client.dart';
 export 'src/mcp/registry_mcp.dart';
+export 'src/mcp/mcp_guard.dart';
 export 'src/mcp/deepwiki_mcp.dart';
 export 'src/mcp/linear_mcp.dart';
 export 'src/mcp/github_mcp.dart';

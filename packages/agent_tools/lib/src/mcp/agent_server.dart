@@ -4,10 +4,41 @@ import 'dart:io';
 
 /// Hasil satu pemanggilan tool di sisi server MCP.
 class McpToolResult {
-  const McpToolResult({required this.text, this.isError = false});
+  const McpToolResult({required this.text, this.isError = false, this.structured});
 
   final String text;
   final bool isError;
+
+  /// Output terstruktur (spesifikasi MCP 2025-06-18): disertakan di result
+  /// sebagai `structuredContent` bila non-null.
+  final Map<String, dynamic>? structured;
+}
+
+/// Satu prompt template yang diekspos server MCP (primitive `prompts`).
+/// Placeholder `{{key}}` di [template] diganti nilai argumen saat `prompts/get`.
+class McpAgentPrompt {
+  const McpAgentPrompt({
+    required this.name,
+    required this.description,
+    required this.template,
+    this.argumentsSchema = const {},
+  });
+
+  final String name;
+  final String description;
+  final String template;
+
+  /// Skema argumen gaya MCP: {"nama": {"description": "..."}}.
+  final Map<String, dynamic> argumentsSchema;
+
+  /// Render template dengan substitusi `{{key}}`; key tak dikenal dibiarkan.
+  String render(Map<String, dynamic> args) {
+    var out = template;
+    args.forEach((key, value) {
+      out = out.replaceAll('{{$key}}', value.toString());
+    });
+    return out;
+  }
 }
 
 /// Satu tool yang diekspos server MCP ke klien (AI agent lain).
@@ -55,8 +86,10 @@ class McpAgent {
     required this.serverName,
     required this.serverVersion,
     required this.tools,
+    this.prompts = const [],
     Stream<String>? input,
     void Function(String line)? output,
+    this.onNotification,
   })  : _input = input ??
             // stdin must be line-delimited: utf8.decoder alone emits decoded
             // chunks (possibly several JSON messages at once), so a
@@ -74,8 +107,16 @@ class McpAgent {
   final String serverName;
   final String serverVersion;
   final List<McpAgentTool> tools;
+
+  /// Prompt templates yang terekspos via `prompts/list` + `prompts/get`.
+  final List<McpAgentPrompt> prompts;
   final Stream<String> _input;
   final void Function(String line) _output;
+
+  /// Hook notifikasi server → client (mis. `notifications/progress`).
+  /// Default stdio: notifikasi ditulis langsung ke output. Transport lain
+  /// (HTTP) dapat menyuntik hook sendiri.
+  void Function(Map<String, dynamic> notification)? onNotification;
 
   StreamSubscription<String>? _subscription;
 
@@ -154,6 +195,7 @@ class McpAgent {
                 : _defaultProtocolVersion,
             'capabilities': {
               'tools': {'listChanged': false},
+              if (prompts.isNotEmpty) 'prompts': {'listChanged': false},
             },
             'serverInfo': {
               'name': serverName,
@@ -175,6 +217,32 @@ class McpAgent {
           'id': id,
           'result': await _callTool(params),
         };
+      case 'prompts/list':
+        return {
+          'jsonrpc': '2.0',
+          'id': id,
+          'result': {
+            'prompts': [
+              for (final prompt in prompts)
+                {
+                  'name': prompt.name,
+                  'description': prompt.description,
+                  if (prompt.argumentsSchema.isNotEmpty)
+                    'arguments': [
+                      for (final e in prompt.argumentsSchema.entries)
+                        {
+                          'name': e.key,
+                          ...?e.value is Map
+                              ? Map<String, dynamic>.from(e.value as Map)
+                              : null,
+                        },
+                    ],
+                },
+            ],
+          },
+        };
+      case 'prompts/get':
+        return {'jsonrpc': '2.0', 'id': id, ..._promptGet(params)};
       default:
         return _error(id, -32601, 'Method not found: $method');
     }
@@ -262,12 +330,63 @@ class McpAgent {
     final args = rawArgs is Map<String, dynamic>
         ? rawArgs
         : Map<String, dynamic>.from(rawArgs as Map);
+    final meta = map['_meta'];
+    final progressToken = meta is Map ? meta['progressToken'] : null;
+    if (progressToken is String && progressToken.isNotEmpty) {
+      _emitProgress(progressToken, 0, 1, 'eksekusi $name dimulai');
+    }
     try {
       final result = await tool.handler(args);
-      return _toolResult(result.text, isError: result.isError);
+      if (progressToken is String && progressToken.isNotEmpty) {
+        _emitProgress(progressToken, 1, 1, 'eksekusi $name selesai');
+      }
+      return _toolResult(result.text,
+          isError: result.isError, structured: result.structured);
     } catch (e) {
       return _toolResult('Tool $name gagal: $e', isError: true);
     }
+  }
+
+  void _emitProgress(String token, int progress, int total, String message) {
+    final sink = onNotification;
+    if (sink == null) return;
+    sink({
+      'jsonrpc': '2.0',
+      'method': 'notifications/progress',
+      'params': {
+        'progressToken': token,
+        'progress': progress,
+        'total': total,
+        'message': message,
+      },
+    });
+  }
+
+  /// `prompts/get` — render template dengan argumen; error -32602 bila
+  /// nama tidak dikenal (fail-closed).
+  Map<String, dynamic> _promptGet(dynamic params) {
+    final map = params is Map<String, dynamic> ? params : const {};
+    final name = map['name'];
+    for (final prompt in prompts) {
+      if (prompt.name == name) {
+        final rawArgs = map['arguments'] ?? const {};
+        final args = rawArgs is Map<String, dynamic>
+            ? rawArgs
+            : Map<String, dynamic>.from(rawArgs as Map);
+        return {
+          'result': {
+            'description': prompt.description,
+            'messages': [
+              {
+                'role': 'user',
+                'content': {'type': 'text', 'text': prompt.render(args)},
+              },
+            ],
+          },
+        };
+      }
+    }
+    return _error(null, -32602, 'Invalid params: prompt tidak dikenal: $name');
   }
 
   McpAgentTool? _tool(String name) {
@@ -277,11 +396,17 @@ class McpAgent {
     return null;
   }
 
-  Map<String, dynamic> _toolResult(String text, {required bool isError}) => {
+  Map<String, dynamic> _toolResult(
+    String text, {
+    required bool isError,
+    Map<String, dynamic>? structured,
+  }) =>
+      {
         'content': [
           {'type': 'text', 'text': text},
         ],
         'isError': isError,
+        if (structured != null) 'structuredContent': structured,
       };
 
   Map<String, dynamic> _error(dynamic id, int code, String message) => {
