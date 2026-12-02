@@ -135,11 +135,40 @@ class FtsIndex {
   /// non-Latin sama sekali; [\p{L}\p{N}] dengan flag unicode mempertahankan
   /// huruf/nomer dari skrip mana pun. Token 1 karakter tetap diindeks
   /// (mis. model "C", angka "5") — tantangan kualitas, bukan hilang total.
-  List<String> _tokenList(String s) => s
-      .toLowerCase()
-      .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-      .where((t) => t.isNotEmpty)
-      .toList();
+  ///
+  /// T3 — run CJK dipecah jadi bigram (kalimat CJK tidak ber-spasi sehingga
+  /// utuh menjadi satu token raksasa yang tak pernah match query satu kata).
+  List<String> _tokenList(String s) => [
+        for (final t in s
+            .toLowerCase()
+            .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+            .where((t) => t.isNotEmpty))
+          ..._expandToken(t),
+      ];
+
+  static final RegExp _cjkRun = RegExp(
+      '[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+');
+
+  static List<String> _expandToken(String token) {
+    if (token.isEmpty) return const [];
+    if (!_cjkRun.hasMatch(token)) return [token];
+    final out = <String>[];
+    var start = 0;
+    for (final m in _cjkRun.allMatches(token)) {
+      if (m.start > start) out.add(token.substring(start, m.start));
+      final run = m.group(0)!;
+      if (run.length <= 2) {
+        out.add(run);
+      } else {
+        for (var i = 0; i + 2 <= run.length; i++) {
+          out.add(run.substring(i, i + 2));
+        }
+      }
+      start = m.end;
+    }
+    if (start < token.length) out.add(token.substring(start));
+    return out;
+  }
 
   Set<String> _tokens(String s) => _tokenList(s).toSet();
 }

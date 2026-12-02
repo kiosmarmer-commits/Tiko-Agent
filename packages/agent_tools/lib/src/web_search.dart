@@ -40,6 +40,13 @@ class WebSearchTool implements Tool {
     this.openaiCodexBaseUrl = 'https://api.openai.com',
     this.nousPortalApiKey,
     this.nousPortalBaseUrl = 'https://api.nousresearch.com',
+    this.brightdataApiKey,
+    this.brightdataBaseUrl = 'https://api.brightdata.com',
+    this.brightdataZone = 'serp',
+    this.apifyApiKey,
+    this.apifyBaseUrl = 'https://api.apify.com',
+    this.apifyActor = 'apify~google-search-scraper',
+    this.mergeProviders = false,
     this.maxResults = 8,
     this.fetchTop = 3,
     this.fetchMaxChars = 2500,
@@ -57,6 +64,8 @@ class WebSearchTool implements Tool {
       'xai',
       'openai_codex',
       'nous_portal',
+      'brightdata',
+      'apify',
     ],
     http.Client? client,
     SsrfGuard? ssrf,
@@ -111,6 +120,27 @@ class WebSearchTool implements Tool {
   /// Nous Portal Tool Gateway API key. Null/empty berarti provider nonaktif.
   final String? nousPortalApiKey;
   final String nousPortalBaseUrl;
+
+  /// BrightData SERP API token. Null/empty berarti provider nonaktif.
+  final String? brightdataApiKey;
+  final String brightdataBaseUrl;
+
+  /// Nama zone SERP di dashboard BrightData (default 'serp').
+  final String brightdataZone;
+
+  /// Apify API token (Google Search Results Scraper actor). Null/empty
+  /// berarti provider nonaktif.
+  final String? apifyApiKey;
+  final String apifyBaseUrl;
+
+  /// Actor Apify yang dipakai (format `owner~name`).
+  final String apifyActor;
+
+  /// T7 — mode merge lintas provider: kumpulkan hasil dari semua provider
+  /// aktif (dedupe URL) sampai [maxResults] unik, bukan berhenti di provider
+  /// non-kosong pertama. Naikkan recall untuk query sulit dengan biaya kuota
+  /// lebih besar — default false (fallback chain hemat seperti semula).
+  final bool mergeProviders;
 
   final int maxResults;
   final int fetchTop;
@@ -178,7 +208,7 @@ class WebSearchTool implements Tool {
         'Cari di web lewat multiple provider: SearXNG, Tavily, DDGS (DuckDuckGo), '
         'DDG HTML (SERP penuh, tanpa API key), Brave, Exa, Firecrawl, Parallel, '
         'Perplexity, Keenable, xAI (Grok), OpenAI Codex, '
-        'Nous Portal. Mengembalikan judul, URL, cuplikan; '
+        'Nous Portal, BrightData SERP, Apify. Mengembalikan judul, URL, cuplikan; '
         'opsional mengunduh isi singkat dari N hasil teratas. '
         'Provider aktif bergantung pada konfigurasi dan ketersediaan API key; '
         'provider yang mengembalikan 0 hasil dilompati ke provider berikutnya.',
@@ -279,6 +309,16 @@ class WebSearchTool implements Tool {
           break;
       case 'nous_portal':
           if ((nousPortalApiKey ?? '').trim().isNotEmpty) {
+            activeProviders.add(providerId);
+          }
+          break;
+      case 'brightdata':
+          if ((brightdataApiKey ?? '').trim().isNotEmpty) {
+            activeProviders.add(providerId);
+          }
+          break;
+      case 'apify':
+          if ((apifyApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
@@ -453,6 +493,9 @@ class WebSearchTool implements Tool {
     List<String> activeProviders,
   ) async {
     final errors = <String>[];
+    // T7 — merge mode: kumpulan lintas provider + dedupe URL.
+    final merged = <({String title, String url, String content})>[];
+    final engineNames = <String>[];
 
     for (final providerId in activeProviders) {
       // R4: provider yang sedang di-backoff karena 429 dilewati agar chain
@@ -480,7 +523,15 @@ class WebSearchTool implements Tool {
           errors.add('[$providerId] 0 hasil');
           continue;
         }
-        return (hits, providerId);
+        if (!mergeProviders) return (hits, providerId);
+        final seenUrls = {for (final h in merged) h.url};
+        for (final h in hits) {
+          if (h.url.isEmpty || seenUrls.contains(h.url)) continue;
+          seenUrls.add(h.url);
+          merged.add(h);
+        }
+        engineNames.add(providerId);
+        if (merged.length >= maxResults) break;
       } on _SearchFailure catch (e) {
         errors.add('[$providerId] ${e.message}');
         final fs = _stats[providerId] ?? (calls: 0, rateLimited: 0, failures: 0);
@@ -508,6 +559,10 @@ class WebSearchTool implements Tool {
         // Continue to next provider in fallback chain
         continue;
       }
+    }
+
+    if (mergeProviders && merged.isNotEmpty) {
+      return (merged, engineNames.join('+'));
     }
 
     // All providers failed with fallback-eligible errors
@@ -582,9 +637,160 @@ class WebSearchTool implements Tool {
         return _searchOpenaiCodex(client, query);
       case 'nous_portal':
         return _searchNousPortal(client, query);
+      case 'brightdata':
+        return _searchBrightdata(client, query);
+      case 'apify':
+        return _searchApify(client, query);
       default:
         throw _SearchFailure('Provider $providerId tidak dikenal', fallbackEligible: false);
     }
+  }
+
+  /// BrightData SERP API — POST /request dengan zone SERP; hasil organic
+  /// Google SERP dalam JSON terstruktur ({'organic': [{title,url,description}]}).
+  Future<List<({String title, String url, String content})>> _searchBrightdata(
+    http.Client client,
+    String query,
+  ) async {
+    final check = await _ssrf.checkUrl(brightdataBaseUrl);
+    if (check != null) {
+      throw _SearchFailure(
+        'BrightData base URL ditolak: $check',
+        fallbackEligible: false,
+      );
+    }
+    final target = Uri.parse('https://www.google.com/search').replace(
+      queryParameters: {'q': query, 'num': '$maxResults'},
+    ).toString();
+    final http.Response res;
+    try {
+      res = await client
+          .post(
+            Uri.parse('$brightdataBaseUrl/request'),
+            headers: {
+              'Authorization': 'Bearer ${brightdataApiKey!}',
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'zone': brightdataZone,
+              'url': target,
+              'format': 'json',
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+    } catch (e) {
+      throw _SearchFailure('BrightData error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode == 401 || res.statusCode == 403) {
+      throw _SearchFailure(
+        'BrightData auth ditolak (HTTP ${res.statusCode}) — periksa token/zone',
+        fallbackEligible: false,
+      );
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'BrightData HTTP ${res.statusCode}',
+        fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
+        statusCode: res.statusCode,
+      );
+    }
+    return _hitsFromBrightData(jsonDecode(res.body));
+  }
+
+  /// Parser BrightData SERP — dipisah agar testable tanpa HTTP.
+  static List<({String title, String url, String content})> _hitsFromBrightData(
+    dynamic payload,
+  ) {
+    final organic = payload is Map ? payload['organic'] : null;
+    if (organic is! List) return const [];
+    return [
+      for (final raw in organic)
+        if (raw is Map)
+          (
+            title: '${raw['title'] ?? ''}'.trim(),
+            url: '${raw['url'] ?? raw['link'] ?? ''}'.trim(),
+            content: '${raw['description'] ?? raw['content'] ?? ''}'.trim(),
+          ),
+    ].where((h) => h.title.isNotEmpty && h.url.isNotEmpty).toList();
+  }
+
+  /// Apify — actor Google Search Results Scraper via endpoint run-sync;
+  /// token dikirim lewat header Authorization (tidak pernah masuk URL).
+  /// Blokir sampai run actor selesai (run-sync) — timeout lebih longgar.
+  Future<List<({String title, String url, String content})>> _searchApify(
+    http.Client client,
+    String query,
+  ) async {
+    final check = await _ssrf.checkUrl(apifyBaseUrl);
+    if (check != null) {
+      throw _SearchFailure(
+        'Apify base URL ditolak: $check',
+        fallbackEligible: false,
+      );
+    }
+    final uri = Uri.parse(
+      '$apifyBaseUrl/v2/acts/$apifyActor/run-sync-get-dataset-items',
+    );
+    final http.Response res;
+    try {
+      res = await client
+          .post(
+            uri,
+            headers: {
+              'Authorization': 'Bearer ${apifyApiKey!}',
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'queries': query,
+              'maxResults': maxResults,
+            }),
+          )
+          .timeout(const Duration(seconds: 40));
+    } catch (e) {
+      throw _SearchFailure('Apify error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode == 401 || res.statusCode == 403) {
+      throw _SearchFailure(
+        'Apify auth ditolak (HTTP ${res.statusCode}) — periksa token/actor',
+        fallbackEligible: false,
+      );
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'Apify HTTP ${res.statusCode}',
+        fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
+        statusCode: res.statusCode,
+      );
+    }
+    return _hitsFromApify(jsonDecode(res.body));
+  }
+
+  /// Parser dataset Apify — dipisah agar testable tanpa HTTP. Mendukung
+  /// item dengan `organicResults` maupun `results` (perbedaan versi actor).
+  static List<({String title, String url, String content})> _hitsFromApify(
+    dynamic payload,
+  ) {
+    if (payload is! List) return const [];
+    final out = <({String title, String url, String content})>[];
+    for (final item in payload) {
+      if (item is! Map) continue;
+      final organic = item['organicResults'] ?? item['results'];
+      if (organic is! List) continue;
+      for (final raw in organic) {
+        if (raw is! Map) continue;
+        final title = '${raw['title'] ?? ''}'.trim();
+        final url = '${raw['url'] ?? raw['link'] ?? ''}'.trim();
+        if (title.isEmpty || url.isEmpty) continue;
+        out.add((
+          title: title,
+          url: url,
+          content: '${raw['description'] ?? raw['snippet'] ?? ''}'.trim(),
+        ));
+      }
+    }
+    return out;
   }
 
   Future<List<({String title, String url, String content})>> _searchSearxng(

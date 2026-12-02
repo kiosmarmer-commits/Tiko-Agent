@@ -69,4 +69,22 @@ void main() {
     final result = await tool.run({'query': '  '}, ctx);
     expect(result.isError, isTrue);
   });
+
+  test('T2 — token pendek (db) tetap match nama tool', () {
+    final specs = [
+      _spec('db_search', 'Kueri read-only database SQLite'),
+      _spec('web_search', 'Cari di web'),
+    ];
+    final ranked = rankToolSpecs(specs, 'cari db', k: 2);
+    expect(ranked.first.name, 'db_search');
+  });
+
+  test('T2 — query non-ASCII (aksara/CJK) tidak lagi kosong', () {
+    final specs = [
+      _spec('memory_search', 'Cari memori dan penyimpanan jangka panjang'),
+      _spec('calc', 'Kalkulasi angka'),
+    ];
+    final ranked = rankToolSpecs(specs, 'penyimpanan memóri', k: 2);
+    expect(ranked.first.name, 'memory_search');
+  });
 }

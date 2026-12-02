@@ -1340,6 +1340,10 @@ class TikoRuntime {
         workspaceRoot: workspace,
         searxngBaseUrl: cfg.searxngBaseUrl,
         tavilyApiKey: TikoConfig.resolveSecretRef(cfg.tavilyApiKeyRef, env: effectiveEnv),
+        brightdataApiKey:
+            TikoConfig.resolveSecretRef(cfg.brightdataApiKeyRef, env: effectiveEnv),
+        apifyApiKey:
+            TikoConfig.resolveSecretRef(cfg.apifyApiKeyRef, env: effectiveEnv),
         sandbox: sandbox,
         allowHostExec: cfg.sandboxAllowHostExec,
         skillRegistry: skillRegistry,

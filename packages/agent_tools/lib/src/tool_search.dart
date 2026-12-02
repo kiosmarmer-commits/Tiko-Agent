@@ -14,7 +14,8 @@ import 'package:agent_core/agent_core.dart';
 /// - exact tool-name match in the query: +10
 /// - query contains tool name: +6
 /// - name token match: +4 x IDF
-/// - description token match: +1 x IDF (extra hits beyond 5: +1 each)
+/// - description token match: +1 x IDF (bila lebih dari 5 token deskripsi
+///   yang cocok: +1 tambahan per token kelebihan)
 /// Ties break by name ascending.
 
 /// Ekspansi sinonim ID/EN ringan: kata kunci Indonesia dipetakan ke padanan
@@ -125,17 +126,19 @@ List<ToolSpec> rankToolSpecs(
     var score = 0.0;
     if (nameLower == query.trim().toLowerCase()) score += 10;
     if (query.trim().toLowerCase().contains(nameLower)) score += 6;
+    // T1: hitungan token deskripsi di level spec (bukan per token query)
+    // agar bonus "> 5 token" benar-benar bisa terpenuhi.
+    var descTokenHits = 0;
     for (final entry in expanded.entries) {
       final token = entry.key;
       final weight = entry.value * idf(token);
       if (nameLower.contains(token)) score += 4 * weight;
-      var descHits = 0;
       if (descLower.contains(token)) {
-        descHits++;
+        descTokenHits++;
         score += 1 * weight;
       }
-      if (descHits > 5) score += descHits - 5;
     }
+    if (descTokenHits > 5) score += descTokenHits - 5;
     if (score > 0) scored.add((spec, score));
   }
   scored.sort((a, b) {
@@ -146,11 +149,14 @@ List<ToolSpec> rankToolSpecs(
   return [for (final (spec, _) in scored) spec].take(k).toList();
 }
 
+/// T2: tokenizer unicode (konsisten dengan FTS agent_memory) — teks
+/// beraksara/CJK tetap menghasilkan token. Min-length 2 agar istilah pendek
+/// yang memang nama tool ("db", "ai") tidak hilang.
 Set<String> _tokenize(String query) {
   return query
       .toLowerCase()
-      .split(RegExp(r'[^a-z0-9_]+'))
-      .where((t) => t.length >= 3)
+      .split(RegExp(r'[^\p{L}\p{N}_]+', unicode: true))
+      .where((t) => t.length >= 2)
       .toSet();
 }
 
