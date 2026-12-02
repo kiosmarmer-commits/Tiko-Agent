@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 class InfoCard extends StatelessWidget {
-  const InfoCard({required this.title, required this.child});
+  const InfoCard({super.key, required this.title, required this.child});
   final String title;
   final Widget child;
 
