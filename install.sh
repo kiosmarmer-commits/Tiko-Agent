@@ -66,7 +66,7 @@ dart_ok() {
 }
 
 install_dart() {
-  local os arch url zip tmpdir
+  local os arch url zip
   case "$(uname -s)" in
     Linux) os="linux" ;;
     Darwin) os="macos" ;;
@@ -81,21 +81,52 @@ install_dart() {
   local dest="${HOME}/.tiko"
   mkdir -p "$dest"
   zip="${dest}/dartsdk.zip"
-  tmpdir="$(mktemp -d)"
 
   say "Mengunduh Dart SDK ${DART_VERSION} (${os}/${arch})..."
+  # Checksum SHA-256 resmi dart-archive diunduh dan diverifikasi — kunci
+  # kontras dengan verify_deps.py yang menegakkan sha256 untuk deps pub.
   if command -v curl >/dev/null 2>&1; then
     curl --fail --location --silent --show-error --output "$zip" "$url" ||
       die "unduhan gagal (curl)"
+    curl --fail --location --silent --show-error \
+      --output "${zip}.sha256sum" "${url}.sha256sum" ||
+      die "unduhan checksum gagal — SDK tidak diverifikasi, instalasi dibatalkan"
   elif command -v python3 >/dev/null 2>&1; then
     python3 - "$url" "$zip" <<'PYEOF'
 import sys, urllib.request
 url, out = sys.argv[1], sys.argv[2]
-urllib.request.urlretrieve(url, out)
+# Timeout eksplisit — installer tidak boleh menggantung selamanya.
+with urllib.request.urlopen(url, timeout=60) as r, open(out, 'wb') as f:
+    while True:
+        chunk = r.read(1 << 16)
+        if not chunk:
+            break
+        f.write(chunk)
+PYEOF
+    python3 - "${url}.sha256sum" "${zip}.sha256sum" <<'PYEOF'
+import sys, urllib.request
+url, out = sys.argv[1], sys.argv[2]
+with urllib.request.urlopen(url, timeout=60) as r, open(out, 'wb') as f:
+    f.write(r.read())
 PYEOF
   else
     die "butuh curl atau python3 untuk mengunduh Dart SDK"
   fi
+
+  say "Verifikasi checksum SHA-256..."
+  local expected actual
+  expected="$(awk '{print $1}' "${zip}.sha256sum" | head -1)"
+  [ -n "$expected" ] || die "checksum kosong — unduhan tidak terverifikasi"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$zip" | awk '{print $1}')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$zip" | awk '{print $1}')"
+  else
+    actual="$(python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$zip")"
+  fi
+  [ "$actual" = "$expected" ] ||
+    die "checksum SHA-256 tidak cocok: $actual != $expected"
+  rm -f "${zip}.sha256sum"
 
   say "Ekstrak ke ${dest}..."
   if command -v unzip >/dev/null 2>&1; then
@@ -109,7 +140,6 @@ with zipfile.ZipFile(zip_path) as z:
 PYEOF
   fi
   rm -f "$zip"
-  rm -rf "$tmpdir"
 
   export PATH="${dest}/dart-sdk/bin:${PATH}"
   # Persist ke shell rc bila belum ada.
@@ -179,6 +209,10 @@ run_with_timeout() {
     wait "$pid"
     local rc=$?
     kill "$watcher" 2>/dev/null
+    # sleep anak watcher jangan ditinggal yatim.
+    if command -v pkill >/dev/null 2>&1; then
+      pkill -P "$watcher" 2>/dev/null
+    fi
     wait "$watcher" 2>/dev/null
     return "$rc"
   fi
