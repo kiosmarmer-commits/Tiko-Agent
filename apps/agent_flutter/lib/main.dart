@@ -30,6 +30,8 @@ import 'l10n/loc.dart';
 import 'ui/page_header.dart';
 import 'ui/shortcut_cheatsheet.dart';
 import 'ui/turn_progress_strip.dart';
+import 'ui/file_card.dart';
+import 'ui/info_card.dart';
 import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';
 import 'ui/plugin_manager_view.dart';
@@ -2220,7 +2222,7 @@ class _ChatPageState extends State<_ChatPage> {
           runSpacing: 4,
           children: [
             for (var j = 0; j < parsed.length; j++)
-              _FileCard(
+              FileCard(
                 key: Key('card-file-$i-$j'),
                 path: parsed[j].path,
                 changed: parsed[j].changed,
@@ -3609,7 +3611,7 @@ class _DashboardPage extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  _Card(
+                  InfoCard(
                     title: loc.runtimeCard,
                     child: Text(
                       'provider: ${status?['provider'] ?? caps?['provider'] ?? '—'}\n'
@@ -3620,12 +3622,12 @@ class _DashboardPage extends StatelessWidget {
                       style: const TextStyle(height: 1.5),
                     ),
                   ),
-                  _Card(
+                  InfoCard(
                     title: loc.capabilityTitle,
                     child: CapabilityStatusSection(
                         snapshot: capabilitySnapshot),
                   ),
-                  _Card(
+                  InfoCard(
                     title: loc.routingCard,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3651,7 +3653,7 @@ class _DashboardPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _Card(
+                  InfoCard(
                     title: loc.mcpCard,
                     child: routing.mcpServers.isEmpty
                         ? Text(
@@ -3674,7 +3676,7 @@ class _DashboardPage extends StatelessWidget {
                             ],
                           ),
                   ),
-                  _Card(
+                  InfoCard(
                     title: loc.approvalsCard,
                     child: Text(
                       pending == 0
@@ -3688,7 +3690,7 @@ class _DashboardPage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _Card(
+                  InfoCard(
                     title: loc.doctorCard,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4149,113 +4151,4 @@ class _MorePageState extends State<_MorePage> {
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-  final String title;
-  final Widget child;
 
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite
-            ? constraints.maxWidth.clamp(220.0, 280.0).toDouble()
-            : 280.0;
-        return Container(
-          width: width,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: context.simpulSurfaceRaised,
-            borderRadius: BorderRadius.circular(SimpulTheme.radiusLarge),
-            border: Border.all(color: context.simpulBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: SimpulTheme.sectionTitle),
-              const SizedBox(height: 8),
-              child,
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// C3 Chat-UX: kartu ringkas file yang disentuh tool turn aktif — pola
-/// review-before-apply (serupa kartu file/diff Cursor). Tombol "Lihat"
-/// membuka isi file di panel chat; "Diff" membuka perbandingan vs `.bak`
-/// bila ada. Kartu hanya tampil bila data file tersedia dari turn; sumber
-/// otomatisnya menyusul di C4 (WS frames dari tool trace).
-
-class _FileCard extends StatelessWidget {
-  const _FileCard({
-    super.key,
-    required this.path,
-    required this.changed,
-    this.onOpen,
-    this.onOpenDiff,
-  });
-
-  final String path;
-  final bool changed;
-  final VoidCallback? onOpen;
-  final VoidCallback? onOpenDiff;
-
-  @override
-  Widget build(BuildContext context) {
-    final safePath = path.trim();
-    if (safePath.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: context.simpulPanel,
-        borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
-        border: Border.all(color: context.simpulBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            changed
-                ? Icons.difference_outlined
-                : Icons.insert_drive_file_outlined,
-            size: 16,
-            color: changed ? context.simpulWarn : context.simpulMuted,
-          ),
-          const SizedBox(width: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 260),
-            child: Text(
-              safePath,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-            ),
-          ),
-          if (changed)
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Text(
-                _locOf(context).fileChanged,
-                style: TextStyle(fontSize: 10, color: context.simpulWarn),
-              ),
-            ),
-          if (onOpen != null)
-            IconButton(
-              tooltip: _locOf(context).openFileInPanel,
-              icon: const Icon(Icons.visibility_outlined, size: 16),
-              onPressed: onOpen,
-            ),
-          if (onOpenDiff != null)
-            IconButton(
-              tooltip: _locOf(context).viewDiffBackup,
-              icon: const Icon(Icons.difference_outlined, size: 16),
-              onPressed: onOpenDiff,
-            ),
-        ],
-      ),
-    );
-  }
-}
