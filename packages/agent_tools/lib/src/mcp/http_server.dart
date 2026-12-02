@@ -138,7 +138,7 @@ class McpHttpServer {
       try {
         req.response.statusCode = HttpStatus.internalServerError;
         await req.response.close();
-      } catch (_) {}
+      } catch (_) {} // best-effort
     }
   }
 
@@ -265,9 +265,8 @@ class McpHttpServer {
   dynamic _tryDecode(String raw) {
     try {
       return jsonDecode(raw);
-    } catch (_) {
-      return null;
-    }
+    } catch (_) {} // best-effort
+    return null;
   }
 
   Map<String, dynamic> _jsonRpcError(dynamic id, int code, String message) => {
