@@ -7,12 +7,33 @@ import 'package:agent_core/agent_core.dart';
 import '../sandbox.dart';
 import 'transport.dart';
 
+/// Hasil terperinci `tools/call`: teks gabungan + structuredContent (opsional)
+/// sesuai spesifikasi MCP 2025-06-18 (structured tool output).
+class McpCallResult {
+  const McpCallResult({required this.text, this.structured});
+
+  final String text;
+
+  /// Objek `structuredContent` dari server; null bila server tidak
+  /// mengembalikan output terstruktur.
+  final Map<String, dynamic>? structured;
+}
+
 /// Minimal client contract shared by stdio and HTTP MCP clients so the
 /// loader and proxy tool can be transport-agnostic.
 abstract class McpToolServer {
   Future<void> start();
   Future<List<McpToolInfo>> listTools();
   Future<String> callTool(String name, Map<String, dynamic> arguments);
+
+  /// Versi terperinci [callTool]: teks + structuredContent + notifikasi
+  /// progress yang diterima selama pemanggilan. Default memakai [callTool].
+  Future<McpCallResult> callToolDetailed(
+    String name,
+    Map<String, dynamic> arguments,
+  ) async =>
+      McpCallResult(text: await callTool(name, arguments));
+
   Future<void> close();
 }
 
@@ -29,6 +50,7 @@ class StdioMcpClient implements McpTransport, McpToolServer {
     this.sandbox,
     this.allowUnsandboxedForTesting = false,
     this.maxMessageBytes = 1024 * 1024,
+    this.onElicitation,
   });
 
   final String command;
@@ -43,8 +65,15 @@ class StdioMcpClient implements McpTransport, McpToolServer {
   final bool allowUnsandboxedForTesting;
   final int maxMessageBytes;
 
+  /// Handler permintaan `elicitation/create` dari server (opsional). Null =
+  /// fail-closed: server selalu menerima jawaban `{action: 'decline'}`.
+  /// Permintaan server lain dijawab error -32601 (method tidak didukung).
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> params)?
+      onElicitation;
+
   Process? _proc;
   final _pending = <Object, Completer<Map<String, dynamic>>>{};
+  final _progressBuffers = <String, StringBuffer>{};
   final _buf = <int>[];
   int _nextId = 1;
   StreamSubscription<List<int>>? _sub;
@@ -144,6 +173,10 @@ class StdioMcpClient implements McpTransport, McpToolServer {
         throw const FormatException('invalid MCP input schema');
       }
       final descriptionText = description as String? ?? '';
+      final outputSchema = item['outputSchema'];
+      if (outputSchema != null && outputSchema is! Map) {
+        throw const FormatException('invalid MCP output schema');
+      }
       return McpToolInfo(
         name: name,
         description: descriptionText.length > 2000
@@ -153,6 +186,9 @@ class StdioMcpClient implements McpTransport, McpToolServer {
           'type': 'object',
           'properties': <String, dynamic>{},
         },
+        outputSchema: outputSchema is Map
+            ? Map<String, dynamic>.from(outputSchema)
+            : null,
       );
     }).toList(growable: false);
   }
@@ -160,15 +196,45 @@ class StdioMcpClient implements McpTransport, McpToolServer {
   /// Call only an explicitly allowlisted server tool. Output is untrusted.
   @override
   Future<String> callTool(String name, Map<String, dynamic> arguments) async {
+    final detailed = await callToolDetailed(name, arguments);
+    return detailed.text;
+  }
+
+  /// Versi terperinci: teks + structuredContent + progress yang masuk
+  /// selama pemanggilan (progressToken dipasang di `_meta` tools/call).
+  @override
+  Future<McpCallResult> callToolDetailed(
+    String name,
+    Map<String, dynamic> arguments,
+  ) async {
     if (!allowedTools.contains(name)) {
       throw StateError('MCP tool is not allowlisted: $name');
     }
-    final res = await request('tools/call', {
-      'name': name,
-      'arguments': arguments,
-    });
+    final progressToken = 'tiko-progress-$_nextId';
+    _progressBuffers[progressToken] = StringBuffer();
+    Map<String, dynamic> res;
+    try {
+      res = await request('tools/call', {
+        'name': name,
+        'arguments': arguments,
+        '_meta': {'progressToken': progressToken},
+      });
+    } finally {
+      // Beri kesempatan notifikasi in-flight terbaca lalu rilis buffer.
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    final progressText = _progressBuffers.remove(progressToken)?.toString();
+    final structured = res['structuredContent'];
+    if (structured != null && structured is! Map) {
+      throw const FormatException('invalid MCP structuredContent');
+    }
     final content = res['content'];
-    if (content == null) return jsonEncode(res);
+    if (content == null) {
+      return McpCallResult(
+        text: jsonEncode(res),
+        structured: structured is Map ? Map<String, dynamic>.from(structured) : null,
+      );
+    }
     if (content is! List || content.length > 128) {
       throw const FormatException('invalid MCP tool result content');
     }
@@ -191,12 +257,20 @@ class StdioMcpClient implements McpTransport, McpToolServer {
       }
     }
     final body = texts.join('\n');
-    if (res['isError'] == true) return 'MCP error: $body';
+    final progressSuffix =
+        (progressText == null || progressText.isEmpty) ? '' : '\n[progress] $progressText';
+    if (res['isError'] == true) {
+      return McpCallResult(text: 'MCP error: $body$progressSuffix');
+    }
     final safeSource = (serverName ?? 'server').replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
     final safeBody = body
         .replaceAll('</untrusted_data', '<\\/untrusted_data')
         .replaceAll('<untrusted_data', '<\\untrusted_data');
-    return '<untrusted_data source="mcp:$safeSource">\n$safeBody\n</untrusted_data>';
+    return McpCallResult(
+      text: '<untrusted_data source="mcp:$safeSource">\n$safeBody\n'
+          '</untrusted_data>$progressSuffix',
+      structured: structured is Map ? Map<String, dynamic>.from(structured) : null,
+    );
   }
 
   @override
@@ -227,7 +301,12 @@ class StdioMcpClient implements McpTransport, McpToolServer {
     _pending[id] = completer;
     final requestParams = <String, dynamic>{...?params};
     if (includeMeta) {
-      requestParams['_meta'] = _requestMeta();
+      // _meta dari pemanggil (mis. progressToken) digabung, bukan ditimpa.
+      final callerMeta = requestParams['_meta'];
+      requestParams['_meta'] = {
+        ..._requestMeta(),
+        ...?callerMeta is Map<String, dynamic> ? callerMeta : null,
+      };
     }
     final message = <String, dynamic>{
       'jsonrpc': '2.0',
@@ -475,10 +554,23 @@ class StdioMcpClient implements McpTransport, McpToolServer {
   }
 
   void _handleMessage(Map<String, dynamic> json) {
+    final method = json['method'];
     final id = json['id'];
-    if (id == null) return;
+    if (id == null) {
+      // Notifikasi server → client: progress dicatat per progressToken;
+      // notifikasi lain diabaikan (tidak boleh dibalas).
+      if (method == 'notifications/progress') {
+        _recordProgress(json['params']);
+      }
+      return;
+    }
     final completer = _pending.remove(id);
-    if (completer == null || completer.isCompleted) return;
+    if (completer == null) {
+      // Request ber-ID yang bukan balasan → diinisiasi server.
+      if (method is String) unawaited(_answerServerRequest(id, method, json['params']));
+      return;
+    }
+    if (completer.isCompleted) return;
     if (json.containsKey('error')) {
       final rawError = json['error'];
       if (rawError is Map) {
@@ -499,6 +591,63 @@ class StdioMcpClient implements McpTransport, McpToolServer {
       } else {
         completer.completeError(const FormatException('invalid MCP result object'));
       }
+    }
+  }
+
+  /// Notifikasi progress: params {progressToken, progress, total?, message?}.
+  void _recordProgress(Object? params) {
+    if (params is! Map) return;
+    final token = params['progressToken'];
+    if (token is! String) return;
+    final buffer = _progressBuffers[token];
+    if (buffer == null) return;
+    if (buffer.length > 2000) return; // cap buffer progress
+    final progress = params['progress'];
+    final total = params['total'];
+    final message = params['message'];
+    buffer.writeln(
+      '${total is num ? '$progress/$total' : '$progress'}'
+      '${message is String && message.isNotEmpty ? ' $message' : ''}',
+    );
+  }
+
+  /// Jawab request yang diinisiasi server. `elicitation/create` dijawab
+  /// sesuai [onElicitation] (null → `{action: 'decline'}`, fail-closed);
+  /// method lain dijawab error -32601 agar server tidak menggantung.
+  Future<void> _answerServerRequest(
+    Object id,
+    String method,
+    Object? params,
+  ) async {
+    Map<String, dynamic> response;
+    if (method == 'elicitation/create') {
+      Map<String, dynamic>? result;
+      if (onElicitation != null && params is Map) {
+        try {
+          result = await onElicitation!(Map<String, dynamic>.from(params));
+        } on Object {
+          result = const {'action': 'decline'}; // best-effort: gagal → decline
+        }
+      }
+      response = {
+        'jsonrpc': '2.0',
+        'id': id,
+        'result': result ?? const {'action': 'decline'},
+      };
+    } else {
+      response = {
+        'jsonrpc': '2.0',
+        'id': id,
+        'error': {
+          'code': -32601,
+          'message': 'method tidak didukung klien Tiko: $method',
+        },
+      };
+    }
+    try {
+      _write(response);
+    } on Object {
+      // best-effort: klien sedang menutup — response tak dapat dikirim
     }
   }
 
@@ -537,10 +686,15 @@ class McpToolInfo {
     required this.name,
     required this.description,
     required this.inputSchema,
+    this.outputSchema,
   });
   final String name;
   final String description;
   final Map<String, dynamic> inputSchema;
+
+  /// Output schema terstruktur (spesifikasi 2025-06-18); null bila server
+  /// tidak mendeklarasikannya.
+  final Map<String, dynamic>? outputSchema;
 }
 
 /// Adapter for an allowlisted MCP tool; namespaced per server to avoid clash.
@@ -550,6 +704,7 @@ class McpProxyTool implements Tool {
     required this.info,
     required this.serverId,
     this.risk = 'high',
+    this.lazySchema = false,
   });
 
   final McpToolServer client;
@@ -557,20 +712,47 @@ class McpProxyTool implements Tool {
   final String serverId;
   final String risk;
 
+  /// Mode lazy (MCP-Zero-style): schema penuh TIDAK disuntik ke prompt;
+  /// deskripsi ringkas + argumen bebas diteruskan apa adanya — server
+  /// tetap memvalidasi skema penuh dan menolak argumen salah.
+  final bool lazySchema;
+
   @override
-  ToolSpec get spec => ToolSpec(
-    name: 'mcp_${serverId}_${info.name}',
-    description: '[MCP:$serverId] ${info.description}',
-    inputSchema: info.inputSchema,
-    risk: risk,
-    timeoutSec: 45,
-  );
+  ToolSpec get spec {
+    if (lazySchema) {
+      final summary = info.description.trim().split('\n').first;
+      return ToolSpec(
+        name: 'mcp_${serverId}_${info.name}',
+        description: '[MCP:$serverId] $summary '
+            '(mode lazy — argumen JSON bebas diteruskan ke server; server '
+            'memvalidasi skema penuh)',
+        inputSchema: const {
+          'type': 'object',
+          'additionalProperties': true,
+        },
+        risk: risk,
+        timeoutSec: 45,
+      );
+    }
+    return ToolSpec(
+      name: 'mcp_${serverId}_${info.name}',
+      description: '[MCP:$serverId] ${info.description}',
+      inputSchema: info.inputSchema,
+      risk: risk,
+      timeoutSec: 45,
+    );
+  }
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
     try {
-      final output = await client.callTool(info.name, args);
-      return ToolResult(callId: '', content: output);
+      final result = await client.callToolDetailed(info.name, args);
+      var content = result.text;
+      if (result.structured != null) {
+        content = '$content\n--- structuredContent ---\n'
+            '${const JsonEncoder.withIndent('  ').convert(result.structured)}';
+      }
+      return ToolResult(callId: '', content: content);
     } catch (error) {
       return ToolResult(callId: '', content: 'MCP call failed: $error', isError: true);
     }

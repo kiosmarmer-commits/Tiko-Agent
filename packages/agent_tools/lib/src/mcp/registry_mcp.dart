@@ -6,6 +6,7 @@ import '../registry.dart';
 import '../sandbox.dart';
 import 'http_client.dart';
 import 'http_server_handler.dart';
+import 'mcp_guard.dart';
 import 'oauth.dart';
 import 'oauth_authcode.dart';
 import 'stdio_client.dart';
@@ -24,6 +25,9 @@ class McpToolLoader {
     this.registry, {
     required this.sandbox,
     this.answerServerRequests = false,
+    this.fingerprintPath,
+    this.lazySchemas = false,
+    this.allowFlaggedTools = false,
   });
 
   final ToolRegistry registry;
@@ -36,6 +40,18 @@ class McpToolLoader {
   /// timeout, dan rate-limit bawaan handler. Default `false`: request server
   /// hanya dicatat (fail-closed).
   final bool answerServerRequests;
+
+  /// Path file persistensi fingerprint tool per server (anti rug-pull).
+  /// Null = rug-pull detection nonaktif (perilaku lama).
+  final String? fingerprintPath;
+
+  /// Opt-in (MCP-Zero-style): schema penuh proxy tool tidak disuntik ke
+  /// prompt — deskripsi ringkas + argumen bebas; server tetap memvalidasi.
+  final bool lazySchemas;
+
+  /// Bila true, tool yang terindikasi poisoning oleh screening tetap
+  /// dimuat (operator menanggung risiko). Default false = fail-closed.
+  final bool allowFlaggedTools;
 
   ToolRegistry? _cachedServerRequestTools;
 
@@ -102,10 +118,41 @@ class McpToolLoader {
       try {
         await client.start();
         final tools = await client.listTools();
-        final selected = tools.where((tool) => allow.contains(tool.name)).toList();
+        var selected = tools.where((tool) => allow.contains(tool.name)).toList();
         if (selected.isEmpty) {
           await client.close();
           _statuses.add({'id': id, 'status': 'empty', 'detail': 'no returned tool matched the allowlist'});
+          continue;
+        }
+
+        // Screening deskripsi (tool poisoning): tool terindikasi ditahan
+        // kecuali operator menyetel allowFlaggedTools.
+        final flagged = McpToolGuard.screenAll(selected);
+        if (flagged.isNotEmpty && !allowFlaggedTools) {
+          selected = selected.where((tool) => !flagged.containsKey(tool.name)).toList();
+        }
+
+        // Anti rug-pull: bandingkan fingerprint dengan snapshot sebelumnya.
+        var changed = const <String>[];
+        final store = fingerprintPath == null ? null : McpFingerprintStore(fingerprintPath!);
+        if (store != null) {
+          changed = store.changedTools(id, selected);
+          if (changed.isNotEmpty) {
+            selected = selected.where((tool) => !changed.contains(tool.name)).toList();
+          }
+        }
+
+        if (selected.isEmpty) {
+          await client.close();
+          _statuses.add({
+            'id': id,
+            'status': 'empty',
+            'detail': flagged.isNotEmpty || changed.isNotEmpty
+                ? 'semua kandidat ditahan (flagged: ${flagged.keys.toList()}, '
+                    'berubah: $changed) — tinjau lalu set allowFlaggedTools / '
+                    'hapus snapshot fingerprint bila perubahan disetujui'
+                : 'no returned tool matched the allowlist',
+          });
           continue;
         }
         if (client is StdioMcpClient) {
@@ -116,6 +163,7 @@ class McpToolLoader {
           info: tool,
           serverId: id,
           risk: risk,
+          lazySchema: lazySchemas,
         )).toList();
         final proxyNames = proxies.map((tool) => tool.spec.name).toList();
         if (proxyNames.toSet().length != proxyNames.length) {
@@ -137,7 +185,17 @@ class McpToolLoader {
         registry.registerAll(proxies);
         _clients.add(client);
         count += proxies.length;
-        _statuses.add({'id': id, 'status': 'ready', 'transport': type, 'tools': proxies.length});
+        if (store != null) store.commit(id, selected);
+        _statuses.add({
+          'id': id,
+          'status': 'ready',
+          'transport': type,
+          'tools': proxies.length,
+          if (flagged.isNotEmpty)
+            'screened': flagged.keys.toList(),
+          if (changed.isNotEmpty)
+            'fingerprint_changed': changed,
+        });
       } catch (error) {
         await client.close();
         _statuses.add({'id': id, 'status': 'failed', 'detail': '$error'});

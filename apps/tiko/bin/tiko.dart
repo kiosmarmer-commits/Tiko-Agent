@@ -2649,6 +2649,36 @@ Future<void> main(List<String> argv) async {
       final mcp = McpAgent(
         serverName: 'tiko-agent',
         serverVersion: tikoVersion,
+        prompts: const [
+          McpAgentPrompt(
+            name: 'tiko_do',
+            description:
+                'Template tugas end-to-end: Tiko menyelesaikan pekerjaan di '
+                'workspace-nya (tool + approval gate tetap berlaku).',
+            template: 'Selesaikan tugas berikut secara end-to-end di '
+                'workspace Tiko, laporkan bukti (file/command) hasilnya: '
+                '{{task}}',
+            argumentsSchema: {
+              'task': {'description': 'Deskripsi tugas yang harus diselesaikan'},
+            },
+          ),
+          McpAgentPrompt(
+            name: 'tiko_review',
+            description: 'Template review: periksa perubahan workspace dan '
+                'laporkan temuan berperingkat.',
+            template: 'Review perubahan di workspace saat ini (git status + '
+                'git diff). Laporkan temuan berperingkat (blokir/mayor/minor) '
+                'beserta bukti. Fokus: {{focus}}',
+            argumentsSchema: {
+              'focus': {'description': 'Aspek yang difokuskan (mis. keamanan)'},
+            },
+          ),
+        ],
+        // Notifikasi progress hanya aman di stdio (satu JSON per baris);
+        // di transport HTTP notifikasi dibuang agar framing tidak rusak.
+        onNotification: mcpHttp
+            ? null
+            : (notification) => stdout.writeln(jsonEncode(notification)),
         tools: [
           McpAgentTool(
             name: 'tiko_chat',
