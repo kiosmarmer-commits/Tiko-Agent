@@ -149,6 +149,7 @@ class Compactor {
   /// pernah membuang iterasi terakhir) dijaga lewat keep-last.
   AgentContext pruneToolResults(AgentContext ctx) {
     if (!enabled || !pruneToolResultsEnabled) return ctx;
+    final watch = Stopwatch()..start();
     final messages = ctx.messages;
     final toolIndexes = <int>[
       for (var i = 0; i < messages.length; i++)
@@ -199,7 +200,7 @@ class Compactor {
         tokensAfter: charsAfter ~/ 4,
         messagesBefore: messages.length,
         messagesAfter: next.length,
-        durationMs: 0,
+        durationMs: watch.elapsedMilliseconds,
         ts: DateTime.now().toUtc(),
       ));
     } catch (_) {} // best-effort
@@ -275,6 +276,7 @@ class Compactor {
     // `force` (Hermes `conversation_compression_manual.py`): kompresi manual
     // /compact melewati ambang otomatis — user meminta, kompaksi jalan.
     if (!force && estTokensBefore < maxSoftTokens * thresholdRatio) return ctx;
+    final watch = Stopwatch()..start();
 
     // Attempt /compact yang tidak menghasilkan rewrite → record `skipped`.
     void emitSkipped() {
@@ -288,7 +290,7 @@ class Compactor {
           tokensAfter: estTokensBefore,
           messagesBefore: ctx.messages.length,
           messagesAfter: ctx.messages.length,
-          durationMs: 0,
+          durationMs: watch.elapsedMilliseconds,
           ts: DateTime.now().toUtc(),
         ));
       } catch (_) {} // best-effort
@@ -369,7 +371,7 @@ class Compactor {
         tokensAfter: estTokensAfter,
         messagesBefore: messagesBefore,
         messagesAfter: compacted.length,
-        durationMs: 0,
+        durationMs: watch.elapsedMilliseconds,
         ts: DateTime.now().toUtc(),
       ));
     } catch (_) {} // best-effort
