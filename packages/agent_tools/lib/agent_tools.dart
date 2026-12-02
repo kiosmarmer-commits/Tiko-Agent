@@ -98,3 +98,8 @@ export 'src/script_repair.dart';
 export 'src/skill_local_install.dart';
 export 'src/termux_tool.dart';
 export 'src/file_safety.dart';
+export 'src/lightpanda_browser_tool.dart';
+export 'src/camofox_browser_tool.dart';
+export 'src/nous_portal_browser_tool.dart';
+export 'src/file_browser_tool.dart';
+export 'src/firecrawl_anydoc_tool.dart';
