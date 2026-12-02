@@ -11,6 +11,27 @@ class _HttpMcpSession {
 
   final String id;
   DateTime lastSeen;
+
+  /// Stream SSE server-initiated yang terbuka untuk sesi ini (via GET).
+  final List<_SseStream> getStreams = [];
+}
+
+/// Satu koneksi SSE GET yang terbuka + timer keep-alive-nya.
+class _SseStream {
+  _SseStream(this.request, this.keepAlive);
+
+  final HttpRequest request;
+  final Timer keepAlive;
+  bool closed = false;
+
+  Future<void> close() async {
+    if (closed) return;
+    closed = true;
+    keepAlive.cancel();
+    try {
+      await request.response.close();
+    } catch (_) {} // best-effort: klien bisa saja sudah putus
+  }
 }
 
 /// MCP Streamable HTTP server transport (R — gap docs/23 §5.2).
@@ -20,14 +41,21 @@ class _HttpMcpSession {
 /// agent lain dapat mengendalikan Tiko tanpa spawn subprocess stdio.
 ///
 /// Perilaku (MCP "Streamable HTTP", protocolVersion 2025-03-26+):
-/// - `POST {path}`: satu pesan JSON-RPC (objek). Respons `application/json`.
-///   Notifikasi (tanpa `id`) dijawab `202 Accepted` tanpa body.
+/// - `POST {path}`: satu pesan JSON-RPC (objek). Bila `Accept` memuat
+///   `text/event-stream`, respons dikirim sebagai aliran SSE
+///   (`event: message` + `data:` per pesan JSON-RPC); selain itu
+///   `application/json`. Notifikasi (tanpa `id`) dijawab `202 Accepted`
+///   tanpa body.
 /// - `initialize`: respons memuat header `Mcp-Session-Id`; request berikutnya
 ///   wajib menyertakan id sesi itu (400 bila hilang, 404 bila tidak dikenal) —
 ///   fail-closed.
-/// - `DELETE {path}`: mengakhiri sesi → 204.
-/// - `GET {path}`: server-initiated SSE stream tidak didukung → 405 (diizinkan
-///   spesifikasi bila server tidak menawarkan aliran server-initiated).
+/// - `DELETE {path}`: mengakhiri sesi (termasuk menutup stream SSE GET yang
+///   terbuka) → 204.
+/// - `GET {path}`: membuka stream SSE server-initiated per sesi (wajib
+///   `Mcp-Session-Id` valid — fail-closed); komentar `: keepalive` berkala
+///   menjaga koneksi, dan stream ditutup saat sesi dihapus, kedaluwarsa,
+///   atau server berhenti. Belum ada notifikasi server-initiated yang
+///   dipancarkan (McpAgent belum punya sumber notifikasi).
 /// - Batch (array JSON-RPC) pada 2025-03-26: didukung, respons array.
 ///
 /// Bila [authToken] diisi, semua request wajib `Authorization: Bearer <token>`
@@ -43,6 +71,7 @@ class McpHttpServer {
     this.maxSessions = 64,
     this.sessionIdleTimeout = const Duration(minutes: 30),
     this.maxBodyBytes = 1 << 20,
+    this.keepAliveInterval = const Duration(seconds: 15),
   })  : _sessions = <String, _HttpMcpSession>{},
         _seq = Random.secure();
 
@@ -54,6 +83,9 @@ class McpHttpServer {
   final int maxSessions;
   final Duration sessionIdleTimeout;
   final int maxBodyBytes;
+
+  /// Interval komentar `: keepalive` pada stream SSE GET.
+  final Duration keepAliveInterval;
 
   final Map<String, _HttpMcpSession> _sessions;
   final Random _seq;
@@ -78,6 +110,12 @@ class McpHttpServer {
   Future<void> stop() async {
     await _server?.close(force: true);
     _server = null;
+    for (final session in _sessions.values) {
+      for (final stream in List<_SseStream>.of(session.getStreams)) {
+        await stream.close();
+      }
+      session.getStreams.clear();
+    }
     _sessions.clear();
     await agent.stop();
   }
@@ -88,9 +126,18 @@ class McpHttpServer {
 
   void _reapExpired() {
     final now = DateTime.now();
-    _sessions.removeWhere(
-      (_, s) => now.difference(s.lastSeen) > sessionIdleTimeout,
-    );
+    final expired = <String>[
+      for (final e in _sessions.entries)
+        if (now.difference(e.value.lastSeen) > sessionIdleTimeout) e.key,
+    ];
+    for (final id in expired) {
+      final session = _sessions.remove(id);
+      if (session == null) continue;
+      for (final stream in List<_SseStream>.of(session.getStreams)) {
+        unawaited(stream.close());
+      }
+      session.getStreams.clear();
+    }
   }
 
   String _newSessionId() {
@@ -122,15 +169,11 @@ class McpHttpServer {
           await _handleDelete(req);
           return;
         case 'GET':
-          // Server-initiated SSE stream tidak didukung; spesifikasi
-          // Streamable HTTP mengizinkan 405 untuk kasus ini.
-          req.response.statusCode = HttpStatus.methodNotAllowed;
-          req.response.headers.set(HttpHeaders.allowHeader, 'POST, DELETE');
-          await req.response.close();
+          await _handleGetSse(req);
           return;
         default:
           req.response.statusCode = HttpStatus.methodNotAllowed;
-          req.response.headers.set(HttpHeaders.allowHeader, 'POST, DELETE');
+          req.response.headers.set(HttpHeaders.allowHeader, 'POST, GET, DELETE');
           await req.response.close();
           return;
       }
@@ -233,6 +276,10 @@ class McpHttpServer {
     if (isInitialize) {
       req.response.headers.set('Mcp-Session-Id', session.id);
     }
+    if (_acceptsSse(req)) {
+      await _writeSseResponses(req, responses);
+      return;
+    }
     req.response.headers.set(
       HttpHeaders.contentTypeHeader,
       'application/json; charset=utf-8',
@@ -242,6 +289,92 @@ class McpHttpServer {
     } else {
       req.response.write(jsonEncode(responses.first));
     }
+    await req.response.close();
+  }
+
+  /// Stream SSE server-initiated per sesi: validasi sesi fail-closed,
+  /// komentar keep-alive berkala sampai klien putus / sesi dihapus /
+  /// kedaluwarsa / server berhenti. Belum memancarkan notifikasi
+  /// (McpAgent belum punya sumber notifikasi).
+  Future<void> _handleGetSse(HttpRequest req) async {
+    final sessionKey = req.headers.value('mcp-session-id');
+    if (sessionKey == null || sessionKey.isEmpty) {
+      req.response.statusCode = HttpStatus.badRequest;
+      await _writeJson(
+        req,
+        _jsonRpcError(null, -32000, 'Missing Mcp-Session-Id header'),
+      );
+      return;
+    }
+    final session = _sessions[sessionKey];
+    if (session == null) {
+      req.response.statusCode = HttpStatus.notFound;
+      await _writeJson(
+        req,
+        _jsonRpcError(null, -32001, 'Unknown Mcp-Session-Id'),
+      );
+      return;
+    }
+    _touch(session);
+
+    req.response.statusCode = HttpStatus.ok;
+    // Penting: tanpa ini write+flush SSE tertahan di buffer output dart:io
+    // sampai response ditutup — klien tidak melihat keep-alive apa pun.
+    req.response.bufferOutput = false;
+    req.response.headers.set(
+      HttpHeaders.contentTypeHeader,
+      'text/event-stream',
+    );
+    req.response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+    req.response.headers.set('Mcp-Session-Id', session.id);
+    // Komentar keep-alive: menjaga koneksi & peranti antara tetap tahu
+    // stream hidup tanpa mengirim pesan JSON-RPC apa pun.
+    req.response.write(': keepalive\n\n');
+    await req.response.flush();
+
+    final stream = _SseStream(
+      req,
+      Timer.periodic(
+        keepAliveInterval,
+        (_) => unawaited(_keepAlive(session, req)),
+      ),
+    );
+    session.getStreams.add(stream);
+    try {
+      await req.response.done;
+    } catch (_) {} // best-effort: klien bisa putus mendadak
+    session.getStreams.remove(stream);
+    await stream.close();
+  }
+
+  Future<void> _keepAlive(_HttpMcpSession session, HttpRequest req) async {
+    try {
+      req.response.write(': keepalive\n\n');
+      await req.response.flush();
+      _touch(session);
+    } catch (_) {} // best-effort: stream mati ditangani pemilik stream
+  }
+
+  bool _acceptsSse(HttpRequest req) {
+    final accept = req.headers.value(HttpHeaders.acceptHeader) ?? '';
+    return accept.toLowerCase().split(',').any(
+          (part) => part.trim().toLowerCase().startsWith('text/event-stream'),
+        );
+  }
+
+  Future<void> _writeSseResponses(
+    HttpRequest req,
+    List<Map<String, dynamic>> responses,
+  ) async {
+    req.response.bufferOutput = false;
+    req.response.headers.set(HttpHeaders.contentTypeHeader, 'text/event-stream');
+    req.response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+    final buf = StringBuffer();
+    for (final r in responses) {
+      buf.write('event: message\ndata: ${jsonEncode(r)}\n\n');
+    }
+    req.response.write(buf.toString());
+    await req.response.flush();
     await req.response.close();
   }
 
@@ -258,6 +391,11 @@ class McpHttpServer {
       await req.response.close();
       return;
     }
+    // Tutup semua stream SSE GET yang masih terbuka untuk sesi ini.
+    for (final stream in List<_SseStream>.of(removed.getStreams)) {
+      unawaited(stream.close());
+    }
+    removed.getStreams.clear();
     req.response.statusCode = HttpStatus.noContent;
     await req.response.close();
   }
