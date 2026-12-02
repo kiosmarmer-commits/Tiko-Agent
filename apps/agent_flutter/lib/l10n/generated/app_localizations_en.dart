@@ -140,6 +140,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deny => 'Deny';
 
   @override
+  String approvalRiskLabel(String risk) {
+    return 'Risk: $risk';
+  }
+
+  @override
+  String get approvalToolUnknown => 'unknown tool';
+
+  @override
+  String get undoTurnTooltip => 'Undo this turn\'s file changes (/undo)';
+
+  @override
   String get stoppedByUser => 'Stopped by user';
 
   @override

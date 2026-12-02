@@ -50,6 +50,7 @@ import 'ui/mission_board_view.dart';
 import 'ui/mission_control_view.dart';
 import 'ui/runs_page.dart';
 import 'ui/surfaces_view.dart';
+import 'ui/approval_card.dart';
 import 'ui/security_view.dart';
 import 'ui/skills_view.dart';
 import 'ui/training_view.dart';
@@ -1948,6 +1949,14 @@ class _ChatPageState extends State<_ChatPage> {
     await widget.voice.speak(reply);
   }
 
+  /// R1 (UX agent, Amershi et al. CHI 2019 — easy undo): kirim chat command
+  /// `/undo` runtime untuk memulihkan checkpoint batch terakhir sesi ini.
+  void _onUndoTurn() {
+    unawaited(
+      widget.chat.send('/undo', sessionKey: widget.sessionKey),
+    );
+  }
+
   /// C1 UX: tombol "Salin" per pesan assistant — salin teks mentah
   /// (termasuk markdown) ke clipboard, feedback lewat SnackBar.
   /// LEARN-01: feedback 👍/👎 turn aktif — skill yang dipakai turn terakhir
@@ -2426,43 +2435,10 @@ class _ChatPageState extends State<_ChatPage> {
           alignment: Alignment.topCenter,
           child: chat.pendingConfirm == null
               ? const SizedBox(width: double.infinity, height: 0)
-              : Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: context.simpulPanel,
-                    border: Border(
-                      top: BorderSide(color: context.simpulBorder),
-                    ),
-                  ),
-                  child: Semantics(
-                    liveRegion: true,
-                    label: loc.approvalWaiting(chat.pendingConfirm!.prompt),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.shield_outlined,
-                          size: 20,
-                          color: context.simpulWarn,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            loc.confirmPrompt(chat.pendingConfirm!.prompt),
-                            style: TextStyle(color: context.simpulWarn),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => chat.respondConfirm(true),
-                          child: Text(loc.allow),
-                        ),
-                        TextButton(
-                          onPressed: () => chat.respondConfirm(false),
-                          child: Text(loc.deny),
-                        ),
-                      ],
-                    ),
-                  ),
+              : ApprovalCard(
+                  confirm: chat.pendingConfirm!,
+                  onAllow: () => chat.respondConfirm(true),
+                  onDeny: () => chat.respondConfirm(false),
                 ),
         ),
         AnimatedBuilder(
@@ -2476,6 +2452,7 @@ class _ChatPageState extends State<_ChatPage> {
             child: TurnProgressStrip(
               key: ValueKey('${chat.busy}:${chat.lastTurnTrace.isNotEmpty}'),
               chat: chat,
+              onUndoTurn: chat.busy ? null : _onUndoTurn,
             ),
           ),
         ),
