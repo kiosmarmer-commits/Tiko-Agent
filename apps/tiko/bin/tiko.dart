@@ -120,6 +120,8 @@ IDE / API:
   acp                        sajikan agent via ACP (JSON-RPC 2.0 stdio)
   mcp                        sajikan agent via MCP server (stdio) — untuk AI
                              agent lain (Claude Desktop, Hermes, dll.)
+  a2a                        sajikan agent via A2A v1.0 (HTTP + agent card) —
+                             delegasi task antar-agen
 
 Evaluation:
   eval <cases.json> [--label L]   jalankan suite evaluasi, laporan JSON
@@ -239,6 +241,7 @@ const _helpTopics = <String, List<String>>{
   'migration': ['Migration'],
   'acp': ['IDE / API'],
   'mcp': ['IDE / API'],
+  'a2a': ['IDE / API'],
   'ide': ['IDE / API'],
   'api': ['IDE / API'],
   'eval': ['Evaluation'],
@@ -2787,6 +2790,59 @@ Future<void> main(List<String> argv) async {
         return;
       }
       await mcp.serve();
+      return;
+
+    case 'a2a':
+      // A2A incoming server (v1.0): agen lain mendelegasikan task ke Tiko
+      // via JSON-RPC `message/send`; discovery via /.well-known/agent-card.json.
+      // Sesi memakai prefix `a2a:` dan channel `a2a` agar terpisah rapi.
+      var a2aPort = 0;
+      var a2aHost = '127.0.0.1';
+      String? a2aToken;
+      for (var i = 0; i < args.length; i++) {
+        switch (args[i]) {
+          case '--port':
+            a2aPort = int.tryParse(args[++i]) ?? 0;
+          case '--host':
+            a2aHost = args[++i];
+          case '--token':
+            a2aToken = args[++i];
+          default:
+            stdout.writeln('flag `tiko a2a` tidak dikenal: ${args[i]}');
+            stdout.writeln('a2a [--port N] [--host H] [--token T]');
+            exitCode = 2;
+            return;
+        }
+      }
+      final a2aTokenFromEnv = Platform.environment['TIKO_A2A_TOKEN'];
+      final a2aServer = A2aHttpServer(
+        host: a2aHost,
+        port: a2aPort,
+        agentName: 'tiko-agent',
+        authToken: (a2aToken?.isNotEmpty ?? false)
+            ? a2aToken
+            : (a2aTokenFromEnv?.isNotEmpty ?? false)
+                ? a2aTokenFromEnv
+                : null,
+        handler: (text, {String? taskId}) async {
+          final res = await rt.chatWithStatus(
+            text,
+            sessionId: 'a2a:${taskId ?? 'default'}',
+            channel: 'a2a',
+            userKey: 'a2a',
+          );
+          return res.text;
+        },
+      );
+      await a2aServer.serve();
+      stdout.writeln(
+          'A2A server: http://$a2aHost:${a2aServer.boundPort}/ '
+          '(agent card: /.well-known/agent-card.json)');
+      stdout.writeln(a2aToken == null && (a2aTokenFromEnv?.isEmpty ?? true)
+          ? 'Peringatan: tanpa token — server bind hanya loopback; '
+              'jangan ekspos ke publik tanpa --token.'
+          : 'Auth: bearer token aktif.');
+      await Completer<void>().future;
       return;
 
     case 'chat':

@@ -1459,6 +1459,14 @@ class TikoRuntime {
       ..register(const ActionValidateTool())
       ..register(ToolEvalTool(registry: registry))
       ..register(A2aSendTaskTool())
+      // Audit-gap 2026-12: discovery A2A (agent card), MCP Registry resmi,
+      // guard SQL read-only, metadata paper (R10b), dan sandbox eksternal
+      // opt-in. Semua fail-closed; remote sandbox hanya aktif dengan env.
+      ..register(A2aAgentCardTool())
+      ..register(McpRegistrySearchTool())
+      ..register(const SqlGuardTool())
+      ..register(const PaperMetadataTool())
+      ..register(RemoteCodeExecutionTool(env: effectiveEnv))
       ..register(UsageReportTool(costLedger: costLedger, config: cfg))
       ..register(LogSearchTool(
         costLedger: costLedger,
@@ -1920,6 +1928,30 @@ class TikoRuntime {
         defaultBudget: const SubagentBudget(),
         defaultAllowedTools: const <String>{},
       ));
+    }
+    // Background subagents (pola 2026): spawn tanpa memblokir turn, hasil
+    // dikumpulkan via subagent_collect. Budget/izin diwarisi runner yang
+    // sama dengan spawn_subagent sinkron.
+    if (rt.registry.get('subagent_bg') == null) {
+      rt.registry.register(SubagentBackgroundSpawnTool(
+        runner: ({
+          required String goal,
+          required String context,
+          required Session parent,
+          required int depth,
+          required SubagentBudget budget,
+          required Set<String> allowedTools,
+        }) => rt._runSubagent(
+          goal: goal,
+          context: context,
+          parent: parent,
+          depth: depth,
+          budget: budget,
+          allowedTools: allowedTools,
+        ),
+        maxSubagents: 4,
+      ));
+      rt.registry.register(const SubagentCollectTool());
     }
     // Hermes-style Skills Hub and cloud browser backends activate only when
     // their credentials are present in the environment.
@@ -4123,6 +4155,7 @@ class TikoRuntime {
       );
       unawaited(_checkTokenAnomaly(session, result));
       unawaited(_runIdleConsolidation(session.id));
+      final turnEndMs = DateTime.now().millisecondsSinceEpoch;
       unawaited(spans.recordTurn(
         traceId: session.id,
         attributes: {
@@ -4131,13 +4164,31 @@ class TikoRuntime {
           'tiko.tokens_used': result.tokensUsed,
           'tiko.tool_call_count': result.toolCallCount,
           'tiko.success': result.success,
-          'tiko.duration_ms':
-              DateTime.now().difference(turnStart).inMilliseconds,
+          'tiko.duration_ms': turnEndMs - turnStart.millisecondsSinceEpoch,
+          // OTel GenAI semantic conventions — supaya backend observability
+          // standar bisa membaca trace ini tanpa adaptor khusus.
+          'gen_ai.operation.name': 'invoke_agent',
+          'gen_ai.agent.name': 'tiko-agent',
+          if (result.model.isNotEmpty) 'gen_ai.response.model': result.model,
+          'gen_ai.usage.input_tokens': result.promptTokens,
+          'gen_ai.usage.output_tokens': result.completionTokens,
+          'gen_ai.usage.total_tokens': result.tokensUsed,
         },
         startEpochMs: turnStart.millisecondsSinceEpoch,
-        endEpochMs: DateTime.now().millisecondsSinceEpoch,
+        endEpochMs: turnEndMs,
         success: result.success,
       ));
+      // Satu span `execute_tool` per tool call turn ini (semconv GenAI).
+      for (final trace in result.toolCallTraces) {
+        unawaited(spans.recordToolCall(
+          traceId: session.id,
+          toolName: trace.name,
+          isError: trace.isError,
+          durationMs: trace.durationMs,
+          startEpochMs: turnEndMs - trace.durationMs,
+          endEpochMs: turnEndMs,
+        ));
+      }
       return result;
     } finally {
       if (locked) _lock.release(sessionId);

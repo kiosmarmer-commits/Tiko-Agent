@@ -71,6 +71,11 @@ class OtelSpan {
 
 /// Attribute keys that may leave the process. Everything else recorded on a
 /// span is dropped before export (privacy-by-default).
+///
+/// Selain key `tiko.*` historis, key `gen_ai.*` (OpenTelemetry GenAI
+/// semantic conventions) juga diizinkan agar trace Tiko dapat dibaca
+/// langsung oleh backend observability yang mendukung konvensi tersebut
+/// (span `invoke_agent`/`execute_tool`, usage token, nama tool).
 const otelAllowedAttributeKeys = {
   'tiko.session_id',
   'tiko.channel',
@@ -82,6 +87,17 @@ const otelAllowedAttributeKeys = {
   'tiko.duration_ms',
   'tiko.tool_name',
   'tiko.tool_error',
+  'gen_ai.system',
+  'gen_ai.operation.name',
+  'gen_ai.agent.name',
+  'gen_ai.request.model',
+  'gen_ai.response.model',
+  'gen_ai.usage.input_tokens',
+  'gen_ai.usage.output_tokens',
+  'gen_ai.usage.total_tokens',
+  'gen_ai.tool.name',
+  'gen_ai.tool.call.error',
+  'gen_ai.tool.call.duration_ms',
 };
 
 /// Filters span attributes down to the allow-list.
@@ -174,13 +190,17 @@ class SpanRecorder {
 
   /// Records one agent turn as a span. [attributes] are filtered through the
   /// privacy allow-list before export.
+  ///
+  /// Nama span default mengikuti OTel GenAI semconv (`invoke_agent`);
+  /// pemanggil lama yang tidak mengoper [spanName] otomatis memakai nama
+  /// tersebut. Key `tiko.*` tetap diekspor untuk kompatibilitas.
   Future<void> recordTurn({
     required String traceId,
     required Map<String, Object?> attributes,
     required int startEpochMs,
     required int endEpochMs,
     required bool success,
-    String spanName = 'agent.turn',
+    String spanName = 'invoke_agent',
   }) async {
     final exporter = _exporter;
     if (exporter == null) return;
@@ -193,6 +213,41 @@ class SpanRecorder {
       endEpochMs: endEpochMs,
       attributes: otelFilterAttributes(attributes),
       statusError: !success,
+    );
+    final future = exporter.export(span);
+    _inFlight.add(future);
+    unawaited(future.whenComplete(() => _inFlight.remove(future)));
+  }
+
+  /// Records one tool call as an `execute_tool` span (OTel GenAI semconv).
+  /// Dipanggil host per entri `toolCallTraces` hasil turn.
+  Future<void> recordToolCall({
+    required String traceId,
+    required String toolName,
+    required bool isError,
+    required int durationMs,
+    required int startEpochMs,
+    required int endEpochMs,
+  }) async {
+    final exporter = _exporter;
+    if (exporter == null) return;
+    final span = OtelSpan(
+      traceId: traceId,
+      spanId: _randomHex(8),
+      parentSpanId: '0' * 16,
+      name: 'execute_tool',
+      startEpochMs: startEpochMs,
+      endEpochMs: endEpochMs,
+      attributes: otelFilterAttributes({
+        'gen_ai.operation.name': 'execute_tool',
+        'gen_ai.tool.name': toolName,
+        'gen_ai.tool.call.error': isError,
+        'gen_ai.tool.call.duration_ms': durationMs,
+        'tiko.tool_name': toolName,
+        'tiko.tool_error': isError,
+        'tiko.duration_ms': durationMs,
+      }),
+      statusError: isError,
     );
     final future = exporter.export(span);
     _inFlight.add(future);

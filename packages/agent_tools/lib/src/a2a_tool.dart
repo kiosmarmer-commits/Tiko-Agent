@@ -195,3 +195,126 @@ class A2aSendTaskTool implements Tool {
     return '${oneLine.substring(0, limit - 3)}...';
   }
 }
+
+/// `a2a_agent_card` — ambil dan validasi Agent Card A2A dari agen eksternal
+/// (discovery v1.0: `GET {base}/.well-known/agent-card.json`). Read-only;
+/// SSRF guard tetap berlaku. Bermanfaat sebelum `a2a_send_task`: operator
+/// dan agent bisa memverifikasi endpoint, capabilities, dan mode I/O agen
+/// tujuan terlebih dahulu.
+class A2aAgentCardTool implements Tool {
+  A2aAgentCardTool({SsrfGuard? ssrf, http.Client? client})
+    : ssrf = ssrf ?? SsrfGuard(),
+      client = client ?? io.IOClient();
+
+  final SsrfGuard ssrf;
+  final http.Client client;
+
+  @override
+  ToolSpec get spec => const ToolSpec(
+    name: 'a2a_agent_card',
+    description: 'Ambil Agent Card A2A v1.0 dari agen eksternal '
+        '(GET {base}/.well-known/agent-card.json) — nama, deskripsi, '
+        'capabilities, mode input/output. Read-only; pakai sebelum '
+        'a2a_send_task untuk memverifikasi agen tujuan.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'url': {
+          'type': 'string',
+          'description': 'Base URL agen A2A (tanpa path well-known).',
+        },
+        'timeout_sec': {
+          'type': 'integer',
+          'description': 'Timeout request 1-30 detik (default 15).',
+        },
+      },
+      'required': ['url'],
+    },
+    risk: 'medium',
+    timeoutSec: 30,
+  );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final url = (args['url'] as String?)?.trim() ?? '';
+    if (url.isEmpty) {
+      return const ToolResult(callId: '', content: 'url wajib', isError: true);
+    }
+    if (!url.startsWith('https://') && !url.startsWith('http://')) {
+      return const ToolResult(
+        callId: '',
+        content: 'url wajib http(s)',
+        isError: true,
+      );
+    }
+    final timeoutSec = (args['timeout_sec'] as num?)?.toInt() ?? 15;
+    final timeout = Duration(seconds: timeoutSec < 1 ? 1 : (timeoutSec > 30 ? 30 : timeoutSec));
+
+    final base = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+    final cardUrl = '$base/.well-known/agent-card.json';
+
+    final ssrfError = await ssrf.checkUrl(cardUrl);
+    if (ssrfError != null) {
+      return ToolResult(callId: '', content: ssrfError, isError: true);
+    }
+
+    http.Response response;
+    try {
+      response = await client
+          .get(Uri.parse(cardUrl), headers: {'accept': 'application/json'})
+          .timeout(timeout);
+    } on TimeoutException {
+      return ToolResult(callId: '', content: 'timeout setelah ${timeout.inSeconds}s', isError: true);
+    } catch (e) {
+      return ToolResult(callId: '', content: 'request gagal: $e', isError: true);
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return ToolResult(
+        callId: '',
+        content: 'HTTP ${response.statusCode} saat mengambil agent card',
+        isError: true,
+      );
+    }
+
+    Map<String, dynamic> card;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) throw const FormatException('bukan objek');
+      card = decoded;
+    } catch (_) {
+      return const ToolResult(
+        callId: '',
+        content: 'agent card bukan JSON objek valid',
+        isError: true,
+      );
+    }
+
+    final name = card['name']?.toString() ?? '';
+    final agentUrl = card['url']?.toString() ?? '';
+    if (name.isEmpty || agentUrl.isEmpty) {
+      return const ToolResult(
+        callId: '',
+        content: 'agent card tidak valid: field name/url wajib ada',
+        isError: true,
+      );
+    }
+    final capabilities = card['capabilities'];
+    final summary = {
+      'name': name,
+      'description': card['description']?.toString() ?? '',
+      'protocol_version': card['protocolVersion']?.toString() ?? '',
+      'url': agentUrl,
+      'streaming': capabilities is Map
+          ? (Map<String, dynamic>.from(capabilities)['streaming'] == true)
+          : false,
+      'default_input_modes': card['defaultInputModes'] is List
+          ? List<String>.from(card['defaultInputModes'] as List)
+          : const <String>[],
+      'default_output_modes': card['defaultOutputModes'] is List
+          ? List<String>.from(card['defaultOutputModes'] as List)
+          : const <String>[],
+    };
+    return ToolResult(callId: '', content: jsonEncode(summary));
+  }
+}

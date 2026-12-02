@@ -56,7 +56,7 @@ void main() {
         .first['spans'] as List;
     final span = spans.first as Map;
     expect(span['traceId'], 'abc123');
-    expect(span['name'], 'agent.turn');
+    expect(span['name'], 'invoke_agent');
     final attrs = {
       for (final a in span['attributes'] as List) a['key']: a['value'],
     };
