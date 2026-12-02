@@ -135,6 +135,14 @@ Kebalikan dari MCP client di atas: Tiko juga bisa **menjadi** server MCP sehingg
 ```
 
 - **Batasan jujur**: progres turn di-stream hanya sebagai `notifications/progress` di transport stdio (di Streamable HTTP, notifikasi server-initiated saat POST direspons 202 — tidak ada streaming progress dalam respons `tools/call`); klien MCP lain tidak bisa mengintip frame tool per-tool seperti GUI web; sesi MCP terpisah dari sesi CLI/web (`mcp:` prefix) sehingga memori/riwayat lintas kanalan tidak bercampur.
+### Interop eksternal: MCP Registry & A2A (v1.0)
+
+Dua jalur interoperabilitas tambahan (audit gap 2026-12, rujuk docs/23 §5b):
+
+- **MCP Registry (read-only)**: tool `mcp_registry_search` mencari/mengambil detail server di registry resmi `registry.modelcontextprotocol.io` — hanya https, redirect ditolak, respons dibatasi 1 MiB. Hasilnya informasi, bukan instalasi; pemasangan server MCP tetap lewat config operator (fail-closed, auto-install belum ada).
+- **A2A incoming server**: `tiko a2a [--port N] [--host H] [--token T]` menjalankan `A2aHttpServer` — agen lain mendelegasikan task via JSON-RPC `message/send` (satu turn Tiko penuh, sesi `a2a:*`, gate approval tetap berlaku), discovery via `GET /.well-known/agent-card.json`, status task via `tasks/get`. Bearer token opsional (`--token`/env `TIKO_A2A_TOKEN`); tanpa token bind loopback saja. Klien discovery `a2a_agent_card` mengambil & memvalidasi agent card agen eksternal (SSRF-guarded). Belum didukung: `message/stream` (SSE) dan push notifications.
+- **Test**: `packages/agent_tools/test/interop_hardening_test.dart` — registry client (https-only, parse, redirect, 404), A2A server end-to-end (card, send, tasks/get, -32601/-32602/-32700, auth), agent card tool, background subagent, sql_guard, paper_metadata, remote sandbox.
+
 - **Test**: `packages/agent_tools/test/mcp_agent_server_test.dart` — handshake, tools/list, tools/call (sukses, tool tak dikenal, handler lempar exception), ping, -32601, notification tanpa output, -32700; `packages/agent_tools/test/mcp_guard_test.dart` — prompts/list, prompts/get, progress notification, structuredContent.
 
 ### MCP hardening v2 (client + server)

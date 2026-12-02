@@ -127,14 +127,25 @@ Urutan prioritas mengikuti docs/22 §3:
 1. ~~**R5 — browser login sessions** (persistent login state untuk browser tool)~~ — **implemented**: env `TIKO_BROWSER_PROFILE_DIR` (atau param `CdpSession.profileDir`) menjadikan direktori itu `--user-data-dir` Chromium sehingga cookie/login bertahan antar-run; tanpa env perilaku lama (profil temp sekali pakai) tetap.
 2. ~~**MCP Streamable HTTP server transport**~~ — **implemented**: `McpHttpServer` (`tiko mcp --http`) — POST JSON-RPC + header `Mcp-Session-Id` fail-closed (respons JSON atau SSE via Accept), notifikasi 202, DELETE terminate, GET stream SSE per sesi + keep-alive, bearer token opsional. Ditambah MCP hardening v2 (screening poisoning, anti rug-pull, structured output, lazy schema, elicitation, progress, prompts) — rujuk docs/03 §"MCP hardening v2".
    - ~~docs/03 bagian "Tiko sebagai MCP Server" masih bilang "stdio saja"~~ — diperbaiki (stdio + Streamable HTTP + section hardening v2).
-3. **AST tree-sitter chunking** — R6-lite saat ini regex/line-based; AST parse belum.
-4. **NL-to-SQL** — `db_search` berbasis metadata/query terstruktur, bukan NL-to-SQL penuh.
-5. **R10b — ekstraksi metadata paper** (DOI/venue/bibtex) belum ada.
+3. **AST tree-sitter chunking** — R6-lite saat ini regex/line-based; AST parse belum (butuh dependency tree-sitter; konvensi repo tanpa dependensi baru).
+4. **NL-to-SQL penuh** — LLM menyusun SQL masih belum; yang sudah ada: `sql_guard` (validator statis read-only: satu statement SELECT/WITH, DML/DDL/pragma/attach ditolak, komentar blok ditolak, opsi `require_limit`) sebagai gerbang sebelum eksekusi.
+5. ~~**R10b — ekstraksi metadata paper** (DOI/venue/bibtex)~~ — **implemented**: tool `paper_metadata` (regex deterministik: DOI, arXiv ID, tahun, kandidat venue, blok BibTeX, kandidat judul; heuristik jujur, bukan parser akademik penuh).
 6. **MLX → GGUF auto-conversion** — llamacpp adapter mengharuskan model sudah GGUF.
 7. **Verifikasi device accessibility** (Android/iOS) belum diuji end-to-end di CI.
 8. **P1.2 — wiring orchestrator multi-agent lintas perintah** sebagian masih manual via CLI (`tiko team`).
 
 Item di atas adalah pekerjaan implementasi, bukan ketidaksesuaian dokumen; jangan menambahkannya ke docs sebagai "selesai" sebelum benar-benar ada.
+
+## 5b. Gap audit eksternal 2026-12 yang ditutup (update PR interop)
+
+Hasil audit "apa yang kurang vs lanskap eksternal 2026" (pembanding: A2A v1.0, MCP Registry resmi, OpenAI Agents SDK/Claude Agent SDK, OTel GenAI semconv):
+
+1. ~~**Integrasi MCP Registry**~~ — **implemented (read-only)**: `McpRegistryClient` + tool `mcp_registry_search` — pencarian/detail server di registry resmi (registry.modelcontextprotocol.io), hanya https, redirect ditolak, respons dibatasi 1 MiB. Instalasi server tetap lewat config operator (fail-closed); auto-install belum ada.
+2. ~~**A2A v1.0 incoming + discovery**~~ — **implemented**: `A2aHttpServer` (`tiko a2a [--port] [--host] [--token]`) — Agent Card `/.well-known/agent-card.json`, JSON-RPC `message/send` (delegasi task non-streaming → satu turn Tiko, sesi `a2a:*`), `tasks/get`, bearer token opsional, bind loopback default. Tool `a2a_agent_card` (klien discovery, SSRF-guarded) melengkapi `a2a_send_task` yang sudah ada. Belum: `message/stream` (SSE) dan push notifications.
+3. ~~**Subagent latar belakang**~~ — **implemented**: `subagent_bg` (spawn tanpa memblokir turn, budget/izin diwarisi P1-09) + `subagent_collect` (status/hasil, wait 0-60s); store in-memory cap 32 task.
+4. ~~**OTel GenAI semantic conventions**~~ — **implemented**: span `invoke_agent` (turn) + `execute_tool` per tool call, atribut `gen_ai.*` (operation, agent name, model, usage tokens, tool name/error/duration) ditambahkan di samping key `tiko.*` historis; export tetap OTLP/HTTP opt-in dengan privacy allow-list.
+5. ~~**Sandbox eksekusi eksternal**~~ — **implemented (opt-in)**: tool `run_code_remote` — kode dijalankan di sandbox VM milik operator via env `TIKO_REMOTE_SANDBOX_URL` (+ `TIKO_REMOTE_SANDBOX_TOKEN`); tanpa env tool menolak fail-closed (tanpa fallback lokal); https wajib (http hanya loopback), redirect ditolak, output cap 1 MiB.
+6. **Voice breadth, memori cloud first-class, MLX→GGUF, context_from chaining** — masih terbuka (butuh provider/credentials/tooling eksternal; tidak bisa ditutup additive tanpa dependensi baru).
 
 ## 6. Batasan audit
 
