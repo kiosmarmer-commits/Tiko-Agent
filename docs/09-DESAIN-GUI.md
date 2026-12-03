@@ -1,6 +1,15 @@
 # 09 — Rancangan Desain GUI Tiko Agent (Flat Modern)
 
-> **Status:** rancangan ini adalah referensi historis untuk arah visual dan token, bukan bukti bahwa semua layar identik atau telah diverifikasi pada semua platform. Snapshot dan beberapa klaim implementasinya sudah usang. Untuk status GUI/accessibility terkini lihat [audit 26 November 2026](17-AUDIT-GUI-CLI-UX-2026-11-26.md); source `apps/agent_flutter/lib/ui/theme.dart` tetap menjadi kontrak theme aktif.
+> **Status (Desember 2026):** dokumen ini adalah rancangan historis; token dan
+> prinsip desainnya masih menjadi acuan, tetapi snapshot layarnya sudah usang.
+> Implementasi GUI kini jauh lebih matang daripada snapshot ini (53+ view, 25
+> route, shell responsif, i18n id/en). Tambahan Desember 2026: halaman
+> **Integrasi** (feed watchlist + webhook kustom + GitHub), kartu digest di
+> dashboard, syntax highlighting markdown (`MdSyntax`), dan pencarian dalam
+> sesi chat (`ChatSearchBar`). Untuk status GUI/accessibility terkini lihat
+> [audit 26 November 2026](17-AUDIT-GUI-CLI-UX-2026-11-26.md); source
+> `apps/agent_flutter/lib/ui/theme.dart` tetap menjadi kontrak theme aktif.
+> Verifikasi visual perangkat nyata tetap belum dibuktikan.
 
 **Snapshot rancangan lama:** `293c82c` (bukan snapshot status implementasi terkini).
 

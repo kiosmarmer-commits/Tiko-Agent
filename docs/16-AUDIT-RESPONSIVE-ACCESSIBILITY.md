@@ -1,6 +1,14 @@
 # 16. Audit Responsive & Accessibility GUI
 
-> **Historical snapshot — superseded for current implementation.** Audit ini merekam kondisi sebelumnya. Klaim warna status, semantics, serta cakupan retry bisa tidak berlaku lagi setelah PR #199. Gunakan [catatan audit GUI/CLI terbaru](17-AUDIT-GUI-CLI-UX-2026-11-26.md) untuk status source terkini. Checklist perangkat nyata di §2 tetap merupakan pekerjaan verifikasi yang belum dibuktikan.
+> **Historical snapshot — superseded for current implementation.** Audit ini
+> merekam kondisi sebelumnya. Klaim warna status, semantics, serta cakupan
+> retry bisa tidak berlaku lagi setelah PR #199. Gunakan [catatan audit
+> GUI/CLI terbaru](17-AUDIT-GUI-CLI-UX-2026-11-26.md) untuk status source
+> terkini. Tambahan Desember 2026: halaman Integrasi, kartu digest dashboard,
+> syntax highlighting markdown, dan pencarian dalam sesi chat menambah surface
+> GUI baru di luar snapshot ini; fitur tersebut mengikuti konvensi tema dan
+> i18n yang sama. Checklist perangkat nyata di §2 (termasuk pembaca layar)
+> tetap merupakan pekerjaan verifikasi yang belum dibuktikan.
 
 Status saat dibuat: audit statis kode + komponen yang sudah diterapkan (Hermes S11).
 Pengujian visual nyata di perangkat fisik masih perlu verifikasi manual — daftar
