@@ -93,6 +93,49 @@ void main() {
     expect(find.text('Tidak ada isi pesan yang cocok.'), findsOneWidget);
   });
 
+  bool hasMarkedSpan(InlineSpan span) {
+    if (span is! TextSpan) return false;
+    if (span.style?.backgroundColor != null) return true;
+    return span.children?.any(hasMarkedSpan) ?? false;
+  }
+
+  testWidgets('istilah query di-highlight di judul dan snippet', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        view: buildView(
+          onSelect: (_) {},
+          onSearchMessages: (query, {required int limit}) async => [
+            {
+              'session_id': 's1',
+              'role': 'user',
+              'snippet': 'analisa data penjualan bulanan',
+              'score': 2.5,
+              'title': 'Riset penjualan',
+            },
+          ],
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'penjualan');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    final tiles = tester.widgetList<ListTile>(
+      find.byKey(const Key('msg-hit-0')),
+    );
+    expect(tiles, hasLength(1));
+    final markedTitle = hasMarkedSpan(
+      (tiles.first.title as Text).textSpan!,
+    );
+    final markedSnippet = hasMarkedSpan(
+      (tiles.first.subtitle as Text).textSpan!,
+    );
+    expect(markedTitle, isTrue);
+    expect(markedSnippet, isTrue);
+  });
+
   testWidgets('error handler ditampilkan, aplikasi tetap hidup', (
     tester,
   ) async {
