@@ -313,6 +313,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
           _MessageSearchSection(
             hits: _messageHits,
             count: _messageHits.length,
+            query: query,
             onSelect: (id) {
               widget.onSelect(id);
             },
@@ -905,11 +906,16 @@ class _MessageSearchSection extends StatelessWidget {
   const _MessageSearchSection({
     required this.hits,
     required this.count,
+    required this.query,
     required this.onSelect,
   });
 
   final List<Map<String, dynamic>> hits;
   final int count;
+
+  /// Query pencarian aktif — setiap term di-highlight di judul dan snippet
+  /// (case-insensitive), konsisten dengan pencarian dalam sesi chat.
+  final String query;
   final void Function(String sessionId) onSelect;
 
   @override
@@ -949,6 +955,22 @@ class _MessageSearchSection extends StatelessWidget {
                 final snippet = (hit['snippet'] as String? ?? '')
                     .replaceAll('\n', ' ')
                     .trim();
+                final highlightStyle = (theme.textTheme.bodySmall ??
+                        const TextStyle(fontSize: 12))
+                    .copyWith(
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  color: theme.colorScheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w600,
+                );
+                TextSpan mark(String text, TextStyle base) {
+                  var span = TextSpan(text: text, style: base);
+                  for (final term in query.trim().split(RegExp(r'\s+'))) {
+                    if (term.isEmpty) continue;
+                    span = applyQueryHighlight(span, term, highlightStyle);
+                  }
+                  return span;
+                }
+
                 return ListTile(
                   key: Key('msg-hit-$i'),
                   dense: true,
@@ -959,19 +981,19 @@ class _MessageSearchSection extends StatelessWidget {
                     size: 18,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  title: Text(
-                    title,
+                  title: Text.rich(
+                    mark(title, theme.textTheme.bodyMedium ??
+                        const TextStyle(fontSize: 14)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
                   ),
-                  subtitle: Text(
-                    snippet,
+                  subtitle: Text.rich(
+                    mark(snippet, theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ) ??
+                        const TextStyle(fontSize: 12)),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
                   ),
                   onTap: () =>
                       onSelect(hit['session_id'] as String? ?? ''),
