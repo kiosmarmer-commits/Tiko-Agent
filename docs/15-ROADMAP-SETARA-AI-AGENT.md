@@ -1058,10 +1058,19 @@ lifecycle, tool_forge, A2A/MCP). Status jujur per domain:
    (R7-lanjutan) + `db_search` untuk analitik bisnis; `buildDailyDigest`
    untuk digest harian; `kanban`/`meeting_notes`/`checkins` untuk
    operasional. Tidak ada kode baru pada tahap ini.
-5. **Self-learning loop (refleksi pasca-run + A/B skill) — masih
-   terbuka**: butuh wiring turn-end runtime + eval gate; disarankan PR
-   terpisah. Fondasi yang sudah ada: `SelfEvolutionEngine` (bandit),
-   DGM archive (F26/F27), frontier curriculum (F28), eval gate F7.
+5. **Self-learning loop (refleksi pasca-run + A/B skill) — implemented**:
+   rantai penuh terverifikasi di source. Refleksi pasca-turn:
+   `TikoRuntime._reflectOnTurn` (buffer per-sesi → `ReflectionEngine.reflect`
+   saat `minTurnsForReflection` tercapai, persist `lessons.json`, event
+   `reflection.lessons`) + `_learnOnTurn` (feed `SelfEvolutionEngine.recordTurn`
+   + sintesis skill via `SelfLearningEngine.processTurn`, event
+   `skill.synthesized`; kandidat berstatus draft). A/B gate:
+   `AbSkillTrialGate` (`ab_skill_trial.dart`) dipasang `createRuntime` —
+   kandidat diuji vs incumbent pada tugas golden (`goldenDir`:
+   `<slug>.yaml` atau fallback `skills_smoke.yaml`); verdict `keep` →
+   kandidat DITOLAK (fail-closed), tanpa golden file gate tidak memblokir.
+   Eval gate F7 menjadi bahasa penilaian yang sama. Tanpa LLM, loop tetap
+   jalan dengan reward deterministik.
 6. **Mesh/3D — ditunda**: feasible sebagai text-format (OBJ/glTF
    subset) tapi belum menjadi prioritas.
 

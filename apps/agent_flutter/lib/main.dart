@@ -1370,6 +1370,8 @@ class _AgentAppState extends State<AgentApp> {
           error: adminError,
           onRefresh: refreshAdmin,
           onNewChat: _newChatSession,
+          onSearchMessages: (query, {required int limit}) =>
+              client.searchSessions(query, limit: limit),
           onSelect: (id) {
             setState(() {
               sessionKey = id;
@@ -4031,6 +4033,7 @@ class _SessionsPage extends StatelessWidget {
     required this.onDuplicate,
     required this.onExport,
     required this.onBulkDelete,
+    this.onSearchMessages,
   });
 
   final List<SessionSummary> sessions;
@@ -4048,6 +4051,11 @@ class _SessionsPage extends StatelessWidget {
   final Future<void> Function(String id) onDuplicate;
   final Future<void> Function(String id, String format) onExport;
   final Future<void> Function(List<String> ids) onBulkDelete;
+  final Future<List<Map<String, dynamic>>> Function(
+    String query, {
+    required int limit,
+  })?
+  onSearchMessages;
 
   @override
   Widget build(BuildContext context) {
@@ -4067,6 +4075,7 @@ class _SessionsPage extends StatelessWidget {
       onDuplicate: onDuplicate,
       onExport: onExport,
       onBulkDelete: onBulkDelete,
+      onSearchMessages: onSearchMessages,
     );
   }
 }

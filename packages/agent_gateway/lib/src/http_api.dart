@@ -45,6 +45,7 @@ class HttpApiServer {
     this.deleteMemory,
     this.webRoot,
     this.listSessions,
+    this.sessionSearch,
     this.sessionMessages,
     this.uiActionHandler,
     this.surfacesProvider,
@@ -177,6 +178,14 @@ class HttpApiServer {
   final Future<bool> Function(String id)? deleteMemory;
   final String? webRoot;
   final Future<List<Map<String, dynamic>>> Function()? listSessions;
+
+  /// Pencarian isi pesan lintas sesi (query teks bebas). Handler dipasang
+  /// host; tanpa handler endpoint mengembalikan 501.
+  final Future<List<Map<String, dynamic>>> Function(
+    String query, {
+    required int limit,
+  })?
+  sessionSearch;
 
   /// Transcript of one session, oldest first. [offset] skips that many most
   /// recent messages so clients can page backwards (load-earlier).
@@ -1692,6 +1701,23 @@ class HttpApiServer {
             await (listSessions?.call() ??
                 Future.value(<Map<String, dynamic>>[]));
         _json(req, {'sessions': sessions});
+      } else if (path == '/v1/sessions/search' && req.method == 'GET') {
+        final q = (req.uri.queryParameters['q'] ?? '').trim();
+        if (q.isEmpty) {
+          _error(req, 400, 'invalid_request', 'query parameter q wajib');
+          return;
+        }
+        if (sessionSearch == null) {
+          _error(req, 501, 'not_implemented', 'session search unsupported');
+          return;
+        }
+        final limit =
+            int.tryParse(req.uri.queryParameters['limit'] ?? '') ?? 20;
+        final hits = await sessionSearch!(
+          q,
+          limit: limit.clamp(1, 50).toInt(),
+        );
+        _json(req, {'query': q, 'hits': hits});
       } else if (path == '/v1/sessions/delete-bulk' && req.method == 'POST') {
         final body =
             jsonDecode(await utf8.decoder.bind(req).join())

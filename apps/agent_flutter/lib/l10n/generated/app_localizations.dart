@@ -914,6 +914,30 @@ abstract class AppLocalizations {
   /// **'{count} hasil untuk “{query}”'**
   String searchResults(int count, String query);
 
+  /// No description provided for @searchMessagesHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari isi pesan lintas sesi (Enter)'**
+  String get searchMessagesHint;
+
+  /// No description provided for @searchMessagesFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Pencarian isi pesan gagal: {error}'**
+  String searchMessagesFailed(String error);
+
+  /// No description provided for @searchMessagesNone.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada isi pesan yang cocok.'**
+  String get searchMessagesNone;
+
+  /// No description provided for @searchMessagesSection.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi pesan ({count})'**
+  String searchMessagesSection(int count);
+
   /// No description provided for @pinnedGroup.
   ///
   /// In id, this message translates to:

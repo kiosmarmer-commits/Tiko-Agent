@@ -1214,6 +1214,10 @@ Future<void> main(List<String> args) async {
                   })
               .toList();
         },
+        sessionSearch: (query, {required int limit}) async {
+          final hits = await rt.sessions.searchSessions(query, limit: limit);
+          return [for (final h in hits) h.toJson()];
+        },
         sessionMessages: (id, {required int limit, required int offset}) async {
           // recent(limit + offset) returns the most recent window oldest
           // first; dropping the last `offset` messages yields the page that

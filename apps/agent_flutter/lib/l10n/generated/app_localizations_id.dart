@@ -463,6 +463,22 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get searchMessagesHint => 'Cari isi pesan lintas sesi (Enter)';
+
+  @override
+  String searchMessagesFailed(String error) {
+    return 'Pencarian isi pesan gagal: $error';
+  }
+
+  @override
+  String get searchMessagesNone => 'Tidak ada isi pesan yang cocok.';
+
+  @override
+  String searchMessagesSection(int count) {
+    return 'Isi pesan ($count)';
+  }
+
+  @override
   String get pinnedGroup => 'Disematkan';
 
   @override
