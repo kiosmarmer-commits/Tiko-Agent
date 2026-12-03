@@ -495,6 +495,57 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Status integrasi (GUI-P0): webhook inbound + webhook GitHub + feeds.
+  Future<Map<String, dynamic>> fetchIntegrations() async {
+    final res = await _http
+        .get(_u('/v1/integrations'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'integrations');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Watchlist feed (GUI-P0): list + add + delete + check-now.
+  Future<Map<String, dynamic>> fetchFeeds() async {
+    final res = await _http
+        .get(_u('/v1/feeds'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'feeds');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> addFeed(String url) async {
+    final res = await _http
+        .post(_u('/v1/feeds'),
+            headers: _headers, body: jsonEncode({'url': url}))
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'add feed');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<void> deleteFeed(String id) async {
+    final res = await _http
+        .delete(_u('/v1/feeds/$id'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'delete feed');
+  }
+
+  Future<Map<String, dynamic>> checkFeed(String id) async {
+    final res = await _http
+        .post(_u('/v1/feeds/$id/check'), headers: _headers)
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'check feed');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Digest harian deterministik (F5) untuk card dashboard.
+  Future<Map<String, dynamic>> fetchDigest() async {
+    final res = await _http
+        .get(_u('/v1/digest'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'digest');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Training pipeline AI lokal (T0–T5, docs/21): status consent + config,
   /// grant/revoke scope, build dataset, induksi workflow, unlearning.
   Future<Map<String, dynamic>> fetchTrainingStatus() async {

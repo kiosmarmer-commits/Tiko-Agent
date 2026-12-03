@@ -56,6 +56,12 @@ abstract class AgentRepository {
   });
   Future<PluginsToolsSnapshot> pluginsTools();
   Future<String> setPluginConsent(String plugin, String action);
+  Future<Map<String, dynamic>> integrations();
+  Future<List<Map<String, dynamic>>> feeds();
+  Future<Map<String, dynamic>> addFeed(String url);
+  Future<void> deleteFeed(String id);
+  Future<Map<String, dynamic>> checkFeed(String id);
+  Future<Map<String, dynamic>> digest();
   Future<HooksSnapshot> hooks();
   Future<HooksSnapshot> addHook(Map<String, dynamic> body);
   Future<HooksSnapshot> updateHook(int index, Map<String, dynamic> body);
@@ -364,6 +370,34 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<HooksSnapshot> hooks() async =>
       HooksSnapshot.fromMap(await _guard(_client.fetchHooks));
+
+  @override
+  Future<Map<String, dynamic>> integrations() async =>
+      _guard(_client.fetchIntegrations);
+
+  @override
+  Future<List<Map<String, dynamic>>> feeds() async {
+    final res = await _guard(_client.fetchFeeds);
+    return (res['feeds'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> addFeed(String url) async =>
+      _guard(() => _client.addFeed(url));
+
+  @override
+  Future<void> deleteFeed(String id) async =>
+      _guard(() => _client.deleteFeed(id));
+
+  @override
+  Future<Map<String, dynamic>> checkFeed(String id) async =>
+      _guard(() => _client.checkFeed(id));
+
+  @override
+  Future<Map<String, dynamic>> digest() async => _guard(_client.fetchDigest);
 
   @override
   Future<HooksSnapshot> addHook(Map<String, dynamic> body) async =>

@@ -2617,5 +2617,131 @@
   "shortcutSwitchSession": "Pindah sesi sebelumnya/berikutnya",
   "shortcutComposer": "Kirim pesan / baris baru di composer",
   "shortcutEscape": "Tutup panel/dialog aktif",
-  "shortcutOpenCheatSheet": "Shortcut keyboard"
+  "shortcutOpenCheatSheet": "Shortcut keyboard",
+  "navRouteIntegrations": "Integrasi",
+  "@navRouteIntegrations": {},
+  "integrationsTitle": "Integrasi",
+  "@integrationsTitle": {},
+  "integrationsSubtitle": "Webhook, feed, dan status koneksi layanan eksternal.",
+  "@integrationsSubtitle": {},
+  "sectionGithubWebhook": "Webhook GitHub",
+  "@sectionGithubWebhook": {},
+  "githubWebhookActive": "Aktif di {route}",
+  "@githubWebhookActive": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "githubWebhookInactive": "Belum aktif — set env {env} (minimal 16 karakter) lalu restart daemon.",
+  "@githubWebhookInactive": {
+    "placeholders": {
+      "env": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionWebhooksIn": "Webhook inbound",
+  "@sectionWebhooksIn": {},
+  "webhooksInEmpty": "Belum ada webhook inbound. Konfigurasi di data/webhooks_in.json atau lewat dokumen 05 §3c.",
+  "@webhooksInEmpty": {},
+  "webhookInTarget": "Target: {target}",
+  "@webhookInTarget": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "webhookInSecret": "Secret: {masked}",
+  "@webhookInSecret": {
+    "placeholders": {
+      "masked": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionFeeds": "Feed pantauan",
+  "@sectionFeeds": {},
+  "feedsEmpty": "Belum ada feed pantauan. Tambahkan URL RSS/Atom.",
+  "@feedsEmpty": {},
+  "feedUrlLabel": "URL feed RSS/Atom",
+  "@feedUrlLabel": {},
+  "feedAdd": "Tambah",
+  "@feedAdd": {},
+  "feedCheckNow": "Cek sekarang",
+  "@feedCheckNow": {},
+  "feedCheckResult": "{count} item baru",
+  "@feedCheckResult": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedCheckNoNew": "Tidak ada item baru",
+  "@feedCheckNoNew": {},
+  "feedAdded": "Feed ditambahkan",
+  "@feedAdded": {},
+  "feedAddFailed": "Gagal tambah feed: {error}",
+  "@feedAddFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "feedDeleted": "Feed dihapus",
+  "@feedDeleted": {},
+  "feedDeleteFailed": "Gagal hapus feed: {error}",
+  "@feedDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "feedCheckFailed": "Gagal cek feed: {error}",
+  "@feedCheckFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteFeedTitle": "Hapus feed?",
+  "@deleteFeedTitle": {},
+  "deleteFeedBody": "Hapus {url} dari daftar pantauan?",
+  "@deleteFeedBody": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "feedCheckRunning": "Mengecek…",
+  "@feedCheckRunning": {},
+  "digestCardTitle": "Digest harian",
+  "@digestCardTitle": {},
+  "digestEmpty": "Digest belum tersedia.",
+  "@digestEmpty": {},
+  "digestLoadFailed": "Digest gagal dimuat: {error}",
+  "@digestLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "integrationsLoadFailed": "Gagal memuat integrasi: {error}",
+  "@integrationsLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshLabel": "Muat ulang",
+  "@refreshLabel": {}
 }

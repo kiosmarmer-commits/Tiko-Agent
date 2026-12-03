@@ -29,6 +29,7 @@ String routeLabel(AppLocalizations loc, AppRoute route) => switch (route) {
       AppRoute.events => loc.navRouteEvents,
       AppRoute.logs => loc.navRouteLogs,
       AppRoute.hooks => loc.navRouteHooks,
+      AppRoute.integrations => loc.navRouteIntegrations,
       AppRoute.settings => loc.navRouteSettings,
     };
 

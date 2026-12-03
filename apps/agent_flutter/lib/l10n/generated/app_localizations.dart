@@ -5053,6 +5053,186 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Shortcut keyboard'**
   String get shortcutOpenCheatSheet;
+
+  /// No description provided for @navRouteIntegrations.
+  ///
+  /// In id, this message translates to:
+  /// **'Integrasi'**
+  String get navRouteIntegrations;
+
+  /// No description provided for @integrationsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Integrasi'**
+  String get integrationsTitle;
+
+  /// No description provided for @integrationsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Webhook, feed, dan status koneksi layanan eksternal.'**
+  String get integrationsSubtitle;
+
+  /// No description provided for @sectionGithubWebhook.
+  ///
+  /// In id, this message translates to:
+  /// **'Webhook GitHub'**
+  String get sectionGithubWebhook;
+
+  /// No description provided for @githubWebhookActive.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktif di {route}'**
+  String githubWebhookActive(String route);
+
+  /// No description provided for @githubWebhookInactive.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum aktif — set env {env} (minimal 16 karakter) lalu restart daemon.'**
+  String githubWebhookInactive(String env);
+
+  /// No description provided for @sectionWebhooksIn.
+  ///
+  /// In id, this message translates to:
+  /// **'Webhook inbound'**
+  String get sectionWebhooksIn;
+
+  /// No description provided for @webhooksInEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada webhook inbound. Konfigurasi di data/webhooks_in.json atau lewat dokumen 05 §3c.'**
+  String get webhooksInEmpty;
+
+  /// No description provided for @webhookInTarget.
+  ///
+  /// In id, this message translates to:
+  /// **'Target: {target}'**
+  String webhookInTarget(String target);
+
+  /// No description provided for @webhookInSecret.
+  ///
+  /// In id, this message translates to:
+  /// **'Secret: {masked}'**
+  String webhookInSecret(String masked);
+
+  /// No description provided for @sectionFeeds.
+  ///
+  /// In id, this message translates to:
+  /// **'Feed pantauan'**
+  String get sectionFeeds;
+
+  /// No description provided for @feedsEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada feed pantauan. Tambahkan URL RSS/Atom.'**
+  String get feedsEmpty;
+
+  /// No description provided for @feedUrlLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'URL feed RSS/Atom'**
+  String get feedUrlLabel;
+
+  /// No description provided for @feedAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah'**
+  String get feedAdd;
+
+  /// No description provided for @feedCheckNow.
+  ///
+  /// In id, this message translates to:
+  /// **'Cek sekarang'**
+  String get feedCheckNow;
+
+  /// No description provided for @feedCheckResult.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} item baru'**
+  String feedCheckResult(int count);
+
+  /// No description provided for @feedCheckNoNew.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada item baru'**
+  String get feedCheckNoNew;
+
+  /// No description provided for @feedAdded.
+  ///
+  /// In id, this message translates to:
+  /// **'Feed ditambahkan'**
+  String get feedAdded;
+
+  /// No description provided for @feedAddFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal tambah feed: {error}'**
+  String feedAddFailed(String error);
+
+  /// No description provided for @feedDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Feed dihapus'**
+  String get feedDeleted;
+
+  /// No description provided for @feedDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal hapus feed: {error}'**
+  String feedDeleteFailed(String error);
+
+  /// No description provided for @feedCheckFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal cek feed: {error}'**
+  String feedCheckFailed(String error);
+
+  /// No description provided for @deleteFeedTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus feed?'**
+  String get deleteFeedTitle;
+
+  /// No description provided for @deleteFeedBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus {url} dari daftar pantauan?'**
+  String deleteFeedBody(String url);
+
+  /// No description provided for @feedCheckRunning.
+  ///
+  /// In id, this message translates to:
+  /// **'Mengecek…'**
+  String get feedCheckRunning;
+
+  /// No description provided for @digestCardTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Digest harian'**
+  String get digestCardTitle;
+
+  /// No description provided for @digestEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Digest belum tersedia.'**
+  String get digestEmpty;
+
+  /// No description provided for @digestLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Digest gagal dimuat: {error}'**
+  String digestLoadFailed(String error);
+
+  /// No description provided for @integrationsLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memuat integrasi: {error}'**
+  String integrationsLoadFailed(String error);
+
+  /// No description provided for @refreshLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang'**
+  String get refreshLabel;
 }
 
 class _AppLocalizationsDelegate

@@ -2979,4 +2979,118 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get shortcutOpenCheatSheet => 'Shortcut keyboard';
+
+  @override
+  String get navRouteIntegrations => 'Integrasi';
+
+  @override
+  String get integrationsTitle => 'Integrasi';
+
+  @override
+  String get integrationsSubtitle =>
+      'Webhook, feed, dan status koneksi layanan eksternal.';
+
+  @override
+  String get sectionGithubWebhook => 'Webhook GitHub';
+
+  @override
+  String githubWebhookActive(String route) {
+    return 'Aktif di $route';
+  }
+
+  @override
+  String githubWebhookInactive(String env) {
+    return 'Belum aktif — set env $env (minimal 16 karakter) lalu restart daemon.';
+  }
+
+  @override
+  String get sectionWebhooksIn => 'Webhook inbound';
+
+  @override
+  String get webhooksInEmpty =>
+      'Belum ada webhook inbound. Konfigurasi di data/webhooks_in.json atau lewat dokumen 05 §3c.';
+
+  @override
+  String webhookInTarget(String target) {
+    return 'Target: $target';
+  }
+
+  @override
+  String webhookInSecret(String masked) {
+    return 'Secret: $masked';
+  }
+
+  @override
+  String get sectionFeeds => 'Feed pantauan';
+
+  @override
+  String get feedsEmpty => 'Belum ada feed pantauan. Tambahkan URL RSS/Atom.';
+
+  @override
+  String get feedUrlLabel => 'URL feed RSS/Atom';
+
+  @override
+  String get feedAdd => 'Tambah';
+
+  @override
+  String get feedCheckNow => 'Cek sekarang';
+
+  @override
+  String feedCheckResult(int count) {
+    return '$count item baru';
+  }
+
+  @override
+  String get feedCheckNoNew => 'Tidak ada item baru';
+
+  @override
+  String get feedAdded => 'Feed ditambahkan';
+
+  @override
+  String feedAddFailed(String error) {
+    return 'Gagal tambah feed: $error';
+  }
+
+  @override
+  String get feedDeleted => 'Feed dihapus';
+
+  @override
+  String feedDeleteFailed(String error) {
+    return 'Gagal hapus feed: $error';
+  }
+
+  @override
+  String feedCheckFailed(String error) {
+    return 'Gagal cek feed: $error';
+  }
+
+  @override
+  String get deleteFeedTitle => 'Hapus feed?';
+
+  @override
+  String deleteFeedBody(String url) {
+    return 'Hapus $url dari daftar pantauan?';
+  }
+
+  @override
+  String get feedCheckRunning => 'Mengecek…';
+
+  @override
+  String get digestCardTitle => 'Digest harian';
+
+  @override
+  String get digestEmpty => 'Digest belum tersedia.';
+
+  @override
+  String digestLoadFailed(String error) {
+    return 'Digest gagal dimuat: $error';
+  }
+
+  @override
+  String integrationsLoadFailed(String error) {
+    return 'Gagal memuat integrasi: $error';
+  }
+
+  @override
+  String get refreshLabel => 'Muat ulang';
 }

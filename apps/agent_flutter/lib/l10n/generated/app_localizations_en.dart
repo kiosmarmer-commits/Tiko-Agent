@@ -2975,4 +2975,118 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutOpenCheatSheet => 'Keyboard shortcuts';
+
+  @override
+  String get navRouteIntegrations => 'Integrations';
+
+  @override
+  String get integrationsTitle => 'Integrations';
+
+  @override
+  String get integrationsSubtitle =>
+      'Webhooks, feeds, and external service connection status.';
+
+  @override
+  String get sectionGithubWebhook => 'GitHub webhook';
+
+  @override
+  String githubWebhookActive(String route) {
+    return 'Active on $route';
+  }
+
+  @override
+  String githubWebhookInactive(String env) {
+    return 'Not active — set env $env (at least 16 characters) then restart the daemon.';
+  }
+
+  @override
+  String get sectionWebhooksIn => 'Inbound webhooks';
+
+  @override
+  String get webhooksInEmpty =>
+      'No inbound webhooks yet. Configure in data/webhooks_in.json or see docs 05 §3c.';
+
+  @override
+  String webhookInTarget(String target) {
+    return 'Target: $target';
+  }
+
+  @override
+  String webhookInSecret(String masked) {
+    return 'Secret: $masked';
+  }
+
+  @override
+  String get sectionFeeds => 'Watched feeds';
+
+  @override
+  String get feedsEmpty => 'No watched feeds yet. Add an RSS/Atom URL.';
+
+  @override
+  String get feedUrlLabel => 'RSS/Atom feed URL';
+
+  @override
+  String get feedAdd => 'Add';
+
+  @override
+  String get feedCheckNow => 'Check now';
+
+  @override
+  String feedCheckResult(int count) {
+    return '$count new items';
+  }
+
+  @override
+  String get feedCheckNoNew => 'No new items';
+
+  @override
+  String get feedAdded => 'Feed added';
+
+  @override
+  String feedAddFailed(String error) {
+    return 'Failed to add feed: $error';
+  }
+
+  @override
+  String get feedDeleted => 'Feed removed';
+
+  @override
+  String feedDeleteFailed(String error) {
+    return 'Failed to remove feed: $error';
+  }
+
+  @override
+  String feedCheckFailed(String error) {
+    return 'Failed to check feed: $error';
+  }
+
+  @override
+  String get deleteFeedTitle => 'Remove feed?';
+
+  @override
+  String deleteFeedBody(String url) {
+    return 'Remove $url from the watchlist?';
+  }
+
+  @override
+  String get feedCheckRunning => 'Checking…';
+
+  @override
+  String get digestCardTitle => 'Daily digest';
+
+  @override
+  String get digestEmpty => 'Digest not available yet.';
+
+  @override
+  String digestLoadFailed(String error) {
+    return 'Failed to load digest: $error';
+  }
+
+  @override
+  String integrationsLoadFailed(String error) {
+    return 'Failed to load integrations: $error';
+  }
+
+  @override
+  String get refreshLabel => 'Refresh';
 }
