@@ -79,6 +79,399 @@ final RegExp _imageLine = RegExp(r'^!\[(.*?)\]\(([^)\s]+)\)$');
 final RegExp _taskOpen = RegExp(r'^\[ \]\s+');
 final RegExp _taskDone = RegExp(r'^\[[xX]\]\s+');
 
+/// Syntax highlight minimal pure-Dark (tanpa dependensi) untuk code fence:
+/// komentar, string, angka, dan kata kunci per keluarga bahasa. Bukan
+/// parser penuh — pewarnaan regex per token; bahasa tak dikenal tetap
+/// mendapat komentar/string/angka tanpa kata kunci (fail-open).
+abstract final class MdSyntax {
+  static const _keywordsDart = [
+    'abstract',
+    'as',
+    'async',
+    'await',
+    'break',
+    'case',
+    'catch',
+    'class',
+    'const',
+    'continue',
+    'default',
+    'do',
+    'else',
+    'enum',
+    'extends',
+    'extension',
+    'external',
+    'factory',
+    'false',
+    'final',
+    'finally',
+    'for',
+    'get',
+    'if',
+    'implements',
+    'import',
+    'in',
+    'interface',
+    'is',
+    'late',
+    'library',
+    'mixin',
+    'new',
+    'null',
+    'on',
+    'part',
+    'required',
+    'rethrow',
+    'return',
+    'sealed',
+    'set',
+    'show',
+    'static',
+    'super',
+    'switch',
+    'sync',
+    'this',
+    'throw',
+    'true',
+    'try',
+    'typedef',
+    'var',
+    'void',
+    'while',
+    'with',
+    'yield',
+  ];
+  static const _keywordsJs = [
+    'async',
+    'await',
+    'break',
+    'case',
+    'catch',
+    'class',
+    'const',
+    'continue',
+    'default',
+    'delete',
+    'do',
+    'else',
+    'export',
+    'extends',
+    'false',
+    'finally',
+    'for',
+    'function',
+    'if',
+    'import',
+    'in',
+    'instanceof',
+    'let',
+    'new',
+    'null',
+    'return',
+    'super',
+    'switch',
+    'this',
+    'throw',
+    'true',
+    'try',
+    'typeof',
+    'undefined',
+    'var',
+    'void',
+    'while',
+    'yield',
+  ];
+  static const _keywordsPython = [
+    'and',
+    'as',
+    'assert',
+    'async',
+    'await',
+    'break',
+    'class',
+    'continue',
+    'def',
+    'del',
+    'elif',
+    'else',
+    'except',
+    'False',
+    'finally',
+    'for',
+    'from',
+    'global',
+    'if',
+    'import',
+    'in',
+    'is',
+    'lambda',
+    'None',
+    'not',
+    'or',
+    'pass',
+    'raise',
+    'return',
+    'self',
+    'True',
+    'try',
+    'while',
+    'with',
+    'yield',
+  ];
+  static const _keywordsGo = [
+    'break',
+    'case',
+    'chan',
+    'const',
+    'continue',
+    'default',
+    'defer',
+    'else',
+    'fallthrough',
+    'for',
+    'func',
+    'go',
+    'goto',
+    'if',
+    'import',
+    'interface',
+    'map',
+    'nil',
+    'package',
+    'range',
+    'return',
+    'select',
+    'struct',
+    'switch',
+    'type',
+    'var',
+  ];
+  static const _keywordsRust = [
+    'as',
+    'async',
+    'await',
+    'break',
+    'const',
+    'continue',
+    'crate',
+    'dyn',
+    'else',
+    'enum',
+    'extern',
+    'false',
+    'fn',
+    'for',
+    'if',
+    'impl',
+    'in',
+    'let',
+    'loop',
+    'match',
+    'mod',
+    'move',
+    'mut',
+    'pub',
+    'ref',
+    'return',
+    'self',
+    'static',
+    'struct',
+    'super',
+    'trait',
+    'true',
+    'type',
+    'unsafe',
+    'use',
+    'where',
+    'while',
+  ];
+  static const _keywordsSql = [
+    'AND',
+    'AS',
+    'ASC',
+    'BY',
+    'CREATE',
+    'DELETE',
+    'DESC',
+    'DISTINCT',
+    'DROP',
+    'FROM',
+    'GROUP',
+    'HAVING',
+    'IN',
+    'INNER',
+    'INSERT',
+    'INTO',
+    'JOIN',
+    'LEFT',
+    'LIMIT',
+    'NOT',
+    'NULL',
+    'ON',
+    'OR',
+    'ORDER',
+    'OUTER',
+    'RIGHT',
+    'SELECT',
+    'SET',
+    'TABLE',
+    'UPDATE',
+    'VALUES',
+    'WHERE',
+  ];
+
+  static Set<String> _keywordsFor(String? lang) {
+    final l = (lang ?? '').toLowerCase();
+    if (const {
+      'dart',
+      'kt',
+      'kotlin',
+      'java',
+      'c',
+      'cpp',
+      'cs',
+      'swift',
+    }.contains(l)) {
+      return _keywordsDart.toSet();
+    }
+    if (const {
+      'js',
+      'jsx',
+      'ts',
+      'tsx',
+      'javascript',
+      'typescript',
+    }.contains(l)) {
+      return _keywordsJs.toSet();
+    }
+    if (const {
+      'py',
+      'python',
+      'rb',
+      'ruby',
+      'sh',
+      'bash',
+      'yaml',
+      'yml',
+    }.contains(l)) {
+      return _keywordsPython.toSet();
+    }
+    if (const {'go', 'rust'}.contains(l)) {
+      return l == 'go' ? _keywordsGo.toSet() : _keywordsRust.toSet();
+    }
+    if (const {'sql', 'sqlite'}.contains(l)) return _keywordsSql.toSet();
+    if (const {'json'}.contains(l)) return {'true', 'false', 'null'};
+    return const {};
+  }
+
+  /// Master regex per baris: string | angka | kata. Komentar ditangani
+  /// terpisah per keluarga (urutan evaluasi: komentar dulu supaya `//` di
+  /// dalam string tetap string).
+  static final _token = RegExp(
+    '("(?:[^"\\\\]|\\\\.)*"?|'
+        "\\'(?:[^'\\\\]|\\\\.)*\\'?"
+        '|`[^`]*`|'
+        r'\b\d+(?:\.\d+)?\b|'
+        r'[A-Za-z_][A-Za-z0-9_]*)',
+  );
+
+  static String? _lineComment(String? lang) {
+    final l = (lang ?? '').toLowerCase();
+    if (const {'sql', 'sqlite'}.contains(l)) return '--';
+    if (const {
+      'py',
+      'python',
+      'rb',
+      'ruby',
+      'sh',
+      'bash',
+      'yaml',
+      'yml',
+    }.contains(l)) {
+      return '#';
+    }
+    if (l.isEmpty) return null;
+    return '//';
+  }
+
+  /// Pisahkan [code] menjadi TextSpan berwarna. [base] adalah gaya teks
+  /// kode monospace; warna token ditentukan tema (light/dark).
+  static List<TextSpan> highlight(
+    String code,
+    String? lang, {
+    required TextStyle base,
+    required Color commentColor,
+    required Color stringColor,
+    required Color keywordColor,
+    required Color numberColor,
+  }) {
+    final keywords = _keywordsFor(lang);
+    final commentPrefix = _lineComment(lang);
+    final spans = <TextSpan>[];
+
+    void plain(String text) {
+      if (text.isNotEmpty) spans.add(TextSpan(text: text));
+    }
+
+    void tokenize(String line) {
+      var pos = 0;
+      for (final m in _token.allMatches(line)) {
+        if (m.start < pos) continue;
+        plain(line.substring(pos, m.start));
+        final token = m.group(0)!;
+        final style =
+            token.startsWith('"') ||
+                token.startsWith("'") ||
+                token.startsWith('`')
+            ? base.copyWith(color: stringColor)
+            : int.tryParse(token) != null || double.tryParse(token) != null
+            ? base.copyWith(color: numberColor)
+            : keywords.contains(token)
+            ? base.copyWith(color: keywordColor)
+            : null;
+        spans.add(TextSpan(text: token, style: style));
+        pos = m.end;
+      }
+      plain(line.substring(pos));
+    }
+
+    final lines = const LineSplitter().convert(code);
+    for (var li = 0; li < lines.length; li++) {
+      if (li > 0) spans.add(const TextSpan(text: '\n'));
+      final line = lines[li];
+      if (commentPrefix != null) {
+        final idx = line.indexOf(commentPrefix);
+        if (idx == 0) {
+          spans.add(
+            TextSpan(
+              text: line,
+              style: base.copyWith(color: commentColor),
+            ),
+          );
+          continue;
+        }
+        // Komentar di tengah baris hanya bila tidak di dalam string yang
+        // sudah dibuka — pendekatan sederhana: hitung jumlah tanda kutip.
+        if (idx > 0 &&
+            "'".allMatches(line.substring(0, idx)).length % 2 == 0 &&
+            '"'.allMatches(line.substring(0, idx)).length % 2 == 0) {
+          tokenize(line.substring(0, idx));
+          spans.add(
+            TextSpan(
+              text: line.substring(idx),
+              style: base.copyWith(color: commentColor),
+            ),
+          );
+          continue;
+        }
+      }
+      tokenize(line);
+    }
+    return spans;
+  }
+}
+
 /// Task list (GFM): `null` = bukan task, `false`/`true` = status kotak.
 bool? _taskState(String item) {
   if (_taskOpen.hasMatch(item)) return false;
@@ -115,10 +508,12 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
         code.add(candidate);
         i++;
       }
-      blocks.add(MdCode(
-        lang: lang != null && lang.isNotEmpty ? lang : null,
-        code: code.join('\n'),
-      ));
+      blocks.add(
+        MdCode(
+          lang: lang != null && lang.isNotEmpty ? lang : null,
+          code: code.join('\n'),
+        ),
+      );
       if (!closed) break;
       continue;
     }
@@ -128,10 +523,7 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
     }
     final heading = _heading.firstMatch(line);
     if (heading != null) {
-      blocks.add(MdHeading(
-        heading.group(1)!.length,
-        heading.group(2)!.trim(),
-      ));
+      blocks.add(MdHeading(heading.group(1)!.length, heading.group(2)!.trim()));
       i++;
       continue;
     }
@@ -167,11 +559,13 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
       }
       // Task state dihitung sebelum lanjutan baris digabung, jadi lepaskan
       // penanda `[ ]`/`[x]` dari teks item di sini.
-      blocks.add(MdList(
-        ordered: ordered,
-        items: [for (final item in items) _stripTaskMarker(item)],
-        checked: checked,
-      ));
+      blocks.add(
+        MdList(
+          ordered: ordered,
+          items: [for (final item in items) _stripTaskMarker(item)],
+          checked: checked,
+        ),
+      );
       continue;
     }
     if (line.trimLeft().startsWith('>')) {
@@ -179,17 +573,20 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
       i++;
       while (i < lines.length && lines[i].trim().isNotEmpty) {
         final q = lines[i];
-        quote.add(q.trimLeft().startsWith('>')
-            ? q.trimLeft().substring(1).trim()
-            : q.trim());
+        quote.add(
+          q.trimLeft().startsWith('>')
+              ? q.trimLeft().substring(1).trim()
+              : q.trim(),
+        );
         i++;
       }
       blocks.add(MdQuote(quote.join(' ')));
       continue;
     }
-    if (line.contains('|') && i + 1 < lines.length && _tableSep.hasMatch(lines[i + 1])) {
-      final header =
-          splitTableRow(line).where((c) => c.isNotEmpty).toList();
+    if (line.contains('|') &&
+        i + 1 < lines.length &&
+        _tableSep.hasMatch(lines[i + 1])) {
+      final header = splitTableRow(line).where((c) => c.isNotEmpty).toList();
       if (header.isNotEmpty) {
         i += 2;
         final rows = <List<String>>[];
@@ -205,10 +602,12 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
     }
     final imageLine = _imageLine.firstMatch(line.trim());
     if (imageLine != null) {
-      blocks.add(MdImage(
-        url: imageLine.group(2)!,
-        alt: imageLine.group(1)?.trim() ?? '',
-      ));
+      blocks.add(
+        MdImage(
+          url: imageLine.group(2)!,
+          alt: imageLine.group(1)?.trim() ?? '',
+        ),
+      );
       i++;
       continue;
     }
@@ -272,59 +671,63 @@ TextSpan buildInlineSpans(
       spans.add(TextSpan(text: text.substring(last, m.start)));
     }
     if (m.group(1) != null) {
-      spans.add(TextSpan(
-        text: m.group(2),
-        style: base.copyWith(fontWeight: FontWeight.w700),
-      ));
+      spans.add(
+        TextSpan(
+          text: m.group(2),
+          style: base.copyWith(fontWeight: FontWeight.w700),
+        ),
+      );
     } else if (m.group(3) != null) {
-      spans.add(TextSpan(
-        text: m.group(4),
-        style: base.copyWith(fontStyle: FontStyle.italic),
-      ));
+      spans.add(
+        TextSpan(
+          text: m.group(4),
+          style: base.copyWith(fontStyle: FontStyle.italic),
+        ),
+      );
     } else if (m.group(5) != null) {
       spans.add(TextSpan(text: m.group(6), style: codeStyle));
     } else if (m.group(7) != null) {
       final url = m.group(9)!;
       final alt = m.group(8) ?? '';
-      spans.add(WidgetSpan(
-        alignment: PlaceholderAlignment.middle,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 220, maxWidth: 420),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.network(
-              url,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => Text(
-                alt.isEmpty ? '[gambar gagal dimuat]' : '[gambar: $alt]',
-                style: base.copyWith(fontStyle: FontStyle.italic),
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 220, maxWidth: 420),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Text(
+                  alt.isEmpty ? '[gambar gagal dimuat]' : '[gambar: $alt]',
+                  style: base.copyWith(fontStyle: FontStyle.italic),
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
     } else if (m.group(10) != null) {
       TapGestureRecognizer? recognizer;
       if (onOpenLink != null) {
         final urlText = m.group(12)!;
         final uri = Uri.tryParse(urlText);
-        if (uri != null &&
-            (uri.scheme == 'http' || uri.scheme == 'https')) {
-          recognizer = TapGestureRecognizer()
-            ..onTap = () => onOpenLink(uri);
+        if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+          recognizer = TapGestureRecognizer()..onTap = () => onOpenLink(uri);
           onRecognizer?.call(recognizer);
         }
       }
-      spans.add(TextSpan(
-        text: m.group(11),
-        style: linkStyle,
-        recognizer: recognizer,
-      ));
+      spans.add(
+        TextSpan(text: m.group(11), style: linkStyle, recognizer: recognizer),
+      );
     } else if (m.group(13) != null) {
-      spans.add(TextSpan(
-        text: m.group(14),
-        style: base.copyWith(decoration: TextDecoration.lineThrough),
-      ));
+      spans.add(
+        TextSpan(
+          text: m.group(14),
+          style: base.copyWith(decoration: TextDecoration.lineThrough),
+        ),
+      );
     }
     last = m.end;
   }
@@ -345,9 +748,9 @@ class MarkdownLinkScope extends InheritedWidget {
 
   final void Function(Uri url) onOpenLink;
 
-  static void Function(Uri url)? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<MarkdownLinkScope>()
-          ?.onOpenLink;
+  static void Function(Uri url)? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<MarkdownLinkScope>()
+      ?.onOpenLink;
 
   @override
   bool updateShouldNotify(MarkdownLinkScope oldWidget) =>
@@ -418,7 +821,10 @@ class TikoMarkdownView extends StatelessWidget {
           ),
           child: SelectableText(
             text,
-            style: base.copyWith(fontStyle: FontStyle.italic, color: theme.colorScheme.onSurfaceVariant),
+            style: base.copyWith(
+              fontStyle: FontStyle.italic,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         );
       case MdList(:final ordered, :final items, :final checked):
@@ -445,7 +851,8 @@ class TikoMarkdownView extends StatelessWidget {
                           : Text(
                               ordered ? '${i + 1}.' : '\u2022',
                               style: base.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant),
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                     ),
                     Expanded(
@@ -550,7 +957,9 @@ class TikoMarkdownView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Row(
@@ -608,13 +1017,20 @@ class _MdCodeBlock extends StatelessWidget {
                 Expanded(
                   child: Text(
                     lang ?? 'kode',
-                    style: TextStyle(fontSize: 11, color: onSurface.withValues(alpha: 0.6)),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: onSurface.withValues(alpha: 0.6),
+                    ),
                   ),
                 ),
                 IconButton(
                   key: const Key('md-code-copy'),
                   tooltip: 'Salin kode',
-                  icon: Icon(Icons.copy_rounded, size: 14, color: onSurface.withValues(alpha: 0.7)),
+                  icon: Icon(
+                    Icons.copy_rounded,
+                    size: 14,
+                    color: onSurface.withValues(alpha: 0.7),
+                  ),
                   onPressed: () => _copy(context),
                   visualDensity: VisualDensity.compact,
                 ),
@@ -625,13 +1041,31 @@ class _MdCodeBlock extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: SelectableText(
-                code,
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                  height: 1.5,
-                  color: onSurface,
+              child: SelectableText.rich(
+                TextSpan(
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                    height: 1.5,
+                    color: onSurface,
+                  ),
+                  children: MdSyntax.highlight(
+                    code,
+                    lang,
+                    base: TextStyle(color: onSurface),
+                    commentColor: theme.brightness == Brightness.dark
+                        ? const Color(0xFF7F848E)
+                        : const Color(0xFF6A737D),
+                    stringColor: theme.brightness == Brightness.dark
+                        ? const Color(0xFF98C379)
+                        : const Color(0xFF22863A),
+                    keywordColor: theme.brightness == Brightness.dark
+                        ? const Color(0xFF61AFEF)
+                        : const Color(0xFF0033B3),
+                    numberColor: theme.brightness == Brightness.dark
+                        ? const Color(0xFFD19A66)
+                        : const Color(0xFFB35000),
+                  ),
                 ),
               ),
             ),
@@ -644,7 +1078,10 @@ class _MdCodeBlock extends StatelessWidget {
   void _copy(BuildContext context) {
     unawaited(Clipboard.setData(ClipboardData(text: code)));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Kode tersalin'), duration: Duration(seconds: 1)),
+      const SnackBar(
+        content: Text('Kode tersalin'),
+        duration: Duration(seconds: 1),
+      ),
     );
   }
 }
