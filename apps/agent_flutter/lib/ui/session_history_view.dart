@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -27,6 +29,7 @@ class SessionHistoryView extends StatefulWidget {
     this.onNewChat,
     this.error,
     this.embedded = false,
+    this.onSearchMessages,
   });
 
   final List<SessionSummary> sessions;
@@ -46,12 +49,50 @@ class SessionHistoryView extends StatefulWidget {
   final VoidCallback? onNewChat;
   final bool embedded;
 
+  /// Pencarian isi pesan lintas sesi (REST /v1/sessions/search). Bila null,
+  /// fitur tidak tampil (host lama / daemon tanpa dukungan).
+  final Future<List<Map<String, dynamic>>> Function(
+    String query, {
+    required int limit,
+  })?
+  onSearchMessages;
+
   @override
   State<SessionHistoryView> createState() => _SessionHistoryViewState();
 }
 
 class _SessionHistoryViewState extends State<SessionHistoryView> {
   final search = TextEditingController();
+  List<Map<String, dynamic>> _messageHits = [];
+  bool _searchingMessages = false;
+  bool _messageHitsRan = false;
+  String? _messageSearchError;
+
+  Future<void> _runMessageSearch(String query) async {
+    final handler = widget.onSearchMessages;
+    if (handler == null || query.trim().isEmpty) return;
+    setState(() {
+      _searchingMessages = true;
+      _messageSearchError = null;
+    });
+    try {
+      final hits = await handler(query.trim(), limit: 20);
+      if (!mounted) return;
+      setState(() {
+        _messageHits = hits;
+        _searchingMessages = false;
+        _messageHitsRan = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _messageHits = [];
+        _searchingMessages = false;
+        _messageHitsRan = true;
+        _messageSearchError = '$e';
+      });
+    }
+  }
   String viewFilter = 'all';
   String? channelFilter;
   String? metaFilter;
@@ -203,9 +244,13 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
           child: TextField(
             controller: search,
             onChanged: (_) => setState(() {}),
+            onSubmitted: (value) => unawaited(_runMessageSearch(value)),
+            textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: loc.searchHistoryHint,
+              hintText: widget.onSearchMessages == null
+                  ? loc.searchHistoryHint
+                  : loc.searchMessagesHint,
               isDense: true,
               suffixIcon: query.isEmpty
                   ? null
@@ -213,7 +258,11 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                       tooltip: loc.clearSearchTooltip,
                       onPressed: () {
                         search.clear();
-                        setState(() {});
+                        setState(() {
+                          _messageHits = [];
+                          _messageHitsRan = false;
+                          _messageSearchError = null;
+                        });
                       },
                       icon: const Icon(Icons.close),
                     ),
@@ -241,6 +290,41 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                 loc.searchResults(filtered.length, search.text.trim()),
                 style: TextStyle(color: context.simpulMuted, fontSize: 12),
               ),
+            ),
+          ),
+        if (_searchingMessages)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Center(child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )),
+          )
+        else if (_messageSearchError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              loc.searchMessagesFailed(_messageSearchError!),
+              style: TextStyle(color: context.simpulDanger, fontSize: 12),
+            ),
+          )
+        else if (query.isNotEmpty && _messageHits.isNotEmpty)
+          _MessageSearchSection(
+            hits: _messageHits,
+            count: _messageHits.length,
+            onSelect: (id) {
+              widget.onSelect(id);
+            },
+          )
+        else if (query.isNotEmpty &&
+            widget.onSearchMessages != null &&
+            _messageHitsRan)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              loc.searchMessagesNone,
+              style: TextStyle(color: context.simpulMuted, fontSize: 12),
             ),
           ),
         if (widget.loading) StatusViews.loadingBanner(context),
@@ -813,4 +897,90 @@ String _sessionGroupLabel(AppLocalizations loc, String raw) {
   if (days == 1) return loc.yesterdayGroup;
   if (days < 7) return loc.thisWeekGroup;
   return loc.olderGroup;
+}
+
+/// Hasil pencarian isi pesan lintas sesi: tile ringkas per hit — judul sesi
+/// (fallback id), chip role, snippet — tap membuka sesi asal.
+class _MessageSearchSection extends StatelessWidget {
+  const _MessageSearchSection({
+    required this.hits,
+    required this.count,
+    required this.onSelect,
+  });
+
+  final List<Map<String, dynamic>> hits;
+  final int count;
+  final void Function(String sessionId) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('id'));
+    final theme = Theme.of(context);
+    return Padding(
+      key: const Key('history-message-results'),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 4),
+            child: Text(
+              loc.searchMessagesSection(count),
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 220),
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: hits.length,
+              itemBuilder: (context, i) {
+                final hit = hits[i];
+                final title =
+                    (hit['title'] as String?)?.trim().isNotEmpty == true
+                        ? hit['title'] as String
+                        : (hit['session_id'] as String? ?? '-');
+                final snippet = (hit['snippet'] as String? ?? '')
+                    .replaceAll('\n', ' ')
+                    .trim();
+                return ListTile(
+                  key: Key('msg-hit-$i'),
+                  dense: true,
+                  leading: Icon(
+                    (hit['role'] as String? ?? 'user') == 'assistant'
+                        ? Icons.smart_toy_outlined
+                        : Icons.person_outline,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  subtitle: Text(
+                    snippet,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () =>
+                      onSelect(hit['session_id'] as String? ?? ''),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

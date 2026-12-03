@@ -462,6 +462,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get searchMessagesHint => 'Search message content (Enter)';
+
+  @override
+  String searchMessagesFailed(String error) {
+    return 'Message search failed: $error';
+  }
+
+  @override
+  String get searchMessagesNone => 'No message content matches.';
+
+  @override
+  String searchMessagesSection(int count) {
+    return 'Message content ($count)';
+  }
+
+  @override
   String get pinnedGroup => 'Pinned';
 
   @override

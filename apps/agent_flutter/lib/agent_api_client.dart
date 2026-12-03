@@ -81,6 +81,21 @@ class AgentApiClient {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  /// Pencarian isi pesan lintas sesi (GET /v1/sessions/search).
+  Future<List<Map<String, dynamic>>> searchSessions(
+    String query, {
+    int limit = 20,
+  }) async {
+    final q = Uri.encodeQueryComponent(query.trim());
+    final res = await _http
+        .get(_u('/v1/sessions/search?q=$q&limit=$limit'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'session search');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = json['hits'] as List<dynamic>? ?? [];
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
   /// Transcript satu sesi, oldest first. [offset] melewati sebanyak itu
   /// pesan terbaru sehingga klien dapat memuat riwayat lebih lama.
   Future<List<Map<String, dynamic>>> fetchSessionMessages(

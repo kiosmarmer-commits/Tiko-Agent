@@ -251,6 +251,24 @@
       }
     }
   },
+  "searchMessagesHint": "Cari isi pesan lintas sesi (Enter)",
+  "searchMessagesFailed": "Pencarian isi pesan gagal: {error}",
+  "@searchMessagesFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "searchMessagesNone": "Tidak ada isi pesan yang cocok.",
+  "searchMessagesSection": "Isi pesan ({count})",
+  "@searchMessagesSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pinnedGroup": "Disematkan",
   "allFilter": "Semua",
   "archivedFilter": "Arsip",
