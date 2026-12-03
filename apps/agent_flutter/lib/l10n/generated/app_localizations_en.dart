@@ -3089,4 +3089,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refreshLabel => 'Refresh';
+
+  @override
+  String get chatSearchTooltip => 'Search in conversation';
+
+  @override
+  String get chatSearchHint => 'Search messages…';
+
+  @override
+  String get chatSearchNoResults => 'no results';
+
+  @override
+  String chatSearchResults(int count) {
+    return '$count matches';
+  }
+
+  @override
+  String get chatSearchClose => 'Close search';
 }

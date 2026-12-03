@@ -5233,6 +5233,36 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Muat ulang'**
   String get refreshLabel;
+
+  /// No description provided for @chatSearchTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari dalam percakapan'**
+  String get chatSearchTooltip;
+
+  /// No description provided for @chatSearchHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari pesan…'**
+  String get chatSearchHint;
+
+  /// No description provided for @chatSearchNoResults.
+  ///
+  /// In id, this message translates to:
+  /// **'tidak ada hasil'**
+  String get chatSearchNoResults;
+
+  /// No description provided for @chatSearchResults.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} cocok'**
+  String chatSearchResults(int count);
+
+  /// No description provided for @chatSearchClose.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup pencarian'**
+  String get chatSearchClose;
 }
 
 class _AppLocalizationsDelegate

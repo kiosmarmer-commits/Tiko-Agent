@@ -3093,4 +3093,21 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get refreshLabel => 'Muat ulang';
+
+  @override
+  String get chatSearchTooltip => 'Cari dalam percakapan';
+
+  @override
+  String get chatSearchHint => 'Cari pesan…';
+
+  @override
+  String get chatSearchNoResults => 'tidak ada hasil';
+
+  @override
+  String chatSearchResults(int count) {
+    return '$count cocok';
+  }
+
+  @override
+  String get chatSearchClose => 'Tutup pencarian';
 }

@@ -38,6 +38,7 @@ import 'ui/plugin_manager_view.dart';
 import 'ui/channels_view.dart';
 import 'ui/context_ref_suggest.dart';
 import 'ui/hooks_view.dart';
+import 'ui/chat_search_bar.dart';
 import 'ui/integrations_view.dart';
 import 'ui/automation_view.dart';
 import 'ui/artifact_view.dart';
@@ -1925,6 +1926,10 @@ class _ChatPage extends StatefulWidget {
 class _ChatPageState extends State<_ChatPage> {
   late final ScrollController _scrollController;
   bool _filesOpen = false;
+  /// Pencarian dalam sesi chat (Chat-UX P1): bar filter di bawah header;
+  /// daftar pesan disaring ke pesan cocok saat query non-kosong.
+  bool _searchOpen = false;
+  String _searchQuery = '';
 
   /// UX-polish: tombol lompat ke bawah muncul saat user scroll jauh ke atas.
   bool _showJumpToBottom = false;
@@ -2427,6 +2432,10 @@ class _ChatPageState extends State<_ChatPage> {
     );
   }
 
+  /// Indeks pesan yang cocok dengan query pencarian aktif (kosong = semua).
+  List<int> get _searchMatches =>
+      ChatSearchBar.matchIndices(widget.chat.messages, _searchQuery);
+
   /// C3 Chat-UX: chat dapat memakai panel file di kanan (lebar ≥1100px) atau
   /// overlay penuh (layar sempit). Panel read-only dari data nama yang sama.
   Widget _layoutWithPanel(BuildContext context, ChatController chat) {
@@ -2440,6 +2449,15 @@ class _ChatPageState extends State<_ChatPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              IconButton(
+                key: const Key('btn-chat-search'),
+                tooltip: loc.chatSearchTooltip,
+                icon: Icon(_searchOpen ? Icons.search_off : Icons.search),
+                onPressed: () => setState(() {
+                  _searchOpen = !_searchOpen;
+                  if (!_searchOpen) _searchQuery = '';
+                }),
+              ),
               IconButton(
                 key: const Key('btn-chat-export'),
                 tooltip: loc.exportConversationTooltip,
@@ -2482,6 +2500,21 @@ class _ChatPageState extends State<_ChatPage> {
             ],
           ),
         ),
+        if (_searchOpen)
+          ChatSearchBar(
+            query: _searchQuery,
+            resultCount: _searchMatches.length,
+            totalCount: chat.messages.length,
+            hintText: loc.chatSearchHint,
+            resultsText: loc.chatSearchResults(_searchMatches.length),
+            noResultsText: loc.chatSearchNoResults,
+            closeTooltip: loc.chatSearchClose,
+            onChanged: (q) => setState(() => _searchQuery = q),
+            onClose: () => setState(() {
+              _searchOpen = false;
+              _searchQuery = '';
+            }),
+          ),
         Expanded(
           child: chat.messages.isEmpty
               ? _buildEmptyChat(context, chat)
@@ -2490,11 +2523,11 @@ class _ChatPageState extends State<_ChatPage> {
                     ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.all(16),
-                      itemCount: chat.messages.length,
+                      itemCount: _searchMatches.length,
                       itemBuilder: (context, i) => _buildMessageItem(
                         context,
                         chat,
-                        i,
+                        _searchMatches[i],
                       ),
                     ),
                     if (_showJumpToBottom)

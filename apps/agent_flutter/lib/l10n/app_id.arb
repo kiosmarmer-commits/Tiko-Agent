@@ -2743,5 +2743,21 @@
     }
   },
   "refreshLabel": "Muat ulang",
-  "@refreshLabel": {}
+  "@refreshLabel": {},
+  "chatSearchTooltip": "Cari dalam percakapan",
+  "@chatSearchTooltip": {},
+  "chatSearchHint": "Cari pesan…",
+  "@chatSearchHint": {},
+  "chatSearchNoResults": "tidak ada hasil",
+  "@chatSearchNoResults": {},
+  "chatSearchResults": "{count} cocok",
+  "@chatSearchResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchClose": "Tutup pencarian",
+  "@chatSearchClose": {}
 }
