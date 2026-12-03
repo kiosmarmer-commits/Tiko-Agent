@@ -12,6 +12,66 @@ Widget host(String text) => MaterialApp(
     );
 
 void main() {
+  group('MdSyntax.highlight', () {
+    final base = const TextStyle(fontSize: 13);
+
+    List<TextSpan> hl(String code, String? lang) => MdSyntax.highlight(
+          code,
+          lang,
+          base: base,
+          commentColor: const Color(0xFF7F848E),
+          stringColor: const Color(0xFF98C379),
+          keywordColor: const Color(0xFF61AFEF),
+          numberColor: const Color(0xFFD19A66),
+        );
+
+    test('kata kunci dart berwarna, identifier biasa tidak', () {
+      final spans = hl('final x = 1;', 'dart');
+      final kw = spans.firstWhere((s) => s.text == 'final');
+      expect(kw.style?.color, const Color(0xFF61AFEF));
+      final id = spans.firstWhere((s) => s.text == 'x');
+      expect(id.style?.color, isNull);
+    });
+
+    test('string dan angka berwarna', () {
+      final spans = hl('var s = "halo"; var n = 42;', 'dart');
+      final str = spans.firstWhere((s) => s.text == '"halo"');
+      expect(str.style?.color, const Color(0xFF98C379));
+      final num = spans.firstWhere((s) => s.text == '42');
+      expect(num.style?.color, const Color(0xFFD19A66));
+    });
+
+    test('komentar baris penuh berwarna (c-family)', () {
+      final spans = hl('// catatan', 'dart');
+      expect(spans, hasLength(1));
+      expect(spans.single.style?.color, const Color(0xFF7F848E));
+    });
+
+    test('komentar python (#) dan sql (-)', () {
+      final py = hl('# catatan', 'python');
+      expect(py.single.style?.color, const Color(0xFF7F848E));
+      final sql = hl('SELECT 1 -- ambil', 'sql');
+      final kw = sql.firstWhere((s) => s.text == 'SELECT');
+      expect(kw.style?.color, const Color(0xFF61AFEF));
+      expect(sql.last.text, '-- ambil');
+      expect(sql[sql.length - 2].text, ' ');
+    });
+
+    test('string berisi // tetap string (bukan komentar)', () {
+      final spans = hl('var u = "http://x";', 'dart');
+      final str = spans.firstWhere((s) => s.text == '"http://x"');
+      expect(str.style?.color, const Color(0xFF98C379));
+    });
+
+    test('bahasa tidak dikenal: string/angka tetap, tanpa kata kunci', () {
+      final spans = hl('foo "s" 7', null);
+      final str = spans.firstWhere((s) => s.text == '"s"');
+      expect(str.style?.color, const Color(0xFF98C379));
+      final id = spans.firstWhere((s) => s.text == 'foo');
+      expect(id.style?.color, isNull);
+    });
+  });
+
   group('parseMarkdownBlocks', () {
     test('heading, paragraf, dan kode terpisah', () {
       final blocks =
@@ -234,3 +294,4 @@ void main() {
     expect(find.text('sebelum'), findsOneWidget);
   });
 }
+

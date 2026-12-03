@@ -38,6 +38,7 @@ import 'ui/plugin_manager_view.dart';
 import 'ui/channels_view.dart';
 import 'ui/context_ref_suggest.dart';
 import 'ui/hooks_view.dart';
+import 'ui/integrations_view.dart';
 import 'ui/automation_view.dart';
 import 'ui/artifact_view.dart';
 import 'ui/a2ui_page_surface_section.dart';
@@ -173,6 +174,13 @@ class _AgentAppState extends State<AgentApp> {
   JobsSnapshot? jobsSnapshot;
   SecuritySnapshot? securitySnapshot;
   HooksSnapshot? hooksSnapshot;
+  Map<String, dynamic>? integrationsSnapshot;
+  List<Map<String, dynamic>> integrationsFeeds = [];
+  bool loadingIntegrations = false;
+  String? integrationsError;
+  String? digestText;
+  bool loadingDigest = false;
+  String? digestError;
   AuditQueryResult? auditResult;
   Map<String, String> auditFilters = const {};
   int auditOffset = 0;
@@ -337,6 +345,54 @@ class _AgentAppState extends State<AgentApp> {
         adminRefreshInFlight = false;
         if (mounted) setState(() => loadingAdmin = false);
       }
+    }
+  }
+
+  /// GUI-P0 Integrations — status integrasi + watchlist feed.
+  Future<void> _loadIntegrations() async {
+    if (loadingIntegrations) return;
+    setState(() {
+      loadingIntegrations = true;
+      integrationsError = null;
+    });
+    try {
+      final integrations = await repo.integrations();
+      final feeds = await repo.feeds();
+      if (!mounted) return;
+      setState(() {
+        integrationsSnapshot = integrations;
+        integrationsFeeds = feeds;
+        loadingIntegrations = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        integrationsError = e.toString();
+        loadingIntegrations = false;
+      });
+    }
+  }
+
+  /// GUI-P0 — digest harian deterministik (F5) untuk card dashboard.
+  Future<void> _loadDigest() async {
+    if (loadingDigest) return;
+    setState(() {
+      loadingDigest = true;
+      digestError = null;
+    });
+    try {
+      final res = await repo.digest();
+      if (!mounted) return;
+      setState(() {
+        digestText = res['digest']?.toString();
+        loadingDigest = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        digestError = e.toString();
+        loadingDigest = false;
+      });
     }
   }
 
@@ -1129,6 +1185,12 @@ class _AgentAppState extends State<AgentApp> {
     if (next == AppRoute.training && trainingStatus == null) {
       unawaited(_loadTraining());
     }
+    if (next == AppRoute.integrations) {
+      unawaited(_loadIntegrations());
+    }
+    if (next == AppRoute.dashboard) {
+      unawaited(_loadDigest());
+    }
     if (next == AppRoute.runs && runsSnapshot == null) {
       unawaited(_loadRuns());
     }
@@ -1267,6 +1329,10 @@ class _AgentAppState extends State<AgentApp> {
           error: adminError,
           online: chat.online,
           onRefresh: refreshAdmin,
+          digestText: digestText,
+          digestLoading: loadingDigest,
+          digestError: digestError,
+          onLoadDigest: _loadDigest,
         );
       case AppRoute.approvals:
         return _ApprovalsPage(
@@ -1746,6 +1812,24 @@ class _AgentAppState extends State<AgentApp> {
             await repo.deleteHook(index);
           }),
           onTest: (index) => repo.testHook(index),
+        );
+      case AppRoute.integrations:
+        return IntegrationsPage(
+          integrations: integrationsSnapshot,
+          feeds: integrationsFeeds,
+          online: chat.online,
+          loading: loadingIntegrations,
+          error: integrationsError,
+          onRefresh: _loadIntegrations,
+          onAddFeed: (url) async {
+            await repo.addFeed(url);
+            await _loadIntegrations();
+          },
+          onDeleteFeed: (id) async {
+            await repo.deleteFeed(id);
+            await _loadIntegrations();
+          },
+          onCheckFeed: (id) => repo.checkFeed(id),
         );
       case AppRoute.settings:
         return SettingsView(
@@ -3547,7 +3631,17 @@ class _DashboardPage extends StatelessWidget {
     required this.error,
     required this.online,
     required this.onRefresh,
+    this.digestText,
+    this.digestLoading = false,
+    this.digestError,
+    this.onLoadDigest,
   });
+
+  /// Digest harian deterministik (F5) — null = belum dimuat.
+  final String? digestText;
+  final bool digestLoading;
+  final String? digestError;
+  final Future<void> Function()? onLoadDigest;
 
   final Map<String, dynamic>? status;
   final Map<String, dynamic>? caps;
@@ -3652,6 +3746,26 @@ class _DashboardPage extends StatelessWidget {
                                 ),
                             ],
                           ),
+                  ),
+                  InfoCard(
+                    title: loc.digestCardTitle,
+                    child: digestLoading
+                        ? Text(
+                            '…',
+                            style: TextStyle(color: context.simpulMuted),
+                          )
+                        : digestError != null
+                            ? Text(
+                                digestError!,
+                                style:
+                                    TextStyle(color: context.simpulDanger),
+                              )
+                            : Text(
+                                (digestText == null || digestText!.isEmpty)
+                                    ? loc.digestEmpty
+                                    : digestText!,
+                                style: const TextStyle(height: 1.4),
+                              ),
                   ),
                   InfoCard(
                     title: loc.approvalsCard,

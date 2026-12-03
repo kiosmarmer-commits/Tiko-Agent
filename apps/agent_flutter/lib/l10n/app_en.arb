@@ -1422,5 +1422,131 @@
   "shortcutSwitchSession": "Previous/next session",
   "shortcutComposer": "Send message / new line in composer",
   "shortcutEscape": "Close active panel/dialog",
-  "shortcutOpenCheatSheet": "Keyboard shortcuts"
+  "shortcutOpenCheatSheet": "Keyboard shortcuts",
+  "navRouteIntegrations": "Integrations",
+  "@navRouteIntegrations": {},
+  "integrationsTitle": "Integrations",
+  "@integrationsTitle": {},
+  "integrationsSubtitle": "Webhooks, feeds, and external service connection status.",
+  "@integrationsSubtitle": {},
+  "sectionGithubWebhook": "GitHub webhook",
+  "@sectionGithubWebhook": {},
+  "githubWebhookActive": "Active on {route}",
+  "@githubWebhookActive": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "githubWebhookInactive": "Not active — set env {env} (at least 16 characters) then restart the daemon.",
+  "@githubWebhookInactive": {
+    "placeholders": {
+      "env": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionWebhooksIn": "Inbound webhooks",
+  "@sectionWebhooksIn": {},
+  "webhooksInEmpty": "No inbound webhooks yet. Configure in data/webhooks_in.json or see docs 05 §3c.",
+  "@webhooksInEmpty": {},
+  "webhookInTarget": "Target: {target}",
+  "@webhookInTarget": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "webhookInSecret": "Secret: {masked}",
+  "@webhookInSecret": {
+    "placeholders": {
+      "masked": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionFeeds": "Watched feeds",
+  "@sectionFeeds": {},
+  "feedsEmpty": "No watched feeds yet. Add an RSS/Atom URL.",
+  "@feedsEmpty": {},
+  "feedUrlLabel": "RSS/Atom feed URL",
+  "@feedUrlLabel": {},
+  "feedAdd": "Add",
+  "@feedAdd": {},
+  "feedCheckNow": "Check now",
+  "@feedCheckNow": {},
+  "feedCheckResult": "{count} new items",
+  "@feedCheckResult": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedCheckNoNew": "No new items",
+  "@feedCheckNoNew": {},
+  "feedAdded": "Feed added",
+  "@feedAdded": {},
+  "feedAddFailed": "Failed to add feed: {error}",
+  "@feedAddFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "feedDeleted": "Feed removed",
+  "@feedDeleted": {},
+  "feedDeleteFailed": "Failed to remove feed: {error}",
+  "@feedDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "feedCheckFailed": "Failed to check feed: {error}",
+  "@feedCheckFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteFeedTitle": "Remove feed?",
+  "@deleteFeedTitle": {},
+  "deleteFeedBody": "Remove {url} from the watchlist?",
+  "@deleteFeedBody": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "feedCheckRunning": "Checking…",
+  "@feedCheckRunning": {},
+  "digestCardTitle": "Daily digest",
+  "@digestCardTitle": {},
+  "digestEmpty": "Digest not available yet.",
+  "@digestEmpty": {},
+  "digestLoadFailed": "Failed to load digest: {error}",
+  "@digestLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "integrationsLoadFailed": "Failed to load integrations: {error}",
+  "@integrationsLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshLabel": "Refresh",
+  "@refreshLabel": {}
 }

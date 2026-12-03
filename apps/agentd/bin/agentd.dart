@@ -857,6 +857,39 @@ Future<void> main(List<String> args) async {
     stdout.writeln('Webhook GitHub aktif (/webhooks/github)');
   }
 
+  // Watchlist feed (GUI-P0 Integrations): persist di $dataDir/feeds_watch.json;
+  // check-now dieksekusi via FeedCheckTool dengan workspace runtime (state
+  // dedupe `.feed_state/` sama dengan saat tool dipanggil agent).
+  final feedWatchlist = FeedWatchlistRegistry(
+    path: defaultFeedWatchlistPath(rt.dataDir),
+  );
+  Future<Map<String, dynamic>> feedCheckById(String id) async {
+    final entry = feedWatchlist
+        .list()
+        .where((e) => e.id == id)
+        .toList();
+    if (entry.isEmpty) {
+      throw ApiRequestException(404, 'not_found', 'feed tidak ditemukan');
+    }
+    final tool = FeedCheckTool();
+    final result = await tool.run(
+      {'url': entry.single.url},
+      ToolContext(
+        session: Session(id: 'feeds', channel: 'api', userKey: 'system'),
+        workspacePath: rt.workspace,
+      ),
+    );
+    return {
+      'status': result.isError ? 'error' : 'ok',
+      'content': result.content,
+    };
+  }
+
+  String maskedSecretTail(String secret) {
+    if (secret.length <= 4) return '****';
+    return '****${secret.substring(secret.length - 4)}';
+  }
+
   final webhooks = (wa != null ||
           slackGw != null ||
           lineGw != null ||
@@ -1604,6 +1637,49 @@ Future<void> main(List<String> args) async {
           );
         },
         hooksSnapshotProvider: () async => rt.hookSnapshot(),
+        integrationsProvider: () async => {
+              'ok': true,
+              'github_webhook': {
+                'active': githubAdapter != null,
+                'route': '/webhooks/github',
+                'secret_env': 'GITHUB_WEBHOOK_SECRET',
+              },
+              'webhooks_in': [
+                for (final c in customWebhookConfigs)
+                  {
+                    'id': c.id,
+                    'mode': c.mode,
+                    'target': c.target,
+                    'secret_masked': maskedSecretTail(c.secret),
+                  },
+              ],
+              'feeds': {
+                'count': feedWatchlist.list().length,
+                'max': feedWatchlist.maxEntries,
+              },
+            },
+        feedsProvider: () async => {
+              'ok': true,
+              'feeds': [
+                for (final e in feedWatchlist.list()) e.toJson(),
+              ],
+            },
+        feedAddHandler: (url) async {
+          try {
+            final entry = feedWatchlist.add(url);
+            return entry.toJson();
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '$e');
+          } on StateError catch (e) {
+            throw ApiRequestException(409, 'conflict', '$e');
+          }
+        },
+        feedDeleteHandler: (id) async => feedWatchlist.remove(id),
+        feedCheckHandler: feedCheckById,
+        digestProvider: () async => {
+              'ok': true,
+              'digest': await rt.buildDailyDigest(),
+            },
         hookAddProvider: (body) async {
           try {
             return await rt.hookAddRule(body);

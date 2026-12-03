@@ -149,6 +149,9 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET/POST/PATCH/DELETE | `/v1/skills[/{slug}/...]` | CRUD skill + `feedback/evaluate/approve/rollback/history/metrics` + Skills Hub install/uninstall |
 | GET | `/v1/plugins` + POST `/v1/plugins/consent` | Plugin registry + consent; snapshot hook rules/stats di `hooks` |
 | GET/POST/PATCH/DELETE | `/v1/hooks[/{n}]` + POST `/v1/hooks/test` | Event hooks CRUD live (Hermes-parity P1) |
+| GET | `/v1/integrations` | Status integrasi (GUI-P0): webhook GitHub (aktif + route + env), webhook inbound (id/mode/target + secret masked), ringkasan watchlist feed |
+| GET/POST | `/v1/feeds` + DELETE `/v1/feeds/{id}` + POST `/v1/feeds/{id}/check` | Watchlist feed RSS/Atom (GUI-P0): persist `$dataDir/feeds_watch.json` (id = md5 hex url, maks 100); check-now fetch+parse+dedupe via tool `feed_check` dengan state `.feed_state/` runtime |
+| GET | `/v1/digest` | Digest harian deterministik F5 (kanban + riset + kesehatan scheduler + moderasi 24 jam) untuk card dashboard GUI |
 | GET/POST | `/v1/bots` + `/v1/bots/{id}` + `/v1/bots/bindings` | Bot manager (create/update/share/owner; create `paused` opsional — F15) |
 | GET | `/v1/swarm/snapshot` | Snapshot status run swarm (baca file `data/swarm/snapshot.json`, F15) |
 | GET/POST/PATCH/DELETE | `/v1/tasks` | Kanban tasks |
