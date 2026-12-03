@@ -104,6 +104,12 @@ class HttpApiServer {
     this.hookUpdateProvider,
     this.hookDeleteProvider,
     this.hookTestProvider,
+    this.integrationsProvider,
+    this.feedsProvider,
+    this.feedAddHandler,
+    this.feedDeleteHandler,
+    this.feedCheckHandler,
+    this.digestProvider,
     this.trainingStatusProvider,
     this.trainingConsentSetter,
     this.trainingBuildStarter,
@@ -514,6 +520,40 @@ class HttpApiServer {
   /// Path item hook `/v1/hooks/<n>` (SETTINGS-HOOKS) — hanya indeks numerik
   /// agar `/v1/hooks/test` tidak tertelan.
   static final _hookIndexRe = RegExp(r'^/v1/hooks/\d+$');
+
+  /// Path item feed `/v1/feeds/<id>` dan `/v1/feeds/<id>/check` (GUI-P0
+  /// Integrations) — id slug md5 hex dari FeedWatchlistRegistry.
+  static final _feedItemRe = RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}$');
+  static final _feedCheckRe =
+      RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}/check$');
+
+  String _parseFeedId(String path) {
+    final parts = path.split('/');
+    final id = parts.length > 3 ? parts[3] : '';
+    if (id.isEmpty || id.length > 64) {
+      throw ApiRequestException(400, 'invalid_request', 'id feed invalid');
+    }
+    return id;
+  }
+
+  /// Validasi payload POST /v1/feeds: {url} http(s) dengan host.
+  String _validateFeedUrlPayload(Object? decoded) {
+    if (decoded is! Map<String, dynamic>) {
+      throw ApiRequestException(
+          400, 'invalid_request', 'body wajib {url}');
+    }
+    final url = decoded['url']?.toString().trim() ?? '';
+    final uri = Uri.tryParse(url);
+    if (url.isEmpty ||
+        uri == null ||
+        !uri.hasScheme ||
+        uri.host.isEmpty ||
+        !const {'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+      throw ApiRequestException(
+          400, 'invalid_request', 'url wajib http(s) dengan host');
+    }
+    return url;
+  }
 
   int _parseHookIndex(String path) {
     final raw = path.split('/').last;
@@ -1225,6 +1265,24 @@ class HttpApiServer {
   hookUpdateProvider;
   final Future<Map<String, dynamic>> Function(int index)? hookDeleteProvider;
   final Future<Map<String, dynamic>> Function(int index)? hookTestProvider;
+
+  /// Status integrasi (GUI-P0 Integrations): webhook inbound terkonfigurasi
+  /// (secret masked), webhook GitHub (aktif bila secret env ada), dan
+  /// ringkasan watchlist feed. Callback null membuat GET /v1/integrations
+  /// merespons 501 (pola callback-null).
+  final Future<Map<String, dynamic>> Function()? integrationsProvider;
+
+  /// Watchlist feed (GUI-P0 Integrations): list, add {url}, delete by id,
+  /// dan check-now (fetch + parse + dedupe via FeedCheckTool). Callback
+  /// null membuat endpoint terkait merespons 501.
+  final Future<Map<String, dynamic>> Function()? feedsProvider;
+  final Future<Map<String, dynamic>> Function(String url)? feedAddHandler;
+  final Future<bool> Function(String id)? feedDeleteHandler;
+  final Future<Map<String, dynamic>> Function(String id)? feedCheckHandler;
+
+  /// Digest harian deterministik (F5, termasuk moderasi 24 jam) untuk card
+  /// dashboard GUI. Callback null membuat GET /v1/digest merespons 501.
+  final Future<Map<String, dynamic>> Function()? digestProvider;
 
   /// Pipeline training AI lokal (T0–T5, docs/21): status consent + config,
   /// grant/revoke scope, build dataset, induksi workflow kandidat, dan
@@ -2889,6 +2947,63 @@ class HttpApiServer {
         final index = _parseHookIndex(path);
         final result = await hookDeleteProvider!(index);
         _json(req, {'ok': true, ...result});
+      } else if (path == '/v1/integrations' && req.method == 'GET') {
+        final snapshot =
+            await (integrationsProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'integrations status not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/feeds' && req.method == 'GET') {
+        final snapshot =
+            await (feedsProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'feeds watchlist not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/feeds' && req.method == 'POST') {
+        if (feedAddHandler == null) {
+          _error(req, 501, 'not_implemented', 'feeds watchlist not configured');
+          return;
+        }
+        final url = _validateFeedUrlPayload(
+          jsonDecode(await utf8.decoder.bind(req).join()),
+        );
+        final result = await feedAddHandler!(url);
+        _json(req, {'ok': true, ...result});
+      } else if (_feedCheckRe.hasMatch(path) && req.method == 'POST') {
+        if (feedCheckHandler == null) {
+          _error(req, 501, 'not_implemented', 'feeds watchlist not configured');
+          return;
+        }
+        final id = _parseFeedId(path);
+        final result = await feedCheckHandler!(id);
+        _json(req, {'ok': true, ...result});
+      } else if (_feedItemRe.hasMatch(path) && req.method == 'DELETE') {
+        if (feedDeleteHandler == null) {
+          _error(req, 501, 'not_implemented', 'feeds watchlist not configured');
+          return;
+        }
+        final id = _parseFeedId(path);
+        final removed = await feedDeleteHandler!(id);
+        if (!removed) {
+          _error(req, 404, 'not_found', 'feed tidak ditemukan');
+        } else {
+          _json(req, {'ok': true});
+        }
+      } else if (path == '/v1/digest' && req.method == 'GET') {
+        final snapshot =
+            await (digestProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'digest not configured',
+                )));
+        _json(req, snapshot);
       } else if (path == '/v1/channels' && req.method == 'GET') {
         final snapshot =
             await (channelsProvider?.call() ??

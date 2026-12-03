@@ -48,3 +48,4 @@ export 'src/resilient_gateway.dart';
 export 'src/x_gateway.dart';
 export 'src/delivery_ledger.dart';
 export 'src/smart_home.dart';
+export 'src/feed_watchlist.dart';
