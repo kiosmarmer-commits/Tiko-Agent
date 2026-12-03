@@ -825,7 +825,27 @@ Future<void> main(List<String> args) async {
   }
 
 
-  final webhooks = (wa != null || slackGw != null || lineGw != null)
+  // Webhook inbound universal (docs/05 §3c): konfigurasi per-endpoint di
+  // $dataDir/webhooks_in.json; aktif tanpa gateway platform sekalipun.
+  final customWebhooks = CustomWebhookRegistry(
+    path: '${rt.dataDir}/webhooks_in.json',
+    onMessage: (m) => handleMessage(m),
+    jobTrigger: (id) async {
+      final job = rt.jobs.runNow(id);
+      if (job == null) return false;
+      await rt.jobs.save();
+      return true;
+    },
+    emit: rt.events.emit,
+  );
+  final customWebhookConfigs = customWebhooks.load(
+    onIssue: (issue) => stdout.writeln(issue),
+  );
+
+  final webhooks = (wa != null ||
+          slackGw != null ||
+          lineGw != null ||
+          customWebhookConfigs.isNotEmpty)
       ? WebhookEndpoint(
           whatsapp: wa,
           whatsappAppSecret: waAppSecret,
@@ -833,6 +853,8 @@ Future<void> main(List<String> args) async {
           slackSigningSecret: slackSigningSecret,
           line: lineGw,
           lineChannelSecret: lineChannelSecret,
+          custom:
+              customWebhookConfigs.isNotEmpty ? customWebhooks : null,
           onMessage: (m) => handleMessage(m),
         )
       : null;

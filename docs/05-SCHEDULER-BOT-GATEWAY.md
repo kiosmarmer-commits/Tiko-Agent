@@ -65,6 +65,38 @@ Env agentd:
 
 Aksi `deleteMessage`/`sendMessage` bersifat best-effort (kegagalan API tidak menghentikan pemrosesan update).
 
+## 3c. Webhook inbound universal (`/webhooks/custom/{id}`)
+
+Endpoint generik untuk layanan eksternal non-platform (GitHub, GitLab,
+Stripe, monitoring, IoT) — melengkapi webhook platform-specific (§3) dan
+REST `/v1/messages`. Aktif tanpa gateway platform sekalipun; konfigurasi
+per-endpoint di `$dataDir/webhooks_in.json`:
+
+```json
+{
+  "webhooks": [
+    {"id": "github", "secret": "minimal-16-karakter", "mode": "session", "target": "ops-main"},
+    {"id": "deploy", "secret": "...", "mode": "job", "target": "<job-id>"},
+    {"id": "iot", "secret": "...", "mode": "event", "target": "sensor"}
+  ]
+}
+```
+
+- **Auth fail-closed** — HMAC-SHA256 (`x-tiko-signature: sha256=<hex>`
+  atas raw body, secret sebagai key) ATAU secret mentah di header
+  `x-webhook-secret`; perbandingan constant-time; tanpa header → 401.
+- **Mode routing** — `session`: payload (`text`/`message`, fallback dump
+  JSON, cap 16.000 karakter) diinjeksi sebagai pesan channel `webhook` ke
+  sessionKey `target` (kosong → `webhook:<id>`); `job`: run-now job
+  `target` (404 bila tidak ada); `event`: emit `webhook.custom.<target|id>`
+  ke event bus (dapat dikonsumsi hooks/outbound webhook).
+- **Batas** — body maks 256 KB (413), wajib POST (405), payload wajib
+  objek JSON (400), id slug `[A-Za-z0-9_-]{1,64}`; entri konfigurasi tidak
+  valid dilewati (fail-soft dengan catatan di stdout agentd); dispatch
+  never-raises (500 terstruktur).
+- Endpoint tidak tersedia bila `webhooks_in.json` tidak ada atau kosong
+  (404) — permukaan serangan nol saat tidak dipakai.
+
 ## 4. HTTP API
 
 API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecualikan dari autentikasi. Route source yang tersedia:
