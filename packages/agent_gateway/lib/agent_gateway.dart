@@ -2,6 +2,7 @@ library;
 
 export 'src/cli_gateway.dart';
 export 'src/chat_moderation.dart';
+export 'src/custom_webhook.dart';
 export 'src/telegram_gateway.dart';
 export 'src/rate_limiter.dart';
 export 'src/http_api.dart';

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+import 'custom_webhook.dart';
 import 'slack_gateway.dart';
 import 'webhook_signature.dart';
 import 'whatsapp_gateway.dart';
@@ -24,7 +25,11 @@ class WebhookEndpoint {
     this.lineChannelSecret,
     this.teams,
     this.teamsBotAuthToken,
+    this.custom,
   });
+
+  /// Webhook inbound universal `/webhooks/custom/{id}` (docs/05 §3c) —
+  /// opsional; aktif bila registry dikonfigurasi host.
 
   final WhatsAppGateway? whatsapp;
   final String? whatsappAppSecret;
@@ -34,9 +39,17 @@ class WebhookEndpoint {
   final String? lineChannelSecret;
   final TeamsGateway? teams;
   final String? teamsBotAuthToken;
+  final CustomWebhookRegistry? custom;
   final Future<void> Function(InboundMessage message) onMessage;
 
   Future<void> handle(HttpRequest req, String path) async {
+    if (path.startsWith('/webhooks/custom/')) {
+      final id = path.substring('/webhooks/custom/'.length);
+      if (custom != null && id.isNotEmpty && !id.contains('/')) {
+        await custom!.handle(req, id);
+        return;
+      }
+    }
     if (path == '/webhooks/whatsapp') {
       if (req.method == 'GET') {
         await _whatsappHandshake(req);
