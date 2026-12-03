@@ -148,6 +148,51 @@ extension TikoRuntimeSchedulerF5 on TikoRuntime {
     if (failing.isEmpty) {
       lines.add('- semua job sehat');
     }
+
+    // Moderasi (24 jam) — bila ledger gateway Telegram ada (opsional,
+    // docs/05 §3b). Tanpa ledger → bagian dilewati (digest tetap sama
+    // saat moderasi mati). Format baris mengikuti ChatModerator
+    // (agent_gateway): ts, chat_id, user_id, label, action, reasons.
+    try {
+      final ledgerFile = File(p.join(dataDir, 'moderation_ledger.jsonl'));
+      if (ledgerFile.existsSync()) {
+        final cutoff = now.subtract(const Duration(hours: 24));
+        final byLabel = <String, int>{};
+        final autoDeleted = <String, int>{};
+        var total = 0;
+        for (final line in ledgerFile.readAsLinesSync()) {
+          if (line.trim().isEmpty) continue;
+          try {
+            final decoded = jsonDecode(line);
+            if (decoded is! Map<String, dynamic>) continue;
+            final ts = DateTime.tryParse(decoded['ts']?.toString() ?? '');
+            if (ts != null && ts.isBefore(cutoff)) continue;
+            total++;
+            final label = decoded['label']?.toString() ?? 'unknown';
+            byLabel[label] = (byLabel[label] ?? 0) + 1;
+            if (decoded['action']?.toString() == 'deleteAndWarn') {
+              final chat = decoded['chat_id']?.toString() ?? '?';
+              autoDeleted[chat] = (autoDeleted[chat] ?? 0) + 1;
+            }
+          } catch (_) {
+            continue; // baris korup dilompati (fail-soft, sama dengan ledger)
+          }
+        }
+        if (total > 0) {
+          final labelSummary =
+              [for (final e in byLabel.entries) '${e.value} ${e.key}']
+                  .join(', ');
+          lines
+            ..add('')
+            ..add('Moderasi (24 jam): $total keputusan non-ok ($labelSummary)');
+          for (final e in autoDeleted.entries.take(3)) {
+            lines.add('- auto-delete chat ${e.key}: ${e.value} pesan');
+          }
+        }
+      }
+    } catch (_) {
+      // best-effort: digest tetap terkirim tanpa bagian moderasi
+    }
     return lines.join('\n');
   }
 }
