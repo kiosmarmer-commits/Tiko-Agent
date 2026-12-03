@@ -2436,6 +2436,9 @@ class _ChatPageState extends State<_ChatPage> {
   List<int> get _searchMatches =>
       ChatSearchBar.matchIndices(widget.chat.messages, _searchQuery);
 
+  /// Pencarian aktif — bar terbuka dan query tidak kosong.
+  bool get _searchActive => _searchOpen && _searchQuery.trim().isNotEmpty;
+
   /// C3 Chat-UX: chat dapat memakai panel file di kanan (lebar ≥1100px) atau
   /// overlay penuh (layar sempit). Panel read-only dari data nama yang sama.
   Widget _layoutWithPanel(BuildContext context, ChatController chat) {
@@ -2501,19 +2504,28 @@ class _ChatPageState extends State<_ChatPage> {
           ),
         ),
         if (_searchOpen)
-          ChatSearchBar(
-            query: _searchQuery,
-            resultCount: _searchMatches.length,
-            totalCount: chat.messages.length,
-            hintText: loc.chatSearchHint,
-            resultsText: loc.chatSearchResults(_searchMatches.length),
-            noResultsText: loc.chatSearchNoResults,
-            closeTooltip: loc.chatSearchClose,
-            onChanged: (q) => setState(() => _searchQuery = q),
-            onClose: () => setState(() {
-              _searchOpen = false;
-              _searchQuery = '';
-            }),
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  setState(() {
+                    _searchOpen = false;
+                    _searchQuery = '';
+                  }),
+            },
+            child: ChatSearchBar(
+              query: _searchQuery,
+              resultCount: _searchMatches.length,
+              totalCount: chat.messages.length,
+              hintText: loc.chatSearchHint,
+              resultsText: loc.chatSearchResults(_searchMatches.length),
+              noResultsText: loc.chatSearchNoResults,
+              closeTooltip: loc.chatSearchClose,
+              onChanged: (q) => setState(() => _searchQuery = q),
+              onClose: () => setState(() {
+                _searchOpen = false;
+                _searchQuery = '';
+              }),
+            ),
           ),
         Expanded(
           child: chat.messages.isEmpty
@@ -2907,7 +2919,24 @@ class _ChatPageState extends State<_ChatPage> {
                           : CrossAxisAlignment.start,
                       children: [
                         ..._attachmentVisuals(message, i),
-                        SelectableText(messageText, style: SimpulTheme.body),
+                        if (_searchActive)
+                          SelectableText.rich(
+                            TextSpan(
+                              children: ChatSearchBar.highlightSpans(
+                                messageText,
+                                _searchQuery,
+                                SimpulTheme.body,
+                                SimpulTheme.body.copyWith(
+                                  backgroundColor:
+                                      context.simpulSurfaceSelected.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          SelectableText(messageText, style: SimpulTheme.body),
                       ],
                     ),
           ),

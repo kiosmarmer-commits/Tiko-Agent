@@ -43,6 +43,44 @@ class ChatSearchBar extends StatefulWidget {
     ];
   }
 
+  /// Pecah [text] menjadi TextSpan: segmen yang cocok dengan [query]
+  /// (case-insensitive) memakai [highlightStyle], sisanya [baseStyle].
+  /// Murni — tidak menyentuh state; dipakai untuk bubble teks biasa.
+  static List<TextSpan> highlightSpans(
+    String text,
+    String query,
+    TextStyle baseStyle,
+    TextStyle highlightStyle,
+  ) {
+    final q = query.trim().toLowerCase();
+    final lower = text.toLowerCase();
+    if (q.isEmpty || !lower.contains(q)) {
+      return [TextSpan(text: text, style: baseStyle)];
+    }
+    final spans = <TextSpan>[];
+    var start = 0;
+    while (true) {
+      final idx = lower.indexOf(q, start);
+      if (idx < 0) {
+        if (start < text.length) {
+          spans.add(TextSpan(text: text.substring(start), style: baseStyle));
+        }
+        break;
+      }
+      if (idx > start) {
+        spans.add(TextSpan(text: text.substring(start, idx), style: baseStyle));
+      }
+      spans.add(
+        TextSpan(
+          text: text.substring(idx, idx + q.length),
+          style: highlightStyle,
+        ),
+      );
+      start = idx + q.length;
+    }
+    return spans;
+  }
+
   @override
   State<ChatSearchBar> createState() => _ChatSearchBarState();
 }
