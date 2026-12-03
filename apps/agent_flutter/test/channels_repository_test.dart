@@ -8,7 +8,7 @@ import 'package:agent_flutter/data/api_error.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Channels setup (GUI-P1-07) di atas fake agentd: status channel gateway +
-/// nama env (read-only).
+/// nama env + flag env_set (GUI-P2), form kredensial channel, backup/export.
 void main() {
   group('GUI-P1-07: repository channels', () {
     late _ApiServer fake;
@@ -52,6 +52,44 @@ void main() {
       }
     });
   });
+
+  group('GUI-P2: env_set + form kredensial + backup', () {
+    late _ApiServer fake;
+    late AgentApiClient client;
+    late HttpAgentRepository repo;
+
+    setUp(() async {
+      fake = _ApiServer();
+      client = AgentApiClient(baseUrl: await fake.start(), token: 't');
+      repo = HttpAgentRepository(client);
+    });
+
+    tearDown(() async {
+      client.close();
+      await fake.close();
+    });
+
+    test('env_set diparse ke ChannelInfo', () async {
+      final snap = await repo.channels();
+      expect(
+          snap.channels.first.envSet, {'TG_TOKEN': true, 'TG_ALLOW': false});
+    });
+
+    test('setChannelEnv() POST path + body map string', () async {
+      final result =
+          await repo.setChannelEnv('telegram', {'TG_TOKEN': 'abc'});
+      expect(result['ok'], isTrue);
+      expect(fake.lastEnvPath, '/v1/channels/telegram/env');
+      expect(fake.lastEnvBody, {'TG_TOKEN': 'abc'});
+    });
+
+    test('exportBackup() POST /v1/backup/export', () async {
+      final result = await repo.exportBackup();
+      expect(result['ok'], isTrue);
+      expect(fake.lastBackupPath, '/v1/backup/export');
+      expect(result['backups'], ['config-2026.json']);
+    });
+  });
 }
 
 class _ApiServer {
@@ -59,6 +97,9 @@ class _ApiServer {
   String lastAuthHeader = '';
   int nextErrorCode = 0;
   String? nextErrorCodeName;
+  String lastEnvPath = '';
+  Map<String, dynamic> lastEnvBody = {};
+  String lastBackupPath = '';
 
   Future<String> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -67,6 +108,7 @@ class _ApiServer {
       await for (final req in server) {
         final method = req.method;
         final path = req.uri.path;
+        final body = await utf8.decoder.bind(req).join();
         req.response.headers.contentType = ContentType.json;
         final auth = req.headers.value('authorization') ?? '';
         if (path.startsWith('/v1/channels')) lastAuthHeader = auth;
@@ -86,6 +128,7 @@ class _ApiServer {
                 'channel': 'telegram',
                 'active': true,
                 'env': ['TG_TOKEN', 'TG_ALLOW'],
+                'env_set': {'TG_TOKEN': true, 'TG_ALLOW': false},
               },
               {
                 'channel': 'discord',
@@ -98,6 +141,23 @@ class _ApiServer {
                 'env': <String>[],
               },
             ],
+          }));
+        } else if (path == '/v1/channels/telegram/env' && method == 'POST') {
+          lastEnvPath = path;
+          lastEnvBody = Map<String, dynamic>.from(jsonDecode(body) as Map);
+          req.response.write(jsonEncode(<String, dynamic>{
+            'ok': true,
+            'channel': 'telegram',
+            'env_vars': ['TG_TOKEN'],
+            'restart_required': true,
+          }));
+        } else if (path == '/v1/backup/export' && method == 'POST') {
+          lastBackupPath = path;
+          req.response.write(jsonEncode(<String, dynamic>{
+            'ok': true,
+            'path': '/data/backups/config-2026.json',
+            'size_bytes': 128,
+            'backups': ['config-2026.json'],
           }));
         } else {
           req.response.statusCode = 404;

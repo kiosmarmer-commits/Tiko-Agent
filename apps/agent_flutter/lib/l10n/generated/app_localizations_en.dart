@@ -3470,4 +3470,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stateOff => 'disabled';
+
+  @override
+  String get channelsSetupEditableBody =>
+      'Tap the configure icon on a channel to fill its credentials — stored securely in the daemon (gateway.env, 0600) and applied after restart.';
+
+  @override
+  String get channelConfigure => 'Configure channel credentials';
+
+  @override
+  String channelEnvProgress(int set, int total) {
+    return '$set/$total credentials set';
+  }
+
+  @override
+  String channelEnvSetName(String name) {
+    return '$name set';
+  }
+
+  @override
+  String channelEnvSetUnsetName(String name) {
+    return '$name not set';
+  }
+
+  @override
+  String channelEnvTitle(String channel) {
+    return 'Channel credentials: $channel';
+  }
+
+  @override
+  String get channelEnvHelp =>
+      'Fill the variables this channel needs. Leave blank to keep existing values — secrets are stored in the daemon and never sent back to the app.';
+
+  @override
+  String get channelEnvAlreadySet => 'Already set in daemon';
+
+  @override
+  String get channelEnvNothingToSave => 'Nothing new to save';
+
+  @override
+  String channelEnvSaveFailed(String error) {
+    return 'Save failed: $error';
+  }
+
+  @override
+  String channelEnvSaved(String channel) {
+    return '$channel credentials saved. Restart the daemon to apply.';
+  }
+
+  @override
+  String get channelEnvSave => 'Save';
+
+  @override
+  String get backupTitle => 'Backup & export';
+
+  @override
+  String get backupHelp =>
+      'Create a snapshot of your settings (config YAML + revision history + channel env names) into the daemon data folder.';
+
+  @override
+  String get backupButton => 'Create backup now';
+
+  @override
+  String backupCreated(String path) {
+    return 'Backup created: $path';
+  }
+
+  @override
+  String backupFailed(String error) {
+    return 'Backup failed: $error';
+  }
+
+  @override
+  String backupListTitle(int count) {
+    return 'Available backups ($count)';
+  }
+
+  @override
+  String get backupExcludedNote => 'Secret values are never included';
 }

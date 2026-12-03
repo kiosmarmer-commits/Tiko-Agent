@@ -945,11 +945,13 @@ class ChannelsSnapshot {
 }
 
 /// Satu channel gateway: status aktif + nama env (GUI-P1-07, read-only).
+/// GUI-P2: [envSet] menandai env var yang sudah diisi (tanpa nilai secret).
 class ChannelInfo {
   const ChannelInfo({
     required this.channel,
     this.active = false,
     this.env = const [],
+    this.envSet = const {},
   });
 
   final String channel;
@@ -958,12 +960,21 @@ class ChannelInfo {
   /// Hanya **nama** variabel env; nilai rahasia tidak pernah dikirim server.
   final List<String> env;
 
+  /// Nama env var -> sudah diset di process env/gateway.env (GUI-P2).
+  final Map<String, bool> envSet;
+
   factory ChannelInfo.fromMap(Map<String, dynamic> map) => ChannelInfo(
         channel: '${map['channel'] ?? ''}',
         active: map['active'] == true,
         env: [
           for (final e in map['env'] as List? ?? const []) '$e',
         ],
+        envSet: {
+          for (final e in
+              Map<String, dynamic>.from(map['env_set'] as Map? ?? const {})
+                  .entries)
+            e.key: e.value == true,
+        },
       );
 }
 
