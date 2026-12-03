@@ -6,24 +6,30 @@ import 'package:tiko_widgets/src/gen_ui_view.dart';
 import 'package:tiko_widgets/src/markdown_view.dart';
 
 Widget host(String text) => MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(child: TikoMarkdownView(text: text)),
-      ),
-    );
+  home: Scaffold(
+    body: SingleChildScrollView(child: TikoMarkdownView(text: text)),
+  ),
+);
+
+bool _hasMarkedSpan(InlineSpan span) {
+  if (span is! TextSpan) return false;
+  if (span.style?.backgroundColor != null) return true;
+  return span.children?.any(_hasMarkedSpan) ?? false;
+}
 
 void main() {
   group('MdSyntax.highlight', () {
     final base = const TextStyle(fontSize: 13);
 
     List<TextSpan> hl(String code, String? lang) => MdSyntax.highlight(
-          code,
-          lang,
-          base: base,
-          commentColor: const Color(0xFF7F848E),
-          stringColor: const Color(0xFF98C379),
-          keywordColor: const Color(0xFF61AFEF),
-          numberColor: const Color(0xFFD19A66),
-        );
+      code,
+      lang,
+      base: base,
+      commentColor: const Color(0xFF7F848E),
+      stringColor: const Color(0xFF98C379),
+      keywordColor: const Color(0xFF61AFEF),
+      numberColor: const Color(0xFFD19A66),
+    );
 
     test('kata kunci dart berwarna, identifier biasa tidak', () {
       final spans = hl('final x = 1;', 'dart');
@@ -74,8 +80,9 @@ void main() {
 
   group('parseMarkdownBlocks', () {
     test('heading, paragraf, dan kode terpisah', () {
-      final blocks =
-          parseMarkdownBlocks('# Judul\n\nparagraf\n\n```dart\nprint(1);\n```');
+      final blocks = parseMarkdownBlocks(
+        '# Judul\n\nparagraf\n\n```dart\nprint(1);\n```',
+      );
       expect(blocks, hasLength(3));
       expect((blocks[0] as MdHeading).level, 1);
       expect((blocks[0] as MdHeading).text, 'Judul');
@@ -94,7 +101,9 @@ void main() {
     });
 
     test('bullet dan ordered list dengan lanjutan baris', () {
-      final blocks = parseMarkdownBlocks('- satu\n  dua lanjutan\n\n1. pertama\n2. kedua');
+      final blocks = parseMarkdownBlocks(
+        '- satu\n  dua lanjutan\n\n1. pertama\n2. kedua',
+      );
       expect(blocks, hasLength(2));
       final bullet = blocks[0] as MdList;
       expect(bullet.ordered, isFalse);
@@ -107,7 +116,8 @@ void main() {
 
     test('task list GFM: [ ] dan [x] terdeteksi, marker dibuang dari teks', () {
       final blocks = parseMarkdownBlocks(
-          '- [ ] beli kopi\n- [x] bayar listrik\n- biasa');
+        '- [ ] beli kopi\n- [x] bayar listrik\n- biasa',
+      );
       final list = blocks.single as MdList;
       expect(list.items, ['beli kopi', 'bayar listrik', 'biasa']);
       expect(list.checked, [false, true, null]);
@@ -115,7 +125,8 @@ void main() {
 
     test('gambar standalone menjadi blok MdImage', () {
       final blocks = parseMarkdownBlocks(
-          '![logo tiko](https://contoh.dev/logo.png)');
+        '![logo tiko](https://contoh.dev/logo.png)',
+      );
       final image = blocks.single as MdImage;
       expect(image.url, 'https://contoh.dev/logo.png');
       expect(image.alt, 'logo tiko');
@@ -123,7 +134,8 @@ void main() {
 
     test('tabel sederhana', () {
       final blocks = parseMarkdownBlocks(
-          'nama | nilai\n--- | ---\nsatu | 1\ndua | 2');
+        'nama | nilai\n--- | ---\nsatu | 1\ndua | 2',
+      );
       expect(blocks, hasLength(1));
       final table = blocks.single as MdTable;
       expect(table.header, ['nama', 'nilai']);
@@ -142,17 +154,22 @@ void main() {
     test('tabel lebih dari 6 kolom tidak dibuang oleh parser', () {
       final header = List.generate(8, (i) => 'kolom${i + 1}').join(' | ');
       final row = List.generate(8, (i) => 'v${i + 1}').join(' | ');
-      final blocks = parseMarkdownBlocks('$header\n--- | --- | --- | --- | --- | --- | --- | ---\n$row');
+      final blocks = parseMarkdownBlocks(
+        '$header\n--- | --- | --- | --- | --- | --- | --- | ---\n$row',
+      );
       final table = blocks.single as MdTable;
       expect(table.header, hasLength(8));
       expect(table.rows.single, hasLength(8));
     });
 
-    testWidgets('tabel 8 kolom dirender semua dengan scroll horizontal',
-        (tester) async {
+    testWidgets('tabel 8 kolom dirender semua dengan scroll horizontal', (
+      tester,
+    ) async {
       final header = List.generate(8, (i) => 'kolom${i + 1}').join(' | ');
       final row = List.generate(8, (i) => 'v${i + 1}').join(' | ');
-      await tester.pumpWidget(host('$header\n--- | --- | --- | --- | --- | --- | --- | ---\n$row'));
+      await tester.pumpWidget(
+        host('$header\n--- | --- | --- | --- | --- | --- | --- | ---\n$row'),
+      );
       expect(find.text('kolom8'), findsOneWidget);
       expect(find.text('v8'), findsOneWidget);
       expect(find.byType(SelectableText), findsNWidgets(16));
@@ -207,10 +224,15 @@ void main() {
         linkStyle: link,
       );
       final spans = span.children!;
-      final strike = spans.map((c) => c is TextSpan ? c : null).nonNulls
+      final strike = spans
+          .map((c) => c is TextSpan ? c : null)
+          .nonNulls
           .singleWhere((s) => s.text == 'hapus');
       expect(strike.style!.decoration, TextDecoration.lineThrough);
-      expect(spans.map((c) => c is TextSpan ? c.text : null), contains('label'));
+      expect(
+        spans.map((c) => c is TextSpan ? c.text : null),
+        contains('label'),
+      );
       expect(spans.whereType<WidgetSpan>(), hasLength(1));
     });
 
@@ -236,7 +258,9 @@ void main() {
       expect(find.text('isi paragraf'), findsOneWidget);
     });
 
-    testWidgets('code block punya tombol salin dan menyalin ke clipboard', (tester) async {
+    testWidgets('code block punya tombol salin dan menyalin ke clipboard', (
+      tester,
+    ) async {
       final copied = <String>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -257,16 +281,16 @@ void main() {
     });
 
     testWidgets('list dan table dirender', (tester) async {
-      await tester.pumpWidget(host(
-          '- satu\n- dua\n\ncol1 | col2\n--- | ---\na | b'));
+      await tester.pumpWidget(
+        host('- satu\n- dua\n\ncol1 | col2\n--- | ---\na | b'),
+      );
       expect(find.textContaining('satu'), findsOneWidget);
       expect(find.text('col1'), findsOneWidget);
       expect(find.text('b'), findsOneWidget);
     });
   });
 
-  testWidgets('GenUiMessageView merender markdown non-genui',
-      (tester) async {
+  testWidgets('GenUiMessageView merender markdown non-genui', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -278,13 +302,15 @@ void main() {
     expect(find.text('jawaban akhir'), findsOneWidget);
   });
 
-  testWidgets('GenUiMessageView dengan blok genui tetap berfungsi',
-      (tester) async {
+  testWidgets('GenUiMessageView dengan blok genui tetap berfungsi', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
           body: GenUiMessageView(
-            text: 'sebelum\n```genui\n{"type": "text", '
+            text:
+                'sebelum\n```genui\n{"type": "text", '
                 '"text": "hasil genui", "style": "body"}\n```\n',
           ),
         ),
@@ -293,5 +319,88 @@ void main() {
     expect(find.text('hasil genui'), findsOneWidget);
     expect(find.text('sebelum'), findsOneWidget);
   });
-}
+  group('applyQueryHighlight', () {
+    const base = TextStyle(fontSize: 14);
+    final hi = base.copyWith(backgroundColor: Colors.orange);
 
+    test('query kosong → span apa adanya', () {
+      final span = const TextSpan(text: 'Halo', style: base);
+      expect(identical(applyQueryHighlight(span, '  ', hi), span), isTrue);
+    });
+
+    test('tidak ada cocok → span sama', () {
+      final span = const TextSpan(text: 'Halo', style: base);
+      final out = applyQueryHighlight(span, 'xyz', hi);
+      expect(out.children, isNull);
+      expect(out.text, 'Halo');
+    });
+
+    test('satu cocok dipecah tiga bagian, gaya merge', () {
+      final out = applyQueryHighlight(
+        const TextSpan(text: 'Buat FILE x', style: base),
+        'file',
+        hi,
+      );
+      final texts = out.children!.map((c) => (c as TextSpan).text).toList();
+      expect(texts, ['Buat ', 'FILE', ' x']);
+      final mid = out.children![1] as TextSpan;
+      expect(mid.style!.backgroundColor, Colors.orange);
+      expect((out.children![0] as TextSpan).style!.backgroundColor, isNull);
+    });
+
+    test('rekursif ke anak kontainer', () {
+      final out = applyQueryHighlight(
+        const TextSpan(
+          style: base,
+          children: [
+            TextSpan(text: 'tanpa '),
+            TextSpan(text: 'data cocok di sini'),
+          ],
+        ),
+        'cocok',
+        hi,
+      );
+      final second = out.children![1] as TextSpan;
+      expect(second.children!.length, greaterThan(1));
+    });
+  });
+
+  testWidgets('TikoMarkdownView dengan highlightQuery menandai istilah', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TikoMarkdownView(
+              text: 'Paragraf tentang penjualan.',
+              highlightQuery: 'penjualan',
+            ),
+          ),
+        ),
+      ),
+    );
+    final rich = tester.widget<SelectableText>(
+      find.byType(SelectableText).first,
+    );
+    expect(_hasMarkedSpan(rich.textSpan!), isTrue);
+  });
+
+  testWidgets('TikoMarkdownView tanpa highlightQuery tidak menandai', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TikoMarkdownView(text: 'Paragraf tentang penjualan.'),
+          ),
+        ),
+      ),
+    );
+    final rich = tester.widget<SelectableText>(
+      find.byType(SelectableText).first,
+    );
+    expect(_hasMarkedSpan(rich.textSpan!), isFalse);
+  });
+}

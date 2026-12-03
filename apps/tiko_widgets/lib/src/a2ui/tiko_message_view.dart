@@ -15,17 +15,25 @@ class TikoSurfaceOrMessageView extends StatelessWidget {
     required this.text,
     this.onAction,
     this.onSurfaceAction,
+    this.highlightQuery,
   });
 
   final String text;
+
+  /// Query pencarian aktif — diteruskan ke markdown biasa untuk
+  /// highlight istilah; blok genui/a2ui tidak diubah.
+  final String? highlightQuery;
 
   /// Aksi GenUI: (actionId, values).
   final void Function(String actionId, Map<String, dynamic> values)? onAction;
 
   /// Aksi A2UI surface: (surfaceId, actionName, payload).
   final void Function(
-          String surfaceId, String actionName, Map<String, dynamic> payload)?
-      onSurfaceAction;
+    String surfaceId,
+    String actionName,
+    Map<String, dynamic> payload,
+  )?
+  onSurfaceAction;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +64,12 @@ class TikoSurfaceOrMessageView extends StatelessWidget {
     var cursor = 0;
     for (final (start, end, payload) in cursorOut) {
       if (start > cursor) {
-        widgets.add(TikoMarkdownView(text: text.substring(cursor, start)));
+        widgets.add(
+          TikoMarkdownView(
+            text: text.substring(cursor, start),
+            highlightQuery: highlightQuery,
+          ),
+        );
       }
       if (payload is GenUiSpec) {
         widgets.add(GenUiView(spec: payload, onAction: onAction));
@@ -64,31 +77,41 @@ class TikoSurfaceOrMessageView extends StatelessWidget {
         widgets.add(const _A2uiStreamingSkeleton());
       } else if (payload is List) {
         try {
-          final messages =
-              payload.whereType<A2uiMessage>().toList(growable: false);
-          widgets.add(A2uiSurfaceStreamView(
-            messages: messages,
-            onAction: onSurfaceAction,
-            onInput: onSurfaceAction == null
-                ? null
-                : (surfaceId, componentId, actionName, value) =>
-                    onSurfaceAction!(surfaceId, 'a2ui_input', {
-                      'componentId': componentId,
-                      'value': value,
-                      if (actionName != null) 'onChanged': actionName,
-                    }),
-          ));
+          final messages = payload.whereType<A2uiMessage>().toList(
+            growable: false,
+          );
+          widgets.add(
+            A2uiSurfaceStreamView(
+              messages: messages,
+              onAction: onSurfaceAction,
+              onInput: onSurfaceAction == null
+                  ? null
+                  : (surfaceId, componentId, actionName, value) =>
+                        onSurfaceAction!(surfaceId, 'a2ui_input', {
+                          'componentId': componentId,
+                          'value': value,
+                          if (actionName != null) 'onChanged': actionName,
+                        }),
+            ),
+          );
         } on FormatException catch (e) {
-          widgets.add(Text(
-            'a2ui: surface tidak dapat dirender (${e.message})',
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ));
+          widgets.add(
+            Text(
+              'a2ui: surface tidak dapat dirender (${e.message})',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          );
         }
       }
       cursor = end;
     }
     if (cursor < text.length) {
-      widgets.add(TikoMarkdownView(text: text.substring(cursor)));
+      widgets.add(
+        TikoMarkdownView(
+          text: text.substring(cursor),
+          highlightQuery: highlightQuery,
+        ),
+      );
     }
     return widgets;
   }
@@ -116,7 +139,9 @@ class _A2uiStreamingSkeleton extends StatelessWidget {
             width: 14,
             height: 14,
             child: CircularProgressIndicator(
-                strokeWidth: 2, color: scheme.primary),
+              strokeWidth: 2,
+              color: scheme.primary,
+            ),
           ),
           const SizedBox(width: 10),
           Text(
