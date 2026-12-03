@@ -65,6 +65,9 @@ abstract class AgentRepository {
   );
   Future<List<ProviderPresetInfo>> providerPresets();
 
+  /// GUI-P3: hot-reload provider config tanpa restart daemon.
+  Future<Map<String, dynamic>> reloadProviders();
+
   /// MCP config wizard (GUI-P1): CRUD server `mcp.servers` + toggle
   /// enabled per server + toggle tool registry.
   Future<McpConfigSnapshot> mcpConfig();
@@ -403,6 +406,10 @@ class HttpAgentRepository implements AgentRepository {
     Map<String, dynamic> body,
   ) =>
       _guard(() => _client.testProviderConnection(body));
+
+  @override
+  Future<Map<String, dynamic>> reloadProviders() =>
+      _guard(() => _client.reloadProviders());
 
   @override
   Future<List<ProviderPresetInfo>> providerPresets() async {

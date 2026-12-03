@@ -1900,5 +1900,10 @@
   "backupCreated": "Backup created: {path}",
   "backupFailed": "Backup failed: {error}",
   "backupListTitle": "Available backups ({count})",
-  "backupExcludedNote": "Secret values are never included"
+  "backupExcludedNote": "Secret values are never included",
+  "providerReloadTooltip": "Reload providers without restart",
+  "providerReloaded": "{count} providers applied without restart",
+  "providerReloadFailed": "Hot-reload failed: {error}",
+  "providerConfigSavedHot": "Provider {id} saved and active immediately",
+  "providerConfigDeletedHot": "Provider {id} removed and applied immediately"
 }

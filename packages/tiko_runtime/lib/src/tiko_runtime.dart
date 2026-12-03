@@ -617,7 +617,11 @@ class TikoRuntime {
               ));
   }
 
-  final TikoConfig config;
+  /// Mutable agar hot-reload provider (GUI-P3) bisa menukar config hasil
+  /// `TikoConfig.load` baru tanpa restart — hanya section provider/router
+  /// yang di-apply ulang; section lifecycle (workspace, memory) tetap
+  /// butuh restart.
+  TikoConfig config;
   final List<ConfigIssue> issues;
   final Map<String, LlmProvider> providers;
   final ToolRegistry registry;
@@ -741,7 +745,8 @@ class TikoRuntime {
   final Map<String, String> mcpEnvironment;
 
   /// T1 decision model (Jev/Laya). Null when disabled in config.
-  final DecisionProvider? decision;
+  /// Mutable — di-rebuild bersama provider saat hot-reload (GUI-P3).
+  DecisionProvider? decision;
   late final SelfLearningEngine? selfLearningEngine;
 
   /// Self-evolution loop (B4): trajectory ledger + blended reward + budgeted
@@ -5535,6 +5540,50 @@ class TikoRuntime {
       'persisted': true,
       'revision': revision,
       'restart_required': false,
+    };
+  }
+
+  /// Hot-reload konfigurasi provider (GUI-P3): muat ulang `config/agent.yaml`,
+  /// rebuild seluruh provider + decision model, lalu tukar router. Berlaku
+  /// LANGSUNG untuk turn baru tanpa restart daemon. Section lifecycle
+  /// (workspace, memory backend, MCP server, sandbox) TIDAK ikut — masih
+  /// butuh restart. Melempar [StateError] bila file config absen/tidak
+  /// valid — state lama dipertahankan (fail-closed).
+  Future<Map<String, dynamic>> reloadProviderConfig() async {
+    final configPath = configFilePath;
+    if (configPath == null) {
+      throw StateError('config file tidak tersedia untuk runtime ini');
+    }
+    final (newCfg, issues) = TikoConfig.load(configPath);
+    final fatal = issues.where((i) => i.fatal).toList();
+    if (fatal.isNotEmpty) {
+      throw StateError('config tidak valid — reload dibatalkan: $fatal');
+    }
+    final fileEnv = OnboardingWizard.loadEnvFileSync(dataDir);
+    final baseEnv = Platform.environment;
+    final effectiveEnv = fileEnv.isEmpty
+        ? baseEnv
+        : <String, String>{...fileEnv, ...baseEnv};
+    final factory = ProviderFactory(env: effectiveEnv);
+    final newProviders = factory.buildAll(newCfg);
+    if (newProviders.isEmpty) {
+      throw StateError('tidak ada provider valid hasil reload');
+    }
+    final newDecision = factory.buildDecision(
+      newCfg,
+      newProviders[newCfg.defaultProvider],
+    );
+    providers..clear()..addAll(newProviders);
+    config = newCfg;
+    decision = newDecision;
+    _routerInstance = null;
+    return {
+      'ok': true,
+      'providers': providerIds(),
+      'default': config.defaultProvider,
+      'restart_required': false,
+      'note':
+          'provider config berlaku langsung untuk turn baru; section lain (MCP/memory/sandbox) tetap butuh restart',
     };
   }
 

@@ -153,7 +153,9 @@ class ProviderConfigManager {
       'revision': revision,
       if (envVar != null) 'secret_env_var': envVar,
       'restart_required': true,
-      'note': 'Config tersimpan. Restart daemon agar provider aktif.',
+      'hot_reload_endpoint': '/v1/providers/config/reload',
+      'note':
+          'Config tersimpan. Bisa diaktifkan tanpa restart via endpoint hot-reload.',
     };
   }
 
@@ -176,7 +178,13 @@ class ProviderConfigManager {
     }
     chat.remove(clean);
     final revision = await _commitChat(chat, note: 'remove provider $clean');
-    return {'ok': true, 'id': clean, 'revision': revision, 'restart_required': true};
+    return {
+      'ok': true,
+      'id': clean,
+      'revision': revision,
+      'restart_required': true,
+      'hot_reload_endpoint': '/v1/providers/config/reload',
+    };
   }
 
   /// Probe koneksi provider sebelum disimpan (GUI "Test koneksi"): GET

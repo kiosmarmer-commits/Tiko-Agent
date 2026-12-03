@@ -3548,4 +3548,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupExcludedNote => 'Secret values are never included';
+
+  @override
+  String get providerReloadTooltip => 'Reload providers without restart';
+
+  @override
+  String providerReloaded(int count) {
+    return '$count providers applied without restart';
+  }
+
+  @override
+  String providerReloadFailed(String error) {
+    return 'Hot-reload failed: $error';
+  }
+
+  @override
+  String providerConfigSavedHot(String id) {
+    return 'Provider $id saved and active immediately';
+  }
+
+  @override
+  String providerConfigDeletedHot(String id) {
+    return 'Provider $id removed and applied immediately';
+  }
 }

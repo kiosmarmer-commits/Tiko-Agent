@@ -5971,6 +5971,36 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Nilai secret tidak ikut disimpan'**
   String get backupExcludedNote;
+
+  /// No description provided for @providerReloadTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang provider tanpa restart'**
+  String get providerReloadTooltip;
+
+  /// No description provided for @providerReloaded.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} provider aktif tanpa restart'**
+  String providerReloaded(int count);
+
+  /// No description provided for @providerReloadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Hot-reload gagal: {error}'**
+  String providerReloadFailed(String error);
+
+  /// No description provided for @providerConfigSavedHot.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider {id} tersimpan dan langsung aktif'**
+  String providerConfigSavedHot(String id);
+
+  /// No description provided for @providerConfigDeletedHot.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider {id} dihapus dan langsung diterapkan'**
+  String providerConfigDeletedHot(String id);
 }
 
 class _AppLocalizationsDelegate

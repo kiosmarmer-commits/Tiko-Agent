@@ -1664,6 +1664,7 @@ class _AgentAppState extends State<AgentApp> {
             return result;
           },
           onTestProvider: (body) => repo.testProviderConnection(body),
+          onReloadProviders: () => repo.reloadProviders(),
         );
       case AppRoute.plugins:
         return PluginManagerPage(

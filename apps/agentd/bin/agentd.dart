@@ -1636,6 +1636,7 @@ Future<void> main(List<String> args) async {
         providerPresetsProvider: () async => {
               'presets': rt.providerConfigManager?.presets() ?? const [],
             },
+        providerReloadHandler: () => rt.reloadProviderConfig(),
         mcpConfigProvider: () async =>
             rt.mcpConfigManager?.snapshot() ??
             (throw ApiRequestException(

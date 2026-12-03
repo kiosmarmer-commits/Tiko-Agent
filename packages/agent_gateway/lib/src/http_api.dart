@@ -103,6 +103,7 @@ class HttpApiServer {
     this.providerConfigDeleter,
     this.providerTestHandler,
     this.providerPresetsProvider,
+    this.providerReloadHandler,
     this.mcpConfigProvider,
     this.mcpConfigWriter,
     this.mcpConfigDeleter,
@@ -1289,6 +1290,11 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerTestHandler;
   final Future<Map<String, dynamic>> Function()? providerPresetsProvider;
+
+  /// Hot-reload provider config (GUI-P3): rebuild provider + router dari
+  /// `config/agent.yaml` terbaru tanpa restart daemon. Callback null membuat
+  /// endpoint terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? providerReloadHandler;
 
   /// MCP config manager callbacks (GUI-P1): CRUD `mcp.servers` + toggle
   /// enabled per server + toggle tool registry. Callback yang null membuat
@@ -3030,6 +3036,24 @@ class HttpApiServer {
                   'provider config manager not configured',
                 )));
         _json(req, snapshot);
+      } else if (path == '/v1/providers/config/reload' &&
+          req.method == 'POST') {
+        // Hot-reload provider config (GUI-P3): apply tanpa restart. Kegagalan
+        // (config tidak valid / tidak ada provider) → 400, state lama utuh.
+        if (providerReloadHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        try {
+          _json(req, await providerReloadHandler!());
+        } on StateError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+        }
         // MCP config wizard endpoints (GUI-P1): CRUD `mcp.servers` +
         // toggle enabled per server + toggle tool registry. Callback null → 501.
       } else if (path == '/v1/mcp/config' && req.method == 'GET') {
