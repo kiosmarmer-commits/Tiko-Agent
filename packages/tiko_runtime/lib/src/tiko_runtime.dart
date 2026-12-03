@@ -1467,6 +1467,9 @@ class TikoRuntime {
       ..register(McpRegistryPreviewTool())
       ..register(const SqlGuardTool())
       ..register(const PaperMetadataTool())
+      // Desain vector (roadmap mandiri 2026-12) — generator SVG pure-Dart;
+      // output ditulis di workspace, tanpa dependensi, deterministik.
+      ..register(const SvgDesignTool())
       ..register(RemoteCodeExecutionTool(env: effectiveEnv))
       ..register(UsageReportTool(costLedger: costLedger, config: cfg))
       ..register(LogSearchTool(

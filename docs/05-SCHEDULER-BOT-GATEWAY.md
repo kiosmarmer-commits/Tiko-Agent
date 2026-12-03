@@ -45,6 +45,26 @@ Aturan zona masa depan mengikuti versi data tzdata yang dibawa package `timezone
 
 Ketersediaan kode gateway bukan bukti akun/platform nyata telah diuji. Credentials/allowlist/endpoint harus disediakan pengguna.
 
+## 3b. Moderasi chat (moderator dua lapis)
+
+Gateway Telegram mendukung moderator chat opsional (`ChatModerator`, agent_gateway) yang dipasang **sebelum** filter allowlist — pesan dari anggota grup non-allowlist ikut diperiksa; user allowlist (operator) dikecualikan. Pesan berlabel non-ok tidak pernah masuk antrean inbound.
+
+- **Lapis 1 (deterministik)**: flood per `chat|user` (window 10 detik, maks 5 pesan), link-spam (> `maxLinks`), banned words (word-boundary, case-insensitive → toxic), caps ratio >80% (huruf >20) → warn, repeated char `(.)\1{9,}` → spam.
+- **Lapis 2 (classifier LLM opsional)**: diinjeksi host; label lebih buruk menang; **dilewati** bila lapis 1 sudah spam/toxic (hemat panggilan); gagal → fail-soft dengan note.
+- **Policy fail-closed**: `deleteAndWarn` HANYA bila label ∈ {spam, toxic} DAN chatId ada dalam daftar auto-delete; selain itu `escalate` (hanya catat ledger).
+- **Ledger**: JSONL append-only di `$dataDir/moderation_ledger.jsonl`; hanya keputusan non-ok yang dicatat; baris korup dilompati saat dibaca; `recent(limit)` dan `digest(window 24 jam)` tersedia.
+
+Env agentd:
+
+| Env | Arti |
+|---|---|
+| `TIKO_MOD_ENABLED` | `true` mengaktifkan moderator (default off) |
+| `TIKO_MOD_BANNED_WORDS` | Daftar kata terlarang dipisah koma |
+| `TIKO_MOD_MAX_LINKS` | Batas link per pesan (clamp 0..20, default 3) |
+| `TIKO_MOD_AUTO_DELETE_CHATS` | Daftar chatId dipisah koma; kosong = hanya catat, tanpa hapus |
+
+Aksi `deleteMessage`/`sendMessage` bersifat best-effort (kegagalan API tidak menghentikan pemrosesan update).
+
 ## 4. HTTP API
 
 API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecualikan dari autentikasi. Route source yang tersedia:

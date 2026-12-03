@@ -987,3 +987,41 @@ deklaratif** yang dieksekusi host, bukan kode arbitrer yang di-eval.
 Agent kini dapat menemukan konfigurasi dirinya yang lebih baik — bukti
 empiris menggantikan intuisi, arsip menjaga setiap varian, dan rekomendasi
 hanya keluar bila data mendukung.
+
+## 32. Roadmap mandiri 2026-12 — moderator chat + desain vektor
+
+Peta 7 domain rekomendasi fitur mandiri (moderator chat, social media
+specialist, marketing, manajemen perusahaan, otomasi, desain vektor/3D,
+self-learning loop) dieksekusi bertahap di atas inventaris nyata (~230
+tool, 20+ gateway, scheduler + `context_from`, deep_research, skills
+lifecycle, tool_forge, A2A/MCP). Status jujur per domain:
+
+1. **Moderator chat — implemented**: `ChatModerator` dua lapis
+   (heuristik deterministik + classifier LLM opsional) di
+   agent_gateway; wiring TelegramGateway sebelum filter allowlist
+   (bug unreachable versi awal ditemukan dan diperbaiki); policy
+   fail-closed; ledger JSONL append-only dengan `digest()` 24 jam
+   (fondasi business digest moderasi — wiring digest terjadwal masih
+   terbuka, opsional). Env agentd `TIKO_MOD_*` (docs/05 §3b). Test:
+   `chat_moderation_test.dart` (8) + `telegram_moderation_e2e_test.dart`
+   (3, mock Telegram loopback).
+2. **Desain vektor — implemented**: `svg_design` (agent_tools,
+   terdaftar di tiko_runtime) — logo/poster/chart bar|garis/diagram
+   dari spec terstruktur, deterministik, teks di-escape XML, output
+   `.svg` wajib di dalam workspace. Test: `svg_design_test.dart` (7).
+3. **Social media specialist — sebagian, tanpa kode baru**: posting
+   Telegram/Discord/Slack/WhatsApp sudah ada via `SendMessageTool`
+   (messaging_tools.dart, env-based); pipeline konten = komposisi job
+   scheduler + `context_from` (konfigurasi/docs, bukan kode). Posting
+   X/Twitter **tidak dilakukan** (butuh OAuth 1.0a signing — risiko
+   dan scope tidak sepadan saat ini).
+4. **Marketing/manajemen perusahaan — fondasi ada**: `nl_to_sql`
+   (R7-lanjutan) + `db_search` untuk analitik bisnis; `buildDailyDigest`
+   untuk digest harian; `kanban`/`meeting_notes`/`checkins` untuk
+   operasional. Tidak ada kode baru pada tahap ini.
+5. **Self-learning loop (refleksi pasca-run + A/B skill) — masih
+   terbuka**: butuh wiring turn-end runtime + eval gate; disarankan PR
+   terpisah. Fondasi yang sudah ada: `SelfEvolutionEngine` (bandit),
+   DGM archive (F26/F27), frontier curriculum (F28), eval gate F7.
+6. **Mesh/3D — ditunda**: feasible sebagai text-format (OBJ/glTF
+   subset) tapi belum menjadi prioritas.
