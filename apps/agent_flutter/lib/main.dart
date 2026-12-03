@@ -36,6 +36,7 @@ import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';
 import 'ui/plugin_manager_view.dart';
 import 'ui/channels_view.dart';
+import 'ui/backup_card.dart';
 import 'ui/context_ref_suggest.dart';
 import 'ui/hooks_view.dart';
 import 'ui/chat_search_bar.dart';
@@ -1705,6 +1706,11 @@ class _AgentAppState extends State<AgentApp> {
           loading: loadingAdmin,
           error: adminError,
           onRefresh: refreshAdmin,
+          onSetChannelEnv: (channel, values) async {
+            final result = await repo.setChannelEnv(channel, values);
+            unawaited(refreshAdmin(force: true));
+            return result;
+          },
         );
       case AppRoute.smartHome:
         return SmartHomePage(repo: repo, online: chat.online);
@@ -1905,6 +1911,9 @@ class _AgentAppState extends State<AgentApp> {
           onConnect: updateConnection,
           onSettingsChanged: _applySettings,
           daemonCard: _DaemonStatusCard(),
+          backupCard: BackupCard(
+            onExport: () => repo.exportBackup(),
+          ),
           daemonStatus: status,
           onOpenHooks: () => _selectRoute(AppRoute.hooks),
         );

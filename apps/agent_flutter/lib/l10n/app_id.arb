@@ -3090,5 +3090,100 @@
   "stateOn": "diaktifkan",
   "@stateOn": {},
   "stateOff": "dinonaktifkan",
-  "@stateOff": {}
+  "@stateOff": {},
+  "channelsSetupEditableBody": "Klik ikon konfigurasi pada channel untuk mengisi kredensial — tersimpan aman di daemon (gateway.env, izin 0600) dan aktif setelah restart.",
+  "@channelsSetupEditableBody": {},
+  "channelConfigure": "Konfigurasi kredensial channel",
+  "@channelConfigure": {},
+  "channelEnvProgress": "{set}/{total} kredensial terisi",
+  "@channelEnvProgress": {
+    "placeholders": {
+      "set": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "channelEnvSetName": "{name} terisi",
+  "@channelEnvSetName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "channelEnvSetUnsetName": "{name} belum diisi",
+  "@channelEnvSetUnsetName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "channelEnvTitle": "Kredensial channel {channel}",
+  "@channelEnvTitle": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "channelEnvHelp": "Isi variabel yang dibutuhkan channel ini. Kosongkan yang tidak ingin diubah — nilai tersimpan di daemon dan tidak pernah dikirim balik ke aplikasi.",
+  "@channelEnvHelp": {},
+  "channelEnvAlreadySet": "Sudah diisi di daemon",
+  "@channelEnvAlreadySet": {},
+  "channelEnvNothingToSave": "Tidak ada nilai baru untuk disimpan",
+  "@channelEnvNothingToSave": {},
+  "channelEnvSaveFailed": "Gagal menyimpan: {error}",
+  "@channelEnvSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "channelEnvSaved": "Kredensial {channel} tersimpan. Restart daemon agar aktif.",
+  "@channelEnvSaved": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "channelEnvSave": "Simpan",
+  "@channelEnvSave": {},
+  "backupTitle": "Backup & export",
+  "@backupTitle": {},
+  "backupHelp": "Buat snapshot pengaturan (config YAML + riwayat revisi + daftar env channel) ke folder data daemon.",
+  "@backupHelp": {},
+  "backupButton": "Buat backup sekarang",
+  "@backupButton": {},
+  "backupCreated": "Backup dibuat: {path}",
+  "@backupCreated": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "backupFailed": "Backup gagal: {error}",
+  "@backupFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backupListTitle": "Backup tersedia ({count})",
+  "@backupListTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupExcludedNote": "Nilai secret tidak ikut disimpan",
+  "@backupExcludedNote": {}
 }

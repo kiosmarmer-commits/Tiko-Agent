@@ -127,6 +127,8 @@ class HttpApiServer {
     this.trainingInduceStarter,
     this.trainingUnlearnHandler,
     this.channelsProvider,
+    this.channelEnvSetter,
+    this.backupExportHandler,
     this.jobsProvider,
     this.createJob,
     this.updateJob,
@@ -550,6 +552,10 @@ class HttpApiServer {
   /// — id memakai kosakata id server MCP di config.
   static final _mcpItemRe =
       RegExp(r'^/v1/mcp/config/([a-z][a-z0-9_-]{0,31})(/enabled)?$');
+
+  /// Path env channel `/v1/channels/<channel>/env` (GUI-P2) — nama channel
+  /// memakai kosakata channel gateway (huruf kecil + digit + underscore).
+  static final _channelEnvRe = RegExp(r'^/v1/channels/([a-z0-9_]{1,32})/env$');
 
   String _parseFeedId(String path) {
     final parts = path.split('/');
@@ -1352,6 +1358,18 @@ class HttpApiServer {
   /// Channels setup (GUI-P1-07): status channel gateway aktif + nama env
   /// yang mengonfigurasinya (read-only; env + restart untuk mengubah).
   final Future<Map<String, dynamic>> Function()? channelsProvider;
+
+  /// Form kredensial channel (GUI-P2): simpan nilai env var channel ke
+  /// gateway.env (0600, atomik) + restart daemon. Callback null membuat
+  /// endpoint terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function(
+          String channel, Map<String, String> values)?
+      channelEnvSetter;
+
+  /// Backup/export settings (GUI-P2): tulis snapshot config (YAML + meta
+  /// revisi + nama env channel, tanpa nilai secret) ke `data/backups/`.
+  /// Callback null membuat endpoint terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? backupExportHandler;
 
   /// Riset otomatis (Fase D). Callback yang null membuat endpoint
   /// `/v1/research/*` merespons 501 not_implemented.
@@ -3275,6 +3293,61 @@ class HttpApiServer {
                   'channels status not configured',
                 )));
         _json(req, snapshot);
+      } else if (_channelEnvRe.hasMatch(path) && req.method == 'POST') {
+        // Form kredensial channel (GUI-P2): simpan nilai env var channel ke
+        // gateway.env (0600) di agentd. Nilai tidak pernah di-echo balik.
+        final channel = _channelEnvRe.firstMatch(path)!.group(1)!;
+        if (channelEnvSetter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'channel env setter not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        if (body.isEmpty) {
+          _error(req, 400, 'invalid_request', 'body env wajib diisi');
+          return;
+        }
+        final values = <String, String>{};
+        for (final e in body.entries) {
+          if (e.value is! String || (e.value as String).trim().isEmpty) {
+            _error(
+              req,
+              400,
+              'invalid_request',
+              'nilai env "${e.key}" wajib string non-kosong',
+            );
+            return;
+          }
+          values[e.key.toString()] = e.value as String;
+        }
+        try {
+          _json(req, await channelEnvSetter!(channel, values));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path == '/v1/backup/export' && req.method == 'POST') {
+        // Backup/export settings (GUI-P2): snapshot config tanpa secret.
+        if (backupExportHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'backup export not configured',
+          );
+          return;
+        }
+        try {
+          _json(req, await backupExportHandler!());
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
         // Training pipeline endpoints (T0–T5, docs/21). Callback null → 501
         // fail-closed; consent + gate tetap divalidasi di runtime.
       } else if (path == '/v1/training' && req.method == 'GET') {

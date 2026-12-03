@@ -536,6 +536,30 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Form kredensial channel (GUI-P2): simpan env var channel ke
+  /// gateway.env daemon (0600) — butuh restart daemon setelahnya.
+  Future<Map<String, dynamic>> setChannelEnv(
+    String channel,
+    Map<String, String> values,
+  ) async {
+    final res = await _http
+        .post(_u('/v1/channels/${Uri.encodeComponent(channel)}/env'),
+            headers: _headers,
+            body: jsonEncode(values))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'set channel env');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Backup/export settings (GUI-P2): snapshot config tanpa nilai secret.
+  Future<Map<String, dynamic>> exportBackup() async {
+    final res = await _http
+        .post(_u('/v1/backup/export'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'backup export');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Plugin & tools manager (GUI-P1-06): snapshot plugin + consent,
   /// katalog tool registry host, dan status server MCP.
   Future<Map<String, dynamic>> fetchPlugins() async {

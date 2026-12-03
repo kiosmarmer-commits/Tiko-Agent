@@ -5857,6 +5857,120 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'dinonaktifkan'**
   String get stateOff;
+
+  /// No description provided for @channelsSetupEditableBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Klik ikon konfigurasi pada channel untuk mengisi kredensial — tersimpan aman di daemon (gateway.env, izin 0600) dan aktif setelah restart.'**
+  String get channelsSetupEditableBody;
+
+  /// No description provided for @channelConfigure.
+  ///
+  /// In id, this message translates to:
+  /// **'Konfigurasi kredensial channel'**
+  String get channelConfigure;
+
+  /// No description provided for @channelEnvProgress.
+  ///
+  /// In id, this message translates to:
+  /// **'{set}/{total} kredensial terisi'**
+  String channelEnvProgress(int set, int total);
+
+  /// No description provided for @channelEnvSetName.
+  ///
+  /// In id, this message translates to:
+  /// **'{name} terisi'**
+  String channelEnvSetName(String name);
+
+  /// No description provided for @channelEnvSetUnsetName.
+  ///
+  /// In id, this message translates to:
+  /// **'{name} belum diisi'**
+  String channelEnvSetUnsetName(String name);
+
+  /// No description provided for @channelEnvTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kredensial channel {channel}'**
+  String channelEnvTitle(String channel);
+
+  /// No description provided for @channelEnvHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi variabel yang dibutuhkan channel ini. Kosongkan yang tidak ingin diubah — nilai tersimpan di daemon dan tidak pernah dikirim balik ke aplikasi.'**
+  String get channelEnvHelp;
+
+  /// No description provided for @channelEnvAlreadySet.
+  ///
+  /// In id, this message translates to:
+  /// **'Sudah diisi di daemon'**
+  String get channelEnvAlreadySet;
+
+  /// No description provided for @channelEnvNothingToSave.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada nilai baru untuk disimpan'**
+  String get channelEnvNothingToSave;
+
+  /// No description provided for @channelEnvSaveFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menyimpan: {error}'**
+  String channelEnvSaveFailed(String error);
+
+  /// No description provided for @channelEnvSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'Kredensial {channel} tersimpan. Restart daemon agar aktif.'**
+  String channelEnvSaved(String channel);
+
+  /// No description provided for @channelEnvSave.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan'**
+  String get channelEnvSave;
+
+  /// No description provided for @backupTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Backup & export'**
+  String get backupTitle;
+
+  /// No description provided for @backupHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat snapshot pengaturan (config YAML + riwayat revisi + daftar env channel) ke folder data daemon.'**
+  String get backupHelp;
+
+  /// No description provided for @backupButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat backup sekarang'**
+  String get backupButton;
+
+  /// No description provided for @backupCreated.
+  ///
+  /// In id, this message translates to:
+  /// **'Backup dibuat: {path}'**
+  String backupCreated(String path);
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Backup gagal: {error}'**
+  String backupFailed(String error);
+
+  /// No description provided for @backupListTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Backup tersedia ({count})'**
+  String backupListTitle(int count);
+
+  /// No description provided for @backupExcludedNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Nilai secret tidak ikut disimpan'**
+  String get backupExcludedNote;
 }
 
 class _AppLocalizationsDelegate

@@ -28,8 +28,8 @@ void main() {
     expect(find.text('discord'), findsOneWidget);
     expect(find.text('aktif'), findsNWidgets(2));
     expect(find.text('nonaktif'), findsOneWidget);
-    expect(find.text('env TG_TOKEN'), findsOneWidget);
-    expect(find.text('env DISCORD_BOT_TOKEN'), findsOneWidget);
+    expect(find.text('TG_TOKEN belum diisi'), findsOneWidget);
+    expect(find.text('DISCORD_BOT_TOKEN belum diisi'), findsOneWidget);
   });
 
   testWidgets('menampilkan kartu penjelasan setup via env + restart',

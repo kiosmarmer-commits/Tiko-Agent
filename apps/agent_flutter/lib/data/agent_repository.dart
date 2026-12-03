@@ -99,6 +99,15 @@ abstract class AgentRepository {
   Future<Map<String, dynamic>> induceWorkflows(Map<String, dynamic> body);
   Future<Map<String, dynamic>> unlearnTraining(Map<String, dynamic> body);
   Future<ChannelsSnapshot> channels();
+
+  /// GUI-P2: simpan env var channel (gateway.env daemon) — butuh restart.
+  Future<Map<String, dynamic>> setChannelEnv(
+    String channel,
+    Map<String, String> values,
+  );
+
+  /// GUI-P2: buat backup snapshot config (tanpa nilai secret).
+  Future<Map<String, dynamic>> exportBackup();
   Future<SmartHomeSnapshot> smartHome();
   Future<List<SmartDeviceInfo>> smartHomeDevices({String? provider});
   Future<Map<String, dynamic>> smartHomeExecute(
@@ -520,6 +529,17 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<ChannelsSnapshot> channels() async =>
       ChannelsSnapshot.fromMap(await _guard(_client.fetchChannels));
+
+  @override
+  Future<Map<String, dynamic>> setChannelEnv(
+    String channel,
+    Map<String, String> values,
+  ) =>
+      _guard(() => _client.setChannelEnv(channel, values));
+
+  @override
+  Future<Map<String, dynamic>> exportBackup() =>
+      _guard(() => _client.exportBackup());
 
   @override
   Future<SmartHomeSnapshot> smartHome() async =>

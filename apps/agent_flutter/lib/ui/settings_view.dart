@@ -24,6 +24,7 @@ class SettingsView extends StatefulWidget {
     required this.onConnect,
     required this.onSettingsChanged,
     this.daemonCard,
+    this.backupCard,
     this.onOpenHooks,
     this.daemonStatus,
   });
@@ -35,6 +36,9 @@ class SettingsView extends StatefulWidget {
   final OnConnect onConnect;
   final void Function(AppSettings) onSettingsChanged;
   final Widget? daemonCard;
+
+  /// Kartu backup/export settings (GUI-P2): null = sembunyikan section.
+  final Widget? backupCard;
 
   /// SETTINGS-HOOKS: buka halaman Hooks (null = sembunyikan pintasan).
   final VoidCallback? onOpenHooks;
@@ -397,6 +401,11 @@ class _SettingsViewState extends State<SettingsView> {
           ),
           _sectionTitle(context, loc.sectionDaemon),
           widget.daemonCard!,
+        ],
+        if (widget.backupCard != null) ...[
+          const SizedBox(height: SimpulTheme.xxl),
+          _sectionTitle(context, loc.backupTitle),
+          widget.backupCard!,
         ],
         if (widget.daemonStatus != null) ...[
           const SizedBox(height: SimpulTheme.xxl),

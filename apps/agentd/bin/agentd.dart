@@ -1725,7 +1725,20 @@ Future<void> main(List<String> args) async {
           'matrix': gatewayForChannel('matrix') != null,
           'openai': openAiServer != null,
           'http': api != null,
-        }),
+        }, rt.dataDir),
+        channelEnvSetter: (channel, values) =>
+            setChannelEnv(channel, values, rt.dataDir),
+        backupExportHandler: () async {
+          final configPath = rt.configFilePath;
+          if (configPath == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          return exportBackup(rt.dataDir, configPath);
+        },
         pluginConsentSetter: (plugin, action) async {
           final result = action == 'grant'
               ? await rt.grantPluginConsent(plugin)
@@ -2358,18 +2371,120 @@ WatchProbe? _watchProbe(Object? raw) {
 
 /// GUI-P1-07: snapshot status channel gateway (read-only). [active] adalah
 /// channel -> status aktif saat daemon start; hanya **nama** variabel env
-/// yang diiklankan — nilai rahasia tidak pernah dilewati ke HTTP.
-Future<Map<String, dynamic>> channelsSnapshot(Map<String, bool> active) async =>
-    {
-      'channels': [
-        for (final e in active.entries)
-          {
-            'channel': e.key,
-            'active': e.value,
-            'env': _channelEnv[e.key] ?? const <String>[],
+/// yang diiklankan — nilai rahasia tidak pernah dilewati ke HTTP. GUI-P2:
+/// tiap nama env juga disertai flag `env_set` (sudah diisi di process env
+/// atau gateway.env) agar GUI bisa menandai kredensial yang lengkap.
+Future<Map<String, dynamic>> channelsSnapshot(
+  Map<String, bool> active,
+  String dataDir,
+) async {
+  final fileEnv = OnboardingWizard.loadEnvFileSync(dataDir);
+  bool envSet(String name) =>
+      Platform.environment.containsKey(name) || fileEnv.containsKey(name);
+  return {
+    'channels': [
+      for (final e in active.entries)
+        {
+          'channel': e.key,
+          'active': e.value,
+          'env': _channelEnv[e.key] ?? const <String>[],
+          'env_set': {
+            for (final name in _channelEnv[e.key] ?? const <String>[])
+              name: envSet(name),
           },
-      ],
-    };
+        },
+    ],
+  };
+}
+
+/// GUI-P2 — form kredensial channel: validasi lalu simpan nilai env var
+/// channel ke gateway.env (0600, atomik). Nilai tidak pernah di-echo balik;
+/// channel memakainya setelah daemon restart.
+Future<Map<String, dynamic>> setChannelEnv(
+  String channel,
+  Map<String, String> values,
+  String dataDir,
+) async {
+  final allowed = _channelEnv[channel];
+  if (allowed == null) {
+    throw StateError('channel tidak dikenal: $channel');
+  }
+  for (final e in values.entries) {
+    if (!allowed.contains(e.key)) {
+      throw ArgumentError(
+        'env var "${e.key}" tidak berlaku untuk channel $channel',
+      );
+    }
+    final v = e.value.trim();
+    if (v.isEmpty) {
+      throw ArgumentError('nilai "${e.key}" wajib diisi');
+    }
+    if (v.contains('\n') || v.contains('\r')) {
+      throw ArgumentError('nilai "${e.key}" harus satu baris');
+    }
+  }
+  await OnboardingWizard.upsertEnvFileEntries(dataDir, values);
+  return {
+    'ok': true,
+    'channel': channel,
+    'env_vars': values.keys.toList()..sort(),
+    'restart_required': true,
+    'note':
+        'env disimpan ke gateway.env (0600); restart daemon agar channel memakainya',
+  };
+}
+
+/// GUI-P2 — backup/export settings: tulis snapshot config (YAML + meta
+/// revisi + nama env channel, tanpa nilai secret) ke `<dataDir>/backups/`.
+/// Secret tetap hanya di gateway.env — file backup berisi referensi nama
+/// env, bukan nilainya.
+Future<Map<String, dynamic>> exportBackup(
+  String dataDir,
+  String configPath,
+) async {
+  final configFile = File(configPath);
+  if (!configFile.existsSync()) {
+    throw StateError('config tidak ditemukan: $configPath');
+  }
+  final backupsDir = Directory('$dataDir/backups');
+  await backupsDir.create(recursive: true);
+  final store = ConfigStore(
+    configPath: configPath,
+    revisionsDir: '$dataDir/config_revisions',
+  );
+  final metas = await store.history(limit: 500);
+  final ts = DateTime.now()
+      .toUtc()
+      .toIso8601String()
+      .replaceAll(':', '-')
+      .replaceAll('.', '_');
+  final file = File('${backupsDir.path}/config-$ts.json');
+  final payload = {
+    'created_at': DateTime.now().toUtc().toIso8601String(),
+    'config_path': configPath,
+    'config_yaml': configFile.readAsStringSync(),
+    'revision_count': metas.length,
+    'revisions_meta': metas,
+    'channels_env_names': {
+      for (final e in _channelEnv.entries) e.key: e.value,
+    },
+    'note': 'nilai secret (gateway.env) tidak disertakan — hanya nama env',
+  };
+  await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+  final backups = backupsDir
+      .listSync()
+      .whereType<File>()
+      .map((f) => f.path.split(Platform.pathSeparator).last)
+      .toList()
+    ..sort();
+  return {
+    'ok': true,
+    'path': file.path,
+    'size_bytes': await file.length(),
+    'revision_count': metas.length,
+    'backups': backups,
+  };
+}
 
 /// Nama variabel env per channel (GUI-P1-07) — setup via env + restart.
 const Map<String, List<String>> _channelEnv = {

@@ -3476,4 +3476,82 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get stateOff => 'dinonaktifkan';
+
+  @override
+  String get channelsSetupEditableBody =>
+      'Klik ikon konfigurasi pada channel untuk mengisi kredensial — tersimpan aman di daemon (gateway.env, izin 0600) dan aktif setelah restart.';
+
+  @override
+  String get channelConfigure => 'Konfigurasi kredensial channel';
+
+  @override
+  String channelEnvProgress(int set, int total) {
+    return '$set/$total kredensial terisi';
+  }
+
+  @override
+  String channelEnvSetName(String name) {
+    return '$name terisi';
+  }
+
+  @override
+  String channelEnvSetUnsetName(String name) {
+    return '$name belum diisi';
+  }
+
+  @override
+  String channelEnvTitle(String channel) {
+    return 'Kredensial channel $channel';
+  }
+
+  @override
+  String get channelEnvHelp =>
+      'Isi variabel yang dibutuhkan channel ini. Kosongkan yang tidak ingin diubah — nilai tersimpan di daemon dan tidak pernah dikirim balik ke aplikasi.';
+
+  @override
+  String get channelEnvAlreadySet => 'Sudah diisi di daemon';
+
+  @override
+  String get channelEnvNothingToSave => 'Tidak ada nilai baru untuk disimpan';
+
+  @override
+  String channelEnvSaveFailed(String error) {
+    return 'Gagal menyimpan: $error';
+  }
+
+  @override
+  String channelEnvSaved(String channel) {
+    return 'Kredensial $channel tersimpan. Restart daemon agar aktif.';
+  }
+
+  @override
+  String get channelEnvSave => 'Simpan';
+
+  @override
+  String get backupTitle => 'Backup & export';
+
+  @override
+  String get backupHelp =>
+      'Buat snapshot pengaturan (config YAML + riwayat revisi + daftar env channel) ke folder data daemon.';
+
+  @override
+  String get backupButton => 'Buat backup sekarang';
+
+  @override
+  String backupCreated(String path) {
+    return 'Backup dibuat: $path';
+  }
+
+  @override
+  String backupFailed(String error) {
+    return 'Backup gagal: $error';
+  }
+
+  @override
+  String backupListTitle(int count) {
+    return 'Backup tersedia ($count)';
+  }
+
+  @override
+  String get backupExcludedNote => 'Nilai secret tidak ikut disimpan';
 }
