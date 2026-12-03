@@ -5581,6 +5581,282 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Nanti saja'**
   String get onboardingProviderSkip;
+
+  /// No description provided for @mcpWizardTitleAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah server MCP'**
+  String get mcpWizardTitleAdd;
+
+  /// No description provided for @mcpWizardTitleEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah server MCP {id}'**
+  String mcpWizardTitleEdit(String id);
+
+  /// No description provided for @mcpWizardHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Server MCP menambahkan tool eksternal ke Tiko. Pilih tipe: stdio (program lokal, mis. npx) atau http (endpoint remote). Secret yang Anda ketik disimpan di file env 0600, tidak pernah di file config.'**
+  String get mcpWizardHelp;
+
+  /// No description provided for @mcpWizardTypeStdio.
+  ///
+  /// In id, this message translates to:
+  /// **'Lokal (stdio)'**
+  String get mcpWizardTypeStdio;
+
+  /// No description provided for @mcpWizardTypeHttp.
+  ///
+  /// In id, this message translates to:
+  /// **'Remote (HTTP)'**
+  String get mcpWizardTypeHttp;
+
+  /// No description provided for @mcpWizardIdLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama server'**
+  String get mcpWizardIdLabel;
+
+  /// No description provided for @mcpWizardIdHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'huruf kecil, angka, dash/underscore (maks. 32)'**
+  String get mcpWizardIdHelp;
+
+  /// No description provided for @mcpWizardIdInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama server wajib huruf kecil/angka/dash dan diawali huruf (maks. 32 karakter).'**
+  String get mcpWizardIdInvalid;
+
+  /// No description provided for @mcpWizardCommandLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Perintah (command)'**
+  String get mcpWizardCommandLabel;
+
+  /// No description provided for @mcpWizardCommandHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Executable yang di-spawn, mis. npx atau uvx'**
+  String get mcpWizardCommandHelp;
+
+  /// No description provided for @mcpWizardCommandRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Perintah (command) wajib diisi untuk server stdio.'**
+  String get mcpWizardCommandRequired;
+
+  /// No description provided for @mcpWizardArgsLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Argumen'**
+  String get mcpWizardArgsLabel;
+
+  /// No description provided for @mcpWizardArgsHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Argumen dipisah spasi'**
+  String get mcpWizardArgsHelp;
+
+  /// No description provided for @mcpWizardUrlLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'URL endpoint MCP'**
+  String get mcpWizardUrlLabel;
+
+  /// No description provided for @mcpWizardUrlHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Harus HTTP/HTTPS'**
+  String get mcpWizardUrlHelp;
+
+  /// No description provided for @mcpWizardUrlInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'URL wajib berformat http(s):// yang valid.'**
+  String get mcpWizardUrlInvalid;
+
+  /// No description provided for @mcpWizardAllowLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Allowlist tool'**
+  String get mcpWizardAllowLabel;
+
+  /// No description provided for @mcpWizardAllowHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama tool yang boleh dipakai, pisahkan dengan koma — wajib diisi'**
+  String get mcpWizardAllowHelp;
+
+  /// No description provided for @mcpWizardAllowRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Allowlist tool wajib diisi (minimal satu nama tool).'**
+  String get mcpWizardAllowRequired;
+
+  /// No description provided for @mcpWizardRiskLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tingkat risiko'**
+  String get mcpWizardRiskLabel;
+
+  /// No description provided for @mcpWizardRiskHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Risiko minimal medium — menentukan wajib approval atau tidak'**
+  String get mcpWizardRiskHelp;
+
+  /// No description provided for @mcpWizardHeadersLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Header HTTP (opsional)'**
+  String get mcpWizardHeadersLabel;
+
+  /// No description provided for @mcpWizardHeadersHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Satu per baris, format Nama: nilai. Nilai plaintext otomatis dipindah ke env file.'**
+  String get mcpWizardHeadersHelp;
+
+  /// No description provided for @mcpWizardEnvLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Env var (opsional)'**
+  String get mcpWizardEnvLabel;
+
+  /// No description provided for @mcpWizardEnvHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Satu per baris, format NAMA: nilai. Nilai plaintext otomatis dipindah ke env file.'**
+  String get mcpWizardEnvHelp;
+
+  /// No description provided for @mcpWizardEnabled.
+  ///
+  /// In id, this message translates to:
+  /// **'Server aktif'**
+  String get mcpWizardEnabled;
+
+  /// No description provided for @mcpWizardRestartNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Config tersimpan tervalidasi + versi (bisa di-rollback). Restart daemon agar server MCP dimuat.'**
+  String get mcpWizardRestartNote;
+
+  /// No description provided for @mcpConfigTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Server MCP — config ({count}/{max})'**
+  String mcpConfigTitle(int count, int max);
+
+  /// No description provided for @mcpConfigAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah server'**
+  String get mcpConfigAdd;
+
+  /// No description provided for @mcpConfigEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada server MCP di config. Klik \"Tambah server\" untuk menambahkan tanpa edit file YAML.'**
+  String get mcpConfigEmpty;
+
+  /// No description provided for @mcpConfigLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memuat config MCP (daemon lama atau config tidak tersedia).'**
+  String get mcpConfigLoadFailed;
+
+  /// No description provided for @mcpConfigSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'Server MCP {id} tersimpan (revisi r{rev}). Restart daemon agar dimuat.'**
+  String mcpConfigSaved(String id, int rev);
+
+  /// No description provided for @mcpConfigSaveFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menyimpan: {error}'**
+  String mcpConfigSaveFailed(String error);
+
+  /// No description provided for @mcpConfigDeleteTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus server MCP {id}?'**
+  String mcpConfigDeleteTitle(String id);
+
+  /// No description provided for @mcpConfigDeleteBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Entry dihapus dari config. Riwayat revisi tersimpan dan dapat di-rollback.'**
+  String mcpConfigDeleteBody(String id);
+
+  /// No description provided for @mcpConfigDeleteAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus'**
+  String get mcpConfigDeleteAction;
+
+  /// No description provided for @mcpConfigDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Server MCP {id} dihapus dari config. Restart daemon agar berlaku.'**
+  String mcpConfigDeleted(String id);
+
+  /// No description provided for @mcpConfigToggled.
+  ///
+  /// In id, this message translates to:
+  /// **'Server MCP {id} {state}. Restart daemon agar berlaku.'**
+  String mcpConfigToggled(String id, String state);
+
+  /// No description provided for @mcpConfigEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah server MCP'**
+  String get mcpConfigEdit;
+
+  /// No description provided for @mcpToolsLoaded.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} tool dimuat'**
+  String mcpToolsLoaded(int count);
+
+  /// No description provided for @mcpAllowSummary.
+  ///
+  /// In id, this message translates to:
+  /// **'allow {count} tool'**
+  String mcpAllowSummary(int count);
+
+  /// No description provided for @toolsToggleHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Saklar aktif/nonaktif langsung berlaku'**
+  String get toolsToggleHint;
+
+  /// No description provided for @toolToggled.
+  ///
+  /// In id, this message translates to:
+  /// **'Tool {name} {state}.'**
+  String toolToggled(String name, String state);
+
+  /// No description provided for @toolToggleFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengubah tool: {error}'**
+  String toolToggleFailed(String error);
+
+  /// No description provided for @stateOn.
+  ///
+  /// In id, this message translates to:
+  /// **'diaktifkan'**
+  String get stateOn;
+
+  /// No description provided for @stateOff.
+  ///
+  /// In id, this message translates to:
+  /// **'dinonaktifkan'**
+  String get stateOff;
 }
 
 class _AppLocalizationsDelegate

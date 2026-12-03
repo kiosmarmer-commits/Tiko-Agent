@@ -4,13 +4,15 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
+import 'mcp_server_wizard.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Plugin & Tools Manager (GUI-P1-06): status plugin + capability consent
 /// (grant/revoke paritas `/plugin consent`), katalog tool registry host
-/// (read-only), dan status server MCP — lewat REST `GET /v1/plugins` +
-/// `POST /v1/plugins/consent`.
+/// dengan toggle enable/disable, dan pengelolaan server MCP (tambah/ubah/
+/// hapus/aktifkan lewat wizard) — lewat REST `GET /v1/plugins`,
+/// `POST /v1/plugins/consent`, `/v1/mcp/config`, dan `/v1/tools/enabled`.
 class PluginManagerPage extends StatefulWidget {
   const PluginManagerPage({
     super.key,
@@ -20,6 +22,11 @@ class PluginManagerPage extends StatefulWidget {
     this.error,
     this.onRefresh,
     this.onConsent,
+    this.loadMcpConfig,
+    this.onUpsertMcpServer,
+    this.onDeleteMcpServer,
+    this.onSetMcpServerEnabled,
+    this.onSetToolEnabled,
   });
 
   final PluginsToolsSnapshot? snapshot;
@@ -32,11 +39,170 @@ class PluginManagerPage extends StatefulWidget {
   /// melempar error bila gagal.
   final Future<String> Function(String plugin, String action)? onConsent;
 
+  /// MCP config manager (GUI-P1). Null = daemon tidak mendukung (501) —
+  /// seksi konfigurasi disembunyikan.
+  final Future<McpConfigSnapshot?> Function()? loadMcpConfig;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  onUpsertMcpServer;
+  final Future<Map<String, dynamic>> Function(String id)? onDeleteMcpServer;
+  final Future<Map<String, dynamic>> Function(String id, bool enabled)?
+  onSetMcpServerEnabled;
+  final Future<Map<String, dynamic>> Function(String tool, bool enabled)?
+  onSetToolEnabled;
+
   @override
   State<PluginManagerPage> createState() => _PluginManagerPageState();
 }
 
 class _PluginManagerPageState extends State<PluginManagerPage> {
+  McpConfigSnapshot? _mcpConfig;
+  bool _mcpConfigLoading = false;
+  bool _mcpConfigUnavailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.loadMcpConfig != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reloadMcpConfig());
+    }
+  }
+
+  Future<void> _reloadMcpConfig() async {
+    final load = widget.loadMcpConfig;
+    if (load == null || _mcpConfigLoading) return;
+    setState(() => _mcpConfigLoading = true);
+    try {
+      final config = await load();
+      if (!mounted) return;
+      setState(() {
+        _mcpConfig = config;
+        _mcpConfigUnavailable = config == null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _mcpConfigUnavailable = true);
+    } finally {
+      if (mounted) setState(() => _mcpConfigLoading = false);
+    }
+  }
+
+  Future<void> _openMcpWizard({McpConfigEntry? existing}) async {
+    final upsert = widget.onUpsertMcpServer;
+    if (upsert == null || !mounted) return;
+    final loc = locOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final body = await showMcpServerWizard(context, existing: existing);
+    if (body == null || !mounted) return;
+    try {
+      final result = await upsert(body);
+      await _reloadMcpConfig();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulSuccess,
+        content: Text(loc.mcpConfigSaved(
+          '${result['id'] ?? body['id'] ?? ''}',
+          result['revision'] is int ? result['revision'] as int : 0,
+        )),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulDanger,
+        content: Text(loc.mcpConfigSaveFailed(e.toString())),
+      ));
+    }
+  }
+
+  Future<void> _deleteMcpServer(McpConfigEntry server) async {
+    final del = widget.onDeleteMcpServer;
+    if (del == null || !mounted) return;
+    final loc = locOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.mcpConfigDeleteTitle(server.id)),
+        content: Text(loc.mcpConfigDeleteBody(server.id)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(loc.providerWizardCancel),
+          ),
+          FilledButton(
+            key: const Key('mcp-config-delete-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(loc.mcpConfigDeleteAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await del(server.id);
+      await _reloadMcpConfig();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulSuccess,
+        content: Text(loc.mcpConfigDeleted(server.id)),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulDanger,
+        content: Text(loc.mcpConfigSaveFailed(e.toString())),
+      ));
+    }
+  }
+
+  Future<void> _toggleMcpServer(McpConfigEntry server, bool enabled) async {
+    final toggle = widget.onSetMcpServerEnabled;
+    if (toggle == null) return;
+    final loc = locOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await toggle(server.id, enabled);
+      await _reloadMcpConfig();
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulSuccess,
+        content: Text(loc.mcpConfigToggled(
+          server.id,
+          enabled ? loc.stateOn : loc.stateOff,
+        )),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulDanger,
+        content: Text(loc.mcpConfigSaveFailed(e.toString())),
+      ));
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _toggleTool(ToolInfo tool, bool enabled) async {
+    final toggle = widget.onSetToolEnabled;
+    if (toggle == null) return;
+    final loc = locOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await toggle(tool.name, enabled);
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulSuccess,
+        content: Text(loc.toolToggled(
+          tool.name,
+          enabled ? loc.stateOn : loc.stateOff,
+        )),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: context.simpulDanger,
+        content: Text(loc.toolToggleFailed(e.toString())),
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
@@ -85,6 +251,13 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                         (p) => _PluginCard(plugin: p, onConsent: widget.onConsent)),
                     _SectionCard(
                       title: loc.toolsRegisteredTitle(snapshot.tools.length),
+                      trailing: widget.onSetToolEnabled == null
+                          ? null
+                          : Text(
+                              loc.toolsToggleHint,
+                              style: TextStyle(
+                                  color: context.simpulMuted, fontSize: 11),
+                            ),
                       child: snapshot.tools.isEmpty
                           ? Text(
                               loc.emptyToolRegistry,
@@ -103,9 +276,15 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                           child: Text(t.name,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                   fontSize: 13,
-                                                  fontWeight: FontWeight.w500)),
+                                                  fontWeight: FontWeight.w500,
+                                                  color: t.disabled
+                                                      ? context.simpulMuted
+                                                      : null,
+                                                  decoration: t.disabled
+                                                      ? TextDecoration.lineThrough
+                                                      : null)),
                                         ),
                                         _RiskBadge(risk: t.risk),
                                       ],
@@ -121,26 +300,85 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                           color: context.simpulMuted,
                                           fontSize: 11),
                                     ),
+                                    trailing: widget.onSetToolEnabled == null
+                                        ? null
+                                        : Switch(
+                                            key: Key('tool-toggle-${t.name}'),
+                                            value: !t.disabled,
+                                            onChanged: (v) => _toggleTool(t, v),
+                                          ),
                                   ),
                               ],
                             ),
                     ),
-                    _SectionCard(
-                      title: loc.mcpServersTitle(
-                          snapshot.mcp?.configured.length ?? 0),
-                      child: (snapshot.mcp?.configured.isEmpty ?? true)
-                          ? Text(
-                              loc.noMcpServers,
-                              style: TextStyle(
-                                  color: context.simpulMuted, fontSize: 12),
-                            )
-                          : Column(
-                              children: [
-                                for (final server in snapshot.mcp!.configured)
-                                  _McpTile(server: server, mcp: snapshot.mcp!),
-                              ],
-                            ),
-                    ),
+                    if (widget.loadMcpConfig != null) ...[
+                      _SectionCard(
+                        title: loc.mcpConfigTitle(
+                            _mcpConfig?.servers.length ?? 0,
+                            _mcpConfig?.maxServers ?? 8),
+                        trailing: _mcpConfigLoading || _mcpConfigUnavailable
+                            ? null
+                            : FilledButton.tonalIcon(
+                                key: const Key('mcp-config-add'),
+                                onPressed: () => _openMcpWizard(),
+                                icon: const Icon(Icons.add, size: 18),
+                                label: Text(loc.mcpConfigAdd),
+                              ),
+                        child: _mcpConfigUnavailable
+                            ? Text(
+                                loc.mcpConfigLoadFailed,
+                                style: TextStyle(
+                                    color: context.simpulMuted, fontSize: 12),
+                              )
+                            : _mcpConfig == null
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: LinearProgressIndicator(minHeight: 2),
+                              )
+                            : (_mcpConfig!.servers.isEmpty
+                                ? Text(
+                                    loc.mcpConfigEmpty,
+                                    style: TextStyle(
+                                        color: context.simpulMuted,
+                                        fontSize: 12),
+                                  )
+                                : Column(
+                                    children: [
+                                      for (final server in _mcpConfig!.servers)
+                                        _McpConfigTile(
+                                          server: server,
+                                          loaderStatus: snapshot.mcp?.loader
+                                              .where((s) =>
+                                                  '${s['id']}' == server.id)
+                                              .toList()
+                                              .firstOrNull,
+                                          onEdit: () =>
+                                              _openMcpWizard(existing: server),
+                                          onDelete: () =>
+                                              _deleteMcpServer(server),
+                                          onToggle: (v) =>
+                                              _toggleMcpServer(server, v),
+                                        ),
+                                    ],
+                                  )),
+                      ),
+                    ] else
+                      _SectionCard(
+                        title: loc.mcpServersTitle(
+                            snapshot.mcp?.configured.length ?? 0),
+                        child: (snapshot.mcp?.configured.isEmpty ?? true)
+                            ? Text(
+                                loc.noMcpServers,
+                                style: TextStyle(
+                                    color: context.simpulMuted, fontSize: 12),
+                              )
+                            : Column(
+                                children: [
+                                  for (final server in snapshot.mcp!.configured)
+                                    _McpTile(server: server, mcp: snapshot.mcp!),
+                                ],
+                              ),
+                      ),
                     if (snapshot.events.isNotEmpty)
                       _SectionCard(
                         title: loc.recentPluginEventsTitle,
@@ -409,11 +647,106 @@ class _McpTile extends StatelessWidget {
   }
 }
 
+class _McpConfigTile extends StatelessWidget {
+  const _McpConfigTile({
+    required this.server,
+    this.loaderStatus,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onToggle,
+  });
+
+  final McpConfigEntry server;
+  final Map<String, dynamic>? loaderStatus;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = locOf(context);
+    final statusLabel =
+        '${loaderStatus?['status'] ?? (server.enabled ? 'unknown' : 'disabled')}';
+    final statusColor = switch (statusLabel) {
+      'ready' => context.simpulSuccess,
+      'failed' || 'invalid' => context.simpulDanger,
+      'disabled' || 'empty' => context.simpulMuted,
+      _ => context.simpulWarn,
+    };
+    final detail = '${loaderStatus?['detail'] ?? ''}';
+    final tools = loaderStatus?['tools'];
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${server.id} (${server.type})',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ),
+          _RiskBadge(risk: server.risk),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(statusLabel,
+                style: TextStyle(color: statusColor, fontSize: 10)),
+          ),
+        ],
+      ),
+      subtitle: Text(
+        [
+          if (server.command != null) server.command!,
+          if (server.url != null) server.url!,
+          if (tools is num) loc.mcpToolsLoaded(tools.toInt()),
+          if (detail.isNotEmpty) detail,
+          loc.mcpAllowSummary(server.allow.length),
+        ].join(' \u00b7 '),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: context.simpulMuted, fontSize: 11),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Switch(
+            key: Key('mcp-config-toggle-${server.id}'),
+            value: server.enabled,
+            onChanged: onToggle,
+          ),
+          IconButton(
+            key: Key('mcp-config-edit-${server.id}'),
+            tooltip: loc.mcpConfigEdit,
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+          ),
+          IconButton(
+            key: Key('mcp-config-delete-${server.id}'),
+            tooltip: loc.mcpConfigDeleteAction,
+            onPressed: onDelete,
+            icon: Icon(Icons.delete_outline,
+                size: 18, color: context.simpulDanger),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.child});
+  const _SectionCard({required this.title, required this.child, this.trailing});
 
   final String title;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -428,9 +761,16 @@ class _SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w600, fontSize: 13)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13)),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
           const SizedBox(height: 4),
           child,
         ],

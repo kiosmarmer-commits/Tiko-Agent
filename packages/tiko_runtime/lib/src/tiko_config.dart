@@ -972,6 +972,7 @@ class TikoConfig {
     this.mcpAnswerServerRequests = false,
     this.mcpLazySchemas = false,
     this.mcpAllowFlaggedTools = false,
+    this.toolsDisabled = const [],
     this.decision = const DecisionConfig(),
     this.memoryEmbed = const MemoryEmbedConfig(),
     this.codeIndex = const CodeIndexConfig(),
@@ -1108,6 +1109,10 @@ class TikoConfig {
   /// ditolak (fail-closed, diperiksa `A2uiOpenUrlPolicy`).
   final List<String> a2uiOpenUrlAllow;
   final List<McpServerConfig> mcpServers;
+
+  /// Nama tool registry yang dinonaktifkan lewat GUI (`tools.disabled`);
+  /// disembunyikan dari model dan eksekusinya ditolak (GUI-P1).
+  final List<String> toolsDisabled;
 
   /// Opt-in (C2): jawab request JSON-RPC ber-ID yang diinisiasi server MCP
   /// HTTP via GET SSE. Default false — request hanya dicatat (fail-closed).
@@ -1509,6 +1514,20 @@ class TikoConfig {
     final decisionSec = sec('decision');
     final memorySec = sec('memory');
     final featuresSec = sec('features');
+
+    // ---- tools (GUI-P1): daftar tool registry yang dinonaktifkan ----
+    final toolsSec = sec('tools');
+    final rawToolsDisabled = toolsSec['disabled'];
+    final toolsDisabled = <String>[
+      if (rawToolsDisabled is YamlList)
+        for (final v in rawToolsDisabled)
+          if (v is String && v.trim().isNotEmpty) v.trim(),
+    ];
+    if (rawToolsDisabled != null && rawToolsDisabled is! YamlList) {
+      issues.add(
+        const ConfigIssue('tools.disabled', 'harus berupa daftar nama tool'),
+      );
+    }
 
     // ---- decision (Jev/Laya systemone) ----
     final decisionCfg = _parseDecision(decisionSec, issues);
@@ -2325,6 +2344,7 @@ class TikoConfig {
       memoryProviders: memoryProvidersCfg,
       processPlugins: processPluginsCfg,
       hooks: hooksCfg,
+      toolsDisabled: toolsDisabled,
       webhookOutbound: _parseWebhooks(issues, root: root),
       review: _parseReview(root),
       idleCompaction: _parseIdleCompaction(root, issues),

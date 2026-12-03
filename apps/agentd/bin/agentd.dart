@@ -1636,6 +1636,71 @@ Future<void> main(List<String> args) async {
         providerPresetsProvider: () async => {
               'presets': rt.providerConfigManager?.presets() ?? const [],
             },
+        mcpConfigProvider: () async =>
+            rt.mcpConfigManager?.snapshot() ??
+            (throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            )),
+        mcpConfigWriter: (body) async {
+          final manager = rt.mcpConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.upsert(body);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+          } on StateError catch (e) {
+            throw ApiRequestException(409, 'conflict', '$e');
+          }
+        },
+        mcpConfigDeleter: (id) async {
+          final manager = rt.mcpConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.remove(id);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+          } on StateError catch (e) {
+            throw ApiRequestException(404, 'not_found', '$e');
+          }
+        },
+        mcpEnabledSetter: (id, enabled) async {
+          final manager = rt.mcpConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.setEnabled(id, enabled);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+          } on StateError catch (e) {
+            throw ApiRequestException(404, 'not_found', '$e');
+          }
+        },
+        toolEnabledSetter: (tool, enabled) async {
+          try {
+            return await rt.setToolDisabled(tool, !enabled);
+          } on StateError catch (e) {
+            throw ApiRequestException(404, 'not_found', '$e');
+          }
+        },
         pluginProvider: () async {
           final base = rt.pluginSnapshot();
           return {

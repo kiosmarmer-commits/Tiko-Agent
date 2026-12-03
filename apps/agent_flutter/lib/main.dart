@@ -1676,6 +1676,27 @@ class _AgentAppState extends State<AgentApp> {
             unawaited(refreshAdmin(force: true));
             return message;
           },
+          loadMcpConfig: () async {
+            try {
+              return await repo.mcpConfig();
+            } catch (_) {
+              return null;
+            }
+          },
+          onUpsertMcpServer: (body) async {
+            final result = await repo.upsertMcpServer(body);
+            unawaited(refreshAdmin(force: true));
+            return result;
+          },
+          onDeleteMcpServer: (id) async {
+            final result = await repo.deleteMcpServer(id);
+            unawaited(refreshAdmin(force: true));
+            return result;
+          },
+          onSetMcpServerEnabled: (id, enabled) =>
+              repo.setMcpServerEnabled(id, enabled),
+          onSetToolEnabled: (tool, enabled) =>
+              repo.setToolEnabled(tool, enabled),
         );
       case AppRoute.channels:
         return ChannelsPage(
