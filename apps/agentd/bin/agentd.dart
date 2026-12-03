@@ -842,10 +842,26 @@ Future<void> main(List<String> args) async {
     onIssue: (issue) => stdout.writeln(issue),
   );
 
+  // Adapter webhook GitHub (docs/05 §3d): aktif via env
+  // GITHUB_WEBHOOK_SECRET (>= 16 karakter) — delivery diverifikasi HMAC,
+  // payload dipetakan ke pesan sesi 'github' + event github.webhook.*.
+  GitHubWebhookAdapter? githubAdapter;
+  final ghWebhookSecret =
+      Platform.environment['GITHUB_WEBHOOK_SECRET']?.trim() ?? '';
+  if (ghWebhookSecret.length >= 16) {
+    githubAdapter = GitHubWebhookAdapter(
+      secret: ghWebhookSecret,
+      onMessage: (m) => handleMessage(m),
+      emit: rt.events.emit,
+    );
+    stdout.writeln('Webhook GitHub aktif (/webhooks/github)');
+  }
+
   final webhooks = (wa != null ||
           slackGw != null ||
           lineGw != null ||
-          customWebhookConfigs.isNotEmpty)
+          customWebhookConfigs.isNotEmpty ||
+          githubAdapter != null)
       ? WebhookEndpoint(
           whatsapp: wa,
           whatsappAppSecret: waAppSecret,
@@ -855,6 +871,7 @@ Future<void> main(List<String> args) async {
           lineChannelSecret: lineChannelSecret,
           custom:
               customWebhookConfigs.isNotEmpty ? customWebhooks : null,
+          github: githubAdapter,
           onMessage: (m) => handleMessage(m),
         )
       : null;

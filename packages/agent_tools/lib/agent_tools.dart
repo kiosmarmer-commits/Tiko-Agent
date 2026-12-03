@@ -117,3 +117,5 @@ export 'src/session_lens_tool.dart';
 export 'src/traceverse_otel_tool.dart';
 export 'src/alibaba_observability_tool.dart';
 export 'src/hermes_cloud_tool.dart';
+export 'src/github_tools.dart';
+export 'src/feed_watcher.dart';

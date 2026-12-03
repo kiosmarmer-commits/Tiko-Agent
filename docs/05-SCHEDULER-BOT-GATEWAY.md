@@ -97,6 +97,27 @@ per-endpoint di `$dataDir/webhooks_in.json`:
 - Endpoint tidak tersedia bila `webhooks_in.json` tidak ada atau kosong
   (404) — permukaan serangan nol saat tidak dipakai.
 
+## 3d. Webhook GitHub (`/webhooks/github`)
+
+Endpoint khusus GitHub untuk delivery webhook resmi (lebih kaya daripada
+route generik §3c): verifikasi HMAC-SHA256 standar GitHub pada header
+`x-hub-signature-256: sha256=<hex>` atas raw body dengan webhook secret
+(constant-time, fail-closed), plus ringkasan pesan deterministik per event.
+
+- **Aktivasi** — env `GITHUB_WEBHOOK_SECRET` (≥16 karakter) di agentd;
+  tanpa env endpoint menolak delivery (403, permukaan serangan nol).
+- **Event** — `ping` dijawab 200 tanpa delivering; `push`, `pull_request`,
+  `issues`, `issue_comment`, `star`, `workflow_run` punya ringkasan
+  khusus; event lain tetap diantar dengan ringkasan generik (tidak pernah
+  dibuang diam-diam).
+- **Routing** — pesan diinjeksi ke pipeline agent via channel `webhook`,
+  userKey `github`, sessionKey `github` (default); event bebas-konten
+  `github.webhook.<event>` dipublikasikan ke event bus.
+- **Batas** — body maks 256 KB (413), wajib POST (405), payload wajib
+  objek JSON (400), dispatch never-raises (500 terstruktur).
+- **Tool pendukung** — `github_read` / `github_comment` (docs/03) untuk
+  aksi lanjutan atas issue/PR; token env `GITHUB_TOKEN`/`GH_TOKEN`.
+
 ## 4. HTTP API
 
 API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecualikan dari autentikasi. Route source yang tersedia:

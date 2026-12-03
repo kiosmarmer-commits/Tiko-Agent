@@ -1471,6 +1471,14 @@ class TikoRuntime {
       // Desain vector (roadmap mandiri 2026-12) — generator SVG pure-Dart;
       // output ditulis di workspace, tanpa dependensi, deterministik.
       ..register(const SvgDesignTool())
+      // Integrasi GitHub (paket P0) — read/issues PR fail-closed; komentar
+      // risk high (approval-gated). Token dari env GITHUB_TOKEN / GH_TOKEN;
+      // tanpa token tool menolak dengan pesan jujur.
+      ..register(GithubReadTool(token: githubTokenFromEnv()))
+      ..register(GithubCommentTool(token: githubTokenFromEnv()))
+      // Watcher feed RSS/Atom (paket P0) — fetch default SSRF-guarded;
+      // state dedupe FIFO di workspace, tanpa dependensi baru.
+      ..register(FeedCheckTool())
       ..register(RemoteCodeExecutionTool(env: effectiveEnv))
       ..register(UsageReportTool(costLedger: costLedger, config: cfg))
       ..register(LogSearchTool(
