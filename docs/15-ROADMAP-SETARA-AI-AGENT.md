@@ -988,6 +988,45 @@ Agent kini dapat menemukan konfigurasi dirinya yang lebih baik — bukti
 empiris menggantikan intuisi, arsip menjaga setiap varian, dan rekomendasi
 hanya keluar bila data mendukung.
 
+## 33. Fase F31 — A/B skill trial (uji terpasang kandidat vs incumbent)
+
+Melengkapi gerbang promosi skill: `SkillPromotionGate` kini menilai
+kandidat secara **isolasi** (minGoldenRatio) tanpa pembanding incumbent —
+kandidat yang lulus 0.9 tetap bisa lebih buruk dari incumbent 1.0. Fase
+ini menambahkan uji A/B terpasang di atas evaluator golden terisolasi
+yang sudah ada (`buildGoldenEvaluator`):
+
+1. **Harness `AbSkillTrial`** (tiko_runtime) — kandidat = salinan skill
+   incumbent dengan body baru (versi +1, status trial); kedua lengan
+   dievaluasi pada tugas golden yang sama, interleaved (urutan lengan
+   berselang per putaran, urutan tugas diacak deterministik
+   `seed + putaran`); judging per tugas identik golden gate
+   (passed/weight); error evaluator dihitung kegagalan run
+   (never-raises); cap 64 tugas, repeats 1..5.
+2. **Keputusan fail-closed** — `promote` HANYA bila rate tertimbang
+   kandidat > incumbent + `minImprovement` (default 0.05) DAN sampel
+   per lengan ≥ `minTasks` (default 3); `keep` bila kandidat lebih
+   buruk/setara; `inconclusive` bila sampel kurang/tugas kosong.
+   Laporan persist `data/ab_trials/<slug>.json` + event `skill.ab_trial`.
+3. **Wiring runtime** — `TikoRuntime.runAbTrial({slug, candidateBody,
+   tasks?, config?})` memakai file golden per slug
+   (`test/golden/<slug>.yaml`, fallback `skills_smoke.yaml`); tool
+   `ab_skill_trial` (risk medium, verdict-only — tool TIDAK mengubah
+   skill; keputusan tetap di gerbang promosi/operator).
+4. **Gate loop perbaikan otomatis** — `SelfLearningEngine.abGate`
+   (opsional, dipasang runtime): sebelum kandidat perbaikan dipasang,
+   uji A/B dijalankan; verdict `keep` → kandidat DITOLAK (fail-closed,
+   skill lama tetap); tanpa file golden → gate tidak memblokir apa
+   pun (perilaku lama utuh).
+5. **Uji** — `tiko_runtime/test/ab_skill_trial_test.dart` (12): promote/
+   keep/setara/inconclusive sampel kurang/tugas kosong, evaluator throw
+   never-raises, cap + determinisme seed + interleave, report roundtrip
+   + save/load + korup → null, event, tool verdict + fail-closed, gate
+   'keep' menolak kandidat di loop perbaikan.
+
+Dengan ini loop belajar-mandiri mendapat gerbang bukti terpasang:
+perbaikan skill otomatis tidak lagi cukup "tidak merusak" — ia harus
+terbukti lebih baik dari versi yang berjalan.
 ## 32. Roadmap mandiri 2026-12 — moderator chat + desain vektor
 
 Peta 7 domain rekomendasi fitur mandiri (moderator chat, social media

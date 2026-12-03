@@ -42,6 +42,7 @@ import 'offline_queue.dart';
 import 'reflection_loop.dart';
 import 'kanban_board.dart';
 import 'self_learning_engine.dart';
+import 'ab_skill_trial.dart';
 import 'self_evolution.dart';
 import 'memory_nudge.dart';
 import 'turn_redirect.dart';
@@ -1849,6 +1850,23 @@ class TikoRuntime {
         defaultCasesPath: p.join(dataDir, 'benchmarks', 'skill_cases.json'),
         reportPath: p.join(dataDir, 'benchmarks', 'skill_benchmark.json'),
       ))
+      // docs/15 §33 — uji A/B skill kandidat vs incumbent pada tugas
+      // golden; verdict-only, tanpa perubahan skill.
+      ..register(AbSkillTrialTool(
+        runner: (
+            {required String slug,
+            required String candidateBody,
+            required List<GoldenTask> tasks,
+            AbTrialConfig config = const AbTrialConfig()}) =>
+            rt.runAbTrial(
+              slug: slug,
+              candidateBody: candidateBody,
+              tasks: tasks,
+              config: config,
+            ),
+        defaultGoldenDir: rt.goldenDir,
+        reportPath: p.join(dataDir, 'ab_trials', 'last_trial.json'),
+      ))
       ..register(ScheduleResearchTool(
         (
           {
@@ -2432,6 +2450,25 @@ class TikoRuntime {
     rt.lastResources = snap;
     rt.resourceProfile = snap.profile;
     
+    // Gate A/B skill (docs/15 §33): kandidat perbaikan otomatis yang
+    // terbukti lebih buruk dari incumbent pada tugas golden ditolak
+    // (fail-closed); tanpa file golden gate tidak memblokir apa pun.
+    rt.selfLearningEngine?.abGate = (incumbent, candidateBody) async {
+      final specific = File(p.join(rt.goldenDir, '${incumbent.slug}.yaml'));
+      final general = File(p.join(rt.goldenDir, 'skills_smoke.yaml'));
+      final path = specific.existsSync()
+          ? specific.path
+          : (general.existsSync() ? general.path : null);
+      if (path == null) return null;
+      final tasks = loadGoldenYaml(path);
+      if (tasks.isEmpty) return null;
+      return rt.runAbTrial(
+        slug: incumbent.slug,
+        candidateBody: candidateBody,
+        tasks: tasks,
+      );
+    };
+
     // Start the self-learning engine for autonomous skill creation and improvement
     await rt.selfLearningEngine?.start();
     rt.selfEvolution?.start();
@@ -3031,6 +3068,41 @@ class TikoRuntime {
         );
       },
     );
+  }
+
+  /// A/B skill trial (docs/15 §33): uji terpasang kandidat vs incumbent
+  /// pada tugas golden yang sama lewat evaluator golden terisolasi yang
+  /// sudah ada ([buildGoldenEvaluator]). Tanpa file golden (per slug atau
+  /// skills_smoke) → laporan inconclusive (fail-closed). Laporan persist
+  /// ke `data/ab_trials/<slug>.json` + event `skill.ab_trial`.
+  Future<AbTrialReport> runAbTrial({
+    required String slug,
+    required String candidateBody,
+    List<GoldenTask>? tasks,
+    AbTrialConfig config = const AbTrialConfig(),
+  }) async {
+    if (_closed) throw StateError('runtime is closed');
+    final skill = skills.get(slug);
+    if (skill == null) throw ArgumentError('skill not found: $slug');
+    var taskSet = tasks;
+    taskSet ??= () {
+      final specific = File(p.join(goldenDir, '$slug.yaml'));
+      final general = File(p.join(goldenDir, 'skills_smoke.yaml'));
+      if (specific.existsSync()) return loadGoldenYaml(specific.path);
+      if (general.existsSync()) return loadGoldenYaml(general.path);
+      return const <GoldenTask>[];
+    }();
+    final report = await const AbSkillTrial().run(
+      incumbent: skill,
+      candidateBody: candidateBody,
+      tasks: taskSet,
+      evaluator: (evalTasks, variant) =>
+          buildGoldenEvaluator(variant)(evalTasks),
+      config: config,
+      events: events,
+    );
+    report.save(p.join(dataDir, 'ab_trials', '$slug.json'));
+    return report;
   }
 
   Future<bool> deleteMemory(String id) async {

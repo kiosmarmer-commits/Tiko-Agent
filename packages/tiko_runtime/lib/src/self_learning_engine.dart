@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
+import 'ab_skill_trial.dart';
+
 /// Represents a single turn in a conversation.
 /// Used internally by the self-learning engine to track conversation state.
 class ConversationTurn {
@@ -188,6 +190,7 @@ class SelfLearningEngine {
     required this.sessionStore,
     SelfLearningConfig? config,
     this.skillsDir,
+    this.abGate,
   }) : config = config ?? const SelfLearningConfig();
 
   final LlmProvider llmProvider;
@@ -196,6 +199,13 @@ class SelfLearningEngine {
   final SessionStore sessionStore;
   final SelfLearningConfig config;
   final String? skillsDir;
+
+  /// Gate A/B skill opsional (docs/15 §33): sebelum kandidat perbaikan
+  /// dipasang, uji terpasang vs incumbent pada tugas golden. Bila gate
+  /// mengembalikan laporan dengan verdict 'keep', kandidat DITOLAK
+  /// (fail-closed); null/inconclusive/promote → alur lama berjalan.
+  /// Mutable agar host/runtime memasangnya pasca-konstruksi.
+  AbSkillTrialGate? abGate;
 
   final Map<String, SessionLearningStats> _sessionStats = {};
   final Map<String, String> _pendingNudges = {};
@@ -775,6 +785,22 @@ Create a SKILL.md that captures this workflow for future reuse.
           success: false,
           error: 'static scan rejected: ${scan.findings.join(', ')}',
         );
+      }
+
+      // Gate A/B (opsional): kandidat yang terbukti lebih buruk dari
+      // incumbent pada tugas golden tidak boleh dipasang.
+      final gate = abGate;
+      if (gate != null) {
+        final abReport = await gate(skill, improvedContent);
+        if (abReport != null && abReport.verdict == 'keep') {
+          return SkillImprovementResult(
+            originalSkill: skill,
+            improvedSkill: skill,
+            improvementScore: 0,
+            success: false,
+            error: 'gate A/B menolak kandidat: ${abReport.reason}',
+          );
+        }
       }
 
       // Keep the current version recoverable before the candidate lands.
