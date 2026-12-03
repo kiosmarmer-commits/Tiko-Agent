@@ -1040,8 +1040,8 @@ lifecycle, tool_forge, A2A/MCP). Status jujur per domain:
    agent_gateway; wiring TelegramGateway sebelum filter allowlist
    (bug unreachable versi awal ditemukan dan diperbaiki); policy
    fail-closed; ledger JSONL append-only dengan `digest()` 24 jam
-   (fondasi business digest moderasi — wiring digest terjadwal masih
-   terbuka, opsional). Env agentd `TIKO_MOD_*` (docs/05 §3b). Test:
+   (wiring business digest moderasi: implemented — lihat §34).
+   Env agentd `TIKO_MOD_*` (docs/05 §3b). Test:
    `chat_moderation_test.dart` (8) + `telegram_moderation_e2e_test.dart`
    (3, mock Telegram loopback).
 2. **Desain vektor — implemented**: `svg_design` (agent_tools,
@@ -1064,3 +1064,17 @@ lifecycle, tool_forge, A2A/MCP). Status jujur per domain:
    DGM archive (F26/F27), frontier curriculum (F28), eval gate F7.
 6. **Mesh/3D — ditunda**: feasible sebagai text-format (OBJ/glTF
    subset) tapi belum menjadi prioritas.
+
+## 34. Fase F32 — digest moderasi harian (business digest moderasi)
+
+Melengkapi item §32.1: `buildDailyDigest()` (F5) kini menyertakan bagian
+**Moderasi (24 jam)** bila ledger gateway Telegram ada di
+`$dataDir/moderation_ledger.jsonl` — hitungan keputusan non-ok per label
+(spam/toxic/warn) + daftar chat dengan auto-delete terbanyak (maks 3).
+Parsing baris identik dengan `ModerationLedger` (baris korup dilompati,
+entri >24 jam diabaikan); tanpa ledger → bagian dilewati (digest tetap
+sama saat moderasi mati); kegagalan baca bersifat best-effort dan tidak
+pernah menggagalkan digest. Tanpa dependensi baru antar-package
+(tiko_runtime membaca file ledger, bukan mengimpor agent_gateway). Test:
+`f5_scheduler_extended_test.dart` (+3 — tanpa ledger, ledger dengan
+entri fresh/stale/korup → hitungan tepat).

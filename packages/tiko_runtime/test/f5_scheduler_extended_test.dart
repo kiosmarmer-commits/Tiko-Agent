@@ -146,5 +146,40 @@ mcp:
       expect(digest, contains('Scheduler:'));
       expect(digest, contains('semua job sehat'));
     });
+
+    test('tanpa ledger moderasi → digest tanpa bagian moderasi', () async {
+      final digest = await runtime.buildDailyDigest();
+      expect(digest.contains('Moderasi (24 jam)'), isFalse);
+    });
+
+    test('ledger moderasi → bagian moderasi dengan hitungan + auto-delete',
+        () async {
+      final ledger = File('${temp.path}/data/moderation_ledger.jsonl');
+      final fresh = DateTime.now()
+          .toUtc()
+          .subtract(const Duration(minutes: 10))
+          .toIso8601String();
+      final stale = DateTime.now()
+          .toUtc()
+          .subtract(const Duration(hours: 30))
+          .toIso8601String();
+      await ledger.parent.create(recursive: true);
+      await ledger.writeAsString([
+        '{"ts":"$fresh","chat_id":"-100","user_id":"9","label":"spam","action":"deleteAndWarn","reasons":["flood"]}',
+        '{"ts":"$fresh","chat_id":"-100","user_id":"9","label":"toxic","action":"deleteAndWarn","reasons":["banned word"]}',
+        '{"ts":"$fresh","chat_id":"555","user_id":"8","label":"warn","action":"escalate","reasons":["caps"]}',
+        '{"ts":"$stale","chat_id":"-100","user_id":"1","label":"spam","action":"deleteAndWarn","reasons":["flood"]}',
+        '{korup tanpa kutip',
+        '',
+      ].join('\n'));
+
+      final digest = await runtime.buildDailyDigest();
+      expect(digest, contains('Moderasi (24 jam): 3 keputusan non-ok'));
+      expect(digest, contains('1 spam'));
+      expect(digest, contains('1 toxic'));
+      expect(digest, contains('1 warn'));
+      expect(digest, contains('auto-delete chat -100: 2 pesan'));
+      expect(digest, isNot(contains('chat 555: ')));
+    });
   });
 }
