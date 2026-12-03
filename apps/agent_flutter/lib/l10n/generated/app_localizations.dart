@@ -5287,6 +5287,300 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Tutup pencarian'**
   String get chatSearchClose;
+
+  /// No description provided for @providerWizardTitleAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah Provider AI'**
+  String get providerWizardTitleAdd;
+
+  /// No description provided for @providerWizardTitleEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah provider {id}'**
+  String providerWizardTitleEdit(String id);
+
+  /// No description provided for @providerWizardStepService.
+  ///
+  /// In id, this message translates to:
+  /// **'Langkah 1 — pilih layanan AI'**
+  String get providerWizardStepService;
+
+  /// No description provided for @providerWizardStepDetail.
+  ///
+  /// In id, this message translates to:
+  /// **'Langkah 2 — isi detail koneksi'**
+  String get providerWizardStepDetail;
+
+  /// No description provided for @providerWizardServiceHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih layanan yang kamu pakai. Alamat resmi dan model default akan terisi otomatis.'**
+  String get providerWizardServiceHelp;
+
+  /// No description provided for @providerWizardCustom.
+  ///
+  /// In id, this message translates to:
+  /// **'Lainnya / Custom'**
+  String get providerWizardCustom;
+
+  /// No description provided for @providerWizardOllamaLocal.
+  ///
+  /// In id, this message translates to:
+  /// **'Ollama (lokal)'**
+  String get providerWizardOllamaLocal;
+
+  /// No description provided for @providerWizardTypeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tipe provider'**
+  String get providerWizardTypeLabel;
+
+  /// No description provided for @providerWizardTypeHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Tipe bawaan: openai_compat, anthropic, gemini, ollama_native, mock, dll.'**
+  String get providerWizardTypeHelp;
+
+  /// No description provided for @providerWizardNameLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama provider'**
+  String get providerWizardNameLabel;
+
+  /// No description provided for @providerWizardNameHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Huruf kecil, angka, dan dash. Contoh: openai-utama.'**
+  String get providerWizardNameHelp;
+
+  /// No description provided for @providerWizardNameInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama tidak valid — gunakan huruf kecil, angka, dash.'**
+  String get providerWizardNameInvalid;
+
+  /// No description provided for @providerWizardBaseUrlLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Base URL'**
+  String get providerWizardBaseUrlLabel;
+
+  /// No description provided for @providerWizardBaseUrlHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Kosongkan untuk memakai alamat resmi layanan.'**
+  String get providerWizardBaseUrlHelp;
+
+  /// No description provided for @providerWizardBaseUrlPreset.
+  ///
+  /// In id, this message translates to:
+  /// **'Default preset: {url}'**
+  String providerWizardBaseUrlPreset(String url);
+
+  /// No description provided for @providerWizardModelLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Model'**
+  String get providerWizardModelLabel;
+
+  /// No description provided for @providerWizardModelHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Boleh dikosongkan untuk memakai model default; bisa diganti kapan saja.'**
+  String get providerWizardModelHelp;
+
+  /// No description provided for @providerWizardApiKeyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'API key'**
+  String get providerWizardApiKeyLabel;
+
+  /// No description provided for @providerWizardApiKeyHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Disimpan aman di file env daemon (permission 600) — tidak pernah ditulis ke config.'**
+  String get providerWizardApiKeyHelp;
+
+  /// No description provided for @providerWizardEditKeyHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Biarkan kosong bila tidak ingin mengganti API key.'**
+  String get providerWizardEditKeyHint;
+
+  /// No description provided for @providerWizardToggleKey.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampil/sembunyikan API key'**
+  String get providerWizardToggleKey;
+
+  /// No description provided for @providerWizardKeyRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'API key wajib diisi untuk layanan ini.'**
+  String get providerWizardKeyRequired;
+
+  /// No description provided for @providerWizardEnabled.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktifkan provider'**
+  String get providerWizardEnabled;
+
+  /// No description provided for @providerWizardTest.
+  ///
+  /// In id, this message translates to:
+  /// **'Test koneksi'**
+  String get providerWizardTest;
+
+  /// No description provided for @providerWizardTesting.
+  ///
+  /// In id, this message translates to:
+  /// **'Menguji…'**
+  String get providerWizardTesting;
+
+  /// No description provided for @providerWizardTestOk.
+  ///
+  /// In id, this message translates to:
+  /// **'Koneksi berhasil ({models} model ditemukan).'**
+  String providerWizardTestOk(int models);
+
+  /// No description provided for @providerWizardTestOkNoModels.
+  ///
+  /// In id, this message translates to:
+  /// **'Koneksi berhasil.'**
+  String get providerWizardTestOkNoModels;
+
+  /// No description provided for @providerWizardTestFail.
+  ///
+  /// In id, this message translates to:
+  /// **'Koneksi gagal.'**
+  String get providerWizardTestFail;
+
+  /// No description provided for @providerWizardRestartNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Setelah disimpan, restart daemon agar provider aktif.'**
+  String get providerWizardRestartNote;
+
+  /// No description provided for @providerWizardSave.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan provider'**
+  String get providerWizardSave;
+
+  /// No description provided for @providerWizardCancel.
+  ///
+  /// In id, this message translates to:
+  /// **'Batal'**
+  String get providerWizardCancel;
+
+  /// No description provided for @providerConfigSectionTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Konfigurasi Provider (config/agent.yaml)'**
+  String get providerConfigSectionTitle;
+
+  /// No description provided for @providerConfigAdd.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah Provider'**
+  String get providerConfigAdd;
+
+  /// No description provided for @providerConfigEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada provider di config. Tambahkan untuk mulai.'**
+  String get providerConfigEmpty;
+
+  /// No description provided for @providerConfigKeyOk.
+  ///
+  /// In id, this message translates to:
+  /// **'API key terpasang'**
+  String get providerConfigKeyOk;
+
+  /// No description provided for @providerConfigKeyMissing.
+  ///
+  /// In id, this message translates to:
+  /// **'API key belum di-set'**
+  String get providerConfigKeyMissing;
+
+  /// No description provided for @providerConfigDefaultChip.
+  ///
+  /// In id, this message translates to:
+  /// **'default'**
+  String get providerConfigDefaultChip;
+
+  /// No description provided for @providerConfigDeleteConfirmTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus provider {id}?'**
+  String providerConfigDeleteConfirmTitle(String id);
+
+  /// No description provided for @providerConfigDeleteConfirmBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Entry dihapus dari config. Riwayat revisi tersimpan dan dapat di-rollback.'**
+  String get providerConfigDeleteConfirmBody;
+
+  /// No description provided for @providerConfigDelete.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus'**
+  String get providerConfigDelete;
+
+  /// No description provided for @providerConfigEditTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah provider'**
+  String get providerConfigEditTooltip;
+
+  /// No description provided for @providerConfigDeleteTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus provider'**
+  String get providerConfigDeleteTooltip;
+
+  /// No description provided for @providerConfigSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider {id} tersimpan (revisi r{rev}). Restart daemon agar aktif.'**
+  String providerConfigSaved(String id, int rev);
+
+  /// No description provided for @providerConfigDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider {id} dihapus dari config. Restart daemon agar aktif.'**
+  String providerConfigDeleted(String id);
+
+  /// No description provided for @providerConfigLoadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memuat config provider (daemon lama atau config tidak tersedia).'**
+  String get providerConfigLoadFailed;
+
+  /// No description provided for @onboardingProviderTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hubungkan provider AI'**
+  String get onboardingProviderTitle;
+
+  /// No description provided for @onboardingProviderBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Tiko perlu satu provider AI untuk berpikir. Tambahkan API key (OpenAI, Anthropic, Gemini, Groq, dll.) atau pakai model lokal Ollama. Bisa dilewati dan diatur nanti di menu Providers.'**
+  String get onboardingProviderBody;
+
+  /// No description provided for @onboardingProviderSetup.
+  ///
+  /// In id, this message translates to:
+  /// **'Setup provider sekarang'**
+  String get onboardingProviderSetup;
+
+  /// No description provided for @onboardingProviderSkip.
+  ///
+  /// In id, this message translates to:
+  /// **'Nanti saja'**
+  String get onboardingProviderSkip;
 }
 
 class _AppLocalizationsDelegate

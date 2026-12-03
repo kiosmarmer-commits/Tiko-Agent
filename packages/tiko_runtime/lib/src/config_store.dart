@@ -78,6 +78,30 @@ class ConfigStore {
     return _commit(map, actor: actor, note: note ?? 'replace $key');
   }
 
+  /// Ganti nilai pada dotted path nested (mis. `providers.chat`) dengan
+  /// nilai terstruktur — dipakai GUI untuk CRUD provider & MCP tanpa
+  /// menimpa key top-level lain. Commit tetap tervalidasi penuh oleh
+  /// [TikoConfig.load] sebelum menimpa file config.
+  Future<({int revision, List<ConfigIssue> issues})> replacePath(
+    String dottedPath,
+    dynamic value, {
+    String actor = 'gui',
+    String? note,
+  }) async {
+    await ensure();
+    final raw = await File(configPath).readAsString();
+    final root = _convert(loadYaml(raw));
+    if (root is! Map) {
+      return const (
+        revision: 0,
+        issues: [ConfigIssue('config', 'root bukan map')],
+      );
+    }
+    final map = Map<String, dynamic>.from(root);
+    _setNested(map, dottedPath.split('.'), value);
+    return _commit(map, actor: actor, note: note ?? 'replace $dottedPath');
+  }
+
   Future<({int revision, List<ConfigIssue> issues})> writeFull(
     String yamlContent, {
     String actor = 'cli',

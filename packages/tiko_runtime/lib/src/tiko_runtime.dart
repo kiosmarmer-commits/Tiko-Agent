@@ -14,6 +14,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'provider_factory.dart';
+import 'provider_config_manager.dart';
 import 'smart_home_tool.dart';
 import 'runtime_lock.dart';
 import 'deep_solve.dart';
@@ -4698,6 +4699,15 @@ class TikoRuntime {
   /// [ConfigStore] — atomik, terevisi, tervalidasi penuh. Berhasil null
   /// hanya bila file config tidak tersedia (runtime uji); pesan kesalahan
   /// dikembalikan sebagai string.
+  /// Manager konfigurasi provider GUI (P0): CRUD `providers.chat` atomik
+  /// via ConfigStore + env file 0600 untuk secret. Null bila path config
+  /// tidak diketahui (runtime embedded tanpa file).
+  ProviderConfigManager? get providerConfigManager {
+    final configPath = configFilePath;
+    if (configPath == null) return null;
+    return ProviderConfigManager(configPath: configPath, dataDir: dataDir);
+  }
+
   Future<String?> _hookPersist(List<HookRuleConfig> rules) async {
     final configPath = configFilePath;
     if (configPath == null) return null;

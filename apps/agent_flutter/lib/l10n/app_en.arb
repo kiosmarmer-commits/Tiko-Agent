@@ -1568,5 +1568,142 @@
     }
   },
   "chatSearchClose": "Close search",
-  "@chatSearchClose": {}
+  "@chatSearchClose": {},
+  "providerWizardTitleAdd": "Add AI provider",
+  "@providerWizardTitleAdd": {},
+  "providerWizardTitleEdit": "Edit provider {id}",
+  "@providerWizardTitleEdit": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerWizardStepService": "Step 1 — choose an AI service",
+  "@providerWizardStepService": {},
+  "providerWizardStepDetail": "Step 2 — fill in connection details",
+  "@providerWizardStepDetail": {},
+  "providerWizardServiceHelp": "Pick the service you use. The official endpoint and default model fill in automatically.",
+  "@providerWizardServiceHelp": {},
+  "providerWizardCustom": "Other / Custom",
+  "@providerWizardCustom": {},
+  "providerWizardOllamaLocal": "Ollama (local)",
+  "@providerWizardOllamaLocal": {},
+  "providerWizardTypeLabel": "Provider type",
+  "@providerWizardTypeLabel": {},
+  "providerWizardTypeHelp": "Built-in types: openai_compat, anthropic, gemini, ollama_native, mock, etc.",
+  "@providerWizardTypeHelp": {},
+  "providerWizardNameLabel": "Provider name",
+  "@providerWizardNameLabel": {},
+  "providerWizardNameHelp": "Lowercase letters, numbers, dashes. Example: openai-main.",
+  "@providerWizardNameHelp": {},
+  "providerWizardNameInvalid": "Invalid name — use lowercase letters, numbers, dashes.",
+  "@providerWizardNameInvalid": {},
+  "providerWizardBaseUrlLabel": "Base URL",
+  "@providerWizardBaseUrlLabel": {},
+  "providerWizardBaseUrlHelp": "Leave empty to use the service's official endpoint.",
+  "@providerWizardBaseUrlHelp": {},
+  "providerWizardBaseUrlPreset": "Preset default: {url}",
+  "@providerWizardBaseUrlPreset": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "providerWizardModelLabel": "Model",
+  "@providerWizardModelLabel": {},
+  "providerWizardModelHelp": "Optional — falls back to the default model; changeable anytime.",
+  "@providerWizardModelHelp": {},
+  "providerWizardApiKeyLabel": "API key",
+  "@providerWizardApiKeyLabel": {},
+  "providerWizardApiKeyHelp": "Stored safely in the daemon env file (permission 600) — never written to the config.",
+  "@providerWizardApiKeyHelp": {},
+  "providerWizardEditKeyHint": "Leave empty to keep the current API key.",
+  "@providerWizardEditKeyHint": {},
+  "providerWizardToggleKey": "Show/hide API key",
+  "@providerWizardToggleKey": {},
+  "providerWizardKeyRequired": "An API key is required for this service.",
+  "@providerWizardKeyRequired": {},
+  "providerWizardEnabled": "Enable provider",
+  "@providerWizardEnabled": {},
+  "providerWizardTest": "Test connection",
+  "@providerWizardTest": {},
+  "providerWizardTesting": "Testing…",
+  "@providerWizardTesting": {},
+  "providerWizardTestOk": "Connection OK ({models} models found).",
+  "@providerWizardTestOk": {
+    "placeholders": {
+      "models": {
+        "type": "int"
+      }
+    }
+  },
+  "providerWizardTestOkNoModels": "Connection OK.",
+  "@providerWizardTestOkNoModels": {},
+  "providerWizardTestFail": "Connection failed.",
+  "@providerWizardTestFail": {},
+  "providerWizardRestartNote": "After saving, restart the daemon to activate the provider.",
+  "@providerWizardRestartNote": {},
+  "providerWizardSave": "Save provider",
+  "@providerWizardSave": {},
+  "providerWizardCancel": "Cancel",
+  "@providerWizardCancel": {},
+  "providerConfigSectionTitle": "Provider configuration (config/agent.yaml)",
+  "@providerConfigSectionTitle": {},
+  "providerConfigAdd": "Add provider",
+  "@providerConfigAdd": {},
+  "providerConfigEmpty": "No provider in config yet. Add one to get started.",
+  "@providerConfigEmpty": {},
+  "providerConfigKeyOk": "API key set",
+  "@providerConfigKeyOk": {},
+  "providerConfigKeyMissing": "API key missing",
+  "@providerConfigKeyMissing": {},
+  "providerConfigDefaultChip": "default",
+  "@providerConfigDefaultChip": {},
+  "providerConfigDeleteConfirmTitle": "Delete provider {id}?",
+  "@providerConfigDeleteConfirmTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerConfigDeleteConfirmBody": "The entry is removed from the config. Revision history is kept and can be rolled back.",
+  "@providerConfigDeleteConfirmBody": {},
+  "providerConfigDelete": "Delete",
+  "@providerConfigDelete": {},
+  "providerConfigEditTooltip": "Edit provider",
+  "@providerConfigEditTooltip": {},
+  "providerConfigDeleteTooltip": "Delete provider",
+  "@providerConfigDeleteTooltip": {},
+  "providerConfigSaved": "Provider {id} saved (revision r{rev}). Restart the daemon to activate it.",
+  "@providerConfigSaved": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerConfigDeleted": "Provider {id} removed from config. Restart the daemon to apply.",
+  "@providerConfigDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerConfigLoadFailed": "Failed to load provider config (older daemon or config unavailable).",
+  "@providerConfigLoadFailed": {},
+  "onboardingProviderTitle": "Connect an AI provider",
+  "@onboardingProviderTitle": {},
+  "onboardingProviderBody": "Tiko needs one AI provider to think. Add an API key (OpenAI, Anthropic, Gemini, Groq, etc.) or use a local Ollama model. You can skip this and set it up later in the Providers menu.",
+  "@onboardingProviderBody": {},
+  "onboardingProviderSetup": "Set up provider now",
+  "@onboardingProviderSetup": {},
+  "onboardingProviderSkip": "Maybe later",
+  "@onboardingProviderSkip": {}
 }

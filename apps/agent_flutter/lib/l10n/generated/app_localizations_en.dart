@@ -3122,4 +3122,178 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSearchClose => 'Close search';
+
+  @override
+  String get providerWizardTitleAdd => 'Add AI provider';
+
+  @override
+  String providerWizardTitleEdit(String id) {
+    return 'Edit provider $id';
+  }
+
+  @override
+  String get providerWizardStepService => 'Step 1 — choose an AI service';
+
+  @override
+  String get providerWizardStepDetail => 'Step 2 — fill in connection details';
+
+  @override
+  String get providerWizardServiceHelp =>
+      'Pick the service you use. The official endpoint and default model fill in automatically.';
+
+  @override
+  String get providerWizardCustom => 'Other / Custom';
+
+  @override
+  String get providerWizardOllamaLocal => 'Ollama (local)';
+
+  @override
+  String get providerWizardTypeLabel => 'Provider type';
+
+  @override
+  String get providerWizardTypeHelp =>
+      'Built-in types: openai_compat, anthropic, gemini, ollama_native, mock, etc.';
+
+  @override
+  String get providerWizardNameLabel => 'Provider name';
+
+  @override
+  String get providerWizardNameHelp =>
+      'Lowercase letters, numbers, dashes. Example: openai-main.';
+
+  @override
+  String get providerWizardNameInvalid =>
+      'Invalid name — use lowercase letters, numbers, dashes.';
+
+  @override
+  String get providerWizardBaseUrlLabel => 'Base URL';
+
+  @override
+  String get providerWizardBaseUrlHelp =>
+      'Leave empty to use the service\'s official endpoint.';
+
+  @override
+  String providerWizardBaseUrlPreset(String url) {
+    return 'Preset default: $url';
+  }
+
+  @override
+  String get providerWizardModelLabel => 'Model';
+
+  @override
+  String get providerWizardModelHelp =>
+      'Optional — falls back to the default model; changeable anytime.';
+
+  @override
+  String get providerWizardApiKeyLabel => 'API key';
+
+  @override
+  String get providerWizardApiKeyHelp =>
+      'Stored safely in the daemon env file (permission 600) — never written to the config.';
+
+  @override
+  String get providerWizardEditKeyHint =>
+      'Leave empty to keep the current API key.';
+
+  @override
+  String get providerWizardToggleKey => 'Show/hide API key';
+
+  @override
+  String get providerWizardKeyRequired =>
+      'An API key is required for this service.';
+
+  @override
+  String get providerWizardEnabled => 'Enable provider';
+
+  @override
+  String get providerWizardTest => 'Test connection';
+
+  @override
+  String get providerWizardTesting => 'Testing…';
+
+  @override
+  String providerWizardTestOk(int models) {
+    return 'Connection OK ($models models found).';
+  }
+
+  @override
+  String get providerWizardTestOkNoModels => 'Connection OK.';
+
+  @override
+  String get providerWizardTestFail => 'Connection failed.';
+
+  @override
+  String get providerWizardRestartNote =>
+      'After saving, restart the daemon to activate the provider.';
+
+  @override
+  String get providerWizardSave => 'Save provider';
+
+  @override
+  String get providerWizardCancel => 'Cancel';
+
+  @override
+  String get providerConfigSectionTitle =>
+      'Provider configuration (config/agent.yaml)';
+
+  @override
+  String get providerConfigAdd => 'Add provider';
+
+  @override
+  String get providerConfigEmpty =>
+      'No provider in config yet. Add one to get started.';
+
+  @override
+  String get providerConfigKeyOk => 'API key set';
+
+  @override
+  String get providerConfigKeyMissing => 'API key missing';
+
+  @override
+  String get providerConfigDefaultChip => 'default';
+
+  @override
+  String providerConfigDeleteConfirmTitle(String id) {
+    return 'Delete provider $id?';
+  }
+
+  @override
+  String get providerConfigDeleteConfirmBody =>
+      'The entry is removed from the config. Revision history is kept and can be rolled back.';
+
+  @override
+  String get providerConfigDelete => 'Delete';
+
+  @override
+  String get providerConfigEditTooltip => 'Edit provider';
+
+  @override
+  String get providerConfigDeleteTooltip => 'Delete provider';
+
+  @override
+  String providerConfigSaved(String id, int rev) {
+    return 'Provider $id saved (revision r$rev). Restart the daemon to activate it.';
+  }
+
+  @override
+  String providerConfigDeleted(String id) {
+    return 'Provider $id removed from config. Restart the daemon to apply.';
+  }
+
+  @override
+  String get providerConfigLoadFailed =>
+      'Failed to load provider config (older daemon or config unavailable).';
+
+  @override
+  String get onboardingProviderTitle => 'Connect an AI provider';
+
+  @override
+  String get onboardingProviderBody =>
+      'Tiko needs one AI provider to think. Add an API key (OpenAI, Anthropic, Gemini, Groq, etc.) or use a local Ollama model. You can skip this and set it up later in the Providers menu.';
+
+  @override
+  String get onboardingProviderSetup => 'Set up provider now';
+
+  @override
+  String get onboardingProviderSkip => 'Maybe later';
 }

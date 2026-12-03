@@ -388,6 +388,55 @@ class AgentApiClient {
 
   /// Channels setup (GUI-P1-07): status channel gateway + nama env
   /// (read-only).
+  /// Provider config wizard (GUI-P0): snapshot config `providers.chat`,
+  /// upsert/hapus entry, probe koneksi, dan katalog preset.
+  Future<Map<String, dynamic>> fetchProviderConfig() async {
+    final res = await _http
+        .get(_u('/v1/providers/config'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'provider config');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> upsertProviderConfig(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(_u('/v1/providers/config'),
+            headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'upsert provider');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> deleteProviderConfig(String id) async {
+    final res = await _http
+        .delete(_u('/v1/providers/config/${Uri.encodeComponent(id)}'),
+            headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'delete provider');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> testProviderConnection(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(_u('/v1/providers/test'),
+            headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 20));
+    _throwIf(res, 'test provider');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> fetchProviderPresets() async {
+    final res = await _http
+        .get(_u('/v1/providers/presets'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'provider presets');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Smart-home (F6, docs/15 §7): daftar provider terkonfigurasi.
   /// 501 berarti host tidak mengonfigurasi smart-home (fail-closed).
   Future<Map<String, dynamic>> fetchSmartHomeProviders() async {

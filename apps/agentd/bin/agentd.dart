@@ -1577,6 +1577,65 @@ Future<void> main(List<String> args) async {
           }
           return rt.setSessionModel(sessionId, arg.toLowerCase(), model);
         },
+        providerConfigProvider: () async =>
+            rt.providerConfigManager?.snapshot() ??
+            (throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            )),
+        providerConfigWriter: (body) async {
+          final manager = rt.providerConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.upsert(body);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+          } on StateError catch (e) {
+            throw ApiRequestException(409, 'conflict', '$e');
+          }
+        },
+        providerConfigDeleter: (id) async {
+          final manager = rt.providerConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.remove(id);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+          } on StateError catch (e) {
+            throw ApiRequestException(404, 'not_found', '$e');
+          }
+        },
+        providerTestHandler: (body) async {
+          final manager = rt.providerConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.testConnection(body);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+          }
+        },
+        providerPresetsProvider: () async => {
+              'presets': rt.providerConfigManager?.presets() ?? const [],
+            },
         pluginProvider: () async {
           final base = rt.pluginSnapshot();
           return {

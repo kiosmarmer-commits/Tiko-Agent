@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../ui/capability_status_view.dart';
+import '../ui/provider_config_wizard.dart';
 import '../ui/theme.dart';
 
 /// P0.3 (Fase F): wizard onboarding first-run — menjelaskan arsitektur
@@ -10,11 +11,19 @@ import '../ui/theme.dart';
 /// dan menampilkan status kapabilitas riil dari `GET /v1/capabilities`.
 /// Muncul sekali setelah koneksi pertama berhasil; selesai → flag
 /// `ui.onboardingDone` disimpan.
+///
+/// GUI-P0: langkah opsional "Hubungkan provider AI" (hanya bila
+/// [onSetupProvider] tersedia) membuka wizard provider — bisa dilewati.
 Future<void> maybeShowOnboardingWizard(
   BuildContext context, {
   required bool onboardingDone,
   required CapabilitySnapshot? caps,
   required Future<void> Function() onComplete,
+  Future<Map<String, dynamic>?> Function(Map<String, dynamic> body)?
+      onSetupProvider,
+  List<ProviderPresetInfo> presets = const [],
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      onTestProvider,
 }) async {
   if (onboardingDone || caps == null) return;
   await showDialog<void>(
@@ -23,14 +32,29 @@ Future<void> maybeShowOnboardingWizard(
     builder: (dialogContext) => _OnboardingWizard(
       caps: caps,
       onComplete: onComplete,
+      onSetupProvider: onSetupProvider,
+      presets: presets,
+      onTestProvider: onTestProvider,
     ),
-  );}
+  );
+}
 
 class _OnboardingWizard extends StatefulWidget {
-  const _OnboardingWizard({required this.caps, required this.onComplete});
+  const _OnboardingWizard({
+    required this.caps,
+    required this.onComplete,
+    this.onSetupProvider,
+    this.presets = const [],
+    this.onTestProvider,
+  });
 
   final CapabilitySnapshot caps;
   final Future<void> Function() onComplete;
+  final Future<Map<String, dynamic>?> Function(
+      Map<String, dynamic> body)? onSetupProvider;
+  final List<ProviderPresetInfo> presets;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      onTestProvider;
 
   @override
   State<_OnboardingWizard> createState() => _OnboardingWizardState();
@@ -39,6 +63,24 @@ class _OnboardingWizard extends StatefulWidget {
 class _OnboardingWizardState extends State<_OnboardingWizard> {
   int _step = 0;
 
+  bool get _hasProviderStep =>
+      widget.onSetupProvider != null && widget.onTestProvider != null;
+
+  int get _lastStep => _hasProviderStep ? 3 : 2;
+
+  Future<void> _openProviderSetup() async {
+    final setup = widget.onSetupProvider;
+    final test = widget.onTestProvider;
+    if (setup == null || test == null) return;
+    final body = await showProviderConfigWizard(
+      context,
+      presets: widget.presets,
+      onTest: test,
+    );
+    if (body == null) return;
+    await setup(body);
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
@@ -46,6 +88,7 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
       title: Text(switch (_step) {
         0 => loc.onboardingWelcomeTitle,
         1 => loc.onboardingMockTitle,
+        2 => loc.onboardingProviderTitle,
         _ => loc.onboardingFinishTitle,
       }),
       content: SizedBox(
@@ -59,10 +102,11 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
               1 => widget.caps.defaultProviderMock
                   ? loc.onboardingMockBodyDegraded
                   : loc.onboardingMockBody,
+              2 => loc.onboardingProviderBody,
               _ => loc.onboardingFinishBody,
             }),
             const SizedBox(height: 12),
-            if (_step >= 1)
+            if (_step >= 1 && _step != 2)
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -71,6 +115,16 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
                   border: Border.all(color: context.simpulBorder),
                 ),
                 child: CapabilityStatusSection(snapshot: widget.caps),
+              ),
+            if (_step == 2 && _hasProviderStep)
+              Align(
+                alignment: Alignment.center,
+                child: FilledButton.icon(
+                  key: const Key('onboarding-provider-setup'),
+                  onPressed: _openProviderSetup,
+                  icon: const Icon(Icons.key),
+                  label: Text(loc.onboardingProviderSetup),
+                ),
               ),
           ],
         ),
@@ -81,9 +135,14 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
             onPressed: () => setState(() => _step -= 1),
             child: Text(loc.onboardingBack),
           ),
+        if (_step == 2 && _hasProviderStep)
+          TextButton(
+            onPressed: () => setState(() => _step = 3),
+            child: Text(loc.onboardingProviderSkip),
+          ),
         FilledButton(
           onPressed: () async {
-            if (_step < 2) {
+            if (_step < _lastStep) {
               setState(() => _step += 1);
               return;
             }
@@ -92,7 +151,9 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
             if (!mounted) return;
             navigator.pop();
           },
-          child: Text(_step < 2 ? loc.onboardingNext : loc.onboardingDone),
+          child: Text(_step < _lastStep
+              ? loc.onboardingNext
+              : loc.onboardingDone),
         ),
       ],
     );

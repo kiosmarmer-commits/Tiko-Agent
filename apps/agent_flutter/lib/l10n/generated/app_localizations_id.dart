@@ -3126,4 +3126,178 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get chatSearchClose => 'Tutup pencarian';
+
+  @override
+  String get providerWizardTitleAdd => 'Tambah Provider AI';
+
+  @override
+  String providerWizardTitleEdit(String id) {
+    return 'Ubah provider $id';
+  }
+
+  @override
+  String get providerWizardStepService => 'Langkah 1 — pilih layanan AI';
+
+  @override
+  String get providerWizardStepDetail => 'Langkah 2 — isi detail koneksi';
+
+  @override
+  String get providerWizardServiceHelp =>
+      'Pilih layanan yang kamu pakai. Alamat resmi dan model default akan terisi otomatis.';
+
+  @override
+  String get providerWizardCustom => 'Lainnya / Custom';
+
+  @override
+  String get providerWizardOllamaLocal => 'Ollama (lokal)';
+
+  @override
+  String get providerWizardTypeLabel => 'Tipe provider';
+
+  @override
+  String get providerWizardTypeHelp =>
+      'Tipe bawaan: openai_compat, anthropic, gemini, ollama_native, mock, dll.';
+
+  @override
+  String get providerWizardNameLabel => 'Nama provider';
+
+  @override
+  String get providerWizardNameHelp =>
+      'Huruf kecil, angka, dan dash. Contoh: openai-utama.';
+
+  @override
+  String get providerWizardNameInvalid =>
+      'Nama tidak valid — gunakan huruf kecil, angka, dash.';
+
+  @override
+  String get providerWizardBaseUrlLabel => 'Base URL';
+
+  @override
+  String get providerWizardBaseUrlHelp =>
+      'Kosongkan untuk memakai alamat resmi layanan.';
+
+  @override
+  String providerWizardBaseUrlPreset(String url) {
+    return 'Default preset: $url';
+  }
+
+  @override
+  String get providerWizardModelLabel => 'Model';
+
+  @override
+  String get providerWizardModelHelp =>
+      'Boleh dikosongkan untuk memakai model default; bisa diganti kapan saja.';
+
+  @override
+  String get providerWizardApiKeyLabel => 'API key';
+
+  @override
+  String get providerWizardApiKeyHelp =>
+      'Disimpan aman di file env daemon (permission 600) — tidak pernah ditulis ke config.';
+
+  @override
+  String get providerWizardEditKeyHint =>
+      'Biarkan kosong bila tidak ingin mengganti API key.';
+
+  @override
+  String get providerWizardToggleKey => 'Tampil/sembunyikan API key';
+
+  @override
+  String get providerWizardKeyRequired =>
+      'API key wajib diisi untuk layanan ini.';
+
+  @override
+  String get providerWizardEnabled => 'Aktifkan provider';
+
+  @override
+  String get providerWizardTest => 'Test koneksi';
+
+  @override
+  String get providerWizardTesting => 'Menguji…';
+
+  @override
+  String providerWizardTestOk(int models) {
+    return 'Koneksi berhasil ($models model ditemukan).';
+  }
+
+  @override
+  String get providerWizardTestOkNoModels => 'Koneksi berhasil.';
+
+  @override
+  String get providerWizardTestFail => 'Koneksi gagal.';
+
+  @override
+  String get providerWizardRestartNote =>
+      'Setelah disimpan, restart daemon agar provider aktif.';
+
+  @override
+  String get providerWizardSave => 'Simpan provider';
+
+  @override
+  String get providerWizardCancel => 'Batal';
+
+  @override
+  String get providerConfigSectionTitle =>
+      'Konfigurasi Provider (config/agent.yaml)';
+
+  @override
+  String get providerConfigAdd => 'Tambah Provider';
+
+  @override
+  String get providerConfigEmpty =>
+      'Belum ada provider di config. Tambahkan untuk mulai.';
+
+  @override
+  String get providerConfigKeyOk => 'API key terpasang';
+
+  @override
+  String get providerConfigKeyMissing => 'API key belum di-set';
+
+  @override
+  String get providerConfigDefaultChip => 'default';
+
+  @override
+  String providerConfigDeleteConfirmTitle(String id) {
+    return 'Hapus provider $id?';
+  }
+
+  @override
+  String get providerConfigDeleteConfirmBody =>
+      'Entry dihapus dari config. Riwayat revisi tersimpan dan dapat di-rollback.';
+
+  @override
+  String get providerConfigDelete => 'Hapus';
+
+  @override
+  String get providerConfigEditTooltip => 'Ubah provider';
+
+  @override
+  String get providerConfigDeleteTooltip => 'Hapus provider';
+
+  @override
+  String providerConfigSaved(String id, int rev) {
+    return 'Provider $id tersimpan (revisi r$rev). Restart daemon agar aktif.';
+  }
+
+  @override
+  String providerConfigDeleted(String id) {
+    return 'Provider $id dihapus dari config. Restart daemon agar aktif.';
+  }
+
+  @override
+  String get providerConfigLoadFailed =>
+      'Gagal memuat config provider (daemon lama atau config tidak tersedia).';
+
+  @override
+  String get onboardingProviderTitle => 'Hubungkan provider AI';
+
+  @override
+  String get onboardingProviderBody =>
+      'Tiko perlu satu provider AI untuk berpikir. Tambahkan API key (OpenAI, Anthropic, Gemini, Groq, dll.) atau pakai model lokal Ollama. Bisa dilewati dan diatur nanti di menu Providers.';
+
+  @override
+  String get onboardingProviderSetup => 'Setup provider sekarang';
+
+  @override
+  String get onboardingProviderSkip => 'Nanti saja';
 }
