@@ -1548,5 +1548,21 @@
     }
   },
   "refreshLabel": "Refresh",
-  "@refreshLabel": {}
+  "@refreshLabel": {},
+  "chatSearchTooltip": "Search in conversation",
+  "@chatSearchTooltip": {},
+  "chatSearchHint": "Search messages…",
+  "@chatSearchHint": {},
+  "chatSearchNoResults": "no results",
+  "@chatSearchNoResults": {},
+  "chatSearchResults": "{count} matches",
+  "@chatSearchResults": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSearchClose": "Close search",
+  "@chatSearchClose": {}
 }
