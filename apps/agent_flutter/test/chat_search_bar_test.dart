@@ -33,6 +33,46 @@ void main() {
     });
   });
 
+  group('ChatSearchBar.highlightSpans', () {
+    const base = TextStyle(fontSize: 14);
+    final hi = base.copyWith(backgroundColor: Colors.yellow);
+
+    test('query kosong → satu span penuh gaya base', () {
+      final spans = ChatSearchBar.highlightSpans('Halo', '', base, hi);
+      expect(spans.length, 1);
+      expect(spans.single.text, 'Halo');
+      expect(spans.single.style!.backgroundColor, isNull);
+    });
+
+    test('tidak ada cocok → satu span penuh gaya base', () {
+      final spans = ChatSearchBar.highlightSpans('Halo', 'xyz', base, hi);
+      expect(spans.length, 1);
+      expect(spans.single.text, 'Halo');
+    });
+
+    test('satu cocok case-insensitive di tengah', () {
+      final spans = ChatSearchBar.highlightSpans('Buat FILE x', 'file', base, hi);
+      expect(spans.map((s) => s.text).toList(), ['Buat ', 'FILE', ' x']);
+      expect(spans[1].style!.backgroundColor, Colors.yellow);
+      expect(spans[0].style!.backgroundColor, isNull);
+    });
+
+    test('beberapa cocok + match di awal dan akhir', () {
+      final spans = ChatSearchBar.highlightSpans('ab ab ab', 'ab', base, hi);
+      expect(
+        spans.where((s) => s.style!.backgroundColor == Colors.yellow).length,
+        3,
+      );
+      expect(spans.first.text, 'ab');
+      expect(spans.last.text, 'ab');
+    });
+
+    test('cocok berdampingan (query berulang)', () {
+      final spans = ChatSearchBar.highlightSpans('aaaa', 'aa', base, hi);
+      expect(spans.where((s) => s.style!.backgroundColor == Colors.yellow).length, 2);
+    });
+  });
+
   group('ChatSearchBar widget', () {
     Widget host({required String query, required int resultCount, String resultsText = '0 cocok'}) =>
         MaterialApp(
