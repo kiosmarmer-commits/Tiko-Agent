@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 
 import 'custom_webhook.dart';
+import 'github_webhook.dart';
 import 'slack_gateway.dart';
 import 'webhook_signature.dart';
 import 'whatsapp_gateway.dart';
@@ -26,6 +27,7 @@ class WebhookEndpoint {
     this.teams,
     this.teamsBotAuthToken,
     this.custom,
+    this.github,
   });
 
   /// Webhook inbound universal `/webhooks/custom/{id}` (docs/05 §3c) —
@@ -40,9 +42,23 @@ class WebhookEndpoint {
   final TeamsGateway? teams;
   final String? teamsBotAuthToken;
   final CustomWebhookRegistry? custom;
+
+  /// Adapter webhook GitHub `/webhooks/github` (docs/05 §3d) — opsional.
+  final GitHubWebhookAdapter? github;
   final Future<void> Function(InboundMessage message) onMessage;
 
   Future<void> handle(HttpRequest req, String path) async {
+    if (path == '/webhooks/github') {
+      final adapter = github;
+      if (adapter == null) {
+        req.response.statusCode = 403;
+        req.response.write('{"ok":false,"error":"webhook github tidak dikonfigurasi"}');
+        await req.response.close();
+        return;
+      }
+      await adapter.handle(req);
+      return;
+    }
     if (path.startsWith('/webhooks/custom/')) {
       final id = path.substring('/webhooks/custom/'.length);
       if (custom != null && id.isNotEmpty && !id.contains('/')) {
