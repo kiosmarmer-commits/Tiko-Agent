@@ -370,10 +370,10 @@ abstract final class MdSyntax {
   /// dalam string tetap string).
   static final _token = RegExp(
     '("(?:[^"\\\\]|\\\\.)*"?|'
-        "\\'(?:[^'\\\\]|\\\\.)*\\'?"
-        '|`[^`]*`|'
-        r'\b\d+(?:\.\d+)?\b|'
-        r'[A-Za-z_][A-Za-z0-9_]*)',
+    "\\'(?:[^'\\\\]|\\\\.)*\\'?"
+    '|`[^`]*`|'
+    r'\b\d+(?:\.\d+)?\b|'
+    r'[A-Za-z_][A-Za-z0-9_]*)',
   );
 
   static String? _lineComment(String? lang) {
@@ -735,6 +735,72 @@ TextSpan buildInlineSpans(
   return TextSpan(style: base, children: spans);
 }
 
+/// Tandai kemunculan [query] (case-insensitive) di dalam pohon [span]
+/// dengan [highlightStyle] — murni, tanpa state. Span teks yang memuat
+/// query dipecah menjadi beberapa span; span tanpa teks (mis. WidgetSpan
+/// gambar) dan kontainer tanpa cocok diteruskan apa adanya. Query kosong
+/// → pohon dikembalikan tanpa perubahan.
+TextSpan applyQueryHighlight(
+  TextSpan span,
+  String query,
+  TextStyle highlightStyle,
+) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return span;
+
+  TextSpan recurse(TextSpan s) {
+    final children = s.children;
+    if (s.text == null) {
+      if (children == null) return s;
+      return TextSpan(
+        style: s.style,
+        recognizer: s.recognizer,
+        children: [for (final c in children) c is TextSpan ? recurse(c) : c],
+      );
+    }
+    final text = s.text!;
+    final lower = text.toLowerCase();
+    if (!lower.contains(q)) return s;
+    final pieces = <InlineSpan>[];
+    var start = 0;
+    while (true) {
+      final idx = lower.indexOf(q, start);
+      if (idx < 0) {
+        if (start < text.length) {
+          pieces.add(
+            TextSpan(
+              text: text.substring(start),
+              style: s.style,
+              recognizer: s.recognizer,
+            ),
+          );
+        }
+        break;
+      }
+      if (idx > start) {
+        pieces.add(
+          TextSpan(
+            text: text.substring(start, idx),
+            style: s.style,
+            recognizer: s.recognizer,
+          ),
+        );
+      }
+      pieces.add(
+        TextSpan(
+          text: text.substring(idx, idx + q.length),
+          style: (s.style ?? const TextStyle()).merge(highlightStyle),
+          recognizer: s.recognizer,
+        ),
+      );
+      start = idx + q.length;
+    }
+    return TextSpan(style: s.style, children: pieces);
+  }
+
+  return recurse(span);
+}
+
 /// Sumber aksi buka-link untuk semua [TikoMarkdownView] di bawahnya
 /// (pola sama dengan [StatusLabelsScope]): host meng-inject cara membuka URL
 /// (web: window.open, desktop: launcher platform) tanpa menambah dependency
@@ -758,28 +824,39 @@ class MarkdownLinkScope extends InheritedWidget {
 }
 
 class TikoMarkdownView extends StatelessWidget {
-  const TikoMarkdownView({super.key, required this.text});
+  const TikoMarkdownView({super.key, required this.text, this.highlightQuery});
 
   final String text;
+
+  /// Bila tidak null dan tidak kosong, kemunculan query ini (case-
+  /// insensitive) di heading, paragraf, quote, dan item list diberi
+  /// warna highlight dari tema. Code fence dan gambar tidak diubah.
+  final String? highlightQuery;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final base = theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14);
     final blocks = parseMarkdownBlocks(text);
+    final query = highlightQuery?.trim() ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < blocks.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          _block(context, blocks[i], base),
+          _block(context, blocks[i], base, query),
         ],
       ],
     );
   }
 
-  Widget _block(BuildContext context, MarkdownBlock block, TextStyle base) {
+  Widget _block(
+    BuildContext context,
+    MarkdownBlock block,
+    TextStyle base,
+    String query,
+  ) {
     final theme = Theme.of(context);
     final codeStyle = base.copyWith(
       fontFamily: 'monospace',
@@ -788,6 +865,11 @@ class TikoMarkdownView extends StatelessWidget {
       backgroundColor: theme.colorScheme.surfaceContainerHighest,
     );
     final linkStyle = base.copyWith(color: theme.colorScheme.primary);
+    final highlightStyle = base.copyWith(
+      backgroundColor: theme.colorScheme.primaryContainer,
+      color: theme.colorScheme.onPrimaryContainer,
+      fontWeight: FontWeight.w600,
+    );
     switch (block) {
       case MdHeading(:final level, :final text):
         final size = switch (level) {
@@ -796,12 +878,17 @@ class TikoMarkdownView extends StatelessWidget {
           3 => 17.0,
           _ => 16.0,
         };
-        return SelectableText(
-          text,
-          style: base.copyWith(
-            fontSize: size,
-            fontWeight: FontWeight.w700,
-            height: 1.25,
+        final style = base.copyWith(
+          fontSize: size,
+          fontWeight: FontWeight.w700,
+          height: 1.25,
+        );
+        if (query.isEmpty) return SelectableText(text, style: style);
+        return SelectableText.rich(
+          applyQueryHighlight(
+            TextSpan(text: text, style: style),
+            query,
+            highlightStyle,
           ),
         );
       case MdParagraph(:final text):
@@ -810,6 +897,8 @@ class TikoMarkdownView extends StatelessWidget {
           base: base,
           codeStyle: codeStyle,
           linkStyle: linkStyle,
+          highlightQuery: query,
+          highlightStyle: highlightStyle,
         );
       case MdQuote(:final text):
         return Container(
@@ -819,12 +908,21 @@ class TikoMarkdownView extends StatelessWidget {
               left: BorderSide(color: theme.colorScheme.outline, width: 3),
             ),
           ),
-          child: SelectableText(
-            text,
-            style: base.copyWith(
-              fontStyle: FontStyle.italic,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          child: Builder(
+            builder: (context) {
+              final style = base.copyWith(
+                fontStyle: FontStyle.italic,
+                color: theme.colorScheme.onSurfaceVariant,
+              );
+              if (query.isEmpty) return SelectableText(text, style: style);
+              return SelectableText.rich(
+                applyQueryHighlight(
+                  TextSpan(text: text, style: style),
+                  query,
+                  highlightStyle,
+                ),
+              );
+            },
           ),
         );
       case MdList(:final ordered, :final items, :final checked):
@@ -861,6 +959,8 @@ class TikoMarkdownView extends StatelessWidget {
                         base: base,
                         codeStyle: codeStyle,
                         linkStyle: linkStyle,
+                        highlightQuery: query,
+                        highlightStyle: highlightStyle,
                       ),
                     ),
                   ],
@@ -1096,12 +1196,16 @@ class _LinkAwareText extends StatefulWidget {
     required this.base,
     required this.codeStyle,
     required this.linkStyle,
+    this.highlightQuery = '',
+    this.highlightStyle,
   });
 
   final String text;
   final TextStyle base;
   final TextStyle codeStyle;
   final TextStyle linkStyle;
+  final String highlightQuery;
+  final TextStyle? highlightStyle;
 
   @override
   State<_LinkAwareText> createState() => _LinkAwareTextState();
@@ -1121,15 +1225,21 @@ class _LinkAwareTextState extends State<_LinkAwareText> {
   @override
   Widget build(BuildContext context) {
     final onOpenLink = MarkdownLinkScope.of(context);
-    return SelectableText.rich(
-      buildInlineSpans(
-        widget.text,
-        base: widget.base,
-        codeStyle: widget.codeStyle,
-        linkStyle: widget.linkStyle,
-        onOpenLink: onOpenLink,
-        onRecognizer: _recognizers.add,
-      ),
+    var span = buildInlineSpans(
+      widget.text,
+      base: widget.base,
+      codeStyle: widget.codeStyle,
+      linkStyle: widget.linkStyle,
+      onOpenLink: onOpenLink,
+      onRecognizer: _recognizers.add,
     );
+    if (widget.highlightQuery.isNotEmpty && widget.highlightStyle != null) {
+      span = applyQueryHighlight(
+        span,
+        widget.highlightQuery,
+        widget.highlightStyle!,
+      );
+    }
+    return SelectableText.rich(span);
   }
 }

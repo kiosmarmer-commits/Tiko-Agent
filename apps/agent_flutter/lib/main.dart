@@ -2892,6 +2892,7 @@ class _ChatPageState extends State<_ChatPage> {
               child: isAssistant
                   ? TikoSurfaceOrMessageView(
                       text: messageText,
+                      highlightQuery: _searchActive ? _searchQuery : null,
                       onAction: (actionId, values) {
                         unawaited(
                           chat.sendUiAction(
