@@ -98,6 +98,11 @@ class HttpApiServer {
     this.providersProvider,
     this.providerModels,
     this.sessionProviderSetter,
+    this.providerConfigProvider,
+    this.providerConfigWriter,
+    this.providerConfigDeleter,
+    this.providerTestHandler,
+    this.providerPresetsProvider,
     this.pluginProvider,
     this.pluginConsentSetter,
     this.hooksSnapshotProvider,
@@ -1255,6 +1260,19 @@ class HttpApiServer {
   /// [model] null/'' berarti pakai model default provider.
   final Future<bool> Function(String sessionId, String providerArg,
       String? model)? sessionProviderSetter;
+
+  /// Provider config manager callbacks (GUI-P0 wizard): snapshot config
+  /// `providers.chat`, upsert/hapus entry (atomic + revisi), probe koneksi,
+  /// dan katalog preset. Callback null membuat endpoint terkait merespons
+  /// 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? providerConfigProvider;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  providerConfigWriter;
+  final Future<Map<String, dynamic>> Function(String id)?
+  providerConfigDeleter;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  providerTestHandler;
+  final Future<Map<String, dynamic>> Function()? providerPresetsProvider;
 
   /// Plugin & tools manager callbacks (GUI-P1-06). Callback yang null
   /// membuat endpoint terkait merespons 501 not_implemented.
@@ -2888,6 +2906,90 @@ class HttpApiServer {
               'model': model.trim(),
           });
         }
+        // Provider config wizard endpoints (GUI-P0): CRUD `providers.chat`
+        // + probe koneksi + katalog preset. Callback null → 501.
+      } else if (path == '/v1/providers/config' && req.method == 'GET') {
+        final snapshot =
+            await (providerConfigProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'provider config manager not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/providers/config' && req.method == 'POST') {
+        if (providerConfigWriter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final id = body['id'];
+        if (id is! String || id.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'id wajib diisi');
+          return;
+        }
+        try {
+          _json(req, await providerConfigWriter!(Map<String, dynamic>.from(body)));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
+      } else if (req.method == 'DELETE' &&
+          path.startsWith('/v1/providers/config/')) {
+        final id = path.substring('/v1/providers/config/'.length);
+        if (id.isEmpty || id.contains('/')) {
+          _error(req, 400, 'invalid_request', 'invalid provider id');
+          return;
+        }
+        if (providerConfigDeleter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        try {
+          _json(req, await providerConfigDeleter!(id));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path == '/v1/providers/test' && req.method == 'POST') {
+        if (providerTestHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        try {
+          _json(req, await providerTestHandler!(Map<String, dynamic>.from(body)));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        }
+      } else if (path == '/v1/providers/presets' && req.method == 'GET') {
+        final snapshot =
+            await (providerPresetsProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'provider config manager not configured',
+                )));
+        _json(req, snapshot);
         // Plugin & tools manager endpoints (GUI-P1-06)
       } else if (path == '/v1/plugins' && req.method == 'GET') {
         final snapshot =

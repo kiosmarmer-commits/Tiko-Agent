@@ -54,6 +54,16 @@ abstract class AgentRepository {
     String providerArg, {
     String? model,
   });
+
+  /// Provider config wizard (GUI-P0): CRUD entry `providers.chat` via
+  /// daemon + probe koneksi. Payload heterogen (upsert/test) → Map.
+  Future<ProviderConfigSnapshot> providerConfig();
+  Future<Map<String, dynamic>> upsertProviderConfig(Map<String, dynamic> body);
+  Future<Map<String, dynamic>> deleteProviderConfig(String id);
+  Future<Map<String, dynamic>> testProviderConnection(
+    Map<String, dynamic> body,
+  );
+  Future<List<ProviderPresetInfo>> providerPresets();
   Future<PluginsToolsSnapshot> pluginsTools();
   Future<String> setPluginConsent(String plugin, String action);
   Future<Map<String, dynamic>> integrations();
@@ -356,6 +366,36 @@ class HttpAgentRepository implements AgentRepository {
       _guard(
         () => _client.setSessionProvider(sessionId, providerArg, model: model),
       );
+
+  @override
+  Future<ProviderConfigSnapshot> providerConfig() async =>
+      ProviderConfigSnapshot.fromMap(await _guard(_client.fetchProviderConfig));
+
+  @override
+  Future<Map<String, dynamic>> upsertProviderConfig(
+    Map<String, dynamic> body,
+  ) =>
+      _guard(() => _client.upsertProviderConfig(body));
+
+  @override
+  Future<Map<String, dynamic>> deleteProviderConfig(String id) =>
+      _guard(() => _client.deleteProviderConfig(id));
+
+  @override
+  Future<Map<String, dynamic>> testProviderConnection(
+    Map<String, dynamic> body,
+  ) =>
+      _guard(() => _client.testProviderConnection(body));
+
+  @override
+  Future<List<ProviderPresetInfo>> providerPresets() async {
+    final json = await _guard(_client.fetchProviderPresets);
+    final list = json['presets'] as List? ?? const [];
+    return [
+      for (final p in list)
+        ProviderPresetInfo.fromMap(Map<String, dynamic>.from(p as Map)),
+    ];
+  }
 
   @override
   Future<PluginsToolsSnapshot> pluginsTools() async =>

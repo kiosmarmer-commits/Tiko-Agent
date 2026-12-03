@@ -415,8 +415,34 @@ class _AgentAppState extends State<AgentApp> {
         caps: capabilitySnapshot,
         onComplete: () =>
             _applySettings(settings.copyWith(onboardingDone: true)),
+        onSetupProvider: (body) => _upsertProviderConfig(body, silent: true),
+        onTestProvider: (body) => repo.testProviderConnection(body),
       ));
     });
+  }
+
+  /// Wizard provider (GUI-P0): load config snapshot (untuk katalog preset),
+  /// tampilkan dialog, upsert via daemon, lalu refresh. Return null bila
+  /// config tidak tersedia (daemon lama) — wizard tampil tanpa preset.
+  Future<Map<String, dynamic>?> _upsertProviderConfig(
+    Map<String, dynamic> body, {
+    bool silent = false,
+  }) async {
+    try {
+      final result = await repo.upsertProviderConfig(body);
+      if (!silent) {
+        unawaited(refreshAdmin(force: true));
+      }
+      return result;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: Theme.of(context).colorScheme.error,
+              content: Text('$e')),
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<void> _queryAudit(
@@ -1622,6 +1648,21 @@ class _AgentAppState extends State<AgentApp> {
             if (ok) unawaited(refreshAdmin(force: true));
             return ok;
           },
+          loadProviderConfig: () async {
+            try {
+              return await repo.providerConfig();
+            } catch (_) {
+              return null;
+            }
+          },
+          onUpsertProviderConfig: (body) async =>
+              (await _upsertProviderConfig(body))!,
+          onDeleteProviderConfig: (id) async {
+            final result = await repo.deleteProviderConfig(id);
+            unawaited(refreshAdmin(force: true));
+            return result;
+          },
+          onTestProvider: (body) => repo.testProviderConnection(body),
         );
       case AppRoute.plugins:
         return PluginManagerPage(

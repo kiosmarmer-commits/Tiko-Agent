@@ -1,6 +1,7 @@
 export 'src/tiko_runtime.dart';
 export 'src/tiko_config.dart';
 export 'src/provider_factory.dart';
+export 'src/provider_config_manager.dart';
 export 'src/runtime_lock.dart';
 export 'src/config_store.dart';
 export 'src/swarm_control.dart';

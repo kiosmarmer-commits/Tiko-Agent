@@ -519,6 +519,100 @@ class ProviderHealthInfo {
       );
 }
 
+/// Satu entry konfigurasi provider (`providers.chat.<id>`) — tanpa secret;
+/// hanya nama env var + status ketersediaannya.
+class ProviderConfigEntry {
+  const ProviderConfigEntry({
+    required this.id,
+    required this.type,
+    this.baseUrl,
+    this.model,
+    this.secretEnvVar,
+    this.secretPresent = false,
+    this.enabled = true,
+    this.discoverModels = false,
+  });
+
+  final String id;
+  final String type;
+  final String? baseUrl;
+  final String? model;
+  final String? secretEnvVar;
+  final bool secretPresent;
+  final bool enabled;
+  final bool discoverModels;
+
+  factory ProviderConfigEntry.fromMap(Map<String, dynamic> map) =>
+      ProviderConfigEntry(
+        id: '${map['id'] ?? ''}',
+        type: '${map['type'] ?? ''}',
+        baseUrl: map['base_url'] == null ? null : '${map['base_url']}',
+        model: map['model'] == null ? null : '${map['model']}',
+        secretEnvVar:
+            map['secret_env_var'] == null ? null : '${map['secret_env_var']}',
+        secretPresent: map['secret_present'] == true,
+        enabled: map['enabled'] is bool ? map['enabled'] as bool : true,
+        discoverModels: map['discover_models'] == true,
+      );
+}
+
+/// Snapshot config provider (GUI-P0 wizard) dari GET /v1/providers/config.
+class ProviderConfigSnapshot {
+  const ProviderConfigSnapshot({
+    this.defaultId,
+    this.providers = const [],
+    this.presets = const [],
+  });
+
+  final String? defaultId;
+  final List<ProviderConfigEntry> providers;
+  final List<ProviderPresetInfo> presets;
+
+  factory ProviderConfigSnapshot.fromMap(Map<String, dynamic> map) {
+    final presetList = map['presets'] as List? ?? const [];
+    return ProviderConfigSnapshot(
+      defaultId: map['default'] == null ? null : '${map['default']}',
+      providers: [
+        for (final p in map['providers'] as List? ?? const [])
+          ProviderConfigEntry.fromMap(Map<String, dynamic>.from(p as Map)),
+      ],
+      presets: [
+        for (final p in presetList)
+          ProviderPresetInfo.fromMap(Map<String, dynamic>.from(p as Map)),
+      ],
+    );
+  }
+}
+
+/// Katalog preset provider Hermes-parity untuk wizard GUI.
+class ProviderPresetInfo {
+  const ProviderPresetInfo({
+    required this.id,
+    this.baseUrl = '',
+    this.defaultModel,
+    this.transport = 'chat_completions',
+    this.contextLength = 0,
+  });
+
+  final String id;
+  final String baseUrl;
+  final String? defaultModel;
+  final String transport;
+  final int contextLength;
+
+  factory ProviderPresetInfo.fromMap(Map<String, dynamic> map) =>
+      ProviderPresetInfo(
+        id: '${map['id'] ?? ''}',
+        baseUrl: '${map['base_url'] ?? ''}',
+        defaultModel:
+            map['default_model'] == null ? null : '${map['default_model']}',
+        transport: '${map['transport'] ?? 'chat_completions'}',
+        contextLength: map['context_length'] is num
+            ? (map['context_length'] as num).toInt()
+            : 0,
+      );
+}
+
 /// Profil bot persisten (GUI-P1-04): mirror BotProfile.toJson dari
 /// tiko_runtime (snake_case).
 class BotProfileItem {

@@ -2,15 +2,21 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
+import 'provider_config_wizard.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Provider & Model Manager (GUI-P1-05): daftar provider chat + health
 /// circuit breaker, mapping tier router, dan override `/model` per sesi —
 /// paritas dengan command `/model` di chat, lewat REST
 /// `GET /v1/providers` + `POST /v1/providers/session`.
+///
+/// GUI-P0 wizard: section Konfigurasi Provider di atas daftar — tambah/
+/// ubah/hapus entry `providers.chat` di config (atomic + revisi) via
+/// callback opsional; null → section tersembunyi (daemon lama).
 class ProviderManagerPage extends StatefulWidget {
   const ProviderManagerPage({
     super.key,
@@ -21,6 +27,10 @@ class ProviderManagerPage extends StatefulWidget {
     this.error,
     this.onRefresh,
     this.onSetSessionProvider,
+    this.loadProviderConfig,
+    this.onUpsertProviderConfig,
+    this.onDeleteProviderConfig,
+    this.onTestProvider,
   });
 
   final ProvidersSnapshot? snapshot;
@@ -35,11 +45,236 @@ class ProviderManagerPage extends StatefulWidget {
   final Future<bool> Function(String sessionId, String providerArg)?
       onSetSessionProvider;
 
+  /// Provider config wizard (GUI-P0). Null → section config disembunyikan.
+  final Future<ProviderConfigSnapshot?> Function()? loadProviderConfig;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      onUpsertProviderConfig;
+  final Future<Map<String, dynamic>> Function(String id)?
+      onDeleteProviderConfig;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      onTestProvider;
+
   @override
   State<ProviderManagerPage> createState() => _ProviderManagerPageState();
 }
 
 class _ProviderManagerPageState extends State<ProviderManagerPage> {
+  ProviderConfigSnapshot? _config;
+  bool _configLoading = false;
+  bool _configUnavailable = false;
+  String? _configError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.loadProviderConfig != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reloadConfig());
+    }
+  }
+
+  Future<void> _reloadConfig() async {
+    final loader = widget.loadProviderConfig;
+    if (loader == null || _configLoading) return;
+    setState(() {
+      _configLoading = true;
+      _configError = null;
+    });
+    try {
+      final snap = await loader();
+      if (!mounted) return;
+      setState(() {
+        _config = snap;
+        _configUnavailable = snap == null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _configUnavailable = true;
+        _configError = '$e';
+      });
+    } finally {
+      if (mounted) setState(() => _configLoading = false);
+    }
+  }
+
+  Future<void> _openWizard({ProviderConfigEntry? existing}) async {
+    final loc = locOf(context);
+    final upsert = widget.onUpsertProviderConfig;
+    final test = widget.onTestProvider;
+    if (upsert == null || test == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final okColor = context.simpulSuccess;
+    final failColor = context.simpulDanger;
+    final presets = _config?.presets ?? const <ProviderPresetInfo>[];
+    final body = await showProviderConfigWizard(
+      context,
+      presets: presets,
+      existing: existing,
+      onTest: test,
+    );
+    if (body == null || !mounted) return;
+    try {
+      final result = await upsert(body);
+      await _reloadConfig();
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: okColor,
+        content: Text(loc.providerConfigSaved(
+          '${result['id'] ?? body['id']}',
+          result['revision'] is int ? result['revision'] as int : 0,
+        )),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: failColor,
+        content: Text('$e'),
+      ));
+    }
+  }
+
+  Future<void> _deleteProvider(ProviderConfigEntry entry) async {
+    final loc = locOf(context);
+    final deleter = widget.onDeleteProviderConfig;
+    if (deleter == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final okColor = context.simpulSuccess;
+    final failColor = context.simpulDanger;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.providerConfigDeleteConfirmTitle(entry.id)),
+        content: Text(loc.providerConfigDeleteConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(loc.cancel),
+          ),
+          FilledButton(
+            key: const Key('provider-config-delete-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(loc.providerConfigDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final result = await deleter(entry.id);
+      await _reloadConfig();
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: okColor,
+        content: Text(loc.providerConfigDeleted('${result['id'] ?? entry.id}')),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: failColor,
+        content: Text('$e'),
+      ));
+    }
+  }
+
+  Widget _buildConfigSection(AppLocalizations loc) {
+    if (widget.loadProviderConfig == null) return const SizedBox.shrink();
+    if (_configUnavailable) {
+      return _SectionCard(
+        title: loc.providerConfigSectionTitle,
+        child: Text(
+          _configError ?? loc.providerConfigLoadFailed,
+          style: TextStyle(color: context.simpulMuted, fontSize: 12),
+        ),
+      );
+    }
+    final config = _config;
+    return _SectionCard(
+      title: loc.providerConfigSectionTitle,
+      trailing: _configLoading
+          ? const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : IconButton(
+              key: const Key('provider-config-add'),
+              tooltip: loc.providerConfigAdd,
+              onPressed: () => _openWizard(),
+              icon: const Icon(Icons.add),
+            ),
+      child: config == null
+          ? Text(loc.loadingLabel,
+              style: TextStyle(color: context.simpulMuted, fontSize: 12))
+          : config.providers.isEmpty
+              ? Text(loc.providerConfigEmpty,
+                  style: TextStyle(color: context.simpulMuted, fontSize: 12))
+              : Column(
+                  children: [
+                    for (final entry in config.providers)
+                      ListTile(
+                        key: Key('provider-config-${entry.id}'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          entry.enabled
+                              ? Icons.check_circle
+                              : Icons.pause_circle,
+                          size: 18,
+                          color: entry.enabled
+                              ? context.simpulSuccess
+                              : context.simpulMuted,
+                        ),
+                        title: Text(
+                          entry.id,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        subtitle: Text(
+                          [
+                            entry.type,
+                            if (entry.model != null) entry.model!,
+                            entry.secretPresent
+                                ? loc.providerConfigKeyOk
+                                : loc.providerConfigKeyMissing,
+                          ].join(' · '),
+                          style: TextStyle(
+                              color: context.simpulMuted, fontSize: 11),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (entry.id == config.defaultId)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: context.simpulAccent
+                                      .withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  loc.providerConfigDefaultChip,
+                                  style: TextStyle(
+                                    color: context.simpulAccent,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            IconButton(
+                              tooltip: loc.providerConfigEditTooltip,
+                              onPressed: () => _openWizard(existing: entry),
+                              icon: const Icon(Icons.edit, size: 18),
+                            ),
+                            if (entry.id != config.defaultId)
+                              IconButton(
+                                tooltip: loc.providerConfigDeleteTooltip,
+                                onPressed: () => _deleteProvider(entry),
+                                icon: const Icon(Icons.delete_outline, size: 18),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
@@ -87,6 +322,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
               : ListView(
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
+                    _buildConfigSection(loc),
                     ...snapshot.providers.map(
                         (p) => _ProviderCard(provider: p, isDefault: p.id == snapshot.defaultId)),
                     if (snapshot.tiers.isNotEmpty)
@@ -386,10 +622,11 @@ class _ProviderCard extends StatelessWidget {
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.child});
+  const _SectionCard({required this.title, required this.child, this.trailing});
 
   final String title;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -404,9 +641,16 @@ class _SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w600, fontSize: 13)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13)),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
           const SizedBox(height: 4),
           child,
         ],

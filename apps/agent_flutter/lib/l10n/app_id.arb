@@ -2777,5 +2777,142 @@
     }
   },
   "chatSearchClose": "Tutup pencarian",
-  "@chatSearchClose": {}
+  "@chatSearchClose": {},
+  "providerWizardTitleAdd": "Tambah Provider AI",
+  "@providerWizardTitleAdd": {},
+  "providerWizardTitleEdit": "Ubah provider {id}",
+  "@providerWizardTitleEdit": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerWizardStepService": "Langkah 1 — pilih layanan AI",
+  "@providerWizardStepService": {},
+  "providerWizardStepDetail": "Langkah 2 — isi detail koneksi",
+  "@providerWizardStepDetail": {},
+  "providerWizardServiceHelp": "Pilih layanan yang kamu pakai. Alamat resmi dan model default akan terisi otomatis.",
+  "@providerWizardServiceHelp": {},
+  "providerWizardCustom": "Lainnya / Custom",
+  "@providerWizardCustom": {},
+  "providerWizardOllamaLocal": "Ollama (lokal)",
+  "@providerWizardOllamaLocal": {},
+  "providerWizardTypeLabel": "Tipe provider",
+  "@providerWizardTypeLabel": {},
+  "providerWizardTypeHelp": "Tipe bawaan: openai_compat, anthropic, gemini, ollama_native, mock, dll.",
+  "@providerWizardTypeHelp": {},
+  "providerWizardNameLabel": "Nama provider",
+  "@providerWizardNameLabel": {},
+  "providerWizardNameHelp": "Huruf kecil, angka, dan dash. Contoh: openai-utama.",
+  "@providerWizardNameHelp": {},
+  "providerWizardNameInvalid": "Nama tidak valid — gunakan huruf kecil, angka, dash.",
+  "@providerWizardNameInvalid": {},
+  "providerWizardBaseUrlLabel": "Base URL",
+  "@providerWizardBaseUrlLabel": {},
+  "providerWizardBaseUrlHelp": "Kosongkan untuk memakai alamat resmi layanan.",
+  "@providerWizardBaseUrlHelp": {},
+  "providerWizardBaseUrlPreset": "Default preset: {url}",
+  "@providerWizardBaseUrlPreset": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "providerWizardModelLabel": "Model",
+  "@providerWizardModelLabel": {},
+  "providerWizardModelHelp": "Boleh dikosongkan untuk memakai model default; bisa diganti kapan saja.",
+  "@providerWizardModelHelp": {},
+  "providerWizardApiKeyLabel": "API key",
+  "@providerWizardApiKeyLabel": {},
+  "providerWizardApiKeyHelp": "Disimpan aman di file env daemon (permission 600) — tidak pernah ditulis ke config.",
+  "@providerWizardApiKeyHelp": {},
+  "providerWizardEditKeyHint": "Biarkan kosong bila tidak ingin mengganti API key.",
+  "@providerWizardEditKeyHint": {},
+  "providerWizardToggleKey": "Tampil/sembunyikan API key",
+  "@providerWizardToggleKey": {},
+  "providerWizardKeyRequired": "API key wajib diisi untuk layanan ini.",
+  "@providerWizardKeyRequired": {},
+  "providerWizardEnabled": "Aktifkan provider",
+  "@providerWizardEnabled": {},
+  "providerWizardTest": "Test koneksi",
+  "@providerWizardTest": {},
+  "providerWizardTesting": "Menguji…",
+  "@providerWizardTesting": {},
+  "providerWizardTestOk": "Koneksi berhasil ({models} model ditemukan).",
+  "@providerWizardTestOk": {
+    "placeholders": {
+      "models": {
+        "type": "int"
+      }
+    }
+  },
+  "providerWizardTestOkNoModels": "Koneksi berhasil.",
+  "@providerWizardTestOkNoModels": {},
+  "providerWizardTestFail": "Koneksi gagal.",
+  "@providerWizardTestFail": {},
+  "providerWizardRestartNote": "Setelah disimpan, restart daemon agar provider aktif.",
+  "@providerWizardRestartNote": {},
+  "providerWizardSave": "Simpan provider",
+  "@providerWizardSave": {},
+  "providerWizardCancel": "Batal",
+  "@providerWizardCancel": {},
+  "providerConfigSectionTitle": "Konfigurasi Provider (config/agent.yaml)",
+  "@providerConfigSectionTitle": {},
+  "providerConfigAdd": "Tambah Provider",
+  "@providerConfigAdd": {},
+  "providerConfigEmpty": "Belum ada provider di config. Tambahkan untuk mulai.",
+  "@providerConfigEmpty": {},
+  "providerConfigKeyOk": "API key terpasang",
+  "@providerConfigKeyOk": {},
+  "providerConfigKeyMissing": "API key belum di-set",
+  "@providerConfigKeyMissing": {},
+  "providerConfigDefaultChip": "default",
+  "@providerConfigDefaultChip": {},
+  "providerConfigDeleteConfirmTitle": "Hapus provider {id}?",
+  "@providerConfigDeleteConfirmTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerConfigDeleteConfirmBody": "Entry dihapus dari config. Riwayat revisi tersimpan dan dapat di-rollback.",
+  "@providerConfigDeleteConfirmBody": {},
+  "providerConfigDelete": "Hapus",
+  "@providerConfigDelete": {},
+  "providerConfigEditTooltip": "Ubah provider",
+  "@providerConfigEditTooltip": {},
+  "providerConfigDeleteTooltip": "Hapus provider",
+  "@providerConfigDeleteTooltip": {},
+  "providerConfigSaved": "Provider {id} tersimpan (revisi r{rev}). Restart daemon agar aktif.",
+  "@providerConfigSaved": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerConfigDeleted": "Provider {id} dihapus dari config. Restart daemon agar aktif.",
+  "@providerConfigDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerConfigLoadFailed": "Gagal memuat config provider (daemon lama atau config tidak tersedia).",
+  "@providerConfigLoadFailed": {},
+  "onboardingProviderTitle": "Hubungkan provider AI",
+  "@onboardingProviderTitle": {},
+  "onboardingProviderBody": "Tiko perlu satu provider AI untuk berpikir. Tambahkan API key (OpenAI, Anthropic, Gemini, Groq, dll.) atau pakai model lokal Ollama. Bisa dilewati dan diatur nanti di menu Providers.",
+  "@onboardingProviderBody": {},
+  "onboardingProviderSetup": "Setup provider sekarang",
+  "@onboardingProviderSetup": {},
+  "onboardingProviderSkip": "Nanti saja",
+  "@onboardingProviderSkip": {}
 }
