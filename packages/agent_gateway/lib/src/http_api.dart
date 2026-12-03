@@ -103,6 +103,11 @@ class HttpApiServer {
     this.providerConfigDeleter,
     this.providerTestHandler,
     this.providerPresetsProvider,
+    this.mcpConfigProvider,
+    this.mcpConfigWriter,
+    this.mcpConfigDeleter,
+    this.mcpEnabledSetter,
+    this.toolEnabledSetter,
     this.pluginProvider,
     this.pluginConsentSetter,
     this.hooksSnapshotProvider,
@@ -540,6 +545,11 @@ class HttpApiServer {
   static final _feedItemRe = RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}$');
   static final _feedCheckRe =
       RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}/check$');
+
+  /// Path item MCP config `/v1/mcp/config/<id>` dan `.../enabled` (GUI-P1)
+  /// — id memakai kosakata id server MCP di config.
+  static final _mcpItemRe =
+      RegExp(r'^/v1/mcp/config/([a-z][a-z0-9_-]{0,31})(/enabled)?$');
 
   String _parseFeedId(String path) {
     final parts = path.split('/');
@@ -1273,6 +1283,18 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerTestHandler;
   final Future<Map<String, dynamic>> Function()? providerPresetsProvider;
+
+  /// MCP config manager callbacks (GUI-P1): CRUD `mcp.servers` + toggle
+  /// enabled per server + toggle tool registry. Callback yang null membuat
+  /// endpoint terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? mcpConfigProvider;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  mcpConfigWriter;
+  final Future<Map<String, dynamic>> Function(String id)? mcpConfigDeleter;
+  final Future<Map<String, dynamic>> Function(String id, bool enabled)?
+  mcpEnabledSetter;
+  final Future<Map<String, dynamic>> Function(String tool, bool enabled)?
+  toolEnabledSetter;
 
   /// Plugin & tools manager callbacks (GUI-P1-06). Callback yang null
   /// membuat endpoint terkait merespons 501 not_implemented.
@@ -2990,6 +3012,118 @@ class HttpApiServer {
                   'provider config manager not configured',
                 )));
         _json(req, snapshot);
+        // MCP config wizard endpoints (GUI-P1): CRUD `mcp.servers` +
+        // toggle enabled per server + toggle tool registry. Callback null → 501.
+      } else if (path == '/v1/mcp/config' && req.method == 'GET') {
+        final snapshot =
+            await (mcpConfigProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'mcp config manager not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/mcp/config' && req.method == 'POST') {
+        if (mcpConfigWriter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mcp config manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final id = body['id'];
+        if (id is! String || id.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'id wajib diisi');
+          return;
+        }
+        try {
+          _json(req, await mcpConfigWriter!(Map<String, dynamic>.from(body)));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
+      } else if (req.method == 'DELETE' &&
+          path.startsWith('/v1/mcp/config/')) {
+        final id = path.substring('/v1/mcp/config/'.length);
+        if (id.isEmpty || id.contains('/')) {
+          _error(req, 400, 'invalid_request', 'invalid mcp server id');
+          return;
+        }
+        if (mcpConfigDeleter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mcp config manager not configured',
+          );
+          return;
+        }
+        try {
+          _json(req, await mcpConfigDeleter!(id));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
+      } else if (_mcpItemRe.hasMatch(path) &&
+          path.endsWith('/enabled') &&
+          req.method == 'PATCH') {
+        final id = _mcpItemRe.firstMatch(path)!.group(1)!;
+        if (mcpEnabledSetter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mcp config manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final enabled = body['enabled'];
+        if (enabled is! bool) {
+          _error(req, 400, 'invalid_request', 'enabled wajib boolean');
+          return;
+        }
+        try {
+          _json(req, await mcpEnabledSetter!(id, enabled));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path == '/v1/tools/enabled' && req.method == 'POST') {
+        if (toolEnabledSetter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'tool toggle not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final tool = body['tool'];
+        final enabled = body['enabled'];
+        if (tool is! String || tool.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'tool wajib diisi');
+          return;
+        }
+        if (enabled is! bool) {
+          _error(req, 400, 'invalid_request', 'enabled wajib boolean');
+          return;
+        }
+        try {
+          _json(req, await toolEnabledSetter!(tool.trim(), enabled));
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
         // Plugin & tools manager endpoints (GUI-P1-06)
       } else if (path == '/v1/plugins' && req.method == 'GET') {
         final snapshot =

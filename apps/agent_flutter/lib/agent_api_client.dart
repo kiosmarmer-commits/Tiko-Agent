@@ -437,6 +437,53 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// MCP config wizard (GUI-P1): snapshot config `mcp.servers`, upsert/
+  /// hapus/aktifkan server, dan toggle enable/disable tool registry.
+  Future<Map<String, dynamic>> fetchMcpConfig() async {
+    final res = await _http
+        .get(_u('/v1/mcp/config'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'mcp config');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> upsertMcpServer(Map<String, dynamic> body) async {
+    final res = await _http
+        .post(_u('/v1/mcp/config'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'upsert mcp server');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> deleteMcpServer(String id) async {
+    final res = await _http
+        .delete(_u('/v1/mcp/config/${Uri.encodeComponent(id)}'),
+            headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'delete mcp server');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> setMcpServerEnabled(String id, bool enabled) async {
+    final res = await _http
+        .patch(_u('/v1/mcp/config/${Uri.encodeComponent(id)}/enabled'),
+            headers: _headers,
+            body: jsonEncode({'enabled': enabled}))
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'toggle mcp server');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> setToolEnabled(String tool, bool enabled) async {
+    final res = await _http
+        .post(_u('/v1/tools/enabled'),
+            headers: _headers,
+            body: jsonEncode({'tool': tool, 'enabled': enabled}))
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'toggle tool');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Smart-home (F6, docs/15 §7): daftar provider terkonfigurasi.
   /// 501 berarti host tidak mengonfigurasi smart-home (fail-closed).
   Future<Map<String, dynamic>> fetchSmartHomeProviders() async {

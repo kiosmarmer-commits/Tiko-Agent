@@ -64,6 +64,14 @@ abstract class AgentRepository {
     Map<String, dynamic> body,
   );
   Future<List<ProviderPresetInfo>> providerPresets();
+
+  /// MCP config wizard (GUI-P1): CRUD server `mcp.servers` + toggle
+  /// enabled per server + toggle tool registry.
+  Future<McpConfigSnapshot> mcpConfig();
+  Future<Map<String, dynamic>> upsertMcpServer(Map<String, dynamic> body);
+  Future<Map<String, dynamic>> deleteMcpServer(String id);
+  Future<Map<String, dynamic>> setMcpServerEnabled(String id, bool enabled);
+  Future<Map<String, dynamic>> setToolEnabled(String tool, bool enabled);
   Future<PluginsToolsSnapshot> pluginsTools();
   Future<String> setPluginConsent(String plugin, String action);
   Future<Map<String, dynamic>> integrations();
@@ -396,6 +404,26 @@ class HttpAgentRepository implements AgentRepository {
         ProviderPresetInfo.fromMap(Map<String, dynamic>.from(p as Map)),
     ];
   }
+
+  @override
+  Future<McpConfigSnapshot> mcpConfig() async =>
+      McpConfigSnapshot.fromMap(await _guard(_client.fetchMcpConfig));
+
+  @override
+  Future<Map<String, dynamic>> upsertMcpServer(Map<String, dynamic> body) =>
+      _guard(() => _client.upsertMcpServer(body));
+
+  @override
+  Future<Map<String, dynamic>> deleteMcpServer(String id) =>
+      _guard(() => _client.deleteMcpServer(id));
+
+  @override
+  Future<Map<String, dynamic>> setMcpServerEnabled(String id, bool enabled) =>
+      _guard(() => _client.setMcpServerEnabled(id, enabled));
+
+  @override
+  Future<Map<String, dynamic>> setToolEnabled(String tool, bool enabled) =>
+      _guard(() => _client.setToolEnabled(tool, enabled));
 
   @override
   Future<PluginsToolsSnapshot> pluginsTools() async =>

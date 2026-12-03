@@ -14,6 +14,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'provider_factory.dart';
+import 'mcp_config_manager.dart';
 import 'provider_config_manager.dart';
 import 'smart_home_tool.dart';
 import 'runtime_lock.dart';
@@ -1674,6 +1675,9 @@ class TikoRuntime {
     );
     rt.approvals = ApprovalBroker(p.join(dataDir, 'approvals.json'));
     await rt.approvals.load();
+    // GUI-P1: terapkan daftar tool yang dinonaktifkan lewat config
+    // `tools.disabled` — disembunyikan dari model dan eksekusinya ditolak.
+    rt.registry.setDisabledTools(cfg.toolsDisabled);
     // V3 otonomi (docs/15 §12) — papan misi: tool `mission_board` memicu
     // scan sinyal kegagalan → proposal misi ke backlog Kanban; aksi
     // `execute` (F17 §17) mengklaim dan mengerjakan satu kartu misi.
@@ -4708,6 +4712,15 @@ class TikoRuntime {
     return ProviderConfigManager(configPath: configPath, dataDir: dataDir);
   }
 
+  /// Manager konfigurasi server MCP GUI (P1): CRUD `mcp.servers` atomik
+  /// via ConfigStore + env file 0600 untuk secret. Null bila path config
+  /// tidak diketahui (runtime embedded tanpa file).
+  McpConfigManager? get mcpConfigManager {
+    final configPath = configFilePath;
+    if (configPath == null) return null;
+    return McpConfigManager(configPath: configPath, dataDir: dataDir);
+  }
+
   Future<String?> _hookPersist(List<HookRuleConfig> rules) async {
     final configPath = configFilePath;
     if (configPath == null) return null;
@@ -5441,9 +5454,12 @@ class TikoRuntime {
     };
   }
 
-  /// Katalog tool terdaftar di registry host (GUI-P1-06, read-only):
-  /// name/description/risk/timeout — paritas `/tools`.
+  /// Katalog tool terdaftar di registry host (GUI-P1-06): name/description/
+  /// risk/timeout — paritas `/tools` — plus status disabled (GUI-P1 toggle).
+  /// Tool disabled disembunyikan dari daftar aktif dan dilaporkan terpisah
+  /// agar toggle GUI bisa menampilkannya kembali.
   List<Map<String, dynamic>> toolCatalog() {
+    final disabled = registry.disabledNames;
     final items = <Map<String, dynamic>>[
       for (final spec in registry.specs)
         {
@@ -5452,10 +5468,74 @@ class TikoRuntime {
           'risk': spec.risk,
           'timeout_sec': spec.timeoutSec,
           'parallel_safe': spec.parallelSafe,
+          'disabled': false,
         },
+      for (final name in disabled)
+        if (registry.get(name) != null)
+          {
+            'name': name,
+            'description': registry.get(name)!.spec.description,
+            'risk': registry.get(name)!.spec.risk,
+            'timeout_sec': registry.get(name)!.spec.timeoutSec,
+            'parallel_safe': registry.get(name)!.spec.parallelSafe,
+            'disabled': true,
+          },
     ];
     items.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
     return items;
+  }
+
+  /// Toggle enable/disable satu tool (GUI-P1): berlaku langsung (hot) di
+  /// registry dan dipersist ke `tools.disabled` di config via ConfigStore.
+  Future<Map<String, dynamic>> setToolDisabled(
+    String name,
+    bool disabled,
+  ) async {
+    final clean = name.trim();
+    if (registry.get(clean) == null) {
+      throw StateError("tool '$clean' tidak terdaftar di registry");
+    }
+    if (disabled) {
+      registry.disableTool(clean);
+    } else {
+      registry.enableTool(clean);
+    }
+    final configPath = configFilePath;
+    if (configPath == null) {
+      return {
+        'ok': true,
+        'tool': clean,
+        'disabled': disabled,
+        'persisted': false,
+        'restart_required': false,
+        'note': 'Runtime tanpa file config — toggle hanya berlaku live.',
+      };
+    }
+    final store = ConfigStore(
+      configPath: configPath,
+      revisionsDir: p.join(dataDir, 'config_revisions'),
+    );
+    final names = registry.disabledNames.toList()..sort();
+    final (:revision, :issues) = await store.replacePath(
+      'tools.disabled',
+      names,
+      actor: 'gui',
+      note: '${disabled ? 'disable' : 'enable'} tool $clean',
+    );
+    final fatal = issues.where((i) => i.fatal).toList();
+    if (fatal.isNotEmpty) {
+      // Rollback live toggle agar state = config tersimpan.
+      registry.setDisabledTools(names);
+      throw StateError('config hasil perubahan tidak valid: $fatal');
+    }
+    return {
+      'ok': true,
+      'tool': clean,
+      'disabled': disabled,
+      'persisted': true,
+      'revision': revision,
+      'restart_required': false,
+    };
   }
 
   /// Status server MCP (GUI-P1-06, read-only): konfigurasi dari config

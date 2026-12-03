@@ -3296,4 +3296,178 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingProviderSkip => 'Maybe later';
+
+  @override
+  String get mcpWizardTitleAdd => 'Add MCP server';
+
+  @override
+  String mcpWizardTitleEdit(String id) {
+    return 'Edit MCP server $id';
+  }
+
+  @override
+  String get mcpWizardHelp =>
+      'MCP servers add external tools to Tiko. Pick a type: stdio (local program, e.g. npx) or http (remote endpoint). Secrets you type are stored in a 0600 env file, never in the config file.';
+
+  @override
+  String get mcpWizardTypeStdio => 'Local (stdio)';
+
+  @override
+  String get mcpWizardTypeHttp => 'Remote (HTTP)';
+
+  @override
+  String get mcpWizardIdLabel => 'Server name';
+
+  @override
+  String get mcpWizardIdHelp =>
+      'lowercase letters, digits, dash/underscore (max 32)';
+
+  @override
+  String get mcpWizardIdInvalid =>
+      'Server name must be lowercase/digits/dash, start with a letter (max 32 chars).';
+
+  @override
+  String get mcpWizardCommandLabel => 'Command';
+
+  @override
+  String get mcpWizardCommandHelp => 'Executable to spawn, e.g. npx or uvx';
+
+  @override
+  String get mcpWizardCommandRequired =>
+      'Command is required for stdio servers.';
+
+  @override
+  String get mcpWizardArgsLabel => 'Arguments';
+
+  @override
+  String get mcpWizardArgsHelp => 'Arguments separated by spaces';
+
+  @override
+  String get mcpWizardUrlLabel => 'MCP endpoint URL';
+
+  @override
+  String get mcpWizardUrlHelp => 'Must be HTTP/HTTPS';
+
+  @override
+  String get mcpWizardUrlInvalid => 'URL must be a valid http(s):// address.';
+
+  @override
+  String get mcpWizardAllowLabel => 'Tool allowlist';
+
+  @override
+  String get mcpWizardAllowHelp =>
+      'Tool names the server may use, comma separated — required';
+
+  @override
+  String get mcpWizardAllowRequired =>
+      'Tool allowlist is required (at least one tool name).';
+
+  @override
+  String get mcpWizardRiskLabel => 'Risk level';
+
+  @override
+  String get mcpWizardRiskHelp =>
+      'Minimum risk is medium — determines approval requirement';
+
+  @override
+  String get mcpWizardHeadersLabel => 'HTTP headers (optional)';
+
+  @override
+  String get mcpWizardHeadersHelp =>
+      'One per line, format Name: value. Plaintext values are moved to the env file automatically.';
+
+  @override
+  String get mcpWizardEnvLabel => 'Env vars (optional)';
+
+  @override
+  String get mcpWizardEnvHelp =>
+      'One per line, format NAME: value. Plaintext values are moved to the env file automatically.';
+
+  @override
+  String get mcpWizardEnabled => 'Server enabled';
+
+  @override
+  String get mcpWizardRestartNote =>
+      'Config is validated + versioned on save (rollback supported). Restart the daemon to load the MCP server.';
+
+  @override
+  String mcpConfigTitle(int count, int max) {
+    return 'MCP servers — config ($count/$max)';
+  }
+
+  @override
+  String get mcpConfigAdd => 'Add server';
+
+  @override
+  String get mcpConfigEmpty =>
+      'No MCP servers in config yet. Click \"Add server\" to add one without editing YAML.';
+
+  @override
+  String get mcpConfigLoadFailed =>
+      'Failed to load MCP config (old daemon or config unavailable).';
+
+  @override
+  String mcpConfigSaved(String id, int rev) {
+    return 'MCP server $id saved (revision r$rev). Restart the daemon to load it.';
+  }
+
+  @override
+  String mcpConfigSaveFailed(String error) {
+    return 'Failed to save: $error';
+  }
+
+  @override
+  String mcpConfigDeleteTitle(String id) {
+    return 'Delete MCP server $id?';
+  }
+
+  @override
+  String mcpConfigDeleteBody(String id) {
+    return 'The entry is removed from config. Revision history is kept and can be rolled back.';
+  }
+
+  @override
+  String get mcpConfigDeleteAction => 'Delete';
+
+  @override
+  String mcpConfigDeleted(String id) {
+    return 'MCP server $id removed from config. Restart the daemon to apply.';
+  }
+
+  @override
+  String mcpConfigToggled(String id, String state) {
+    return 'MCP server $id $state. Restart the daemon to apply.';
+  }
+
+  @override
+  String get mcpConfigEdit => 'Edit MCP server';
+
+  @override
+  String mcpToolsLoaded(int count) {
+    return '$count tools loaded';
+  }
+
+  @override
+  String mcpAllowSummary(int count) {
+    return 'allow $count tools';
+  }
+
+  @override
+  String get toolsToggleHint => 'On/off switches apply immediately';
+
+  @override
+  String toolToggled(String name, String state) {
+    return 'Tool $name $state.';
+  }
+
+  @override
+  String toolToggleFailed(String error) {
+    return 'Failed to toggle tool: $error';
+  }
+
+  @override
+  String get stateOn => 'enabled';
+
+  @override
+  String get stateOff => 'disabled';
 }

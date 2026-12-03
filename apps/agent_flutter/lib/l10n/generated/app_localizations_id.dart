@@ -3300,4 +3300,180 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get onboardingProviderSkip => 'Nanti saja';
+
+  @override
+  String get mcpWizardTitleAdd => 'Tambah server MCP';
+
+  @override
+  String mcpWizardTitleEdit(String id) {
+    return 'Ubah server MCP $id';
+  }
+
+  @override
+  String get mcpWizardHelp =>
+      'Server MCP menambahkan tool eksternal ke Tiko. Pilih tipe: stdio (program lokal, mis. npx) atau http (endpoint remote). Secret yang Anda ketik disimpan di file env 0600, tidak pernah di file config.';
+
+  @override
+  String get mcpWizardTypeStdio => 'Lokal (stdio)';
+
+  @override
+  String get mcpWizardTypeHttp => 'Remote (HTTP)';
+
+  @override
+  String get mcpWizardIdLabel => 'Nama server';
+
+  @override
+  String get mcpWizardIdHelp =>
+      'huruf kecil, angka, dash/underscore (maks. 32)';
+
+  @override
+  String get mcpWizardIdInvalid =>
+      'Nama server wajib huruf kecil/angka/dash dan diawali huruf (maks. 32 karakter).';
+
+  @override
+  String get mcpWizardCommandLabel => 'Perintah (command)';
+
+  @override
+  String get mcpWizardCommandHelp =>
+      'Executable yang di-spawn, mis. npx atau uvx';
+
+  @override
+  String get mcpWizardCommandRequired =>
+      'Perintah (command) wajib diisi untuk server stdio.';
+
+  @override
+  String get mcpWizardArgsLabel => 'Argumen';
+
+  @override
+  String get mcpWizardArgsHelp => 'Argumen dipisah spasi';
+
+  @override
+  String get mcpWizardUrlLabel => 'URL endpoint MCP';
+
+  @override
+  String get mcpWizardUrlHelp => 'Harus HTTP/HTTPS';
+
+  @override
+  String get mcpWizardUrlInvalid =>
+      'URL wajib berformat http(s):// yang valid.';
+
+  @override
+  String get mcpWizardAllowLabel => 'Allowlist tool';
+
+  @override
+  String get mcpWizardAllowHelp =>
+      'Nama tool yang boleh dipakai, pisahkan dengan koma — wajib diisi';
+
+  @override
+  String get mcpWizardAllowRequired =>
+      'Allowlist tool wajib diisi (minimal satu nama tool).';
+
+  @override
+  String get mcpWizardRiskLabel => 'Tingkat risiko';
+
+  @override
+  String get mcpWizardRiskHelp =>
+      'Risiko minimal medium — menentukan wajib approval atau tidak';
+
+  @override
+  String get mcpWizardHeadersLabel => 'Header HTTP (opsional)';
+
+  @override
+  String get mcpWizardHeadersHelp =>
+      'Satu per baris, format Nama: nilai. Nilai plaintext otomatis dipindah ke env file.';
+
+  @override
+  String get mcpWizardEnvLabel => 'Env var (opsional)';
+
+  @override
+  String get mcpWizardEnvHelp =>
+      'Satu per baris, format NAMA: nilai. Nilai plaintext otomatis dipindah ke env file.';
+
+  @override
+  String get mcpWizardEnabled => 'Server aktif';
+
+  @override
+  String get mcpWizardRestartNote =>
+      'Config tersimpan tervalidasi + versi (bisa di-rollback). Restart daemon agar server MCP dimuat.';
+
+  @override
+  String mcpConfigTitle(int count, int max) {
+    return 'Server MCP — config ($count/$max)';
+  }
+
+  @override
+  String get mcpConfigAdd => 'Tambah server';
+
+  @override
+  String get mcpConfigEmpty =>
+      'Belum ada server MCP di config. Klik \"Tambah server\" untuk menambahkan tanpa edit file YAML.';
+
+  @override
+  String get mcpConfigLoadFailed =>
+      'Gagal memuat config MCP (daemon lama atau config tidak tersedia).';
+
+  @override
+  String mcpConfigSaved(String id, int rev) {
+    return 'Server MCP $id tersimpan (revisi r$rev). Restart daemon agar dimuat.';
+  }
+
+  @override
+  String mcpConfigSaveFailed(String error) {
+    return 'Gagal menyimpan: $error';
+  }
+
+  @override
+  String mcpConfigDeleteTitle(String id) {
+    return 'Hapus server MCP $id?';
+  }
+
+  @override
+  String mcpConfigDeleteBody(String id) {
+    return 'Entry dihapus dari config. Riwayat revisi tersimpan dan dapat di-rollback.';
+  }
+
+  @override
+  String get mcpConfigDeleteAction => 'Hapus';
+
+  @override
+  String mcpConfigDeleted(String id) {
+    return 'Server MCP $id dihapus dari config. Restart daemon agar berlaku.';
+  }
+
+  @override
+  String mcpConfigToggled(String id, String state) {
+    return 'Server MCP $id $state. Restart daemon agar berlaku.';
+  }
+
+  @override
+  String get mcpConfigEdit => 'Ubah server MCP';
+
+  @override
+  String mcpToolsLoaded(int count) {
+    return '$count tool dimuat';
+  }
+
+  @override
+  String mcpAllowSummary(int count) {
+    return 'allow $count tool';
+  }
+
+  @override
+  String get toolsToggleHint => 'Saklar aktif/nonaktif langsung berlaku';
+
+  @override
+  String toolToggled(String name, String state) {
+    return 'Tool $name $state.';
+  }
+
+  @override
+  String toolToggleFailed(String error) {
+    return 'Gagal mengubah tool: $error';
+  }
+
+  @override
+  String get stateOn => 'diaktifkan';
+
+  @override
+  String get stateOff => 'dinonaktifkan';
 }

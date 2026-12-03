@@ -31,6 +31,49 @@ void main() {
     expect(() => registry.register(_TestTool(' padded ')), throwsArgumentError);
     expect(registry.names, isEmpty);
   });
+
+  test('disabled tools are hidden from specs/all/names and denied by executor',
+      () async {
+    final registry = ToolRegistry()..register(_TestTool('secret_tool'));
+    registry.disableTool('secret_tool');
+
+    expect(registry.isDisabled('secret_tool'), isTrue);
+    expect(registry.names, isEmpty);
+    expect(registry.specs, isEmpty);
+    expect(registry.all, isEmpty);
+    expect(registry.disabledNames, {'secret_tool'});
+    // get() tetap menemukan tool (validasi) — eksekusi yang ditolak.
+    expect(registry.get('secret_tool'), isNotNull);
+
+    final executor = RegistryToolExecutor(registry);
+    final ctx = ToolContext(
+      session: Session(id: 's1', channel: 'cli', userKey: 'u1'),
+      workspacePath: '.',
+    );
+    final result = await executor.run(
+      const ToolCall(id: 'c1', name: 'secret_tool', args: {}),
+      ctx,
+    );
+    expect(result.isError, isTrue);
+    expect(result.content, contains('Tool disabled'));
+
+    registry.enableTool('secret_tool');
+    expect(registry.isDisabled('secret_tool'), isFalse);
+    expect(registry.names, ['secret_tool']);
+  });
+
+  test('setDisabledTools replaces the disabled set in one shot', () {
+    final registry = ToolRegistry()
+      ..register(_TestTool('a'))
+      ..register(_TestTool('b'))
+      ..setDisabledTools(['a', 'ghost_future_tool']);
+
+    expect(registry.disabledNames, containsAll(['a', 'ghost_future_tool']));
+    expect(registry.names, ['b']);
+    // Nama tool yang belum terdaftar (MCP/script dimuat belakangan) tetap
+    // disimpan sehingga toggle GUI persisten lintas startup.
+    expect(registry.isDisabled('ghost_future_tool'), isTrue);
+  });
 }
 
 class _TestTool implements Tool {

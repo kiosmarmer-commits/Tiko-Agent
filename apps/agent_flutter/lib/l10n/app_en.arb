@@ -1705,5 +1705,181 @@
   "onboardingProviderSetup": "Set up provider now",
   "@onboardingProviderSetup": {},
   "onboardingProviderSkip": "Maybe later",
-  "@onboardingProviderSkip": {}
+  "@onboardingProviderSkip": {},
+  "mcpWizardTitleAdd": "Add MCP server",
+  "@mcpWizardTitleAdd": {},
+  "mcpWizardTitleEdit": "Edit MCP server {id}",
+  "@mcpWizardTitleEdit": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpWizardHelp": "MCP servers add external tools to Tiko. Pick a type: stdio (local program, e.g. npx) or http (remote endpoint). Secrets you type are stored in a 0600 env file, never in the config file.",
+  "@mcpWizardHelp": {},
+  "mcpWizardTypeStdio": "Local (stdio)",
+  "@mcpWizardTypeStdio": {},
+  "mcpWizardTypeHttp": "Remote (HTTP)",
+  "@mcpWizardTypeHttp": {},
+  "mcpWizardIdLabel": "Server name",
+  "@mcpWizardIdLabel": {},
+  "mcpWizardIdHelp": "lowercase letters, digits, dash/underscore (max 32)",
+  "@mcpWizardIdHelp": {},
+  "mcpWizardIdInvalid": "Server name must be lowercase/digits/dash, start with a letter (max 32 chars).",
+  "@mcpWizardIdInvalid": {},
+  "mcpWizardCommandLabel": "Command",
+  "@mcpWizardCommandLabel": {},
+  "mcpWizardCommandHelp": "Executable to spawn, e.g. npx or uvx",
+  "@mcpWizardCommandHelp": {},
+  "mcpWizardCommandRequired": "Command is required for stdio servers.",
+  "@mcpWizardCommandRequired": {},
+  "mcpWizardArgsLabel": "Arguments",
+  "@mcpWizardArgsLabel": {},
+  "mcpWizardArgsHelp": "Arguments separated by spaces",
+  "@mcpWizardArgsHelp": {},
+  "mcpWizardUrlLabel": "MCP endpoint URL",
+  "@mcpWizardUrlLabel": {},
+  "mcpWizardUrlHelp": "Must be HTTP/HTTPS",
+  "@mcpWizardUrlHelp": {},
+  "mcpWizardUrlInvalid": "URL must be a valid http(s):// address.",
+  "@mcpWizardUrlInvalid": {},
+  "mcpWizardAllowLabel": "Tool allowlist",
+  "@mcpWizardAllowLabel": {},
+  "mcpWizardAllowHelp": "Tool names the server may use, comma separated — required",
+  "@mcpWizardAllowHelp": {},
+  "mcpWizardAllowRequired": "Tool allowlist is required (at least one tool name).",
+  "@mcpWizardAllowRequired": {},
+  "mcpWizardRiskLabel": "Risk level",
+  "@mcpWizardRiskLabel": {},
+  "mcpWizardRiskHelp": "Minimum risk is medium — determines approval requirement",
+  "@mcpWizardRiskHelp": {},
+  "mcpWizardHeadersLabel": "HTTP headers (optional)",
+  "@mcpWizardHeadersLabel": {},
+  "mcpWizardHeadersHelp": "One per line, format Name: value. Plaintext values are moved to the env file automatically.",
+  "@mcpWizardHeadersHelp": {},
+  "mcpWizardEnvLabel": "Env vars (optional)",
+  "@mcpWizardEnvLabel": {},
+  "mcpWizardEnvHelp": "One per line, format NAME: value. Plaintext values are moved to the env file automatically.",
+  "@mcpWizardEnvHelp": {},
+  "mcpWizardEnabled": "Server enabled",
+  "@mcpWizardEnabled": {},
+  "mcpWizardRestartNote": "Config is validated + versioned on save (rollback supported). Restart the daemon to load the MCP server.",
+  "@mcpWizardRestartNote": {},
+  "mcpConfigTitle": "MCP servers — config ({count}/{max})",
+  "@mcpConfigTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpConfigAdd": "Add server",
+  "@mcpConfigAdd": {},
+  "mcpConfigEmpty": "No MCP servers in config yet. Click \"Add server\" to add one without editing YAML.",
+  "@mcpConfigEmpty": {},
+  "mcpConfigLoadFailed": "Failed to load MCP config (old daemon or config unavailable).",
+  "@mcpConfigLoadFailed": {},
+  "mcpConfigSaved": "MCP server {id} saved (revision r{rev}). Restart the daemon to load it.",
+  "@mcpConfigSaved": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpConfigSaveFailed": "Failed to save: {error}",
+  "@mcpConfigSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigDeleteTitle": "Delete MCP server {id}?",
+  "@mcpConfigDeleteTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigDeleteBody": "The entry is removed from config. Revision history is kept and can be rolled back.",
+  "@mcpConfigDeleteBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigDeleteAction": "Delete",
+  "@mcpConfigDeleteAction": {},
+  "mcpConfigDeleted": "MCP server {id} removed from config. Restart the daemon to apply.",
+  "@mcpConfigDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigToggled": "MCP server {id} {state}. Restart the daemon to apply.",
+  "@mcpConfigToggled": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigEdit": "Edit MCP server",
+  "@mcpConfigEdit": {},
+  "mcpToolsLoaded": "{count} tools loaded",
+  "@mcpToolsLoaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpAllowSummary": "allow {count} tools",
+  "@mcpAllowSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsToggleHint": "On/off switches apply immediately",
+  "@toolsToggleHint": {},
+  "toolToggled": "Tool {name} {state}.",
+  "@toolToggled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "toolToggleFailed": "Failed to toggle tool: {error}",
+  "@toolToggleFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "stateOn": "enabled",
+  "@stateOn": {},
+  "stateOff": "disabled",
+  "@stateOff": {}
 }

@@ -4,6 +4,10 @@ import 'package:agent_core/agent_core.dart';
 class ToolRegistry {
   final Map<String, Tool> _tools = {};
 
+  /// Tool yang dinonaktifkan lewat GUI/config (GUI-P1): tidak terlihat
+  /// model (specs/all/names) dan eksekusinya ditolak executor.
+  final Set<String> _disabled = {};
+
   void register(Tool tool) => registerAll([tool]);
 
   /// Preflights the complete batch before mutating the registry. This is
@@ -32,11 +36,31 @@ class ToolRegistry {
 
   /// Snapshot tool berdaftar saat ini (dipakai integrasi IDE/ACP agar
   /// tool yang dimuat belakangan — MCP/script — tetap terlihat).
-  List<Tool> get all => List.unmodifiable(_tools.values);
+  /// Tool disabled disembunyikan.
+  List<Tool> get all =>
+      List.unmodifiable(_tools.values.where((t) => !_disabled.contains(t.spec.name)));
 
-  List<ToolSpec> get specs => _tools.values.map((t) => t.spec).toList();
+  List<ToolSpec> get specs =>
+      _tools.values.map((t) => t.spec).where((s) => !_disabled.contains(s.name)).toList();
 
-  List<String> get names => _tools.keys.toList();
+  List<String> get names =>
+      _tools.keys.where((n) => !_disabled.contains(n)).toList();
+
+  bool isDisabled(String name) => _disabled.contains(name);
+
+  Set<String> get disabledNames => Set.unmodifiable(_disabled);
+
+  /// Nonaktifkan satu tool (GUI toggle). Tidak error bila tool belum
+  /// terdaftar (MCP/script bisa dimuat belakangan) — nama tetap disimpan.
+  void disableTool(String name) => _disabled.add(name);
+
+  void enableTool(String name) => _disabled.remove(name);
+
+  void setDisabledTools(Iterable<String> names) {
+    _disabled
+      ..clear()
+      ..addAll(names);
+  }
 
   /// Validates [args] against the tool's input_schema (subset of JSON Schema).
   /// Returns null if valid, or an error message.
@@ -320,6 +344,15 @@ class RegistryToolExecutor implements ToolExecutor {
       return ToolResult(
         callId: call.id,
         content: 'Unknown tool: ${call.name}',
+        isError: true,
+      );
+    }
+    if (registry.isDisabled(call.name)) {
+      return ToolResult(
+        callId: call.id,
+        content:
+            'Tool disabled: ${call.name} — aktifkan kembali lewat GUI '
+            'atau /tools',
         isError: true,
       );
     }

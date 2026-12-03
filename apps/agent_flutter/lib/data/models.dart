@@ -613,6 +613,97 @@ class ProviderPresetInfo {
       );
 }
 
+/// Entry config server MCP (GUI-P1 wizard) dari GET /v1/mcp/config —
+/// tanpa nilai secret, hanya nama env var referensinya.
+class McpConfigEntry {
+  const McpConfigEntry({
+    required this.id,
+    this.type = 'stdio',
+    this.command,
+    this.args = const [],
+    this.url,
+    this.risk = 'high',
+    this.enabled = true,
+    this.allow = const [],
+    this.headers = const {},
+    this.envVars = const {},
+  });
+
+  final String id;
+  final String type;
+  final String? command;
+  final List<String> args;
+  final String? url;
+  final String risk;
+  final bool enabled;
+  final List<String> allow;
+
+  /// Nama header -> nama env var secret-nya (tanpa nilai).
+  final Map<String, String> headers;
+
+  /// Nama env var runtime -> nama env var secret-nya (tanpa nilai).
+  final Map<String, String> envVars;
+
+  factory McpConfigEntry.fromMap(Map<String, dynamic> map) {
+    String? envNameOf(dynamic ref) {
+      final s = '$ref';
+      return s.startsWith('env:') ? s.substring(4) : null;
+    }
+
+    return McpConfigEntry(
+      id: '${map['id'] ?? ''}',
+      type: '${map['type'] ?? 'stdio'}',
+      command: map['command'] == null ? null : '${map['command']}',
+      args: [
+        if (map['args'] is List)
+          for (final a in map['args'] as List) '$a',
+      ],
+      url: map['url'] == null ? null : '${map['url']}',
+      risk: '${map['risk'] ?? 'high'}',
+      enabled: map['enabled'] is bool ? map['enabled'] as bool : true,
+      allow: [
+        if (map['allow'] is List)
+          for (final a in map['allow'] as List) '$a',
+      ],
+      headers: {
+        if (map['headers'] is Map)
+          for (final e in (map['headers'] as Map).entries)
+            if (envNameOf(e.value) != null) '${e.key}': envNameOf(e.value)!,
+      },
+      envVars: {
+        if (map['env'] is Map)
+          for (final e in (map['env'] as Map).entries)
+            if (envNameOf(e.value) != null) '${e.key}': envNameOf(e.value)!,
+      },
+    );
+  }
+}
+
+/// Snapshot config server MCP (GUI-P1 wizard) dari GET /v1/mcp/config.
+class McpConfigSnapshot {
+  const McpConfigSnapshot({
+    this.servers = const [],
+    this.maxServers = 8,
+    this.restartRequired = true,
+  });
+
+  final List<McpConfigEntry> servers;
+  final int maxServers;
+  final bool restartRequired;
+
+  factory McpConfigSnapshot.fromMap(Map<String, dynamic> map) =>
+      McpConfigSnapshot(
+        servers: [
+          for (final s in map['servers'] as List? ?? const [])
+            McpConfigEntry.fromMap(Map<String, dynamic>.from(s as Map)),
+        ],
+        maxServers: map['max_servers'] is num
+            ? (map['max_servers'] as num).toInt()
+            : 8,
+        restartRequired: map['restart_required'] != false,
+      );
+}
+
 /// Profil bot persisten (GUI-P1-04): mirror BotProfile.toJson dari
 /// tiko_runtime (snake_case).
 class BotProfileItem {
@@ -721,7 +812,8 @@ class PluginItem {
       );
 }
 
-/// Satu tool terdaftar di registry host (GUI-P1-06, read-only).
+/// Satu tool terdaftar di registry host (GUI-P1-06) + status disabled
+/// (GUI-P1 toggle enable/disable).
 class ToolInfo {
   const ToolInfo({
     required this.name,
@@ -729,6 +821,7 @@ class ToolInfo {
     this.risk = 'low',
     this.timeoutSec = 30,
     this.parallelSafe = false,
+    this.disabled = false,
   });
 
   final String name;
@@ -736,6 +829,7 @@ class ToolInfo {
   final String risk;
   final int timeoutSec;
   final bool parallelSafe;
+  final bool disabled;
 
   factory ToolInfo.fromMap(Map<String, dynamic> map) => ToolInfo(
         name: '${map['name'] ?? ''}',
@@ -745,6 +839,7 @@ class ToolInfo {
             ? (map['timeout_sec'] as num).toInt()
             : 30,
         parallelSafe: map['parallel_safe'] == true,
+        disabled: map['disabled'] == true,
       );
 }
 

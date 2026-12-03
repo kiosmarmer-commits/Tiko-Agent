@@ -2914,5 +2914,181 @@
   "onboardingProviderSetup": "Setup provider sekarang",
   "@onboardingProviderSetup": {},
   "onboardingProviderSkip": "Nanti saja",
-  "@onboardingProviderSkip": {}
+  "@onboardingProviderSkip": {},
+  "mcpWizardTitleAdd": "Tambah server MCP",
+  "@mcpWizardTitleAdd": {},
+  "mcpWizardTitleEdit": "Ubah server MCP {id}",
+  "@mcpWizardTitleEdit": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpWizardHelp": "Server MCP menambahkan tool eksternal ke Tiko. Pilih tipe: stdio (program lokal, mis. npx) atau http (endpoint remote). Secret yang Anda ketik disimpan di file env 0600, tidak pernah di file config.",
+  "@mcpWizardHelp": {},
+  "mcpWizardTypeStdio": "Lokal (stdio)",
+  "@mcpWizardTypeStdio": {},
+  "mcpWizardTypeHttp": "Remote (HTTP)",
+  "@mcpWizardTypeHttp": {},
+  "mcpWizardIdLabel": "Nama server",
+  "@mcpWizardIdLabel": {},
+  "mcpWizardIdHelp": "huruf kecil, angka, dash/underscore (maks. 32)",
+  "@mcpWizardIdHelp": {},
+  "mcpWizardIdInvalid": "Nama server wajib huruf kecil/angka/dash dan diawali huruf (maks. 32 karakter).",
+  "@mcpWizardIdInvalid": {},
+  "mcpWizardCommandLabel": "Perintah (command)",
+  "@mcpWizardCommandLabel": {},
+  "mcpWizardCommandHelp": "Executable yang di-spawn, mis. npx atau uvx",
+  "@mcpWizardCommandHelp": {},
+  "mcpWizardCommandRequired": "Perintah (command) wajib diisi untuk server stdio.",
+  "@mcpWizardCommandRequired": {},
+  "mcpWizardArgsLabel": "Argumen",
+  "@mcpWizardArgsLabel": {},
+  "mcpWizardArgsHelp": "Argumen dipisah spasi",
+  "@mcpWizardArgsHelp": {},
+  "mcpWizardUrlLabel": "URL endpoint MCP",
+  "@mcpWizardUrlLabel": {},
+  "mcpWizardUrlHelp": "Harus HTTP/HTTPS",
+  "@mcpWizardUrlHelp": {},
+  "mcpWizardUrlInvalid": "URL wajib berformat http(s):// yang valid.",
+  "@mcpWizardUrlInvalid": {},
+  "mcpWizardAllowLabel": "Allowlist tool",
+  "@mcpWizardAllowLabel": {},
+  "mcpWizardAllowHelp": "Nama tool yang boleh dipakai, pisahkan dengan koma — wajib diisi",
+  "@mcpWizardAllowHelp": {},
+  "mcpWizardAllowRequired": "Allowlist tool wajib diisi (minimal satu nama tool).",
+  "@mcpWizardAllowRequired": {},
+  "mcpWizardRiskLabel": "Tingkat risiko",
+  "@mcpWizardRiskLabel": {},
+  "mcpWizardRiskHelp": "Risiko minimal medium — menentukan wajib approval atau tidak",
+  "@mcpWizardRiskHelp": {},
+  "mcpWizardHeadersLabel": "Header HTTP (opsional)",
+  "@mcpWizardHeadersLabel": {},
+  "mcpWizardHeadersHelp": "Satu per baris, format Nama: nilai. Nilai plaintext otomatis dipindah ke env file.",
+  "@mcpWizardHeadersHelp": {},
+  "mcpWizardEnvLabel": "Env var (opsional)",
+  "@mcpWizardEnvLabel": {},
+  "mcpWizardEnvHelp": "Satu per baris, format NAMA: nilai. Nilai plaintext otomatis dipindah ke env file.",
+  "@mcpWizardEnvHelp": {},
+  "mcpWizardEnabled": "Server aktif",
+  "@mcpWizardEnabled": {},
+  "mcpWizardRestartNote": "Config tersimpan tervalidasi + versi (bisa di-rollback). Restart daemon agar server MCP dimuat.",
+  "@mcpWizardRestartNote": {},
+  "mcpConfigTitle": "Server MCP — config ({count}/{max})",
+  "@mcpConfigTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpConfigAdd": "Tambah server",
+  "@mcpConfigAdd": {},
+  "mcpConfigEmpty": "Belum ada server MCP di config. Klik \"Tambah server\" untuk menambahkan tanpa edit file YAML.",
+  "@mcpConfigEmpty": {},
+  "mcpConfigLoadFailed": "Gagal memuat config MCP (daemon lama atau config tidak tersedia).",
+  "@mcpConfigLoadFailed": {},
+  "mcpConfigSaved": "Server MCP {id} tersimpan (revisi r{rev}). Restart daemon agar dimuat.",
+  "@mcpConfigSaved": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpConfigSaveFailed": "Gagal menyimpan: {error}",
+  "@mcpConfigSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigDeleteTitle": "Hapus server MCP {id}?",
+  "@mcpConfigDeleteTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigDeleteBody": "Entry dihapus dari config. Riwayat revisi tersimpan dan dapat di-rollback.",
+  "@mcpConfigDeleteBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigDeleteAction": "Hapus",
+  "@mcpConfigDeleteAction": {},
+  "mcpConfigDeleted": "Server MCP {id} dihapus dari config. Restart daemon agar berlaku.",
+  "@mcpConfigDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigToggled": "Server MCP {id} {state}. Restart daemon agar berlaku.",
+  "@mcpConfigToggled": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpConfigEdit": "Ubah server MCP",
+  "@mcpConfigEdit": {},
+  "mcpToolsLoaded": "{count} tool dimuat",
+  "@mcpToolsLoaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpAllowSummary": "allow {count} tool",
+  "@mcpAllowSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolsToggleHint": "Saklar aktif/nonaktif langsung berlaku",
+  "@toolsToggleHint": {},
+  "toolToggled": "Tool {name} {state}.",
+  "@toolToggled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "toolToggleFailed": "Gagal mengubah tool: {error}",
+  "@toolToggleFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "stateOn": "diaktifkan",
+  "@stateOn": {},
+  "stateOff": "dinonaktifkan",
+  "@stateOff": {}
 }

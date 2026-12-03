@@ -145,4 +145,70 @@ void main() {
 
     expect(consented, 'memory-secretary:revoke');
   });
+
+  testWidgets('toggle tool memanggil onSetToolEnabled', (tester) async {
+    String? toggledTool;
+    bool? toggledEnabled;
+    await tester.pumpWidget(_wrap(PluginManagerPage(
+      snapshot: _snapshot,
+      online: true,
+      loading: false,
+      onSetToolEnabled: (tool, enabled) async {
+        toggledTool = tool;
+        toggledEnabled = enabled;
+        return {'ok': true, 'tool': tool, 'disabled': !enabled};
+      },
+    )));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('tool-toggle-shell_exec')));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(toggledTool, 'shell_exec');
+    expect(toggledEnabled, isFalse);
+  });
+
+  testWidgets('seksi MCP config: load + tombol tambah + toggle server',
+      (tester) async {
+    final mcpServers = [
+      const McpConfigEntry(
+        id: 'remote-mcp',
+        type: 'http',
+        url: 'https://mcp.example.com',
+        allow: ['search'],
+        risk: 'high',
+        enabled: true,
+      ),
+    ];
+    String? toggledId;
+    bool? toggledEnabled;
+    await tester.pumpWidget(_wrap(PluginManagerPage(
+      snapshot: _snapshot,
+      online: true,
+      loading: false,
+      loadMcpConfig: () async => McpConfigSnapshot(
+        servers: mcpServers,
+        maxServers: 8,
+      ),
+      onSetMcpServerEnabled: (id, enabled) async {
+        toggledId = id;
+        toggledEnabled = enabled;
+        return {'ok': true};
+      },
+      onUpsertMcpServer: (_) async => {'ok': true, 'id': 'x', 'revision': 1},
+      onDeleteMcpServer: (_) async => {'ok': true},
+    )));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Server MCP — config (1/8)'), findsOneWidget);
+    expect(find.text('remote-mcp (http)'), findsOneWidget);
+    expect(find.byKey(const Key('mcp-config-add')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('mcp-config-toggle-remote-mcp')));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(toggledId, 'remote-mcp');
+    expect(toggledEnabled, isFalse);
+  });
 }
