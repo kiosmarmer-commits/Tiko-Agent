@@ -437,6 +437,16 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Hot-reload provider config (GUI-P3): rebuild provider + router tanpa
+  /// restart daemon; turn baru langsung memakai config terbaru.
+  Future<Map<String, dynamic>> reloadProviders() async {
+    final res = await _http
+        .post(_u('/v1/providers/config/reload'), headers: _headers)
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'reload providers');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// MCP config wizard (GUI-P1): snapshot config `mcp.servers`, upsert/
   /// hapus/aktifkan server, dan toggle enable/disable tool registry.
   Future<Map<String, dynamic>> fetchMcpConfig() async {

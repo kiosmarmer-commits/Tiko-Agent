@@ -3185,5 +3185,39 @@
     }
   },
   "backupExcludedNote": "Nilai secret tidak ikut disimpan",
-  "@backupExcludedNote": {}
+  "@backupExcludedNote": {},
+  "providerReloadTooltip": "Muat ulang provider tanpa restart",
+  "@providerReloadTooltip": {},
+  "providerReloaded": "{count} provider aktif tanpa restart",
+  "@providerReloaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerReloadFailed": "Hot-reload gagal: {error}",
+  "@providerReloadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "providerConfigSavedHot": "Provider {id} tersimpan dan langsung aktif",
+  "@providerConfigSavedHot": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerConfigDeletedHot": "Provider {id} dihapus dan langsung diterapkan",
+  "@providerConfigDeletedHot": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  }
 }

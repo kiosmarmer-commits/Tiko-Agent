@@ -3554,4 +3554,27 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get backupExcludedNote => 'Nilai secret tidak ikut disimpan';
+
+  @override
+  String get providerReloadTooltip => 'Muat ulang provider tanpa restart';
+
+  @override
+  String providerReloaded(int count) {
+    return '$count provider aktif tanpa restart';
+  }
+
+  @override
+  String providerReloadFailed(String error) {
+    return 'Hot-reload gagal: $error';
+  }
+
+  @override
+  String providerConfigSavedHot(String id) {
+    return 'Provider $id tersimpan dan langsung aktif';
+  }
+
+  @override
+  String providerConfigDeletedHot(String id) {
+    return 'Provider $id dihapus dan langsung diterapkan';
+  }
 }

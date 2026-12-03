@@ -138,4 +138,31 @@ void main() {
 
     expect(resetFor, 'ws:lab:default');
   });
+
+  testWidgets('section config: tombol hot-reload memanggil callback',
+      (tester) async {
+    var reloads = 0;
+    await tester.pumpWidget(_wrap(ProviderManagerPage(
+      snapshot: _snapshot,
+      availableSessions: const [],
+      online: true,
+      loading: false,
+      loadProviderConfig: () async => const ProviderConfigSnapshot(
+        defaultId: 'mock-1',
+        providers: [
+          ProviderConfigEntry(id: 'mock-1', type: 'mock'),
+        ],
+      ),
+      onReloadProviders: () async {
+        reloads++;
+        return {'ok': true, 'providers': ['mock-1'], 'restart_required': false};
+      },
+    )));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('provider-config-reload')));
+    await tester.pumpAndSettle();
+
+    expect(reloads, 1);
+  });
 }

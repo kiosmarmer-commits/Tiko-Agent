@@ -45,6 +45,12 @@ void main() {
           {'id': 'openai', 'base_url': 'https://api.openai.com/v1'},
         ],
       },
+      providerReloadHandler: () async => {
+        'ok': true,
+        'providers': ['mock'],
+        'default': 'mock',
+        'restart_required': false,
+      },
     );
     await server.start();
   });
@@ -128,6 +134,28 @@ void main() {
     final r = await send('GET', '/v1/providers/presets');
     expect(r['status'], 200);
     expect((r['body']['presets'] as List).first['id'], 'openai');
+  });
+
+  test('POST /v1/providers/config/reload → hot-reload ok', () async {
+    final r = await send('POST', '/v1/providers/config/reload');
+    expect(r['status'], 200);
+    expect(r['body']['ok'], isTrue);
+    expect(r['body']['restart_required'], isFalse);
+  });
+
+  test('POST /v1/providers/config/reload: config invalid → 400', () async {
+    await server.stop();
+    server = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      port: 0,
+      providerReloadHandler: () async =>
+          throw StateError('config tidak valid \u2014 reload dibatalkan'),
+    );
+    await server.start();
+    final r = await send('POST', '/v1/providers/config/reload');
+    expect(r['status'], 400);
+    expect(r['body']['code'], 'invalid_request');
   });
 
   test('callback null → 501 not_implemented', () async {

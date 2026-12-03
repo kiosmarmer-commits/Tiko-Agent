@@ -71,6 +71,13 @@ void main() {
     expect(presets.firstWhere((p) => p.id == 'openai').defaultModel, 'gpt-4o');
   });
 
+  test('reloadProviders() POST endpoint hot-reload', () async {
+    final result = await repo.reloadProviders();
+    expect(result['ok'], isTrue);
+    expect(fake.lastReloadPath, '/v1/providers/config/reload');
+    expect(result['restart_required'], isFalse);
+  });
+
   test('501 → ApiError (daemon lama)', () async {
     fake.notImplemented = true;
     await expectLater(repo.providerConfig(), throwsA(isA<Exception>()));
@@ -84,6 +91,7 @@ class _ApiServer {
   Map<String, dynamic> lastUpsertBody = {};
   String lastDeletePath = '';
   String lastTestPath = '';
+  String lastReloadPath = '';
   Map<String, dynamic> lastTestBody = {};
 
   Future<String> start() async {
@@ -152,6 +160,15 @@ class _ApiServer {
               as Map<String, dynamic>;
           req.response
               .write(jsonEncode(<String, dynamic>{'ok': true, 'status': 200}));
+        } else if (path == '/v1/providers/config/reload' &&
+            method == 'POST') {
+          lastReloadPath = path;
+          req.response.write(jsonEncode(<String, dynamic>{
+            'ok': true,
+            'providers': ['mock'],
+            'default': 'mock',
+            'restart_required': false,
+          }));
         } else if (path == '/v1/providers/presets' && method == 'GET') {
           req.response.write(jsonEncode(<String, dynamic>{
             'presets': [

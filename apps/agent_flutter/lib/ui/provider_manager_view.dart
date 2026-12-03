@@ -31,6 +31,7 @@ class ProviderManagerPage extends StatefulWidget {
     this.onUpsertProviderConfig,
     this.onDeleteProviderConfig,
     this.onTestProvider,
+    this.onReloadProviders,
   });
 
   final ProvidersSnapshot? snapshot;
@@ -53,6 +54,10 @@ class ProviderManagerPage extends StatefulWidget {
       onDeleteProviderConfig;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
       onTestProvider;
+
+  /// Hot-reload provider config (GUI-P3): apply tanpa restart. Null →
+  /// perubahan tetap butuh restart daemon.
+  final Future<Map<String, dynamic>> Function()? onReloadProviders;
 
   @override
   State<ProviderManagerPage> createState() => _ProviderManagerPageState();
@@ -116,18 +121,62 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     try {
       final result = await upsert(body);
       await _reloadConfig();
+      final id = '${result['id'] ?? body['id']}';
+      final revision = result['revision'] is int ? result['revision'] as int : 0;
+      final hotApplied = await _tryHotReload();
       messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.providerConfigSaved(
-          '${result['id'] ?? body['id']}',
-          result['revision'] is int ? result['revision'] as int : 0,
-        )),
+        backgroundColor: hotApplied ? okColor : null,
+        content: Text(hotApplied
+            ? loc.providerConfigSavedHot(id)
+            : loc.providerConfigSaved(id, revision)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
         content: Text('$e'),
       ));
+    }
+  }
+
+  /// Hot-reload provider (GUI-P3). Return true bila berhasil di-apply tanpa
+  /// restart; false bila callback tak tersedia/gagal (perubahan tetap
+  /// tersimpan — berlaku setelah restart).
+  Future<bool> _tryHotReload() async {
+    final reload = widget.onReloadProviders;
+    if (reload == null) return false;
+    try {
+      await reload();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _hotReloadManual() async {
+    final loc = locOf(context);
+    final reload = widget.onReloadProviders;
+    if (reload == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final okColor = context.simpulSuccess;
+    final failColor = context.simpulDanger;
+    setState(() => _configLoading = true);
+    try {
+      final result = await reload();
+      final count = result['providers'] is List
+          ? (result['providers'] as List).length
+          : 0;
+      await _reloadConfig();
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: okColor,
+        content: Text(loc.providerReloaded(count)),
+      ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        backgroundColor: failColor,
+        content: Text(loc.providerReloadFailed('$e')),
+      ));
+    } finally {
+      if (mounted) setState(() => _configLoading = false);
     }
   }
 
@@ -160,9 +209,13 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     try {
       final result = await deleter(entry.id);
       await _reloadConfig();
+      final id = '${result['id'] ?? entry.id}';
+      final hotApplied = await _tryHotReload();
       messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.providerConfigDeleted('${result['id'] ?? entry.id}')),
+        backgroundColor: hotApplied ? okColor : null,
+        content: Text(hotApplied
+            ? loc.providerConfigDeletedHot(id)
+            : loc.providerConfigDeleted(id)),
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
@@ -192,11 +245,23 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
               height: 14,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : IconButton(
-              key: const Key('provider-config-add'),
-              tooltip: loc.providerConfigAdd,
-              onPressed: () => _openWizard(),
-              icon: const Icon(Icons.add),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.onReloadProviders != null)
+                  IconButton(
+                    key: const Key('provider-config-reload'),
+                    tooltip: loc.providerReloadTooltip,
+                    onPressed: _hotReloadManual,
+                    icon: const Icon(Icons.sync),
+                  ),
+                IconButton(
+                  key: const Key('provider-config-add'),
+                  tooltip: loc.providerConfigAdd,
+                  onPressed: () => _openWizard(),
+                  icon: const Icon(Icons.add),
+                ),
+              ],
             ),
       child: config == null
           ? Text(loc.loadingLabel,
