@@ -27,6 +27,36 @@ Opsi:
 Config: env TIKO_CONFIG (default config/agent.yaml)
 ''';
 
+/// Moderasi chat (opsional) — aktif dengan TIKO_MOD_ENABLED=true.
+/// Konfigurasi env: TIKO_MOD_BANNED_WORDS (koma), TIKO_MOD_MAX_LINKS,
+/// TIKO_MOD_AUTO_DELETE_CHATS (koma; fail-closed — kosong berarti moderasi
+/// hanya mencatat + escalate, tidak pernah menghapus pesan).
+ChatModerator? _buildModerator(String dataDir) {
+  if (Platform.environment['TIKO_MOD_ENABLED'] != 'true') return null;
+  final banned = (Platform.environment['TIKO_MOD_BANNED_WORDS'] ?? '')
+      .split(',')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
+  final autoChats = (Platform.environment['TIKO_MOD_AUTO_DELETE_CHATS'] ?? '')
+      .split(',')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
+  final maxLinks =
+      int.tryParse(Platform.environment['TIKO_MOD_MAX_LINKS'] ?? '') ?? 3;
+  stdout.writeln(
+      'Moderasi chat aktif (banned: ${banned.length}, auto-delete chats: ${autoChats.length})');
+  return ChatModerator(
+    config: ChatModerationConfig(
+      bannedWords: banned,
+      maxLinks: maxLinks < 0 ? 3 : (maxLinks > 20 ? 20 : maxLinks),
+      autoDeleteChats: autoChats,
+    ),
+    ledger: ModerationLedger(path: '$dataDir/moderation_ledger.jsonl'),
+  );
+}
+
 /// agentd — thin host around [TikoRuntime] (gateways + scheduler + HTTP).
 Future<void> main(List<String> args) async {
   if (args.contains('--help') || args.contains('-h')) {
@@ -331,6 +361,7 @@ Future<void> main(List<String> args) async {
       allowedUserIds: allow,
       stt: stt,
       offsetStatePath: '${rt.dataDir}/telegram_offset.txt',
+      moderator: _buildModerator(rt.dataDir),
     );
     addGateway(tg);
     await tg.start();

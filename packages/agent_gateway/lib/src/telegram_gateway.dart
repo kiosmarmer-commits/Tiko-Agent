@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
+import 'chat_moderation.dart';
 import 'text_split.dart';
 import 'stt.dart';
 
@@ -18,6 +19,7 @@ class TelegramGateway implements Gateway {
     this.httpClient,
     this.pollTimeoutSec = 25,
     this.offsetStatePath,
+    this.moderator,
   });
 
   final String token;
@@ -25,6 +27,12 @@ class TelegramGateway implements Gateway {
   final Set<int> allowedUserIds;
   final http.Client? httpClient;
   final int pollTimeoutSec;
+
+  /// Moderasi chat (opsional). Dipasang SEBELUM filter allowlist sehingga
+  /// pesan anggota grup non-allowlist ikut diperiksa; delete/warn hanya
+  /// untuk chat di auto-delete allowlist moderator (fail-closed). User
+  /// allowlist (operator) dikecualikan dari moderasi.
+  final ChatModerator? moderator;
 
   /// File persistensi offset update (opsional). Bila diset, offset terakhir
   /// yang sudah diproses disimpan atomik (tmp+rename) SETELAH update
@@ -196,12 +204,45 @@ class TelegramGateway implements Gateway {
     if (msg == null) return;
     final from = msg['from'] as Map<String, dynamic>? ?? {};
     final uid = from['id'] as int? ?? 0;
+    final chat = msg['chat'] as Map<String, dynamic>? ?? {};
+    final chatId = chat['id'];
+    // Moderasi SEBELUM filter allowlist: pesan anggota grup non-allowlist
+    // ikut diperiksa; delete/warn hanya di chat auto-delete (fail-closed);
+    // user allowlist (operator) dikecualikan dari moderasi.
+    final mod = moderator;
+    if (mod != null && !_allowed(uid)) {
+      final rawText = msg['text'] as String? ?? '';
+      final decision = await mod.inspect(
+        chatId: '$chatId',
+        userId: '$uid',
+        text: rawText,
+      );
+      if (decision.label != ModerationLabel.ok) {
+        if (decision.action == ModerationAction.deleteAndWarn) {
+          final mid = msg['message_id'];
+          if (mid != null) {
+            try {
+              await _post('deleteMessage', {'chat_id': chatId, 'message_id': mid});
+            } catch (_) {} // best-effort: pesan mungkin sudah terhapus
+          }
+          final warn = mod.config.warnText;
+          if (warn.isNotEmpty) {
+            try {
+              await _post('sendMessage', {
+                'chat_id': chatId,
+                'text': warn,
+              });
+            } catch (_) {} // best-effort
+          }
+        }
+        // Escalate maupun delete: pesan tidak pernah masuk antrean inbound.
+        return;
+      }
+    }
     if (!_allowed(uid)) {
       // ignore silently + could log
       return;
     }
-    final chat = msg['chat'] as Map<String, dynamic>? ?? {};
-    final chatId = chat['id'];
     var text = msg['text'] as String? ?? '';
     // Voice / audio STT
     if (text.isEmpty && stt != null) {

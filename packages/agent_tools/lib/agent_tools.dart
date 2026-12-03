@@ -7,6 +7,7 @@ export 'src/grep.dart';
 export 'src/probe.dart';
 export 'src/error_memory.dart';
 export 'src/db_search_tool.dart';
+export 'src/svg_design_tool.dart';
 export 'src/nl_to_sql_tool.dart';
 export 'src/specter_lite.dart';
 export 'src/lease_tool.dart';
