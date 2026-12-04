@@ -1782,6 +1782,72 @@ class HookStatInfo {
       );
 }
 
+/// Snapshot tool hooks (GUI-PH, docs/26 §4): aturan pre/post tool dari
+/// GET /v1/tool-hooks. Statistik fire ada di event feed runtime, bukan di
+/// snapshot — cukup `rules` + flag `live`.
+class ToolHooksSnapshot {
+  const ToolHooksSnapshot({
+    this.rules = const [],
+    this.live = false,
+  });
+
+  final List<ToolHookRuleInfo> rules;
+
+  /// True bila daemon menjalankan HookedToolExecutor aktif (aturan berlaku
+  /// live tanpa restart).
+  final bool live;
+
+  factory ToolHooksSnapshot.fromMap(Map<String, dynamic> map) =>
+      ToolHooksSnapshot(
+        rules: [
+          for (final r in map['rules'] as List? ?? const [])
+            ToolHookRuleInfo.fromMap(Map<String, dynamic>.from(r as Map)),
+        ],
+        live: map['live'] == true,
+      );
+}
+
+class ToolHookRuleInfo {
+  const ToolHookRuleInfo({
+    required this.phase,
+    required this.tool,
+    required this.script,
+    this.timeoutSec = 30,
+    this.env = const {},
+  });
+
+  /// `pre` (sebelum tool; exit 2 menolak) atau `post` (observasional).
+  final String phase;
+
+  /// Nama tool atau `*` untuk semua tool.
+  final String tool;
+
+  /// Path script relatif dalam workspace.
+  final String script;
+  final int timeoutSec;
+  final Map<String, String> env;
+
+  factory ToolHookRuleInfo.fromMap(Map<String, dynamic> map) =>
+      ToolHookRuleInfo(
+        phase: '${map['phase'] ?? 'pre'}',
+        tool: '${map['tool'] ?? '*'}',
+        script: '${map['script'] ?? ''}',
+        timeoutSec: map['timeout_sec'] is int ? map['timeout_sec'] as int : 30,
+        env: {
+          for (final e in (map['env'] as Map? ?? const {}).entries)
+            '${e.key}': '${e.value}',
+        },
+      );
+
+  Map<String, dynamic> toPayload() => {
+        'phase': phase,
+        'tool': tool,
+        'script': script,
+        'timeout_sec': timeoutSec,
+        if (env.isNotEmpty) 'env': env,
+      };
+}
+
 /// Snapshot provider smart-home terkonfigurasi host (F6, `GET /v1/smart-home`).
 class SmartHomeSnapshot {
   const SmartHomeSnapshot({this.providers = const []});

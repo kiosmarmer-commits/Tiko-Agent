@@ -2943,6 +2943,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get navRouteHooks => 'Aturan peristiwa';
 
   @override
+  String get navRouteToolHooks => 'Tool hooks';
+
+  @override
   String get navRouteSettings => 'Pengaturan';
 
   @override

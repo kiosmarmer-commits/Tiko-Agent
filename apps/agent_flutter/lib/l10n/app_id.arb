@@ -2618,6 +2618,7 @@
   "navRouteEvents": "Peristiwa",
   "navRouteLogs": "Log",
   "navRouteHooks": "Aturan peristiwa",
+  "navRouteToolHooks": "Tool hooks",
   "navRouteSettings": "Pengaturan",
   "navSectionWorkspace": "Workspace",
   "navSectionAgents": "Agen",

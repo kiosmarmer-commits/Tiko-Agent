@@ -4970,6 +4970,12 @@ abstract class AppLocalizations {
   /// **'Aturan peristiwa'**
   String get navRouteHooks;
 
+  /// No description provided for @navRouteToolHooks.
+  ///
+  /// In id, this message translates to:
+  /// **'Tool hooks'**
+  String get navRouteToolHooks;
+
   /// No description provided for @navRouteSettings.
   ///
   /// In id, this message translates to:

@@ -849,6 +849,44 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Tool hooks (GUI-PH, docs/26 §4): CRUD aturan pre/post tool di atas
+  /// REST `GET/POST/PATCH/DELETE /v1/tool-hooks*`.
+  Future<Map<String, dynamic>> fetchToolHooks() async {
+    final res = await _http
+        .get(_u('/v1/tool-hooks'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'tool hooks');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> addToolHook(Map<String, dynamic> body) async {
+    final res = await _http
+        .post(_u('/v1/tool-hooks'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'add tool hook');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateToolHook(
+    int index,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .patch(_u('/v1/tool-hooks/$index'),
+            headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'update tool hook');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> deleteToolHook(int index) async {
+    final res = await _http
+        .delete(_u('/v1/tool-hooks/$index'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'delete tool hook');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Status integrasi (GUI-P0): webhook inbound + webhook GitHub + feeds.
   Future<Map<String, dynamic>> fetchIntegrations() async {
     final res = await _http
