@@ -2017,5 +2017,23 @@
   "backupDataLabel": "{name} (data)",
   "@backupDataLabel": {},
   "backupRestoreSectionsHint": "Pick sections to restore (empty = all):",
-  "@backupRestoreSectionsHint": {}
+  "@backupRestoreSectionsHint": {},
+  "backupDownloadTooltip": "Download snapshot to device",
+  "@backupDownloadTooltip": {},
+  "backupDownloaded": "Snapshot downloaded: {path}",
+  "@backupDownloaded": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "backupDownloadFailed": "Snapshot download failed: {error}",
+  "@backupDownloadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

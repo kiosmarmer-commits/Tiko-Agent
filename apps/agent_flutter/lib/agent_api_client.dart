@@ -742,6 +742,16 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Isi snapshot backup untuk unduhan (GUI-P4 lanjutan): base64 payload.
+  Future<Map<String, dynamic>> downloadBackup(String name) async {
+    final safeName = Uri.encodeComponent(name);
+    final res = await _http
+        .get(_u('/v1/backup/download/$safeName'), headers: _headers)
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'backup download');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Restore data pengguna dari snapshot data-*.json.
   Future<Map<String, dynamic>> restoreDataBackup(String name) async {
     final res = await _http

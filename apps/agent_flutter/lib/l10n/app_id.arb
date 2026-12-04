@@ -3518,5 +3518,23 @@
   "backupDataLabel": "{name} (data)",
   "@backupDataLabel": {},
   "backupRestoreSectionsHint": "Pilih section yang direstore (kosong = semua):",
-  "@backupRestoreSectionsHint": {}
+  "@backupRestoreSectionsHint": {},
+  "backupDownloadTooltip": "Unduh snapshot ke perangkat",
+  "@backupDownloadTooltip": {},
+  "backupDownloaded": "Snapshot diunduh: {path}",
+  "@backupDownloaded": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "backupDownloadFailed": "Unduh snapshot gagal: {error}",
+  "@backupDownloadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

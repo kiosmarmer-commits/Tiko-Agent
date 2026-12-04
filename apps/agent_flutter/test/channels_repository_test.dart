@@ -127,6 +127,16 @@ void main() {
       expect(fake.lastDataRestoreBody, {'name': 'data-2026.json'});
       expect(result['restored'], ['sessions.json']);
     });
+
+    test('downloadBackup() GET /v1/backup/download/<name>', () async {
+      final result = await repo.downloadBackup('config-2026.json');
+      expect(fake.lastDownloadPath,
+          '/v1/backup/download/config-2026.json');
+      expect(result['name'], 'config-2026.json');
+      expect(utf8.decode(base64Decode('${result['content_base64']}')),
+          'yaml-contents');
+      expect(result['size_bytes'], 13);
+    });
   });
 }
 
@@ -144,6 +154,7 @@ class _ApiServer {
   String lastDataExportPath = '';
   String lastDataRestorePath = '';
   Map<String, dynamic> lastDataRestoreBody = {};
+  String lastDownloadPath = '';
 
   Future<String> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -230,6 +241,14 @@ class _ApiServer {
             'path': '/data/backups/data-2026.json',
             'file_count': 2,
             'files': ['sessions.json', 'layered_memory.json'],
+          }));
+        } else if (path.startsWith('/v1/backup/download/') &&
+            method == 'GET') {
+          lastDownloadPath = path;
+          req.response.write(jsonEncode(<String, dynamic>{
+            'name': path.substring('/v1/backup/download/'.length),
+            'content_base64': base64Encode(utf8.encode('yaml-contents')),
+            'size_bytes': 13,
           }));
         } else if (path == '/v1/backup/restore-data' && method == 'POST') {
           lastDataRestorePath = path;

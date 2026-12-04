@@ -1813,6 +1813,7 @@ Future<void> main(List<String> args) async {
         },
         backupDataExportHandler: () => exportDataBackup(rt.dataDir),
         backupDataRestoreHandler: (name) => restoreDataBackup(rt.dataDir, name),
+        backupContentProvider: (name) => backupContent(rt.dataDir, name),
         estopProvider: () async => {
           'engaged': rt.estop.isEngaged(),
           ...?rt.estop.readPayload(),
@@ -2841,6 +2842,95 @@ Future<Map<String, dynamic>> restoreDataBackup(
   };
 }
 
+/// Isi file snapshot backup untuk unduhan GUI (base64) — nama divalidasi
+/// karakter aman; null bila file tidak ada.
+Future<Map<String, dynamic>?> backupContent(
+  String dataDir,
+  String name,
+) async {
+  final safe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').firstMatch(name);
+  if (safe == null || name.contains('..')) {
+    throw ArgumentError('nama backup tidak valid: $name');
+  }
+  final file = File('$dataDir/backups/$name');
+  if (!file.existsSync()) return null;
+  final bytes = await file.readAsBytes();
+  return {
+    'name': name,
+    'content_base64': base64Encode(bytes),
+    'size_bytes': bytes.length,
+  };
+}
+
+/// Push snapshot backup terbaru (config + data) ke penyimpanan remote
+/// WebDAV/S3-compatible (GUI-P4 lanjutan, 3-2-1 rule). Konfigurasi via env:
+/// TIKO_BACKUP_REMOTE_URL (base URL direktori WebDAV, wajib), opsional
+/// TIKO_BACKUP_REMOTE_USER + TIKO_BACKUP_REMOTE_PASSWORD (Basic auth).
+/// Best-effort — kegagalan jaringan tidak pernah melempar.
+Future<Map<String, dynamic>> pushBackupsToRemote(
+  String dataDir, {
+  String? remoteUrl,
+  String? user,
+  String? password,
+}) async {
+  final baseUrl =
+      remoteUrl ?? Platform.environment['TIKO_BACKUP_REMOTE_URL'];
+  final result = <String, dynamic>{
+    'enabled': baseUrl != null && baseUrl.isNotEmpty,
+    'pushed': <String>[],
+    'failed': <String>[],
+  };
+  if (baseUrl == null || baseUrl.isEmpty) return result;
+  final backupsDir = Directory('$dataDir/backups');
+  if (!backupsDir.existsSync()) return result;
+  final latest = <String>[];
+  for (final prefix in ['config-', 'data-']) {
+    final files = backupsDir
+        .listSync()
+        .whereType<File>()
+        .map((f) => f.path.split(Platform.pathSeparator).last)
+        .where((n) => n.startsWith(prefix) && n.endsWith('.json'))
+        .toList()
+      ..sort();
+    if (files.isNotEmpty) latest.add(files.last);
+  }
+  final client = HttpClient();
+  try {
+    for (final name in latest) {
+      try {
+        final uri = Uri.parse(
+          baseUrl.endsWith('/') ? '$baseUrl$name' : '$baseUrl/$name',
+        );
+        final req = await client.openUrl('PUT', uri);
+        req.headers.set('content-type', 'application/json');
+        final authUser =
+            user ?? Platform.environment['TIKO_BACKUP_REMOTE_USER'];
+        final authPass =
+            password ?? Platform.environment['TIKO_BACKUP_REMOTE_PASSWORD'];
+        if (authUser != null && authUser.isNotEmpty) {
+          req.headers.set(
+            'authorization',
+            'Basic ${base64Encode(utf8.encode('$authUser:$authPass'))}',
+          );
+        }
+        req.add(await File('${backupsDir.path}/$name').readAsBytes());
+        final res = await req.close();
+        await res.drain<void>();
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          (result['pushed'] as List).add(name);
+        } else {
+          (result['failed'] as List).add('$name (HTTP ${res.statusCode})');
+        }
+      } catch (err) {
+        (result['failed'] as List).add('$name ($err)');
+      }
+    }
+  } finally {
+    client.close(force: true);
+  }
+  return result;
+}
+
 /// Retensi backup: simpan [keep] snapshot terbaru per jenis
 /// (config-*.json / data-*.json). Dipanggil setelah tiap backup.
 Future<int> pruneBackups(String dataDir, {int keep = 7}) async {
@@ -2897,6 +2987,14 @@ Timer startAutoBackup(
       await pruneBackups(dataDir, keep: keep);
       await markerFile.parent.create(recursive: true);
       await markerFile.writeAsString(DateTime.now().toUtc().toIso8601String());
+      final remote = await pushBackupsToRemote(dataDir);
+      if (remote['enabled'] == true) {
+        stdout.writeln(
+          '[auto-backup] remote push: '
+          '${(remote['pushed'] as List).length} ok, '
+          '${(remote['failed'] as List).length} gagal',
+        );
+      }
       stdout.writeln('[auto-backup] snapshot config+data dibuat');
     } catch (err) {
       stderr.writeln('[auto-backup] gagal: $err');

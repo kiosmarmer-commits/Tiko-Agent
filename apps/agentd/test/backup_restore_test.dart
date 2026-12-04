@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -219,5 +220,111 @@ providers:
     expect(removed, 4);
     final remaining = backupsDir.listSync().length;
     expect(remaining, 14);
+  });
+
+  test('backupContent: base64 isi file + size; hilang -> null; nama jelek -> 400',
+      () async {
+    final exported = await exportBackup(temp.path, configPath);
+    final backupName = (exported['backups'] as List).first as String;
+
+    final content = await backupContent(temp.path, backupName);
+    expect(content, isNotNull);
+    expect(content!['name'], backupName);
+    final raw =
+        File('${temp.path}/backups/$backupName').readAsStringSync();
+    expect(utf8.decode(base64Decode('${content['content_base64']}')), raw);
+    expect(content['size_bytes'], utf8.encode(raw).length);
+
+    expect(await backupContent(temp.path, 'config-hilang.json'), isNull);
+
+    expect(() => backupContent(temp.path, '../agent.yaml'),
+        throwsArgumentError);
+    expect(() => backupContent(temp.path, 'bad name.json'),
+        throwsArgumentError);
+    expect(() => backupContent(temp.path, ''), throwsArgumentError);
+  });
+
+  test('pushBackupsToRemote: PUT snapshot terbaru ke remote + Basic auth',
+      () async {
+    final backupsDir = Directory('${temp.path}/backups');
+    await backupsDir.create(recursive: true);
+    await File('${backupsDir.path}/config-2026-001.json')
+        .writeAsString('{"a":1}');
+    await File('${backupsDir.path}/config-2026-002.json')
+        .writeAsString('{"a":2}');
+    await File('${backupsDir.path}/data-2026-001.json')
+        .writeAsString('{"b":1}');
+
+    final puts = <({String path, String? auth, String body})>[];
+    final stub = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    unawaited(() async {
+      await for (final req in stub) {
+        final body = await utf8.decoder.bind(req).join();
+        puts.add((
+          path: req.uri.path,
+          auth: req.headers.value('authorization'),
+          body: body,
+        ));
+        req.response.statusCode = 201;
+        await req.response.close();
+      }
+    }());
+
+    try {
+      final result = await pushBackupsToRemote(
+        temp.path,
+        remoteUrl: 'http://127.0.0.1:${stub.port}/dav/',
+        user: 'alice',
+        password: 's3cret',
+      );
+      expect(result['enabled'], true);
+      expect(result['pushed'], hasLength(2));
+      expect(result['failed'], isEmpty);
+      expect(
+        puts.map((p) => p.path).toSet(),
+        {'/dav/config-2026-002.json', '/dav/data-2026-001.json'},
+        reason: 'hanya snapshot terbaru per jenis yang dikirim',
+      );
+      final expectedAuth =
+          'Basic ${base64Encode(utf8.encode('alice:s3cret'))}';
+      expect(puts.every((p) => p.auth == expectedAuth), true);
+      expect(puts.firstWhere((p) => p.path.contains('config')).body,
+          '{"a":2}');
+    } finally {
+      await stub.close(force: true);
+    }
+  });
+
+  test('pushBackupsToRemote: disabled tanpa URL; HTTP 500 masuk failed',
+      () async {
+    final backupsDir = Directory('${temp.path}/backups');
+    await backupsDir.create(recursive: true);
+    await File('${backupsDir.path}/config-2026-001.json')
+        .writeAsString('{}');
+    await File('${backupsDir.path}/data-2026-001.json').writeAsString('{}');
+
+    final disabled = await pushBackupsToRemote(temp.path);
+    expect(disabled['enabled'], false);
+    expect(disabled['pushed'], isEmpty);
+
+    final stub = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    unawaited(() async {
+      await for (final req in stub) {
+        await req.drain<void>();
+        req.response.statusCode = 500;
+        await req.response.close();
+      }
+    }());
+    try {
+      final result = await pushBackupsToRemote(
+        temp.path,
+        remoteUrl: 'http://127.0.0.1:${stub.port}/',
+      );
+      expect(result['enabled'], true);
+      expect(result['pushed'], isEmpty);
+      expect(result['failed'], hasLength(2));
+    } finally {
+      await stub.close(force: true);
+    }
   });
 }

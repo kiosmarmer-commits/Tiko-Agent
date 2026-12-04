@@ -134,6 +134,7 @@ class HttpApiServer {
     this.backupRestoreHandler,
     this.backupDataExportHandler,
     this.backupDataRestoreHandler,
+    this.backupContentProvider,
     this.estopProvider,
     this.estopSetter,
     this.insightsProvider,
@@ -1406,6 +1407,11 @@ class HttpApiServer {
   /// merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function(String name)?
       backupDataRestoreHandler;
+
+  /// Unduh isi file snapshot backup (GUI-P4 lanjutan): base64 payload untuk
+  /// di-save ke perangkat user. Callback null merespons 501.
+  final Future<Map<String, dynamic>?> Function(String name)?
+      backupContentProvider;
 
   /// ESTOP runtime (GUI-P4): status dan engage/release safety switch.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
@@ -3541,6 +3547,36 @@ class HttpApiServer {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {
           _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path.startsWith('/v1/backup/download/') &&
+          req.method == 'GET') {
+        // Unduh snapshot backup (GUI-P4 lanjutan): base64 untuk di-save
+        // client-side (web anchor / file IO).
+        if (backupContentProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'backup download not configured',
+          );
+          return;
+        }
+        final name = Uri.decodeComponent(
+          path.substring('/v1/backup/download/'.length),
+        );
+        if (name.isEmpty ||
+            name.contains('/') ||
+            name.contains('\\') ||
+            name.contains('..')) {
+          _error(req, 400, 'invalid_request', 'invalid backup name');
+          return;
+        }
+        final content = await (backupContentProvider?.call(name) ??
+            Future<Map<String, dynamic>?>.value(null));
+        if (content == null) {
+          _error(req, 404, 'not_found', 'backup not found');
+        } else {
+          _json(req, content);
         }
       } else if (path == '/v1/estop' && req.method == 'GET') {
         // ESTOP runtime (GUI-P4): status engage/release + payload terakhir.

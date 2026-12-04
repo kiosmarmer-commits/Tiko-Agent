@@ -126,6 +126,9 @@ abstract class AgentRepository {
   Future<Map<String, dynamic>> exportDataBackup();
   Future<Map<String, dynamic>> restoreDataBackup(String name);
 
+  /// GUI-P4 lanjutan: isi snapshot backup (base64) untuk diunduh user.
+  Future<Map<String, dynamic>> downloadBackup(String name);
+
   /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI).
   Future<Map<String, dynamic>> compactSession(String sessionId);
 
@@ -671,6 +674,10 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<Map<String, dynamic>> restoreDataBackup(String name) =>
       _guard(() => _client.restoreDataBackup(name));
+
+  @override
+  Future<Map<String, dynamic>> downloadBackup(String name) =>
+      _guard(() => _client.downloadBackup(name));
 
   @override
   Future<SmartHomeSnapshot> smartHome() async =>

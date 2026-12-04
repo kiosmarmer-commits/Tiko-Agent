@@ -3904,4 +3904,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backupRestoreSectionsHint =>
       'Pick sections to restore (empty = all):';
+
+  @override
+  String get backupDownloadTooltip => 'Download snapshot to device';
+
+  @override
+  String backupDownloaded(String path) {
+    return 'Snapshot downloaded: $path';
+  }
+
+  @override
+  String backupDownloadFailed(String error) {
+    return 'Snapshot download failed: $error';
+  }
 }

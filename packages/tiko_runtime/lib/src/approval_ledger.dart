@@ -285,6 +285,14 @@ class ApprovalBroker {
     final completer = Completer<bool>();
     _waiters[id] = completer;
 
+    // Re-check after registering: a decision that landed between the initial
+    // reload and this registration completed no waiter (same-process decide
+    // runs in this isolate and shares _items) — honor it without waiting.
+    final justRegistered = _items[id];
+    if (justRegistered == null) return false;
+    if (justRegistered.state == ApprovalState.approved) return true;
+    if (justRegistered.state != ApprovalState.pending) return false;
+
     final expiresAt = existing.expiresAt;
     final now0 = DateTime.now().toUtc();
     var deadline = now0.add(timeout ?? requestTtl);
@@ -293,14 +301,25 @@ class ApprovalBroker {
     const pollEvery = Duration(milliseconds: 800);
     try {
       while (true) {
+        // A completer completed before its slice timer fired wins immediately.
+        if (completer.isCompleted) return await completer.future;
         final left = deadline.difference(DateTime.now().toUtc());
         if (left <= Duration.zero) {
-          await decide(
-            id,
-            approve: false,
-            actor: 'timeout',
-            reason: 'approval expired or timed out',
-          );
+          // Final durable re-read before giving up: a decision saved by
+          // another process may not have been observed by earlier polls
+          // (slow FS / lock contention under load).
+          await _reloadUnderSharedLock();
+          final finalItem = _items[id];
+          if (finalItem == null) return false;
+          if (finalItem.state == ApprovalState.approved) return true;
+          if (finalItem.state == ApprovalState.pending) {
+            await decide(
+              id,
+              approve: false,
+              actor: 'timeout',
+              reason: 'approval expired or timed out',
+            );
+          }
           return false;
         }
         final slice = left < pollEvery ? left : pollEvery;

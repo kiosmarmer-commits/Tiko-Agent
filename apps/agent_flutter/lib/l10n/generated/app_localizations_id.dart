@@ -3908,4 +3908,17 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get backupRestoreSectionsHint =>
       'Pilih section yang direstore (kosong = semua):';
+
+  @override
+  String get backupDownloadTooltip => 'Unduh snapshot ke perangkat';
+
+  @override
+  String backupDownloaded(String path) {
+    return 'Snapshot diunduh: $path';
+  }
+
+  @override
+  String backupDownloadFailed(String error) {
+    return 'Unduh snapshot gagal: $error';
+  }
 }

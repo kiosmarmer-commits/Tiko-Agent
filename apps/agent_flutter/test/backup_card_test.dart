@@ -255,4 +255,79 @@ void main() {
     expect(find.textContaining('backup tidak memuat config_yaml'),
         findsOneWidget);
   });
+
+  testWidgets('download: ikon unduh per baris memanggil onDownload + snackbar',
+      (tester) async {
+    final downloaded = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: BackupCard(
+            onExport: () async => {'ok': true, 'path': '', 'backups': []},
+            onBackups: () async => {
+              'backups': ['config-2026.json'],
+              'details': [
+                {'name': 'config-2026.json', 'kind': 'config'},
+              ],
+            },
+            onRestore: (name, sections) async => {'ok': true},
+            onDownload: (name) async {
+              downloaded.add(name);
+              return {
+                'name': name,
+                'content_base64': 'eWFtbC1jb250ZW50cw==',
+                'size_bytes': 13,
+              };
+            },
+          ),
+        ),
+      ),
+    ));
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('backup-restore')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('backup-restore')));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const Key('backup-download-config-2026.json')));
+    await tester.pumpAndSettle();
+
+    expect(downloaded, ['config-2026.json']);
+    expect(find.textContaining('tiko-config-2026.json'), findsOneWidget);
+  });
+
+  testWidgets('download gagal: snackbar error tampil', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: BackupCard(
+            onExport: () async => {'ok': true, 'path': '', 'backups': []},
+            onBackups: () async => {
+              'backups': ['config-2026.json'],
+              'details': [],
+            },
+            onRestore: (name, sections) async => {'ok': true},
+            onDownload: (name) async =>
+                throw StateError('konten backup kosong'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('backup-restore')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('backup-restore')));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const Key('backup-download-config-2026.json')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('konten backup kosong'), findsOneWidget);
+  });
 }

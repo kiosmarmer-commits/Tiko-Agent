@@ -61,6 +61,16 @@ void main() {
                   'skipped': <String>[],
                 }
             : null,
+        backupContentProvider: withHandlers
+            ? (name) async => name == 'config-2026.json'
+                ? {
+                    'name': name,
+                    'content_base64':
+                        base64Encode(utf8.encode('yaml-contents')),
+                    'size_bytes': 13,
+                  }
+                : null
+            : null,
       );
 
   setUp(() async {
@@ -198,5 +208,31 @@ void main() {
         body: {'name': 'x.json'});
     expect(restore['status'], 501);
     expect(restore['body']['code'], 'not_implemented');
+
+    final download = await send('GET', '/v1/backup/download/config-x.json');
+    expect(download['status'], 501);
+    expect(download['body']['code'], 'not_implemented');
+  });
+
+  test('backup download: ok — base64 + size dikembalikan', () async {
+    final res = await send('GET', '/v1/backup/download/config-2026.json');
+    expect(res['status'], 200);
+    expect(res['body']['name'], 'config-2026.json');
+    expect(utf8.decode(base64Decode('${res['body']['content_base64']}')),
+        'yaml-contents');
+    expect(res['body']['size_bytes'], 13);
+  });
+
+  test('backup download: tidak ditemukan -> 404', () async {
+    final res = await send('GET', '/v1/backup/download/data-hilang.json');
+    expect(res['status'], 404);
+    expect(res['body']['code'], 'not_found');
+  });
+
+  test('backup download: path traversal -> 400', () async {
+    final res =
+        await send('GET', '/v1/backup/download/..%2Fagent.yaml');
+    expect(res['status'], 400);
+    expect(res['body']['code'], 'invalid_request');
   });
 }

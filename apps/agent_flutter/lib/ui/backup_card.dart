@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
+import '../data/artifact_saver.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
 
@@ -15,6 +19,7 @@ class BackupCard extends StatefulWidget {
     this.onRestore,
     this.onDataExport,
     this.onRestoreData,
+    this.onDownload,
   });
 
   final Future<Map<String, dynamic>> Function() onExport;
@@ -34,6 +39,10 @@ class BackupCard extends StatefulWidget {
 
   /// GUI-P4 lanjutan: restore data pengguna dari snapshot data-*.json.
   final Future<Map<String, dynamic>> Function(String name)? onRestoreData;
+
+  /// GUI-P4 lanjutan: unduh isi snapshot (config atau data) ke perangkat —
+  /// kembalikan {content_base64, size_bytes} untuk disimpan lokal.
+  final Future<Map<String, dynamic>> Function(String name)? onDownload;
 
   @override
   State<BackupCard> createState() => _BackupCardState();
@@ -105,6 +114,8 @@ class _BackupCardState extends State<BackupCard> {
           for (final d in list['details'] as List? ?? const [])
             if (d is Map<String, dynamic>) d,
         ],
+        onDownload:
+            widget.onDownload == null ? null : (n) => _download(n),
       ),
     );
     if (selection == null || !mounted) return;
@@ -135,6 +146,29 @@ class _BackupCardState extends State<BackupCard> {
         _busy = false;
         _error = '$err';
       });
+    }
+  }
+
+  Future<void> _download(String name) async {
+    final onDownload = widget.onDownload;
+    if (onDownload == null) return;
+    final loc = locOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final result = await onDownload(name);
+      final content = result['content_base64'];
+      if (content is! String || content.isEmpty) {
+        throw StateError('konten backup kosong');
+      }
+      final filename = 'tiko-$name';
+      saveArtifactDownloaded(filename, Uint8List.fromList(base64Decode(content)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(loc.backupDownloaded(filename))),
+      );
+    } catch (err) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(loc.backupDownloadFailed('$err'))),
+      );
     }
   }
 
@@ -257,10 +291,17 @@ class _BackupCardState extends State<BackupCard> {
 /// dapat dipilih (chips) — kosong = restore penuh. Data backup direstore
 /// tanpa pilihan section.
 class _RestoreDialog extends StatefulWidget {
-  const _RestoreDialog({required this.backups, required this.details});
+  const _RestoreDialog({
+    required this.backups,
+    required this.details,
+    this.onDownload,
+  });
 
   final List<String> backups;
   final List<Map<String, dynamic>> details;
+
+  /// Unduh snapshot terpilih ke perangkat (ikon download per baris).
+  final Future<void> Function(String name)? onDownload;
 
   @override
   State<_RestoreDialog> createState() => _RestoreDialogState();
@@ -331,6 +372,16 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 13),
                                 ),
+                                secondary: widget.onDownload == null
+                                    ? null
+                                    : IconButton(
+                                        key: Key('backup-download-$b'),
+                                        icon: const Icon(Icons.download,
+                                            size: 18),
+                                        tooltip: loc.backupDownloadTooltip,
+                                        onPressed: () =>
+                                            widget.onDownload!(b),
+                                      ),
                               ),
                           ],
                         ),

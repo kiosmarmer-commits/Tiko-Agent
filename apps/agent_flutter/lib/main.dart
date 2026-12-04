@@ -2187,6 +2187,7 @@ class _AgentAppState extends State<AgentApp> {
                 repo.restoreBackup(name, sections: sections),
             onDataExport: () => repo.exportDataBackup(),
             onRestoreData: (name) => repo.restoreDataBackup(name),
+            onDownload: (name) => repo.downloadBackup(name),
           ),
           daemonStatus: status,
           onOpenHooks: () => _selectRoute(AppRoute.hooks),
