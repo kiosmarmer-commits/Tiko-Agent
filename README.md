@@ -58,7 +58,7 @@ tiko chat
 - Search provider berlapis dengan parallel search dan fallback terukur.
 - Tiko bisa menjadi MCP server melalui stdio (`tiko mcp`) maupun Streamable HTTP (`tiko mcp --http`) agar agent lain mengendalikannya tanpa subprocess.
 - Tool hooks (docs/26 §4): aturan script `pre`/`post` yang berjalan sebelum/sesudah tool dipakai — paritas Claude Code PreToolUse/PostToolUse. Fase `pre` dengan exit 2 menolak tool call; error lain fail-open. Dikelola lewat config `tool_hooks:` atau CRUD live `GET/POST/PATCH/DELETE /v1/tool-hooks*` (GUI: halaman **Tool hooks**).
-- Orkestrasi plan-execute (docs/26 §3): perintah `/plan-execute <tujuan>` menyusun rencana `N. langkah :: kriteria`, mengeksekusi langkah-per-langkah dengan retry sekali, verifikasi akhir, dan laporan markdown jujur. Opt-in via config `agent.plan_execute` (default false).
+- Orkestrasi plan-execute (docs/26 §3): perintah `/plan-execute <tujuan>` menyusun rencana `N. langkah :: kriteria`, mengeksekusi langkah-per-langkah dengan retry sekali, verifikasi akhir, dan laporan markdown jujur. Opt-in via config `agent.plan_execute` (default false). Di CLI juga tersedia `tiko plan <tujuan> [--max-steps N]` — wiring `PlanExecuteOrchestrator` langsung (docs/28).
 
 ### Memory dan data
 
