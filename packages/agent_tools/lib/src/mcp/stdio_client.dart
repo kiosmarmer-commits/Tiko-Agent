@@ -50,6 +50,7 @@ class StdioMcpClient implements McpTransport, McpToolServer {
     this.sandbox,
     this.allowUnsandboxedForTesting = false,
     this.maxMessageBytes = 1024 * 1024,
+    this.roots = const [],
     this.onElicitation,
   });
 
@@ -64,6 +65,11 @@ class StdioMcpClient implements McpTransport, McpToolServer {
   final SandboxRunner? sandbox;
   final bool allowUnsandboxedForTesting;
   final int maxMessageBytes;
+
+  /// MCP roots (spesifikasi 2025-06-18+): daftar root filesystem/URI yang
+  /// diekspos ke server. Non-kosong → klien mendeklarasikan capability
+  /// `roots` saat initialize dan menjawab `roots/list` dari server.
+  final List<McpRoot> roots;
 
   /// Handler permintaan `elicitation/create` dari server (opsional). Null =
   /// fail-closed: server selalu menerima jawaban `{action: 'decline'}`.
@@ -387,7 +393,11 @@ class StdioMcpClient implements McpTransport, McpToolServer {
 
     final init = await _sendRpc('initialize', {
       'protocolVersion': protocolVersion,
-      'capabilities': {'tools': {}},
+      'capabilities': {
+        'tools': {},
+        if (roots.isNotEmpty)
+          'roots': {'listChanged': true},
+      },
       'clientInfo': {'name': 'tiko', 'version': '0.1.0'},
     }, includeMeta: false);
     serverName = (init['serverInfo'] as Map?)?['name'] as String?;
@@ -412,6 +422,12 @@ class StdioMcpClient implements McpTransport, McpToolServer {
       if (params != null || _modernProtocol) 'params': notificationParams,
     });
   }
+
+  /// Notifikasi `notifications/roots/list_changed` — klien memberi tahu
+  /// server bahwa daftar root berubah (wajib dipanggil setelah perubahan
+  /// bila capability `roots` dideklarasikan).
+  Future<void> notifyRootsListChanged() =>
+      notify('notifications/roots/list_changed');
 
   @override
   Future<void> close() async {
@@ -620,7 +636,15 @@ class StdioMcpClient implements McpTransport, McpToolServer {
     Object? params,
   ) async {
     Map<String, dynamic> response;
-    if (method == 'elicitation/create') {
+    if (method == 'roots/list') {
+      response = {
+        'jsonrpc': '2.0',
+        'id': id,
+        'result': {
+          'roots': [for (final r in roots) r.toJson()],
+        },
+      };
+    } else if (method == 'elicitation/create') {
       Map<String, dynamic>? result;
       if (onElicitation != null && params is Map) {
         try {
@@ -679,6 +703,22 @@ class _McpRpcException implements Exception {
 
   @override
   String toString() => 'MCP RPC error ${code ?? ''}: $message';
+}
+
+/// Satu root MCP yang diekspos klien ke server (spesifikasi `roots`).
+class McpRoot {
+  const McpRoot({required this.uri, this.name});
+
+  /// URI root, mis. `file:///home/user/project`.
+  final String uri;
+
+  /// Nama opsional yang dapat ditampilkan server.
+  final String? name;
+
+  Map<String, dynamic> toJson() => {
+        'uri': uri,
+        if (name != null) 'name': name,
+      };
 }
 
 class McpToolInfo {

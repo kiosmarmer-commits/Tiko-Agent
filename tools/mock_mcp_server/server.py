@@ -84,6 +84,7 @@ def main():
                     }},
                     {'name': 'report', 'description': 'Structured report with progress', 'inputSchema': {'type': 'object', 'properties': {}}},
                     {'name': 'ask_me', 'description': 'Triggers elicitation/create then echoes the action', 'inputSchema': {'type': 'object', 'properties': {}}},
+                    {'name': 'roots_probe', 'description': 'Calls roots/list on the client and echoes the roots', 'inputSchema': {'type': 'object', 'properties': {}}},
                 ]},
             })
         elif method == 'tools/call':
@@ -106,6 +107,16 @@ def main():
                 write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
                     'content': [{'type': 'text', 'text': 'laporan'}], 'isError': False,
                     'structuredContent': {'total': 3, 'items': ['a', 'b']},
+                }})
+                continue
+            elif name == 'roots_probe':
+                write_message({'jsonrpc': '2.0', 'id': 'roots-1', 'method': 'roots/list', 'params': {}})
+                reply = read_message()
+                roots = []
+                if reply and reply.get('id') == 'roots-1':
+                    roots = ((reply.get('result') or {}).get('roots')) or []
+                write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                    'content': [{'type': 'text', 'text': json.dumps(roots)}], 'isError': False,
                 }})
                 continue
             elif name == 'ask_me':
