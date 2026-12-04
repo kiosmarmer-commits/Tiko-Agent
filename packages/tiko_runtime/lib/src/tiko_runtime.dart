@@ -4356,7 +4356,7 @@ class TikoRuntime {
       unawaited(_checkTokenAnomaly(session, result));
       unawaited(_runIdleConsolidation(session.id));
       final turnEndMs = DateTime.now().millisecondsSinceEpoch;
-      unawaited(spans.recordTurn(
+      final turnSpanId = spans.recordTurn(
         traceId: session.id,
         attributes: {
           'tiko.session_id': session.id,
@@ -4369,6 +4369,7 @@ class TikoRuntime {
           // standar bisa membaca trace ini tanpa adaptor khusus.
           'gen_ai.operation.name': 'invoke_agent',
           'gen_ai.agent.name': 'tiko-agent',
+          'gen_ai.conversation.id': session.id,
           if (result.model.isNotEmpty) 'gen_ai.response.model': result.model,
           'gen_ai.usage.input_tokens': result.promptTokens,
           'gen_ai.usage.output_tokens': result.completionTokens,
@@ -4377,7 +4378,7 @@ class TikoRuntime {
         startEpochMs: turnStart.millisecondsSinceEpoch,
         endEpochMs: turnEndMs,
         success: result.success,
-      ));
+      );
       // Satu span `execute_tool` per tool call turn ini (semconv GenAI).
       for (final trace in result.toolCallTraces) {
         unawaited(spans.recordToolCall(
@@ -4387,6 +4388,7 @@ class TikoRuntime {
           durationMs: trace.durationMs,
           startEpochMs: turnEndMs - trace.durationMs,
           endEpochMs: turnEndMs,
+          parentSpanId: turnSpanId,
         ));
       }
       return result;

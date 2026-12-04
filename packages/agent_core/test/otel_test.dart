@@ -65,6 +65,81 @@ void main() {
     expect(jsonEncode(bodies.single), isNot(contains('JANGAN IKUT')));
   });
 
+  test('hirarki span: execute_tool menjadi anak invoke_agent', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final bodies = <Map<String, dynamic>>[];
+    server.listen(
+      (req) async {
+        final body = await utf8.decoder.bind(req).join();
+        bodies.add(jsonDecode(body) as Map<String, dynamic>);
+        req.response.statusCode = 200;
+        await req.response.close();
+      },
+      onError: (Object _) {},
+    );
+    addTearDown(() => server.close(force: true));
+
+    final exporter = OtlpHttpTraceExporter(
+      endpoint: 'http://127.0.0.1:${server.port}/v1/traces',
+      batchSize: 1,
+    );
+    final recorder = SpanRecorder(exporter: exporter);
+    final turnSpanId = recorder.recordTurn(
+      traceId: 'trace-hirarki',
+      attributes: {
+        'tiko.session_id': 's1',
+        'gen_ai.operation.name': 'invoke_agent',
+        'gen_ai.agent.name': 'tiko-agent',
+        'gen_ai.conversation.id': 's1',
+      },
+      startEpochMs: 1700000000000,
+      endEpochMs: 1700000001500,
+      success: true,
+    );
+    expect(turnSpanId, isNotEmpty);
+    expect(turnSpanId.length, 16);
+    await recorder.recordToolCall(
+      traceId: 'trace-hirarki',
+      toolName: 'read_file',
+      isError: false,
+      durationMs: 12,
+      startEpochMs: 1700000001488,
+      endEpochMs: 1700000001500,
+      parentSpanId: turnSpanId,
+    );
+    await recorder.close();
+
+    expect(bodies, hasLength(2));
+    final spans = [
+      for (final b in bodies)
+        (((b['resourceSpans'] as List).first
+            as Map)['scopeSpans'] as List).first['spans'].first as Map,
+    ];
+    final agentSpan = spans.singleWhere((s) => s['name'] == 'invoke_agent');
+    final toolSpan = spans.singleWhere((s) => s['name'] == 'execute_tool');
+    expect(toolSpan['parentSpanId'], agentSpan['spanId']);
+    expect(toolSpan['traceId'], agentSpan['traceId']);
+    final toolAttrs = {
+      for (final a in toolSpan['attributes'] as List) a['key']: a['value'],
+    };
+    expect(toolAttrs['gen_ai.tool.name'], {'stringValue': 'read_file'});
+    final agentAttrs = {
+      for (final a in agentSpan['attributes'] as List) a['key']: a['value'],
+    };
+    expect(agentAttrs['gen_ai.conversation.id'], {'stringValue': 's1'});
+  });
+
+  test('recordTurn tanpa exporter mengembalikan spanId kosong', () {
+    final recorder = SpanRecorder();
+    expect(recorder.recordTurn(
+      traceId: 't',
+      attributes: const {},
+      startEpochMs: 0,
+      endEpochMs: 1,
+      success: true,
+    ), isEmpty);
+  });
+
   test('SpanRecorder without an exporter is a no-op', () async {
     final recorder = SpanRecorder();
     expect(recorder.isEnabled, isFalse);
