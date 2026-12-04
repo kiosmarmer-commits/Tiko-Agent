@@ -21,6 +21,7 @@ class SkillsPage extends StatefulWidget {
     this.onRefresh,
     this.surfaceSection,
     this.onFeedback,
+    this.onUpdateTools,
     this.onEvaluate,
     this.onApprove,
     this.onRollback,
@@ -36,6 +37,9 @@ class SkillsPage extends StatefulWidget {
   /// Hermes S8: seksi surface A2UI dinamis yang dirender di atas konten.
   final Widget? surfaceSection;
   final Future<bool> Function(String slug, bool positive)? onFeedback;
+
+  /// R4: edit izin tools skill (chips) dari detail sheet.
+  final Future<bool> Function(String slug, List<String> tools)? onUpdateTools;
   final Future<SkillGateOutcome> Function(String slug)? onEvaluate;
   final Future<SkillGateOutcome> Function(String slug)? onApprove;
   final Future<SkillGateOutcome> Function(String slug)? onRollback;
@@ -160,6 +164,47 @@ class _SkillsPageState extends State<SkillsPage> {
     }
   }
 
+  Future<void> _editTools(BuildContext context, SkillItem skill) async {
+    final controller = TextEditingController(text: skill.tools.join(', '));
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Izin tools \u2014 ${skill.slug}'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Nama tool (pisahkan dengan koma)',
+            hintText: 'shell, browser_open, memory_search',
+            border: OutlineInputBorder(),
+          ),
+          minLines: 2,
+          maxLines: 4,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final tools = [
+      for (final t in controller.text.split(',')) t.trim(),
+    ]..removeWhere((t) => t.isEmpty);
+    final saved = await widget.onUpdateTools!(skill.slug, tools);
+    messenger.showSnackBar(SnackBar(
+      content: Text(saved
+          ? 'Izin tools ${skill.slug} diperbarui (${tools.length} tool)'
+          : 'Gagal memperbarui izin tools ${skill.slug}'),
+    ));
+  }
+
   Future<void> _openDetail(BuildContext context, SkillItem skill) async {
     final loc = locOf(context);
     final history = await widget.onLoadHistory?.call(skill.slug) ?? const <SkillHistoryEntry>[];
@@ -199,6 +244,45 @@ class _SkillsPageState extends State<SkillsPage> {
             Text(
               '${loc.usesCount(skill.uses)} \u00b7 ${loc.successPct((skill.successRate * 100).toStringAsFixed(0))} \u00b7 ${loc.positiveCount(skill.positive)} \u00b7 ${loc.negativeCount(skill.negative)}',
             ),
+            if (widget.onUpdateTools != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Izin tools',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _editTools(context, skill),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit'),
+                  ),
+                ],
+              ),
+              if (skill.tools.isEmpty)
+                Text('Tidak ada izin tools khusus \u2014 skill memakai '
+                    'tool yang tersedia umum.',
+                    style: TextStyle(
+                        color: context.simpulMuted, fontSize: 12))
+              else
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final t in skill.tools)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: context.simpulAccent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(t,
+                            style: const TextStyle(fontSize: 12)),
+                      ),
+                  ],
+                ),
+            ],
             const SizedBox(height: 12),
             Text(loc.gateHistoryTitle(skill.slug),
                 style: const TextStyle(fontWeight: FontWeight.w600)),

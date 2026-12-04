@@ -456,6 +456,22 @@ class AgentApiClient {
     return json;
   }
 
+  /// R4: edit izin tools skill (POST `/v1/skills/{slug}/tools`).
+  Future<Map<String, dynamic>> updateSkillTools(
+    String slug,
+    List<String> tools,
+  ) async {
+    final safeSlug = Uri.encodeComponent(slug);
+    final res = await _http
+        .post(_u('/v1/skills/$safeSlug/tools'),
+            headers: _headers, body: jsonEncode({'tools': tools}))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'skill tools');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    _throwPayloadError(json, 'skill tools');
+    return json;
+  }
+
   Future<List<Map<String, dynamic>>> fetchSkillHistory(String slug) async {
     final safeSlug = Uri.encodeComponent(slug);
     final res = await _http

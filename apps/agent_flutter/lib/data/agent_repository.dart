@@ -40,6 +40,7 @@ abstract class AgentRepository {
   Future<LogFileContent> logContent(String name);
   Future<List<SkillItem>> skills();
   Future<bool> skillFeedback(String slug, bool positive);
+  Future<bool> updateSkillTools(String slug, List<String> tools);
   Future<SkillGateOutcome> evaluateSkill(String slug);
   Future<SkillGateOutcome> approveSkill(String slug);
   Future<SkillGateOutcome> rollbackSkill(String slug);
@@ -450,6 +451,13 @@ class HttpAgentRepository implements AgentRepository {
     final result =
         await _guard(() => _client.sendSkillFeedback(slug, positive));
     return result['recorded'] == true;
+  }
+
+  @override
+  Future<bool> updateSkillTools(String slug, List<String> tools) async {
+    final result =
+        await _guard(() => _client.updateSkillTools(slug, tools));
+    return result['error'] == null;
   }
 
   @override

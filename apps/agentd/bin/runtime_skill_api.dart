@@ -160,4 +160,88 @@ class RuntimeSkillApi implements SkillApi {
       return {'error': 'skill not found: $slug'};
     }
   }
+
+  @override
+  Future<Map<String, dynamic>> updateSkillTools(
+    HttpRequest req,
+    String slug,
+  ) async {
+    final s = _skills.get(slug);
+    if (s == null) return {'error': 'skill not found: $slug'};
+    Map<String, dynamic> body;
+    try {
+      final raw = await utf8.decoder.bind(req).join();
+      body = raw.isEmpty
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return {'error': 'invalid JSON body'};
+    }
+    final rawTools = body['tools'];
+    if (rawTools is! List) {
+      return {'error': "field 'tools' (list of strings) is required"};
+    }
+    final tools = <String>[];
+    for (final t in rawTools) {
+      final v = '$t'.trim();
+      if (v.isEmpty) return {'error': 'tools must not contain empty entries'};
+      if (!tools.contains(v)) tools.add(v);
+    }
+    if (tools.length > 64) {
+      return {'error': 'tools max 64 entries'};
+    }
+    final prev = List<String>.from(s.tools);
+    s.tools = tools;
+    final persistError = await _persistToolsFrontmatter(s);
+    if (persistError != null) {
+      s.tools = prev;
+      return {'error': persistError};
+    }
+    _rt.events.emit('skill.tools_updated', {
+      'slug': slug,
+      'tools': tools,
+    });
+    return {'slug': slug, 'tools': tools};
+  }
+
+  /// R4: tulis ulang baris `tools:` pada frontmatter SKILL.md secara atomik
+  /// (tmp + rename) agar izin bertahan lintas restart. Skill tanpa path
+  /// hanya berlaku in-memory (null = tidak ada yang dipersist).
+  Future<String?> _persistToolsFrontmatter(Skill s) async {
+    final path = s.path;
+    if (path == null) return null;
+    final file = File(path);
+    if (!await file.exists()) return 'SKILL.md tidak ditemukan: $path';
+    final content = await file.readAsString();
+    if (!content.startsWith('---')) {
+      return 'SKILL.md tanpa frontmatter: $path';
+    }
+    final end = content.indexOf('\n---', 3);
+    if (end < 0) return 'SKILL.md frontmatter tidak tertutup: $path';
+    final fm = content.substring(0, end);
+    final rest = content.substring(end);
+    final toolsValue = s.tools.isEmpty
+        ? '[]'
+        : '[${s.tools.map((t) => "'$t'").join(', ')}]';
+    final lines = fm.split('\n');
+    final toolsLine = 'tools: $toolsValue';
+    var replaced = false;
+    for (var i = 1; i < lines.length; i++) {
+      if (lines[i].trim().startsWith('tools:')) {
+        lines[i] = toolsLine;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) lines.insert(lines.length, toolsLine);
+    final updated = lines.join('\n') + rest;
+    try {
+      final tmp = File('$path.tmp');
+      await tmp.writeAsString(updated);
+      await tmp.rename(path);
+    } catch (e) {
+      return 'gagal menulis SKILL.md: $e';
+    }
+    return null;
+  }
 }

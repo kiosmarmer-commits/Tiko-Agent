@@ -135,6 +135,7 @@ class HttpApiServer {
     this.backupDataExportHandler,
     this.backupDataRestoreHandler,
     this.backupContentProvider,
+    this.a2aAgentName,
     this.estopProvider,
     this.estopSetter,
     this.insightsProvider,
@@ -1413,6 +1414,9 @@ class HttpApiServer {
   final Future<Map<String, dynamic>?> Function(String name)?
       backupContentProvider;
 
+  /// A2A (docs/26): nama agent pada Agent Card (default `Tiko-Agent`).
+  final String? a2aAgentName;
+
   /// ESTOP runtime (GUI-P4): status dan engage/release safety switch.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? estopProvider;
@@ -1812,6 +1816,11 @@ class HttpApiServer {
     try {
       if (path == '/health') {
         _json(req, {'ok': true});
+      } else if (path == '/.well-known/agent-card.json' &&
+          req.method == 'GET') {
+        _json(req, _a2aAgentCard(req));
+      } else if (path == '/v1/a2a' && req.method == 'POST') {
+        await _handleA2a(req);
       } else if (path == '/v1/status') {
         _json(req, statusProvider?.call() ?? {'ok': true});
       } else if (path == '/v1/sessions' && req.method == 'GET') {
@@ -2650,6 +2659,9 @@ class HttpApiServer {
             _json(req, result);
           } else if (rest == '/rollback') {
             final result = await api.rollbackSkill(req, slug);
+            _json(req, result);
+          } else if (rest == '/tools') {
+            final result = await api.updateSkillTools(req, slug);
             _json(req, result);
           } else {
             req.response.statusCode = 404;
@@ -4197,7 +4209,8 @@ class HttpApiServer {
   bool _isStatic(String path) {
     return path != '/health' &&
         !path.startsWith('/v1/') &&
-        !path.startsWith('/webhooks/');
+        !path.startsWith('/webhooks/') &&
+        !path.startsWith('/.well-known/');
   }
 
   static String _staticContentType(String rel) {
@@ -4287,6 +4300,183 @@ class HttpApiServer {
     }
     await req.response.addStream(file.openRead());
     await req.response.close();
+  }
+
+  int _a2aCounter = 0;
+
+  // A2A (docs/26): store task in-memory (FIFO cap) untuk tasks/get.
+  static const int _a2aMaxTasks = 128;
+  final Map<String, Map<String, dynamic>> _a2aTasks =
+      <String, Map<String, dynamic>>{};
+
+  Map<String, dynamic> _a2aAgentCard(HttpRequest req) {
+    final host = req.headers.value('host') ?? '127.0.0.1';
+    return {
+      'name': (a2aAgentName == null || a2aAgentName!.trim().isEmpty)
+          ? 'Tiko-Agent'
+          : a2aAgentName!.trim(),
+      'description': 'Tiko-Agent — AI agent lokal-first multi-channel '
+          '(tools, MCP, memori, skills) via A2A.',
+      'protocolVersion': '1.0',
+      'version': '1.0.0',
+      'url': 'http://$host/v1/a2a',
+      'preferredTransport': 'JSONRPC',
+      'capabilities': {
+        'streaming': false,
+        'pushNotifications': false,
+      },
+      'defaultInputModes': ['text/plain'],
+      'defaultOutputModes': ['text/plain'],
+      'skills': [
+        {
+          'id': 'chat',
+          'name': 'Chat',
+          'description': 'Obrolan agent umum dengan tools, memori, dan skills.',
+          'tags': ['chat', 'agent'],
+        },
+      ],
+      'securitySchemes': {
+        'bearer': {'type': 'http', 'scheme': 'bearer'},
+      },
+      'security': [
+        {'bearer': <String>[]},
+      ],
+    };
+  }
+
+  String _a2aNewId(String prefix) =>
+      '$prefix-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
+      '${_a2aCounter = (_a2aCounter + 1) & 0xffff}';
+
+  void _a2aRpcError(HttpRequest req, Object? id, int code, String message) {
+    _json(req, {
+      'jsonrpc': '2.0',
+      'id': id,
+      'error': {'code': code, 'message': message},
+    });
+  }
+
+  Future<void> _handleA2a(HttpRequest req) async {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(await utf8.decoder.bind(req).join());
+    } on FormatException {
+      _a2aRpcError(req, null, -32700, 'Parse error');
+      return;
+    }
+    if (decoded is! Map<String, dynamic>) {
+      _a2aRpcError(req, null, -32600, 'Invalid Request');
+      return;
+    }
+    final id = decoded['id'];
+    final method = decoded['method'];
+    final params = decoded['params'];
+    if (method == 'message/send') {
+      await _a2aMessageSend(req, id, params);
+      return;
+    }
+    if (method == 'tasks/get') {
+      final p = params;
+      final taskId = p is Map<String, dynamic> ? p['id'] : null;
+      final task = taskId is String ? _a2aTasks[taskId] : null;
+      if (task == null) {
+        _a2aRpcError(req, id, -32001, 'Task not found: $taskId');
+        return;
+      }
+      _json(req, {'jsonrpc': '2.0', 'id': id, 'result': task});
+      return;
+    }
+    if (method == 'message/stream') {
+      _a2aRpcError(
+        req,
+        id,
+        -32601,
+        'message/stream tidak didukung — Agent Card streaming: false',
+      );
+      return;
+    }
+    _a2aRpcError(req, id, -32601, 'Method not found: $method');
+  }
+
+  Future<void> _a2aMessageSend(
+    HttpRequest req,
+    Object? id,
+    Object? params,
+  ) async {
+    if (params is! Map<String, dynamic>) {
+      _a2aRpcError(req, id, -32602, 'params harus object');
+      return;
+    }
+    final message = params['message'];
+    if (message is! Map<String, dynamic>) {
+      _a2aRpcError(req, id, -32602, 'params.message wajib object');
+      return;
+    }
+    final parts = message['parts'];
+    if (parts is! List || parts.isEmpty) {
+      _a2aRpcError(req, id, -32602, 'message.parts wajib array non-kosong');
+      return;
+    }
+    final textBuf = StringBuffer();
+    for (final part in parts) {
+      if (part is Map<String, dynamic> &&
+          (part['kind'] == 'text' || part['type'] == 'text') &&
+          part['text'] is String) {
+        textBuf.write(part['text'] as String);
+      }
+    }
+    final text = textBuf.toString().trim();
+    if (text.isEmpty) {
+      _a2aRpcError(req, id, -32602, 'butuh minimal satu text part non-kosong');
+      return;
+    }
+    if (text.length > 400000) {
+      _a2aRpcError(req, id, -32602, 'teks terlalu besar (maks 400.000 char)');
+      return;
+    }
+    final contextId =
+        (message['contextId'] ?? params['contextId'])?.toString() ?? '';
+    final context = contextId.trim().isEmpty ? 'default' : contextId.trim();
+    final taskId = _a2aNewId('a2a-task');
+    String answer;
+    try {
+      answer = await onMessage(InboundMessage(
+        channel: 'a2a',
+        userKey: 'a2a',
+        sessionKey: 'a2a:$context',
+        text: text,
+      ));
+    } catch (err) {
+      final task = <String, dynamic>{
+        'id': taskId,
+        'contextId': context,
+        'status': {'state': 'failed', 'message': '$err'},
+      };
+      _a2aRemember(task);
+      _json(req, {'jsonrpc': '2.0', 'id': id, 'result': task});
+      return;
+    }
+    final task = <String, dynamic>{
+      'id': taskId,
+      'contextId': context,
+      'status': {'state': 'completed'},
+      'artifacts': [
+        {
+          'parts': [
+            {'kind': 'text', 'text': answer},
+          ],
+        },
+      ],
+    };
+    _a2aRemember(task);
+    _json(req, {'jsonrpc': '2.0', 'id': id, 'result': task});
+  }
+
+  void _a2aRemember(Map<String, dynamic> task) {
+    _a2aTasks[task['id'] as String] = task;
+    while (_a2aTasks.length > _a2aMaxTasks) {
+      _a2aTasks.remove(_a2aTasks.keys.first);
+    }
   }
 
   void _json(HttpRequest req, Object data) {

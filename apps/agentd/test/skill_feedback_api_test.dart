@@ -165,4 +165,59 @@ providers:
       client.close();
     }
   });
+
+  test('POST /v1/skills/<slug>/tools memperbarui izin (dedup, in-memory)',
+      () async {
+    final res = await post('/v1/skills/deploy-helper/tools', {
+      'tools': ['shell', 'shell', 'browser_open'],
+    });
+    expect(res['status'], 200);
+    expect(res['tools'], ['shell', 'browser_open']);
+    expect(rt.skills.get('deploy-helper')!.tools, ['shell', 'browser_open']);
+  });
+
+  test('POST /v1/skills/<slug>/tools: skill asing & body invalid', () async {
+    final missing = await post('/v1/skills/tidak-ada/tools', {
+      'tools': ['shell'],
+    });
+    expect(missing['error'], contains('not found'));
+
+    final invalid = await post('/v1/skills/deploy-helper/tools', {
+      'tools': 'shell',
+    });
+    expect(invalid['error'], contains('list of strings'));
+  });
+
+  test('POST /v1/skills/<slug>/tools persist ke frontmatter SKILL.md',
+      () async {
+    final skillDir = Directory('${temp.path}/skills/persisted');
+    await skillDir.create(recursive: true);
+    final skillFile = File('${skillDir.path}/SKILL.md');
+    await skillFile.writeAsString('''---
+name: persisted
+description: skill dengan file
+tools: [old_tool]
+version: 1
+---
+body
+''');
+    final loaded = SkillParser.parse(
+      await skillFile.readAsString(),
+      slug: 'persisted',
+      path: skillFile.path,
+    )!;
+    rt.skills.register(loaded);
+
+    final res = await post('/v1/skills/persisted/tools', {
+      'tools': ['new_tool_a', 'new_tool_b'],
+    });
+    expect(res['status'], 200);
+    expect(res['tools'], ['new_tool_a', 'new_tool_b']);
+
+    final reloaded = SkillParser.parse(
+      await skillFile.readAsString(),
+      slug: 'persisted',
+    )!;
+    expect(reloaded.tools, ['new_tool_a', 'new_tool_b']);
+  });
 }

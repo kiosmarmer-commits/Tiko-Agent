@@ -36,4 +36,9 @@ abstract class SkillApi {
 
   /// Rollback a skill to a previous version.
   Future<Map<String, dynamic>> rollbackSkill(HttpRequest req, String slug);
+
+  /// R4 (docs/26 §5): edit izin tools skill — body `tools` (list string,
+  /// dedup, maks 64). Persist ke frontmatter `tools:` SKILL.md bila skill
+  /// punya path; in-memory only untuk skill tanpa file.
+  Future<Map<String, dynamic>> updateSkillTools(HttpRequest req, String slug);
 }
