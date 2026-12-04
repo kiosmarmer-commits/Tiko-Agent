@@ -31,9 +31,9 @@ void main() {
           handler: (args) async {
             final answers = args['inputResponses'] as Map<String, dynamic>?;
             if (answers == null || answers['opcode'] == null) {
-              return McpToolResult(
+              return const McpToolResult(
                 text: 'butuh input',
-                inputRequests: const {
+                inputRequests: {
                   'opcode': {
                     'method': 'elicitation/create',
                     'params': {'message': 'Sebutkan opcode'},

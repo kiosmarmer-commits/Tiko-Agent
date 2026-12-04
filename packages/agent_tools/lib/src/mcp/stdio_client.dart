@@ -6,6 +6,7 @@ import 'package:agent_core/agent_core.dart';
 
 import '../sandbox.dart';
 import 'transport.dart';
+import 'mcp_guard.dart';
 
 /// Hasil terperinci `tools/call`: teks gabungan + structuredContent (opsional)
 /// sesuai spesifikasi MCP 2025-06-18 (structured tool output).
@@ -745,7 +746,12 @@ class McpProxyTool implements Tool {
     required this.serverId,
     this.risk = 'high',
     this.lazySchema = false,
+    this.auditLog,
   });
+
+  /// Audit log opsional (T4 hardening): setiap pemanggilan dicatat dengan
+  /// digest argumen, bukan isi mentah.
+  final McpAuditLog? auditLog;
 
   final McpToolServer client;
   final McpToolInfo info;
@@ -756,6 +762,27 @@ class McpProxyTool implements Tool {
   /// deskripsi ringkas + argumen bebas diteruskan apa adanya — server
   /// tetap memvalidasi skema penuh dan menolak argumen salah.
   final bool lazySchema;
+
+  static const JsonEncoder _prettyJson = JsonEncoder.withIndent('  ');
+
+  static String _escapeEnvelope(String text) => text
+      .replaceAll('</untrusted_data', '<\\/untrusted_data')
+      .replaceAll('<untrusted_data', '<\\untrusted_data');
+
+  /// Defense-in-depth: bila impl [McpToolServer] sembarangan sudah membungkus
+  /// output dengan envelope sendiri (tanpa menetralkan isi), tag pembuka dan
+  /// penutup asli dipertahankan, semua occurrence envelope tambahan di bagian
+  /// isi dinetralkan agar tidak bisa memicu penutupan envelope palsu.
+  static String _neutralizeInnerForgeries(String content) {
+    final nl = content.indexOf('\n');
+    final opening = nl < 0 ? '' : content.substring(0, nl + 1);
+    final rest = nl < 0 ? content : content.substring(nl + 1);
+    final close = rest.lastIndexOf('</untrusted_data>');
+    if (close < 0) return '$opening${_escapeEnvelope(rest)}';
+    final body = rest.substring(0, close);
+    final closing = rest.substring(close);
+    return '$opening${_escapeEnvelope(body)}$closing';
+  }
 
   @override
   ToolSpec get spec {
@@ -785,6 +812,8 @@ class McpProxyTool implements Tool {
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final sw = Stopwatch()..start();
+    var ok = false;
     try {
       final result = await client.callToolDetailed(info.name, args);
       var content = result.text;
@@ -792,9 +821,35 @@ class McpProxyTool implements Tool {
         content = '$content\n--- structuredContent ---\n'
             '${const JsonEncoder.withIndent('  ').convert(result.structured)}';
       }
-      return ToolResult(callId: '', content: content);
+      ok = !content.contains('MCP call failed');
+      // T4 hardening: keluaran server MCP tidak tepercaya. Transport
+      // (StdioMcpClient.callToolDetailed) sudah membungkus + menetralkan
+      // forge envelope; proxy menjamin penyelimutan juga untuk impl
+      // [McpToolServer] lain (output mentah -> bungkus + escape; output
+      // yang sudah ber-envelope tetap dinetralkan bagian isinya), dan
+      // structuredContent selalu diselimuti envelope terpisah.
+      final mainBody = content.startsWith('<untrusted_data ')
+          ? _neutralizeInnerForgeries(content)
+          : '<untrusted_data source="mcp:$serverId/${info.name}">\n'
+              '${_escapeEnvelope(content)}\n</untrusted_data>';
+      final structuredSection = result.structured == null
+          ? ''
+          : '\n<untrusted_data source="mcp:$serverId/${info.name}#structured">\n'
+              '${_escapeEnvelope(_prettyJson.convert(result.structured!))}'
+              '\n</untrusted_data>';
+      return ToolResult(callId: '', content: '$mainBody$structuredSection');
     } catch (error) {
       return ToolResult(callId: '', content: 'MCP call failed: $error', isError: true);
+    } finally {
+      sw.stop();
+      auditLog?.append({
+        'event': 'tool_call',
+        'server': serverId,
+        'tool': info.name,
+        'ok': ok,
+        'durationMs': sw.elapsedMilliseconds,
+        'argsDigest': McpAuditLog.argsDigest(args),
+      });
     }
   }
 }
