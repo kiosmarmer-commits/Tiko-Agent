@@ -31,6 +31,8 @@ import 'attachment_ingest.dart';
 import 'context_file.dart';
 import 'estop.dart';
 import 'event_hooks.dart';
+import 'tool_hooks.dart';
+import 'plan_execute_runtime.dart';
 import 'script_repair_advisor.dart';
 import 'config_store.dart';
 import 'swarm_control.dart';
@@ -479,6 +481,25 @@ class DoctorCheck {
 /// Single composition root shared by CLI, daemon/API, Flutter and gateways
 /// (PRD P0 #1). Everything stateful (sessions, memory, audit) lives here so
 /// that every surface sees the same profile, sessions and providers.
+/// R3 tool hooks (docs/26 §4): bungkus executor dengan [HookedToolExecutor]
+/// bila config punya aturan `tool_hooks:`; tanpa aturan → executor asli
+/// (nol overhead). Golden evaluator terisolasi (buildGoldenEvaluator)
+/// sengaja TIDAK dibungkus agar metrik eval tetap deterministik.
+ToolExecutor _withToolHooks(
+  ToolExecutor inner,
+  List<ToolHookRuleConfig> rules,
+  EventBus events,
+  String workspace,
+) =>
+    rules.isEmpty
+        ? inner
+        : HookedToolExecutor(
+            inner: inner,
+            rules: rules,
+            events: events,
+            workspace: workspace,
+          );
+
 class TikoRuntime {
   TikoRuntime._({
     required this.config,
@@ -1975,7 +1996,12 @@ class TikoRuntime {
     // execution. Both see the fully-loaded registry.
     rt.registry.register(ToolSearchTool(() => rt.registry.specs));
     rt.registry.register(ExecuteCodeTool(
-      executor: RegistryToolExecutor(rt.registry),
+      executor: _withToolHooks(
+        RegistryToolExecutor(rt.registry),
+        cfg.toolHooks,
+        rt.events,
+        workspace,
+      ),
       gate: rt.buildGate(),
     ));
     // ALG-04, P1-09: the subagent tool only works with a runner that executes
@@ -3216,6 +3242,22 @@ class TikoRuntime {
         userKey: userKey,
       );
     }
+    // R1 plan-execute (docs/26 §3): `/plan-execute <tujuan>` ditangani
+    // pra-kunci (pola /btw) supaya langkah-langkahnya — yang memanggil
+    // chatWithStatus per-sesi — tidak re-entran ke SessionLock sesi utama.
+    // Nonaktif (`agent.plan_execute` false) → diperlakukan sebagai chat
+    // biasa (fail-closed, opt-in).
+    final planCmd = _parsePlanExecuteCommand(text);
+    if (planCmd != null && config.agentPlanExecute) {
+      return _planExecuteCommand(
+        planCmd,
+        sessionId: sessionId,
+        channel: channel,
+        userKey: userKey,
+        confirm: confirm,
+        onTextDelta: onTextDelta,
+      );
+    }
     final inputPreview = _sanitizer.output(
       text.length > 240 ? '${text.substring(0, 240)}…' : text,
     );
@@ -3826,7 +3868,12 @@ class TikoRuntime {
         tirith,
         channel,
       );
-      final toolExecutor = RegistryToolExecutor(registry);
+      final toolExecutor = _withToolHooks(
+        RegistryToolExecutor(registry),
+        config.toolHooks,
+        events,
+        workspace,
+      );
       Future<bool> confirmViaApproval(ToolCall call, Session sess) async {
           final risk = registry.get(call.name)?.spec.risk ?? 'high';
           // Fase 39 (smart approvals): otorisasi tersimpan yang masih aktif
@@ -6299,6 +6346,131 @@ class TikoRuntime {
   }
 
   /// Parse perintah `/btw <pertanyaan>`; null bila bukan /btw.
+  Future<ChatRunResult> _planExecuteCommand(
+    _PlanExecuteCommand cmd, {
+    required String sessionId,
+    required String channel,
+    required String userKey,
+    Future<bool> Function(ToolCall call, Session session, String approvalId)?
+        confirm,
+    void Function(String delta)? onTextDelta,
+  }) async {
+    const maxSteps = 6;
+    if (cmd.goal.isEmpty) {
+      return const ChatRunResult(
+        text: 'Pakai: /plan-execute <tujuan>',
+        success: false,
+      );
+    }
+    events.emit('plan_execute.started', {
+      'session': sessionId,
+      'goal': cmd.goal,
+    });
+    final planRun = await chatWithStatus(
+      buildPlanExecutePrompt(cmd.goal, maxSteps: maxSteps),
+      sessionId: '$sessionId/plan',
+      channel: channel,
+      userKey: userKey,
+      internalCommand: true,
+    );
+    final steps = parsePlanExecuteSteps(planRun.text, maxSteps: maxSteps);
+    if (steps.isEmpty) {
+      events.emit('plan_execute.finished', {
+        'session': sessionId,
+        'ok': false,
+        'reason': 'plan_parse_empty',
+      });
+      return ChatRunResult(
+        text: 'Gagal menyusun rencana dari model (format '
+            '`N. langkah :: kriteria` tidak ditemukan).\n\nJawaban model:\n\n'
+            '${planRun.text.trim()}',
+        success: false,
+        retryable: true,
+      );
+    }
+    final outcomes = <PlanStepOutcome>[];
+    for (var i = 0; i < steps.length; i++) {
+      final step = steps[i];
+      onTextDelta?.call('\n[langkah ${step.index}/${steps.length}] '
+          '${step.text}\n');
+      var attempt = await chatWithStatus(
+        buildPlanExecuteStepPrompt(
+          goal: cmd.goal,
+          step: step,
+          total: steps.length,
+        ),
+        sessionId: '$sessionId/plan/${step.index}',
+        channel: channel,
+        userKey: userKey,
+        confirm: confirm,
+        internalCommand: true,
+      );
+      var retried = false;
+      if (!attempt.success) {
+        retried = true;
+        attempt = await chatWithStatus(
+          buildPlanExecuteStepPrompt(
+            goal: cmd.goal,
+            step: step,
+            total: steps.length,
+            priorFailure: attempt.text.trim().length > 500
+                ? '${attempt.text.trim().substring(0, 500)}\u2026'
+                : attempt.text.trim(),
+          ),
+          sessionId: '$sessionId/plan/${step.index}',
+          channel: channel,
+          userKey: userKey,
+          confirm: confirm,
+          internalCommand: true,
+        );
+      }
+      final outcome = PlanStepOutcome(
+        step: step,
+        done: attempt.success,
+        skipped: !attempt.success,
+        notes: attempt.text.trim(),
+      );
+      outcomes.add(outcome);
+      events.emit('plan_execute.step', {
+        'session': sessionId,
+        'index': step.index,
+        'done': outcome.done,
+        'skipped': outcome.skipped,
+        'retried': retried,
+      });
+    }
+    final verifyRun = await chatWithStatus(
+      buildPlanExecuteVerifyPrompt(goal: cmd.goal, outcomes: outcomes),
+      sessionId: '$sessionId/plan/verify',
+      channel: channel,
+      userKey: userKey,
+      internalCommand: true,
+    );
+    final report = buildPlanExecuteReport(
+      goal: cmd.goal,
+      outcomes: outcomes,
+      verification: verifyRun.text,
+    );
+    final allDone = outcomes.every((o) => o.done);
+    events.emit('plan_execute.finished', {
+      'session': sessionId,
+      'ok': allDone,
+      'steps': steps.length,
+      'done': outcomes.where((o) => o.done).length,
+      'skipped': outcomes.where((o) => o.skipped).length,
+    });
+    return ChatRunResult(text: report, success: allDone);
+  }
+
+  _PlanExecuteCommand? _parsePlanExecuteCommand(String text) {
+    final trimmed = text.trim();
+    if (!RegExp(r'^/plan-execute(?:\s|$)', caseSensitive: false)
+        .hasMatch(trimmed)) {
+      return null;
+    }
+    return _PlanExecuteCommand(goal: trimmed.substring('/plan-execute'.length).trim());
+  }
+
   _BtwCommand? _parseBtwCommand(String text) {
     final trimmed = text.trim();
     if (!RegExp(r'^/btw(?:\s|$)', caseSensitive: false).hasMatch(trimmed)) {
@@ -7834,6 +8006,12 @@ Map<String, String> _parseOtelHeaders(String raw) {
 class _ModelCommand {
   const _ModelCommand({required this.arg});
   final String arg;
+}
+
+class _PlanExecuteCommand {
+  const _PlanExecuteCommand({required this.goal});
+
+  final String goal;
 }
 
 class _BtwCommand {

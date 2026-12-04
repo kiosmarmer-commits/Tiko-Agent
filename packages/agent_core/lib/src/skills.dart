@@ -31,7 +31,7 @@ class Skill {
   final String description;
   final String body;
   final List<String> triggers;
-  final List<String> tools;
+    List<String> tools;
   final int version;
   SkillStatus status;
   int uses;

@@ -4,6 +4,8 @@ import 'package:agent_core/agent_core.dart' show parseServiceTier;
 import 'package:agent_providers/agent_providers.dart' show findProviderPreset;
 import 'package:yaml/yaml.dart';
 
+import 'config_migrations.dart';
+
 /// One provider entry under `providers.chat.<id>`.
 class ProviderConfig {
   const ProviderConfig({
@@ -478,6 +480,99 @@ class HookRuleConfig {
       webhookUrl: (webhook == null || webhook.isEmpty) ? null : webhook,
       script: (script == null || script.isEmpty) ? null : script,
       timeoutSec: timeout is int ? timeout : 30,
+      env: envRaw is Map
+          ? {
+              for (final e in envRaw.entries) '${e.key}': '${e.value}',
+            }
+          : const {},
+    );
+  }
+}
+
+/// Aturan tool hook per-tool (R3, paritas Claude Code PreToolUse/PostToolUse
+/// — docs/26 §4): script workspace dijalankan sebelum (phase `pre`, exit 2 =
+/// tolak) atau sesudah (phase `post`, observasional) tool call tertentu.
+/// Fail-closed: phase hanya pre|post, script relatif workspace, timeout 1..120.
+class ToolHookRuleConfig {
+  const ToolHookRuleConfig({
+    required this.phase,
+    required this.tool,
+    required this.script,
+    this.timeoutSec = 30,
+    this.env = const {},
+  });
+
+  /// Fase hook: `pre` (sebelum tool; exit 2 menolak) atau `post`.
+  final String phase;
+
+  /// Nama tool, atau `*` untuk semua tool.
+  final String tool;
+
+  /// Path script relatif di dalam workspace — dijalankan via `sh` dengan
+  /// env minimal `TIKO_TOOL`/`TIKO_TOOL_ARGS_JSON`/`TIKO_HOOK_PHASE`.
+  final String script;
+
+  /// Batas waktu 1..120 detik (divalidasi di parser).
+  final int timeoutSec;
+
+  /// Variabel env tambahan non-rahasia untuk script hook.
+  final Map<String, String> env;
+
+  Map<String, dynamic> toJson() => {
+        'phase': phase,
+        'tool': tool,
+        'script': script,
+        'timeout_sec': timeoutSec,
+        'env': env,
+      };
+
+  /// Validasi satu aturan dari payload JSON (API/GUI). Konsisten dengan
+  /// parser config `_parseToolHooks`.
+  static List<String> validateJson(Map<String, dynamic> raw) {
+    final errors = <String>[];
+    final phase = raw['phase'];
+    if (phase is! String || (phase != 'pre' && phase != 'post')) {
+      errors.add("phase harus 'pre' atau 'post'");
+    }
+    final tool = raw['tool'];
+    if (tool is! String || tool.trim().isEmpty) {
+      errors.add('tool harus nama tool non-kosong atau *');
+    }
+    final script = raw['script'];
+    final scriptPath = script is String ? script.trim() : null;
+    if (scriptPath == null ||
+        scriptPath.isEmpty ||
+        scriptPath.startsWith('/') ||
+        scriptPath.startsWith('~') ||
+        scriptPath.split('/').contains('..')) {
+      errors.add(
+          'script harus path relatif dalam workspace (tanpa .. atau absolut)');
+    }
+    final timeout = raw['timeout_sec'];
+    if (timeout != null &&
+        (timeout is! int || timeout < 1 || timeout > 120)) {
+      errors.add('timeout_sec harus integer 1..120');
+    }
+    final env = raw['env'];
+    if (env != null) {
+      if (env is! Map ||
+          env.keys.any((k) => k is! String) ||
+          env.values.any((v) => v is! String)) {
+        errors.add('env harus mapping string');
+      }
+    }
+    return errors;
+  }
+
+  /// Bangun aturan dari payload JSON yang sudah lolos [validateJson];
+  /// field tidak dikenal diabaikan.
+  static ToolHookRuleConfig fromJson(Map<String, dynamic> raw) {
+    final envRaw = raw['env'];
+    return ToolHookRuleConfig(
+      phase: (raw['phase'] as String).trim(),
+      tool: (raw['tool'] as String).trim(),
+      script: (raw['script'] as String).trim(),
+      timeoutSec: raw['timeout_sec'] is int ? raw['timeout_sec'] as int : 30,
       env: envRaw is Map
           ? {
               for (final e in envRaw.entries) '${e.key}': '${e.value}',
@@ -979,6 +1074,7 @@ class TikoConfig {
     this.memoryProviders = const [],
     this.processPlugins = const [],
     this.hooks = const [],
+    this.toolHooks = const [],
     this.searxngBaseUrl = 'http://127.0.0.1:8080',
     this.tavilyApiKeyRef,
     this.brightdataApiKeyRef,
@@ -1008,6 +1104,7 @@ class TikoConfig {
     this.agentComputerUse = false,
     this.agentDbSearchPaths = const [],
     this.agentRagHyde = false,
+    this.agentPlanExecute = false,
     this.agentNlToSql = false,
     this.agentErrorRecall = true,
     this.agentAutoTitle = true,
@@ -1229,6 +1326,9 @@ class TikoConfig {
 
   /// Aturan event hook (Hermes-parity P1); kosong = fitur nonaktif.
   final List<HookRuleConfig> hooks;
+
+  /// Aturan tool hook per-tool (R3, docs/26 §4); kosong = fitur nonaktif.
+  final List<ToolHookRuleConfig> toolHooks;
   final String searxngBaseUrl;
 
   /// SecretRef `env:TAVILY_API_KEY` untuk cadangan Tavily (AGD-04 §7);
@@ -1292,6 +1392,11 @@ class TikoConfig {
   /// dokumen hipotetis dibangkitkan LLM auxiliar per query retrieval;
   /// menambah biaya satu panggilan LLM per rag_query.
   final bool agentRagHyde;
+
+  /// R1 plan-execute (docs/26 §3) — `/plan-execute <tujuan>` opt-in
+  /// (`agent.plan_execute`, default false): rencana dieksekusi langkah-per-
+  /// langkah via turn chat per-sesi dengan gate kebijakan/approval penuh.
+  final bool agentPlanExecute;
 
   /// R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
   /// default false): tool `nl_to_sql` menerjemahkan pertanyaan bahasa
@@ -1544,6 +1649,7 @@ class TikoConfig {
     // ---- plugins.process ----
     final processPluginsCfg = _parseProcessPlugins(sec('plugins'), issues);
     final hooksCfg = _parseHooks(issues, root: root);
+    final toolHooksCfg = _parseToolHooks(issues, root: root);
 
     // ---- scheduler.duplicate_policy ----
     var schedulerDuplicatePolicy = 'resend';
@@ -2344,6 +2450,7 @@ class TikoConfig {
       memoryProviders: memoryProvidersCfg,
       processPlugins: processPluginsCfg,
       hooks: hooksCfg,
+      toolHooks: toolHooksCfg,
       toolsDisabled: toolsDisabled,
       webhookOutbound: _parseWebhooks(issues, root: root),
       review: _parseReview(root),
@@ -2425,6 +2532,9 @@ class TikoConfig {
       agentRagHyde:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['rag_hyde'] == true,
+      agentPlanExecute:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['plan_execute'] == true,
       agentNlToSql:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['nl_to_sql'] == true,
@@ -2961,6 +3071,93 @@ class TikoConfig {
   }
 
   /// Hermes webhook outbound (`agent/webhook_outbound.py`): parser config
+  /// Aturan tool hook per-tool (R3, docs/26 §4): daftar mapping di
+  /// `tool_hooks:`. Fail-closed: aturan invalid dilompati dengan issue
+  /// eksplisit (pola sama dengan `_parseHooks`).
+  static List<ToolHookRuleConfig> _parseToolHooks(
+    List<ConfigIssue> issues, {
+    required YamlMap root,
+  }) {
+    final raw = root['tool_hooks'];
+    if (raw == null) return const [];
+    if (raw is! YamlList) {
+      issues.add(
+          const ConfigIssue(fatal: false, 'tool_hooks', 'harus berupa daftar mapping'));
+      return const [];
+    }
+    final out = <ToolHookRuleConfig>[];
+    for (var i = 0; i < raw.length; i++) {
+      final entry = raw[i];
+      if (entry is! YamlMap) {
+        issues.add(
+            ConfigIssue(fatal: false, 'tool_hooks[$i]', 'harus berupa mapping'));
+        continue;
+      }
+      final phase = entry['phase'];
+      if (phase is! String || (phase.trim() != 'pre' && phase.trim() != 'post')) {
+        issues.add(ConfigIssue(fatal: false,
+          'tool_hooks[$i].phase',
+          "harus 'pre' atau 'post'",
+        ));
+        continue;
+      }
+      final tool = entry['tool'];
+      if (tool is! String || tool.trim().isEmpty) {
+        issues.add(ConfigIssue(fatal: false,
+          'tool_hooks[$i].tool',
+          'harus nama tool non-kosong atau *',
+        ));
+        continue;
+      }
+      final script = entry['script'];
+      final scriptPath = script is String ? script.trim() : null;
+      if (scriptPath == null ||
+          scriptPath.isEmpty ||
+          scriptPath.startsWith('/') ||
+          scriptPath.startsWith('~') ||
+          scriptPath.split('/').contains('..')) {
+        issues.add(ConfigIssue(fatal: false,
+          'tool_hooks[$i].script',
+          'harus path relatif di dalam workspace (tanpa .. atau absolut)',
+        ));
+        continue;
+      }
+      var timeoutSec = 30;
+      final rawTimeout = entry['timeout_sec'];
+      if (rawTimeout != null) {
+        if (rawTimeout is! int || rawTimeout < 1 || rawTimeout > 120) {
+          issues.add(ConfigIssue(fatal: false,
+            'tool_hooks[$i].timeout_sec',
+            'harus berupa integer antara 1 dan 120',
+          ));
+          continue;
+        }
+        timeoutSec = rawTimeout;
+      }
+      final env = <String, String>{};
+      final rawEnv = entry['env'];
+      if (rawEnv is YamlMap) {
+        for (final e in rawEnv.entries) {
+          env['${e.key}'] = '${e.value}';
+        }
+      } else if (rawEnv != null) {
+        issues.add(ConfigIssue(fatal: false,
+          'tool_hooks[$i].env',
+          'harus berupa mapping string',
+        ));
+        continue;
+      }
+      out.add(ToolHookRuleConfig(
+        phase: phase.trim(),
+        tool: tool.trim(),
+        script: scriptPath,
+        timeoutSec: timeoutSec,
+        env: env,
+      ));
+    }
+    return out;
+  }
+
   /// `webhooks.outbound` (daftar mapping `url`/`secret`/`events`). Fail-open:
   /// entri invalid dilompati dengan issue eksplisit, tanpa menggagalkan start.
   static List<OutboundWebhookConfig> _parseWebhooks(
@@ -3602,6 +3799,23 @@ memory:
         defaults,
         [ConfigIssue(path, 'file config tidak ditemukan, memakai default', fatal: false)],
       );
+    }
+    // R5 config migrations (docs/26 §6): migrasikan skema lama ke versi
+    // terkini sebelum parse; config lebih baru dari runtime ditolak
+    // fail-closed (tidak pernah menebak arti field yang belum dikenal).
+    try {
+      final applied = migrateConfigFile(path);
+      if (applied.isNotEmpty) {
+        final issues = <ConfigIssue>[
+          for (final m in applied)
+            ConfigIssue(path, 'migrasi skema diterapkan: $m', fatal: false),
+        ];
+        final (cfg, parsed) = parse(f.readAsStringSync());
+        return (cfg, [...issues, ...parsed]);
+      }
+    } on StateError catch (e) {
+      final (defaults, _) = parse('');
+      return (defaults, [ConfigIssue(path, e.message, fatal: true)]);
     }
     return parse(f.readAsStringSync());
   }

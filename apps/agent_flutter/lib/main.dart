@@ -1296,6 +1296,16 @@ class _AgentAppState extends State<AgentApp> {
     return ok;
   }
 
+  /// R4: edit izin tools skill dari detail sheet; sukses diikuti refresh.
+  Future<bool> _updateSkillTools(String slug, List<String> tools) async {
+    final ok = await repo.updateSkillTools(slug, tools);
+    if (ok) {
+      if (mounted) setState(() => adminError = null);
+      unawaited(refreshAdmin());
+    }
+    return ok;
+  }
+
   Future<void> _mutateBots(Future<void> Function() action) async {
     await action();
     if (mounted) setState(() => adminError = null);
@@ -1847,6 +1857,7 @@ class _AgentAppState extends State<AgentApp> {
           error: adminError,
           onRefresh: refreshAdmin,
           onFeedback: _sendSkillFeedback,
+          onUpdateTools: _updateSkillTools,
           onEvaluate: repo.evaluateSkill,
           onApprove: repo.approveSkill,
           onRollback: repo.rollbackSkill,
