@@ -43,6 +43,9 @@ class HookedToolExecutor implements ToolExecutor {
 
   List<ToolHookRuleConfig> _rules;
 
+  /// Aturan aktif saat ini (snapshot read-only untuk CRUD/GUI).
+  List<ToolHookRuleConfig> get rules => _rules;
+
   /// Ganti daftar aturan secara atomik (config reload / CRUD).
   void updateRules(List<ToolHookRuleConfig> next) {
     _rules = List.unmodifiable(next);
