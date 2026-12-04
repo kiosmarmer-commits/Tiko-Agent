@@ -1,0 +1,103 @@
+# 27 — A2A v1.0 Conformance: tasks/list, tasks/cancel, tasks/resubscribe, A2A-Version
+
+> Tanggal: 2026-12 · Status: **implemented** (`packages/agent_tools/lib/src/a2a_server.dart`,
+> test `packages/agent_tools/test/a2a_v1_conformance_test.dart`)
+> Referensi eksternal: [A2A Protocol specification v1.0](https://a2a-protocol.org) —
+> §3.1.4 `tasks/list`, §3.1.5 `tasks/cancel`, §3.1.6 `tasks/resubscribe`.
+
+## Konteks
+
+Server A2A standalone Tiko (`A2aHttpServer`, dijalankan via CLI `tiko a2a`)
+sebelumnya hanya mendukung `message/send`, `message/stream`, dan `tasks/get`
+(docs/26 §1). Audit conformance terhadap spec A2A v1.0 menemukan tiga operasi
+task management yang wajib ada dan validasi header `A2A-Version`. Semuanya
+kini implemented secara **additive** — tidak ada signature publik yang berubah.
+
+## Yang ditambahkan
+
+### `tasks/list` (spec §3.1.4)
+
+- Filter `contextId` dan `status` (string equality).
+- Paginasi cursor: `pageSize` (int, clamp 1–100, default 50) dan
+  `pageToken` (offset string; tidak valid → `-32602`).
+- Respons wajib sesuai spec: `nextPageToken` (`''` saat halaman habis),
+  `pageSize`, `totalSize`.
+- Urutan: `status.timestamp` terbaru dulu (ISO-8601 UTC), tie-break `id` desc.
+- Artifacts **dihilangkan** kecuali `includeArtifacts: true`.
+
+### `tasks/cancel` (spec §3.1.5)
+
+- Task in-flight (ada completer pembatalan aktif) → dibatalkan: respons
+  langsung berisi objek Task state `canceled`; jalur eksekusi (`message/send`
+  atau `message/stream`) kemudian menulis state final `canceled` dan
+  memancarkan event terminal.
+- Task sudah terminal → `-32002` TaskNotCancelable.
+- Task tak dikenal → `-32001` TaskNotFound.
+- **Keterbukaan jujur**: handler yang kalah race pembatalan tetap berjalan di
+  background sampai selesai/timeout (Dart tidak memaksa hentikan eksekusi
+  tanpa isolate terpisah); hasilnya dibuang — tidak pernah tersimpan atau
+  dikirim sebagai jawaban.
+
+### `tasks/resubscribe` (spec §3.1.6)
+
+- Sambung ulang ke aliran SSE task yang dibuat via `message/stream` dan masih
+  berjalan. Wajib header `Accept: text/event-stream` (fail-closed → `-32602`).
+- Event pertama **wajib** berupa objek Task (state terkini, biasanya
+  `working`), lalu event status berikutnya sampai state terminal
+  (`completed`/`failed`/`canceled`/`rejected`) atau `final: true`.
+- Task non-streaming (dibuat via `message/send`) atau sudah terminal →
+  `-32004` UnsupportedOperation (rekomendasi: `tasks/get`).
+- Satu langganan aktif per task; langganan kedua → `-32004`.
+
+### Record task in-flight `working`
+
+Setiap `message/send`/`message/stream` kini menyimpan record task state
+`working` (dengan `status.timestamp` ISO-8601 UTC dan `contextId`) sebelum
+handler berjalan, sehingga `tasks/get`, `tasks/list`, dan `tasks/cancel`
+melihat task sejak awal — bukan hanya setelah selesai.
+
+### Header `A2A-Version`
+
+- Tidak ada / kosong → permissive (asumsi klien 0.3, sesuai spec).
+- Diisi dan major ≠ 1 (atau format tidak valid) → HTTP 400 dengan error
+  JSON-RPC `-32600`.
+
+### Agent Card
+
+Kini memuat `preferredTransport: 'JSONRPC'` (rekomendasi discovery spec v1.0).
+
+## Kode error yang dipakai
+
+| Kode | Arti |
+|---|---|
+| `-32001` | TaskNotFound |
+| `-32002` | TaskNotCancelable |
+| `-32004` | UnsupportedOperation (resubscribe ke task non-streaming/terminal) |
+| `-32600` | Invalid Request (header `A2A-Version` tidak didukung) |
+| `-32601` | Method not found |
+| `-32602` | Invalid params (termasuk `Accept` SSE hilang, `pageToken` rusak) |
+| `-32700` | Parse error |
+
+## Batasan jujur
+
+- Granularitas tetap **satu turn utuh** per handler (bukan token-demi-token).
+- Resubscribe hanya untuk task streaming; tidak ada replay event lama di luar
+  event yang belum dikonsumsi (buffer single-subscription sejak awal turn).
+- Pembatalan bersifat kooperatif (lihat catatan jujur di atas).
+- Tidak ada binding gRPC / HTTP+JSON; hanya JSON-RPC over HTTP.
+- Bearer token statis satu-server; belum ada per-client auth scheme.
+
+## Endpoint daemon `/v1/a2a` (agent_gateway)
+
+Endpoint embedded di daemon utama (`agent_gateway`, docs/26 §1) masih subset
+(`message/send`, `message/stream`, `tasks/get`). Conformance penuh v1.0 saat
+ini ada di server standalone `A2aHttpServer` (`tiko a2a`). Menyamakan keduanya
+adalah kerja lanjutan.
+
+## Verifikasi
+
+- `dart analyze --fatal-warnings` di `packages/agent_tools`: 0 issue.
+- `dart test` di `packages/agent_tools`: 750 test lolos, termasuk 10 test baru
+  `a2a_v1_conformance_test.dart`.
+- `python3 scripts/audit_empty_catch.py .`: PASS (146 catch bertanda
+  best-effort).

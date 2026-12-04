@@ -72,7 +72,7 @@ tiko chat
 - Delivery wrapper menyediakan timeout, retry terbatas, exponential backoff, dan close forwarding.
 - LINE memiliki webhook routing dan validasi HMAC signature.
 - Scheduler mendukung cron, IANA timezone/DST, retry, dan acknowledgement.
-- Interop A2A (Agent2Agent, docs/26 §1): Agent Card di `/.well-known/agent-card.json` dan JSON-RPC 2.0 di `POST /v1/a2a` — `message/send`, `message/stream` (SSE `text/event-stream` dengan urutan status `submitted → working → completed/failed`), dan `tasks/get`.
+- Interop A2A (Agent2Agent, docs/26 §1): Agent Card di `/.well-known/agent-card.json` dan JSON-RPC 2.0 di `POST /v1/a2a` — `message/send`, `message/stream` (SSE `text/event-stream` dengan urutan status `submitted → working → completed/failed`), dan `tasks/get`. Server standalone `tiko a2a` conformant A2A v1.0 penuh (docs/27): tambahan `tasks/list` (filter + paginasi cursor), `tasks/cancel` (in-flight), dan `tasks/resubscribe` (event pertama objek Task).
 
 ### Smart home
 
