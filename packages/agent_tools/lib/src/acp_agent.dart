@@ -59,6 +59,193 @@ typedef AcpSessionLoader = Future<List<AcpHistoryEntry>?> Function(
   String sessionId,
 );
 
+/// Kapabilitas sisi klien yang dideklarasikan host di params `initialize`
+/// (spesifikasi Zed ACP). Default semua `false` (fail-closed): bridge
+/// [AcpClientBridge] menolak memanggil method yang tidak dideklarasikan.
+class AcpClientCapabilities {
+  const AcpClientCapabilities({
+    this.fsRead = false,
+    this.fsWrite = false,
+    this.terminal = false,
+  });
+
+  factory AcpClientCapabilities.fromParams(dynamic params) {
+    final map = params is Map<String, dynamic> ? params : const {};
+    final caps = map['clientCapabilities'];
+    final c = caps is Map<String, dynamic> ? caps : const {};
+    final fs = c['fs'];
+    final f = fs is Map<String, dynamic> ? fs : const {};
+    return AcpClientCapabilities(
+      fsRead: f['readTextFile'] == true,
+      fsWrite: f['writeTextFile'] == true,
+      terminal: c['terminal'] == true,
+    );
+  }
+
+  final bool fsRead;
+  final bool fsWrite;
+  final bool terminal;
+}
+
+/// Error yang dilempar bila klien menjawab request agent dengan error
+/// JSON-RPC (mis. file tidak ditemukan, izin ditolak host).
+class AcpClientRequestException implements Exception {
+  AcpClientRequestException(this.code, this.message);
+
+  final int code;
+  final String message;
+
+  @override
+  String toString() => 'AcpClientRequestException($code): $message';
+}
+
+/// Hasil `session/request_permission`: `selected` false berarti klien
+/// membatalkan (outcome `cancelled`), bukan error.
+class AcpPermissionOutcome {
+  const AcpPermissionOutcome({required this.selected, this.optionId});
+
+  final bool selected;
+  final String? optionId;
+}
+
+/// Jembatan request agent -> klien (O4): sesuai spesifikasi Zed ACP, agent
+/// dapat memanggil method di sisi klien dan menunggu respons -- baca/tulis
+/// file via host (`fs/*`), minta izin pengguna (`session/request_permission`),
+/// dan kelola terminal host (`terminal/*`). Semua method melakukan gating
+/// kapabilitas fail-closed sebelum mengirim request.
+class AcpClientBridge {
+  AcpClientBridge({
+    required Future<Map<String, dynamic>> Function(
+      String method,
+      Map<String, dynamic> params,
+    )
+        request,
+    required AcpClientCapabilities Function() capabilities,
+  })  : _request = request,
+        _capabilities = capabilities;
+
+  final Future<Map<String, dynamic>> Function(
+    String method,
+    Map<String, dynamic> params,
+  ) _request;
+  final AcpClientCapabilities Function() _capabilities;
+
+  void _ensure(bool ok, String what) {
+    if (!ok) {
+      throw UnsupportedError(
+        'Klien tidak mendeklarasikan kapabilitas ACP: $what',
+      );
+    }
+  }
+
+  /// `fs/read_text_file` -> seluruh isi file (atau potongan `line`+`limit`).
+  Future<String> fsReadTextFile(
+    String sessionId,
+    String path, {
+    int? line,
+    int? limit,
+  }) async {
+    _ensure(_capabilities().fsRead, 'fs.readTextFile');
+    final result = await _request('fs/read_text_file', {
+      'sessionId': sessionId,
+      'path': path,
+      if (line != null) 'line': line,
+      if (limit != null) 'limit': limit,
+    });
+    return result['content'] as String? ?? '';
+  }
+
+  /// `fs/write_text_file` -- menulis file via host.
+  Future<void> fsWriteTextFile(
+    String sessionId,
+    String path,
+    String content,
+  ) async {
+    _ensure(_capabilities().fsWrite, 'fs.writeTextFile');
+    await _request('fs/write_text_file', {
+      'sessionId': sessionId,
+      'path': path,
+      'content': content,
+    });
+  }
+
+  /// `session/request_permission` -- menampilkan opsi ke pengguna host.
+  Future<AcpPermissionOutcome?> requestPermission({
+    required String sessionId,
+    required List<Map<String, dynamic>> options,
+    Map<String, dynamic>? toolCall,
+  }) async {
+    final result = await _request('session/request_permission', {
+      'sessionId': sessionId,
+      'options': options,
+      if (toolCall != null) 'toolCall': toolCall,
+    });
+    final outcome = result['outcome'];
+    if (outcome is! Map<String, dynamic>) {
+      return const AcpPermissionOutcome(selected: false);
+    }
+    if (outcome['outcome'] == 'selected') {
+      return AcpPermissionOutcome(
+        selected: true,
+        optionId: outcome['optionId'] as String?,
+      );
+    }
+    return const AcpPermissionOutcome(selected: false);
+  }
+
+  /// `terminal/create` -> id terminal baru di host.
+  Future<String> terminalCreate(
+    String sessionId,
+    String command, {
+    List<String>? args,
+    String? cwd,
+    Map<String, String>? env,
+  }) async {
+    _ensure(_capabilities().terminal, 'terminal');
+    final result = await _request('terminal/create', {
+      'sessionId': sessionId,
+      'command': command,
+      if (args != null) 'args': args,
+      if (cwd != null) 'cwd': cwd,
+      if (env != null)
+        'env': [
+          for (final e in env.entries) {'name': e.key, 'value': e.value},
+        ],
+    });
+    return result['terminalId'] as String? ?? '';
+  }
+
+  /// `terminal/wait_for_exit` -> status keluar terminal host.
+  Future<Map<String, dynamic>> terminalWaitForExit(
+    String sessionId,
+    String terminalId,
+  ) async {
+    _ensure(_capabilities().terminal, 'terminal');
+    return _request('terminal/wait_for_exit', {
+      'sessionId': sessionId,
+      'terminalId': terminalId,
+    });
+  }
+
+  /// `terminal/kill` -- memaksa hentikan proses terminal host.
+  Future<void> terminalKill(String sessionId, String terminalId) async {
+    _ensure(_capabilities().terminal, 'terminal');
+    await _request('terminal/kill', {
+      'sessionId': sessionId,
+      'terminalId': terminalId,
+    });
+  }
+
+  /// `terminal/release` -- lepaskan terminal (buffer host dibuang).
+  Future<void> terminalRelease(String sessionId, String terminalId) async {
+    _ensure(_capabilities().terminal, 'terminal');
+    await _request('terminal/release', {
+      'sessionId': sessionId,
+      'terminalId': terminalId,
+    });
+  }
+}
+
 /// Transport-agnostic JSON-RPC 2.0 ACP protocol core.
 ///
 /// [emit] receives every outgoing message (notifications, updates and
@@ -85,12 +272,75 @@ class AcpDispatcher {
 
   final Set<String> _cancelled = {};
 
+  /// Kapabilitas klien dari request `initialize` terakhir (default semua
+  /// false = fail-closed: bridge menolak semua call sebelum initialize).
+  AcpClientCapabilities get clientCapabilities => _clientCapabilities;
+  AcpClientCapabilities _clientCapabilities = const AcpClientCapabilities();
+
+  /// Request agent -> klien yang sedang menunggu respons, di-key id request.
+  final Map<dynamic, Completer<Map<String, dynamic>>> _pendingClient = {};
+  int _clientRequestId = 0;
+  static const int _maxPendingClientRequests = 32;
+  static const Duration _clientRequestTimeout = Duration(seconds: 60);
+
+  /// Mengirim request JSON-RPC ke klien (host) dan menunggu respons.
+  /// Melempar [AcpClientRequestException] bila klien menjawab error dan
+  /// [TimeoutException] bila klien tidak menjawab dalam batas waktu.
+  ///
+  /// Respons dari klien sebaiknya diteruskan ke [dispatch] dari konteks
+  /// event/stream (mis. callback listener stdin) — bukan dari closure yang
+  /// juga meng-`await` future request ini, karena VM Dart dapat melaporkan
+  /// error yang sama dua kali pada pola tersebut.
+  Future<Map<String, dynamic>> requestClient(
+    String method,
+    Map<String, dynamic> params,
+  ) {
+    if (_pendingClient.length >= _maxPendingClientRequests) {
+      throw StateError(
+        'Terlalu banyak request klien ACP belum dijawab '
+        '($_maxPendingClientRequests)',
+      );
+    }
+    final id = ++_clientRequestId;
+    final completer = Completer<Map<String, dynamic>>();
+    _pendingClient[id] = completer;
+    emit({
+      'jsonrpc': '2.0',
+      'id': id,
+      'method': method,
+      'params': params,
+    });
+    return completer.future.timeout(_clientRequestTimeout, onTimeout: () {
+      _pendingClient.remove(id);
+      throw TimeoutException('Klien ACP tidak menjawab $method');
+    });
+  }
+
   /// Handles one decoded JSON-RPC message. Returns the response map for
   /// requests, or null for notifications and malformed input.
   Future<Map<String, dynamic>?> dispatch(Map<String, dynamic> message) async {
     final method = message['method'] as String?;
     final id = message['id'];
     final params = message['params'];
+    // Respons untuk request agent -> klien yang tertunda (O4): lengkapi
+    // completer terkait, bukan request baru dari klien.
+    if (method == null && id != null && _pendingClient.containsKey(id)) {
+      final completer = _pendingClient.remove(id)!;
+      if (message.containsKey('error')) {
+        final error = message['error'];
+        final map = error is Map<String, dynamic> ? error : const {};
+        completer.completeError(AcpClientRequestException(
+          (map['code'] as num?)?.toInt() ?? -32603,
+          map['message'] as String? ?? 'unknown client error',
+        ));
+      } else {
+        final result = message['result'];
+        completer.complete(result is Map<String, dynamic>
+            ? result
+            : const <String, dynamic>{});
+      }
+      return null;
+    }
     if (method == null) {
       return _error(id, -32600, 'Invalid Request: missing method');
     }
@@ -108,6 +358,7 @@ class AcpDispatcher {
   ) async {
     switch (method) {
       case 'initialize':
+        _clientCapabilities = AcpClientCapabilities.fromParams(params);
         return {
           'jsonrpc': '2.0',
           'id': id,
@@ -286,6 +537,10 @@ class AcpAgent {
       sessionLoader: sessionLoader,
       emit: (message) => _output(jsonEncode(message)),
     );
+    clientBridge = AcpClientBridge(
+      request: _dispatcher.requestClient,
+      capabilities: () => _dispatcher.clientCapabilities,
+    );
   }
 
   final AcpPromptHandler handler;
@@ -295,6 +550,14 @@ class AcpAgent {
   final void Function(String line) _output;
 
   late final AcpDispatcher _dispatcher;
+
+  /// Kapabilitas klien terakhir yang diketahui (fail-closed sebelum
+  /// `initialize` dijawab).
+  AcpClientCapabilities get clientCapabilities => _dispatcher.clientCapabilities;
+
+  /// Jembatan request agent -> klien (fs/*, session/request_permission,
+  /// terminal/*). Handler yang butuh akses host dapat menangkap objek ini.
+  late final AcpClientBridge clientBridge;
 
   StreamSubscription<String>? _subscription;
 
