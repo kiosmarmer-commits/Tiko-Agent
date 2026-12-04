@@ -27,3 +27,5 @@ __pycache__/
 /data/
 /eval/data/
 /eval/latest.json
+apps/tiko/data/
+apps/tiko/skills/
