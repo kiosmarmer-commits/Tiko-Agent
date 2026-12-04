@@ -1482,8 +1482,18 @@ class TikoRuntime {
       ..register(FileWatchTool(workspaceRoot: workspace))
       ..register(DataParseTool(workspaceRoot: workspace))
       ..register(WebhookPostTool())
+      // Kategori tool yang di-defer (docs/23): push notification, OCR
+      // lokal via tesseract, kalender ICS, dan upload WebDAV. Semua
+      // fail-closed tanpa konfigurasi/kredensial yang relevan.
+      ..register(NotifyPushTool())
+      ..register(OcrLocalTool())
+      ..register(const CalendarIcsTool())
+      ..register(UploadWebdavTool())
       ..register(gateway.SendMessageTool(env: effectiveEnv))
       ..register(gateway.SendFileTool(workspaceRoot: workspace, env: effectiveEnv))
+      // Email read-only via IMAP (docs/23 item 6): list/read/attachment/
+      // mark_seen. Fail-closed: hanya aktif dengan env TIKO_IMAP_*.
+      ..register(gateway.EmailReadTool(env: effectiveEnv))
       ..register(AuditQueryTool(directory: p.join(dataDir, 'logs')));
     // Agent-ops (opsi 2/3/5/8/10 riset eksternal): guardrail pre-flight,
     // validasi pasca-aksi, harness evaluasi tool, klien A2A, laporan usage,

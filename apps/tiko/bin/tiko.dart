@@ -153,6 +153,13 @@ Evaluation:
                              (bandingkan metrik vs laporan suite sebelumnya,
                              exit 1 saat regresi/section hilang)
 
+Orkestrasi (P1.2, docs/23 §4 item 8):
+  plan "<goal>" [--max-steps N]
+                             rencanakan & jalankan goal via
+                             PlanExecuteOrchestrator (eksperimental): LLM
+                             menyusun langkah, tiap langkah dijalankan
+                             berurutan di sesinya sendiri
+
 Batch:
   batch run --tasks tasks.jsonl [--concurrency N] [--label L]
                              jalankan task JSONL paralel, tiap turn dicatat
@@ -1507,6 +1514,71 @@ Future<void> main(List<String> argv) async {
       );
       emit(evalReport.toJson(),
           'eval: ${evalCases.length} kasus, laporan disimpan di $artifact');
+      return;
+
+    case 'plan':
+      // P1.2 lanjutan (docs/23 §4 item 8): wiring orchestrator plan→execute
+      // di level CLI — SENGAJA bukan di dalam agent loop (SessionLock tidak
+      // re-entrant, lihat catatan EXPERIMENTAL di orchestrator.dart). Tiap
+      // langkah memakai sesi sendiri dan dieksekusi berurutan.
+      final planMaxStepsRaw = optValue(args, '--max-steps');
+      var planMaxSteps = 6;
+      if (planMaxStepsRaw != null) {
+        planMaxSteps = int.tryParse(planMaxStepsRaw) ?? -1;
+        if (planMaxSteps < 1 || planMaxSteps > 12) {
+          stderr.writeln('--max-steps harus 1..12');
+          exitCode = 2;
+          return;
+        }
+      }
+      final planGoalParts = <String>[];
+      for (var i = 0; i < args.length; i++) {
+        if (args[i] == '--max-steps') {
+          i++;
+          continue;
+        }
+        planGoalParts.add(args[i]);
+      }
+      final planGoal = planGoalParts.join(' ').trim();
+      if (planGoal.isEmpty || planGoal.length > 4000) {
+        stderr.writeln(
+            'plan membutuhkan <goal> (1..4000 karakter): '
+            'tiko plan "tujuan" [--max-steps N]');
+        exitCode = 2;
+        return;
+      }
+      final planProvider = rt.providers[rt.config.defaultProvider];
+      if (planProvider == null) {
+        stderr.writeln(
+            'provider default tidak tersedia: ${rt.config.defaultProvider} — '
+            'jalankan tiko setup');
+        exitCode = 1;
+        return;
+      }
+      final planOrchestrator = PlanExecuteOrchestrator(
+        llm: planProvider,
+        maxSteps: planMaxSteps,
+        loopFactory: () => (m, session) async {
+          final res = await rt.chatWithStatus(
+            m.text,
+            sessionId: session.id,
+            channel: 'plan',
+            userKey: session.userKey,
+          );
+          return res.text;
+        },
+      );
+      final planSession = Session(
+        id: 'plan-${DateTime.now().millisecondsSinceEpoch}',
+        channel: 'cli',
+        userKey: 'plan',
+      );
+      final planSummary = await planOrchestrator.run(
+        goal: planGoal,
+        session: planSession,
+        reply: (m, text) async => emit({'plan_reply': text}, text),
+      );
+      exitCode = planSummary.isEmpty ? 1 : 0;
       return;
 
     case 'batch':

@@ -128,11 +128,11 @@ Urutan prioritas mengikuti docs/22 §3:
 2. ~~**MCP Streamable HTTP server transport**~~ — **implemented**: `McpHttpServer` (`tiko mcp --http`) — POST JSON-RPC + header `Mcp-Session-Id` fail-closed (respons JSON atau SSE via Accept), notifikasi 202, DELETE terminate, GET stream SSE per sesi + keep-alive, bearer token opsional. Ditambah MCP hardening v2 (screening poisoning, anti rug-pull, structured output, lazy schema, elicitation, progress, prompts) — rujuk docs/03 §"MCP hardening v2".
    - ~~docs/03 bagian "Tiko sebagai MCP Server" masih bilang "stdio saja"~~ — diperbaiki (stdio + Streamable HTTP + section hardening v2).
 3. **AST tree-sitter chunking** — kini AST-lite: batas region definisi sadar brace-depth (string/komentar dilucuti, baris kontrol ditolak, region seimbang) di `code_search_tool.dart` (docs/27). AST nyata per-bahasa (tree-sitter) tetap belum, karena butuh dependency baru; konvensi repo tanpa dependensi.
-4. **NL-to-SQL penuh** — LLM menyusun SQL masih belum; yang sudah ada: `sql_guard` (validator statis read-only: satu statement SELECT/WITH, DML/DDL/pragma/attach ditolak, komentar blok ditolak, opsi `require_limit`) sebagai gerbang sebelum eksekusi.
+4. ~~**NL-to-SQL penuh**~~ — **implemented (opt-in)**: `agent.nl_to_sql` mengaktifkan generator SQL ber-LLM auxiliar (`nl_to_sql_tool.dart`, wiring `tiko_runtime.dart`) di atas `sql_guard` (validator statis read-only: satu statement SELECT/WITH, DML/DDL/pragma/attach ditolak, komentar blok ditolak, opsi `require_limit`) sebagai gerbang sebelum eksekusi. Klaim lama "masih belum" di item ini usang — diperbaiki 2026-12 (lihat docs/28).
 5. ~~**R10b — ekstraksi metadata paper** (DOI/venue/bibtex)~~ — **implemented**: tool `paper_metadata` (regex deterministik: DOI, arXiv ID, tahun, kandidat venue, blok BibTeX, kandidat judul; heuristik jujur, bukan parser akademik penuh).
 6. **MLX → GGUF auto-conversion** — llamacpp adapter mengharuskan model sudah GGUF.
 7. **Verifikasi device accessibility** (Android/iOS) belum diuji end-to-end di CI.
-8. **P1.2 — wiring orchestrator multi-agent lintas perintah** sebagian masih manual via CLI (`tiko team`).
+8. ~~**P1.2 — wiring orchestrator multi-agent lintas perintah**~~ — **sebagian besar tertutup**: `PlanExecuteOrchestrator` kini ter-wire ke CLI via `tiko plan <tujuan> [--max-steps N]` (docs/28). Wiring di dalam agent loop tetap dihindari secara sadar: SessionLock tidak re-entrant (lihat catatan EXPERIMENTAL di `agent_core/src/orchestrator.dart`).
 
 Item di atas adalah pekerjaan implementasi, bukan ketidaksesuaian dokumen; jangan menambahkannya ke docs sebagai "selesai" sebelum benar-benar ada.
 

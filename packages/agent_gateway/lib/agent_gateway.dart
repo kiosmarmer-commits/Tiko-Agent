@@ -14,6 +14,7 @@ export 'src/xchacha20_aead.dart';
 export 'src/email_gateway.dart';
 export 'src/messaging_tools.dart';
 export 'src/imap_client.dart';
+export 'src/email_read_tools.dart';
 export 'src/text_split.dart';
 export 'src/stt.dart';
 export 'src/tts.dart';
