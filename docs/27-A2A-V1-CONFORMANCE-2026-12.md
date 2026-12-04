@@ -89,15 +89,26 @@ Kini memuat `preferredTransport: 'JSONRPC'` (rekomendasi discovery spec v1.0).
 
 ## Endpoint daemon `/v1/a2a` (agent_gateway)
 
-Endpoint embedded di daemon utama (`agent_gateway`, docs/26 §1) masih subset
-(`message/send`, `message/stream`, `tasks/get`). Conformance penuh v1.0 saat
-ini ada di server standalone `A2aHttpServer` (`tiko a2a`). Menyamakan keduanya
-adalah kerja lanjutan.
+Endpoint embedded di daemon utama (`agent_gateway`, docs/26 §1) kini
+**sejajar** dengan server standalone: `tasks/list`, `tasks/cancel`,
+`tasks/resubscribe`, record `working` ber-timestamp, header `A2A-Version`,
+dan `preferredTransport: 'JSONRPC'` di agent card — dengan semantik yang sama
+(docs/27). Perbedaan yang tersisa (jujur):
+
+- Push notification callback belum ada di endpoint daemon (`pushNotifications:
+  false` di card-nya); tersedia di server standalone `tiko a2a`.
+- Artifacts `message/send` daemon tidak menyertakan `artifactId`/`name`
+  (bentuk lama yang masih dipertahankan demi kompatibilitas test/klien).
+- Pembatalan daemon juga kooperatif; handler yang kalah race tetap berjalan
+  dan hasilnya dibuang.
 
 ## Verifikasi
 
 - `dart analyze --fatal-warnings` di `packages/agent_tools`: 0 issue.
 - `dart test` di `packages/agent_tools`: 750 test lolos, termasuk 10 test baru
   `a2a_v1_conformance_test.dart`.
+- Paritas endpoint daemon: `dart analyze --fatal-warnings` + `dart test` di
+  `packages/agent_gateway` (489 test lolos, termasuk 6 test conformance baru
+  di `http_api_a2a_test.dart`).
 - `python3 scripts/audit_empty_catch.py .`: PASS (146 catch bertanda
   best-effort).
