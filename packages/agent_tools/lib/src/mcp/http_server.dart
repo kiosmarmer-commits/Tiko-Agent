@@ -29,10 +29,16 @@ class _StatelessTask {
   String status = 'working';
   Map<String, dynamic>? result;
 
+  /// SEP-2663: bila status `input_required`, server menunggu jawaban klien
+  /// via `tasks/update`; completer menyelesaikan ulang eksekusi di background.
+  Map<String, dynamic>? inputRequests;
+  Completer<Map<String, dynamic>>? inputCompleter;
+
   Map<String, dynamic> toJson() => {
         'taskId': taskId,
         'status': status,
         'createdAt': createdAt.toIso8601String(),
+        if (inputRequests != null) 'inputRequests': inputRequests,
       };
 }
 
@@ -126,6 +132,15 @@ class McpHttpServer {
   static const tasksExtensionUri = 'io.modelcontextprotocol/tasks';
 
   static const _maxStatelessTasks = 128;
+
+  /// Partisi JSON-RPC server-error range (changelog 2026-07-28):
+  /// `-32000..-32019` implementation-defined (grandfathered SDK),
+  /// `-32020..-32099` reserved untuk spec MCP. Semua error custom Tiko
+  /// wajib berada di rentang implementation-defined.
+  static const int errImplementationDefinedStart = -32000;
+  static const int errImplementationDefinedEnd = -32019;
+  static const int errSpecReservedStart = -32020;
+  static const int errSpecReservedEnd = -32099;
 
   /// Tipe result MRTR (SEP-2322).
   static const inputRequiredResultType = 'input_required';
@@ -553,6 +568,9 @@ class McpHttpServer {
       task.status = 'cancelled';
       return _statelessOk(id, {'task': task.toJson()});
     }
+    if (method == 'tasks/update') {
+      return _handleStatelessTaskUpdate(id, params);
+    }
     if (method == 'tools/call' && params['task'] != null) {
       if (headerName.isEmpty) {
         return _statelessError(
@@ -561,6 +579,14 @@ class McpHttpServer {
           'Missing required header: Mcp-Name (wajib untuk tools/call)',
         );
       }
+      return _startStatelessTask(id, params);
+    }
+    // SEP-2663: task handle unsolicited — tools/call TANPA `params.task`
+    // tetap boleh dijawab `resultType: "task"` asalkan klien mendeklarasikan
+    // extension Tasks di `params._meta` (tanpa per-request opt-in tambahan).
+    if (method == 'tools/call' &&
+        headerName.isNotEmpty &&
+        _clientDeclaresTasksExtension(params)) {
       return _startStatelessTask(id, params);
     }
     // MRTR (SEP-2322): hanya method yang diizinkan spec yang boleh
@@ -612,8 +638,60 @@ class McpHttpServer {
     };
     unawaited(() async {
       try {
-        final resp = await agent.handleMessage(callMessage);
-        final result = resp?['result'];
+        var resp = await agent.handleMessage(callMessage);
+        var result = resp?['result'];
+        // SEP-2663: handler minta input tambahan -> status input_required,
+        // tunggu jawaban klien via tasks/update (bounded oleh mrtrTtl).
+        if (resp != null &&
+            resp['error'] == null &&
+            result is Map &&
+            result['resultType'] == 'input_required' &&
+            result['inputRequests'] is Map) {
+          final inputRequests = Map<String, dynamic>.from(
+            result['inputRequests'] as Map,
+          );
+          task.inputRequests = inputRequests;
+          task.status = 'input_required';
+          final completer = Completer<Map<String, dynamic>>();
+          task.inputCompleter = completer;
+          Map<String, dynamic> answers;
+          try {
+            answers = await completer.future.timeout(mrtrTtl);
+          } on TimeoutException {
+            task.inputRequests = null;
+            task.inputCompleter = null;
+            task.status = 'failed';
+            task.result = {
+              'content': [
+                {
+                  'type': 'text',
+                  'text': 'Task gagal: tidak ada tasks/update dalam TTL',
+                },
+              ],
+              'isError': true,
+            };
+            return;
+          }
+          task.inputRequests = null;
+          task.inputCompleter = null;
+          task.status = 'working';
+          final retryParams = Map<String, dynamic>.of(params)
+            ..remove('task')
+            ..['inputResponses'] = answers
+            ..['arguments'] = {
+              ...(params['arguments'] is Map
+                  ? params['arguments'] as Map
+                  : const {}),
+              'inputResponses': answers,
+            };
+          resp = await agent.handleMessage(<String, dynamic>{
+            'jsonrpc': '2.0',
+            'id': 'task-${task.taskId}',
+            'method': 'tools/call',
+            'params': retryParams,
+          });
+          result = resp?['result'];
+        }
         if (resp != null && resp['error'] == null && result is Map) {
           task.result = Map<String, dynamic>.from(result);
           task.status = 'completed';
@@ -640,6 +718,42 @@ class McpHttpServer {
       }
     }());
     return _statelessOk(id, {'resultType': 'task', 'task': task.toJson()});
+  }
+
+  /// SEP-2663: `tasks/update` — klien mengirim input (mis. jawaban
+  /// `inputRequests`) untuk task yang berstatus `input_required`. Bukan
+  /// polling pengganti `tasks/get`; bukan `tasks/list` (dihapus spec).
+  Map<String, dynamic> _handleStatelessTaskUpdate(
+    dynamic id,
+    Map<String, dynamic> params,
+  ) {
+    final taskId = params['taskId'];
+    final task = taskId is String ? _statelessTasks[taskId] : null;
+    if (task == null) {
+      return _statelessError(id, -32602, 'Task tidak dikenal: $taskId');
+    }
+    final input = params['inputResponses'] ?? params['input'];
+    if (task.inputCompleter == null || task.inputCompleter!.isCompleted) {
+      return _statelessError(
+        id,
+        -32602,
+        'Task tidak sedang menunggu input (state: ${task.status})',
+      );
+    }
+    if (input is! Map) {
+      return _statelessError(id, -32602, 'inputResponses wajib objek');
+    }
+    task.inputCompleter!.complete(Map<String, dynamic>.from(input));
+    return _statelessOk(id, {'task': task.toJson()});
+  }
+
+  /// Apakah klien mendeklarasikan extension Tasks di `params._meta`
+  /// (negosiasi per-request sesuai framework extension 2026-07-28)?
+  bool _clientDeclaresTasksExtension(Map<String, dynamic> params) {
+    final meta = params['_meta'];
+    if (meta is! Map) return false;
+    return meta.containsKey(tasksExtensionUri) ||
+        meta.containsKey('io.modelcontextprotocol/tasks');
   }
 
   String _newStatelessTaskId() {
