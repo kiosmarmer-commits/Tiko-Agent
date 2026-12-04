@@ -3512,5 +3512,11 @@
     }
   },
   "backupRestoreNote": "Restore menimpa config YAML; secret env tidak berubah",
-  "@backupRestoreNote": {}
+  "@backupRestoreNote": {},
+  "backupDataButton": "Backup data",
+  "@backupDataButton": {},
+  "backupDataLabel": "{name} (data)",
+  "@backupDataLabel": {},
+  "backupRestoreSectionsHint": "Pilih section yang direstore (kosong = semua):",
+  "@backupRestoreSectionsHint": {}
 }

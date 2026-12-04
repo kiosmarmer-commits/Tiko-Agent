@@ -6516,6 +6516,24 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Restore menimpa config YAML; secret env tidak berubah'**
   String get backupRestoreNote;
+
+  /// No description provided for @backupDataButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Backup data'**
+  String get backupDataButton;
+
+  /// No description provided for @backupDataLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'{name} (data)'**
+  String backupDataLabel(Object name);
+
+  /// No description provided for @backupRestoreSectionsHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih section yang direstore (kosong = semua):'**
+  String get backupRestoreSectionsHint;
 }
 
 class _AppLocalizationsDelegate

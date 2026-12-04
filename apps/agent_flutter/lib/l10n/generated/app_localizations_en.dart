@@ -3892,4 +3892,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backupRestoreNote =>
       'Restore overwrites the config YAML; env secrets unchanged';
+
+  @override
+  String get backupDataButton => 'Backup data';
+
+  @override
+  String backupDataLabel(Object name) {
+    return '$name (data)';
+  }
+
+  @override
+  String get backupRestoreSectionsHint =>
+      'Pick sections to restore (empty = all):';
 }

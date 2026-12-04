@@ -3896,4 +3896,16 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get backupRestoreNote =>
       'Restore menimpa config YAML; secret env tidak berubah';
+
+  @override
+  String get backupDataButton => 'Backup data';
+
+  @override
+  String backupDataLabel(Object name) {
+    return '$name (data)';
+  }
+
+  @override
+  String get backupRestoreSectionsHint =>
+      'Pilih section yang direstore (kosong = semua):';
 }

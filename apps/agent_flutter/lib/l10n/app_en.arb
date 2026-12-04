@@ -2011,5 +2011,11 @@
     }
   },
   "backupRestoreNote": "Restore overwrites the config YAML; env secrets unchanged",
-  "@backupRestoreNote": {}
+  "@backupRestoreNote": {},
+  "backupDataButton": "Backup data",
+  "@backupDataButton": {},
+  "backupDataLabel": "{name} (data)",
+  "@backupDataLabel": {},
+  "backupRestoreSectionsHint": "Pick sections to restore (empty = all):",
+  "@backupRestoreSectionsHint": {}
 }
