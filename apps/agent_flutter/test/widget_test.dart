@@ -48,6 +48,11 @@ void main() {
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.text('Workspace'), findsOneWidget);
     expect(find.text('Jelajahi'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Jelajahi'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Jelajahi'));
     await tester.pump();
     expect(find.text('Pengaturan'), findsOneWidget);

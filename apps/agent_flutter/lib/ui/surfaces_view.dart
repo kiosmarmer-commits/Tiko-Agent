@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
+import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
@@ -18,6 +19,7 @@ class SurfacesPage extends StatelessWidget {
     this.onRefresh,
     this.onShowDetail,
     this.onDelete,
+    this.catalogs,
   });
 
   final List<Map<String, dynamic>>? surfaces;
@@ -27,6 +29,10 @@ class SurfacesPage extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final Future<Map<String, dynamic>?> Function(String surfaceId)? onShowDetail;
   final Future<bool> Function(String surfaceId)? onDelete;
+
+  /// GUI-P4: katalog komponen A2UI yang diizinkan runtime
+  /// (`GET /v1/surfaces/catalogs`); null = belum dimuat.
+  final List<SurfaceCatalogInfo>? catalogs;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +52,8 @@ class SurfacesPage extends StatelessWidget {
                   tooltip: loc.reloadTooltip,
                   onPressed: onRefresh, icon: const Icon(Icons.refresh)),
         ),
+        if (catalogs != null && catalogs!.isNotEmpty)
+          _CatalogSection(catalogs: catalogs!),
         if (loading) StatusViews.loadingBanner(context),
         if (error != null)
             StatusViews.errorBanner(context, error!, onRetry: onRefresh),
@@ -62,6 +70,44 @@ class SurfacesPage extends StatelessWidget {
                     ),
         ),
       ],
+    );
+  }
+}
+
+/// Seksi katalog komponen A2UI (GUI-P4): id katalog + jumlah komponen
+/// yang diizinkan runtime, sehingga user tahu batasan UI dinamis.
+class _CatalogSection extends StatelessWidget {
+  const _CatalogSection({required this.catalogs});
+
+  final List<SurfaceCatalogInfo> catalogs;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = locOf(context);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              loc.surfaceCatalogsTitle,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            for (final c in catalogs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '· ${c.catalogId} — '
+                  '${loc.surfaceCatalogComponents(c.components.length)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

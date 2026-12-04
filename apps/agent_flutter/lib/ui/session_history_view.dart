@@ -25,6 +25,7 @@ class SessionHistoryView extends StatefulWidget {
     this.onToggleArchive,
     this.onDuplicate,
     this.onExport,
+    this.onCompact,
     this.onBulkDelete,
     this.onNewChat,
     this.error,
@@ -45,6 +46,10 @@ class SessionHistoryView extends StatefulWidget {
   final Future<void> Function(String id, bool archived)? onToggleArchive;
   final Future<void> Function(String id)? onDuplicate;
   final Future<void> Function(String id, String format)? onExport;
+
+  /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI). Bila null,
+  /// aksi tidak tampil.
+  final Future<void> Function(String id)? onCompact;
   final Future<void> Function(List<String> ids)? onBulkDelete;
   final VoidCallback? onNewChat;
   final bool embedded;
@@ -421,6 +426,9 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
             onExport: widget.onExport == null
                 ? null
                 : (format) => widget.onExport!(session.id, format),
+            onCompact: widget.onCompact == null
+                ? null
+                : () => widget.onCompact!(session.id),
             onLongPress: widget.onBulkDelete == null
                 ? null
                 : () => _toggleSelect(session.id),
@@ -693,6 +701,7 @@ class _HistoryTile extends StatelessWidget {
     this.onToggleArchive,
     this.onDuplicate,
     this.onExport,
+    this.onCompact,
     this.onLongPress,
   });
 
@@ -708,6 +717,7 @@ class _HistoryTile extends StatelessWidget {
   final VoidCallback? onToggleArchive;
   final VoidCallback? onDuplicate;
   final void Function(String format)? onExport;
+  final VoidCallback? onCompact;
   final VoidCallback? onLongPress;
 
   @override
@@ -810,6 +820,8 @@ class _HistoryTile extends StatelessWidget {
                       onExport?.call('json');
                     case 'export_txt':
                       onExport?.call('txt');
+                    case 'compact':
+                      onCompact?.call();
                   }
                 },
                 itemBuilder: (context) => [
@@ -847,6 +859,11 @@ class _HistoryTile extends StatelessWidget {
                       child: Text(loc.exportTxtAction),
                     ),
                   ],
+                  if (onCompact != null)
+                    PopupMenuItem(
+                      value: 'compact',
+                      child: Text(loc.compactSessionAction),
+                    ),
                   const PopupMenuDivider(),
                   PopupMenuItem(value: 'delete', child: Text(loc.delete)),
                 ],

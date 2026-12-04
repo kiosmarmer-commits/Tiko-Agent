@@ -288,4 +288,31 @@ void main() {
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
     expect(find.byIcon(Icons.push_pin), findsOneWidget);
   });
+
+  testWidgets('aksi compact memanggil callback sesi yang dipilih', (
+    tester,
+  ) async {
+    final compacted = <String>[];
+    await _pump(
+      tester,
+      SessionHistoryView(
+        sessions: [_session('s1', title: 'Riset produk')],
+        current: '',
+        online: true,
+        loading: false,
+        onRefresh: () async {},
+        onSelect: (_) {},
+        onRename: (_, __) async {},
+        onDelete: (_) async {},
+        onCompact: (id) async => compacted.add(id),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Opsi percakapan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Compact'));
+    await tester.pumpAndSettle();
+
+    expect(compacted, ['s1']);
+  });
 }

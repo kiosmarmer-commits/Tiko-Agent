@@ -1,0 +1,197 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:agent_gateway/agent_gateway.dart';
+import 'package:test/test.dart';
+
+/// Paritas runtime GUI-P4: ESTOP (`GET/POST /v1/estop`), insight pemakaian
+/// (`GET /v1/insights?days=N`), dan kompaksi manual sesi
+/// (`POST /v1/sessions/<id>/compact`). Callback null -> 501 fail-closed.
+void main() {
+  late HttpApiServer server;
+  late bool withHandlers;
+  late bool? engagedArg;
+  late String? engagedReason;
+  late int? insightsDays;
+
+  HttpApiServer build() => HttpApiServer(
+        onMessage: (_) async => 'ok',
+        authToken: 'manager-token-0123456789abcdef',
+        port: 0,
+        estopProvider: withHandlers
+            ? () async => {
+                  'engaged': engagedArg == true,
+                  if (engagedReason != null) 'reason': engagedReason,
+                }
+            : null,
+        estopSetter: withHandlers
+            ? (engaged, reason) async {
+                engagedArg = engaged;
+                engagedReason = reason;
+                return {
+                  'ok': true,
+                  'engaged': engaged,
+                  if (reason != null) 'reason': reason,
+                };
+              }
+            : null,
+        insightsProvider: withHandlers
+            ? (days) async {
+                insightsDays = days;
+                return {
+                  'days': days,
+                  'empty': days > 365,
+                  'overview': {'turns': 3},
+                };
+              }
+            : null,
+        sessionCompactor: withHandlers
+            ? (id) async {
+                if (id == 'missing') {
+                  throw StateError('session tidak ditemukan: $id');
+                }
+                return {'ok': true, 'message': 'ringkas $id'};
+              }
+            : null,
+      );
+
+  setUp(() async {
+    withHandlers = true;
+    engagedArg = null;
+    engagedReason = null;
+    insightsDays = null;
+    server = build();
+    await server.start();
+  });
+
+  tearDown(() async {
+    await server.stop();
+  });
+
+  Future<Map<String, dynamic>> send(
+    String method,
+    String path, {
+    Object? body,
+  }) async {
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse('http://127.0.0.1:${server.boundPort}$path');
+      final request = await client.openUrl(method, uri);
+      request.headers.set('content-type', 'application/json');
+      request.headers.set(
+        'authorization',
+        'Bearer manager-token-0123456789abcdef',
+      );
+      if (body != null) request.add(utf8.encode(jsonEncode(body)));
+      final response = await request.close();
+      final text = await response.transform(utf8.decoder).join();
+      return {
+        'status': response.statusCode,
+        'body': text.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(text) as Map<String, dynamic>,
+      };
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  test('estop GET: status snapshot', () async {
+    engagedArg = true;
+    engagedReason = 'maintenansi';
+    final res = await send('GET', '/v1/estop');
+    expect(res['status'], 200);
+    expect(res['body']['engaged'], true);
+    expect(res['body']['reason'], 'maintenansi');
+  });
+
+  test('estop POST engage: butuh reason -> 400', () async {
+    final res = await send('POST', '/v1/estop', body: {'engaged': true});
+    expect(res['status'], 400);
+    expect(res['body']['code'], 'invalid_request');
+  });
+
+  test('estop POST engage: ok + reason diteruskan', () async {
+    final res = await send('POST', '/v1/estop',
+        body: {'engaged': true, 'reason': 'deploy'});
+    expect(res['status'], 200);
+    expect(res['body']['engaged'], true);
+    expect(engagedArg, true);
+    expect(engagedReason, 'deploy');
+  });
+
+  test('estop POST release: tanpa reason boleh', () async {
+    final res = await send('POST', '/v1/estop', body: {'engaged': false});
+    expect(res['status'], 200);
+    expect(engagedArg, false);
+  });
+
+  test('estop POST: engaged bukan boolean -> 400', () async {
+    final res = await send('POST', '/v1/estop', body: {'engaged': 'yes'});
+    expect(res['status'], 400);
+    expect(res['body']['code'], 'invalid_request');
+  });
+
+  test('estop: callback null -> 501', () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final res = await send('GET', '/v1/estop');
+    expect(res['status'], 501);
+    expect(res['body']['code'], 'not_implemented');
+  });
+
+  test('insights GET: days default 30', () async {
+    final res = await send('GET', '/v1/insights');
+    expect(res['status'], 200);
+    expect(insightsDays, 30);
+    expect(res['body']['overview']['turns'], 3);
+  });
+
+  test('insights GET: days dari query + clamp 1..365', () async {
+    await send('GET', '/v1/insights?days=7');
+    expect(insightsDays, 7);
+    await send('GET', '/v1/insights?days=10000');
+    expect(insightsDays, 365);
+    await send('GET', '/v1/insights?days=abc');
+    expect(insightsDays, 30);
+  });
+
+  test('insights: callback null -> 501', () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final res = await send('GET', '/v1/insights');
+    expect(res['status'], 501);
+  });
+
+  test('compact sesi: ok', () async {
+    final res = await send('POST', '/v1/sessions/flutter%3Adefault/compact');
+    expect(res['status'], 200);
+    expect(res['body']['ok'], true);
+    expect(res['body']['message'], 'ringkas flutter:default');
+  });
+
+  test('compact sesi: id invalid -> 400', () async {
+    final res = await send('POST', '/v1/sessions/a%2Fb/compact');
+    expect(res['status'], 400);
+    expect(res['body']['code'], 'invalid_request');
+  });
+
+  test('compact sesi: sesi tidak ada -> 404', () async {
+    final res = await send('POST', '/v1/sessions/missing/compact');
+    expect(res['status'], 404);
+    expect(res['body']['code'], 'not_found');
+  });
+
+  test('compact sesi: callback null -> 501', () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final res = await send('POST', '/v1/sessions/x/compact');
+    expect(res['status'], 501);
+  });
+}

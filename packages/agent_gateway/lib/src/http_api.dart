@@ -130,6 +130,10 @@ class HttpApiServer {
     this.channelsProvider,
     this.channelEnvSetter,
     this.backupExportHandler,
+    this.estopProvider,
+    this.estopSetter,
+    this.insightsProvider,
+    this.sessionCompactor,
     this.jobsProvider,
     this.createJob,
     this.updateJob,
@@ -1377,6 +1381,24 @@ class HttpApiServer {
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? backupExportHandler;
 
+  /// ESTOP runtime (GUI-P4): status dan engage/release safety switch.
+  /// Callback null membuat endpoint terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? estopProvider;
+  final Future<Map<String, dynamic>> Function(bool engaged, String? reason)?
+      estopSetter;
+
+  /// Laporan insight pemakaian (GUI-P4): ringkasan ledger biaya
+  /// (overview + per model + per channel + aktivitas harian), paritas
+  /// `/insights [days]` TUI. Callback null membuat endpoint terkait
+  /// merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function(int days)? insightsProvider;
+
+  /// Kompaksi manual sesi (GUI-P4): paritas `/compact` TUI lewat
+  /// `POST /v1/sessions/<id>/compact`. Callback null membuat endpoint
+  /// terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function(String sessionId)?
+      sessionCompactor;
+
   /// Riset otomatis (Fase D). Callback yang null membuat endpoint
   /// `/v1/research/*` merespons 501 not_implemented.
   final Future<List<Map<String, dynamic>>> Function()? researchRunsProvider;
@@ -1819,6 +1841,34 @@ class HttpApiServer {
           );
         } else {
           _json(req, {'session': created});
+        }
+      } else if (path.startsWith('/v1/sessions/') &&
+          path.endsWith('/compact') &&
+          req.method == 'POST') {
+        // Kompaksi manual sesi (GUI-P4): paritas `/compact` TUI.
+        final id = Uri.decodeComponent(
+          path.substring(
+            '/v1/sessions/'.length,
+            path.length - '/compact'.length,
+          ),
+        );
+        if (id.isEmpty || id.contains('/') || id.contains('..')) {
+          _error(req, 400, 'invalid_request', 'invalid session id');
+          return;
+        }
+        if (sessionCompactor == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'session compactor not configured',
+          );
+          return;
+        }
+        try {
+          _json(req, await sessionCompactor!(id));
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
         }
       } else if (path.startsWith('/v1/sessions/') &&
           path.endsWith('/export') &&
@@ -3372,6 +3422,67 @@ class HttpApiServer {
         } on StateError catch (e) {
           _error(req, 404, 'not_found', '$e');
         }
+      } else if (path == '/v1/estop' && req.method == 'GET') {
+        // ESTOP runtime (GUI-P4): status engage/release + payload terakhir.
+        final snapshot =
+            await (estopProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'estop not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/estop' && req.method == 'POST') {
+        // ESTOP runtime (GUI-P4): engage (engaged=true, reason opsional)
+        // atau release (engaged=false). In-flight tidak pernah dibunuh.
+        if (estopSetter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'estop setter not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final engaged = body['engaged'];
+        if (engaged is! bool) {
+          _error(req, 400, 'invalid_request', '"engaged" wajib boolean');
+          return;
+        }
+        final reason = body['reason'] is String
+            ? (body['reason'] as String).trim()
+            : null;
+        if (engaged && (reason == null || reason.isEmpty)) {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            '"reason" wajib diisi saat engage',
+          );
+          return;
+        }
+        try {
+          _json(req, await estopSetter!(engaged, reason));
+        } on StateError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+        }
+      } else if (path == '/v1/insights' && req.method == 'GET') {
+        // Insight pemakaian (GUI-P4): days dari query (default 30, clamp
+        // 1-365), paritas `/insights [days]` TUI.
+        final snapshot =
+            await (insightsProvider?.call(
+                  ((int.tryParse(req.uri.queryParameters['days'] ?? '') ?? 30)
+                      .clamp(1, 365))
+                      .toInt(),
+                ) ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'insights not configured',
+                )));
+        _json(req, snapshot);
         // Training pipeline endpoints (T0–T5, docs/21). Callback null → 501
         // fail-closed; consent + gate tetap divalidasi di runtime.
       } else if (path == '/v1/training' && req.method == 'GET') {

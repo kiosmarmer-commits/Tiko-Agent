@@ -1832,3 +1832,156 @@ class SmartDeviceInfo {
         },
       );
 }
+
+/// Satu run riset otomatis (Fase D) dari `GET /v1/research/runs`.
+class ResearchRunInfo {
+  const ResearchRunInfo({
+    required this.runId,
+    required this.question,
+    required this.status,
+    this.startedAt,
+    this.finishedAt,
+    this.summary,
+    this.reportName,
+    this.tokensUsed = 0,
+    this.toolCallCount = 0,
+    this.error,
+  });
+
+  final String runId;
+  final String question;
+  final String status;
+  final String? startedAt;
+  final String? finishedAt;
+  final String? summary;
+  final String? reportName;
+  final int tokensUsed;
+  final int toolCallCount;
+  final String? error;
+
+  bool get ok => status == 'ok';
+
+  factory ResearchRunInfo.fromMap(Map<String, dynamic> map) =>
+      ResearchRunInfo(
+        runId: '${map['run_id'] ?? ''}',
+        question: '${map['question'] ?? ''}',
+        status: '${map['status'] ?? 'unknown'}',
+        startedAt: map['started_at'] as String?,
+        finishedAt: map['finished_at'] as String?,
+        summary: map['summary'] as String?,
+        reportName: map['report'] as String?,
+        tokensUsed: (map['tokens_used'] as num?)?.toInt() ?? 0,
+        toolCallCount: (map['tool_call_count'] as num?)?.toInt() ?? 0,
+        error: map['error'] as String?,
+      );
+}
+
+/// Satu anggota tim bot (Fase C) — shape mengikuti `AgentSpec` di agent_core.
+class TeamMemberInfo {
+  const TeamMemberInfo({
+    required this.id,
+    required this.prompt,
+    this.role = 'custom',
+    this.tools = const [],
+    this.tier = 'standard',
+    this.maxTurns = 8,
+  });
+
+  final String id;
+  final String prompt;
+  final String role;
+  final List<String> tools;
+  final String tier;
+  final int maxTurns;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'prompt': prompt,
+        'role': role,
+        if (tools.isNotEmpty) 'tools': tools,
+        'tier': tier,
+        'max_turns': maxTurns,
+      };
+
+  factory TeamMemberInfo.fromMap(Map<String, dynamic> map) => TeamMemberInfo(
+        id: '${map['id'] ?? ''}',
+        prompt: '${map['prompt'] ?? map['system_prompt'] ?? ''}',
+        role: '${map['role'] ?? 'custom'}',
+        tools: [
+          for (final t in map['tools'] as List? ?? const []) '$t',
+        ],
+        tier: '${map['tier'] ?? 'standard'}',
+        maxTurns: (map['max_turns'] as num?)?.toInt() ?? 8,
+      );
+}
+
+/// Satu tim bot (Fase C) dari `GET /v1/teams`.
+class TeamDoc {
+  const TeamDoc({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.members = const [],
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final List<TeamMemberInfo> members;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'description': description,
+        'members': [for (final m in members) m.toMap()],
+      };
+
+  factory TeamDoc.fromMap(Map<String, dynamic> map) => TeamDoc(
+        id: '${map['id'] ?? ''}',
+        name: '${map['name'] ?? ''}',
+        description: '${map['description'] ?? ''}',
+        members: [
+          for (final m in map['members'] as List? ?? const [])
+            if (m is Map)
+              TeamMemberInfo.fromMap(Map<String, dynamic>.from(m)),
+        ],
+      );
+}
+
+/// Status ESTOP runtime (GUI-P4) dari `GET /v1/estop`.
+class EstopSnapshot {
+  const EstopSnapshot({
+    required this.engaged,
+    this.reason,
+    this.engagedAt,
+  });
+
+  final bool engaged;
+  final String? reason;
+  final String? engagedAt;
+
+  factory EstopSnapshot.fromMap(Map<String, dynamic> map) => EstopSnapshot(
+        engaged: map['engaged'] == true,
+        reason: map['reason'] as String?,
+        engagedAt: map['engaged_at'] as String?,
+      );
+}
+
+/// Satu katalog komponen UI (A2UI) dari `GET /v1/surfaces/catalogs`.
+class SurfaceCatalogInfo {
+  const SurfaceCatalogInfo({
+    required this.catalogId,
+    required this.components,
+  });
+
+  final String catalogId;
+  final List<String> components;
+
+  factory SurfaceCatalogInfo.fromMap(Map<String, dynamic> map) =>
+      SurfaceCatalogInfo(
+        catalogId: '${map['catalog_id'] ?? map['catalogId'] ?? ''}',
+        components: [
+          for (final c in map['components'] as List? ?? const []) '$c',
+        ],
+      );
+}
