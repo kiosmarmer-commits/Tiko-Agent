@@ -152,6 +152,14 @@ Evaluation:
                              --baseline = gerbang regresi pasca-training
                              (bandingkan metrik vs laporan suite sebelumnya,
                              exit 1 saat regresi/section hilang)
+  eval codebench --dataset c.jsonl [--limit N] [--cutoff YYYY-MM-DD]
+               [--scenario all|generation|self_repair|execution|test_prediction]
+               [--repair-rounds N] [--out report.json]
+                             T1: harness LiveCodeBench-style — evaluasi
+                             coding berbasis eksekusi nyata (bukan
+                             pencocokan string); gerbang kontaminasi
+                             release_date >= cutoff; 4 skenario
+                             generation/self_repair/execution/test_prediction
 
 Orkestrasi (P1.2, docs/23 §4 item 8):
   plan "<goal>" [--max-steps N] [--resume]
@@ -1352,6 +1360,50 @@ Future<void> main(List<String> argv) async {
               stderr.writeln('REGRESI: ${regressed.join(', ')}');
             }
           }
+        } on ArgumentError catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        }
+        return;
+      }
+      // T1: `eval codebench` — harness LiveCodeBench-style berbasis
+      // eksekusi nyata dengan gerbang kontaminasi release_date.
+      if (args.isNotEmpty && args.first == 'codebench') {
+        final cbArgs = args.skip(1).toList();
+        final dataset = optValue(cbArgs, '--dataset');
+        if (dataset == null || dataset.trim().isEmpty) {
+          stderr.writeln(
+              'eval codebench membutuhkan --dataset <file.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        String? opt(String key) => optValue(cbArgs, key);
+        final scenarioRaw = (opt('--scenario') ?? 'all').trim();
+        final scenarios = scenarioRaw == 'all' || scenarioRaw.isEmpty
+            ? const [
+                'generation',
+                'self_repair',
+                'execution',
+                'test_prediction'
+              ]
+            : scenarioRaw
+                .split(',')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+        try {
+          final report = await runCodebenchHarness(
+            rt,
+            datasetPath: dataset.trim(),
+            cutoffDate: opt('--cutoff'),
+            limit: (int.tryParse(opt('--limit') ?? '') ?? 50).clamp(1, 200),
+            scenarios: scenarios,
+            repairRounds:
+                (int.tryParse(opt('--repair-rounds') ?? '') ?? 1).clamp(0, 5),
+            outPath: opt('--out'),
+          );
+          emit(report, 'eval codebench: ${report['total']} kasus');
+          exitCode = report['gate_passed'] == true ? 0 : 1;
         } on ArgumentError catch (error) {
           stderr.writeln(error.message);
           exitCode = 2;

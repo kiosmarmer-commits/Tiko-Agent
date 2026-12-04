@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'oauth.dart';
 import 'transport.dart';
-import 'stdio_client.dart' show McpCallResult, McpToolInfo, McpToolServer;
+import 'stdio_client.dart' show McpCallResult, McpRoot, McpToolInfo, McpToolServer;
 
 /// MCP client over Streamable HTTP (JSON-RPC POST, optional SSE responses).
 ///
@@ -28,6 +28,7 @@ class HttpMcpClient implements McpTransport, McpToolServer {
     this.maxEventChars = 262144,
     this.maxObservedEvents = 100,
     this.oauth,
+    this.roots = const [],
   }) {
     final endpoint = Uri.tryParse(baseUrl);
     if (endpoint == null ||
@@ -95,6 +96,10 @@ class HttpMcpClient implements McpTransport, McpToolServer {
 
   /// Batas total karakter keluaran tool sebelum ditolak.
   final int maxOutputChars;
+
+  /// MCP roots: non-kosong → klien mendeklarasikan capability `roots` saat
+  /// initialize dan menjawab `roots/list` dari server via POST response.
+  final List<McpRoot> roots;
 
   /// Bounded retries for read-only JSON-RPC methods only. Tool calls and
   /// notifications are never retried because their effects may be repeated.
@@ -216,7 +221,11 @@ class HttpMcpClient implements McpTransport, McpToolServer {
   Future<Map<String, dynamic>> _initializeHandshake(String version) {
     return _send('initialize', {
       'protocolVersion': version,
-      'capabilities': {'tools': {}},
+      'capabilities': {
+        'tools': {},
+        if (roots.isNotEmpty)
+          'roots': {'listChanged': true},
+      },
       'clientInfo': {'name': 'tiko', 'version': '0.1.0'},
     });
   }
@@ -360,6 +369,12 @@ class HttpMcpClient implements McpTransport, McpToolServer {
         _retainObserved(serverRequests, decoded);
         if (!_serverEventController.isClosed) {
           _serverEventController.add(decoded);
+        }
+        // roots/list: server meminta daftar root yang diekspos klien.
+        if (decoded['method'] == 'roots/list' && roots.isNotEmpty) {
+          unawaited(_sendResponse(decoded['id'], {
+            'roots': [for (final r in roots) r.toJson()],
+          }));
         }
       }
     } catch (_) {
@@ -595,6 +610,17 @@ class HttpMcpClient implements McpTransport, McpToolServer {
     if (result is Map<String, dynamic>) return result;
     if (result == null) return const {};
     throw const FormatException('invalid MCP result object');
+  }
+
+  /// POST response untuk request yang diinisiasi server (mis. roots/list).
+  Future<void> _sendResponse(dynamic id, Map<String, dynamic> result) async {
+    try {
+      await _post(<String, dynamic>{
+        'jsonrpc': '2.0',
+        'id': id,
+        'result': result,
+      });
+    } catch (_) {} // best-effort: stream SSE bisa saja sudah mati
   }
 
   Future<void> _sendNotification(

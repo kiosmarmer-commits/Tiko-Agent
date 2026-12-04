@@ -445,7 +445,11 @@ void main() {
         'HASIL: halo stream',
       );
       expect(events[3]['result']['status']['state'], 'completed');
-      expect(events[3]['result']['final'], isTrue);
+      expect(
+        events[3]['result'].containsKey('final'),
+        isFalse,
+        reason: 'A2A v1.0 menghapus field final dari TaskStatusUpdateEvent',
+      );
 
       final getResp = await _post(base, {
         'jsonrpc': '2.0',
@@ -492,7 +496,11 @@ void main() {
               jsonDecode(chunk.substring('data: '.length)) as Map<String, dynamic>)
           .toList();
       expect(events.last['result']['status']['state'], 'failed');
-      expect(events.last['result']['final'], isTrue);
+      expect(
+        events.last['result'].containsKey('final'),
+        isFalse,
+        reason: 'A2A v1.0 menghapus field final dari TaskStatusUpdateEvent',
+      );
       expect(
         events.where((e) => e['result']['kind'] == 'artifact-update'),
         isEmpty,

@@ -535,13 +535,11 @@ class A2aHttpServer {
         'taskId': taskId,
         'kind': 'status-update',
         'status': {'state': 'submitted'},
-        'final': false,
       });
       await emit({
         'taskId': taskId,
         'kind': 'status-update',
         'status': {'state': 'working'},
-        'final': false,
       });
 
       String output;
@@ -574,7 +572,6 @@ class A2aHttpServer {
               {'kind': 'text', 'text': output},
             ],
           },
-          'final': false,
         });
       }
       final terminalState = failed ? 'failed' : (canceled ? 'canceled' : 'completed');
@@ -582,7 +579,6 @@ class A2aHttpServer {
         'taskId': taskId,
         'kind': 'status-update',
         'status': {'state': terminalState},
-        'final': true,
       });
       await response.close();
 
@@ -925,7 +921,7 @@ class A2aHttpServer {
       await for (final ev in controller.stream) {
         await emit(ev);
         final evState = (ev['status'] as Map?)?['state']?.toString() ?? '';
-        if (ev['final'] == true || _terminalStates.contains(evState)) break;
+        if (_terminalStates.contains(evState)) break;
       }
       await response.close();
     } catch (_) {
@@ -1370,7 +1366,7 @@ class A2aHttpServer {
       await for (final ev in controller.stream) {
         await emit(ev);
         final evState = (ev['status'] as Map?)?['state']?.toString() ?? '';
-        if (ev['final'] == true || _terminalStates.contains(evState)) break;
+        if (_terminalStates.contains(evState)) break;
       }
       await response.close();
     } catch (_) {

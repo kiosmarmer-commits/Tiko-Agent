@@ -96,6 +96,7 @@ export 'src/tool_eval_tool.dart';
 export 'src/a2a_tool.dart';
 export 'src/a2a_server.dart';
 export 'src/a2a_card_signing.dart';
+export 'src/rfc8785.dart';
 export 'src/tool_call_eval.dart';
 export 'src/extended_tools.dart';
 export 'src/remote_code_execution.dart';

@@ -111,4 +111,59 @@ void main() {
       }
     });
   });
+  group('rfc8785 canonicalization (JCS)', () {
+    test('kunci objek diurutkan leksikografis tanpa whitespace', () {
+      final canonical = rfc8785Canonicalize({
+        'zeta': 1,
+        'alpha': [true, null],
+        'mid': {'b': 2, 'a': 1},
+      });
+      expect(canonical,
+          '{"alpha":[true,null],"mid":{"a":1,"b":2},"zeta":1}');
+    });
+
+    test('angka mengikuti format ES6', () {
+      expect(rfc8785Canonicalize(1.0), '1');
+      expect(rfc8785Canonicalize(10.5), '10.5');
+      expect(rfc8785Canonicalize(-3), '-3');
+      expect(rfc8785Canonicalize(1e21), '1e+21');
+    });
+
+    test('escape string minimal', () {
+      final raw = 'a"b\\c\n\t${String.fromCharCode(1)}';
+      expect(
+        rfc8785Canonicalize(raw),
+        '"a\\"b\\\\c\\n\\t\\u0001"',
+      );
+    });
+
+    test('signatures kolom: urutan kunci tidak memengaruhi signature', () {
+      const key = 'kunci-jcs';
+      final cardA = <String, dynamic>{
+        'name': 'tiko',
+        'protocolVersion': '1.0',
+        'capabilities': {'streaming': true, 'push': false},
+      };
+      final cardB = <String, dynamic>{
+        'capabilities': {'push': false, 'streaming': true},
+        'protocolVersion': '1.0',
+        'name': 'tiko',
+      };
+      expect(signAgentCardJws(cardA, key), signAgentCardJws(cardB, key));
+      expect(verifyAgentCardSignatures(
+        {
+          ...cardA,
+          'signatures': [
+            {
+              'protected':
+                  base64Url.encode(utf8.encode(a2aCardJwsHeader))
+                      .replaceAll('=', ''),
+              'signature': signAgentCardJws(cardA, key).split('.').last,
+            },
+          ],
+        },
+        key,
+      ), isTrue);
+    });
+  });
 }

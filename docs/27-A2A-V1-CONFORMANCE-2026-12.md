@@ -84,7 +84,7 @@ Kini memuat `preferredTransport: 'JSONRPC'` (rekomendasi discovery spec v1.0).
 - Resubscribe hanya untuk task streaming; tidak ada replay event lama di luar
   event yang belum dikonsumsi (buffer single-subscription sejak awal turn).
 - Pembatalan bersifat kooperatif (lihat catatan jujur di atas).
-- Tidak ada binding gRPC / HTTP+JSON; hanya JSON-RPC over HTTP.
+- Binding HTTP+JSON/REST (A2A v1.0, routes tanpa prefix `/v1`, error google.rpc.Status) sudah ada; yang tetap tidak ada: binding gRPC (konvensi repo tanpa dependensi baru).
 - Bearer token statis satu-server; belum ada per-client auth scheme.
 
 ## Endpoint daemon `/v1/a2a` (agent_gateway)

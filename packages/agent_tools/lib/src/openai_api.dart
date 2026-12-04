@@ -7,6 +7,8 @@ import 'dart:math' as math;
 /// Exposes the agent as an OpenAI-format backend so any OpenAI-speaking
 /// frontend (Open WebUI, LobeChat, LibreChat, …) can connect:
 /// - `POST /v1/chat/completions` — streaming (SSE) and non-streaming.
+/// - `POST /v1/responses` — Responses API surface (Codex / GPT-5.4+ clients),
+///   streaming (SSE events `response.*`) and non-streaming.
 /// - `GET /v1/models` — model list.
 /// - `GET /health` — liveness, no auth.
 ///
@@ -126,6 +128,9 @@ class OpenAiCompatServer {
       if (req.method == 'POST' && path == '/v1/chat/completions') {
         return await _chatCompletions(req);
       }
+      if (req.method == 'POST' && path == '/v1/responses') {
+        return await _responses(req);
+      }
       await _json(req, 404, {
         'error': {'message': 'Not found: ${req.uri.path}', 'type': 'invalid_request_error'},
       });
@@ -229,6 +234,173 @@ class OpenAiCompatServer {
             _estimateTokens(request.lastUserText) + _estimateTokens(answer),
       },
     });
+  }
+
+  /// `POST /v1/responses` — Responses API wire format. Input dapat berupa
+  /// string atau array item (`message` dengan content string/part,
+  /// `function_call_output`). `instructions` dipetakan ke pesan system.
+  Future<void> _responses(HttpRequest req) async {
+    final body = await utf8.decoder.bind(req).join();
+    final Map<String, dynamic> payload;
+    try {
+      payload = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return await _json(req, 400, {
+        'error': {'message': 'Invalid JSON body', 'type': 'invalid_request_error'},
+      });
+    }
+    final OpenAiChatRequest request;
+    try {
+      request = _decodeResponsesRequest(payload);
+    } on ArgumentError catch (e) {
+      return await _json(req, 400, {
+        'error': {'message': e.message.toString(), 'type': 'invalid_request_error'},
+      });
+    }
+    final id = 'resp_${_randomId()}';
+    final createdAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    final itemId = 'msg_${_randomId()}';
+    Map<String, dynamic> responseEnvelope(String outputText) => {
+          'id': id,
+          'object': 'response',
+          'created_at': createdAt,
+          'status': 'completed',
+          'model': request.model,
+          'output': [
+            {
+              'type': 'message',
+              'id': itemId,
+              'role': 'assistant',
+              'status': 'completed',
+              'content': [
+                {'type': 'output_text', 'text': outputText, 'annotations': []},
+              ],
+            },
+          ],
+          'output_text': outputText,
+          'usage': {
+            'input_tokens': _estimateTokens(request.lastUserText),
+            'output_tokens': _estimateTokens(outputText),
+            'total_tokens': _estimateTokens(request.lastUserText) +
+                _estimateTokens(outputText),
+          },
+        };
+
+    if (request.stream) {
+      req.response.headers
+        ..contentType = ContentType('text', 'event-stream')
+        ..set('Cache-Control', 'no-cache')
+        ..set('Connection', 'keep-alive');
+      void sse(String event, Map<String, dynamic> data) {
+        req.response.write('event: $event\ndata: ${jsonEncode(data)}\n\n');
+      }
+
+      final envelope = responseEnvelope('');
+      sse('response.created', {
+        'type': 'response.created',
+        'response': envelope,
+        'sequence_number': 0,
+      });
+      sse('response.output_item.added', {
+        'type': 'response.output_item.added',
+        'output_index': 0,
+        'item': {
+          'type': 'message',
+          'id': itemId,
+          'role': 'assistant',
+          'status': 'in_progress',
+          'content': [],
+        },
+        'sequence_number': 1,
+      });
+      final answer = await handler(request);
+      var seq = 2;
+      for (final piece in _chunkText(answer)) {
+        sse('response.output_text.delta', {
+          'type': 'response.output_text.delta',
+          'item_id': itemId,
+          'output_index': 0,
+          'delta': piece,
+          'sequence_number': seq++,
+        });
+        await req.response.flush();
+      }
+      final done = responseEnvelope(answer);
+      sse('response.output_item.done', {
+        'type': 'response.output_item.done',
+        'output_index': 0,
+        'item': (done['output'] as List).first,
+        'sequence_number': seq++,
+      });
+      sse('response.completed', {
+        'type': 'response.completed',
+        'response': done,
+        'sequence_number': seq,
+      });
+      await req.response.close();
+      return;
+    }
+
+    final answer = await handler(request);
+    await _json(req, 200, responseEnvelope(answer));
+  }
+
+  /// Dekode payload `/v1/responses` menjadi [OpenAiChatRequest] internal.
+  /// Melempar [ArgumentError] bila input tidak valid (→ HTTP 400).
+  OpenAiChatRequest _decodeResponsesRequest(Map<String, dynamic> payload) {
+    final messages = <OpenAiChatMessage>[];
+    final instructions = payload['instructions'];
+    if (instructions is String && instructions.isNotEmpty) {
+      messages.add(OpenAiChatMessage(role: 'system', content: instructions));
+    }
+    final input = payload['input'];
+    if (input is String) {
+      if (input.isEmpty) {
+        throw ArgumentError('input must not be empty');
+      }
+      messages.add(OpenAiChatMessage(role: 'user', content: input));
+    } else if (input is List) {
+      for (final raw in input) {
+        if (raw is! Map) continue;
+        final type = raw['type']?.toString();
+        if (type == 'function_call_output') {
+          messages.add(OpenAiChatMessage(
+            role: 'tool',
+            content: raw['output']?.toString() ?? '',
+          ));
+          continue;
+        }
+        final role = raw['role']?.toString() ?? 'user';
+        final content = raw['content'];
+        String text;
+        if (content is String) {
+          text = content;
+        } else if (content is List) {
+          text = content
+              .whereType<Map>()
+              .map((p) => p['text']?.toString() ?? '')
+              .where((t) => t.isNotEmpty)
+              .join('\n');
+        } else {
+          text = '';
+        }
+        messages.add(OpenAiChatMessage(role: role, content: text));
+      }
+      if (messages.isEmpty ||
+          messages.every((m) => m.role != 'user' || m.content.isEmpty)) {
+        throw ArgumentError('input must contain at least one non-empty message');
+      }
+    } else {
+      throw ArgumentError('input must be a string or an array of items');
+    }
+    return OpenAiChatRequest(
+      model: payload['model'] as String? ?? config.models.first,
+      messages: messages,
+      maxTokens: (payload['max_output_tokens'] as num?)?.toInt(),
+      temperature: (payload['temperature'] as num?)?.toDouble(),
+      stream: payload['stream'] == true,
+    );
   }
 
   OpenAiChatRequest _decodeRequest(Map<String, dynamic> payload) {

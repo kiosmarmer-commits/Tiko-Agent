@@ -4,7 +4,12 @@ import 'dart:io';
 
 /// Hasil satu pemanggilan tool di sisi server MCP.
 class McpToolResult {
-  const McpToolResult({required this.text, this.isError = false, this.structured});
+  const McpToolResult({
+    required this.text,
+    this.isError = false,
+    this.structured,
+    this.inputRequests,
+  });
 
   final String text;
   final bool isError;
@@ -12,6 +17,11 @@ class McpToolResult {
   /// Output terstruktur (spesifikasi MCP 2025-06-18): disertakan di result
   /// sebagai `structuredContent` bila non-null.
   final Map<String, dynamic>? structured;
+
+  /// SEP-2322/SEP-2663: bila non-null, tools/call dijawab
+  /// `resultType: "input_required"` + `inputRequests`; klien membalas via
+  /// `tasks/update` (task asinkron) atau retry MRTR (request sinkron).
+  final Map<String, dynamic>? inputRequests;
 }
 
 /// Satu prompt template yang diekspos server MCP (primitive `prompts`).
@@ -342,7 +352,9 @@ class McpAgent {
         _emitProgress(progressToken, 1, 1, 'eksekusi $name selesai');
       }
       return _toolResult(result.text,
-          isError: result.isError, structured: result.structured);
+          isError: result.isError,
+          structured: result.structured,
+          inputRequests: result.inputRequests);
     } catch (e) {
       return _toolResult('Tool $name gagal: $e', isError: true);
     }
@@ -401,8 +413,13 @@ class McpAgent {
     String text, {
     required bool isError,
     Map<String, dynamic>? structured,
+    Map<String, dynamic>? inputRequests,
   }) =>
       {
+        if (inputRequests != null) ...{
+          'resultType': 'input_required',
+          'inputRequests': inputRequests,
+        },
         'content': [
           {'type': 'text', 'text': text},
         ],

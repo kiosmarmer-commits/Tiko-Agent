@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'rfc8785.dart';
+
 const String a2aCardJwsHeader = '{"alg":"HS256","typ":"JOSE"}';
 
 /// Verifikasi dua daftar byte secara constant-time (anti timing attack).
@@ -25,14 +27,15 @@ List<int> _b64urlDecode(String s) =>
 /// `signatures`.
 String agentCardSigningInput(Map<String, dynamic> card, String protectedB64) {
   final unsigned = Map<String, dynamic>.of(card)..remove('signatures');
-  return '$protectedB64.${_b64url(utf8.encode(jsonEncode(unsigned)))}';
+  // RFC 8785 (JCS): signature harus direproduksi lintas serializer.
+  return '$protectedB64.${_b64url(utf8.encode(rfc8785Canonicalize(unsigned)))}';
 }
 
 /// JWS compact HS256 untuk Agent Card A2A — payload = kartu utuh.
 /// Kunci bersifat rahasia (env `TIKO_A2A_CARD_KEY`, tidak pernah di-log).
 String signAgentCardJws(Map<String, dynamic> card, String key) {
   final protected = _b64url(utf8.encode(a2aCardJwsHeader));
-  final payload = _b64url(utf8.encode(jsonEncode(card)));
+  final payload = _b64url(utf8.encode(rfc8785Canonicalize(card)));
   final signingInput = '$protected.$payload';
   final mac = hmacSha256(utf8.encode(signingInput), key);
   return '$signingInput.${_b64url(mac)}';

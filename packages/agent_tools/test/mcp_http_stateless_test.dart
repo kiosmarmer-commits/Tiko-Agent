@@ -24,6 +24,26 @@ void main() {
           inputSchema: {'type': 'object', 'properties': {}},
           handler: (args) async => throw StateError('meledak'),
         ),
+        McpAgentTool(
+          name: 'butuh-input',
+          description: 'minta input lalu selesaikan',
+          inputSchema: {'type': 'object', 'properties': {}},
+          handler: (args) async {
+            final answers = args['inputResponses'] as Map<String, dynamic>?;
+            if (answers == null || answers['opcode'] == null) {
+              return const McpToolResult(
+                text: 'butuh input',
+                inputRequests: {
+                  'opcode': {
+                    'method': 'elicitation/create',
+                    'params': {'message': 'Sebutkan opcode'},
+                  },
+                },
+              );
+            }
+            return McpToolResult(text: 'selesai:${answers['opcode']}');
+          },
+        ),
       ],
       input: const Stream<String>.empty(),
       output: (_) {},
@@ -310,6 +330,183 @@ void main() {
       final pingBody = jsonDecode(await utf8.decoder.bind(ping).join())
           as Map<String, dynamic>;
       expect(pingBody['result'], {});
+    } finally {
+      await server.stop();
+      client.close();
+    }
+  });
+
+  test('stateless SEP-2663: task handle unsolicited bila extension dideklarasikan',
+      () async {
+    final (server, client) = await start();
+    try {
+      final unsolicited = await postStateless(
+        client,
+        server.boundPort!,
+        {
+          'jsonrpc': '2.0',
+          'id': 30,
+          'method': 'tools/call',
+          'params': {
+            'name': 'echo',
+            'arguments': {'text': 'tanpa-flag'},
+            '_meta': {
+              'io.modelcontextprotocol/tasks': {'version': '1.0'},
+            },
+          },
+        },
+        name: 'echo',
+      );
+      final unsolicitedBody = unsolicited['body'] as Map<String, dynamic>;
+      expect(unsolicitedBody.containsKey('error'), isFalse);
+      final unsolicitedResult = unsolicitedBody['result'] as Map<String, dynamic>;
+      expect(unsolicitedResult['resultType'], 'task');
+
+      final normal = await postStateless(
+        client,
+        server.boundPort!,
+        {
+          'jsonrpc': '2.0',
+          'id': 31,
+          'method': 'tools/call',
+          'params': {
+            'name': 'echo',
+            'arguments': {'text': 'langsung'},
+          },
+        },
+        name: 'echo',
+      );
+      final normalResult = (normal['body'] as Map<String, dynamic>)['result']
+          as Map<String, dynamic>;
+      expect(normalResult['resultType'], isNot('task'));
+      expect((normalResult['content'] as List).first['text'], 'echo:langsung');
+    } finally {
+      await server.stop();
+      client.close();
+    }
+  });
+
+  test('stateless SEP-2663: tasks/update menjawab input_required task',
+      () async {
+    final (server, client) = await start();
+    try {
+      final create = await postStateless(
+        client,
+        server.boundPort!,
+        {
+          'jsonrpc': '2.0',
+          'id': 40,
+          'method': 'tools/call',
+          'params': {
+            'name': 'butuh-input',
+            'arguments': {},
+            'task': {},
+          },
+        },
+        name: 'butuh-input',
+      );
+      final createResult =
+          (create['body'] as Map<String, dynamic>)['result'] as Map<String, dynamic>;
+      expect(createResult['resultType'], 'task');
+      final taskId =
+          (createResult['task'] as Map<String, dynamic>)['taskId'] as String;
+
+      Map<String, dynamic>? polled;
+      for (var i = 0; i < 50; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final poll = await postStateless(client, server.boundPort!, {
+          'jsonrpc': '2.0',
+          'id': 41,
+          'method': 'tasks/get',
+          'params': {'taskId': taskId},
+        });
+        polled = (poll['body'] as Map<String, dynamic>)['result']
+            as Map<String, dynamic>?;
+        if (polled?['task']['status'] != 'working') break;
+      }
+      expect(polled!['task']['status'], 'input_required');
+      expect((polled['task']['inputRequests'] as Map).containsKey('opcode'),
+          isTrue);
+
+      final update = await postStateless(client, server.boundPort!, {
+        'jsonrpc': '2.0',
+        'id': 42,
+        'method': 'tasks/update',
+        'params': {
+          'taskId': taskId,
+          'inputResponses': {'opcode': 'RUN-42'},
+        },
+      });
+      expect((update['body'] as Map<String, dynamic>).containsKey('error'),
+          isFalse);
+
+      Map<String, dynamic>? finalPoll;
+      for (var i = 0; i < 50; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final poll = await postStateless(client, server.boundPort!, {
+          'jsonrpc': '2.0',
+          'id': 43,
+          'method': 'tasks/get',
+          'params': {'taskId': taskId},
+        });
+        finalPoll = (poll['body'] as Map<String, dynamic>)['result']
+            as Map<String, dynamic>?;
+        if (finalPoll?['task']['status'] == 'completed') break;
+      }
+      expect(finalPoll!['task']['status'], 'completed');
+      final result = finalPoll['result'] as Map<String, dynamic>;
+      expect((result['content'] as List).first['text'], 'selesai:RUN-42');
+    } finally {
+      await server.stop();
+      client.close();
+    }
+  });
+
+  test('stateless SEP-2663: tasks/update ke task non-menunggu → -32602',
+      () async {
+    final (server, client) = await start();
+    try {
+      final update = await postStateless(client, server.boundPort!, {
+        'jsonrpc': '2.0',
+        'id': 50,
+        'method': 'tasks/update',
+        'params': {
+          'taskId': 'task-tidak-ada',
+          'inputResponses': {'x': 1},
+        },
+      });
+      final body = update['body'] as Map<String, dynamic>;
+      expect(body['error']['code'], -32602);
+    } finally {
+      await server.stop();
+      client.close();
+    }
+  });
+
+  test('stateless: error code custom dalam rentang implementation-defined',
+      () async {
+    final (server, client) = await start();
+    try {
+      final resp = await postStateless(client, server.boundPort!, {
+        'jsonrpc': '2.0',
+        'id': 60,
+        'method': 'tasks/get',
+        'params': {'taskId': 'task-tidak-ada'},
+      });
+      // -32602 = error protokol JSON-RPC, di luar partisi server-error.
+      final code =
+          ((resp['body'] as Map<String, dynamic>)['error'] as Map)['code'] as int;
+      expect(code, -32602);
+      // Partisi 2026-07-28: -32000..-32019 implementation-defined,
+      // -32020..-32099 reserved untuk spec — tidak boleh tumpang tindih.
+      expect(
+        McpHttpServer.errSpecReservedStart,
+        McpHttpServer.errImplementationDefinedEnd - 1,
+      );
+      expect(
+        McpHttpServer.errSpecReservedEnd,
+        lessThan(McpHttpServer.errSpecReservedStart),
+      );
     } finally {
       await server.stop();
       client.close();

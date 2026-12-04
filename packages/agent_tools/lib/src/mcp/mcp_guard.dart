@@ -179,3 +179,67 @@ class McpFingerprintStore {
     tmp.renameSync(path);
   }
 }
+
+/// Audit log append-only JSONL untuk pemanggilan tool MCP (defense-in-depth:
+/// deteksi + forensik, bukan pencegahan). Fail-open: kegagalan tulis audit
+/// tidak pernah memengaruhi turn; entry juga disimpan di ring buffer memori
+/// (bounded) untuk inspeksi /status.
+///
+/// File sebaiknya ditaruh di lokasi yang tidak bisa ditulis proses ekstensi
+/// (mis. direktori runtime daemon, bukan workspace server MCP).
+class McpAuditLog {
+  McpAuditLog(this.path, {this.maxMemoryEntries = 200});
+
+  final String? path;
+
+  /// Batas ring buffer memori.
+  final int maxMemoryEntries;
+
+  final List<Map<String, dynamic>> _memory = [];
+
+  /// Snapshot entry terakhir (tertua -> terbaru).
+  List<Map<String, dynamic>> get recent =>
+      List.unmodifiable(_memory);
+
+  /// Catat satu event; return true bila tertulis ke file. Tidak pernah
+  /// melempar (fail-open).
+  bool append(Map<String, dynamic> entry) {
+    final withTs = {
+      'ts': DateTime.now().toUtc().toIso8601String(),
+      ...entry,
+    };
+    _memory.add(withTs);
+    if (_memory.length > maxMemoryEntries) {
+      _memory.removeAt(0);
+    }
+    final target = path;
+    if (target == null || target.isEmpty) return false;
+    try {
+      final file = File(target);
+      if (!file.existsSync()) {
+        file.parent.createSync(recursive: true);
+      }
+      file.writeAsStringSync(
+        '${jsonEncode(withTs)}\n',
+        mode: FileMode.append,
+        flush: false,
+      );
+      return true;
+    } on Object {
+      return false; // best-effort: audit tidak boleh memutus turn
+    }
+  }
+
+  /// Digest argumen (bukan isi mentah — argumen bisa memuat kredensial):
+  /// sha256 hex pendek agar aktivitas tetap dapat dikorelasikan.
+  static String argsDigest(Map<String, dynamic> args) {
+    try {
+      return crypto.sha256
+          .convert(utf8.encode(jsonEncode(args)))
+          .toString()
+          .substring(0, 16);
+    } on Object {
+      return 'unhashable';
+    }
+  }
+}

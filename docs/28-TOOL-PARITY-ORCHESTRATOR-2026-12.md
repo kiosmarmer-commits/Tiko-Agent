@@ -31,8 +31,10 @@ klien baca read-only `EmailReadTool` (`agent_gateway/src/email_read_tools.dart`)
   ter-decode + sanitasi path traversal, mark_seen, login gagal tanpa SELECT, koneksi
   putus, cap ukuran pesan.
 
-**Masih deferred dengan alasan:** `email_label` (mutasi label/IMAP non-`\Seen` berada
-di luar scope read-only tool ini).
+`email_label` kini **implemented** (update docs/28): action `label` pada tool
+`email` (`agent_gateway/src/email_read_tools.dart`) — `UID STORE <uid> ±FLAGS
+(<keywords>)`, keyword tervalidasi `^[a-zA-Z0-9_-]+$` ≤64 char, system flag
+ditolak kecuali `\Seen` (lihat docs/29).
 
 ## 2. Kategori tool deferred → implemented (`agent_tools/src/deferred_tools.dart`)
 

@@ -90,6 +90,7 @@ const otelAllowedAttributeKeys = {
   'gen_ai.system',
   'gen_ai.operation.name',
   'gen_ai.agent.name',
+  'gen_ai.conversation.id',
   'gen_ai.request.model',
   'gen_ai.response.model',
   'gen_ai.usage.input_tokens',
@@ -194,19 +195,24 @@ class SpanRecorder {
   /// Nama span default mengikuti OTel GenAI semconv (`invoke_agent`);
   /// pemanggil lama yang tidak mengoper [spanName] otomatis memakai nama
   /// tersebut. Key `tiko.*` tetap diekspor untuk kompatibilitas.
-  Future<void> recordTurn({
+  ///
+  /// Return: spanId span turn ini (string kosong bila exporter tidak aktif)
+  /// — dipakai sebagai `parentSpanId` span `execute_tool` agar tool call
+  /// bersarang di bawah span agent (hirarki trace OTel yang benar).
+  String recordTurn({
     required String traceId,
     required Map<String, Object?> attributes,
     required int startEpochMs,
     required int endEpochMs,
     required bool success,
     String spanName = 'invoke_agent',
-  }) async {
+  }) {
     final exporter = _exporter;
-    if (exporter == null) return;
+    if (exporter == null) return '';
+    final spanId = _randomHex(8);
     final span = OtelSpan(
       traceId: traceId,
-      spanId: _randomHex(8),
+      spanId: spanId,
       parentSpanId: '0' * 16,
       name: spanName,
       startEpochMs: startEpochMs,
@@ -217,10 +223,14 @@ class SpanRecorder {
     final future = exporter.export(span);
     _inFlight.add(future);
     unawaited(future.whenComplete(() => _inFlight.remove(future)));
+    return spanId;
   }
 
   /// Records one tool call as an `execute_tool` span (OTel GenAI semconv).
   /// Dipanggil host per entri `toolCallTraces` hasil turn.
+  ///
+  /// [parentSpanId] = spanId span `invoke_agent` turn terkait (hasil
+  /// [recordTurn]) — span tool menjadi anak span agent, bukan root.
   Future<void> recordToolCall({
     required String traceId,
     required String toolName,
@@ -228,13 +238,14 @@ class SpanRecorder {
     required int durationMs,
     required int startEpochMs,
     required int endEpochMs,
+    String parentSpanId = '0000000000000000',
   }) async {
     final exporter = _exporter;
     if (exporter == null) return;
     final span = OtelSpan(
       traceId: traceId,
       spanId: _randomHex(8),
-      parentSpanId: '0' * 16,
+      parentSpanId: parentSpanId,
       name: 'execute_tool',
       startEpochMs: startEpochMs,
       endEpochMs: endEpochMs,

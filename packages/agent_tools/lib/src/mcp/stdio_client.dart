@@ -6,6 +6,7 @@ import 'package:agent_core/agent_core.dart';
 
 import '../sandbox.dart';
 import 'transport.dart';
+import 'mcp_guard.dart';
 
 /// Hasil terperinci `tools/call`: teks gabungan + structuredContent (opsional)
 /// sesuai spesifikasi MCP 2025-06-18 (structured tool output).
@@ -50,6 +51,7 @@ class StdioMcpClient implements McpTransport, McpToolServer {
     this.sandbox,
     this.allowUnsandboxedForTesting = false,
     this.maxMessageBytes = 1024 * 1024,
+    this.roots = const [],
     this.onElicitation,
   });
 
@@ -64,6 +66,11 @@ class StdioMcpClient implements McpTransport, McpToolServer {
   final SandboxRunner? sandbox;
   final bool allowUnsandboxedForTesting;
   final int maxMessageBytes;
+
+  /// MCP roots (spesifikasi 2025-06-18+): daftar root filesystem/URI yang
+  /// diekspos ke server. Non-kosong → klien mendeklarasikan capability
+  /// `roots` saat initialize dan menjawab `roots/list` dari server.
+  final List<McpRoot> roots;
 
   /// Handler permintaan `elicitation/create` dari server (opsional). Null =
   /// fail-closed: server selalu menerima jawaban `{action: 'decline'}`.
@@ -387,7 +394,11 @@ class StdioMcpClient implements McpTransport, McpToolServer {
 
     final init = await _sendRpc('initialize', {
       'protocolVersion': protocolVersion,
-      'capabilities': {'tools': {}},
+      'capabilities': {
+        'tools': {},
+        if (roots.isNotEmpty)
+          'roots': {'listChanged': true},
+      },
       'clientInfo': {'name': 'tiko', 'version': '0.1.0'},
     }, includeMeta: false);
     serverName = (init['serverInfo'] as Map?)?['name'] as String?;
@@ -412,6 +423,12 @@ class StdioMcpClient implements McpTransport, McpToolServer {
       if (params != null || _modernProtocol) 'params': notificationParams,
     });
   }
+
+  /// Notifikasi `notifications/roots/list_changed` — klien memberi tahu
+  /// server bahwa daftar root berubah (wajib dipanggil setelah perubahan
+  /// bila capability `roots` dideklarasikan).
+  Future<void> notifyRootsListChanged() =>
+      notify('notifications/roots/list_changed');
 
   @override
   Future<void> close() async {
@@ -620,7 +637,15 @@ class StdioMcpClient implements McpTransport, McpToolServer {
     Object? params,
   ) async {
     Map<String, dynamic> response;
-    if (method == 'elicitation/create') {
+    if (method == 'roots/list') {
+      response = {
+        'jsonrpc': '2.0',
+        'id': id,
+        'result': {
+          'roots': [for (final r in roots) r.toJson()],
+        },
+      };
+    } else if (method == 'elicitation/create') {
       Map<String, dynamic>? result;
       if (onElicitation != null && params is Map) {
         try {
@@ -681,6 +706,22 @@ class _McpRpcException implements Exception {
   String toString() => 'MCP RPC error ${code ?? ''}: $message';
 }
 
+/// Satu root MCP yang diekspos klien ke server (spesifikasi `roots`).
+class McpRoot {
+  const McpRoot({required this.uri, this.name});
+
+  /// URI root, mis. `file:///home/user/project`.
+  final String uri;
+
+  /// Nama opsional yang dapat ditampilkan server.
+  final String? name;
+
+  Map<String, dynamic> toJson() => {
+        'uri': uri,
+        if (name != null) 'name': name,
+      };
+}
+
 class McpToolInfo {
   const McpToolInfo({
     required this.name,
@@ -705,7 +746,12 @@ class McpProxyTool implements Tool {
     required this.serverId,
     this.risk = 'high',
     this.lazySchema = false,
+    this.auditLog,
   });
+
+  /// Audit log opsional (T4 hardening): setiap pemanggilan dicatat dengan
+  /// digest argumen, bukan isi mentah.
+  final McpAuditLog? auditLog;
 
   final McpToolServer client;
   final McpToolInfo info;
@@ -716,6 +762,27 @@ class McpProxyTool implements Tool {
   /// deskripsi ringkas + argumen bebas diteruskan apa adanya — server
   /// tetap memvalidasi skema penuh dan menolak argumen salah.
   final bool lazySchema;
+
+  static const JsonEncoder _prettyJson = JsonEncoder.withIndent('  ');
+
+  static String _escapeEnvelope(String text) => text
+      .replaceAll('</untrusted_data', '<\\/untrusted_data')
+      .replaceAll('<untrusted_data', '<\\untrusted_data');
+
+  /// Defense-in-depth: bila impl [McpToolServer] sembarangan sudah membungkus
+  /// output dengan envelope sendiri (tanpa menetralkan isi), tag pembuka dan
+  /// penutup asli dipertahankan, semua occurrence envelope tambahan di bagian
+  /// isi dinetralkan agar tidak bisa memicu penutupan envelope palsu.
+  static String _neutralizeInnerForgeries(String content) {
+    final nl = content.indexOf('\n');
+    final opening = nl < 0 ? '' : content.substring(0, nl + 1);
+    final rest = nl < 0 ? content : content.substring(nl + 1);
+    final close = rest.lastIndexOf('</untrusted_data>');
+    if (close < 0) return '$opening${_escapeEnvelope(rest)}';
+    final body = rest.substring(0, close);
+    final closing = rest.substring(close);
+    return '$opening${_escapeEnvelope(body)}$closing';
+  }
 
   @override
   ToolSpec get spec {
@@ -745,6 +812,8 @@ class McpProxyTool implements Tool {
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final sw = Stopwatch()..start();
+    var ok = false;
     try {
       final result = await client.callToolDetailed(info.name, args);
       var content = result.text;
@@ -752,9 +821,35 @@ class McpProxyTool implements Tool {
         content = '$content\n--- structuredContent ---\n'
             '${const JsonEncoder.withIndent('  ').convert(result.structured)}';
       }
-      return ToolResult(callId: '', content: content);
+      ok = !content.contains('MCP call failed');
+      // T4 hardening: keluaran server MCP tidak tepercaya. Transport
+      // (StdioMcpClient.callToolDetailed) sudah membungkus + menetralkan
+      // forge envelope; proxy menjamin penyelimutan juga untuk impl
+      // [McpToolServer] lain (output mentah -> bungkus + escape; output
+      // yang sudah ber-envelope tetap dinetralkan bagian isinya), dan
+      // structuredContent selalu diselimuti envelope terpisah.
+      final mainBody = content.startsWith('<untrusted_data ')
+          ? _neutralizeInnerForgeries(content)
+          : '<untrusted_data source="mcp:$serverId/${info.name}">\n'
+              '${_escapeEnvelope(content)}\n</untrusted_data>';
+      final structuredSection = result.structured == null
+          ? ''
+          : '\n<untrusted_data source="mcp:$serverId/${info.name}#structured">\n'
+              '${_escapeEnvelope(_prettyJson.convert(result.structured!))}'
+              '\n</untrusted_data>';
+      return ToolResult(callId: '', content: '$mainBody$structuredSection');
     } catch (error) {
       return ToolResult(callId: '', content: 'MCP call failed: $error', isError: true);
+    } finally {
+      sw.stop();
+      auditLog?.append({
+        'event': 'tool_call',
+        'server': serverId,
+        'tool': info.name,
+        'ok': ok,
+        'durationMs': sw.elapsedMilliseconds,
+        'argsDigest': McpAuditLog.argsDigest(args),
+      });
     }
   }
 }

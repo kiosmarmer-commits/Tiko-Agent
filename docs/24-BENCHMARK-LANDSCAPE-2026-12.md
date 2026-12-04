@@ -11,7 +11,7 @@ diverifikasi langsung terhadap source.
 |---|---|---|---|
 | [Hermes Agent](https://github.com/NousResearch/Hermes-Agent) | Nous Research | Agent pribadi open-source, 300+ tool, 40+ connector | Referensi parity utama Tiko — analisis lengkap di `docs/audit/HERMES_PARITY_ANALYSIS.md` (144/144, 100%) |
 | [Goose](https://github.com/block/goose) | Block (Linux Foundation) | Agent developer extensible | Ekosistem extension MCP-nya luas; Tiko sudah 6/6 MCP server/client/registry |
-| [OpenHands](https://github.com/All-Hands-AI/OpenHands) | All-Hands-AI | Coding agent + Agent Communication Protocol | Interop lintas-agent (ACP) adalah gap ekosistem yang Tiko belum punya |
+| [OpenHands](https://github.com/All-Hands-AI/OpenHands) | All-Hands-AI | Coding agent + Agent Communication Protocol | ACP kini ada di Tiko: server ACP (stdio + HTTP) di `agent_tools/src/acp_agent.dart` termasuk kapabilitas client-side (`fs/*`, `session/request_permission`, `terminal/*`) |
 | [SWE-agent](https://swe-agent.com) | Princeton NLP | Interface computer-oriented untuk SWE-bench | Bukti bahwa desain interface agent = variabel benchmark utama |
 | [Aider](https://aider.chat) / [Cline](https://cline.bot) | komunitas | Pair-coding di editor/CLI | Format konfigurasi ramah-agent; lihat [agentskills.io](https://agentskills.io) & [AGENTS.md](https://agents.md) |
 | OpenCode / Agent Zero / OpenClaw | komunitas | Varian terminal/agent umum | Menunjukkan pola umum: tool catalog + loop + memory; Tiko setara dari sisi arsitektur |
@@ -74,10 +74,17 @@ memex8, nexus graph, memobase) setara secara fitur; yang belum ada adalah
    (GAIA-style/tau2-style) mengukur regresi, bukan reputasi.
 2. Katalog MCP belum tersurvei/kompatibel secara resmi dengan ekosistem
    registry publik.
-3. Interoperabilitas: belum ada ACP (Agent Communication Protocol),
-   dukungan AGENTS.md di runtime (file ini untuk kontributor, bukan
-   fitur runtime), atau portabilitas skill lintas agent.
-4. Harness LiveCodeBench/HAL-style belum ada.
+3. Interoperabilitas: ACP (Agent Communication Protocol) sudah ada
+   (server-side di `agent_tools/src/acp_agent.dart` + kapabilitas
+   client-side `fs/*`, `session/request_permission`, `terminal/*`).
+   Yang masih belum: dukungan AGENTS.md di runtime (file ini untuk
+   kontributor, bukan fitur runtime) dan portabilitas skill lintas agent.
+4. Harness LiveCodeBench-style kini ada di runtime: `tiko eval codebench`
+   (`tiko_runtime/src/codebench.dart`) — 4 skenario LiveCodeBench
+   (generation, self-repair, execution, test-prediction) dengan evaluasi
+   berbasis eksekusi nyata dan gerbang kontaminasi `release_date >= cutoff`.
+   Yang tetap belum: skor publik/independen (HAL/leaderboard) — butuh
+   publikasi eksternal.
 
 ## 5. Sumber
 

@@ -28,6 +28,7 @@ class McpToolLoader {
     this.fingerprintPath,
     this.lazySchemas = false,
     this.allowFlaggedTools = false,
+    this.auditLogPath,
   });
 
   final ToolRegistry registry;
@@ -52,6 +53,12 @@ class McpToolLoader {
   /// Bila true, tool yang terindikasi poisoning oleh screening tetap
   /// dimuat (operator menanggung risiko). Default false = fail-closed.
   final bool allowFlaggedTools;
+
+  /// T4 hardening: path audit log append-only JSONL (pemanggilan tool MCP
+  /// dicatat dengan digest argumen). Null = audit hanya ring buffer memori.
+  final String? auditLogPath;
+
+  McpAuditLog? _audit;
 
   ToolRegistry? _cachedServerRequestTools;
 
@@ -164,6 +171,7 @@ class McpToolLoader {
           serverId: id,
           risk: risk,
           lazySchema: lazySchemas,
+          auditLog: _audit ??= McpAuditLog(auditLogPath),
         )).toList();
         final proxyNames = proxies.map((tool) => tool.spec.name).toList();
         if (proxyNames.toSet().length != proxyNames.length) {
@@ -183,6 +191,13 @@ class McpToolLoader {
           continue;
         }
         registry.registerAll(proxies);
+        (_audit ??= McpAuditLog(auditLogPath)).append({
+          'event': 'tool_registration',
+          'server': id,
+          'tools': proxyNames,
+          if (flagged.isNotEmpty) 'flagged': flagged.keys.toList(),
+          if (changed.isNotEmpty) 'fingerprint_changed': changed,
+        });
         _clients.add(client);
         count += proxies.length;
         if (store != null) store.commit(id, selected);

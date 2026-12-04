@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:agent_tools/agent_tools.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 
 void main() {
+  mainResponses();
   Future<(OpenAiCompatServer, Uri)> startServer() async {
     final server = OpenAiCompatServer(
       config: const OpenAiCompatConfig(
@@ -148,6 +150,122 @@ void main() {
     final res = await http.get(base.replace(path: '/v1/unknown'),
         headers: {'Authorization': 'Bearer test-key-123'});
     expect(res.statusCode, 404);
+    await server.stop();
+  });
+}
+
+void mainResponses() {
+  Future<(OpenAiCompatServer, Uri)> startServer() async {
+    final server = OpenAiCompatServer(
+      config: const OpenAiCompatConfig(
+          apiKey: 'test-key-123', models: ['tiko-agent']),
+      handler: (req) async =>
+          'balasan untuk: ${req.lastUserText} (sys: ${req.systemText})',
+    );
+    await server.start();
+    return (server, Uri.parse('http://127.0.0.1:${server.port}'));
+  }
+
+  test('non-streaming response returns Responses API format', () async {
+    final (server, base) = await startServer();
+    final res = await http.post(
+      base.replace(path: '/v1/responses'),
+      headers: {
+        'Authorization': 'Bearer test-key-123',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'model': 'tiko-agent',
+        'instructions': 'jadilah ringkas',
+        'input': 'halo dunia',
+      }),
+    );
+    expect(res.statusCode, 200);
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    expect(body['object'], 'response');
+    expect(body['status'], 'completed');
+    final item = (body['output'] as List).single as Map<String, dynamic>;
+    expect(item['type'], 'message');
+    expect(item['role'], 'assistant');
+    final part = (item['content'] as List).single as Map<String, dynamic>;
+    expect(part['type'], 'output_text');
+    expect(part['text'], contains('halo dunia'));
+    expect(part['text'], contains('jadilah ringkas'));
+    expect((body['usage'] as Map)['total_tokens'], greaterThan(0));
+    await server.stop();
+  });
+
+  test('input array dengan part content dan function_call_output', () async {
+    final (server, base) = await startServer();
+    final res = await http.post(
+      base.replace(path: '/v1/responses'),
+      headers: {
+        'Authorization': 'Bearer test-key-123',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'input': [
+          {
+            'type': 'message',
+            'role': 'user',
+            'content': [
+              {'type': 'input_text', 'text': 'baris satu'},
+              {'type': 'input_text', 'text': 'baris dua'},
+            ],
+          },
+        ],
+      }),
+    );
+    expect(res.statusCode, 200);
+    final part = (((jsonDecode(res.body)['output'] as List)
+            .single as Map)['content'] as List)
+        .single as Map<String, dynamic>;
+    expect(part['text'], contains('baris satu\nbaris dua'));
+    await server.stop();
+  });
+
+  test('streaming response emits response.* SSE events', () async {
+    final (server, base) = await startServer();
+    final req = await HttpClient()
+        .postUrl(base.replace(path: '/v1/responses'))
+        .then((r) {
+      r.headers.set(HttpHeaders.authorizationHeader, 'Bearer test-key-123');
+      r.headers.contentType = ContentType.json;
+      r.write(jsonEncode({'input': 'halo stream', 'stream': true}));
+      return r.close();
+    });
+    expect(req.headers.contentType?.mimeType, 'text/event-stream');
+    final body = await utf8.decoder.bind(req).join();
+    expect(body, contains('event: response.created'));
+    expect(body, contains('event: response.output_item.added'));
+    expect(body, contains('event: response.output_text.delta'));
+    expect(body, contains('"delta":"balasan untuk: halo'));
+    expect(body, contains('event: response.output_item.done'));
+    expect(body, contains('event: response.completed'));
+    final completed = body
+        .split('\n\n')
+        .firstWhere((c) => c.contains('response.completed'));
+    final dataLine =
+        completed.split('\n').firstWhere((l) => l.startsWith('data: '));
+    final response =
+        (jsonDecode(dataLine.substring(6)) as Map)['response'] as Map;
+    expect(response['output_text'], contains('halo stream'));
+    expect(response['status'], 'completed');
+    await server.stop();
+  });
+
+  test('empty input returns 400 invalid_request_error', () async {
+    final (server, base) = await startServer();
+    final res = await http.post(
+      base.replace(path: '/v1/responses'),
+      headers: {
+        'Authorization': 'Bearer test-key-123',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'input': ''}),
+    );
+    expect(res.statusCode, 400);
+    expect(jsonDecode(res.body)['error']['type'], 'invalid_request_error');
     await server.stop();
   });
 }
