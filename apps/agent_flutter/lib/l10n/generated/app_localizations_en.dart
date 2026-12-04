@@ -3571,4 +3571,301 @@ class AppLocalizationsEn extends AppLocalizations {
   String providerConfigDeletedHot(String id) {
     return 'Provider $id removed and applied immediately';
   }
+
+  @override
+  String get navRouteTeams => 'Bot teams';
+
+  @override
+  String get navRouteResearch => 'Research';
+
+  @override
+  String get researchTitle => 'Automated research';
+
+  @override
+  String researchSubtitle(int count) {
+    return '$count runs recorded';
+  }
+
+  @override
+  String get researchEmpty =>
+      'No research runs yet. Start your first research.';
+
+  @override
+  String get researchEmptyLoading => 'Loading research runs…';
+
+  @override
+  String get researchStartTitle => 'Start new research';
+
+  @override
+  String get researchStartButton => 'Start research';
+
+  @override
+  String get researchQuestionLabel => 'Research question';
+
+  @override
+  String get researchQuestionHint =>
+      'e.g. Compare cheapest AI providers for a CS chatbot';
+
+  @override
+  String get researchConcurrencyLabel => 'Concurrency (1–4)';
+
+  @override
+  String researchStarted(String runId) {
+    return 'Research started: $runId';
+  }
+
+  @override
+  String researchStartFailed(String error) {
+    return 'Failed to start research: $error';
+  }
+
+  @override
+  String researchDetailTitle(String runId) {
+    return 'Run $runId details';
+  }
+
+  @override
+  String get researchNoReport => 'Report not available for this run yet.';
+
+  @override
+  String researchRunStats(int tokens, int toolCalls) {
+    return '$tokens tokens · $toolCalls tool calls';
+  }
+
+  @override
+  String get teamsTitle => 'Bot teams';
+
+  @override
+  String teamsSubtitle(int count) {
+    return '$count teams registered';
+  }
+
+  @override
+  String get teamsEmpty => 'No bot teams yet. Create your first team.';
+
+  @override
+  String get teamsEmptyLoading => 'Loading bot teams…';
+
+  @override
+  String get teamsCreateTitle => 'Create new team';
+
+  @override
+  String teamsEditTitle(String id) {
+    return 'Edit team $id';
+  }
+
+  @override
+  String get teamsCreateButton => 'Create team';
+
+  @override
+  String get teamsIdLabel => 'Team ID (lowercase, numbers, -)';
+
+  @override
+  String get teamsNameLabel => 'Team name';
+
+  @override
+  String get teamsDescriptionLabel => 'Description';
+
+  @override
+  String get teamsMembersLabel => 'Members — one per line: id: prompt';
+
+  @override
+  String teamsMemberCount(int count) {
+    return '$count members';
+  }
+
+  @override
+  String teamsRunTitle(String name) {
+    return 'Run team $name';
+  }
+
+  @override
+  String get teamsGoalLabel => 'Team goal';
+
+  @override
+  String get teamsVerifyLabel => 'Verify command (optional)';
+
+  @override
+  String get teamsConcurrencyLabel => 'Concurrency (1–8)';
+
+  @override
+  String get teamsRunButton => 'Run';
+
+  @override
+  String teamsRunStarted(String runId) {
+    return 'Team run started: $runId';
+  }
+
+  @override
+  String teamsRunFailed(String error) {
+    return 'Failed to run team: $error';
+  }
+
+  @override
+  String teamsDeleteTitle(String id) {
+    return 'Delete team $id?';
+  }
+
+  @override
+  String teamsDeleteConfirm(String name) {
+    return 'Team \"$name\" will be permanently deleted.';
+  }
+
+  @override
+  String teamsDeleted(String id) {
+    return 'Team $id deleted';
+  }
+
+  @override
+  String teamsDeleteFailed(String id) {
+    return 'Failed to delete team $id';
+  }
+
+  @override
+  String teamsSaved(String id) {
+    return 'Team $id saved';
+  }
+
+  @override
+  String teamsSaveFailed(String error) {
+    return 'Failed to save team: $error';
+  }
+
+  @override
+  String get estopCardTitle => 'Emergency stop';
+
+  @override
+  String get estopEngaged => 'ESTOP ENGAGED — new turns paused';
+
+  @override
+  String get estopReleased => 'Runtime running normally';
+
+  @override
+  String get estopEngageButton => 'Engage ESTOP';
+
+  @override
+  String get estopReleaseButton => 'Release ESTOP';
+
+  @override
+  String get estopEngageTitle => 'Engage ESTOP?';
+
+  @override
+  String get estopReleaseTitle => 'Release ESTOP?';
+
+  @override
+  String get estopReleaseConfirm =>
+      'The runtime will accept new turns again. In-flight turns are never killed.';
+
+  @override
+  String get estopReasonHint => 'Reason (optional)';
+
+  @override
+  String estopReasonLabel(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get estopEngagedAtLabel => 'Engaged at';
+
+  @override
+  String get estopToggled => 'ESTOP status updated';
+
+  @override
+  String get estopToggleFailed => 'Failed to update ESTOP';
+
+  @override
+  String get insightsCardTitle => 'Usage insights';
+
+  @override
+  String insightsDaysLabel(int days) {
+    return '$days days';
+  }
+
+  @override
+  String get insightsNoData => 'No usage data yet.';
+
+  @override
+  String insightsOverviewLine(
+    int turns,
+    int tokens,
+    int toolCalls,
+    String cost,
+  ) {
+    return '$turns turns · $tokens tokens · $toolCalls tool calls · \$$cost';
+  }
+
+  @override
+  String insightsSuccessRateLine(String rate) {
+    return 'Success rate: $rate%';
+  }
+
+  @override
+  String get insightsTopModelsTitle => 'Top models';
+
+  @override
+  String insightsModelTokensLine(int tokens) {
+    return '$tokens tokens';
+  }
+
+  @override
+  String get surfaceCatalogsTitle => 'A2UI component catalogs';
+
+  @override
+  String surfaceCatalogComponents(int count) {
+    return '$count components allowed';
+  }
+
+  @override
+  String get compactSessionAction => 'Compact (summarize context)';
+
+  @override
+  String compactSessionDone(String message) {
+    return 'Compaction finished: $message';
+  }
+
+  @override
+  String compactSessionFailed(String error) {
+    return 'Compaction failed: $error';
+  }
+
+  @override
+  String get slashHelpTooltip => 'Available slash commands';
+
+  @override
+  String get slashHelpTitle => 'Slash commands';
+
+  @override
+  String get slashHelpIntro =>
+      'Type the commands below directly in the chat input — processed by the runtime.';
+
+  @override
+  String get slashHelpBtw =>
+      'Ask a quick question without disturbing the active session.';
+
+  @override
+  String get slashHelpCompact => 'Summarize session context to save tokens.';
+
+  @override
+  String get slashHelpPlan => 'Draft a work plan for a task.';
+
+  @override
+  String get slashHelpInsights => 'Usage report (days, default 30).';
+
+  @override
+  String get slashHelpPause => 'Pause new turns (ESTOP).';
+
+  @override
+  String get slashHelpResume => 'Resume the runtime after a pause.';
+
+  @override
+  String get slashHelpFast => 'Switch to a fast provider.';
+
+  @override
+  String get slashHelpReasoning => 'Set the reasoning mode.';
+
+  @override
+  String get slashHelpFeedback => 'Give feedback on the last turn.';
+
+  @override
+  String get editAction => 'Edit';
 }

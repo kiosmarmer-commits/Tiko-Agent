@@ -1740,6 +1740,31 @@ Future<void> main(List<String> args) async {
           }
           return exportBackup(rt.dataDir, configPath);
         },
+        estopProvider: () async => {
+              'engaged': rt.estop.isEngaged(),
+              ...?rt.estop.readPayload(),
+            },
+        estopSetter: (engaged, reason) async {
+          if (engaged) {
+            rt.estop.engage(reason);
+          } else {
+            rt.estop.release();
+          }
+          return {
+            'ok': true,
+            'engaged': rt.estop.isEngaged(),
+            ...?rt.estop.readPayload(),
+          };
+        },
+        insightsProvider: (days) async => rt.usageInsights(days: days),
+        sessionCompactor: (id) async {
+          final exists = (await rt.sessions.list()).any((s) => s.id == id);
+          if (!exists) {
+            throw StateError('session tidak ditemukan: $id');
+          }
+          final r = await rt.compactSessionNow(id);
+          return {'ok': r.ok, 'message': r.message};
+        },
         pluginConsentSetter: (plugin, action) async {
           final result = action == 'grant'
               ? await rt.grantPluginConsent(plugin)

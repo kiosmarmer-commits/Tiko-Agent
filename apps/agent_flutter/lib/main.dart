@@ -51,6 +51,10 @@ import 'ui/multi_pane_view.dart';
 import 'ui/session_history_view.dart';
 import 'ui/mission_board_view.dart';
 import 'ui/mission_control_view.dart';
+import 'ui/estop_card.dart';
+import 'ui/insights_card.dart';
+import 'ui/research_view.dart';
+import 'ui/teams_view.dart';
 import 'ui/runs_page.dart';
 import 'ui/surfaces_view.dart';
 import 'ui/approval_card.dart';
@@ -202,6 +206,22 @@ class _AgentAppState extends State<AgentApp> {
   bool missionLoading = false;
   String? missionError;
   Timer? _missionPoll;
+
+  // GUI-P4: paritas runtime di GUI — riset, tim bot, ESTOP, insights.
+  List<ResearchRunInfo>? researchSnapshot;
+  bool researchLoading = false;
+  String? researchError;
+  List<TeamDoc>? teamsSnapshot;
+  bool teamsLoading = false;
+  String? teamsError;
+  EstopSnapshot? estopSnapshot;
+  bool estopLoading = false;
+  String? estopError;
+  Map<String, dynamic>? insightsReport;
+  int insightsDays = 30;
+  bool insightsLoading = false;
+  String? insightsError;
+  List<SurfaceCatalogInfo>? surfaceCatalogs;
 
   /// Papan misi (F21): kartu + autopilot + retention dimuat paralel.
   List<Map<String, dynamic>>? missionBoardCards;
@@ -753,6 +773,207 @@ class _AgentAppState extends State<AgentApp> {
     }
   }
 
+  Future<void> _loadResearchRuns() async {
+    setState(() {
+      researchLoading = true;
+      researchError = null;
+    });
+    try {
+      final runs = await repo.researchRuns();
+      if (!mounted) return;
+      setState(() => researchSnapshot = runs);
+    } catch (e) {
+      if (mounted) setState(() => researchError = e.toString());
+    } finally {
+      if (mounted) setState(() => researchLoading = false);
+    }
+  }
+
+  Future<void> _startResearch(Map<String, dynamic> body) async {
+    final loc = _locOf(context);
+    try {
+      final result = await repo.startResearch(body);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            loc.researchStarted('${result['run_id'] ?? ''}'),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loc.researchStartFailed('$e'))),
+      );
+    }
+    await _loadResearchRuns();
+  }
+
+  Future<void> _loadTeams() async {
+    setState(() {
+      teamsLoading = true;
+      teamsError = null;
+    });
+    try {
+      final teams = await repo.teams();
+      if (!mounted) return;
+      setState(() => teamsSnapshot = teams);
+    } catch (e) {
+      if (mounted) setState(() => teamsError = e.toString());
+    } finally {
+      if (mounted) setState(() => teamsLoading = false);
+    }
+  }
+
+  Future<void> _createTeam(Map<String, dynamic> body) async {
+    final loc = _locOf(context);
+    try {
+      final doc = await repo.createTeam(body);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(doc == null
+              ? loc.teamsSaveFailed('${body['id'] ?? ''}')
+              : loc.teamsSaved(doc.id),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loc.teamsSaveFailed('$e'))),
+      );
+    }
+    await _loadTeams();
+  }
+
+  Future<void> _updateTeam(String id, Map<String, dynamic> body) async {
+    final loc = _locOf(context);
+    try {
+      final doc = await repo.updateTeam(id, body);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(doc == null
+              ? loc.teamsSaveFailed(id)
+              : loc.teamsSaved(id)),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loc.teamsSaveFailed('$e'))),
+      );
+    }
+    await _loadTeams();
+  }
+
+  Future<bool> _deleteTeam(String id) async {
+    final deleted = await repo.deleteTeam(id);
+    await _loadTeams();
+    return deleted;
+  }
+
+  Future<void> _startTeamRun(Map<String, dynamic> body) async {
+    final loc = _locOf(context);
+    try {
+      final result = await repo.startTeamRun(body);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            loc.teamsRunStarted('${result['run_id'] ?? ''}'),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loc.teamsRunFailed('$e'))),
+      );
+    }
+    await _loadTeams();
+  }
+
+  Future<void> _loadEstop() async {
+    setState(() {
+      estopLoading = true;
+      estopError = null;
+    });
+    try {
+      final snapshot = await repo.estop();
+      if (!mounted) return;
+      setState(() => estopSnapshot = snapshot);
+    } catch (e) {
+      if (mounted) setState(() => estopError = e.toString());
+    } finally {
+      if (mounted) setState(() => estopLoading = false);
+    }
+  }
+
+  Future<bool> _setEstop(bool engaged, String? reason) async {
+    try {
+      final snapshot = await repo.setEstop(engaged, reason: reason);
+      if (mounted) setState(() => estopSnapshot = snapshot);
+      return snapshot.engaged == engaged;
+    } catch (_) {
+      return false;
+    } finally {
+      await _loadEstop();
+    }
+  }
+
+  Future<void> _loadInsights({int? days}) async {
+    final effectiveDays = days ?? insightsDays;
+    setState(() {
+      insightsLoading = true;
+      insightsError = null;
+      if (days != null) insightsDays = days;
+    });
+    try {
+      final report = await repo.insights(days: effectiveDays);
+      if (!mounted) return;
+      setState(() => insightsReport = report);
+    } catch (e) {
+      if (mounted) setState(() => insightsError = e.toString());
+    } finally {
+      if (mounted) setState(() => insightsLoading = false);
+    }
+  }
+
+  Future<void> _loadSurfaceCatalogs() async {
+    try {
+      final catalogs = await repo.surfaceCatalogs();
+      if (!mounted) return;
+      setState(() => surfaceCatalogs = catalogs);
+    } catch (_) {
+      // 501 daemon lama — seksi katalog dibiarkan tidak tampil.
+    }
+  }
+
+  Future<void> _compactSession(String id) async {
+    final loc = _locOf(context);
+    try {
+      final result = await repo.compactSession(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['ok'] == true
+                ? loc.compactSessionDone('${result['message'] ?? ''}')
+                : loc.compactSessionFailed('${result['error'] ?? ''}'),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loc.compactSessionFailed('$e'))),
+      );
+    }
+  }
+
   void _startMissionPolling() {
     _missionPoll ??= Timer.periodic(
       const Duration(seconds: 4),
@@ -1234,6 +1455,19 @@ class _AgentAppState extends State<AgentApp> {
     if (next == AppRoute.missionBoard && missionBoardCards == null) {
       unawaited(_loadMissionBoard());
     }
+    if (next == AppRoute.research && researchSnapshot == null) {
+      unawaited(_loadResearchRuns());
+    }
+    if (next == AppRoute.teams && teamsSnapshot == null) {
+      unawaited(_loadTeams());
+    }
+    if (next == AppRoute.dashboard && estopSnapshot == null) {
+      unawaited(_loadEstop());
+      unawaited(_loadInsights());
+    }
+    if (_a2uiSurfaceRoutes.contains(next) && surfaceCatalogs == null) {
+      unawaited(_loadSurfaceCatalogs());
+    }
     if (_a2uiSurfaceRoutes.contains(next) && surfacesSnapshot == null) {
       unawaited(_loadSurfaces());
     }
@@ -1361,6 +1595,16 @@ class _AgentAppState extends State<AgentApp> {
           digestLoading: loadingDigest,
           digestError: digestError,
           onLoadDigest: _loadDigest,
+          estopSnapshot: estopSnapshot,
+          estopLoading: estopLoading,
+          estopError: estopError,
+          onSetEstop: _setEstop,
+          onRefreshEstop: _loadEstop,
+          insightsReport: insightsReport,
+          insightsDays: insightsDays,
+          insightsLoading: insightsLoading,
+          insightsError: insightsError,
+          onLoadInsights: _loadInsights,
         );
       case AppRoute.approvals:
         return _ApprovalsPage(
@@ -1542,6 +1786,7 @@ class _AgentAppState extends State<AgentApp> {
               }
             }
           },
+          onCompact: (id) => _compactSession(id),
           onBulkDelete: (ids) async {
             try {
               final deleted = await repo.deleteSessions(ids);
@@ -1796,6 +2041,28 @@ class _AgentAppState extends State<AgentApp> {
           onRefresh: _loadMissionRuns,
           onCancelRun: _cancelMissionRun,
         );
+      case AppRoute.research:
+        return ResearchPage(
+          runs: researchSnapshot,
+          online: chat.online,
+          loading: researchLoading,
+          error: researchError,
+          onRefresh: _loadResearchRuns,
+          onStart: _startResearch,
+          onShowDetail: (runId) => repo.researchRun(runId),
+        );
+      case AppRoute.teams:
+        return TeamsPage(
+          teams: teamsSnapshot,
+          online: chat.online,
+          loading: teamsLoading,
+          error: teamsError,
+          onRefresh: _loadTeams,
+          onCreate: _createTeam,
+          onUpdate: _updateTeam,
+          onDelete: _deleteTeam,
+          onRun: _startTeamRun,
+        );
       case AppRoute.missionBoard:
         return MissionBoardView(
           online: chat.online,
@@ -1818,6 +2085,7 @@ class _AgentAppState extends State<AgentApp> {
           error: surfacesError,
           onRefresh: _loadSurfaces,
           onShowDetail: repo.surface,
+          catalogs: surfaceCatalogs,
           onDelete: (surfaceId) async {
             final deleted = await repo.deleteSurface(surfaceId);
             await _loadSurfaces();
@@ -3664,6 +3932,14 @@ class _ComposerState extends State<_Composer> {
                     Row(
                       children: [
                         IconButton(
+                          key: const Key('btn-slash-help'),
+                          tooltip: loc.slashHelpTooltip,
+                          onPressed: busy
+                              ? null
+                              : () => showSlashCommandHelp(context),
+                          icon: const Icon(Icons.terminal),
+                        ),
+                        IconButton(
                           key: const Key('btn-attach'),
                           tooltip: loc.attachTooltip,
                           onPressed: busy ? null : _pickAttachments,
@@ -3755,6 +4031,70 @@ class _ComposerState extends State<_Composer> {
   }
 }
 
+/// Dialog bantuan slash command runtime (GUI-P4): paritas `/help` TUI.
+/// Perintah diketik langsung di kolom chat — diproses runtime internal.
+Future<void> showSlashCommandHelp(BuildContext context) async {
+  final loc = _locOf(context);
+  final commands = <(String, String)>[
+    ('/btw <pertanyaan>', loc.slashHelpBtw),
+    ('/compact', loc.slashHelpCompact),
+    ('/plan <tugas>', loc.slashHelpPlan),
+    ('/insights [hari]', loc.slashHelpInsights),
+    ('/pause [alasan]', loc.slashHelpPause),
+    ('/resume', loc.slashHelpResume),
+    ('/fast [provider]', loc.slashHelpFast),
+    ('/reasoning <mode>', loc.slashHelpReasoning),
+    ('/feedback \ud83d\udc4d/\ud83d\udc4e', loc.slashHelpFeedback),
+  ];
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(loc.slashHelpTitle),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                loc.slashHelpIntro,
+                style: const TextStyle(height: 1.4),
+              ),
+              const SizedBox(height: 10),
+              for (final (cmd, desc) in commands)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: RichText(
+                    text: TextSpan(
+                      style: DefaultTextStyle.of(dialogContext).style,
+                      children: [
+                        TextSpan(
+                          text: '$cmd  ',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                        TextSpan(text: desc),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(loc.closeButton),
+        ),
+      ],
+    ),
+  );
+}
+
 // ——— Dashboard ———
 class _DashboardPage extends StatelessWidget {
   const _DashboardPage({
@@ -3772,6 +4112,16 @@ class _DashboardPage extends StatelessWidget {
     this.digestLoading = false,
     this.digestError,
     this.onLoadDigest,
+    this.estopSnapshot,
+    this.estopLoading = false,
+    this.estopError,
+    this.onSetEstop,
+    this.onRefreshEstop,
+    this.insightsReport,
+    this.insightsDays = 30,
+    this.insightsLoading = false,
+    this.insightsError,
+    this.onLoadInsights,
   });
 
   /// Digest harian deterministik (F5) — null = belum dimuat.
@@ -3779,6 +4129,20 @@ class _DashboardPage extends StatelessWidget {
   final bool digestLoading;
   final String? digestError;
   final Future<void> Function()? onLoadDigest;
+
+  /// GUI-P4: kartu ESTOP runtime.
+  final EstopSnapshot? estopSnapshot;
+  final bool estopLoading;
+  final String? estopError;
+  final Future<bool> Function(bool engaged, String? reason)? onSetEstop;
+  final Future<void> Function()? onRefreshEstop;
+
+  /// GUI-P4: kartu insight pemakaian (paritas `/insights [days]` TUI).
+  final Map<String, dynamic>? insightsReport;
+  final int insightsDays;
+  final bool insightsLoading;
+  final String? insightsError;
+  final Future<void> Function({int? days})? onLoadInsights;
 
   final Map<String, dynamic>? status;
   final Map<String, dynamic>? caps;
@@ -3883,6 +4247,24 @@ class _DashboardPage extends StatelessWidget {
                                 ),
                             ],
                           ),
+                  ),
+                  EstopCard(
+                    snapshot: estopSnapshot,
+                    loading: estopLoading,
+                    error: estopError,
+                    onToggle: onSetEstop,
+                    onRefresh: onRefreshEstop,
+                  ),
+                  InsightsCard(
+                    report: insightsReport,
+                    days: insightsDays,
+                    loading: insightsLoading,
+                    error: insightsError,
+                    onDaysChanged: (days) =>
+                        onLoadInsights?.call(days: days),
+                    onRefresh: () async {
+                      await onLoadInsights?.call();
+                    },
                   ),
                   InfoCard(
                     title: loc.digestCardTitle,
@@ -4104,6 +4486,7 @@ class _SessionsPage extends StatelessWidget {
     required this.onToggleArchive,
     required this.onDuplicate,
     required this.onExport,
+    this.onCompact,
     required this.onBulkDelete,
     this.onSearchMessages,
   });
@@ -4122,6 +4505,7 @@ class _SessionsPage extends StatelessWidget {
   final Future<void> Function(String id, bool archived) onToggleArchive;
   final Future<void> Function(String id) onDuplicate;
   final Future<void> Function(String id, String format) onExport;
+  final Future<void> Function(String id)? onCompact;
   final Future<void> Function(List<String> ids) onBulkDelete;
   final Future<List<Map<String, dynamic>>> Function(
     String query, {
@@ -4146,6 +4530,7 @@ class _SessionsPage extends StatelessWidget {
       onToggleArchive: onToggleArchive,
       onDuplicate: onDuplicate,
       onExport: onExport,
+      onCompact: onCompact,
       onBulkDelete: onBulkDelete,
       onSearchMessages: onSearchMessages,
     );

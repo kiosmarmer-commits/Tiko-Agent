@@ -6001,6 +6001,485 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Provider {id} dihapus dan langsung diterapkan'**
   String providerConfigDeletedHot(String id);
+
+  /// No description provided for @navRouteTeams.
+  ///
+  /// In id, this message translates to:
+  /// **'Tim bot'**
+  String get navRouteTeams;
+
+  /// No description provided for @navRouteResearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Riset'**
+  String get navRouteResearch;
+
+  /// No description provided for @researchTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Riset otomatis'**
+  String get researchTitle;
+
+  /// No description provided for @researchSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} run tercatat'**
+  String researchSubtitle(int count);
+
+  /// No description provided for @researchEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada run riset. Mulai riset pertama Anda.'**
+  String get researchEmpty;
+
+  /// No description provided for @researchEmptyLoading.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat run riset…'**
+  String get researchEmptyLoading;
+
+  /// No description provided for @researchStartTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Mulai riset baru'**
+  String get researchStartTitle;
+
+  /// No description provided for @researchStartButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Mulai riset'**
+  String get researchStartButton;
+
+  /// No description provided for @researchQuestionLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Pertanyaan riset'**
+  String get researchQuestionLabel;
+
+  /// No description provided for @researchQuestionHint.
+  ///
+  /// In id, this message translates to:
+  /// **'mis. Bandingkan provider AI termurah untuk chatbot CS'**
+  String get researchQuestionHint;
+
+  /// No description provided for @researchConcurrencyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Paralelisme (1–4)'**
+  String get researchConcurrencyLabel;
+
+  /// No description provided for @researchStarted.
+  ///
+  /// In id, this message translates to:
+  /// **'Riset dimulai: {runId}'**
+  String researchStarted(String runId);
+
+  /// No description provided for @researchStartFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memulai riset: {error}'**
+  String researchStartFailed(String error);
+
+  /// No description provided for @researchDetailTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Detail run {runId}'**
+  String researchDetailTitle(String runId);
+
+  /// No description provided for @researchNoReport.
+  ///
+  /// In id, this message translates to:
+  /// **'Laporan belum tersedia untuk run ini.'**
+  String get researchNoReport;
+
+  /// No description provided for @researchRunStats.
+  ///
+  /// In id, this message translates to:
+  /// **'{tokens} token · {toolCalls} pemanggilan tool'**
+  String researchRunStats(int tokens, int toolCalls);
+
+  /// No description provided for @teamsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tim bot'**
+  String get teamsTitle;
+
+  /// No description provided for @teamsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} tim terdaftar'**
+  String teamsSubtitle(int count);
+
+  /// No description provided for @teamsEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada tim bot. Buat tim pertama Anda.'**
+  String get teamsEmpty;
+
+  /// No description provided for @teamsEmptyLoading.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat tim bot…'**
+  String get teamsEmptyLoading;
+
+  /// No description provided for @teamsCreateTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat tim baru'**
+  String get teamsCreateTitle;
+
+  /// No description provided for @teamsEditTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Edit tim {id}'**
+  String teamsEditTitle(String id);
+
+  /// No description provided for @teamsCreateButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat tim'**
+  String get teamsCreateButton;
+
+  /// No description provided for @teamsIdLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'ID tim (huruf kecil, angka, -)'**
+  String get teamsIdLabel;
+
+  /// No description provided for @teamsNameLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama tim'**
+  String get teamsNameLabel;
+
+  /// No description provided for @teamsDescriptionLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Deskripsi'**
+  String get teamsDescriptionLabel;
+
+  /// No description provided for @teamsMembersLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Anggota — satu per baris: id: prompt'**
+  String get teamsMembersLabel;
+
+  /// No description provided for @teamsMemberCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} anggota'**
+  String teamsMemberCount(int count);
+
+  /// No description provided for @teamsRunTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Jalankan tim {name}'**
+  String teamsRunTitle(String name);
+
+  /// No description provided for @teamsGoalLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tujuan/goal tim'**
+  String get teamsGoalLabel;
+
+  /// No description provided for @teamsVerifyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Perintah verifikasi (opsional)'**
+  String get teamsVerifyLabel;
+
+  /// No description provided for @teamsConcurrencyLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Paralelisme (1–8)'**
+  String get teamsConcurrencyLabel;
+
+  /// No description provided for @teamsRunButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Jalankan'**
+  String get teamsRunButton;
+
+  /// No description provided for @teamsRunStarted.
+  ///
+  /// In id, this message translates to:
+  /// **'Run tim dimulai: {runId}'**
+  String teamsRunStarted(String runId);
+
+  /// No description provided for @teamsRunFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menjalankan tim: {error}'**
+  String teamsRunFailed(String error);
+
+  /// No description provided for @teamsDeleteTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus tim {id}?'**
+  String teamsDeleteTitle(String id);
+
+  /// No description provided for @teamsDeleteConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Tim \"{name}\" akan dihapus permanen.'**
+  String teamsDeleteConfirm(String name);
+
+  /// No description provided for @teamsDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Tim {id} dihapus'**
+  String teamsDeleted(String id);
+
+  /// No description provided for @teamsDeleteFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menghapus tim {id}'**
+  String teamsDeleteFailed(String id);
+
+  /// No description provided for @teamsSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'Tim {id} tersimpan'**
+  String teamsSaved(String id);
+
+  /// No description provided for @teamsSaveFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menyimpan tim: {error}'**
+  String teamsSaveFailed(String error);
+
+  /// No description provided for @estopCardTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'ESTOP darurat'**
+  String get estopCardTitle;
+
+  /// No description provided for @estopEngaged.
+  ///
+  /// In id, this message translates to:
+  /// **'ESTOP AKTIF — turn baru dijeda'**
+  String get estopEngaged;
+
+  /// No description provided for @estopReleased.
+  ///
+  /// In id, this message translates to:
+  /// **'Runtime berjalan normal'**
+  String get estopReleased;
+
+  /// No description provided for @estopEngageButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktifkan ESTOP'**
+  String get estopEngageButton;
+
+  /// No description provided for @estopReleaseButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Lepaskan ESTOP'**
+  String get estopReleaseButton;
+
+  /// No description provided for @estopEngageTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktifkan ESTOP?'**
+  String get estopEngageTitle;
+
+  /// No description provided for @estopReleaseTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Lepaskan ESTOP?'**
+  String get estopReleaseTitle;
+
+  /// No description provided for @estopReleaseConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Runtime akan menerima turn baru kembali. Turn yang sedang berjalan tidak pernah dibunuh.'**
+  String get estopReleaseConfirm;
+
+  /// No description provided for @estopReasonHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Alasan (opsional)'**
+  String get estopReasonHint;
+
+  /// No description provided for @estopReasonLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Alasan: {reason}'**
+  String estopReasonLabel(String reason);
+
+  /// No description provided for @estopEngagedAtLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Diaktifkan pada'**
+  String get estopEngagedAtLabel;
+
+  /// No description provided for @estopToggled.
+  ///
+  /// In id, this message translates to:
+  /// **'Status ESTOP diperbarui'**
+  String get estopToggled;
+
+  /// No description provided for @estopToggleFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memperbarui ESTOP'**
+  String get estopToggleFailed;
+
+  /// No description provided for @insightsCardTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Insight pemakaian'**
+  String get insightsCardTitle;
+
+  /// No description provided for @insightsDaysLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'{days} hari'**
+  String insightsDaysLabel(int days);
+
+  /// No description provided for @insightsNoData.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada data pemakaian.'**
+  String get insightsNoData;
+
+  /// No description provided for @insightsOverviewLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{turns} turn · {tokens} token · {toolCalls} tool call · \$\${cost}'**
+  String insightsOverviewLine(
+    int turns,
+    int tokens,
+    int toolCalls,
+    String cost,
+  );
+
+  /// No description provided for @insightsSuccessRateLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Tingkat sukses: {rate}%'**
+  String insightsSuccessRateLine(String rate);
+
+  /// No description provided for @insightsTopModelsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Model teratas'**
+  String get insightsTopModelsTitle;
+
+  /// No description provided for @insightsModelTokensLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{tokens} token'**
+  String insightsModelTokensLine(int tokens);
+
+  /// No description provided for @surfaceCatalogsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Katalog komponen A2UI'**
+  String get surfaceCatalogsTitle;
+
+  /// No description provided for @surfaceCatalogComponents.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} komponen diizinkan'**
+  String surfaceCatalogComponents(int count);
+
+  /// No description provided for @compactSessionAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Compact (ringkas konteks)'**
+  String get compactSessionAction;
+
+  /// No description provided for @compactSessionDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Kompaksi selesai: {message}'**
+  String compactSessionDone(String message);
+
+  /// No description provided for @compactSessionFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal kompaksi: {error}'**
+  String compactSessionFailed(String error);
+
+  /// No description provided for @slashHelpTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Perintah slash yang tersedia'**
+  String get slashHelpTooltip;
+
+  /// No description provided for @slashHelpTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Perintah slash'**
+  String get slashHelpTitle;
+
+  /// No description provided for @slashHelpIntro.
+  ///
+  /// In id, this message translates to:
+  /// **'Ketik perintah berikut langsung di kolom chat — diproses internal runtime.'**
+  String get slashHelpIntro;
+
+  /// No description provided for @slashHelpBtw.
+  ///
+  /// In id, this message translates to:
+  /// **'Tanya sekilas tanpa mengganggu sesi aktif.'**
+  String get slashHelpBtw;
+
+  /// No description provided for @slashHelpCompact.
+  ///
+  /// In id, this message translates to:
+  /// **'Ringkas konteks sesi untuk hemat token.'**
+  String get slashHelpCompact;
+
+  /// No description provided for @slashHelpPlan.
+  ///
+  /// In id, this message translates to:
+  /// **'Susun rencana kerja untuk sebuah tugas.'**
+  String get slashHelpPlan;
+
+  /// No description provided for @slashHelpInsights.
+  ///
+  /// In id, this message translates to:
+  /// **'Laporan pemakaian (hari, default 30).'**
+  String get slashHelpInsights;
+
+  /// No description provided for @slashHelpPause.
+  ///
+  /// In id, this message translates to:
+  /// **'Hentikan sementara turn baru (ESTOP).'**
+  String get slashHelpPause;
+
+  /// No description provided for @slashHelpResume.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjutkan runtime setelah pause.'**
+  String get slashHelpResume;
+
+  /// No description provided for @slashHelpFast.
+  ///
+  /// In id, this message translates to:
+  /// **'Ganti ke provider cepat.'**
+  String get slashHelpFast;
+
+  /// No description provided for @slashHelpReasoning.
+  ///
+  /// In id, this message translates to:
+  /// **'Atur mode reasoning.'**
+  String get slashHelpReasoning;
+
+  /// No description provided for @slashHelpFeedback.
+  ///
+  /// In id, this message translates to:
+  /// **'Beri feedback turn terakhir.'**
+  String get slashHelpFeedback;
+
+  /// No description provided for @editAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Edit'**
+  String get editAction;
 }
 
 class _AppLocalizationsDelegate

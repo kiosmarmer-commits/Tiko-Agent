@@ -3577,4 +3577,299 @@ class AppLocalizationsId extends AppLocalizations {
   String providerConfigDeletedHot(String id) {
     return 'Provider $id dihapus dan langsung diterapkan';
   }
+
+  @override
+  String get navRouteTeams => 'Tim bot';
+
+  @override
+  String get navRouteResearch => 'Riset';
+
+  @override
+  String get researchTitle => 'Riset otomatis';
+
+  @override
+  String researchSubtitle(int count) {
+    return '$count run tercatat';
+  }
+
+  @override
+  String get researchEmpty => 'Belum ada run riset. Mulai riset pertama Anda.';
+
+  @override
+  String get researchEmptyLoading => 'Memuat run riset…';
+
+  @override
+  String get researchStartTitle => 'Mulai riset baru';
+
+  @override
+  String get researchStartButton => 'Mulai riset';
+
+  @override
+  String get researchQuestionLabel => 'Pertanyaan riset';
+
+  @override
+  String get researchQuestionHint =>
+      'mis. Bandingkan provider AI termurah untuk chatbot CS';
+
+  @override
+  String get researchConcurrencyLabel => 'Paralelisme (1–4)';
+
+  @override
+  String researchStarted(String runId) {
+    return 'Riset dimulai: $runId';
+  }
+
+  @override
+  String researchStartFailed(String error) {
+    return 'Gagal memulai riset: $error';
+  }
+
+  @override
+  String researchDetailTitle(String runId) {
+    return 'Detail run $runId';
+  }
+
+  @override
+  String get researchNoReport => 'Laporan belum tersedia untuk run ini.';
+
+  @override
+  String researchRunStats(int tokens, int toolCalls) {
+    return '$tokens token · $toolCalls pemanggilan tool';
+  }
+
+  @override
+  String get teamsTitle => 'Tim bot';
+
+  @override
+  String teamsSubtitle(int count) {
+    return '$count tim terdaftar';
+  }
+
+  @override
+  String get teamsEmpty => 'Belum ada tim bot. Buat tim pertama Anda.';
+
+  @override
+  String get teamsEmptyLoading => 'Memuat tim bot…';
+
+  @override
+  String get teamsCreateTitle => 'Buat tim baru';
+
+  @override
+  String teamsEditTitle(String id) {
+    return 'Edit tim $id';
+  }
+
+  @override
+  String get teamsCreateButton => 'Buat tim';
+
+  @override
+  String get teamsIdLabel => 'ID tim (huruf kecil, angka, -)';
+
+  @override
+  String get teamsNameLabel => 'Nama tim';
+
+  @override
+  String get teamsDescriptionLabel => 'Deskripsi';
+
+  @override
+  String get teamsMembersLabel => 'Anggota — satu per baris: id: prompt';
+
+  @override
+  String teamsMemberCount(int count) {
+    return '$count anggota';
+  }
+
+  @override
+  String teamsRunTitle(String name) {
+    return 'Jalankan tim $name';
+  }
+
+  @override
+  String get teamsGoalLabel => 'Tujuan/goal tim';
+
+  @override
+  String get teamsVerifyLabel => 'Perintah verifikasi (opsional)';
+
+  @override
+  String get teamsConcurrencyLabel => 'Paralelisme (1–8)';
+
+  @override
+  String get teamsRunButton => 'Jalankan';
+
+  @override
+  String teamsRunStarted(String runId) {
+    return 'Run tim dimulai: $runId';
+  }
+
+  @override
+  String teamsRunFailed(String error) {
+    return 'Gagal menjalankan tim: $error';
+  }
+
+  @override
+  String teamsDeleteTitle(String id) {
+    return 'Hapus tim $id?';
+  }
+
+  @override
+  String teamsDeleteConfirm(String name) {
+    return 'Tim \"$name\" akan dihapus permanen.';
+  }
+
+  @override
+  String teamsDeleted(String id) {
+    return 'Tim $id dihapus';
+  }
+
+  @override
+  String teamsDeleteFailed(String id) {
+    return 'Gagal menghapus tim $id';
+  }
+
+  @override
+  String teamsSaved(String id) {
+    return 'Tim $id tersimpan';
+  }
+
+  @override
+  String teamsSaveFailed(String error) {
+    return 'Gagal menyimpan tim: $error';
+  }
+
+  @override
+  String get estopCardTitle => 'ESTOP darurat';
+
+  @override
+  String get estopEngaged => 'ESTOP AKTIF — turn baru dijeda';
+
+  @override
+  String get estopReleased => 'Runtime berjalan normal';
+
+  @override
+  String get estopEngageButton => 'Aktifkan ESTOP';
+
+  @override
+  String get estopReleaseButton => 'Lepaskan ESTOP';
+
+  @override
+  String get estopEngageTitle => 'Aktifkan ESTOP?';
+
+  @override
+  String get estopReleaseTitle => 'Lepaskan ESTOP?';
+
+  @override
+  String get estopReleaseConfirm =>
+      'Runtime akan menerima turn baru kembali. Turn yang sedang berjalan tidak pernah dibunuh.';
+
+  @override
+  String get estopReasonHint => 'Alasan (opsional)';
+
+  @override
+  String estopReasonLabel(String reason) {
+    return 'Alasan: $reason';
+  }
+
+  @override
+  String get estopEngagedAtLabel => 'Diaktifkan pada';
+
+  @override
+  String get estopToggled => 'Status ESTOP diperbarui';
+
+  @override
+  String get estopToggleFailed => 'Gagal memperbarui ESTOP';
+
+  @override
+  String get insightsCardTitle => 'Insight pemakaian';
+
+  @override
+  String insightsDaysLabel(int days) {
+    return '$days hari';
+  }
+
+  @override
+  String get insightsNoData => 'Belum ada data pemakaian.';
+
+  @override
+  String insightsOverviewLine(
+    int turns,
+    int tokens,
+    int toolCalls,
+    String cost,
+  ) {
+    return '$turns turn · $tokens token · $toolCalls tool call · \$\$$cost';
+  }
+
+  @override
+  String insightsSuccessRateLine(String rate) {
+    return 'Tingkat sukses: $rate%';
+  }
+
+  @override
+  String get insightsTopModelsTitle => 'Model teratas';
+
+  @override
+  String insightsModelTokensLine(int tokens) {
+    return '$tokens token';
+  }
+
+  @override
+  String get surfaceCatalogsTitle => 'Katalog komponen A2UI';
+
+  @override
+  String surfaceCatalogComponents(int count) {
+    return '$count komponen diizinkan';
+  }
+
+  @override
+  String get compactSessionAction => 'Compact (ringkas konteks)';
+
+  @override
+  String compactSessionDone(String message) {
+    return 'Kompaksi selesai: $message';
+  }
+
+  @override
+  String compactSessionFailed(String error) {
+    return 'Gagal kompaksi: $error';
+  }
+
+  @override
+  String get slashHelpTooltip => 'Perintah slash yang tersedia';
+
+  @override
+  String get slashHelpTitle => 'Perintah slash';
+
+  @override
+  String get slashHelpIntro =>
+      'Ketik perintah berikut langsung di kolom chat — diproses internal runtime.';
+
+  @override
+  String get slashHelpBtw => 'Tanya sekilas tanpa mengganggu sesi aktif.';
+
+  @override
+  String get slashHelpCompact => 'Ringkas konteks sesi untuk hemat token.';
+
+  @override
+  String get slashHelpPlan => 'Susun rencana kerja untuk sebuah tugas.';
+
+  @override
+  String get slashHelpInsights => 'Laporan pemakaian (hari, default 30).';
+
+  @override
+  String get slashHelpPause => 'Hentikan sementara turn baru (ESTOP).';
+
+  @override
+  String get slashHelpResume => 'Lanjutkan runtime setelah pause.';
+
+  @override
+  String get slashHelpFast => 'Ganti ke provider cepat.';
+
+  @override
+  String get slashHelpReasoning => 'Atur mode reasoning.';
+
+  @override
+  String get slashHelpFeedback => 'Beri feedback turn terakhir.';
+
+  @override
+  String get editAction => 'Edit';
 }

@@ -3219,5 +3219,271 @@
         "type": "String"
       }
     }
-  }
+  },
+  "navRouteTeams": "Tim bot",
+  "navRouteResearch": "Riset",
+  "researchTitle": "Riset otomatis",
+  "researchSubtitle": "{count} run tercatat",
+  "@researchSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "researchEmpty": "Belum ada run riset. Mulai riset pertama Anda.",
+  "researchEmptyLoading": "Memuat run riset…",
+  "researchStartTitle": "Mulai riset baru",
+  "researchStartButton": "Mulai riset",
+  "researchQuestionLabel": "Pertanyaan riset",
+  "researchQuestionHint": "mis. Bandingkan provider AI termurah untuk chatbot CS",
+  "researchConcurrencyLabel": "Paralelisme (1–4)",
+  "researchStarted": "Riset dimulai: {runId}",
+  "@researchStarted": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "researchStartFailed": "Gagal memulai riset: {error}",
+  "@researchStartFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "researchDetailTitle": "Detail run {runId}",
+  "@researchDetailTitle": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "researchNoReport": "Laporan belum tersedia untuk run ini.",
+  "researchRunStats": "{tokens} token · {toolCalls} pemanggilan tool",
+  "@researchRunStats": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      },
+      "toolCalls": {
+        "type": "int"
+      }
+    }
+  },
+  "teamsTitle": "Tim bot",
+  "teamsSubtitle": "{count} tim terdaftar",
+  "@teamsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamsEmpty": "Belum ada tim bot. Buat tim pertama Anda.",
+  "teamsEmptyLoading": "Memuat tim bot…",
+  "teamsCreateTitle": "Buat tim baru",
+  "teamsEditTitle": "Edit tim {id}",
+  "@teamsEditTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsCreateButton": "Buat tim",
+  "teamsIdLabel": "ID tim (huruf kecil, angka, -)",
+  "teamsNameLabel": "Nama tim",
+  "teamsDescriptionLabel": "Deskripsi",
+  "teamsMembersLabel": "Anggota — satu per baris: id: prompt",
+  "teamsMemberCount": "{count} anggota",
+  "@teamsMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamsRunTitle": "Jalankan tim {name}",
+  "@teamsRunTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsGoalLabel": "Tujuan/goal tim",
+  "teamsVerifyLabel": "Perintah verifikasi (opsional)",
+  "teamsConcurrencyLabel": "Paralelisme (1–8)",
+  "teamsRunButton": "Jalankan",
+  "teamsRunStarted": "Run tim dimulai: {runId}",
+  "@teamsRunStarted": {
+    "placeholders": {
+      "runId": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsRunFailed": "Gagal menjalankan tim: {error}",
+  "@teamsRunFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsDeleteTitle": "Hapus tim {id}?",
+  "@teamsDeleteTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsDeleteConfirm": "Tim \"{name}\" akan dihapus permanen.",
+  "@teamsDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsDeleted": "Tim {id} dihapus",
+  "@teamsDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsDeleteFailed": "Gagal menghapus tim {id}",
+  "@teamsDeleteFailed": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsSaved": "Tim {id} tersimpan",
+  "@teamsSaved": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "teamsSaveFailed": "Gagal menyimpan tim: {error}",
+  "@teamsSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "estopCardTitle": "ESTOP darurat",
+  "estopEngaged": "ESTOP AKTIF — turn baru dijeda",
+  "estopReleased": "Runtime berjalan normal",
+  "estopEngageButton": "Aktifkan ESTOP",
+  "estopReleaseButton": "Lepaskan ESTOP",
+  "estopEngageTitle": "Aktifkan ESTOP?",
+  "estopReleaseTitle": "Lepaskan ESTOP?",
+  "estopReleaseConfirm": "Runtime akan menerima turn baru kembali. Turn yang sedang berjalan tidak pernah dibunuh.",
+  "estopReasonHint": "Alasan (opsional)",
+  "estopReasonLabel": "Alasan: {reason}",
+  "@estopReasonLabel": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "estopEngagedAtLabel": "Diaktifkan pada",
+  "estopToggled": "Status ESTOP diperbarui",
+  "estopToggleFailed": "Gagal memperbarui ESTOP",
+  "insightsCardTitle": "Insight pemakaian",
+  "insightsDaysLabel": "{days} hari",
+  "@insightsDaysLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "insightsNoData": "Belum ada data pemakaian.",
+  "insightsOverviewLine": "{turns} turn · {tokens} token · {toolCalls} tool call · $${cost}",
+  "@insightsOverviewLine": {
+    "placeholders": {
+      "turns": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "int"
+      },
+      "toolCalls": {
+        "type": "int"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "insightsSuccessRateLine": "Tingkat sukses: {rate}%",
+  "@insightsSuccessRateLine": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "insightsTopModelsTitle": "Model teratas",
+  "insightsModelTokensLine": "{tokens} token",
+  "@insightsModelTokensLine": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      }
+    }
+  },
+  "surfaceCatalogsTitle": "Katalog komponen A2UI",
+  "surfaceCatalogComponents": "{count} komponen diizinkan",
+  "@surfaceCatalogComponents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compactSessionAction": "Compact (ringkas konteks)",
+  "compactSessionDone": "Kompaksi selesai: {message}",
+  "@compactSessionDone": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "compactSessionFailed": "Gagal kompaksi: {error}",
+  "@compactSessionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "slashHelpTooltip": "Perintah slash yang tersedia",
+  "slashHelpTitle": "Perintah slash",
+  "slashHelpIntro": "Ketik perintah berikut langsung di kolom chat — diproses internal runtime.",
+  "slashHelpBtw": "Tanya sekilas tanpa mengganggu sesi aktif.",
+  "slashHelpCompact": "Ringkas konteks sesi untuk hemat token.",
+  "slashHelpPlan": "Susun rencana kerja untuk sebuah tugas.",
+  "slashHelpInsights": "Laporan pemakaian (hari, default 30).",
+  "slashHelpPause": "Hentikan sementara turn baru (ESTOP).",
+  "slashHelpResume": "Lanjutkan runtime setelah pause.",
+  "slashHelpFast": "Ganti ke provider cepat.",
+  "slashHelpReasoning": "Atur mode reasoning.",
+  "slashHelpFeedback": "Beri feedback turn terakhir.",
+  "editAction": "Edit"
 }

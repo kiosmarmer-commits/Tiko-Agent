@@ -4513,6 +4513,21 @@ class TikoRuntime {
     return engine.snapshot();
   }
 
+  /// Hermes parity `/insights [days]`: laporan insight pemakaian dari
+  /// ledger biaya (overview + per model + per channel + aktivitas harian).
+  /// Diasingkirkan ke REST/GUI via `GET /v1/insights`.
+  Map<String, dynamic> usageInsights({int days = 30}) =>
+      insightsGenerate(costLedger, days: days);
+
+  /// Kompaksi manual sesi dari REST/GUI (`POST /v1/sessions/<id>/compact`) —
+  /// paritas `/compact` TUI: pipeline sama ([_compactSessionCore]).
+  Future<({bool ok, String message})> compactSessionNow(
+    String sessionId, {
+    String channel = 'gui',
+    String userKey = 'gui',
+  }) =>
+      _compactSessionCore(sessionId, channel: channel, userKey: userKey);
+
   /// F18 — snapshot mission autopilot untuk REST/GUI.
   Map<String, dynamic> missionAutopilotSnapshot() {
     final engine = missionAutopilot;

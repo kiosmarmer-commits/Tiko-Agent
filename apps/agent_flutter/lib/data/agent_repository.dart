@@ -111,6 +111,32 @@ abstract class AgentRepository {
 
   /// GUI-P2: buat backup snapshot config (tanpa nilai secret).
   Future<Map<String, dynamic>> exportBackup();
+
+  /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI).
+  Future<Map<String, dynamic>> compactSession(String sessionId);
+
+  /// GUI-P4: status + engage/release ESTOP runtime.
+  Future<EstopSnapshot> estop();
+  Future<EstopSnapshot> setEstop(bool engaged, {String? reason});
+
+  /// GUI-P4: laporan insight pemakaian (paritas `/insights [days]` TUI);
+  /// payload heterogen (overview/per model/aktivitas) → Map.
+  Future<Map<String, dynamic>> insights({int days});
+
+  /// Riset otomatis (Fase D): daftar run + detail laporan + mulai run.
+  Future<List<ResearchRunInfo>> researchRuns();
+  Future<Map<String, dynamic>?> researchRun(String runId);
+  Future<Map<String, dynamic>> startResearch(Map<String, dynamic> body);
+
+  /// Tim bot (Fase C): CRUD tim + mulai eksekusi tim.
+  Future<List<TeamDoc>> teams();
+  Future<TeamDoc?> createTeam(Map<String, dynamic> body);
+  Future<TeamDoc?> updateTeam(String id, Map<String, dynamic> body);
+  Future<bool> deleteTeam(String id);
+  Future<Map<String, dynamic>> startTeamRun(Map<String, dynamic> body);
+
+  /// A2UI (F14): katalog komponen UI yang diizinkan runtime.
+  Future<List<SurfaceCatalogInfo>> surfaceCatalogs();
   Future<SmartHomeSnapshot> smartHome();
   Future<List<SmartDeviceInfo>> smartHomeDevices({String? provider});
   Future<Map<String, dynamic>> smartHomeExecute(
@@ -238,6 +264,72 @@ class HttpAgentRepository implements AgentRepository {
     bool positive,
   ) =>
       _guard(() => _client.sendSessionFeedback(sessionKey, positive));
+
+  @override
+  Future<Map<String, dynamic>> compactSession(String sessionId) =>
+      _guard(() => _client.compactSession(sessionId));
+
+  @override
+  Future<EstopSnapshot> estop() async => EstopSnapshot.fromMap(
+        await _guard(_client.fetchEstop),
+      );
+
+  @override
+  Future<EstopSnapshot> setEstop(bool engaged, {String? reason}) async =>
+      EstopSnapshot.fromMap(
+        await _guard(() => _client.setEstop(engaged, reason: reason)),
+      );
+
+  @override
+  Future<Map<String, dynamic>> insights({int days = 30}) =>
+      _guard(() => _client.fetchInsights(days: days));
+
+  @override
+  Future<List<ResearchRunInfo>> researchRuns() async =>
+      (await _guard(_client.fetchResearchRuns))
+          .map(ResearchRunInfo.fromMap)
+          .toList();
+
+  @override
+  Future<Map<String, dynamic>?> researchRun(String runId) =>
+      _guard(() => _client.fetchResearchRun(runId));
+
+  @override
+  Future<Map<String, dynamic>> startResearch(Map<String, dynamic> body) =>
+      _guard(() => _client.startResearch(body));
+
+  @override
+  Future<List<TeamDoc>> teams() async => (await _guard(_client.fetchTeams))
+      .map(TeamDoc.fromMap)
+      .toList();
+
+  @override
+  Future<TeamDoc?> createTeam(Map<String, dynamic> body) =>
+      _guard(() => _client.createTeam(body))
+          .then((doc) => doc == null ? null : TeamDoc.fromMap(doc));
+
+  @override
+  Future<TeamDoc?> updateTeam(String id, Map<String, dynamic> body) =>
+      _guard(() => _client.updateTeam(id, body))
+          .then((doc) => doc == null ? null : TeamDoc.fromMap(doc));
+
+  @override
+  Future<bool> deleteTeam(String id) =>
+      _guard(() => _client.deleteTeam(id));
+
+  @override
+  Future<Map<String, dynamic>> startTeamRun(Map<String, dynamic> body) =>
+      _guard(() => _client.startTeamRun(body));
+
+  @override
+  Future<List<SurfaceCatalogInfo>> surfaceCatalogs() async {
+    final json = await _guard(_client.fetchSurfaceCatalogs);
+    return [
+      for (final c in json['catalogs'] as List? ?? const [])
+        if (c is Map)
+          SurfaceCatalogInfo.fromMap(Map<String, dynamic>.from(c)),
+    ];
+  }
 
   @override
   Future<bool> health() => _guard(_client.health);

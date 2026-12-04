@@ -193,6 +193,139 @@ class AgentApiClient {
     return res.body;
   }
 
+  /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI).
+  Future<Map<String, dynamic>> compactSession(String sessionId) async {
+    final safeId = Uri.encodeComponent(sessionId);
+    final res = await _http
+        .post(_u('/v1/sessions/$safeId/compact'), headers: _headers)
+        .timeout(const Duration(seconds: 60));
+    _throwIf(res, 'compact session');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// GUI-P4: status ESTOP runtime.
+  Future<Map<String, dynamic>> fetchEstop() async {
+    final res = await _http.get(_u('/v1/estop'), headers: _headers);
+    _throwIf(res, 'estop');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// GUI-P4: engage (engaged=true, reason wajib) atau release ESTOP.
+  Future<Map<String, dynamic>> setEstop(
+    bool engaged, {
+    String? reason,
+  }) async {
+    final res = await _http
+        .post(_u('/v1/estop'),
+            headers: _headers,
+            body: jsonEncode({
+              'engaged': engaged,
+              if (reason != null && reason.trim().isNotEmpty)
+                'reason': reason.trim(),
+            }))
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'estop set');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// GUI-P4: laporan insight pemakaian (paritas `/insights [days]` TUI).
+  Future<Map<String, dynamic>> fetchInsights({int days = 30}) async {
+    final res = await _http
+        .get(_u('/v1/insights?days=$days'), headers: _headers)
+        .timeout(const Duration(seconds: 20));
+    _throwIf(res, 'insights');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Riset otomatis (Fase D): daftar run.
+  Future<List<Map<String, dynamic>>> fetchResearchRuns() async {
+    final res = await _http.get(_u('/v1/research/runs'), headers: _headers);
+    _throwIf(res, 'research runs');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = json['runs'] as List<dynamic>? ?? [];
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// Riset otomatis: detail run + laporan (null bila tidak ditemukan).
+  Future<Map<String, dynamic>?> fetchResearchRun(String runId) async {
+    final safeId = Uri.encodeComponent(runId);
+    final res = await _http
+        .get(_u('/v1/research/runs/$safeId'), headers: _headers)
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode == 404) return null;
+    _throwIf(res, 'research run');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Riset otomatis: mulai run baru ({question, max_concurrency?}).
+  Future<Map<String, dynamic>> startResearch(Map<String, dynamic> body) async {
+    final res = await _http
+        .post(_u('/v1/research/run'),
+            headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'research start');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Tim bot (Fase C): daftar tim.
+  Future<List<Map<String, dynamic>>> fetchTeams() async {
+    final res = await _http.get(_u('/v1/teams'), headers: _headers);
+    _throwIf(res, 'teams');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = json['teams'] as List<dynamic>? ?? [];
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// Tim bot: buat tim baru; return doc yang dibuat (null bila gagal).
+  Future<Map<String, dynamic>?> createTeam(Map<String, dynamic> body) async {
+    final res = await _http
+        .post(_u('/v1/teams'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode >= 400) return null;
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Tim bot: perbarui tim; null bila tidak ditemukan.
+  Future<Map<String, dynamic>?> updateTeam(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    final safeId = Uri.encodeComponent(id);
+    final res = await _http
+        .put(_u('/v1/teams/$safeId'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode >= 400) return null;
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Tim bot: hapus tim; false bila tidak ditemukan.
+  Future<bool> deleteTeam(String id) async {
+    final safeId = Uri.encodeComponent(id);
+    final res = await _http
+        .delete(_u('/v1/teams/$safeId'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode >= 400) return false;
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return json['deleted'] == true;
+  }
+
+  /// Tim bot: mulai eksekusi tim ({goal, team_id?, max_concurrency?}).
+  Future<Map<String, dynamic>> startTeamRun(Map<String, dynamic> body) async {
+    final res = await _http
+        .post(_u('/v1/teams/run'), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'team run');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// A2UI (F14): katalog komponen UI yang diizinkan runtime.
+  Future<Map<String, dynamic>> fetchSurfaceCatalogs() async {
+    final res =
+        await _http.get(_u('/v1/surfaces/catalogs'), headers: _headers);
+    _throwIf(res, 'surface catalogs');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   Future<List<Map<String, dynamic>>> listApprovals() async {
     final res = await _http.get(_u('/v1/approvals'), headers: _headers);
     _throwIf(res, 'approvals');

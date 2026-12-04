@@ -37,7 +37,8 @@ void main() {
       expect(
           grouped,
           {AppRoute.tasks, AppRoute.skills, AppRoute.training,
-              AppRoute.bots, AppRoute.providers,
+              AppRoute.bots, AppRoute.teams, AppRoute.research,
+              AppRoute.providers,
               AppRoute.plugins, AppRoute.channels, AppRoute.smartHome,
               AppRoute.automations,
               AppRoute.security, AppRoute.audit, AppRoute.artifacts,
