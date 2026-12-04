@@ -57,6 +57,8 @@ tiko chat
 - Browser CDP lokal dan backend remote Browserbase/Browser Use; router dapat fallback ke Chromium lokal. Login sessions dapat persisten antar-run dengan env `TIKO_BROWSER_PROFILE_DIR` (direktori profil Chromium yang sama dipakai ulang).
 - Search provider berlapis dengan parallel search dan fallback terukur.
 - Tiko bisa menjadi MCP server melalui stdio (`tiko mcp`) maupun Streamable HTTP (`tiko mcp --http`) agar agent lain mengendalikannya tanpa subprocess.
+- Tool hooks (docs/26 §4): aturan script `pre`/`post` yang berjalan sebelum/sesudah tool dipakai — paritas Claude Code PreToolUse/PostToolUse. Fase `pre` dengan exit 2 menolak tool call; error lain fail-open. Dikelola lewat config `tool_hooks:` atau CRUD live `GET/POST/PATCH/DELETE /v1/tool-hooks*` (GUI: halaman **Tool hooks**).
+- Orkestrasi plan-execute (docs/26 §3): perintah `/plan-execute <tujuan>` menyusun rencana `N. langkah :: kriteria`, mengeksekusi langkah-per-langkah dengan retry sekali, verifikasi akhir, dan laporan markdown jujur. Opt-in via config `agent.plan_execute` (default false).
 
 ### Memory dan data
 
@@ -70,6 +72,7 @@ tiko chat
 - Delivery wrapper menyediakan timeout, retry terbatas, exponential backoff, dan close forwarding.
 - LINE memiliki webhook routing dan validasi HMAC signature.
 - Scheduler mendukung cron, IANA timezone/DST, retry, dan acknowledgement.
+- Interop A2A (Agent2Agent, docs/26 §1): Agent Card di `/.well-known/agent-card.json` dan JSON-RPC 2.0 di `POST /v1/a2a` — `message/send`, `message/stream` (SSE `text/event-stream` dengan urutan status `submitted → working → completed/failed`), dan `tasks/get`.
 
 ### Smart home
 
