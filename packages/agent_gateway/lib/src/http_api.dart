@@ -136,6 +136,10 @@ class HttpApiServer {
     this.backupDataRestoreHandler,
     this.backupContentProvider,
     this.a2aAgentName,
+    this.toolHooksSnapshotProvider,
+    this.toolHookAddProvider,
+    this.toolHookUpdateProvider,
+    this.toolHookDeleteProvider,
     this.estopProvider,
     this.estopSetter,
     this.insightsProvider,
@@ -553,6 +557,10 @@ class HttpApiServer {
   /// agar `/v1/hooks/test` tidak tertelan.
   static final _hookIndexRe = RegExp(r'^/v1/hooks/\d+$');
 
+  /// Path item tool hook `/v1/tool-hooks/<n>` (GUI-PH) — hanya indeks
+  /// numerik.
+  static final _toolHookIndexRe = RegExp(r'^/v1/tool-hooks/\d+$');
+
   /// Path item feed `/v1/feeds/<id>` dan `/v1/feeds/<id>/check` (GUI-P0
   /// Integrations) — id slug md5 hex dari FeedWatchlistRegistry.
   static final _feedItemRe = RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}$');
@@ -607,6 +615,34 @@ class HttpApiServer {
       );
     }
     return index;
+  }
+
+  int _parseToolHookIndex(String path) {
+    final raw = path.split('/').last;
+    final index = int.tryParse(raw);
+    if (index == null) {
+      throw ApiRequestException(
+        400,
+        'invalid_request',
+        'index tool hook wajib integer',
+      );
+    }
+    return index;
+  }
+
+  /// Validasi payload POST/PATCH /v1/tool-hooks (GUI-PH): satu mapping
+  /// aturan `{phase, tool, script, timeout_sec?, env?}`. Validasi semantik
+  /// penuh di runtime `ToolHookRuleConfig.validateJson`.
+  Map<String, dynamic> _validateToolHookPayload(Object? decoded) {
+    if (decoded is! Map<String, dynamic>) {
+      throw ApiRequestException(
+        400,
+        'invalid_request',
+        'body wajib berupa mapping aturan tool hook '
+            '{phase, tool, script, timeout_sec?, env?}',
+      );
+    }
+    return decoded;
   }
 
   /// Validasi payload POST/PATCH /v1/hooks (SETTINGS-HOOKS): satu mapping
@@ -1416,6 +1452,17 @@ class HttpApiServer {
 
   /// A2A (docs/26): nama agent pada Agent Card (default `Tiko-Agent`).
   final String? a2aAgentName;
+
+  /// Tool hooks CRUD (GUI-PH): snapshot + tambah/ganti/hapus aturan di
+  /// config `tool_hooks:`. Callback null membuat endpoint terkait
+  /// merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? toolHooksSnapshotProvider;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      toolHookAddProvider;
+  final Future<Map<String, dynamic>> Function(int index, Map<String, dynamic> body)?
+      toolHookUpdateProvider;
+  final Future<Map<String, dynamic>> Function(int index)?
+      toolHookDeleteProvider;
 
   /// ESTOP runtime (GUI-P4): status dan engage/release safety switch.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
@@ -3345,6 +3392,44 @@ class HttpApiServer {
         final index = _parseHookIndex(path);
         final result = await hookDeleteProvider!(index);
         _json(req, {'ok': true, ...result});
+      } else if (path == '/v1/tool-hooks' && req.method == 'GET') {
+        final snapshot =
+            await (toolHooksSnapshotProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'tool hooks manager not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/tool-hooks' && req.method == 'POST') {
+        if (toolHookAddProvider == null) {
+          _error(req, 501, 'not_implemented', 'tool hooks manager not configured');
+          return;
+        }
+        final rule = _validateToolHookPayload(
+          jsonDecode(await utf8.decoder.bind(req).join()),
+        );
+        final result = await toolHookAddProvider!(rule);
+        _json(req, {'ok': true, ...result});
+      } else if (_toolHookIndexRe.hasMatch(path) && req.method == 'PATCH') {
+        if (toolHookUpdateProvider == null) {
+          _error(req, 501, 'not_implemented', 'tool hooks manager not configured');
+          return;
+        }
+        final index = _parseToolHookIndex(path);
+        final rule = _validateToolHookPayload(
+          jsonDecode(await utf8.decoder.bind(req).join()),
+        );
+        final result = await toolHookUpdateProvider!(index, rule);
+        _json(req, {'ok': true, ...result});
+      } else if (_toolHookIndexRe.hasMatch(path) && req.method == 'DELETE') {
+        if (toolHookDeleteProvider == null) {
+          _error(req, 501, 'not_implemented', 'tool hooks manager not configured');
+          return;
+        }
+        final index = _parseToolHookIndex(path);
+        final result = await toolHookDeleteProvider!(index);
+        _json(req, {'ok': true, ...result});
       } else if (path == '/v1/integrations' && req.method == 'GET') {
         final snapshot =
             await (integrationsProvider?.call() ??
@@ -4322,7 +4407,7 @@ class HttpApiServer {
       'url': 'http://$host/v1/a2a',
       'preferredTransport': 'JSONRPC',
       'capabilities': {
-        'streaming': false,
+        'streaming': true,
         'pushNotifications': false,
       },
       'defaultInputModes': ['text/plain'],
@@ -4387,35 +4472,32 @@ class HttpApiServer {
       return;
     }
     if (method == 'message/stream') {
-      _a2aRpcError(
-        req,
-        id,
-        -32601,
-        'message/stream tidak didukung — Agent Card streaming: false',
-      );
+      await _a2aMessageStream(req, id, params);
       return;
     }
     _a2aRpcError(req, id, -32601, 'Method not found: $method');
   }
 
-  Future<void> _a2aMessageSend(
+  /// Validasi params `message/send` / `message/stream`.
+  /// Return `(text, context)` bila valid, atau `null` setelah mengirim error -32602.
+  (String, String)? _a2aValidateMessage(
     HttpRequest req,
     Object? id,
     Object? params,
-  ) async {
+  ) {
     if (params is! Map<String, dynamic>) {
       _a2aRpcError(req, id, -32602, 'params harus object');
-      return;
+      return null;
     }
     final message = params['message'];
     if (message is! Map<String, dynamic>) {
       _a2aRpcError(req, id, -32602, 'params.message wajib object');
-      return;
+      return null;
     }
     final parts = message['parts'];
     if (parts is! List || parts.isEmpty) {
       _a2aRpcError(req, id, -32602, 'message.parts wajib array non-kosong');
-      return;
+      return null;
     }
     final textBuf = StringBuffer();
     for (final part in parts) {
@@ -4428,15 +4510,26 @@ class HttpApiServer {
     final text = textBuf.toString().trim();
     if (text.isEmpty) {
       _a2aRpcError(req, id, -32602, 'butuh minimal satu text part non-kosong');
-      return;
+      return null;
     }
     if (text.length > 400000) {
       _a2aRpcError(req, id, -32602, 'teks terlalu besar (maks 400.000 char)');
-      return;
+      return null;
     }
     final contextId =
         (message['contextId'] ?? params['contextId'])?.toString() ?? '';
     final context = contextId.trim().isEmpty ? 'default' : contextId.trim();
+    return (text, context);
+  }
+
+  Future<void> _a2aMessageSend(
+    HttpRequest req,
+    Object? id,
+    Object? params,
+  ) async {
+    final validated = _a2aValidateMessage(req, id, params);
+    if (validated == null) return;
+    final (text, context) = validated;
     final taskId = _a2aNewId('a2a-task');
     String answer;
     try {
@@ -4470,6 +4563,78 @@ class HttpApiServer {
     };
     _a2aRemember(task);
     _json(req, {'jsonrpc': '2.0', 'id': id, 'result': task});
+  }
+
+  /// A2A `message/stream` — SSE per docs/26 §2 (R2).
+  /// Urutan event: task submitted → status working (final:false) →
+  /// artifact-update → status completed/failed (final:true).
+  Future<void> _a2aMessageStream(
+    HttpRequest req,
+    Object? id,
+    Object? params,
+  ) async {
+    final validated = _a2aValidateMessage(req, id, params);
+    if (validated == null) return;
+    final (text, context) = validated;
+    final taskId = _a2aNewId('a2a-task');
+
+    req.response.headers.contentType = ContentType('text', 'event-stream');
+    req.response.headers.set('cache-control', 'no-cache');
+
+    void sse(Object event) {
+      req.response.write('data: ${jsonEncode(event)}\n\n');
+    }
+
+    final submitted = <String, dynamic>{
+      'id': taskId,
+      'contextId': context,
+      'status': {'state': 'submitted'},
+    };
+    _a2aRemember(submitted);
+    sse({'jsonrpc': '2.0', 'id': id, 'result': submitted});
+
+    final working = <String, dynamic>{
+      'id': taskId,
+      'contextId': context,
+      'status': {'state': 'working', 'final': false},
+    };
+    _a2aRemember(working);
+    sse({'jsonrpc': '2.0', 'id': id, 'result': working});
+
+    String answer;
+    try {
+      answer = await onMessage(InboundMessage(
+        channel: 'a2a',
+        userKey: 'a2a',
+        sessionKey: 'a2a:$context',
+        text: text,
+      ));
+    } catch (err) {
+      final task = <String, dynamic>{
+        'id': taskId,
+        'contextId': context,
+        'status': {'state': 'failed', 'message': '$err', 'final': true},
+      };
+      _a2aRemember(task);
+      sse({'jsonrpc': '2.0', 'id': id, 'result': task});
+      await req.response.close();
+      return;
+    }
+    final task = <String, dynamic>{
+      'id': taskId,
+      'contextId': context,
+      'status': {'state': 'completed', 'final': true},
+      'artifacts': [
+        {
+          'parts': [
+            {'kind': 'text', 'text': answer},
+          ],
+        },
+      ],
+    };
+    _a2aRemember(task);
+    sse({'jsonrpc': '2.0', 'id': id, 'result': task});
+    await req.response.close();
   }
 
   void _a2aRemember(Map<String, dynamic> task) {

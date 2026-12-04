@@ -1046,6 +1046,11 @@ class TikoRuntime {
   /// Hook lifecycle Hermes-parity (P1); null bila tanpa aturan `hooks:`.
   HookExecutor? hookExecutor;
 
+  /// Executor tool hook bersama (R3/GUI-PH): dibuat sekali di bootstrap dan
+  /// dipakai ulang oleh chatWithStatus + execute_code sehingga CRUD
+  /// `/v1/tool-hooks` berlaku live via [HookedToolExecutor.updateRules].
+  HookedToolExecutor? toolHookExecutor;
+
   /// Hermes webhook outbound (`agent/webhook_outbound.py`): POST event ke
   /// endpoint `webhooks.outbound`; null bila tanpa konfigurasi webhooks.
   OutboundWebhookRegistry? webhookRegistry;
@@ -1995,13 +2000,15 @@ class TikoRuntime {
     // P2 tool breadth: dynamic tool discovery + controlled multi-step
     // execution. Both see the fully-loaded registry.
     rt.registry.register(ToolSearchTool(() => rt.registry.specs));
+    final hookedExecutor = HookedToolExecutor(
+      inner: RegistryToolExecutor(rt.registry),
+      rules: cfg.toolHooks,
+      events: rt.events,
+      workspace: workspace,
+    );
+    rt.toolHookExecutor = hookedExecutor;
     rt.registry.register(ExecuteCodeTool(
-      executor: _withToolHooks(
-        RegistryToolExecutor(rt.registry),
-        cfg.toolHooks,
-        rt.events,
-        workspace,
-      ),
+      executor: hookedExecutor,
       gate: rt.buildGate(),
     ));
     // ALG-04, P1-09: the subagent tool only works with a runner that executes
@@ -3868,12 +3875,13 @@ class TikoRuntime {
         tirith,
         channel,
       );
-      final toolExecutor = _withToolHooks(
-        RegistryToolExecutor(registry),
-        config.toolHooks,
-        events,
-        workspace,
-      );
+      final toolExecutor = toolHookExecutor ??
+          _withToolHooks(
+            RegistryToolExecutor(registry),
+            config.toolHooks,
+            events,
+            workspace,
+          );
       Future<bool> confirmViaApproval(ToolCall call, Session sess) async {
           final risk = registry.get(call.name)?.spec.risk ?? 'high';
           // Fase 39 (smart approvals): otorisasi tersimpan yang masih aktif
@@ -4877,6 +4885,105 @@ class TikoRuntime {
       ...result,
       'stats': executor.snapshot()['stats'],
     };
+  }
+
+  /// Snapshot aturan tool hook untuk REST/GUI (GUI-PH). Sumber kebenaran
+  /// rules = executor bersama bila sudah dibuat; fallback config.
+  Map<String, dynamic> toolHookSnapshot() {
+    final rules = toolHookExecutor?.rules ?? config.toolHooks;
+    return {
+      'rules': <Map<String, dynamic>>[for (final r in rules) r.toJson()],
+      'live': toolHookExecutor != null,
+    };
+  }
+
+  /// Persist daftar aturan tool hook ke config `tool_hooks:` via
+  /// [ConfigStore] — pola sama dengan `_hookPersist`.
+  Future<String?> _toolHookPersist(List<ToolHookRuleConfig> rules) async {
+    final configPath = configFilePath;
+    if (configPath == null) return null;
+    final file = File(configPath);
+    if (!file.existsSync()) {
+      return 'config tidak ditemukan: $configPath (aturan hanya berlaku live)';
+    }
+    final store = ConfigStore(
+      configPath: configPath,
+      revisionsDir: p.join(dataDir, 'config_revisions'),
+    );
+    final (:revision, :issues) = await store.replaceKey(
+      'tool_hooks',
+      [for (final r in rules) r.toJson()],
+      actor: 'gui',
+      note: 'tool hooks CRUD melalui API/GUI (${rules.length} aturan)',
+    );
+    final fatal = issues.where((i) => i.fatal).toList();
+    if (fatal.isNotEmpty) {
+      return fatal.map((i) => '${i.path}: ${i.message}').join('; ');
+    }
+    return null;
+  }
+
+  Future<void> _toolHookApply(List<ToolHookRuleConfig> rules) async {
+    final persistError = await _toolHookPersist(rules);
+    if (persistError != null) {
+      throw StateError(persistError);
+    }
+    toolHookExecutor?.updateRules(rules);
+  }
+
+  /// POST /v1/tool-hooks: tambah aturan tool hook (GUI-PH). Aturan baru
+  /// berlaku live dan dipersist ke config `tool_hooks:`.
+  Future<Map<String, dynamic>> toolHookAddRule(
+    Map<String, dynamic> body,
+  ) async {
+    final errors = ToolHookRuleConfig.validateJson(body);
+    if (errors.isNotEmpty) {
+      throw ArgumentError(errors.join('; '));
+    }
+    final rules = List<ToolHookRuleConfig>.of(
+      toolHookExecutor?.rules ?? config.toolHooks,
+    );
+    final rule = ToolHookRuleConfig.fromJson(body);
+    rules.add(rule);
+    await _toolHookApply(rules);
+    events.emit('tool_hook.updated', {'action': 'add', 'tool': rule.tool});
+    return toolHookSnapshot();
+  }
+
+  /// PATCH `/v1/tool-hooks/{n}`: ganti aturan pada indeks.
+  Future<Map<String, dynamic>> toolHookUpdateRule(
+    int index,
+    Map<String, dynamic> body,
+  ) async {
+    final errors = ToolHookRuleConfig.validateJson(body);
+    if (errors.isNotEmpty) {
+      throw ArgumentError(errors.join('; '));
+    }
+    final rules = List<ToolHookRuleConfig>.of(
+      toolHookExecutor?.rules ?? config.toolHooks,
+    );
+    if (index < 0 || index >= rules.length) {
+      throw RangeError.index(index, rules, 'index');
+    }
+    final rule = ToolHookRuleConfig.fromJson(body);
+    rules[index] = rule;
+    await _toolHookApply(rules);
+    events.emit('tool_hook.updated', {'action': 'update', 'index': index});
+    return toolHookSnapshot();
+  }
+
+  /// DELETE `/v1/tool-hooks/{n}`: hapus aturan pada indeks.
+  Future<Map<String, dynamic>> toolHookRemoveRule(int index) async {
+    final rules = List<ToolHookRuleConfig>.of(
+      toolHookExecutor?.rules ?? config.toolHooks,
+    );
+    if (index < 0 || index >= rules.length) {
+      throw RangeError.index(index, rules, 'index');
+    }
+    rules.removeAt(index);
+    await _toolHookApply(rules);
+    events.emit('tool_hook.updated', {'action': 'remove', 'index': index});
+    return toolHookSnapshot();
   }
 
   List<HookRuleConfig> get hookRules {

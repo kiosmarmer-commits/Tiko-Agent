@@ -1409,6 +1409,7 @@
   "navRouteEvents": "Events",
   "navRouteLogs": "Logs",
   "navRouteHooks": "Event rules",
+  "navRouteToolHooks": "Tool hooks",
   "navRouteSettings": "Settings",
   "navSectionWorkspace": "Workspace",
   "navSectionAgents": "Agents",

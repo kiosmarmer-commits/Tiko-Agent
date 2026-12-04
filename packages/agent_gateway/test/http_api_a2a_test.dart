@@ -74,7 +74,7 @@ void main() {
     expect(res['body']['name'], 'Tiko-Agent');
     expect(res['body']['protocolVersion'], '1.0');
     expect(res['body']['url'], contains('/v1/a2a'));
-    expect(res['body']['capabilities']['streaming'], false);
+    expect(res['body']['capabilities']['streaming'], true);
     expect(
       (res['body']['securitySchemes'] as Map)['bearer']['scheme'],
       'bearer',
@@ -125,10 +125,68 @@ void main() {
     expect(missing['body']['error']['code'], -32001);
   });
 
-  test('message/stream: -32601 (streaming false)', () async {
+  test('message/stream: SSE submitted → working → completed + artifact',
+      () async {
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse('http://127.0.0.1:${server.boundPort}/v1/a2a');
+      final request = await client.openUrl('POST', uri);
+      request.headers.set('content-type', 'application/json');
+      request.headers.set(
+        'authorization',
+        'Bearer manager-token-0123456789abcdef',
+      );
+      request.add(utf8.encode(jsonEncode(rpc('message/stream', {
+        'message': {
+          'role': 'user',
+          'parts': [
+            {'kind': 'text', 'text': 'stream halo'},
+          ],
+          'contextId': 'cs1',
+        },
+      }))));
+      final response = await request.close();
+      expect(response.statusCode, 200);
+      expect(response.headers.contentType?.mimeType, 'text/event-stream');
+      expect(response.headers.value('cache-control'), 'no-cache');
+      final body = await response.transform(utf8.decoder).join();
+      final events = body
+          .split('\n\n')
+          .where((chunk) => chunk.startsWith('data: '))
+          .map((chunk) => jsonDecode(chunk.substring(6)) as Map<String, dynamic>)
+          .toList();
+      expect(events, isNotEmpty);
+      final tasks = events
+          .map((e) => e['result'] as Map<String, dynamic>)
+          .toList(growable: false);
+      final states = tasks
+          .map((t) => (t['status'] as Map)['state'] as String)
+          .toList(growable: false);
+      expect(states, ['submitted', 'working', 'completed']);
+      expect(tasks.first['id'], startsWith('a2a-task-'));
+      expect(tasks.first['contextId'], 'cs1');
+      final finalTask = tasks.last;
+      final artifacts = finalTask['artifacts'] as List;
+      expect(
+        ((artifacts.first as Map)['parts'] as List).first['text'],
+        'echo:stream halo',
+      );
+      expect(lastText, 'stream halo');
+      final found = await send(
+        'POST',
+        '/v1/a2a',
+        body: rpc('tasks/get', {'id': finalTask['id']}),
+      );
+      expect(found['body']['result']['id'], finalTask['id']);
+    } finally {
+      client.close(force: true);
+    }
+  });
+
+  test('message/stream tanpa parts teks: -32602 (JSON, bukan SSE)', () async {
     final res = await send('POST', '/v1/a2a',
         body: rpc('message/stream', {'message': {'parts': []}}));
-    expect(res['body']['error']['code'], -32601);
+    expect(res['body']['error']['code'], -32602);
   });
 
   test('method asing: -32601', () async {

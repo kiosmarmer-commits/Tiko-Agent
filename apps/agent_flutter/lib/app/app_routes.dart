@@ -30,6 +30,7 @@ enum AppRoute {
   events,
   logs,
   hooks,
+  toolHooks,
   integrations,
   settings,
 }
@@ -241,6 +242,13 @@ const List<AppRouteInfo> kAppRoutes = [
     AppRoute.hooks,
     'Event rules',
     Icons.webhook_outlined,
+    primaryOnMobile: false,
+    section: 'Settings',
+  ),
+  AppRouteInfo(
+    AppRoute.toolHooks,
+    'Tool hooks',
+    Icons.handyman_outlined,
     primaryOnMobile: false,
     section: 'Settings',
   ),

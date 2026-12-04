@@ -1962,6 +1962,44 @@ Future<void> main(List<String> args) async {
             throw ApiRequestException(500, 'persist_failed', '$e');
           }
         },
+        toolHooksSnapshotProvider: () async => rt.toolHookSnapshot(),
+        toolHookAddProvider: (body) async {
+          try {
+            return await rt.toolHookAddRule(body);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '$e');
+          } on StateError catch (e) {
+            throw ApiRequestException(500, 'persist_failed', '$e');
+          }
+        },
+        toolHookUpdateProvider: (index, body) async {
+          try {
+            return await rt.toolHookUpdateRule(index, body);
+          } on RangeError {
+            throw ApiRequestException(
+              404,
+              'not_found',
+              'indeks tool hook tidak ada',
+            );
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(400, 'invalid_request', '$e');
+          } on StateError catch (e) {
+            throw ApiRequestException(500, 'persist_failed', '$e');
+          }
+        },
+        toolHookDeleteProvider: (index) async {
+          try {
+            return await rt.toolHookRemoveRule(index);
+          } on RangeError {
+            throw ApiRequestException(
+              404,
+              'not_found',
+              'indeks tool hook tidak ada',
+            );
+          } on StateError catch (e) {
+            throw ApiRequestException(500, 'persist_failed', '$e');
+          }
+        },
         hookTestProvider: (index) async {
           try {
             return await rt.hookTestRule(index);

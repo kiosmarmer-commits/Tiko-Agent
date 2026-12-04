@@ -2939,6 +2939,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navRouteHooks => 'Event rules';
 
   @override
+  String get navRouteToolHooks => 'Tool hooks';
+
+  @override
   String get navRouteSettings => 'Settings';
 
   @override

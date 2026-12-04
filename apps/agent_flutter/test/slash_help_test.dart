@@ -24,7 +24,12 @@ void main() {
     expect(find.text('Perintah slash'), findsOneWidget);
     expect(find.textContaining('/btw', findRichText: true), findsOneWidget);
     expect(find.textContaining('/compact', findRichText: true), findsOneWidget);
-    expect(find.textContaining('/plan', findRichText: true), findsOneWidget);
+    expect(
+        find.textContaining('/plan <tugas>', findRichText: true),
+        findsOneWidget);
+    expect(
+        find.textContaining('/plan-execute', findRichText: true),
+        findsOneWidget);
     expect(find.textContaining('/insights', findRichText: true), findsOneWidget);
     expect(find.textContaining('/pause', findRichText: true), findsOneWidget);
     expect(find.textContaining('/resume', findRichText: true), findsOneWidget);

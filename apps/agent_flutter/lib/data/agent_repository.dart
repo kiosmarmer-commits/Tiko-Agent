@@ -90,6 +90,15 @@ abstract class AgentRepository {
   Future<HooksSnapshot> deleteHook(int index);
   Future<Map<String, dynamic>> testHook(int index);
 
+  /// Tool hooks (GUI-PH, docs/26 §4) — aturan pre/post tool.
+  Future<ToolHooksSnapshot> toolHooks();
+  Future<ToolHooksSnapshot> addToolHook(Map<String, dynamic> body);
+  Future<ToolHooksSnapshot> updateToolHook(
+    int index,
+    Map<String, dynamic> body,
+  );
+  Future<ToolHooksSnapshot> deleteToolHook(int index);
+
   /// Training pipeline AI lokal (T0–T5, docs/21); payload heterogen → Map.
   Future<Map<String, dynamic>> trainingStatus();
   Future<Map<String, dynamic>> setTrainingConsent(
@@ -619,6 +628,28 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<Map<String, dynamic>> testHook(int index) async =>
       _guard(() => _client.testHook(index));
+
+  @override
+  Future<ToolHooksSnapshot> toolHooks() async => ToolHooksSnapshot.fromMap(
+      await _guard(_client.fetchToolHooks));
+
+  @override
+  Future<ToolHooksSnapshot> addToolHook(Map<String, dynamic> body) async =>
+      ToolHooksSnapshot.fromMap(
+          await _guard(() => _client.addToolHook(body)));
+
+  @override
+  Future<ToolHooksSnapshot> updateToolHook(
+    int index,
+    Map<String, dynamic> body,
+  ) async =>
+      ToolHooksSnapshot.fromMap(
+          await _guard(() => _client.updateToolHook(index, body)));
+
+  @override
+  Future<ToolHooksSnapshot> deleteToolHook(int index) async =>
+      ToolHooksSnapshot.fromMap(
+          await _guard(() => _client.deleteToolHook(index)));
 
   @override
   Future<Map<String, dynamic>> trainingStatus() async =>

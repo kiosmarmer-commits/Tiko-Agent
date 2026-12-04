@@ -39,6 +39,7 @@ import 'ui/channels_view.dart';
 import 'ui/backup_card.dart';
 import 'ui/context_ref_suggest.dart';
 import 'ui/hooks_view.dart';
+import 'ui/tool_hooks_view.dart';
 import 'ui/chat_search_bar.dart';
 import 'ui/integrations_view.dart';
 import 'ui/automation_view.dart';
@@ -180,6 +181,7 @@ class _AgentAppState extends State<AgentApp> {
   JobsSnapshot? jobsSnapshot;
   SecuritySnapshot? securitySnapshot;
   HooksSnapshot? hooksSnapshot;
+  ToolHooksSnapshot? toolHooksSnapshot;
   Map<String, dynamic>? integrationsSnapshot;
   List<Map<String, dynamic>> integrationsFeeds = [];
   bool loadingIntegrations = false;
@@ -329,6 +331,7 @@ class _AgentAppState extends State<AgentApp> {
         repo.jobs(),
         repo.security(),
         repo.hooks(),
+        repo.toolHooks(),
       ]);
       if (!mounted || generation != adminRefreshGeneration) return;
       setState(() {
@@ -351,6 +354,7 @@ class _AgentAppState extends State<AgentApp> {
         jobsSnapshot = results[15] as JobsSnapshot;
         securitySnapshot = results[16] as SecuritySnapshot;
         hooksSnapshot = results[17] as HooksSnapshot;
+        toolHooksSnapshot = results[18] as ToolHooksSnapshot;
         capabilitySnapshot = CapabilitySnapshot.tryFromMap(caps);
       });
       _maybeShowOnboarding();
@@ -2163,6 +2167,20 @@ class _AgentAppState extends State<AgentApp> {
             await repo.deleteHook(index);
           }),
           onTest: (index) => repo.testHook(index),
+        );
+      case AppRoute.toolHooks:
+        return ToolHooksPage(
+          snapshot: toolHooksSnapshot,
+          online: chat.online,
+          loading: loadingAdmin,
+          error: adminError,
+          onRefresh: refreshAdmin,
+          onAdd: (body) => _mutateHooks(() => repo.addToolHook(body)),
+          onUpdate: (index, body) =>
+              _mutateHooks(() => repo.updateToolHook(index, body)),
+          onDelete: (index) => _mutateHooks(() async {
+            await repo.deleteToolHook(index);
+          }),
         );
       case AppRoute.integrations:
         return IntegrationsPage(
@@ -4062,6 +4080,8 @@ Future<void> showSlashCommandHelp(BuildContext context) async {
     ('/fast [provider]', loc.slashHelpFast),
     ('/reasoning <mode>', loc.slashHelpReasoning),
     ('/feedback \ud83d\udc4d/\ud83d\udc4e', loc.slashHelpFeedback),
+    ('/plan-execute <tujuan>',
+        'Susun + eksekusi rencana langkah-per-langkah (opt-in: agent.plan_execute).'),
   ];
   await showDialog<void>(
     context: context,
