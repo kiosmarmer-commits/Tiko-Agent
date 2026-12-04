@@ -2987,6 +2987,7 @@ Future<void> main(List<String> argv) async {
           host: mcpHost,
           port: mcpPort,
           authToken: token,
+          mrtrSigningKey: Platform.environment['TIKO_MCP_MRTR_KEY'],
         );
         try {
           await httpServer.serve();

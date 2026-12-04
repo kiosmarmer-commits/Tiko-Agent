@@ -10,6 +10,27 @@ import 'package:http/io_client.dart' as io;
 import 'ssrf.dart';
 import 'a2a_card_signing.dart';
 
+/// Satu extension A2A yang didukung server (A2A v1.0 kolom `extensions` di
+/// Agent Card). Extension dengan `required: true` ditagih fail-closed:
+/// klien wajib mendeklarasikannya via header `A2A-Extensions`.
+class A2aExtension {
+  const A2aExtension({
+    required this.uri,
+    this.description = '',
+    this.required = false,
+  });
+
+  final String uri;
+  final String description;
+  final bool required;
+
+  Map<String, dynamic> toJson() => {
+        'uri': uri,
+        if (description.isNotEmpty) 'description': description,
+        if (required) 'required': true,
+      };
+}
+
 /// A2A (Agent-to-Agent) **incoming** HTTP server — sisi yang sebelumnya
 /// belum ada di Tiko (audit gap #2): Tiko kini bisa **menerima** delegasi
 /// task dari agen lain yang kompatibel A2A, bukan hanya mengirim
@@ -48,9 +69,31 @@ import 'a2a_card_signing.dart';
 ///   Hanya untuk task yang dibuat via `message/stream`; task non-streaming
 ///   atau terminal → `-32004` UnsupportedOperation.
 /// - Header `A2A-Version`: tidak ada/kosong → permissif (asumsi klien 0.3
-///   per spec); diisi dengan major ≠ 1 → `-32600`.
+///   per spec); diisi dengan major ≠ 1 → `-32600` (JSON-RPC) atau `400
+///   FAILED_PRECONDITION` / `VERSION_NOT_SUPPORTED` (REST).
+/// - Binding HTTP+JSON/REST (A2A v1.0, routes tanpa prefix `/v1`):
+///   `POST /message:send`, `POST /message:stream` (SSE), `GET /tasks`
+///   (query: `contextId`, `status`, `pageSize`, `pageToken`,
+///   `statusTimestampAfter`, `includeArtifacts`), `GET /tasks/{id}`,
+///   `POST /tasks/{id}:cancel`, `POST /tasks/{id}:subscribe` (SSE), dan
+///   CRUD push notification config (`POST|GET
+///   /tasks/{taskId}/pushNotificationConfigs`, `GET|DELETE
+///   /tasks/{taskId}/pushNotificationConfigs/{id}`). Content-Type request
+///   `application/a2a+json` (menerima `application/json`); respons REST
+///   `application/a2a+json`; error REST berbentuk google.rpc.Status
+///   (`{error: {code, status, message, details: [ErrorInfo]}}`). Push
+///   notification config yang didaftar via CRUD ikut dibakar saat task
+///   berubah state. Catatan jujur: tenant prefix `/{tenant}/...` belum
+///   didukung.
+/// - Extensions (A2A v1.0): kolom `extensions` di Agent Card dari
+///   [A2aHttpServer.supportedExtensions]; extension `required: true`
+///   ditagih fail-closed — klien wajib mendeklarasikannya via header
+///   `A2A-Extensions`, jika tidak → `-32008` ExtensionSupportRequired
+///   (JSON-RPC) / `400 FAILED_PRECONDITION` (REST). URI yang di-request
+///   tapi tidak didukung diabaikan (spec-compliant). Kartu juga
+///   mendeklarasikan `supportedInterfaces` (JSONRPC + HTTP+JSON).
 /// - **Belum** didukung: multi-turn artifacts, authentication schemes
-///   selain bearer token statis, binding gRPC / HTTP+JSON.
+///   selain bearer token statis, binding gRPC, tenant prefix REST.
 ///
 /// Fail-closed:
 /// - Default bind `127.0.0.1` — jangan diekspos publik tanpa token.
@@ -70,6 +113,7 @@ class A2aHttpServer {
     this.maxBodyBytes = 1 << 20,
     this.requestTimeout = const Duration(seconds: 120),
     this.maxStoredTasks = 256,
+    this.supportedExtensions = const <A2aExtension>[],
     SsrfGuard? ssrf,
     http.Client? pushClient,
   })  : _ssrf = ssrf ?? SsrfGuard(),
@@ -92,11 +136,20 @@ class A2aHttpServer {
   final Duration requestTimeout;
   final int maxStoredTasks;
 
+  /// Extension A2A yang didukung server (A2A v1.0 `extensions` di Agent
+  /// Card). Extension `required: true` ditagih fail-closed via header
+  /// `A2A-Extensions` (lihat doc class).
+  final List<A2aExtension> supportedExtensions;
+
   final SsrfGuard _ssrf;
   final http.Client _pushClient;
 
   HttpServer? _server;
   final Map<String, Map<String, dynamic>> _tasks = {};
+
+  /// Push notification config yang didaftar via CRUD REST:
+  /// `{taskId: {configId: config}}`.
+  final Map<String, Map<String, Map<String, dynamic>>> _pushConfigs = {};
   final Map<String, Completer<void>> _activeCancels = {};
   final Map<String, StreamController<Map<String, dynamic>>> _inflightEvents = {};
   final Random _random = Random.secure();
@@ -104,6 +157,7 @@ class A2aHttpServer {
   static const int _errTaskNotFound = -32001;
   static const int _errTaskNotCancelable = -32002;
   static const int _errUnsupportedOperation = -32004;
+  static const int _errExtensionSupportRequired = -32008;
   static const String _canceledSentinel = 'a2a-cancel';
   static const Set<String> _terminalStates = {
     'completed', 'failed', 'canceled', 'rejected',
@@ -116,12 +170,19 @@ class A2aHttpServer {
   /// [cardSigningKey] diisi, kartu memuat kolom `signatures` (JWS HS256
   /// detached: payload = kartu tanpa kolom `signatures`).
   Map<String, dynamic> agentCard(String boundHost) {
+    final base = 'http://$boundHost:${_server?.port ?? port}/';
     final card = <String, dynamic>{
       'name': agentName,
       'description': agentDescription,
       'protocolVersion': '1.0',
       'preferredTransport': 'JSONRPC',
-      'url': 'http://$boundHost:${_server?.port ?? port}/',
+      'url': base,
+      'supportedInterfaces': [
+        {'protocolBinding': 'JSONRPC', 'url': base},
+        {'protocolBinding': 'HTTP+JSON', 'url': base},
+      ],
+      if (supportedExtensions.isNotEmpty)
+        'extensions': [for (final e in supportedExtensions) e.toJson()],
       'version': '1.0.0',
       'capabilities': {
         'streaming': true,
@@ -175,7 +236,33 @@ class A2aHttpServer {
 
       final versionError = _a2aVersionError(request);
       if (versionError != null) {
-        await _respond(request, HttpStatus.badRequest, versionError);
+        if (_isRestPath(request.uri.path)) {
+          await _respondRestError(
+            request,
+            HttpStatus.badRequest,
+            'FAILED_PRECONDITION',
+            'VERSION_NOT_SUPPORTED',
+            'A2A-Version tidak didukung: '
+                '${request.headers.value('a2a-version')?.trim() ?? ''} '
+                '(server: 1.0)',
+          );
+        } else {
+          await _respond(request, HttpStatus.badRequest, versionError);
+        }
+        return;
+      }
+
+      // Extension wajib ditagih fail-closed di semua operasi (A2A v1.0):
+      // klien wajib mendeklarasikannya via header `A2A-Extensions`.
+      final extError = _extensionEnforcementError(request);
+      if (extError != null) {
+        if (_isRestPath(request.uri.path)) {
+          await _respondRestError(request, HttpStatus.badRequest,
+              'FAILED_PRECONDITION', 'EXTENSION_SUPPORT_REQUIRED', extError);
+        } else {
+          await _respondJsonRpc(request, null,
+              _rpcError(_errExtensionSupportRequired, extError));
+        }
         return;
       }
 
@@ -205,6 +292,13 @@ class A2aHttpServer {
         );
         request.response.write(jws);
         await request.response.close();
+        return;
+      }
+
+      // Binding HTTP+JSON/REST (A2A v1.0): routes tanpa prefix `/v1` —
+      // lihat doc class.
+      if (_isRestPath(request.uri.path)) {
+        await _handleRest(request);
         return;
       }
 
@@ -264,16 +358,13 @@ class A2aHttpServer {
     }
   }
 
-  Future<void> _messageSend(
-    HttpRequest request,
-    Object? id,
-    Map<String, dynamic> decoded,
-  ) async {
-    final params = decoded['params'];
-    if (params is! Map) {
-      await _respondJsonRpc(request, id, _rpcError(-32602, 'params wajib objek'));
-      return;
-    }
+  /// Parse request `message/send` (JSON-RPC `params` maupun REST body):
+  /// gabung teks dari `message.parts` kind:text, ambil/isi `taskId`,
+  /// `contextId`, dan konfigurasi push. Return null bila tidak valid.
+  ({String text, String taskId, String? contextId,
+          ({String url, String? token})? push})?
+      _parseSendMessage(Object? params) {
+    if (params is! Map) return null;
     final message = Map<String, dynamic>.from(params['message'] as Map? ?? {});
     final parts = message['parts'];
     final text = parts is List
@@ -284,16 +375,27 @@ class A2aHttpServer {
             .join('\n')
             .trim()
         : '';
-    if (text.isEmpty) {
-      await _respondJsonRpc(request, id,
-          _rpcError(-32602, 'message.parts wajib memuat kind:text non-kosong'));
-      return;
-    }
+    if (text.isEmpty) return null;
     final taskId = (message['taskId']?.toString().isNotEmpty ?? false)
         ? message['taskId'].toString()
         : _newId('task');
-    final push = _extractPushConfig(params);
-    final contextId = message['contextId']?.toString();
+    return (
+      text: text,
+      taskId: taskId,
+      contextId: message['contextId']?.toString(),
+      push: _extractPushConfig(params),
+    );
+  }
+
+  /// Core eksekusi `message/send` yang dipakai binding JSON-RPC maupun
+  /// REST: simpan task `working`, jalankan handler sambil racing
+  /// pembatalan, simpan state final, dan bakar push notification.
+  Future<({String state, String output})> _runSendJob({
+    required String text,
+    required String taskId,
+    required String? contextId,
+    required ({String url, String? token})? push,
+  }) async {
     _storeWorkingTask(taskId, contextId);
     final cancel = Completer<void>();
     _activeCancels[taskId] = cancel;
@@ -305,26 +407,49 @@ class A2aHttpServer {
         const note = 'dibatalkan via tasks/cancel';
         _storeTask(taskId, 'canceled', note, contextId: contextId);
         await _firePush(push, taskId, 'canceled', note);
-        await _respondTask(request, id, taskId, 'canceled', note);
-        return;
+        return (state: 'canceled', output: note);
       }
       output = result;
     } on TimeoutException {
-      _storeTask(taskId, 'failed', 'timeout setelah ${requestTimeout.inSeconds}s');
-      await _firePush(push, taskId, 'failed',
-          'timeout setelah ${requestTimeout.inSeconds}s');
-      await _respondTask(request, id, taskId, 'failed', 'timeout setelah ${requestTimeout.inSeconds}s');
-      return;
+      final note = 'timeout setelah ${requestTimeout.inSeconds}s';
+      _storeTask(taskId, 'failed', note);
+      await _firePush(push, taskId, 'failed', note);
+      return (state: 'failed', output: note);
     } catch (e) {
-      _storeTask(taskId, 'failed', 'handler gagal: $e');
-      await _firePush(push, taskId, 'failed', 'handler gagal: $e');
-      await _respondTask(request, id, taskId, 'failed', 'handler gagal: $e');
-      return;
+      final note = 'handler gagal: $e';
+      _storeTask(taskId, 'failed', note);
+      await _firePush(push, taskId, 'failed', note);
+      return (state: 'failed', output: note);
     }
 
     _storeTask(taskId, 'completed', output);
     await _firePush(push, taskId, 'completed', output);
-    await _respondTask(request, id, taskId, 'completed', output);
+    return (state: 'completed', output: output);
+  }
+
+  Future<void> _messageSend(
+    HttpRequest request,
+    Object? id,
+    Map<String, dynamic> decoded,
+  ) async {
+    final params = decoded['params'];
+    if (params is! Map) {
+      await _respondJsonRpc(request, id, _rpcError(-32602, 'params wajib objek'));
+      return;
+    }
+    final parsed = _parseSendMessage(params);
+    if (parsed == null) {
+      await _respondJsonRpc(request, id,
+          _rpcError(-32602, 'message.parts wajib memuat kind:text non-kosong'));
+      return;
+    }
+    final job = await _runSendJob(
+      text: parsed.text,
+      taskId: parsed.taskId,
+      contextId: parsed.contextId,
+      push: parsed.push,
+    );
+    await _respondTask(request, id, parsed.taskId, job.state, job.output);
   }
 
   /// `message/stream` — versi streaming `message/send` via SSE (A2A v1.0).
@@ -351,26 +476,36 @@ class A2aHttpServer {
       await _respondJsonRpc(request, id, _rpcError(-32602, 'params wajib objek'));
       return;
     }
-    final message = Map<String, dynamic>.from(params['message'] as Map? ?? {});
-    final parts = message['parts'];
-    final text = parts is List
-        ? parts
-            .whereType<Map>()
-            .where((part) => part['kind'] == 'text')
-            .map((part) => part['text']?.toString() ?? '')
-            .join('\n')
-            .trim()
-        : '';
-    if (text.isEmpty) {
+    final parsed = _parseSendMessage(params);
+    if (parsed == null) {
       await _respondJsonRpc(request, id,
           _rpcError(-32602, 'message.parts wajib memuat kind:text non-kosong'));
       return;
     }
-    final taskId = (message['taskId']?.toString().isNotEmpty ?? false)
-        ? message['taskId'].toString()
-        : _newId('task');
-    final push = _extractPushConfig(params);
-    final contextId = message['contextId']?.toString();
+    await _streamTask(
+      request,
+      jsonRpc: true,
+      id: id,
+      text: parsed.text,
+      taskId: parsed.taskId,
+      contextId: parsed.contextId,
+      push: parsed.push,
+    );
+  }
+
+  /// Core streaming yang dipakai binding JSON-RPC (`message/stream`) maupun
+  /// REST (`message:stream`): sama-sama SSE, beda hanya framing — JSON-RPC
+  /// membungkus setiap StreamResponse dalam envelope response, REST mengirim
+  /// objek StreamResponse mentah per `data:`.
+  Future<void> _streamTask(
+    HttpRequest request, {
+    required bool jsonRpc,
+    Object? id,
+    required String text,
+    required String taskId,
+    required String? contextId,
+    required ({String url, String? token})? push,
+  }) async {
     _storeWorkingTask(taskId, contextId);
     final cancel = Completer<void>();
     _activeCancels[taskId] = cancel;
@@ -385,11 +520,14 @@ class A2aHttpServer {
 
       Future<void> emit(Map<String, dynamic> result) async {
         if (!events.isClosed) events.add(result);
-        response.write('data: ${jsonEncode({
-          'jsonrpc': '2.0',
-          if (id != null) 'id': id,
-          'result': result,
-        })}\n\n');
+        final payload = jsonRpc
+            ? {
+                'jsonrpc': '2.0',
+                if (id != null) 'id': id,
+                'result': result,
+              }
+            : result;
+        response.write('data: ${jsonEncode(payload)}\n\n');
         await response.flush();
       }
 
@@ -492,7 +630,9 @@ class A2aHttpServer {
     return (url: url, token: (token?.isEmpty ?? true) ? null : token);
   }
 
-  /// Kirim push notification ke callback URL (best-effort): POST JSON
+  /// Kirim push notification (best-effort): ke config inline dari params
+  /// DAN semua config yang didaftar via CRUD REST
+  /// (`/tasks/{taskId}/pushNotificationConfigs`). POST JSON
   /// `{taskId, state, text}`. SSRF-guarded, tanpa redirect, timeout 10s;
   /// kegagalan dicatat di task, tidak pernah menggagalkan hasil.
   Future<void> _firePush(
@@ -501,14 +641,33 @@ class A2aHttpServer {
     String state,
     String text,
   ) async {
-    if (push == null) return;
-    final ssrfError = await _ssrf.checkUrl(push.url);
-    if (ssrfError != null) {
-      _tasks[taskId]?['push'] = 'blocked: $ssrfError';
-      return;
+    if (push != null) {
+      _tasks[taskId]?['push'] =
+          await _postPush(push.url, push.token, taskId, state, text);
     }
+    final stored = _pushConfigs[taskId];
+    if (stored == null) return;
+    for (final config in stored.values) {
+      final url = config['url']?.toString() ?? '';
+      if (url.isEmpty) continue;
+      final token = config['token']?.toString();
+      await _postPush(url, (token?.isEmpty ?? true) ? null : token, taskId,
+          state, text);
+    }
+  }
+
+  /// POST satu push notification; return status singkat untuk record task.
+  Future<String> _postPush(
+    String url,
+    String? token,
+    String taskId,
+    String state,
+    String text,
+  ) async {
+    final ssrfError = await _ssrf.checkUrl(url);
+    if (ssrfError != null) return 'blocked: $ssrfError';
     try {
-      final request = http.Request('POST', Uri.parse(push.url))
+      final request = http.Request('POST', Uri.parse(url))
         ..followRedirects = false
         ..maxRedirects = 0
         ..headers['content-type'] = 'application/json'
@@ -518,18 +677,17 @@ class A2aHttpServer {
           'state': state,
           'text': text.length > 20000 ? text.substring(0, 20000) : text,
         });
-      if (push.token != null) {
-        request.headers['authorization'] = 'Bearer ${push.token}';
+      if (token != null) {
+        request.headers['authorization'] = 'Bearer $token';
       }
       final response = await http.Response.fromStream(
         await _pushClient.send(request).timeout(const Duration(seconds: 10)),
       );
-      _tasks[taskId]?['push'] =
-          (response.statusCode >= 200 && response.statusCode < 300)
-              ? 'sent'
-              : 'failed: HTTP ${response.statusCode}';
+      return (response.statusCode >= 200 && response.statusCode < 300)
+          ? 'sent'
+          : 'failed: HTTP ${response.statusCode}';
     } catch (e) {
-      _tasks[taskId]?['push'] = 'failed: $e';
+      return 'failed: $e';
     }
   }
 
@@ -590,23 +748,48 @@ class A2aHttpServer {
       return;
     }
     final p = Map<String, dynamic>.from(params as Map? ?? {});
-    final contextId = p['contextId']?.toString();
-    final status = p['status']?.toString();
-    final includeArtifacts = p['includeArtifacts'] == true;
 
     var pageSize = 50;
     if (p['pageSize'] is int) pageSize = (p['pageSize'] as int).clamp(1, 100);
 
+    final pageToken = p['pageToken']?.toString() ?? '';
+    final page = _computeTaskPage(
+      contextId: p['contextId']?.toString(),
+      status: p['status']?.toString(),
+      includeArtifacts: p['includeArtifacts'] == true,
+      pageSize: pageSize,
+      pageToken: pageToken,
+    );
+    if (page == null) {
+      await _respondJsonRpc(
+          request, id, _rpcError(-32602, 'pageToken tidak valid: $pageToken'));
+      return;
+    }
+    await _respondJsonRpc(request, id, {'result': page});
+  }
+
+  /// Hitung satu halaman `tasks/list` — dipakai binding JSON-RPC maupun
+  /// REST (query `GET /tasks`). Return null bila `pageToken` atau
+  /// `statusTimestampAfter` tidak valid.
+  Map<String, dynamic>? _computeTaskPage({
+    String? contextId,
+    String? status,
+    required bool includeArtifacts,
+    required int pageSize,
+    required String pageToken,
+    String? statusTimestampAfter,
+  }) {
     var offset = 0;
-    final token = p['pageToken']?.toString() ?? '';
-    if (token.isNotEmpty) {
-      final parsed = int.tryParse(token);
-      if (parsed == null || parsed < 0) {
-        await _respondJsonRpc(request, id,
-            _rpcError(-32602, 'pageToken tidak valid: $token'));
-        return;
-      }
+    if (pageToken.isNotEmpty) {
+      final parsed = int.tryParse(pageToken);
+      if (parsed == null || parsed < 0) return null;
       offset = parsed;
+    }
+    DateTime? after;
+    final afterRaw = statusTimestampAfter;
+    if (afterRaw != null && afterRaw.isNotEmpty) {
+      after = DateTime.tryParse(afterRaw);
+      if (after == null) return null;
     }
 
     final all = _tasks.values
@@ -614,6 +797,11 @@ class A2aHttpServer {
             contextId == null || t['contextId']?.toString() == contextId)
         .where((t) => status == null ||
             ((t['status'] as Map?)?['state']?.toString() == status))
+        .where((t) {
+          if (after == null) return true;
+          final ts = DateTime.tryParse(_taskTimestamp(t));
+          return ts != null && ts.isAfter(after);
+        })
         .toList()
       ..sort((a, b) {
         final byTime = _taskTimestamp(b).compareTo(_taskTimestamp(a));
@@ -629,14 +817,12 @@ class A2aHttpServer {
       return copy;
     }).toList();
 
-    await _respondJsonRpc(request, id, {
-      'result': {
-        'tasks': page,
-        'nextPageToken': end < all.length ? end.toString() : '',
-        'pageSize': pageSize,
-        'totalSize': all.length,
-      },
-    });
+    return {
+      'tasks': page,
+      'nextPageToken': end < all.length ? end.toString() : '',
+      'pageSize': pageSize,
+      'totalSize': all.length,
+    };
   }
 
   /// `tasks/cancel` (A2A v1.0 §3.1.5) — batalkan task in-flight via
@@ -851,6 +1037,482 @@ class A2aHttpServer {
       if (buffer.length > maxBodyBytes) return null;
     }
     return utf8.decode(buffer.takeBytes(), allowMalformed: false);
+  }
+
+  // --- Binding HTTP+JSON/REST (A2A v1.0) -------------------------------
+
+  static final RegExp _restMessagePath = RegExp(r'^/message:(send|stream)$');
+  static final RegExp _restTasksRoot = RegExp(r'^/tasks$');
+  static final RegExp _restTaskItem = RegExp(r'^/tasks/([^/:]+)$');
+  static final RegExp _restTaskAction =
+      RegExp(r'^/tasks/([^/:]+):(cancel|subscribe)$');
+  static final RegExp _restPushCollection =
+      RegExp(r'^/tasks/([^/:]+)/pushNotificationConfigs$');
+  static final RegExp _restPushItem =
+      RegExp(r'^/tasks/([^/:]+)/pushNotificationConfigs/([^/:]+)$');
+
+  /// Path milik binding REST (bukan JSON-RPC `/`).
+  bool _isRestPath(String path) {
+    return _restMessagePath.hasMatch(path) ||
+        _restTasksRoot.hasMatch(path) ||
+        _restTaskItem.hasMatch(path) ||
+        _restTaskAction.hasMatch(path) ||
+        _restPushCollection.hasMatch(path) ||
+        _restPushItem.hasMatch(path);
+  }
+
+  /// URI extension yang di-request klien via header `A2A-Extensions`
+  /// (dipisah koma dan/atau spasi).
+  List<String> _requestedExtensions(HttpRequest request) {
+    final raw = request.headers.value('a2a-extensions') ?? '';
+    return raw
+        .split(',')
+        .expand((part) => part.split(' '))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  /// Fail-closed per spec: extension `required: true` yang tidak di-request
+  /// klien → pesan ExtensionSupportRequired. URI yang di-request tapi tidak
+  /// didukung diabaikan (spec-compliant).
+  String? _extensionEnforcementError(HttpRequest request) {
+    final requested = _requestedExtensions(request).toSet();
+    for (final ext in supportedExtensions) {
+      if (ext.required && !requested.contains(ext.uri)) {
+        return 'Extension wajib "${ext.uri}" tidak dideklarasikan klien '
+            'via header A2A-Extensions';
+      }
+    }
+    return null;
+  }
+
+  bool _restContentTypeOk(HttpRequest request) {
+    final raw = request.headers.value(HttpHeaders.contentTypeHeader) ?? '';
+    final media = raw.split(';').first.trim().toLowerCase();
+    return media == 'application/a2a+json' || media == 'application/json';
+  }
+
+  /// Router REST: routes tanpa prefix `/v1` (lihat doc class).
+  Future<void> _handleRest(HttpRequest request) async {
+    final path = request.uri.path;
+    final method = request.method;
+
+    if (method == 'POST' && path == '/message:send') {
+      await _restMessageSend(request);
+      return;
+    }
+    if (method == 'POST' && path == '/message:stream') {
+      await _restMessageStream(request);
+      return;
+    }
+    if (method == 'GET' && path == '/tasks') {
+      await _restListTasks(request);
+      return;
+    }
+    final action = _restTaskAction.firstMatch(path);
+    if (action != null) {
+      final taskId = action.group(1)!;
+      if (method == 'POST' && action.group(2) == 'cancel') {
+        await _restCancelTask(request, taskId);
+        return;
+      }
+      if (method == 'POST' && action.group(2) == 'subscribe') {
+        await _restSubscribeTask(request, taskId);
+        return;
+      }
+    }
+    final pushCollection = _restPushCollection.firstMatch(path);
+    if (pushCollection != null) {
+      final taskId = pushCollection.group(1)!;
+      if (method == 'POST') {
+        await _restCreatePushConfig(request, taskId);
+        return;
+      }
+      if (method == 'GET') {
+        await _restListPushConfigs(request, taskId);
+        return;
+      }
+    }
+    final pushItem = _restPushItem.firstMatch(path);
+    if (pushItem != null) {
+      final taskId = pushItem.group(1)!;
+      final configId = pushItem.group(2)!;
+      if (method == 'GET') {
+        await _restGetPushConfig(request, taskId, configId);
+        return;
+      }
+      if (method == 'DELETE') {
+        await _restDeletePushConfig(request, taskId, configId);
+        return;
+      }
+    }
+    final taskItem = _restTaskItem.firstMatch(path);
+    if (taskItem != null && method == 'GET') {
+      await _restGetTask(request, taskItem.group(1)!);
+      return;
+    }
+    await _respondRestError(
+      request,
+      HttpStatus.notFound,
+      'NOT_FOUND',
+      'NOT_FOUND',
+      'Route REST tidak dikenal: $method $path',
+    );
+  }
+
+  Future<Map<String, dynamic>?> _readRestJson(HttpRequest request) async {
+    final body = await _readBody(request);
+    if (body == null) return null;
+    try {
+      final value = jsonDecode(body);
+      if (value is Map<String, dynamic>) return value;
+    } catch (_) {} // best-effort: body tidak valid ditangani pemanggil
+    return null;
+  }
+
+  Future<void> _restMessageSend(HttpRequest request) async {
+    if (!_restContentTypeOk(request)) {
+      await _respondRestError(request, HttpStatus.badRequest,
+          'INVALID_ARGUMENT', 'CONTENT_TYPE_NOT_SUPPORTED',
+          'Content-Type wajib application/a2a+json atau application/json');
+      return;
+    }
+    final decoded = await _readRestJson(request);
+    if (decoded == null) {
+      await _respondRestError(request, HttpStatus.badRequest,
+          'INVALID_ARGUMENT', 'INVALID_ARGUMENT', 'Body bukan JSON valid');
+      return;
+    }
+    final parsed = _parseSendMessage(decoded);
+    if (parsed == null) {
+      await _respondRestError(
+        request,
+        HttpStatus.badRequest,
+        'INVALID_ARGUMENT',
+        'INVALID_ARGUMENT',
+        'message.parts wajib memuat kind:text non-kosong',
+      );
+      return;
+    }
+    final job = await _runSendJob(
+      text: parsed.text,
+      taskId: parsed.taskId,
+      contextId: parsed.contextId,
+      push: parsed.push,
+    );
+    final task = _tasks[parsed.taskId] ??
+        {
+          'id': parsed.taskId,
+          'kind': 'task',
+          'status': {'state': job.state},
+        };
+    await _respondRest(request, HttpStatus.ok, task);
+  }
+
+  Future<void> _restMessageStream(HttpRequest request) async {
+    final acceptsSse =
+        (request.headers.value('accept') ?? '').contains('text/event-stream');
+    if (!acceptsSse) {
+      await _respondRestError(
+        request,
+        HttpStatus.badRequest,
+        'INVALID_ARGUMENT',
+        'INVALID_ARGUMENT',
+        'message:stream wajib header Accept: text/event-stream',
+      );
+      return;
+    }
+    if (!_restContentTypeOk(request)) {
+      await _respondRestError(request, HttpStatus.badRequest,
+          'INVALID_ARGUMENT', 'CONTENT_TYPE_NOT_SUPPORTED',
+          'Content-Type wajib application/a2a+json atau application/json');
+      return;
+    }
+    final decoded = await _readRestJson(request);
+    if (decoded == null) {
+      await _respondRestError(request, HttpStatus.badRequest,
+          'INVALID_ARGUMENT', 'INVALID_ARGUMENT', 'Body bukan JSON valid');
+      return;
+    }
+    final parsed = _parseSendMessage(decoded);
+    if (parsed == null) {
+      await _respondRestError(
+        request,
+        HttpStatus.badRequest,
+        'INVALID_ARGUMENT',
+        'INVALID_ARGUMENT',
+        'message.parts wajib memuat kind:text non-kosong',
+      );
+      return;
+    }
+    await _streamTask(
+      request,
+      jsonRpc: false,
+      text: parsed.text,
+      taskId: parsed.taskId,
+      contextId: parsed.contextId,
+      push: parsed.push,
+    );
+  }
+
+  Future<void> _restListTasks(HttpRequest request) async {
+    final q = request.uri.queryParameters;
+    final pageSizeRaw = int.tryParse(q['pageSize'] ?? '');
+    final page = _computeTaskPage(
+      contextId: q['contextId'],
+      status: q['status'],
+      includeArtifacts: q['includeArtifacts'] == 'true',
+      pageSize: pageSizeRaw == null ? 50 : pageSizeRaw.clamp(1, 100),
+      pageToken: q['pageToken'] ?? '',
+      statusTimestampAfter: q['statusTimestampAfter'],
+    );
+    if (page == null) {
+      await _respondRestError(
+        request,
+        HttpStatus.badRequest,
+        'INVALID_ARGUMENT',
+        'INVALID_ARGUMENT',
+        'pageToken/statusTimestampAfter tidak valid',
+      );
+      return;
+    }
+    await _respondRest(request, HttpStatus.ok, page);
+  }
+
+  Future<void> _restGetTask(HttpRequest request, String taskId) async {
+    final task = _tasks[taskId];
+    if (task == null) {
+      await _respondRestError(request, HttpStatus.notFound, 'NOT_FOUND',
+          'TASK_NOT_FOUND', 'Task tidak dikenal: $taskId');
+      return;
+    }
+    await _respondRest(request, HttpStatus.ok, task);
+  }
+
+  Future<void> _restCancelTask(HttpRequest request, String taskId) async {
+    final cancel = _activeCancels.remove(taskId);
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+      final task = _tasks[taskId];
+      await _respondRest(request, HttpStatus.ok, {
+        'id': taskId,
+        'kind': 'task',
+        'contextId': task?['contextId'],
+        'status': {'state': 'canceled', 'timestamp': _isoNow()},
+      });
+      return;
+    }
+    final task = _tasks[taskId];
+    if (task == null) {
+      await _respondRestError(request, HttpStatus.notFound, 'NOT_FOUND',
+          'TASK_NOT_FOUND', 'Task tidak dikenal: $taskId');
+      return;
+    }
+    final state = (task['status'] as Map?)?['state']?.toString() ?? '';
+    await _respondRestError(
+      request,
+      HttpStatus.badRequest,
+      'FAILED_PRECONDITION',
+      'TASK_NOT_CANCELABLE',
+      'Task sudah terminal: $state',
+    );
+  }
+
+  /// `POST /tasks/{id}:subscribe` — SSE dengan StreamResponse mentah:
+  /// event pertama objek Task (state terkini), lalu event status sampai
+  /// terminal. Task tidak in-flight → 400 UNSUPPORTED_OPERATION.
+  Future<void> _restSubscribeTask(HttpRequest request, String taskId) async {
+    final acceptsSse =
+        (request.headers.value('accept') ?? '').contains('text/event-stream');
+    if (!acceptsSse) {
+      await _respondRestError(
+        request,
+        HttpStatus.badRequest,
+        'INVALID_ARGUMENT',
+        'INVALID_ARGUMENT',
+        'tasks/{id}:subscribe wajib header Accept: text/event-stream',
+      );
+      return;
+    }
+    if (!_tasks.containsKey(taskId)) {
+      await _respondRestError(request, HttpStatus.notFound, 'NOT_FOUND',
+          'TASK_NOT_FOUND', 'Task tidak dikenal: $taskId');
+      return;
+    }
+    final controller = _inflightEvents[taskId];
+    if (controller == null || controller.isClosed || controller.hasListener) {
+      final state = ((_tasks[taskId]?['status']) as Map?)?['state']
+              ?.toString() ??
+          'tidak dikenal';
+      await _respondRestError(
+        request,
+        HttpStatus.badRequest,
+        'FAILED_PRECONDITION',
+        'UNSUPPORTED_OPERATION',
+        'Task tidak sedang berjalan (state: $state); gunakan GET /tasks/{id}',
+      );
+      return;
+    }
+    final response = request.response;
+    try {
+      response.statusCode = HttpStatus.ok;
+      response.headers.contentType = ContentType('text', 'event-stream');
+      response.bufferOutput = false;
+
+      Future<void> emit(Map<String, dynamic> result) async {
+        response.write('data: ${jsonEncode(result)}\n\n');
+        await response.flush();
+      }
+
+      final task = _tasks[taskId];
+      if (task != null) await emit(task);
+      await for (final ev in controller.stream) {
+        await emit(ev);
+        final evState = (ev['status'] as Map?)?['state']?.toString() ?? '';
+        if (ev['final'] == true || _terminalStates.contains(evState)) break;
+      }
+      await response.close();
+    } catch (_) {
+      try {
+        await response.close();
+      } catch (_) {} // best-effort: klien bisa saja sudah putus
+    }
+  }
+
+  // --- CRUD push notification config (REST) ----------------------------
+
+  Future<void> _restCreatePushConfig(
+    HttpRequest request,
+    String taskId,
+  ) async {
+    if (!_tasks.containsKey(taskId)) {
+      await _respondRestError(request, HttpStatus.notFound, 'NOT_FOUND',
+          'TASK_NOT_FOUND', 'Task tidak dikenal: $taskId');
+      return;
+    }
+    if (!_restContentTypeOk(request)) {
+      await _respondRestError(request, HttpStatus.badRequest,
+          'INVALID_ARGUMENT', 'CONTENT_TYPE_NOT_SUPPORTED',
+          'Content-Type wajib application/a2a+json atau application/json');
+      return;
+    }
+    final body = await _readRestJson(request);
+    if (body == null) {
+      await _respondRestError(request, HttpStatus.badRequest,
+          'INVALID_ARGUMENT', 'INVALID_ARGUMENT', 'Body bukan JSON valid');
+      return;
+    }
+    final url = body['url']?.toString() ?? '';
+    if (url.isEmpty) {
+      await _respondRestError(
+        request,
+        HttpStatus.badRequest,
+        'INVALID_ARGUMENT',
+        'INVALID_ARGUMENT',
+        'Push notification config wajib memuat "url"',
+      );
+      return;
+    }
+    final config = Map<String, dynamic>.of(body);
+    final configId = _newId('pnc');
+    config['id'] = configId;
+    _pushConfigs.putIfAbsent(taskId, () => {})[configId] = config;
+    await _respondRest(request, HttpStatus.ok, config);
+  }
+
+  Future<void> _restListPushConfigs(
+    HttpRequest request,
+    String taskId,
+  ) async {
+    if (!_tasks.containsKey(taskId)) {
+      await _respondRestError(request, HttpStatus.notFound, 'NOT_FOUND',
+          'TASK_NOT_FOUND', 'Task tidak dikenal: $taskId');
+      return;
+    }
+    final configs = _pushConfigs[taskId]?.values.toList() ??
+        const <Map<String, dynamic>>[];
+    await _respondRest(request, HttpStatus.ok, {
+      'configs': configs,
+      'nextPageToken': '',
+    });
+  }
+
+  Future<void> _restGetPushConfig(
+    HttpRequest request,
+    String taskId,
+    String configId,
+  ) async {
+    final config = _pushConfigs[taskId]?[configId];
+    if (config == null) {
+      await _respondRestError(
+        request,
+        HttpStatus.notFound,
+        'NOT_FOUND',
+        'PUSH_NOTIFICATION_CONFIG_NOT_FOUND',
+        'Push config tidak dikenal: $configId',
+      );
+      return;
+    }
+    await _respondRest(request, HttpStatus.ok, config);
+  }
+
+  Future<void> _restDeletePushConfig(
+    HttpRequest request,
+    String taskId,
+    String configId,
+  ) async {
+    _pushConfigs[taskId]?.remove(configId);
+    final response = request.response;
+    try {
+      response.statusCode = HttpStatus.noContent;
+      await response.close();
+    } catch (_) {} // best-effort: klien bisa saja sudah putus
+  }
+
+  /// Respons REST `application/a2a+json`.
+  Future<void> _respondRest(
+    HttpRequest request,
+    int status,
+    Object? payload,
+  ) async {
+    final response = request.response;
+    try {
+      response.statusCode = status;
+      response.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'application/a2a+json',
+      );
+      response.write(payload == null ? '' : jsonEncode(payload));
+      await response.close();
+    } catch (_) {} // best-effort: klien bisa saja sudah putus
+  }
+
+  /// Error REST berbentuk google.rpc.Status (A2A HTTP+JSON binding):
+  /// `{error: {code, status, message, details: [ErrorInfo]}}`.
+  Future<void> _respondRestError(
+    HttpRequest request,
+    int httpStatus,
+    String grpcStatus,
+    String reason,
+    String message, [
+    Map<String, dynamic>? metadata,
+  ]) async {
+    await _respondRest(request, httpStatus, {
+      'error': {
+        'code': httpStatus,
+        'status': grpcStatus,
+        'message': message,
+        'details': [
+          {
+            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            'reason': reason,
+            'domain': 'a2a-protocol.org',
+            if (metadata != null) 'metadata': metadata,
+          },
+        ],
+      },
+    });
   }
 
   Map<String, dynamic> _rpcError(int code, String message) => {

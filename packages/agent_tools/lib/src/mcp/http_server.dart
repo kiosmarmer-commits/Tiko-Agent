@@ -3,7 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+
+import '../a2a_card_signing.dart';
 import 'agent_server.dart';
+import 'trace_context.dart';
 
 /// Sesi MCP aktif di transport Streamable HTTP.
 class _HttpMcpSession {
@@ -85,9 +89,36 @@ class _SseStream {
 /// batalkan via `tasks/cancel`; peta task in-memory berkapasitas
 /// [_maxStatelessTasks]).
 ///
+/// MRTR (Multi-Request Tool Result, SEP-2322 / MCP 2026-07-28): pada
+/// `tools/call`/`prompts/get`/`resources/read`, server boleh menjawab
+/// `resultType: "input_required"` berisi `inputRequests` (mis. elicitation
+/// untuk argumen wajib tool yang belum diisi) + `requestState` opaque.
+/// `requestState` ditandatangani HMAC-SHA256 ([mrtrSigningKey], default
+/// kunci acak per-proses — fail-closed lintas restart; env
+/// `TIKO_MCP_MRTR_KEY` untuk multi-replica) dan memuat method, digest
+/// parameter salient, principal, dan expiry TTL ([mrtrTtl]). Klien
+/// mengulang request asli dengan `params.inputResponses` + echo
+/// `params.requestState`; server memverifikasi integritas state
+/// (constant-time), menerapkan jawaban, lalu mengulang request atau
+/// men-dispatch normal. State tampered/expired/mismatch → -32602.
+///
+/// SEP-414 (trace propagation): `traceparent`/`tracestate`/`baggage` W3C
+/// yang valid di `params._meta` di-echo ke `_meta` hasil (stateless dan
+/// legacy); nilai invalid diabaikan (fail-soft).
+///
 /// Bila [authToken] diisi, semua request wajib `Authorization: Bearer <token>`
 /// (401 lainnya). Server default bind `127.0.0.1` — jangan diekspos publik
 /// tanpa token.
+/// Pembangun `inputRequests` MRTR (SEP-2322): dipanggil dengan method JSON-
+/// RPC, params request, dan capabilities klien; hasilnya peta
+/// `serverAssignedKey -> {method, params}`.
+typedef MrtrInputRequestsBuilder = Future<Map<String, Map<String, dynamic>>?>
+    Function(
+  String method,
+  Map<String, dynamic> params,
+  Map<String, dynamic> clientCapabilities,
+);
+
 class McpHttpServer {
   static const statelessProtocolVersion = '2026-07-28';
 
@@ -95,6 +126,18 @@ class McpHttpServer {
   static const tasksExtensionUri = 'io.modelcontextprotocol/tasks';
 
   static const _maxStatelessTasks = 128;
+
+  /// Tipe result MRTR (SEP-2322).
+  static const inputRequiredResultType = 'input_required';
+
+  /// Satu-satunya method yang boleh menjawab `input_required` (MUST NOT di
+  /// method lain per spec MRTR).
+  static const Set<String> _mrtrMethods = {
+    'tools/call',
+    'prompts/get',
+    'resources/read',
+  };
+
   McpHttpServer({
     required this.agent,
     this.host = '127.0.0.1',
@@ -105,8 +148,19 @@ class McpHttpServer {
     this.sessionIdleTimeout = const Duration(minutes: 30),
     this.maxBodyBytes = 1 << 20,
     this.keepAliveInterval = const Duration(seconds: 15),
+    this.mrtrSigningKey,
+    this.mrtrTtl = const Duration(minutes: 5),
+    this.mrtrInputRequests,
+    this.mrtrApplyResponses,
   })  : _sessions = <String, _HttpMcpSession>{},
-        _seq = Random.secure();
+        _seq = Random.secure() {
+    final key = mrtrSigningKey;
+    _effectiveMrtrKey = (key == null || key.isEmpty)
+        ? List<int>.generate(32, (_) => _seq.nextInt(256))
+            .map((b) => b.toRadixString(16).padLeft(2, '0'))
+            .join()
+        : key;
+  }
 
   final McpAgent agent;
   final String host;
@@ -119,6 +173,32 @@ class McpHttpServer {
 
   /// Interval komentar `: keepalive` pada stream SSE GET.
   final Duration keepAliveInterval;
+
+  /// Kunci signing requestState MRTR (SEP-2322). Kosong → kunci acak
+  /// 32-byte per-proses (fail-closed lintas restart; state yang ditandai
+  /// proses lain ditolak). Set env `TIKO_MCP_MRTR_KEY` untuk multi-replica.
+  final String? mrtrSigningKey;
+
+  /// Umur maksimum requestState MRTR sebelum kedaluwarsa.
+  final Duration mrtrTtl;
+
+  /// Hook kustom pembangun `inputRequests` MRTR. Menerima method, params,
+  /// dan deklarasi capabilities klien; return null/empty = tidak ada input
+  /// yang ditunggu (request diteruskan normal). Bila null, default server:
+  /// elicitation argumen wajib tool yang belum diisi (hanya `tools/call`,
+  /// gated capability `elicitation` klien).
+  final MrtrInputRequestsBuilder? mrtrInputRequests;
+
+  /// Hook kustom penerapan `inputResponses` MRTR ke params request asli.
+  /// Bila null, default server: isi `params['arguments'][key]` dari
+  /// `ElicitResult.content[key]` (hanya `tools/call`).
+  final void Function(
+    String method,
+    Map<String, dynamic> params,
+    Map<dynamic, dynamic> inputResponses,
+  )? mrtrApplyResponses;
+
+  late final String _effectiveMrtrKey;
 
   final Map<String, _HttpMcpSession> _sessions;
   final Map<String, _StatelessTask> _statelessTasks = {};
@@ -304,8 +384,12 @@ class McpHttpServer {
 
     final responses = <Map<String, dynamic>>[];
     for (final m in messages) {
+      final trace = _extractMessageTrace(m);
       final resp = await agent.handleMessage(m);
-      if (resp != null) responses.add(resp);
+      if (resp != null) {
+        if (trace.isNotEmpty) _attachTraceToResponse(resp, trace);
+        responses.add(resp);
+      }
     }
 
     if (responses.isEmpty) {
@@ -404,8 +488,12 @@ class McpHttpServer {
 
     final responses = <Map<String, dynamic>>[];
     for (final m in messages) {
+      final trace = _extractMessageTrace(m);
       final resp = await _dispatchStateless(m, headerName);
-      if (resp != null) responses.add(resp);
+      if (resp != null) {
+        if (trace.isNotEmpty) _attachTraceToResponse(resp, trace);
+        responses.add(resp);
+      }
     }
     if (responses.isEmpty) {
       req.response.statusCode = HttpStatus.accepted;
@@ -474,6 +562,12 @@ class McpHttpServer {
         );
       }
       return _startStatelessTask(id, params);
+    }
+    // MRTR (SEP-2322): hanya method yang diizinkan spec yang boleh
+    // menjawab `input_required`.
+    if (method is String && _mrtrMethods.contains(method)) {
+      final mrtrResp = await _handleMrtr(m, params, method);
+      if (mrtrResp != null) return mrtrResp;
     }
     final resp = await agent.handleMessage(m);
     if (resp == null) return null;
@@ -567,6 +661,259 @@ class McpHttpServer {
       if (oldest == null) break;
       _statelessTasks.remove(oldest);
     }
+  }
+
+  // --- MRTR (SEP-2322) -------------------------------------------------
+
+  /// Intersepsi MRTR untuk `tools/call`/`prompts/get`/`resources/read`:
+  /// - request pertama (tanpa `inputResponses`) yang masih punya input
+  ///   yang ditunggu → `resultType: "input_required"` + `inputRequests`
+  ///   + `requestState` (HMAC, TTL);
+  /// - retry (dengan `inputResponses` + echo `requestState`) → verifikasi
+  ///   integritas state (constant-time, fail-closed), terapkan jawaban,
+  ///   lalu recompute: masih ada input → state baru; habis → dispatch
+  ///   normal;
+  /// - state tampered/expired/mismatch → -32602.
+  /// Return null = tidak ada yang diintersepsi, lanjut dispatch normal.
+  Future<Map<String, dynamic>?> _handleMrtr(
+    Map<String, dynamic> m,
+    Map<String, dynamic> params,
+    String method,
+  ) async {
+    final clientCaps = _mrtrClientCapabilities(params);
+    final state = params['requestState'];
+    final hasState = state is String && state.isNotEmpty;
+    if (hasState) {
+      final unsealed = _unsealMrtrState(state, method, params);
+      if (unsealed == null) {
+        return _statelessError(
+          m['id'],
+          -32602,
+          'requestState MRTR tidak valid, kedaluwarsa, atau tidak cocok '
+              'dengan request asli',
+        );
+      }
+      final responses = params['inputResponses'];
+      if (responses is Map && responses.isNotEmpty) {
+        _applyMrtrResponses(method, params, responses);
+      }
+    }
+    final inputRequests = await _buildMrtrInputRequests(
+      method,
+      params,
+      clientCaps,
+    );
+    if (inputRequests == null || inputRequests.isEmpty) return null;
+    return _statelessOk(m['id'], {
+      'resultType': inputRequiredResultType,
+      'inputRequests': inputRequests,
+      'requestState': _sealMrtrState(method, params),
+    });
+  }
+
+  Map<String, dynamic> _mrtrClientCapabilities(Map<String, dynamic> params) {
+    final meta = params['_meta'];
+    if (meta is! Map) return const <String, dynamic>{};
+    final caps = meta['io.modelcontextprotocol/clientCapabilities'];
+    if (caps is Map) return Map<String, dynamic>.from(caps);
+    return const <String, dynamic>{};
+  }
+
+  /// Pembangun `inputRequests`: hook kustom menang; bila null, default
+  /// elicitation argumen wajib tool yang belum diisi — hanya `tools/call`,
+  /// gated pada capability `elicitation` klien (spec: inputRequests hanya
+  /// boleh meminta tipe yang dideklarasi klien).
+  Future<Map<String, Map<String, dynamic>>?> _buildMrtrInputRequests(
+    String method,
+    Map<String, dynamic> params,
+    Map<String, dynamic> clientCaps,
+  ) async {
+    final hook = mrtrInputRequests;
+    if (hook != null) return hook(method, params, clientCaps);
+    if (method != 'tools/call') return null;
+    if (!clientCaps.containsKey('elicitation')) return null;
+    return _defaultMrtrElicitations(params);
+  }
+
+  Map<String, Map<String, dynamic>>? _defaultMrtrElicitations(
+    Map<String, dynamic> params,
+  ) {
+    final name = params['name'];
+    final arguments = params['arguments'];
+    if (name is! String || arguments is! Map) return null;
+    final tool = _findTool(name);
+    if (tool == null) return null;
+    final schema = tool.inputSchema;
+    final required = schema['required'];
+    final properties = schema['properties'];
+    if (required is! List || properties is! Map) return null;
+    final requests = <String, Map<String, dynamic>>{};
+    var index = 0;
+    for (final key in required.whereType<String>()) {
+      if (arguments.containsKey(key)) continue;
+      final prop = properties[key];
+      final propSchema = prop is Map
+          ? Map<String, dynamic>.from(prop)
+          : <String, dynamic>{'type': 'string'};
+      requests['arg-$key'] = {
+        'method': 'elicitation/create',
+        'params': {
+          'mode': 'form',
+          'message': 'Argumen "$key" wajib untuk tool "$name"',
+          'requestedSchema': {
+            'type': 'object',
+            'properties': {key: propSchema},
+            'required': [key],
+          },
+        },
+      };
+      index++;
+      if (index >= 16) break;
+    }
+    return requests.isEmpty ? null : requests;
+  }
+
+  McpAgentTool? _findTool(String name) {
+    for (final tool in agent.tools) {
+      if (tool.name == name) return tool;
+    }
+    return null;
+  }
+
+  /// Terapkan `inputResponses` (ElicitResult dll.) ke params request asli.
+  /// Hook kustom menang; bila null, default hanya `tools/call`:
+  /// `params['arguments'][key]` dari `ElicitResult.content[key]`, atau dari
+  /// `content.values.first` bila content tunggal-tunggal.
+  void _applyMrtrResponses(
+    String method,
+    Map<String, dynamic> params,
+    Map<dynamic, dynamic> inputResponses,
+  ) {
+    final custom = mrtrApplyResponses;
+    if (custom != null) {
+      custom(method, params, inputResponses);
+      return;
+    }
+    if (method != 'tools/call') return;
+    final arguments = params['arguments'];
+    if (arguments is! Map) return;
+    inputResponses.forEach((key, value) {
+      if (key is! String || value is! Map) return;
+      final content = value['content'];
+      if (content is! Map) return;
+      // Kunci isi ElicitResult memakai nama properti requestedSchema (mis.
+      // `name`), bukan serverAssignedKey (mis. `arg-name`).
+      final target = content.containsKey(key)
+          ? key
+          : (content.length == 1 ? content.keys.first : null);
+      if (target != null) arguments[target] = content[target];
+    });
+  }
+
+  /// Tandai state MRTR: payload base64url `{v,m,h,e,p}` + signature
+  /// HMAC-SHA256 (dipisah `.`). `h` = digest parameter salient (tanpa
+  /// requestState/inputResponses) sehingga retry wajib echo request asli.
+  String _sealMrtrState(String method, Map<String, dynamic> params) {
+    final payload = {
+      'v': 1,
+      'm': method,
+      'h': _mrtrParamsDigest(params),
+      'e': DateTime.now().toUtc().add(mrtrTtl).millisecondsSinceEpoch,
+      'p': _mrtrPrincipal(),
+    };
+    final body = base64Url
+        .encode(utf8.encode(jsonEncode(payload)))
+        .replaceAll('=', '');
+    final sig = base64Url
+        .encode(hmacSha256(utf8.encode(body), _effectiveMrtrKey))
+        .replaceAll('=', '');
+    return '$body.$sig';
+  }
+
+  /// Verifikasi state MRTR (constant-time, fail-closed): signature, method,
+  /// expiry, digest params, dan principal semuanya wajib cocok.
+  Map<String, dynamic>? _unsealMrtrState(
+    String state,
+    String method,
+    Map<String, dynamic> params,
+  ) {
+    final parts = state.split('.');
+    if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) return null;
+    final expected = base64Url
+        .encode(hmacSha256(utf8.encode(parts[0]), _effectiveMrtrKey))
+        .replaceAll('=', '');
+    if (!constantTimeBytesEquals(
+      utf8.encode(expected),
+      utf8.encode(parts[1]),
+    )) {
+      // ignore: avoid_print
+      print('DBG sig mismatch');
+      return null;
+    }
+    final dynamic payload;
+    try {
+      final padded = base64Url.decode(_padBase64Url(parts[0]));
+      payload = jsonDecode(utf8.decode(padded));
+    } catch (_) {
+      return null; // best-effort: payload tidak decode-able = state invalid
+    }
+    if (payload is! Map) return null;
+    if (payload['m'] != method) return null;
+    final exp = payload['e'];
+    if (exp is! int ||
+        DateTime.fromMillisecondsSinceEpoch(exp, isUtc: true)
+            .isBefore(DateTime.now().toUtc())) {
+      return null;
+    }
+    if (payload['h'] != _mrtrParamsDigest(params)) return null;
+    if (payload['p'] != _mrtrPrincipal()) return null;
+    return Map<String, dynamic>.from(payload);
+  }
+
+  /// Tambahkan kembali padding `=` yang dibuang saat seal (decoder Dart
+  /// menuntut panjang kelipatan empat).
+  static String _padBase64Url(String s) => s + ('=' * ((4 - s.length % 4) % 4));
+
+  /// Digest parameter salient: JSON kanonik dari params tanpa
+  /// `requestState`/`inputResponses` (yang dua itu memang yang berubah
+  /// antar putaran).
+  String _mrtrParamsDigest(Map<String, dynamic> params) {
+    final stripped = Map.of(params)
+      ..remove('requestState')
+      ..remove('inputResponses');
+    return sha256
+        .convert(utf8.encode(canonicalJsonForDigest(stripped)))
+        .toString();
+  }
+
+  /// Principal pengikat state: sha256 token auth, atau `'anon'` bila server
+  /// tanpa token (state tidak boleh dipakai ulang lintas principal).
+  String _mrtrPrincipal() {
+    final token = authToken;
+    if (token == null || token.isEmpty) return 'anon';
+    return sha256.convert(utf8.encode(token)).toString();
+  }
+
+  // --- SEP-414 trace propagation ---------------------------------------
+
+  Map<String, String> _extractMessageTrace(Map<String, dynamic> m) {
+    final params = m['params'];
+    if (params is! Map) return const {};
+    final meta = params['_meta'];
+    return mcpExtractTraceContext(meta is Map ? meta : null);
+  }
+
+  void _attachTraceToResponse(
+    Map<String, dynamic> resp,
+    Map<String, String> trace,
+  ) {
+    final result = resp['result'];
+    if (result is! Map) return;
+    final map = result is Map<String, dynamic>
+        ? result
+        : Map<String, dynamic>.from(result);
+    attachTraceContext(map, trace);
+    resp['result'] = map;
   }
 
   /// Post-process respons sukses stateless: `resultType: "complete"` pada
