@@ -8,10 +8,13 @@ import 'path_safety.dart';
 
 /// S19-A (rekomendasi benchmark agent) — pencarian kode hybrid di workspace:
 /// ranking BM25-lite atas chunk + normalisasi token camelCase/snake_case +
-/// boost definisi simbol. R6-lite (docs/22 §3): file dengan definisi simbol
-/// di-chunk per-fungsi/kelas (region antar-definisi, cap [_maxRegionLines]),
-/// fallback jendela baris untuk file tanpa definisi/preamble. Pure-Dart,
-/// offline, deterministik, read-only (pola `code_context`: pindai ulang tiap
+/// boost definisi simbol. R6-lite + AST-lite (docs/22 §3, docs/27): file
+/// dengan definisi simbol di-chunk per-fungsi/kelas — batas region kini
+/// sadar kedalaman kurung (brace depth, string/komentar dilucuti) dan
+/// menolak false positive baris kontrol (`if (...) {`, `while (...) {`),
+/// region ditutup saat kurung seimbang; cap [_maxRegionLines]; fallback
+/// jendela baris untuk file tanpa definisi/preamble. Pure-Dart, offline,
+/// deterministik, read-only (pola `code_context`: pindai ulang tiap
 /// panggilan, tanpa indeks persisten, tanpa dependensi baru).
 class CodeSearchTool implements Tool {
   CodeSearchTool({
@@ -77,6 +80,21 @@ class CodeSearchTool implements Tool {
 
   /// Cap baris per region definisi (fungsi raksasa dipecah sub-jendela).
   static const int _maxRegionLines = 160;
+
+  /// AST-lite — kata kunci kontrol yang TIDAK boleh dianggap definisi
+  /// (regex pola `nama(...) {` bisa cocok dengan `if (x) {` dsb.).
+  static const Set<String> _controlKeywords = {
+    'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'catch',
+    'finally', 'try', 'return', 'yield', 'throw',
+  };
+
+  /// AST-lite — lucuti string literal (satu baris) dan komentar `//`
+  /// agar penghitungan kurung tidak menyesat. Keterbukaan jujur: string
+  /// multiline (`'''`) dan raw string tidak ditangani sempurna — fallback
+  /// regex tetap aman karena region tanpa penutup seimbang berakhir di
+  /// definisi berikutnya atau EOF.
+  static final RegExp _braceNoise = RegExp(
+      r'''(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|//[^\n]*''');
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -257,20 +275,20 @@ class CodeSearchTool implements Tool {
     try {
       final lines = File(filePath).readAsLinesSync();
       if (chunkLines <= chunkOverlap) return const [];
-      final defIdx = _definitionLineIndices(lines);
-      if (defIdx.isEmpty) {
+      final regions = _definitionRegions(lines);
+      if (regions.isEmpty) {
         _windowChunks(lines, 0, relPath, queryTerms, out);
       } else {
-        if (defIdx.first > 0) {
+        if (regions.first.$1 > 0) {
           _windowChunks(
-            lines.sublist(0, defIdx.first),
+            lines.sublist(0, regions.first.$1),
             0,
             relPath,
             queryTerms,
             out,
           );
         }
-        _definitionChunks(lines, relPath, queryTerms, defIdx, out);
+        _definitionChunks(lines, relPath, queryTerms, regions, out);
       }
     } on FileSystemException {
       return const [];
@@ -278,33 +296,81 @@ class CodeSearchTool implements Tool {
     return out;
   }
 
-  /// Indeks baris (0-based) yang memuat definisi simbol.
-  static List<int> _definitionLineIndices(List<String> lines) {
-    final out = <int>[];
+  /// AST-lite — kedalaman kurung kumulatif setelah tiap baris (string
+  /// literal + komentar `//` sudah dilucuti). Depth tidak pernah negatif
+  /// (kurung yatim diabaikan, fail-open deterministik).
+  static List<int> _braceDepthAfter(List<String> lines) {
+    final depth = List<int>.filled(lines.length, 0);
+    var d = 0;
     for (var i = 0; i < lines.length; i++) {
+      final clean = lines[i].replaceAll(_braceNoise, '');
+      for (var j = 0; j < clean.length; j++) {
+        final ch = clean[j];
+        if (ch == '{') {
+          d++;
+        } else if (ch == '}') {
+          d = d > 0 ? d - 1 : 0;
+        }
+      }
+      depth[i] = d;
+    }
+    return depth;
+  }
+
+  /// AST-lite — region definisi `(start, endExclusive)` per file.
+  /// Definisi hanya diakui bila: cocok pola nama, bukan kata kunci kontrol,
+  /// dan berada di depth ≤ 1 (top-level atau anggota class). Ujung region:
+  /// baris pertama yang menutup kembali kurung ke depth awal definisi
+  /// (region seimbang — signature patah baris milik class tetap utuh di
+  /// satu region class); bila kurung tidak bertambah (mis. gaya Python),
+  /// ujung = definisi berikutnya / EOF (perilaku lama).
+  static List<(int, int)> _definitionRegions(List<String> lines) {
+    final depthAfter = _braceDepthAfter(lines);
+    final starts = <int>[];
+    for (var i = 0; i < lines.length; i++) {
+      final depthBefore = i == 0 ? 0 : depthAfter[i - 1];
+      if (depthBefore > 1) continue;
+      String? name;
       for (final pat in definitionNamePatterns) {
-        if (pat.firstMatch(lines[i]) != null) {
-          out.add(i);
+        final match = pat.firstMatch(lines[i]);
+        if (match != null) {
+          name = match.group(1);
           break;
         }
       }
+      if (name == null || _controlKeywords.contains(name)) continue;
+      starts.add(i);
     }
-    return out;
+    final regions = <(int, int)>[];
+    for (var s = 0; s < starts.length; s++) {
+      final start = starts[s];
+      final d0 = start == 0 ? 0 : depthAfter[start - 1];
+      var end = s + 1 < starts.length ? starts[s + 1] : lines.length;
+      if (depthAfter[start] > d0) {
+        for (var j = start; j < lines.length; j++) {
+          if (depthAfter[j] <= d0) {
+            if (j + 1 < end) end = j + 1;
+            break;
+          }
+        }
+      }
+      regions.add((start, end));
+    }
+    return regions;
   }
 
-  /// R6-lite — chunk per definisi: region antar-definisi berurutan
-  /// (cap [_maxRegionLines]); region lebih panjang dari [chunkLines]
-  /// dipecah sub-jendela ber-overlap [chunkOverlap].
+  /// R6-lite + AST-lite — chunk per region definisi (cap [_maxRegionLines]);
+  /// region lebih panjang dari [chunkLines] dipecah sub-jendela
+  /// ber-overlap [chunkOverlap].
   void _definitionChunks(
     List<String> lines,
     String relPath,
     Set<String> queryTerms,
-    List<int> defIdx,
+    List<(int, int)> regions,
     List<_Chunk> out,
   ) {
-    for (var d = 0; d < defIdx.length; d++) {
-      final start = defIdx[d];
-      var end = d + 1 < defIdx.length ? defIdx[d + 1] : lines.length;
+    for (final (start, regionEnd) in regions) {
+      var end = regionEnd;
       if (end - start > _maxRegionLines) end = start + _maxRegionLines;
       var s = start;
       while (s < end) {

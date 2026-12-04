@@ -112,3 +112,23 @@ dan `preferredTransport: 'JSONRPC'` di agent card — dengan semantik yang sama
   di `http_api_a2a_test.dart`).
 - `python3 scripts/audit_empty_catch.py .`: PASS (146 catch bertanda
   best-effort).
+
+## Lampiran — AST-lite chunking (R6 lanjutan, docs/22 §3)
+
+Setelah conformance A2A v1.0, gap AST chunking dari audit (docs/23 item 3)
+ditutup sejauh mungkin tanpa dependency baru:
+
+- `code_search_tool.dart` kini sadar **brace depth**: batas region definisi
+  ditutup saat kurung kembali seimbang (bukan sekadar baris definisi
+  berikutnya), string literal satu baris dan komentar `//` dilucuti sebelum
+  penghitungan kurung, dan baris kontrol (`if (...) {`, `while (...) {`,
+  `catch (...) {`, dsb.) tidak lagi dianggap definisi (false positive lama).
+- Definisi hanya diakui di depth ≤ 1 (top-level / anggota class); kurung
+  yatim diabaikan (fail-open deterministik); region tanpa penutup seimbang
+  berakhir di definisi berikutnya / EOF.
+- Keterbukaan jujur: ini bukan parser AST per-bahasa — string multiline
+  (`'''`) dan raw string belum ditangani sempurna; tree-sitter tetap tidak
+  dipakai karena konvensi repo tanpa dependensi baru.
+- Verifikasi: `dart analyze --fatal-warnings` + `dart test` di
+  `packages/agent_tools` (750+ test, termasuk 3 test AST-lite baru dan 1
+  ekspektasi region yang diperbarui ke batas seimbang).
