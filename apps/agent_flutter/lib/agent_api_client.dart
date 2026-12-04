@@ -703,6 +703,28 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Daftar backup config tersedia (GUI-P4 lanjutan).
+  Future<List<String>> fetchBackups() async {
+    final res = await _http
+        .get(_u('/v1/backup/list'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'backup list');
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return [for (final b in body['backups'] as List? ?? const []) '$b'];
+  }
+
+  /// Restore/import backup config (GUI-P4 lanjutan): validasi fail-closed
+  /// di daemon sebelum commit revisi baru.
+  Future<Map<String, dynamic>> restoreBackup(String name) async {
+    final res = await _http
+        .post(_u('/v1/backup/restore'),
+            headers: _headers,
+            body: jsonEncode({'name': name}))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'backup restore');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Plugin & tools manager (GUI-P1-06): snapshot plugin + consent,
   /// katalog tool registry host, dan status server MCP.
   Future<Map<String, dynamic>> fetchPlugins() async {

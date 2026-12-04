@@ -89,6 +89,20 @@ void main() {
       expect(fake.lastBackupPath, '/v1/backup/export');
       expect(result['backups'], ['config-2026.json']);
     });
+
+    test('backups() GET /v1/backup/list', () async {
+      final result = await repo.backups();
+      expect(fake.lastListPath, '/v1/backup/list');
+      expect(result, ['config-2026.json', 'config-2025.json']);
+    });
+
+    test('restoreBackup() POST /v1/backup/restore + body name', () async {
+      final result = await repo.restoreBackup('config-2026.json');
+      expect(result['ok'], isTrue);
+      expect(fake.lastRestorePath, '/v1/backup/restore');
+      expect(fake.lastRestoreBody, {'name': 'config-2026.json'});
+      expect(result['revision'], 42);
+    });
   });
 }
 
@@ -100,6 +114,9 @@ class _ApiServer {
   String lastEnvPath = '';
   Map<String, dynamic> lastEnvBody = {};
   String lastBackupPath = '';
+  String lastListPath = '';
+  String lastRestorePath = '';
+  Map<String, dynamic> lastRestoreBody = {};
 
   Future<String> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -158,6 +175,19 @@ class _ApiServer {
             'path': '/data/backups/config-2026.json',
             'size_bytes': 128,
             'backups': ['config-2026.json'],
+          }));
+        } else if (path == '/v1/backup/list' && method == 'GET') {
+          lastListPath = path;
+          req.response.write(jsonEncode(<String, dynamic>{
+            'backups': ['config-2026.json', 'config-2025.json'],
+          }));
+        } else if (path == '/v1/backup/restore' && method == 'POST') {
+          lastRestorePath = path;
+          lastRestoreBody = Map<String, dynamic>.from(jsonDecode(body) as Map);
+          req.response.write(jsonEncode(<String, dynamic>{
+            'ok': true,
+            'restored_from': lastRestoreBody['name'],
+            'revision': 42,
           }));
         } else {
           req.response.statusCode = 404;

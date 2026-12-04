@@ -2182,6 +2182,8 @@ class _AgentAppState extends State<AgentApp> {
           daemonCard: _DaemonStatusCard(),
           backupCard: BackupCard(
             onExport: () => repo.exportBackup(),
+            onBackups: () => repo.backups(),
+            onRestore: (name) => repo.restoreBackup(name),
           ),
           daemonStatus: status,
           onOpenHooks: () => _selectRoute(AppRoute.hooks),

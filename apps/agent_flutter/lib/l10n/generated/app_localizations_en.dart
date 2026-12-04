@@ -3868,4 +3868,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editAction => 'Edit';
+
+  @override
+  String get backupRestoreButton => 'Restore';
+
+  @override
+  String get backupRestoreTitle => 'Restore config from backup';
+
+  @override
+  String get backupRestoreEmpty =>
+      'No saved backups yet. Create a backup first.';
+
+  @override
+  String backupRestored(String name, String revision) {
+    return 'Config restored from $name (revision $revision)';
+  }
+
+  @override
+  String backupRestoreListFailed(String error) {
+    return 'Failed to load backup list: $error';
+  }
+
+  @override
+  String get backupRestoreNote =>
+      'Restore overwrites the config YAML; env secrets unchanged';
 }

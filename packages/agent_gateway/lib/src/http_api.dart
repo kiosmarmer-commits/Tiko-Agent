@@ -130,6 +130,8 @@ class HttpApiServer {
     this.channelsProvider,
     this.channelEnvSetter,
     this.backupExportHandler,
+    this.backupListProvider,
+    this.backupRestoreHandler,
     this.estopProvider,
     this.estopSetter,
     this.insightsProvider,
@@ -1380,6 +1382,17 @@ class HttpApiServer {
   /// revisi + nama env channel, tanpa nilai secret) ke `data/backups/`.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? backupExportHandler;
+
+  /// Daftar file backup config yang tersedia (GUI-P4 lanjutan) untuk
+  /// alur restore dari GUI. Callback null membuat endpoint terkait
+  /// merespons 501 not_implemented.
+  final Future<List<String>> Function()? backupListProvider;
+
+  /// Restore/import backup settings (GUI-P4 lanjutan): validasi YAML dari
+  /// snapshot backup lalu commit atomik via ConfigStore (revisi baru).
+  /// Callback null membuat endpoint terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function(String name)?
+      backupRestoreHandler;
 
   /// ESTOP runtime (GUI-P4): status dan engage/release safety switch.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
@@ -3419,6 +3432,51 @@ class HttpApiServer {
         }
         try {
           _json(req, await backupExportHandler!());
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path == '/v1/backup/list' && req.method == 'GET') {
+        // Daftar backup config tersedia (GUI-P4 lanjutan) untuk alur restore.
+        if (backupListProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'backup list not configured',
+          );
+          return;
+        }
+        _json(req, {
+          'backups': await backupListProvider!(),
+        });
+      } else if (path == '/v1/backup/restore' && req.method == 'POST') {
+        // Restore/import backup config (GUI-P4 lanjutan): validasi YAML
+        // fail-closed sebelum commit atomik + revisi baru.
+        if (backupRestoreHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'backup restore not configured',
+          );
+          return;
+        }
+        final body = jsonDecode(await utf8.decoder.bind(req).join())
+            as Map<String, dynamic>;
+        final name = body['name'];
+        if (name is! String || name.trim().isEmpty) {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'field "name" wajib string non-kosong',
+          );
+          return;
+        }
+        try {
+          _json(req, await backupRestoreHandler!(name.trim()));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {
           _error(req, 404, 'not_found', '$e');
         }

@@ -1740,6 +1740,18 @@ Future<void> main(List<String> args) async {
           }
           return exportBackup(rt.dataDir, configPath);
         },
+        backupListProvider: () => listBackups(rt.dataDir),
+        backupRestoreHandler: (name) async {
+          final configPath = rt.configFilePath;
+          if (configPath == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          return restoreBackup(rt.dataDir, configPath, name);
+        },
         estopProvider: () async => {
               'engaged': rt.estop.isEngaged(),
               ...?rt.estop.readPayload(),
@@ -2509,6 +2521,77 @@ Future<Map<String, dynamic>> exportBackup(
     'size_bytes': await file.length(),
     'revision_count': metas.length,
     'backups': backups,
+  };
+}
+
+/// Daftar file backup config tersedia (GUI-P4 lanjutan) — untuk alur
+/// restore dari GUI.
+Future<List<String>> listBackups(String dataDir) async {
+  final backupsDir = Directory('$dataDir/backups');
+  if (!backupsDir.existsSync()) return const [];
+  return backupsDir
+      .listSync()
+      .whereType<File>()
+      .map((f) => f.path.split(Platform.pathSeparator).last)
+      .where((n) => n.endsWith('.json'))
+      .toList()
+    ..sort();
+}
+
+/// Restore/import backup settings (GUI-P4 lanjutan): baca snapshot backup,
+/// validasi `config_yaml` fail-closed via ConfigStore (TikoConfig.load
+/// internal sebelum commit), lalu tulis atomik + revisi baru. Secret
+/// gateway.env tidak tersentuh — restore hanya menimpa config YAML.
+Future<Map<String, dynamic>> restoreBackup(
+  String dataDir,
+  String configPath,
+  String name,
+) async {
+  final safe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').firstMatch(name);
+  if (safe == null || name.contains('..')) {
+    throw ArgumentError('nama backup tidak valid: $name');
+  }
+  final file = File('$dataDir/backups/$name');
+  if (!file.existsSync()) {
+    throw StateError('backup tidak ditemukan: $name');
+  }
+  final Map<String, dynamic> payload;
+  try {
+    payload = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+  } on FormatException catch (e) {
+    throw ArgumentError('backup bukan JSON valid: ${e.message}');
+  }
+  final yaml = payload['config_yaml'];
+  if (yaml is! String || yaml.trim().isEmpty) {
+    throw ArgumentError('backup tidak memuat config_yaml');
+  }
+  final store = ConfigStore(
+    configPath: configPath,
+    revisionsDir: '$dataDir/config_revisions',
+  );
+  final ({int revision, List<ConfigIssue> issues}) result;
+  try {
+    result = await store.writeFull(
+      yaml,
+      actor: 'gui-restore',
+      note: 'restore dari backup $name',
+    );
+  } on FormatException catch (e) {
+    throw ArgumentError('YAML pada backup tidak dapat diparse: ${e.message}');
+  }
+  final fatal = result.issues.where((i) => i.fatal).toList();
+  if (fatal.isNotEmpty) {
+    throw ArgumentError(
+      'config pada backup tidak valid: '
+      '${fatal.map((i) => '${i.path}: ${i.message}').join('; ')}',
+    );
+  }
+  return {
+    'ok': true,
+    'restored_from': name,
+    'revision': result.revision,
+    'note': 'config YAML direstore; secret gateway.env tidak berubah; '
+        'restart daemon atau reload provider config agar berlaku penuh',
   };
 }
 

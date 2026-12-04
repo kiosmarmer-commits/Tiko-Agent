@@ -1984,5 +1984,32 @@
   "slashHelpFast": "Switch to a fast provider.",
   "slashHelpReasoning": "Set the reasoning mode.",
   "slashHelpFeedback": "Give feedback on the last turn.",
-  "editAction": "Edit"
+  "editAction": "Edit",
+  "backupRestoreButton": "Restore",
+  "@backupRestoreButton": {},
+  "backupRestoreTitle": "Restore config from backup",
+  "@backupRestoreTitle": {},
+  "backupRestoreEmpty": "No saved backups yet. Create a backup first.",
+  "@backupRestoreEmpty": {},
+  "backupRestored": "Config restored from {name} (revision {revision})",
+  "@backupRestored": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "revision": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRestoreListFailed": "Failed to load backup list: {error}",
+  "@backupRestoreListFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRestoreNote": "Restore overwrites the config YAML; env secrets unchanged",
+  "@backupRestoreNote": {}
 }
