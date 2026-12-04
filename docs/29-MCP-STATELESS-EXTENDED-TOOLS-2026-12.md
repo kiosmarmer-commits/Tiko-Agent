@@ -139,6 +139,25 @@ Semua tool teregistrasi di cascade `tiko_runtime.dart` (env injeksi map, bukan
 - Smoke CLI: `tiko bench` (heuristik) dan `tiko plan --resume` (error jujur tanpa
   state tersimpan) berjalan; artefak smoke dibersihkan sebelum commit.
 
+## Hardening MCP (T4): audit log + delimiting output proxy
+
+- **Audit log append-only** (`McpAuditLog` di `mcp_guard.dart`): JSONL
+  append-only fail-open (gagal tulis tidak menghentikan run), ring buffer
+  memori bounded 200 entri, digest argumen `sha256` 16-hex (isi mentah
+  tidak pernah ditulis). Wiring: `McpToolLoader(auditLogPath: ...)`
+  (registry cfg) → setiap `McpProxyTool` mencatat event `tool_call`
+  `{event, server, tool, ok, durationMs, argsDigest}` dan event
+  `tool_registration` per server.
+- **Delimiting output proxy**: `McpProxyTool.run` menjamin keluaran server
+  selalu diselimuti envelope `<untrusted_data source="mcp:...">` — impl
+  `McpToolServer` sembarangan yang membungkus sendiri tetap dinetralkan
+  bagian isinya (tag pembuka/penutup asli dipertahankan, forge envelope
+  di tengah di-escape), dan `structuredContent` selalu diselimuti envelope
+  terpisah `#structured`.
+- **Test**: `mcp_hardening_test.dart` (4) — JSONL + ring buffer, fail-open
+  `/proc`, digest stabil tanpa isi mentah, envelope tunggal + netralisasi
+  forge + audit entry + envelope `#structured`.
+
 ## Tetap deferred (jujur, dengan alasan)
 
 | Item | Alasan |
