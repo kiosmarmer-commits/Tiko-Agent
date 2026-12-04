@@ -112,6 +112,12 @@ abstract class AgentRepository {
   /// GUI-P2: buat backup snapshot config (tanpa nilai secret).
   Future<Map<String, dynamic>> exportBackup();
 
+  /// GUI-P4 lanjutan: daftar backup config tersedia.
+  Future<List<String>> backups();
+
+  /// GUI-P4 lanjutan: restore config dari backup snapshot.
+  Future<Map<String, dynamic>> restoreBackup(String name);
+
   /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI).
   Future<Map<String, dynamic>> compactSession(String sessionId);
 
@@ -639,6 +645,13 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<Map<String, dynamic>> exportBackup() =>
       _guard(() => _client.exportBackup());
+
+  @override
+  Future<List<String>> backups() => _guard(_client.fetchBackups);
+
+  @override
+  Future<Map<String, dynamic>> restoreBackup(String name) =>
+      _guard(() => _client.restoreBackup(name));
 
   @override
   Future<SmartHomeSnapshot> smartHome() async =>

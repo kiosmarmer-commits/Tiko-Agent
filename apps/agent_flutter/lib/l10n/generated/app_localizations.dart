@@ -6480,6 +6480,42 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Edit'**
   String get editAction;
+
+  /// No description provided for @backupRestoreButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Restore'**
+  String get backupRestoreButton;
+
+  /// No description provided for @backupRestoreTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Restore config dari backup'**
+  String get backupRestoreTitle;
+
+  /// No description provided for @backupRestoreEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada backup tersimpan. Buat backup terlebih dahulu.'**
+  String get backupRestoreEmpty;
+
+  /// No description provided for @backupRestored.
+  ///
+  /// In id, this message translates to:
+  /// **'Config direstore dari {name} (revisi {revision})'**
+  String backupRestored(String name, String revision);
+
+  /// No description provided for @backupRestoreListFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memuat daftar backup: {error}'**
+  String backupRestoreListFailed(String error);
+
+  /// No description provided for @backupRestoreNote.
+  ///
+  /// In id, this message translates to:
+  /// **'Restore menimpa config YAML; secret env tidak berubah'**
+  String get backupRestoreNote;
 }
 
 class _AppLocalizationsDelegate

@@ -3872,4 +3872,28 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get editAction => 'Edit';
+
+  @override
+  String get backupRestoreButton => 'Restore';
+
+  @override
+  String get backupRestoreTitle => 'Restore config dari backup';
+
+  @override
+  String get backupRestoreEmpty =>
+      'Belum ada backup tersimpan. Buat backup terlebih dahulu.';
+
+  @override
+  String backupRestored(String name, String revision) {
+    return 'Config direstore dari $name (revisi $revision)';
+  }
+
+  @override
+  String backupRestoreListFailed(String error) {
+    return 'Gagal memuat daftar backup: $error';
+  }
+
+  @override
+  String get backupRestoreNote =>
+      'Restore menimpa config YAML; secret env tidak berubah';
 }

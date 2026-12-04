@@ -3485,5 +3485,32 @@
   "slashHelpFast": "Ganti ke provider cepat.",
   "slashHelpReasoning": "Atur mode reasoning.",
   "slashHelpFeedback": "Beri feedback turn terakhir.",
-  "editAction": "Edit"
+  "editAction": "Edit",
+  "backupRestoreButton": "Restore",
+  "@backupRestoreButton": {},
+  "backupRestoreTitle": "Restore config dari backup",
+  "@backupRestoreTitle": {},
+  "backupRestoreEmpty": "Belum ada backup tersimpan. Buat backup terlebih dahulu.",
+  "@backupRestoreEmpty": {},
+  "backupRestored": "Config direstore dari {name} (revisi {revision})",
+  "@backupRestored": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "revision": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRestoreListFailed": "Gagal memuat daftar backup: {error}",
+  "@backupRestoreListFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRestoreNote": "Restore menimpa config YAML; secret env tidak berubah",
+  "@backupRestoreNote": {}
 }
