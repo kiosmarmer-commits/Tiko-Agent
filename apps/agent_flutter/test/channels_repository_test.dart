@@ -90,10 +90,12 @@ void main() {
       expect(result['backups'], ['config-2026.json']);
     });
 
-    test('backups() GET /v1/backup/list', () async {
+    test('backups() GET /v1/backup/list — backups + details', () async {
       final result = await repo.backups();
       expect(fake.lastListPath, '/v1/backup/list');
-      expect(result, ['config-2026.json', 'config-2025.json']);
+      expect(result['backups'], ['config-2026.json', 'config-2025.json']);
+      expect(
+          (result['details'] as List).first['sections'], ['profile']);
     });
 
     test('restoreBackup() POST /v1/backup/restore + body name', () async {
@@ -102,6 +104,38 @@ void main() {
       expect(fake.lastRestorePath, '/v1/backup/restore');
       expect(fake.lastRestoreBody, {'name': 'config-2026.json'});
       expect(result['revision'], 42);
+    });
+
+    test('restoreBackup selektif: sections dikirim di body', () async {
+      await repo.restoreBackup('config-2026.json', sections: ['providers']);
+      expect(fake.lastRestoreBody, {
+        'name': 'config-2026.json',
+        'sections': ['providers'],
+      });
+    });
+
+    test('exportDataBackup() POST /v1/backup/export-data', () async {
+      final result = await repo.exportDataBackup();
+      expect(fake.lastDataExportPath, '/v1/backup/export-data');
+      expect(result['ok'], isTrue);
+      expect(result['file_count'], 2);
+    });
+
+    test('restoreDataBackup() POST /v1/backup/restore-data', () async {
+      final result = await repo.restoreDataBackup('data-2026.json');
+      expect(fake.lastDataRestorePath, '/v1/backup/restore-data');
+      expect(fake.lastDataRestoreBody, {'name': 'data-2026.json'});
+      expect(result['restored'], ['sessions.json']);
+    });
+
+    test('downloadBackup() GET /v1/backup/download/<name>', () async {
+      final result = await repo.downloadBackup('config-2026.json');
+      expect(fake.lastDownloadPath,
+          '/v1/backup/download/config-2026.json');
+      expect(result['name'], 'config-2026.json');
+      expect(utf8.decode(base64Decode('${result['content_base64']}')),
+          'yaml-contents');
+      expect(result['size_bytes'], 13);
     });
   });
 }
@@ -117,6 +151,10 @@ class _ApiServer {
   String lastListPath = '';
   String lastRestorePath = '';
   Map<String, dynamic> lastRestoreBody = {};
+  String lastDataExportPath = '';
+  String lastDataRestorePath = '';
+  Map<String, dynamic> lastDataRestoreBody = {};
+  String lastDownloadPath = '';
 
   Future<String> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -180,6 +218,13 @@ class _ApiServer {
           lastListPath = path;
           req.response.write(jsonEncode(<String, dynamic>{
             'backups': ['config-2026.json', 'config-2025.json'],
+            'details': [
+              {
+                'name': 'config-2026.json',
+                'kind': 'config',
+                'sections': ['profile'],
+              },
+            ],
           }));
         } else if (path == '/v1/backup/restore' && method == 'POST') {
           lastRestorePath = path;
@@ -188,6 +233,32 @@ class _ApiServer {
             'ok': true,
             'restored_from': lastRestoreBody['name'],
             'revision': 42,
+          }));
+        } else if (path == '/v1/backup/export-data' && method == 'POST') {
+          lastDataExportPath = path;
+          req.response.write(jsonEncode(<String, dynamic>{
+            'ok': true,
+            'path': '/data/backups/data-2026.json',
+            'file_count': 2,
+            'files': ['sessions.json', 'layered_memory.json'],
+          }));
+        } else if (path.startsWith('/v1/backup/download/') &&
+            method == 'GET') {
+          lastDownloadPath = path;
+          req.response.write(jsonEncode(<String, dynamic>{
+            'name': path.substring('/v1/backup/download/'.length),
+            'content_base64': base64Encode(utf8.encode('yaml-contents')),
+            'size_bytes': 13,
+          }));
+        } else if (path == '/v1/backup/restore-data' && method == 'POST') {
+          lastDataRestorePath = path;
+          lastDataRestoreBody =
+              Map<String, dynamic>.from(jsonDecode(body) as Map);
+          req.response.write(jsonEncode(<String, dynamic>{
+            'ok': true,
+            'restored_from': lastDataRestoreBody['name'],
+            'restored': ['sessions.json'],
+            'skipped': <String>[],
           }));
         } else {
           req.response.statusCode = 404;

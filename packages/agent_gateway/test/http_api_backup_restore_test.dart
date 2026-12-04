@@ -11,16 +11,27 @@ void main() {
   late HttpApiServer server;
   late bool withHandlers;
   late String? lastRestoreName;
+  late List<String>? lastRestoreSections;
 
   HttpApiServer build() => HttpApiServer(
         onMessage: (_) async => 'ok',
         authToken: 'manager-token-0123456789abcdef',
         port: 0,
         backupListProvider: withHandlers
-            ? () async => ['config-2026.json', 'config-2025.json']
+            ? () async => {
+                  'backups': ['config-2026.json', 'config-2025.json'],
+                  'details': [
+                    {
+                      'name': 'config-2026.json',
+                      'kind': 'config',
+                      'sections': ['profile', 'providers'],
+                    },
+                  ],
+                }
             : null,
         backupRestoreHandler: withHandlers
-            ? (name) async {
+            ? (name, sections) async {
+                lastRestoreSections = sections;
                 if (name == 'missing.json') {
                   throw StateError('backup tidak ditemukan: $name');
                 }
@@ -35,10 +46,36 @@ void main() {
                 };
               }
             : null,
+        backupDataExportHandler: withHandlers
+            ? () async => {
+                  'ok': true,
+                  'path': '/tmp/backups/data-1.json',
+                  'file_count': 2,
+                }
+            : null,
+        backupDataRestoreHandler: withHandlers
+            ? (name) async => {
+                  'ok': true,
+                  'restored_from': name,
+                  'restored': ['sessions.json'],
+                  'skipped': <String>[],
+                }
+            : null,
+        backupContentProvider: withHandlers
+            ? (name) async => name == 'config-2026.json'
+                ? {
+                    'name': name,
+                    'content_base64':
+                        base64Encode(utf8.encode('yaml-contents')),
+                    'size_bytes': 13,
+                  }
+                : null
+            : null,
       );
 
   setUp(() async {
     lastRestoreName = null;
+    lastRestoreSections = null;
     withHandlers = true;
     server = build();
     await server.start();
@@ -76,12 +113,6 @@ void main() {
     }
   }
 
-  test('backup list: ok — daftar diteruskan', () async {
-    final res = await send('GET', '/v1/backup/list');
-    expect(res['status'], 200);
-    expect(res['body']['backups'], ['config-2026.json', 'config-2025.json']);
-  });
-
   test('backup restore: ok — nama diteruskan ke callback', () async {
     final res = await send('POST', '/v1/backup/restore',
         body: {'name': 'config-2026.json'});
@@ -90,6 +121,53 @@ void main() {
     expect(res['body']['restored_from'], 'config-2026.json');
     expect(res['body']['revision'], 42);
     expect(lastRestoreName, 'config-2026.json');
+    expect(lastRestoreSections, isNull);
+  });
+
+  test('backup restore selektif: sections diteruskan ke callback', () async {
+    final res = await send('POST', '/v1/backup/restore',
+        body: {'name': 'config-2026.json', 'sections': ['providers']});
+    expect(res['status'], 200);
+    expect(lastRestoreSections, ['providers']);
+  });
+
+  test('backup list: ok — detail + sections disertakan', () async {
+    final res = await send('GET', '/v1/backup/list');
+    expect(res['status'], 200);
+    expect(res['body']['backups'], ['config-2026.json', 'config-2025.json']);
+    expect((res['body']['details'] as List).first['sections'],
+        ['profile', 'providers']);
+  });
+
+  test('backup data: export ok', () async {
+    final res = await send('POST', '/v1/backup/export-data');
+    expect(res['status'], 200);
+    expect(res['body']['ok'], true);
+    expect(res['body']['file_count'], 2);
+  });
+
+  test('backup data: restore ok — nama diteruskan', () async {
+    final res = await send('POST', '/v1/backup/restore-data',
+        body: {'name': 'data-2026.json'});
+    expect(res['status'], 200);
+    expect(res['body']['ok'], true);
+    expect(res['body']['restored'], ['sessions.json']);
+  });
+
+  test('backup data: name kosong -> 400; tidak dikonfigurasi -> 501',
+      () async {
+    final empty = await send('POST', '/v1/backup/restore-data', body: {});
+    expect(empty['status'], 400);
+
+    await server.stop();
+    withHandlers = false;
+    server = build();
+    await server.start();
+    final missing = await send('POST', '/v1/backup/export-data');
+    expect(missing['status'], 501);
+    final restore = await send('POST', '/v1/backup/restore-data',
+        body: {'name': 'data-x.json'});
+    expect(restore['status'], 501);
   });
 
   test('backup restore: name kosong/hilang -> 400', () async {
@@ -130,5 +208,31 @@ void main() {
         body: {'name': 'x.json'});
     expect(restore['status'], 501);
     expect(restore['body']['code'], 'not_implemented');
+
+    final download = await send('GET', '/v1/backup/download/config-x.json');
+    expect(download['status'], 501);
+    expect(download['body']['code'], 'not_implemented');
+  });
+
+  test('backup download: ok — base64 + size dikembalikan', () async {
+    final res = await send('GET', '/v1/backup/download/config-2026.json');
+    expect(res['status'], 200);
+    expect(res['body']['name'], 'config-2026.json');
+    expect(utf8.decode(base64Decode('${res['body']['content_base64']}')),
+        'yaml-contents');
+    expect(res['body']['size_bytes'], 13);
+  });
+
+  test('backup download: tidak ditemukan -> 404', () async {
+    final res = await send('GET', '/v1/backup/download/data-hilang.json');
+    expect(res['status'], 404);
+    expect(res['body']['code'], 'not_found');
+  });
+
+  test('backup download: path traversal -> 400', () async {
+    final res =
+        await send('GET', '/v1/backup/download/..%2Fagent.yaml');
+    expect(res['status'], 400);
+    expect(res['body']['code'], 'invalid_request');
   });
 }

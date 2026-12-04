@@ -703,25 +703,63 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
-  /// Daftar backup config tersedia (GUI-P4 lanjutan).
-  Future<List<String>> fetchBackups() async {
+  /// Daftar backup config + data tersedia (GUI-P4 lanjutan):
+  /// {backups: [nama], details: [meta + sections]}.
+  Future<Map<String, dynamic>> fetchBackups() async {
     final res = await _http
         .get(_u('/v1/backup/list'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'backup list');
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
-    return [for (final b in body['backups'] as List? ?? const []) '$b'];
+    return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
   /// Restore/import backup config (GUI-P4 lanjutan): validasi fail-closed
-  /// di daemon sebelum commit revisi baru.
-  Future<Map<String, dynamic>> restoreBackup(String name) async {
+  /// di daemon sebelum commit revisi baru. [sections] kosong/null =
+  /// restore penuh; bila diisi hanya section top-level itu yang ditimpa.
+  Future<Map<String, dynamic>> restoreBackup(
+    String name, {
+    List<String>? sections,
+  }) async {
     final res = await _http
         .post(_u('/v1/backup/restore'),
             headers: _headers,
-            body: jsonEncode({'name': name}))
+            body: jsonEncode({
+              'name': name,
+              if (sections != null && sections.isNotEmpty)
+                'sections': sections,
+            }))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'backup restore');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Backup data pengguna (GUI-P4 lanjutan): snapshot sesi + memori + jobs.
+  Future<Map<String, dynamic>> exportDataBackup() async {
+    final res = await _http
+        .post(_u('/v1/backup/export-data'), headers: _headers)
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'backup data export');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Isi snapshot backup untuk unduhan (GUI-P4 lanjutan): base64 payload.
+  Future<Map<String, dynamic>> downloadBackup(String name) async {
+    final safeName = Uri.encodeComponent(name);
+    final res = await _http
+        .get(_u('/v1/backup/download/$safeName'), headers: _headers)
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'backup download');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// Restore data pengguna dari snapshot data-*.json.
+  Future<Map<String, dynamic>> restoreDataBackup(String name) async {
+    final res = await _http
+        .post(_u('/v1/backup/restore-data'),
+            headers: _headers,
+            body: jsonEncode({'name': name}))
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'backup data restore');
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 

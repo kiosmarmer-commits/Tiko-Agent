@@ -102,6 +102,37 @@ class ConfigStore {
     return _commit(map, actor: actor, note: note ?? 'replace $dottedPath');
   }
 
+  /// Parse YAML config ke map top-level (restore selektif backup): null
+  /// bila root bukan mapping. Value sudah dikonversi ke tipe Dart murni.
+  static Map<String, dynamic>? parseTopLevel(String yamlContent) {
+    final root = _convert(loadYaml(yamlContent));
+    if (root is! Map) return null;
+    return Map<String, dynamic>.from(root);
+  }
+
+  /// Merge sebagian key top-level (restore selektif backup): hanya key
+  /// yang diberikan yang ditimpa dari peta parsial, key lain tetap dari
+  /// config aktif. Commit tetap tervalidasi penuh oleh [TikoConfig.load]
+  /// sebelum menimpa file config.
+  Future<({int revision, List<ConfigIssue> issues})> replaceKeys(
+    Map<String, dynamic> partial, {
+    String actor = 'gui',
+    String? note,
+  }) async {
+    await ensure();
+    final raw = await File(configPath).readAsString();
+    final root = _convert(loadYaml(raw));
+    if (root is! Map) {
+      return const (
+        revision: 0,
+        issues: [ConfigIssue('config', 'root bukan map')],
+      );
+    }
+    final map = Map<String, dynamic>.from(root);
+    map.addAll(partial);
+    return _commit(map, actor: actor, note: note ?? 'replace ${partial.keys.toList().join(', ')}');
+  }
+
   Future<({int revision, List<ConfigIssue> issues})> writeFull(
     String yamlContent, {
     String actor = 'cli',
@@ -173,7 +204,7 @@ class ConfigStore {
     );
   }
 
-  dynamic _convert(dynamic y) {
+  static dynamic _convert(dynamic y) {
     if (y is YamlMap) {
       return {for (final e in y.entries) e.key.toString(): _convert(e.value)};
     }

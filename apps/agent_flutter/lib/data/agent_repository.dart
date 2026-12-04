@@ -112,11 +112,22 @@ abstract class AgentRepository {
   /// GUI-P2: buat backup snapshot config (tanpa nilai secret).
   Future<Map<String, dynamic>> exportBackup();
 
-  /// GUI-P4 lanjutan: daftar backup config tersedia.
-  Future<List<String>> backups();
+  /// GUI-P4 lanjutan: daftar backup config + data tersedia.
+  Future<Map<String, dynamic>> backups();
 
-  /// GUI-P4 lanjutan: restore config dari backup snapshot.
-  Future<Map<String, dynamic>> restoreBackup(String name);
+  /// GUI-P4 lanjutan: restore config dari backup snapshot (selektif via
+  /// [sections]).
+  Future<Map<String, dynamic>> restoreBackup(
+    String name, {
+    List<String>? sections,
+  });
+
+  /// GUI-P4 lanjutan: backup/restore data pengguna (sesi + memori + jobs).
+  Future<Map<String, dynamic>> exportDataBackup();
+  Future<Map<String, dynamic>> restoreDataBackup(String name);
+
+  /// GUI-P4 lanjutan: isi snapshot backup (base64) untuk diunduh user.
+  Future<Map<String, dynamic>> downloadBackup(String name);
 
   /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI).
   Future<Map<String, dynamic>> compactSession(String sessionId);
@@ -647,11 +658,26 @@ class HttpAgentRepository implements AgentRepository {
       _guard(() => _client.exportBackup());
 
   @override
-  Future<List<String>> backups() => _guard(_client.fetchBackups);
+  Future<Map<String, dynamic>> backups() => _guard(_client.fetchBackups);
 
   @override
-  Future<Map<String, dynamic>> restoreBackup(String name) =>
-      _guard(() => _client.restoreBackup(name));
+  Future<Map<String, dynamic>> restoreBackup(
+    String name, {
+    List<String>? sections,
+  }) =>
+      _guard(() => _client.restoreBackup(name, sections: sections));
+
+  @override
+  Future<Map<String, dynamic>> exportDataBackup() =>
+      _guard(_client.exportDataBackup);
+
+  @override
+  Future<Map<String, dynamic>> restoreDataBackup(String name) =>
+      _guard(() => _client.restoreDataBackup(name));
+
+  @override
+  Future<Map<String, dynamic>> downloadBackup(String name) =>
+      _guard(() => _client.downloadBackup(name));
 
   @override
   Future<SmartHomeSnapshot> smartHome() async =>

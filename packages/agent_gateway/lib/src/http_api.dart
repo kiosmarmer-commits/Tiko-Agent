@@ -132,6 +132,9 @@ class HttpApiServer {
     this.backupExportHandler,
     this.backupListProvider,
     this.backupRestoreHandler,
+    this.backupDataExportHandler,
+    this.backupDataRestoreHandler,
+    this.backupContentProvider,
     this.estopProvider,
     this.estopSetter,
     this.insightsProvider,
@@ -1383,16 +1386,32 @@ class HttpApiServer {
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? backupExportHandler;
 
-  /// Daftar file backup config yang tersedia (GUI-P4 lanjutan) untuk
-  /// alur restore dari GUI. Callback null membuat endpoint terkait
-  /// merespons 501 not_implemented.
-  final Future<List<String>> Function()? backupListProvider;
-
-  /// Restore/import backup settings (GUI-P4 lanjutan): validasi YAML dari
-  /// snapshot backup lalu commit atomik via ConfigStore (revisi baru).
+  /// Daftar backup tersedia (config + data, GUI-P4 lanjutan) untuk alur
+  /// restore dari GUI: {backups: [nama], details: [meta + sections]}.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
-  final Future<Map<String, dynamic>> Function(String name)?
+  final Future<Map<String, dynamic>> Function()? backupListProvider;
+
+  /// Restore/import backup config (GUI-P4 lanjutan): validasi YAML dari
+  /// snapshot lalu commit atomik via ConfigStore (revisi baru). [sections]
+  /// kosong/null = restore penuh; bila diisi hanya key top-level itu yang
+  /// ditimpa. Callback null membuat endpoint terkait merespons 501.
+  final Future<Map<String, dynamic>> Function(
+          String name, List<String>? sections)?
       backupRestoreHandler;
+
+  /// Backup data pengguna (GUI-P4 lanjutan): snapshot file sesi + memori
+  /// + jobs ke data/backups/. Callback null merespons 501.
+  final Future<Map<String, dynamic>> Function()? backupDataExportHandler;
+
+  /// Restore data pengguna dari snapshot data-*.json. Callback null
+  /// merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function(String name)?
+      backupDataRestoreHandler;
+
+  /// Unduh isi file snapshot backup (GUI-P4 lanjutan): base64 payload untuk
+  /// di-save ke perangkat user. Callback null merespons 501.
+  final Future<Map<String, dynamic>?> Function(String name)?
+      backupContentProvider;
 
   /// ESTOP runtime (GUI-P4): status dan engage/release safety switch.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
@@ -3446,9 +3465,7 @@ class HttpApiServer {
           );
           return;
         }
-        _json(req, {
-          'backups': await backupListProvider!(),
-        });
+        _json(req, await backupListProvider!());
       } else if (path == '/v1/backup/restore' && req.method == 'POST') {
         // Restore/import backup config (GUI-P4 lanjutan): validasi YAML
         // fail-closed sebelum commit atomik + revisi baru.
@@ -3473,12 +3490,93 @@ class HttpApiServer {
           );
           return;
         }
+        final sectionsRaw = body['sections'];
+        List<String>? sections;
+        if (sectionsRaw is List) {
+          sections = [for (final s in sectionsRaw) '$s'];
+        }
         try {
-          _json(req, await backupRestoreHandler!(name.trim()));
+          _json(req, await backupRestoreHandler!(name.trim(), sections));
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {
           _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path == '/v1/backup/export-data' && req.method == 'POST') {
+        // Backup data pengguna (GUI-P4 lanjutan): sesi + memori + jobs.
+        if (backupDataExportHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'backup data export not configured',
+          );
+          return;
+        }
+        try {
+          _json(req, await backupDataExportHandler!());
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path == '/v1/backup/restore-data' && req.method == 'POST') {
+        // Restore data pengguna dari snapshot data-*.json (whitelist file).
+        if (backupDataRestoreHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'backup data restore not configured',
+          );
+          return;
+        }
+        final body = jsonDecode(await utf8.decoder.bind(req).join())
+            as Map<String, dynamic>;
+        final name = body['name'];
+        if (name is! String || name.trim().isEmpty) {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'field "name" wajib string non-kosong',
+          );
+          return;
+        }
+        try {
+          _json(req, await backupDataRestoreHandler!(name.trim()));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 404, 'not_found', '$e');
+        }
+      } else if (path.startsWith('/v1/backup/download/') &&
+          req.method == 'GET') {
+        // Unduh snapshot backup (GUI-P4 lanjutan): base64 untuk di-save
+        // client-side (web anchor / file IO).
+        if (backupContentProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'backup download not configured',
+          );
+          return;
+        }
+        final name = Uri.decodeComponent(
+          path.substring('/v1/backup/download/'.length),
+        );
+        if (name.isEmpty ||
+            name.contains('/') ||
+            name.contains('\\') ||
+            name.contains('..')) {
+          _error(req, 400, 'invalid_request', 'invalid backup name');
+          return;
+        }
+        final content = await (backupContentProvider?.call(name) ??
+            Future<Map<String, dynamic>?>.value(null));
+        if (content == null) {
+          _error(req, 404, 'not_found', 'backup not found');
+        } else {
+          _json(req, content);
         }
       } else if (path == '/v1/estop' && req.method == 'GET') {
         // ESTOP runtime (GUI-P4): status engage/release + payload terakhir.

@@ -2183,7 +2183,11 @@ class _AgentAppState extends State<AgentApp> {
           backupCard: BackupCard(
             onExport: () => repo.exportBackup(),
             onBackups: () => repo.backups(),
-            onRestore: (name) => repo.restoreBackup(name),
+            onRestore: (name, sections) =>
+                repo.restoreBackup(name, sections: sections),
+            onDataExport: () => repo.exportDataBackup(),
+            onRestoreData: (name) => repo.restoreDataBackup(name),
+            onDownload: (name) => repo.downloadBackup(name),
           ),
           daemonStatus: status,
           onOpenHooks: () => _selectRoute(AppRoute.hooks),

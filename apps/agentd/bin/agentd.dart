@@ -46,7 +46,8 @@ ChatModerator? _buildModerator(String dataDir) {
   final maxLinks =
       int.tryParse(Platform.environment['TIKO_MOD_MAX_LINKS'] ?? '') ?? 3;
   stdout.writeln(
-      'Moderasi chat aktif (banned: ${banned.length}, auto-delete chats: ${autoChats.length})');
+    'Moderasi chat aktif (banned: ${banned.length}, auto-delete chats: ${autoChats.length})',
+  );
   return ChatModerator(
     config: ChatModerationConfig(
       bannedWords: banned,
@@ -334,12 +335,17 @@ Future<void> main(List<String> args) async {
       final v = Platform.environment[name];
       return (v != null && v.isNotEmpty) ? v : null;
     }
+
     if ((whisper != null && whisper.isNotEmpty) ||
         (sttKey != null && sttKey.isNotEmpty) ||
-        (envKey('STT_LOCAL_COMMAND') ?? envKey('GROQ_API_KEY') ??
-                envKey('MISTRAL_API_KEY') ?? envKey('XAI_API_KEY') ??
-                envKey('ELEVENLABS_API_KEY') ?? envKey('DEEPINFRA_API_KEY') ??
-                envKey('MINIMAX_API_KEY') ?? envKey('GEMINI_API_KEY')) !=
+        (envKey('STT_LOCAL_COMMAND') ??
+                envKey('GROQ_API_KEY') ??
+                envKey('MISTRAL_API_KEY') ??
+                envKey('XAI_API_KEY') ??
+                envKey('ELEVENLABS_API_KEY') ??
+                envKey('DEEPINFRA_API_KEY') ??
+                envKey('MINIMAX_API_KEY') ??
+                envKey('GEMINI_API_KEY')) !=
             null) {
       stt = SttClient(
         whisperBin: whisper,
@@ -607,7 +613,8 @@ Future<void> main(List<String> args) async {
       required int tokensUsed,
       required int promptTokens,
       required int completionTokens,
-    })? onTurnUsage,
+    })?
+    onTurnUsage,
   }) async {
     if (!rateLimiter.allow(m.userKey)) {
       await replyVia?.send(
@@ -739,18 +746,22 @@ Future<void> main(List<String> args) async {
       final ids = await streamer.finish(answer);
       if (ids.isEmpty) {
         // Live edits never landed (network/platform): fall back to plain send.
-        await gw.send(OutboundMessage(
+        await gw.send(
+          OutboundMessage(
+            sessionKey: m.sessionKey,
+            text: answer,
+            meta: replyMeta,
+          ),
+        );
+      }
+    } else if (gw != null) {
+      await gw.send(
+        OutboundMessage(
           sessionKey: m.sessionKey,
           text: answer,
           meta: replyMeta,
-        ));
-      }
-    } else if (gw != null) {
-      await gw.send(OutboundMessage(
-        sessionKey: m.sessionKey,
-        text: answer,
-        meta: replyMeta,
-      ));
+        ),
+      );
     } else if (m.channel == 'cli') {
       stdout.writeln('assistant> $answer');
     } else {
@@ -793,6 +804,22 @@ Future<void> main(List<String> args) async {
   stdout.writeln(
     'Scheduler aktif (dikelola TikoRuntime; delivery ack + retry)',
   );
+  // Auto-backup harian (GUI-P4 lanjutan): snapshot config + data pengguna
+  // dengan retensi. Opt-out via TIKO_BACKUP_AUTO=false; interval/keep via
+  // TIKO_BACKUP_INTERVAL_HOURS / TIKO_BACKUP_KEEP.
+  if (Platform.environment['TIKO_BACKUP_AUTO'] != 'false') {
+    startAutoBackup(
+      rt.dataDir,
+      rt.configFilePath,
+      intervalHours:
+          int.tryParse(
+            Platform.environment['TIKO_BACKUP_INTERVAL_HOURS'] ?? '',
+          ) ??
+          24,
+      keep: int.tryParse(Platform.environment['TIKO_BACKUP_KEEP'] ?? '') ?? 7,
+    );
+    stdout.writeln('Auto-backup aktif (snapshot harian, retensi 7)');
+  }
   // Fase 44 (proactive check-ins): tick deterministik tiap menit bila
   // config `proactive_checkins:` enabled; delivery pesan lewat gateway
   // channel tujuan dari event `checkin.proposed` (content-free + template).
@@ -818,12 +845,11 @@ Future<void> main(List<String> args) async {
       target
           .send(OutboundMessage(sessionKey: sessionKey, text: message))
           .catchError((_) {
-        // gagal kirim tidak boleh membunuh daemon.
-      });
+            // gagal kirim tidak boleh membunuh daemon.
+          });
     });
     stdout.writeln('Proactive check-ins aktif (tick tiap 1 menit)');
   }
-
 
   // Webhook inbound universal (docs/05 §3c): konfigurasi per-endpoint di
   // $dataDir/webhooks_in.json; aktif tanpa gateway platform sekalipun.
@@ -864,10 +890,7 @@ Future<void> main(List<String> args) async {
     path: defaultFeedWatchlistPath(rt.dataDir),
   );
   Future<Map<String, dynamic>> feedCheckById(String id) async {
-    final entry = feedWatchlist
-        .list()
-        .where((e) => e.id == id)
-        .toList();
+    final entry = feedWatchlist.list().where((e) => e.id == id).toList();
     if (entry.isEmpty) {
       throw ApiRequestException(404, 'not_found', 'feed tidak ditemukan');
     }
@@ -890,7 +913,8 @@ Future<void> main(List<String> args) async {
     return '****${secret.substring(secret.length - 4)}';
   }
 
-  final webhooks = (wa != null ||
+  final webhooks =
+      (wa != null ||
           slackGw != null ||
           lineGw != null ||
           customWebhookConfigs.isNotEmpty ||
@@ -902,8 +926,7 @@ Future<void> main(List<String> args) async {
           slackSigningSecret: slackSigningSecret,
           line: lineGw,
           lineChannelSecret: lineChannelSecret,
-          custom:
-              customWebhookConfigs.isNotEmpty ? customWebhooks : null,
+          custom: customWebhookConfigs.isNotEmpty ? customWebhooks : null,
           github: githubAdapter,
           onMessage: (m) => handleMessage(m),
         )
@@ -926,13 +949,15 @@ Future<void> main(List<String> args) async {
     await trainingConsent.load();
     String trainingTrajectoryDir() => '${rt.dataDir}/trajectories';
 
-    Future<Map<String, dynamic>> trainingBuild(Map<String, dynamic> body) async {
+    Future<Map<String, dynamic>> trainingBuild(
+      Map<String, dynamic> body,
+    ) async {
       final outPath = body['out']?.toString().trim() ?? '';
       if (outPath.isEmpty) {
         throw ArgumentError('field "out" wajib diisi (file .jsonl)');
       }
-      final fmt = body['format']?.toString().trim() ??
-          rt.config.trainingData.format;
+      final fmt =
+          body['format']?.toString().trim() ?? rt.config.trainingData.format;
       var minQuality = rt.config.trainingData.minQuality;
       final minQualityRaw = (body['min_quality'] as num?)?.toInt();
       if (minQualityRaw != null) {
@@ -951,7 +976,8 @@ Future<void> main(List<String> args) async {
         configEnabled: rt.config.trainingData.enabled,
         format: fmt,
         minQuality: minQuality,
-        includeFailures: body['include_failures'] == true ||
+        includeFailures:
+            body['include_failures'] == true ||
             rt.config.trainingData.includeFailures,
         memoryFactsPath: body['include_memory'] == true
             ? '${rt.dataDir}/facts.json'
@@ -963,7 +989,9 @@ Future<void> main(List<String> args) async {
       return result.toJson();
     }
 
-    Future<Map<String, dynamic>> trainingInduce(Map<String, dynamic> body) async {
+    Future<Map<String, dynamic>> trainingInduce(
+      Map<String, dynamic> body,
+    ) async {
       final outPath = body['out']?.toString().trim() ?? '';
       if (outPath.isEmpty) {
         throw ArgumentError('field "out" wajib diisi (file .jsonl)');
@@ -1062,8 +1090,12 @@ Future<void> main(List<String> args) async {
           'duration_ms': t.durationMs,
           if (t.args['path'] is String) 'path': t.args['path'],
         }),
-        onTurnUsage: ({required int tokensUsed, required int promptTokens, required int completionTokens}) =>
-            progress({
+        onTurnUsage:
+            ({
+              required int tokensUsed,
+              required int promptTokens,
+              required int completionTokens,
+            }) => progress({
               'type': 'chat.usage',
               'tokens': tokensUsed,
               if (promptTokens > 0) 'prompt': promptTokens,
@@ -1107,10 +1139,12 @@ Future<void> main(List<String> args) async {
               ? values['url']?.toString() ?? ''
               : null;
           if (openUrl != null &&
-              !A2uiOpenUrlPolicy(allow: rt.config.a2uiOpenUrlAllow)
-                  .allows(openUrl)) {
+              !A2uiOpenUrlPolicy(
+                allow: rt.config.a2uiOpenUrlAllow,
+              ).allows(openUrl)) {
             throw const GenUiActionRejected(
-                'url tidak diizinkan oleh allowlist a2ui.open_url_allow');
+              'url tidak diizinkan oleh allowlist a2ui.open_url_allow',
+            );
           }
           if (surfaceId != null && actionId == 'a2ui_input') {
             // Update input form (Fase E6): tulis balik @path ke data model
@@ -1128,10 +1162,7 @@ Future<void> main(List<String> args) async {
                 values['value'],
               );
               if (result.action == null) {
-                return {
-                  'ok': true,
-                  'text': 'Isian form tersimpan ke surface.',
-                };
+                return {'ok': true, 'text': 'Isian form tersimpan ke surface.'};
               }
               final text =
                   '/surface $surfaceId ${result.action} ${jsonEncode({'value': values['value']})}';
@@ -1153,8 +1184,9 @@ Future<void> main(List<String> args) async {
             // surface bridge; gagal → GenUiActionRejected (400 di gateway).
             if (!rt.a2ui.consumeAction(sessionKey, surfaceId, actionId)) {
               throw const GenUiActionRejected(
-                  'aksi surface tidak dikenal untuk sesi ini (tidak pernah '
-                  'dirender, sudah dipakai, atau surface sudah dihapus)');
+                'aksi surface tidak dikenal untuk sesi ini (tidak pernah '
+                'dirender, sudah dipakai, atau surface sudah dihapus)',
+              );
             }
             if (openUrl != null) {
               rt.events.emit('ui.open_url', {
@@ -1198,20 +1230,22 @@ Future<void> main(List<String> args) async {
         listSessions: () async {
           final list = await rt.sessions.list();
           return list
-              .map((s) => {
-                    'id': s.id,
-                    'channel': s.channel,
-                    'title': s.title,
-                    'updated_at': s.updatedAt.toIso8601String(),
-                    'turns': s.turns,
-                    if (s.createdAt != null)
-                      'created_at': s.createdAt!.toIso8601String(),
-                    if (s.provider != null) 'provider': s.provider,
-                    if (s.model != null) 'model': s.model,
-                    'pinned': s.pinned,
-                    'archived': s.archived,
-                    'last_failed': s.lastFailed,
-                  })
+              .map(
+                (s) => {
+                  'id': s.id,
+                  'channel': s.channel,
+                  'title': s.title,
+                  'updated_at': s.updatedAt.toIso8601String(),
+                  'turns': s.turns,
+                  if (s.createdAt != null)
+                    'created_at': s.createdAt!.toIso8601String(),
+                  if (s.provider != null) 'provider': s.provider,
+                  if (s.model != null) 'model': s.model,
+                  'pinned': s.pinned,
+                  'archived': s.archived,
+                  'last_failed': s.lastFailed,
+                },
+              )
               .toList();
         },
         sessionSearch: (query, {required int limit}) async {
@@ -1250,7 +1284,8 @@ Future<void> main(List<String> args) async {
           return ok;
         },
         deleteSessions: (ids) => rt.sessions.deleteMany(ids),
-        duplicateSession: (id) async => (await rt.sessions.duplicate(id))?.toJson(),
+        duplicateSession: (id) async =>
+            (await rt.sessions.duplicate(id))?.toJson(),
         exportSession: (id, format) async {
           final session = await rt.sessions.get(id);
           if (session == null) return null;
@@ -1258,29 +1293,28 @@ Future<void> main(List<String> args) async {
           final title = session.title ?? id;
           final exported = switch (format) {
             'json' => jsonEncode({
-                  'session_id': id,
-                  'title': title,
-                  'channel': session.channel,
-                  'provider': session.provider,
-                  'model': session.model,
-                  'exported_at': DateTime.now().toUtc().toIso8601String(),
-                  'messages': [
-                    for (final m in messages)
-                      {'role': m.role, 'content': m.content},
-                  ],
-                }),
+              'session_id': id,
+              'title': title,
+              'channel': session.channel,
+              'provider': session.provider,
+              'model': session.model,
+              'exported_at': DateTime.now().toUtc().toIso8601String(),
+              'messages': [
+                for (final m in messages)
+                  {'role': m.role, 'content': m.content},
+              ],
+            }),
             'txt' => [
-                title,
-                '=' * title.length,
-                for (final m in messages)
-                  '[${m.role}]\n${m.content}\n',
-              ].join('\n'),
+              title,
+              '=' * title.length,
+              for (final m in messages) '[${m.role}]\n${m.content}\n',
+            ].join('\n'),
             _ => [
-                '# $title',
-                '',
-                for (final m in messages)
-                  '## ${m.role == 'user' ? 'User' : 'Assistant'}\n\n${m.content}\n',
-              ].join('\n'),
+              '# $title',
+              '',
+              for (final m in messages)
+                '## ${m.role == 'user' ? 'User' : 'Assistant'}\n\n${m.content}\n',
+            ].join('\n'),
           };
           return {'content': exported, 'format': format};
         },
@@ -1313,23 +1347,21 @@ Future<void> main(List<String> args) async {
         skillApi: RuntimeSkillApi(rt),
         tasksProvider: () async =>
             (await tasksBoard.list()).map((t) => t.toJson()).toList(),
-        researchRunsProvider: () async =>
-            [for (final r in rt.researchRunStore.runs) r.toJson()],
+        researchRunsProvider: () async => [
+          for (final r in rt.researchRunStore.runs) r.toJson(),
+        ],
         researchRunGetter: (runId) async {
           final record = rt.researchRunStore.get(runId);
           if (record == null) return null;
-          final report =
-              await rt.researchRunStore.readReport(record.reportName);
-          return {
-            'run': record.toJson(),
-            'report': report,
-          };
+          final report = await rt.researchRunStore.readReport(
+            record.reportName,
+          );
+          return {'run': record.toJson(), 'report': report};
         },
         researchStarter: (body) => rt
             .runResearch(
               question: (body['question'] as String).trim(),
-              maxConcurrency:
-                  (body['max_concurrency'] as int?) ?? 3,
+              maxConcurrency: (body['max_concurrency'] as int?) ?? 3,
             )
             .then((r) => r.toJson()),
         logsProvider: () async {
@@ -1398,8 +1430,8 @@ Future<void> main(List<String> args) async {
               ?.cast<String>()
               .toList();
           final paused = body['paused'] as bool?;
-          final creditLimit =
-              (body['daily_credit_limit_usd'] as num?)?.toDouble();
+          final creditLimit = (body['daily_credit_limit_usd'] as num?)
+              ?.toDouble();
           if ((allowlist == null || allowlist.isEmpty) &&
               paused != true &&
               creditLimit == null) {
@@ -1428,17 +1460,18 @@ Future<void> main(List<String> args) async {
                 ?.cast<String>()
                 .toList(),
             owner: (body['owner'] as String?)?.trim(),
-            clearOwner: body.containsKey('owner') &&
+            clearOwner:
+                body.containsKey('owner') &&
                 (body['owner'] as String?)?.trim().isEmpty == true,
             sharedWith: (body['shared_with'] as List?)?.cast<String>(),
-            clearSharedWith: body.containsKey('shared_with') &&
+            clearSharedWith:
+                body.containsKey('shared_with') &&
                 (body['shared_with'] as List?)?.isEmpty == true,
             paused: body['paused'] as bool?,
-            dailyCreditLimitUsd:
-                (body['daily_credit_limit_usd'] as num?)?.toDouble(),
-            clearDailyCreditLimitUsd: body.containsKey(
-                  'daily_credit_limit_usd',
-                ) &&
+            dailyCreditLimitUsd: (body['daily_credit_limit_usd'] as num?)
+                ?.toDouble(),
+            clearDailyCreditLimitUsd:
+                body.containsKey('daily_credit_limit_usd') &&
                 (body['daily_credit_limit_usd'] as num?) == 0,
           );
           final saved = await rt.botStore.update(id, (_) => updated);
@@ -1465,23 +1498,21 @@ Future<void> main(List<String> args) async {
         },
         missionExecutor: (cardId) async =>
             rt.runMissionExecute(cardId: cardId).then((r) => r.toJson()),
-        missionScanner: () async =>
-            rt.runMissionScan().then((r) => r.toJson()),
+        missionScanner: () async => rt.runMissionScan().then((r) => r.toJson()),
         missionAutopilotSnapshot: () async => rt.missionAutopilotSnapshot(),
         missionAutopilotPause: () async => rt.missionAutopilotPause(),
         missionAutopilotResume: () async => rt.missionAutopilotResume(),
         missionRetentionProvider: () async => {
-              'enabled': rt.config.missionRetention.enabled,
-              'max_followups_per_source':
-                  rt.config.missionRetention.maxFollowupsPerSource,
-              'cooldown_sec': rt.config.missionRetention.cooldownSec,
-              'entries': await rt.missionRetentionEntries(),
-            },
-        missionRetentionReset: (key) async => rt.missionRetentionReset(key: key),
+          'enabled': rt.config.missionRetention.enabled,
+          'max_followups_per_source':
+              rt.config.missionRetention.maxFollowupsPerSource,
+          'cooldown_sec': rt.config.missionRetention.cooldownSec,
+          'entries': await rt.missionRetentionEntries(),
+        },
+        missionRetentionReset: (key) async =>
+            rt.missionRetentionReset(key: key),
         swarmSnapshotProvider: () async {
-          final file = File(
-            '${rt.dataDir}/swarm/snapshot.json',
-          );
+          final file = File('${rt.dataDir}/swarm/snapshot.json');
           if (!file.existsSync()) return null;
           try {
             return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
@@ -1531,8 +1562,7 @@ Future<void> main(List<String> args) async {
               goal: (body['goal'] as String).trim(),
               teamId: body['team_id'] as String?,
               verifyCommand: body['verify_command'] as String?,
-              maxConcurrency:
-                  (body['max_concurrency'] as int?) ?? 4,
+              maxConcurrency: (body['max_concurrency'] as int?) ?? 4,
             )
             .then((r) => r.toJson()),
         teamLiveProvider: () async => rt.swarmControl.snapshot(),
@@ -1596,7 +1626,11 @@ Future<void> main(List<String> args) async {
           try {
             return await manager.upsert(body);
           } on ArgumentError catch (e) {
-            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
           } on StateError catch (e) {
             throw ApiRequestException(409, 'conflict', '$e');
           }
@@ -1613,7 +1647,11 @@ Future<void> main(List<String> args) async {
           try {
             return await manager.remove(id);
           } on ArgumentError catch (e) {
-            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
           } on StateError catch (e) {
             throw ApiRequestException(404, 'not_found', '$e');
           }
@@ -1630,12 +1668,16 @@ Future<void> main(List<String> args) async {
           try {
             return await manager.testConnection(body);
           } on ArgumentError catch (e) {
-            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
           }
         },
         providerPresetsProvider: () async => {
-              'presets': rt.providerConfigManager?.presets() ?? const [],
-            },
+          'presets': rt.providerConfigManager?.presets() ?? const [],
+        },
         providerReloadHandler: () => rt.reloadProviderConfig(),
         mcpConfigProvider: () async =>
             rt.mcpConfigManager?.snapshot() ??
@@ -1656,7 +1698,11 @@ Future<void> main(List<String> args) async {
           try {
             return await manager.upsert(body);
           } on ArgumentError catch (e) {
-            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
           } on StateError catch (e) {
             throw ApiRequestException(409, 'conflict', '$e');
           }
@@ -1673,7 +1719,11 @@ Future<void> main(List<String> args) async {
           try {
             return await manager.remove(id);
           } on ArgumentError catch (e) {
-            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
           } on StateError catch (e) {
             throw ApiRequestException(404, 'not_found', '$e');
           }
@@ -1690,7 +1740,11 @@ Future<void> main(List<String> args) async {
           try {
             return await manager.setEnabled(id, enabled);
           } on ArgumentError catch (e) {
-            throw ApiRequestException(400, 'invalid_request', '${e.message ?? e}');
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
           } on StateError catch (e) {
             throw ApiRequestException(404, 'not_found', '$e');
           }
@@ -1741,7 +1795,7 @@ Future<void> main(List<String> args) async {
           return exportBackup(rt.dataDir, configPath);
         },
         backupListProvider: () => listBackups(rt.dataDir),
-        backupRestoreHandler: (name) async {
+        backupRestoreHandler: (name, sections) async {
           final configPath = rt.configFilePath;
           if (configPath == null) {
             throw ApiRequestException(
@@ -1750,12 +1804,20 @@ Future<void> main(List<String> args) async {
               'config file tidak tersedia untuk runtime ini',
             );
           }
-          return restoreBackup(rt.dataDir, configPath, name);
+          return restoreBackup(
+            rt.dataDir,
+            configPath,
+            name,
+            sections: sections,
+          );
         },
+        backupDataExportHandler: () => exportDataBackup(rt.dataDir),
+        backupDataRestoreHandler: (name) => restoreDataBackup(rt.dataDir, name),
+        backupContentProvider: (name) => backupContent(rt.dataDir, name),
         estopProvider: () async => {
-              'engaged': rt.estop.isEngaged(),
-              ...?rt.estop.readPayload(),
-            },
+          'engaged': rt.estop.isEngaged(),
+          ...?rt.estop.readPayload(),
+        },
         estopSetter: (engaged, reason) async {
           if (engaged) {
             rt.estop.engage(reason);
@@ -1784,14 +1846,14 @@ Future<void> main(List<String> args) async {
           return {'ok': result.ok, 'message': result.message};
         },
         trainingStatusProvider: () async => {
-              'ok': true,
-              'config': {
-                'enabled': rt.config.trainingData.enabled,
-                'min_quality': rt.config.trainingData.minQuality,
-                'format': rt.config.trainingData.format,
-              },
-              ...trainingConsent.status(),
-            },
+          'ok': true,
+          'config': {
+            'enabled': rt.config.trainingData.enabled,
+            'min_quality': rt.config.trainingData.minQuality,
+            'format': rt.config.trainingData.format,
+          },
+          ...trainingConsent.status(),
+        },
         trainingConsentSetter: (action, scope, actor) async {
           if (action == 'grant') {
             await trainingConsent.grant(scope, actor: actor);
@@ -1817,32 +1879,30 @@ Future<void> main(List<String> args) async {
         },
         hooksSnapshotProvider: () async => rt.hookSnapshot(),
         integrationsProvider: () async => {
-              'ok': true,
-              'github_webhook': {
-                'active': githubAdapter != null,
-                'route': '/webhooks/github',
-                'secret_env': 'GITHUB_WEBHOOK_SECRET',
+          'ok': true,
+          'github_webhook': {
+            'active': githubAdapter != null,
+            'route': '/webhooks/github',
+            'secret_env': 'GITHUB_WEBHOOK_SECRET',
+          },
+          'webhooks_in': [
+            for (final c in customWebhookConfigs)
+              {
+                'id': c.id,
+                'mode': c.mode,
+                'target': c.target,
+                'secret_masked': maskedSecretTail(c.secret),
               },
-              'webhooks_in': [
-                for (final c in customWebhookConfigs)
-                  {
-                    'id': c.id,
-                    'mode': c.mode,
-                    'target': c.target,
-                    'secret_masked': maskedSecretTail(c.secret),
-                  },
-              ],
-              'feeds': {
-                'count': feedWatchlist.list().length,
-                'max': feedWatchlist.maxEntries,
-              },
-            },
+          ],
+          'feeds': {
+            'count': feedWatchlist.list().length,
+            'max': feedWatchlist.maxEntries,
+          },
+        },
         feedsProvider: () async => {
-              'ok': true,
-              'feeds': [
-                for (final e in feedWatchlist.list()) e.toJson(),
-              ],
-            },
+          'ok': true,
+          'feeds': [for (final e in feedWatchlist.list()) e.toJson()],
+        },
         feedAddHandler: (url) async {
           try {
             final entry = feedWatchlist.add(url);
@@ -1856,14 +1916,18 @@ Future<void> main(List<String> args) async {
         feedDeleteHandler: (id) async => feedWatchlist.remove(id),
         feedCheckHandler: feedCheckById,
         digestProvider: () async => {
-              'ok': true,
-              'digest': await rt.buildDailyDigest(),
-            },
+          'ok': true,
+          'digest': await rt.buildDailyDigest(),
+        },
         hookAddProvider: (body) async {
           try {
             return await rt.hookAddRule(body);
           } on RangeError {
-            throw ApiRequestException(404, 'not_found', 'indeks hook tidak ada');
+            throw ApiRequestException(
+              404,
+              'not_found',
+              'indeks hook tidak ada',
+            );
           } on ArgumentError catch (e) {
             throw ApiRequestException(400, 'invalid_request', '$e');
           } on StateError catch (e) {
@@ -1874,7 +1938,11 @@ Future<void> main(List<String> args) async {
           try {
             return await rt.hookUpdateRule(index, body);
           } on RangeError {
-            throw ApiRequestException(404, 'not_found', 'indeks hook tidak ada');
+            throw ApiRequestException(
+              404,
+              'not_found',
+              'indeks hook tidak ada',
+            );
           } on ArgumentError catch (e) {
             throw ApiRequestException(400, 'invalid_request', '$e');
           } on StateError catch (e) {
@@ -1885,7 +1953,11 @@ Future<void> main(List<String> args) async {
           try {
             return await rt.hookRemoveRule(index);
           } on RangeError {
-            throw ApiRequestException(404, 'not_found', 'indeks hook tidak ada');
+            throw ApiRequestException(
+              404,
+              'not_found',
+              'indeks hook tidak ada',
+            );
           } on StateError catch (e) {
             throw ApiRequestException(500, 'persist_failed', '$e');
           }
@@ -1894,7 +1966,11 @@ Future<void> main(List<String> args) async {
           try {
             return await rt.hookTestRule(index);
           } on RangeError {
-            throw ApiRequestException(404, 'not_found', 'indeks hook tidak ada');
+            throw ApiRequestException(
+              404,
+              'not_found',
+              'indeks hook tidak ada',
+            );
           }
         },
         jobsProvider: () async => [
@@ -1967,8 +2043,7 @@ Future<void> main(List<String> args) async {
                   ?.map((e) => e.toString())
                   .toList(),
               watchProbe: _watchProbe(body['watch']),
-              clearWatch:
-                  body.containsKey('watch') && body['watch'] == null,
+              clearWatch: body.containsKey('watch') && body['watch'] == null,
             );
             return job?.toJson();
           } on FormatException catch (e) {
@@ -1991,7 +2066,9 @@ Future<void> main(List<String> args) async {
                 final providers = rt.smartHomeTool!.providers;
                 final names = provider == null
                     ? providers.keys.toList()
-                    : (providers.containsKey(provider) ? [provider] : <String>[]);
+                    : (providers.containsKey(provider)
+                          ? [provider]
+                          : <String>[]);
                 final out = <Map<String, dynamic>>[];
                 for (final name in names) {
                   try {
@@ -2192,10 +2269,11 @@ Future<void> main(List<String> args) async {
         _openLocalBrowser('http://127.0.0.1:$port/');
       } else {
         stderr.writeln(
-          'Web UI tidak tersedia: build Flutter Web tidak ditemukan.');
+          'Web UI tidak tersedia: build Flutter Web tidak ditemukan.',
+        );
         stderr.writeln(
           'Jalankan: cd apps/agent_flutter && flutter build web --release, '
-              'atau set WEB_ROOT=/path/ke/build/web, lalu restart daemon.',
+          'atau set WEB_ROOT=/path/ke/build/web, lalu restart daemon.',
         );
       }
       stdout.writeln(
@@ -2503,18 +2581,18 @@ Future<Map<String, dynamic>> exportBackup(
     'config_yaml': configFile.readAsStringSync(),
     'revision_count': metas.length,
     'revisions_meta': metas,
-    'channels_env_names': {
-      for (final e in _channelEnv.entries) e.key: e.value,
-    },
+    'channels_env_names': {for (final e in _channelEnv.entries) e.key: e.value},
     'note': 'nilai secret (gateway.env) tidak disertakan — hanya nama env',
   };
   await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
-  final backups = backupsDir
-      .listSync()
-      .whereType<File>()
-      .map((f) => f.path.split(Platform.pathSeparator).last)
-      .toList()
-    ..sort();
+  await pruneBackups(dataDir);
+  final backups =
+      backupsDir
+          .listSync()
+          .whereType<File>()
+          .map((f) => f.path.split(Platform.pathSeparator).last)
+          .toList()
+        ..sort();
   return {
     'ok': true,
     'path': file.path,
@@ -2524,29 +2602,74 @@ Future<Map<String, dynamic>> exportBackup(
   };
 }
 
-/// Daftar file backup config tersedia (GUI-P4 lanjutan) — untuk alur
-/// restore dari GUI.
-Future<List<String>> listBackups(String dataDir) async {
+/// Himpunan file data pengguna yang ikut backup data (path relatif ke
+/// dataDir): sesi chat, memori layered, fakta, memori kurasi, dan jobs.
+const List<String> _dataBackupFiles = [
+  'sessions.json',
+  'layered_memory.json',
+  'facts.json',
+  'memories/MEMORY.md',
+  'memories/USER.md',
+  'jobs.json',
+];
+
+/// Daftar backup tersedia (config + data) — untuk alur restore GUI.
+/// `backups` = nama file (urut), `details` = meta per file termasuk
+/// section top-level config untuk restore selektif.
+Future<Map<String, dynamic>> listBackups(String dataDir) async {
   final backupsDir = Directory('$dataDir/backups');
-  if (!backupsDir.existsSync()) return const [];
-  return backupsDir
-      .listSync()
-      .whereType<File>()
-      .map((f) => f.path.split(Platform.pathSeparator).last)
-      .where((n) => n.endsWith('.json'))
-      .toList()
-    ..sort();
+  if (!backupsDir.existsSync()) {
+    return {'backups': <String>[], 'details': <Map<String, dynamic>>[]};
+  }
+  final names =
+      backupsDir
+          .listSync()
+          .whereType<File>()
+          .map((f) => f.path.split(Platform.pathSeparator).last)
+          .where((n) => n.endsWith('.json'))
+          .toList()
+        ..sort();
+  final details = <Map<String, dynamic>>[];
+  for (final name in names) {
+    final f = File('${backupsDir.path}/$name');
+    final entry = <String, dynamic>{
+      'name': name,
+      'kind': name.startsWith('config-') ? 'config' : 'data',
+      'size_bytes': f.lengthSync(),
+    };
+    if (entry['kind'] == 'config') {
+      try {
+        final payload =
+            jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+        final yaml = payload['config_yaml'];
+        if (yaml is String) {
+          final root = ConfigStore.parseTopLevel(yaml);
+          if (root != null) {
+            entry['sections'] = root.keys.toList()..sort();
+            entry['created_at'] = payload['created_at'];
+          }
+        }
+      } catch (_) {
+        // detail best-effort; file rusak tetap terdaftar
+      }
+    }
+    details.add(entry);
+  }
+  return {'backups': names, 'details': details};
 }
 
 /// Restore/import backup settings (GUI-P4 lanjutan): baca snapshot backup,
-/// validasi `config_yaml` fail-closed via ConfigStore (TikoConfig.load
-/// internal sebelum commit), lalu tulis atomik + revisi baru. Secret
-/// gateway.env tidak tersentuh — restore hanya menimpa config YAML.
+/// validasi fail-closed via ConfigStore (TikoConfig.load internal sebelum
+/// commit), lalu tulis atomik + revisi baru. [sections] kosong/null =
+/// restore penuh; bila diisi, hanya key top-level itu yang ditimpa dari
+/// backup (config lain tetap dari config aktif). Secret gateway.env tidak
+/// tersentuh — restore hanya menimpa config YAML.
 Future<Map<String, dynamic>> restoreBackup(
   String dataDir,
   String configPath,
-  String name,
-) async {
+  String name, {
+  List<String>? sections,
+}) async {
   final safe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').firstMatch(name);
   if (safe == null || name.contains('..')) {
     throw ArgumentError('nama backup tidak valid: $name');
@@ -2554,6 +2677,9 @@ Future<Map<String, dynamic>> restoreBackup(
   final file = File('$dataDir/backups/$name');
   if (!file.existsSync()) {
     throw StateError('backup tidak ditemukan: $name');
+  }
+  if (name.startsWith('data-')) {
+    throw ArgumentError('backup data direstore via /v1/backup/restore-data');
   }
   final Map<String, dynamic> payload;
   try {
@@ -2569,13 +2695,37 @@ Future<Map<String, dynamic>> restoreBackup(
     configPath: configPath,
     revisionsDir: '$dataDir/config_revisions',
   );
+  final selected = (sections == null || sections.isEmpty)
+      ? null
+      : sections
+            .where((s) => s.trim().isNotEmpty)
+            .map((s) => s.trim())
+            .toList();
   final ({int revision, List<ConfigIssue> issues}) result;
   try {
-    result = await store.writeFull(
-      yaml,
-      actor: 'gui-restore',
-      note: 'restore dari backup $name',
-    );
+    if (selected == null) {
+      result = await store.writeFull(
+        yaml,
+        actor: 'gui-restore',
+        note: 'restore dari backup $name',
+      );
+    } else {
+      final backupRoot = ConfigStore.parseTopLevel(yaml);
+      if (backupRoot == null) {
+        throw ArgumentError('YAML pada backup bukan mapping');
+      }
+      final unknown = selected
+          .where((s) => !backupRoot.containsKey(s))
+          .toList();
+      if (unknown.isNotEmpty) {
+        throw ArgumentError('section tidak ada di backup: $unknown');
+      }
+      result = await store.replaceKeys(
+        {for (final s in selected) s: backupRoot[s]},
+        actor: 'gui-restore',
+        note: 'restore selektif dari backup $name',
+      );
+    }
   } on FormatException catch (e) {
     throw ArgumentError('YAML pada backup tidak dapat diparse: ${e.message}');
   }
@@ -2589,10 +2739,270 @@ Future<Map<String, dynamic>> restoreBackup(
   return {
     'ok': true,
     'restored_from': name,
+    'sections': selected,
     'revision': result.revision,
-    'note': 'config YAML direstore; secret gateway.env tidak berubah; '
-        'restart daemon atau reload provider config agar berlaku penuh',
+    'note': selected == null
+        ? 'config YAML direstore penuh; secret gateway.env tidak berubah; '
+              'restart daemon agar berlaku penuh'
+        : 'hanya section ${selected.join(', ')} yang ditimpa; '
+              'restart daemon agar berlaku penuh',
   };
+}
+
+/// Backup data pengguna: kumpulkan file data (sesi, memori, jobs) yang
+/// ada ke satu snapshot `data-<ts>.json` di `data/backups/`. File vektor
+/// sqlite tidak disertakan (index dapat dibangun ulang dari sumber).
+Future<Map<String, dynamic>> exportDataBackup(String dataDir) async {
+  final backupsDir = Directory('$dataDir/backups');
+  await backupsDir.create(recursive: true);
+  final files = <String, String>{};
+  for (final rel in _dataBackupFiles) {
+    final f = File('$dataDir/$rel');
+    if (f.existsSync()) {
+      files[rel] = await f.readAsString();
+    }
+  }
+  final ts = DateTime.now()
+      .toUtc()
+      .toIso8601String()
+      .replaceAll(':', '-')
+      .replaceAll('.', '_');
+  final file = File('${backupsDir.path}/data-$ts.json');
+  final payload = {
+    'created_at': DateTime.now().toUtc().toIso8601String(),
+    'kind': 'data',
+    'files': files,
+    'file_count': files.length,
+    'note':
+        'snapshot data pengguna (sesi + memori + jobs); '
+        'file vektor sqlite tidak disertakan',
+  };
+  await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+  await pruneBackups(dataDir);
+  return {
+    'ok': true,
+    'path': file.path,
+    'size_bytes': await file.length(),
+    'file_count': files.length,
+    'files': files.keys.toList()..sort(),
+  };
+}
+
+/// Restore data pengguna dari snapshot `data-*.json`: tulis ulang tiap
+/// file secara atomik (temp + rename) ke dataDir. Key file divalidasi
+/// terhadap whitelist — path traversal diblokir. Store sesi memuat ulang
+/// dari disk pada operasi berikutnya (lock per operasi).
+Future<Map<String, dynamic>> restoreDataBackup(
+  String dataDir,
+  String name,
+) async {
+  final safe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').firstMatch(name);
+  if (safe == null || name.contains('..') || !name.startsWith('data-')) {
+    throw ArgumentError('nama backup data tidak valid: $name');
+  }
+  final file = File('$dataDir/backups/$name');
+  if (!file.existsSync()) {
+    throw StateError('backup tidak ditemukan: $name');
+  }
+  final Map<String, dynamic> payload;
+  try {
+    payload = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+  } on FormatException catch (e) {
+    throw ArgumentError('backup bukan JSON valid: ${e.message}');
+  }
+  final rawFiles = payload['files'];
+  if (rawFiles is! Map) {
+    throw ArgumentError('backup data tidak memuat peta files');
+  }
+  final allowed = _dataBackupFiles.toSet();
+  final restored = <String>[];
+  final skipped = <String>[];
+  for (final entry in rawFiles.entries) {
+    final rel = '${entry.key}';
+    final content = entry.value;
+    if (!allowed.contains(rel) || content is! String) {
+      skipped.add(rel);
+      continue;
+    }
+    final target = File('$dataDir/$rel');
+    await target.parent.create(recursive: true);
+    final tmp = File('${target.path}.restore.tmp');
+    await tmp.writeAsString(content);
+    await tmp.rename(target.path);
+    restored.add(rel);
+  }
+  return {
+    'ok': true,
+    'restored_from': name,
+    'restored': restored..sort(),
+    'skipped': skipped..sort(),
+    'note':
+        'file data ditulis ulang; restart daemon agar sesi/memori '
+        'dimuat ulang dari disk',
+  };
+}
+
+/// Isi file snapshot backup untuk unduhan GUI (base64) — nama divalidasi
+/// karakter aman; null bila file tidak ada.
+Future<Map<String, dynamic>?> backupContent(
+  String dataDir,
+  String name,
+) async {
+  final safe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').firstMatch(name);
+  if (safe == null || name.contains('..')) {
+    throw ArgumentError('nama backup tidak valid: $name');
+  }
+  final file = File('$dataDir/backups/$name');
+  if (!file.existsSync()) return null;
+  final bytes = await file.readAsBytes();
+  return {
+    'name': name,
+    'content_base64': base64Encode(bytes),
+    'size_bytes': bytes.length,
+  };
+}
+
+/// Push snapshot backup terbaru (config + data) ke penyimpanan remote
+/// WebDAV/S3-compatible (GUI-P4 lanjutan, 3-2-1 rule). Konfigurasi via env:
+/// TIKO_BACKUP_REMOTE_URL (base URL direktori WebDAV, wajib), opsional
+/// TIKO_BACKUP_REMOTE_USER + TIKO_BACKUP_REMOTE_PASSWORD (Basic auth).
+/// Best-effort — kegagalan jaringan tidak pernah melempar.
+Future<Map<String, dynamic>> pushBackupsToRemote(
+  String dataDir, {
+  String? remoteUrl,
+  String? user,
+  String? password,
+}) async {
+  final baseUrl =
+      remoteUrl ?? Platform.environment['TIKO_BACKUP_REMOTE_URL'];
+  final result = <String, dynamic>{
+    'enabled': baseUrl != null && baseUrl.isNotEmpty,
+    'pushed': <String>[],
+    'failed': <String>[],
+  };
+  if (baseUrl == null || baseUrl.isEmpty) return result;
+  final backupsDir = Directory('$dataDir/backups');
+  if (!backupsDir.existsSync()) return result;
+  final latest = <String>[];
+  for (final prefix in ['config-', 'data-']) {
+    final files = backupsDir
+        .listSync()
+        .whereType<File>()
+        .map((f) => f.path.split(Platform.pathSeparator).last)
+        .where((n) => n.startsWith(prefix) && n.endsWith('.json'))
+        .toList()
+      ..sort();
+    if (files.isNotEmpty) latest.add(files.last);
+  }
+  final client = HttpClient();
+  try {
+    for (final name in latest) {
+      try {
+        final uri = Uri.parse(
+          baseUrl.endsWith('/') ? '$baseUrl$name' : '$baseUrl/$name',
+        );
+        final req = await client.openUrl('PUT', uri);
+        req.headers.set('content-type', 'application/json');
+        final authUser =
+            user ?? Platform.environment['TIKO_BACKUP_REMOTE_USER'];
+        final authPass =
+            password ?? Platform.environment['TIKO_BACKUP_REMOTE_PASSWORD'];
+        if (authUser != null && authUser.isNotEmpty) {
+          req.headers.set(
+            'authorization',
+            'Basic ${base64Encode(utf8.encode('$authUser:$authPass'))}',
+          );
+        }
+        req.add(await File('${backupsDir.path}/$name').readAsBytes());
+        final res = await req.close();
+        await res.drain<void>();
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          (result['pushed'] as List).add(name);
+        } else {
+          (result['failed'] as List).add('$name (HTTP ${res.statusCode})');
+        }
+      } catch (err) {
+        (result['failed'] as List).add('$name ($err)');
+      }
+    }
+  } finally {
+    client.close(force: true);
+  }
+  return result;
+}
+
+/// Retensi backup: simpan [keep] snapshot terbaru per jenis
+/// (config-*.json / data-*.json). Dipanggil setelah tiap backup.
+Future<int> pruneBackups(String dataDir, {int keep = 7}) async {
+  final backupsDir = Directory('$dataDir/backups');
+  if (!backupsDir.existsSync()) return 0;
+  var removed = 0;
+  for (final prefix in ['config-', 'data-']) {
+    final files =
+        backupsDir
+            .listSync()
+            .whereType<File>()
+            .where(
+              (f) =>
+                  f.path.split(Platform.pathSeparator).last.startsWith(prefix),
+            )
+            .toList()
+          ..sort((a, b) => b.path.compareTo(a.path));
+    for (final f in files.skip(keep)) {
+      try {
+        await f.delete();
+        removed++;
+      } catch (_) {
+        // best-effort
+      }
+    }
+  }
+  return removed;
+}
+
+/// Auto-backup harian (opt-out via TIKO_BACKUP_AUTO=false): tiap jam
+/// periksa marker; bila sudah lewat [intervalHours], buat snapshot config
+/// + data lalu jalankan retensi (keep default via TIKO_BACKUP_KEEP).
+Timer startAutoBackup(
+  String dataDir,
+  String? configPath, {
+  int intervalHours = 24,
+  int keep = 7,
+}) {
+  final markerFile = File('$dataDir/backups/.last_auto_backup');
+  Future<void> check() async {
+    try {
+      if (markerFile.existsSync()) {
+        final last = DateTime.tryParse(await markerFile.readAsString());
+        if (last != null &&
+            DateTime.now().toUtc().difference(last) <
+                Duration(hours: intervalHours)) {
+          return;
+        }
+      }
+      if (configPath != null) {
+        await exportBackup(dataDir, configPath);
+      }
+      await exportDataBackup(dataDir);
+      await pruneBackups(dataDir, keep: keep);
+      await markerFile.parent.create(recursive: true);
+      await markerFile.writeAsString(DateTime.now().toUtc().toIso8601String());
+      final remote = await pushBackupsToRemote(dataDir);
+      if (remote['enabled'] == true) {
+        stdout.writeln(
+          '[auto-backup] remote push: '
+          '${(remote['pushed'] as List).length} ok, '
+          '${(remote['failed'] as List).length} gagal',
+        );
+      }
+      stdout.writeln('[auto-backup] snapshot config+data dibuat');
+    } catch (err) {
+      stderr.writeln('[auto-backup] gagal: $err');
+    }
+  }
+
+  unawaited(check());
+  return Timer.periodic(const Duration(hours: 1), (_) => unawaited(check()));
 }
 
 /// Nama variabel env per channel (GUI-P1-07) — setup via env + restart.
@@ -2640,8 +3050,8 @@ void _openLocalBrowser(String url) {
   final command = Platform.isWindows
       ? 'cmd'
       : Platform.isMacOS
-          ? 'open'
-          : 'xdg-open';
+      ? 'open'
+      : 'xdg-open';
   final arguments = Platform.isWindows ? ['/c', 'start', '', url] : [url];
   Process.run(command, arguments).ignore();
 }
@@ -2808,14 +3218,16 @@ List<AgentSpec> _parseTeamMembers(Object? raw) {
         'member butuh id dan prompt',
       );
     }
-    out.add(AgentSpec(
-      id: spec.id.trim(),
-      role: spec.role,
-      systemPrompt: spec.systemPrompt.trim(),
-      toolAllowlist: spec.toolAllowlist,
-      modelTier: spec.modelTier,
-      maxTurns: spec.maxTurns,
-    ));
+    out.add(
+      AgentSpec(
+        id: spec.id.trim(),
+        role: spec.role,
+        systemPrompt: spec.systemPrompt.trim(),
+        toolAllowlist: spec.toolAllowlist,
+        modelTier: spec.modelTier,
+        maxTurns: spec.maxTurns,
+      ),
+    );
   }
   return out;
 }

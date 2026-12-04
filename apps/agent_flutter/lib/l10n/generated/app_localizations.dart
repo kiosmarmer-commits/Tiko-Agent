@@ -6516,6 +6516,42 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Restore menimpa config YAML; secret env tidak berubah'**
   String get backupRestoreNote;
+
+  /// No description provided for @backupDataButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Backup data'**
+  String get backupDataButton;
+
+  /// No description provided for @backupDataLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'{name} (data)'**
+  String backupDataLabel(Object name);
+
+  /// No description provided for @backupRestoreSectionsHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih section yang direstore (kosong = semua):'**
+  String get backupRestoreSectionsHint;
+
+  /// No description provided for @backupDownloadTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduh snapshot ke perangkat'**
+  String get backupDownloadTooltip;
+
+  /// No description provided for @backupDownloaded.
+  ///
+  /// In id, this message translates to:
+  /// **'Snapshot diunduh: {path}'**
+  String backupDownloaded(String path);
+
+  /// No description provided for @backupDownloadFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduh snapshot gagal: {error}'**
+  String backupDownloadFailed(String error);
 }
 
 class _AppLocalizationsDelegate
