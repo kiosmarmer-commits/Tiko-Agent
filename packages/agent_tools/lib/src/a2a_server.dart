@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart' as io;
 
 import 'ssrf.dart';
+import 'a2a_card_signing.dart';
 
 /// A2A (Agent-to-Agent) **incoming** HTTP server — sisi yang sebelumnya
 /// belum ada di Tiko (audit gap #2): Tiko kini bisa **menerima** delegasi
@@ -65,6 +66,7 @@ class A2aHttpServer {
     this.host = '127.0.0.1',
     this.port = 0,
     this.authToken,
+    this.cardSigningKey,
     this.maxBodyBytes = 1 << 20,
     this.requestTimeout = const Duration(seconds: 120),
     this.maxStoredTasks = 256,
@@ -81,6 +83,11 @@ class A2aHttpServer {
   final String host;
   final int port;
   final String? authToken;
+
+  /// Kunci HMAC untuk signing Agent Card (JWS HS256). Disuplai dari env
+  /// `TIKO_A2A_CARD_KEY`; kosong/null → kartu tanpa signature (fail-closed:
+  /// sidecar `.jws` menjawab 404, tidak ada signature tertanam).
+  final String? cardSigningKey;
   final int maxBodyBytes;
   final Duration requestTimeout;
   final int maxStoredTasks;
@@ -105,22 +112,41 @@ class A2aHttpServer {
   int? get boundPort => _server?.port;
   bool get isServing => _server != null;
 
-  /// Agent Card A2A (discovery via `/.well-known/agent-card.json`).
-  Map<String, dynamic> agentCard(String boundHost) => {
-    'name': agentName,
-    'description': agentDescription,
-    'protocolVersion': '1.0',
-    'preferredTransport': 'JSONRPC',
-    'url': 'http://$boundHost:${_server?.port ?? port}/',
-    'version': '1.0.0',
-    'capabilities': {
-      'streaming': true,
-      'pushNotifications': true,
-    },
-    'defaultInputModes': ['text/plain'],
-    'defaultOutputModes': ['text/plain'],
-    'provider': {'organization': 'Tiko-Agent', 'url': 'https://github.com/kiosmarmer-commits/Tiko-Agent'},
-  };
+  /// Agent Card A2A (discovery via `/.well-known/agent-card.json`). Bila
+  /// [cardSigningKey] diisi, kartu memuat kolom `signatures` (JWS HS256
+  /// detached: payload = kartu tanpa kolom `signatures`).
+  Map<String, dynamic> agentCard(String boundHost) {
+    final card = <String, dynamic>{
+      'name': agentName,
+      'description': agentDescription,
+      'protocolVersion': '1.0',
+      'preferredTransport': 'JSONRPC',
+      'url': 'http://$boundHost:${_server?.port ?? port}/',
+      'version': '1.0.0',
+      'capabilities': {
+        'streaming': true,
+        'pushNotifications': true,
+      },
+      'defaultInputModes': ['text/plain'],
+      'defaultOutputModes': ['text/plain'],
+      'provider': {'organization': 'Tiko-Agent', 'url': 'https://github.com/kiosmarmer-commits/Tiko-Agent'},
+    };
+    final key = cardSigningKey;
+    if (key == null || key.isEmpty) return card;
+    final protected = base64Url
+        .encode(utf8.encode(a2aCardJwsHeader))
+        .replaceAll('=', '');
+    final signature = base64Url
+        .encode(hmacSha256(
+          utf8.encode(agentCardSigningInput(card, protected)),
+          key,
+        ))
+        .replaceAll('=', '');
+    card['signatures'] = [
+      {'protected': protected, 'signature': signature},
+    ];
+    return card;
+  }
 
   Future<void> serve() async {
     final server = await HttpServer.bind(host, port);
@@ -157,6 +183,28 @@ class A2aHttpServer {
           (request.uri.path == '/.well-known/agent-card.json' ||
               request.uri.path == '/.well-known/agent.json')) {
         await _respond(request, HttpStatus.ok, agentCard(request.headers.host ?? host));
+        return;
+      }
+
+      if (request.method == 'GET' &&
+          request.uri.path == '/.well-known/agent-card.jws') {
+        final key = cardSigningKey;
+        if (key == null || key.isEmpty) {
+          await _respond(request, HttpStatus.notFound,
+              {'error': 'card signing tidak dikonfigurasi (TIKO_A2A_CARD_KEY)'});
+          return;
+        }
+        final jws = signAgentCardJws(
+          agentCard(request.headers.host ?? host),
+          key,
+        );
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.set(
+          HttpHeaders.contentTypeHeader,
+          'application/jose; charset=utf-8',
+        );
+        request.response.write(jws);
+        await request.response.close();
         return;
       }
 

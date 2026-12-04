@@ -1489,6 +1489,12 @@ class TikoRuntime {
       ..register(OcrLocalTool())
       ..register(const CalendarIcsTool())
       ..register(UploadWebdavTool())
+      // Kategori extended (docs/29): html_select, doc_extract, upload_s3,
+      // mlx_convert — implementasi penuh, fail-closed tanpa kredensial.
+      ..register(const HtmlSelectTool())
+      ..register(const DocExtractTool())
+      ..register(UploadS3Tool(env: effectiveEnv))
+      ..register(MlxConvertTool(env: effectiveEnv))
       ..register(gateway.SendMessageTool(env: effectiveEnv))
       ..register(gateway.SendFileTool(workspaceRoot: workspace, env: effectiveEnv))
       // Email read-only via IMAP (docs/23 item 6): list/read/attachment/
