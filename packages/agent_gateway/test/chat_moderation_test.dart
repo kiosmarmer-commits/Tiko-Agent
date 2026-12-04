@@ -95,7 +95,10 @@ void main() {
     test('ledger mencatat non-ok dan digest menghitung per label', () async {
       final tmp = Directory.systemTemp.createTempSync('mod-ledger');
       addTearDown(() => tmp.deleteSync(recursive: true));
-      final ledger = ModerationLedger(path: '${tmp.path}/ledger.jsonl');
+      final ledger = ModerationLedger(
+        path: '${tmp.path}/ledger.jsonl',
+        now: () => DateTime(2026, 12, 3, 10).toUtc(),
+      );
       final mod = ChatModerator(
         config: const ChatModerationConfig(bannedWords: ['kasar']),
         ledger: ledger,
@@ -124,7 +127,10 @@ void main() {
       File('${tmp.path}/ledger.jsonl').writeAsStringSync(
         '{"label":"spam","ts":"2026-12-03T10:00:00Z"}\n{korup}\n',
       );
-      final ledger = ModerationLedger(path: '${tmp.path}/ledger.jsonl');
+      final ledger = ModerationLedger(
+        path: '${tmp.path}/ledger.jsonl',
+        now: () => DateTime.utc(2026, 12, 4),
+      );
       expect(ledger.recent(), hasLength(1));
       expect(ledger.digest()['spam'], 1);
     });

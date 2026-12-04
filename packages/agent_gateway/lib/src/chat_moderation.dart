@@ -209,9 +209,14 @@ class ChatModerator {
 /// Ledger moderasi append-only JSONL (audit + digest). Korup di satu baris
 /// tidak menggugurkan baris lain (fail-soft yang disengaja).
 class ModerationLedger {
-  ModerationLedger({required this.path});
+  ModerationLedger({required this.path, DateTime Function()? now})
+      : _now = now ?? DateTime.now;
 
   final String path;
+
+  /// Jam untuk jendela [digest] — dapat di-inject agar deterministik
+  /// (pengujian/replay); default jam dinding riil.
+  final DateTime Function() _now;
 
   void record(Map<String, dynamic> entry) {
     try {
@@ -246,7 +251,7 @@ class ModerationLedger {
 
   /// Ringkasan hitungan per label dalam [window] terakhir (untuk digest).
   Map<String, int> digest({Duration window = const Duration(hours: 24)}) {
-    final cutoff = DateTime.now().toUtc().subtract(window);
+    final cutoff = _now().toUtc().subtract(window);
     final counts = <String, int>{};
     for (final entry in recent(limit: 1000)) {
       final ts = entry['ts']?.toString();
