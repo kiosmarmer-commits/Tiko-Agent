@@ -216,6 +216,9 @@ void main() {
         seenBody = utf8.decode(req.bodyBytes);
         seenUri = req.url;
       });
+      // Waktu tanda tangan di-pin: x-amz-date bergranularitas menit, tanpa
+      // pin signature bisa meleset bila eksekusi melewati batas menit.
+      final pinnedNow = DateTime.utc(2026, 12, 4, 12, 0);
       final tool = UploadS3Tool(
         env: const {
           'TIKO_S3_BUCKET': 'my-bucket',
@@ -226,6 +229,7 @@ void main() {
         },
         ssrf: _NoopSsrf(),
         client: client,
+        now: pinnedNow,
       );
       final res = await tool.run({
         'key': 'backup/data.json',
@@ -247,6 +251,7 @@ void main() {
         secretKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
         region: 'ap-southeast-1',
         service: 's3',
+        now: pinnedNow,
       );
       expect(seenAuth, expected['Authorization']);
     });
