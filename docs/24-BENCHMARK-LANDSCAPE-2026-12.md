@@ -79,7 +79,12 @@ memex8, nexus graph, memobase) setara secara fitur; yang belum ada adalah
    client-side `fs/*`, `session/request_permission`, `terminal/*`).
    Yang masih belum: dukungan AGENTS.md di runtime (file ini untuk
    kontributor, bukan fitur runtime) dan portabilitas skill lintas agent.
-4. Harness LiveCodeBench/HAL-style belum ada.
+4. Harness LiveCodeBench-style kini ada di runtime: `tiko eval codebench`
+   (`tiko_runtime/src/codebench.dart`) — 4 skenario LiveCodeBench
+   (generation, self-repair, execution, test-prediction) dengan evaluasi
+   berbasis eksekusi nyata dan gerbang kontaminasi `release_date >= cutoff`.
+   Yang tetap belum: skor publik/independen (HAL/leaderboard) — butuh
+   publikasi eksternal.
 
 ## 5. Sumber
 

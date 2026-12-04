@@ -81,6 +81,7 @@ part 'usage_report_tool.dart';
 part 'insights.dart';
 part 'eval_gate.dart';
 part 'benchmark_replay.dart';
+part 'codebench.dart';
 part 'benchmark_suite.dart';
 part 'training_consent.dart';
 part 'training_dataset.dart';
