@@ -249,7 +249,7 @@ Future<CodebenchRunResult> runCodebenchProgram(
     if (owned) {
       try {
         await dir.delete(recursive: true);
-      } catch (_) {}
+      } catch (_) {} // best-effort
     }
   }
 }
