@@ -4479,6 +4479,9 @@ class HttpApiServer {
       'version': '1.0.0',
       'url': 'http://$host/v1/a2a',
       'preferredTransport': 'JSONRPC',
+      'supportedInterfaces': [
+        {'protocolBinding': 'JSONRPC', 'url': 'http://$host/v1/a2a'},
+      ],
       'capabilities': {
         'streaming': true,
         'pushNotifications': false,
