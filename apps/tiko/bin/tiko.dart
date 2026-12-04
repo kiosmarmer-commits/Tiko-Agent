@@ -154,11 +154,18 @@ Evaluation:
                              exit 1 saat regresi/section hilang)
 
 Orkestrasi (P1.2, docs/23 §4 item 8):
-  plan "<goal>" [--max-steps N]
+  plan "<goal>" [--max-steps N] [--resume]
                              rencanakan & jalankan goal via
                              PlanExecuteOrchestrator (eksperimental): LLM
                              menyusun langkah, tiap langkah dijalankan
-                             berurutan di sesinya sendiri
+                             berurutan di sesinya sendiri; --resume
+                             melanjutkan plan tersimpan (state
+                             data/plan_state.json) tanpa plan ulang
+  bench [--dataset d.json] [--llm]
+                             jalankan dataset tool-call benchmark (built-in
+                             15 kasus bila tanpa --dataset); caller
+                             heuristik default, --llm memakai provider
+                             default
 
 Batch:
   batch run --tasks tasks.jsonl [--concurrency N] [--label L]
@@ -1531,15 +1538,45 @@ Future<void> main(List<String> argv) async {
           return;
         }
       }
+      final planResume = args.contains('--resume');
       final planGoalParts = <String>[];
       for (var i = 0; i < args.length; i++) {
         if (args[i] == '--max-steps') {
           i++;
           continue;
         }
+        if (args[i] == '--resume') continue;
         planGoalParts.add(args[i]);
       }
-      final planGoal = planGoalParts.join(' ').trim();
+      final planStatePath = p.join(rt.dataDir, 'plan_state.json');
+      PlanExecuteState? planResumeState;
+      if (planResume) {
+        final stateFile = File(planStatePath);
+        if (!stateFile.existsSync()) {
+          stderr.writeln(
+              'plan --resume: tidak ada plan tersimpan di $planStatePath');
+          exitCode = 2;
+          return;
+        }
+        final state = PlanExecuteState.tryDecode(stateFile.readAsStringSync());
+        if (state == null) {
+          stderr.writeln(
+              'plan --resume: state korup atau tidak valid (hapus file untuk '
+              'mulai plan baru)');
+          exitCode = 2;
+          return;
+        }
+        if (state.isComplete) {
+          emit(state.toJson(), 'plan --resume: semua langkah sudah selesai');
+          try {
+            stateFile.deleteSync();
+          } catch (_) {} // best-effort: state selesai boleh tertinggal
+          return;
+        }
+        planResumeState = state;
+      }
+      final planGoal =
+          planResumeState?.goal ?? planGoalParts.join(' ').trim();
       if (planGoal.isEmpty || planGoal.length > 4000) {
         stderr.writeln(
             'plan membutuhkan <goal> (1..4000 karakter): '
@@ -1573,12 +1610,116 @@ Future<void> main(List<String> argv) async {
         channel: 'cli',
         userKey: 'plan',
       );
+      // Durable state: snapshot plan ditulis setiap kali state berubah
+      // (setelah plan dibuat + setelah tiap langkah) agar `tiko plan
+      // --resume` bisa melanjutkan tanpa plan ulang.
+      PlanExecuteState? planLastState;
       final planSummary = await planOrchestrator.run(
         goal: planGoal,
         session: planSession,
         reply: (m, text) async => emit({'plan_reply': text}, text),
+        resumeState: planResumeState,
+        onStateChange: (state) {
+          planLastState = state;
+          try {
+            File(planStatePath).writeAsStringSync(state.encode());
+          } catch (_) {} // best-effort: kegagalan persist tidak menghentikan eksekusi
+        },
       );
+      if (planLastState != null && planLastState!.isComplete) {
+        try {
+          File(planStatePath).deleteSync();
+        } catch (_) {} // best-effort: state selesai boleh tertinggal
+      }
       exitCode = planSummary.isEmpty ? 1 : 0;
+      return;
+
+    case 'bench':
+      // Benchmark function-calling deterministik (class BFCL): scoring exact
+      // + loose order-insensitive, dataset bawaan 15 kasus read-only atau
+      // file JSON via --dataset. Caller default heuristic (tanpa LLM, CI
+      // aman); --llm memakai provider default via runtime chat.
+      final benchArgs = List<String>.of(args);
+      final benchDatasetPath = optValue(benchArgs, '--dataset');
+      ToolCallDataset benchDataset;
+      try {
+        benchDataset = benchDatasetPath == null
+            ? builtInToolCallDataset()
+            : ToolCallDataset.decode(
+                File(benchDatasetPath.trim()).readAsStringSync(),
+              );
+      } catch (e) {
+        stderr.writeln('dataset bench tidak valid: $e');
+        exitCode = 2;
+        return;
+      }
+      final useLlm = benchArgs.contains('--llm');
+      if (useLlm) {
+        final benchProvider = rt.providers[rt.config.defaultProvider];
+        if (benchProvider == null) {
+          stderr.writeln(
+              'provider default tidak tersedia: ${rt.config.defaultProvider} — '
+              'jalankan tiko setup, atau jalankan tanpa --llm');
+          exitCode = 1;
+          return;
+        }
+        var benchSeq = 0;
+        Future<List<ToolInvocation>> benchLlmCaller(ToolCallCase c) async {
+          final prompt = StringBuffer()
+            ..writeln('Daftar tool tersedia (JSON):')
+            ..writeln(jsonEncode(c.tools))
+            ..writeln('Pertanyaan: ${c.question}')
+            ..writeln(
+                'Jawab HANYA array JSON pemanggilan tool, tanpa teks lain, '
+                'bentuk [{"name": "...", "arguments": {...}}]; '
+                'array kosong [] bila tidak perlu tool.');
+          final res = await rt.chatWithStatus(
+            prompt.toString(),
+            sessionId: 'bench-${DateTime.now().millisecondsSinceEpoch}-${benchSeq++}',
+            channel: 'bench',
+            userKey: 'bench',
+          );
+          final text = res.text;
+          final start = text.indexOf('[');
+          final end = text.lastIndexOf(']');
+          if (start < 0 || end <= start) {
+            throw FormatException('LLM tidak mengembalikan array JSON: $text');
+          }
+          final decoded = jsonDecode(text.substring(start, end + 1));
+          if (decoded is! List) {
+            throw const FormatException('payload bukan array');
+          }
+          return [
+            for (final item in decoded)
+              item is Map
+                  ? ToolInvocation.fromJson(
+                      Map<String, dynamic>.from(item),
+                    )
+                  : ToolInvocation(name: item.toString()),
+          ];
+        }
+        final llmReport = await runToolCallEval(
+          dataset: benchDataset,
+          caller: benchLlmCaller,
+        );
+        emit(
+          llmReport.toJson(),
+          'bench (llm): ${llmReport.passedCount}/${llmReport.total} lulus, '
+          'exact ${llmReport.passedExact}',
+        );
+        exitCode = llmReport.passedCount == llmReport.total ? 0 : 1;
+        return;
+      }
+      final benchReport = await runToolCallEval(
+        dataset: benchDataset,
+        caller: const HeuristicToolCallCaller().call,
+      );
+      emit(
+        benchReport.toJson(),
+        'bench (heuristic): ${benchReport.passedCount}/${benchReport.total} '
+        'lulus, exact ${benchReport.passedExact}',
+      );
+      exitCode = benchReport.passedCount == benchReport.total ? 0 : 1;
       return;
 
     case 'batch':

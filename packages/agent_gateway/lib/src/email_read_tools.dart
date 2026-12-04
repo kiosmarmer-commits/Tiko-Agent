@@ -10,7 +10,8 @@ import 'package:path/path.dart' as p;
 /// `email_read`/`email_search`/`attachment_download` yang di-defer).
 ///
 /// Klien IMAP4rev1 subset yang ditulis sendiri (tanpa dependensi baru):
-/// LOGIN, SELECT, UID SEARCH, UID FETCH (header/body/attachment), UID STORE.
+/// LOGIN, SELECT, UID SEARCH, UID FETCH (header/body/attachment), UID STORE
+/// (+FLAGS \Seen dan keyword label).
 ///
 /// Kredensial hanya dari env (injeksi map, pola sama dengan SendMessageTool):
 /// - `TIKO_IMAP_HOST` + `TIKO_IMAP_USER` + `TIKO_IMAP_PASS` (wajib)
@@ -44,14 +45,16 @@ class EmailReadTool implements Tool {
             '(cari email: all/unseen/from/subject + limit), action=read '
             '(uid → header + body text/plain), action=attachment '
             '(uid + filename → simpan file ke workspace), '
-            'action=mark_seen (uid → tandai sudah dibaca). Read-only '
-            'kecuali mark_seen (hanya +FLAGS \\Seen).',
+            'action=mark_seen (uid → tandai sudah dibaca), action=label '
+            '(uid + labels, comma-separated → tambah/hapus IMAP keyword '
+            'flags; remove=true untuk hapus). Read-only kecuali mark_seen '
+            'dan label (hanya flag/keyword, tidak mengubah isi pesan).',
         inputSchema: {
           'type': 'object',
           'properties': {
             'action': {
               'type': 'string',
-              'enum': ['list', 'read', 'attachment', 'mark_seen'],
+              'enum': ['list', 'read', 'attachment', 'mark_seen', 'label'],
               'description': 'Operasi mailbox yang dijalankan',
             },
             'query': {
@@ -73,6 +76,19 @@ class EmailReadTool implements Tool {
               'description':
                   'action=attachment: nama file attachment (bila kosong, '
                   'attachment pertama)',
+            },
+            'labels': {
+              'type': 'string',
+              'description':
+                  'action=label: keyword flag dipisah koma (mis. '
+                  '"penting,arsip"). Hanya [A-Za-z0-9_-]; system flag '
+                  '(backslash) ditolak kecuali \\Seen.',
+            },
+            'remove': {
+              'type': 'boolean',
+              'description':
+                  'action=label: true = hapus flag (-FLAGS), '
+                  'default false = tambah (+FLAGS)',
             },
           },
           'required': ['action'],
@@ -114,11 +130,13 @@ class EmailReadTool implements Tool {
               args, host, port, tls, user, pass, mailbox, ctx);
         case 'mark_seen':
           return await _markSeen(args, host, port, tls, user, pass, mailbox);
+        case 'label':
+          return await _label(args, host, port, tls, user, pass, mailbox);
         default:
           return const ToolResult(
             callId: '',
             content:
-                'error: action wajib salah dari list|read|attachment|mark_seen',
+                'error: action wajib salah dari list|read|attachment|mark_seen|label',
             isError: true,
           );
       }
@@ -364,6 +382,76 @@ class EmailReadTool implements Tool {
         content: ok
             ? 'uid=$uid ditandai \\Seen'
             : 'email: gagal menandai uid=$uid (${res.status}: ${_clip(res.text, 200)})',
+        isError: !ok,
+      );
+    } finally {
+      await conn.close();
+    }
+  }
+  static final RegExp _labelKeywordPattern = RegExp(r'^[a-zA-Z0-9_-]+$');
+
+  /// action=label: atur IMAP keyword flag via UID STORE +FLAGS/-FLAGS.
+  /// Keyword divalidasi ketat `[A-Za-z0-9_-]+` (fail-closed): system flag
+  /// ber-backslash ditolak kecuali \\Seen, sehingga tidak ada injeksi IMAP
+  /// lewat nama label.
+  Future<ToolResult> _label(
+    Map<String, dynamic> args,
+    String host,
+    int port,
+    bool tls,
+    String user,
+    String pass,
+    String mailbox,
+  ) async {
+    final uid = (args['uid'] as num?)?.toInt();
+    if (uid == null || uid < 1) {
+      return const ToolResult(
+          callId: '', content: 'error: uid wajib (≥1)', isError: true);
+    }
+    final labelsRaw = ((args['labels'] as String?) ?? '').trim();
+    if (labelsRaw.isEmpty) {
+      return const ToolResult(
+          callId: '',
+          content: 'error: labels wajib (comma-separated keyword)',
+          isError: true);
+    }
+    final keywords = <String>[];
+    for (final rawLabel in labelsRaw.split(',')) {
+      final label = rawLabel.trim();
+      if (label.isEmpty) continue;
+      if (label == r'\Seen') {
+        keywords.add(r'\Seen');
+        continue;
+      }
+      if (!label.startsWith(r'\') &&
+          _labelKeywordPattern.hasMatch(label) &&
+          label.length <= 64) {
+        keywords.add(label);
+        continue;
+      }
+      return ToolResult(
+        callId: '',
+        content:
+            'error: label "$label" tidak valid (hanya [A-Za-z0-9_-], '
+            'maks 64 karakter; system flag ditolak kecuali \\Seen)',
+        isError: true,
+      );
+    }
+    if (keywords.isEmpty) {
+      return const ToolResult(
+          callId: '', content: 'error: tidak ada label valid', isError: true);
+    }
+    final op = args['remove'] == true ? '-FLAGS' : '+FLAGS';
+    final conn = await _open(host, port, tls, user, pass, mailbox);
+    try {
+      final res = await conn.command('UID STORE $uid $op (${keywords.join(' ')})');
+      final ok = res.status == 'OK';
+      return ToolResult(
+        callId: '',
+        content: ok
+            ? 'uid=$uid ${op == '-FLAGS' ? 'hapus' : 'tambah'} flag '
+                '${keywords.join(', ')}'
+            : 'email: gagal set flag uid=$uid (${res.status}: ${_clip(res.text, 200)})',
         isError: !ok,
       );
     } finally {

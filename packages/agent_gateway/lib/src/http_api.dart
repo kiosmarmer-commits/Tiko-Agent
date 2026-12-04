@@ -38,6 +38,7 @@ class HttpApiServer {
   HttpApiServer({
     required this.onMessage,
     required this.authToken,
+    this.apiKeys = const {},
     this.host = '127.0.0.1',
     this.port = 8787,
     this.statusProvider,
@@ -198,6 +199,13 @@ class HttpApiServer {
   /// kembalikan true bila sinyal pembatalan terkirim (kooperatif).
   final Future<bool> Function(String sessionKey)? onCancelTurn;
   final String authToken;
+
+  /// API key scoped dengan role (RBAC): key → role. Role valid:
+  /// `viewer` (hanya GET/HEAD), `operator` (semua method kecuali DELETE dan
+  /// path destruktif), `admin` (akses penuh). Bearer token utama
+  /// ([authToken]) dan cookie UI selalu setara admin. Diisi dari env
+  /// `TIKO_API_KEYS` (format `key:role;key2:role2`) via [parseApiKeysSpec].
+  final Map<String, String> apiKeys;
   final String host;
   final int port;
   final Map<String, Object?> Function()? statusProvider;
@@ -1598,6 +1606,43 @@ class HttpApiServer {
     return _uiCookieAuthorized(req);
   }
 
+  /// Role API key dari header Authorization (RBAC). Null bila Bearer bukan
+  /// API key terdaftar. Perbandingan constant-time per kandidat.
+  String? _apiKeyRole(HttpRequest req) {
+    final h = req.headers.value('authorization') ?? '';
+    if (!h.startsWith('Bearer ')) return null;
+    final presented = h.substring(7);
+    for (final entry in apiKeys.entries) {
+      if (_constantTimeEquals(presented, entry.key)) {
+        return entry.value;
+      }
+    }
+    return null;
+  }
+
+  /// Kebijakan RBAC per (method, path):
+  /// - `viewer`: hanya GET/HEAD.
+  /// - `operator`: semua method kecuali DELETE dan path destruktif
+  ///   (`/v1/config`, `/v1/backup`, `/v1/auth` — termasuk turunannya).
+  /// - `admin`: akses penuh.
+  bool _roleAllowed(String role, String method, String path) {
+    switch (role) {
+      case 'admin':
+        return true;
+      case 'viewer':
+        return method == 'GET' || method == 'HEAD';
+      case 'operator':
+        if (method == 'DELETE') return false;
+        const destructivePrefixes = ['/v1/config', '/v1/backup', '/v1/auth'];
+        for (final prefix in destructivePrefixes) {
+          if (path == prefix || path.startsWith('$prefix/')) return false;
+        }
+        return true;
+      default:
+        return false;
+    }
+  }
+
   /// Same-origin web UI session (Jalur A fase 2): browser menerima cookie
   /// HttpOnly + SameSite=Strict saat memuat index UI; API menerima cookie
   /// ini sebagai pengganti Bearer sehingga pengguna tidak perlu memasukkan
@@ -1846,18 +1891,35 @@ class HttpApiServer {
       return;
     }
 
+    final apiKeyRole = _apiKeyRole(req);
     if (!_auth(req) && path != '/health') {
-      req.response.statusCode = 401;
-      req.response.write(
-        jsonEncode({
-          'ok': false,
-          'code': 'unauthorized',
-          'error': 'unauthorized',
-          'retryable': false,
-        }),
-      );
-      await req.response.close();
-      return;
+      if (apiKeyRole == null) {
+        req.response.statusCode = 401;
+        req.response.write(
+          jsonEncode({
+            'ok': false,
+            'code': 'unauthorized',
+            'error': 'unauthorized',
+            'retryable': false,
+          }),
+        );
+        await req.response.close();
+        return;
+      }
+      if (!_roleAllowed(apiKeyRole, req.method, path)) {
+        req.response.statusCode = 403;
+        req.response.write(
+          jsonEncode({
+            'ok': false,
+            'code': 'forbidden',
+            'error': 'role "$apiKeyRole" tidak diizinkan untuk '
+                '${req.method} $path',
+            'retryable': false,
+          }),
+        );
+        await req.response.close();
+        return;
+      }
     }
 
     try {
@@ -5017,4 +5079,26 @@ class HttpApiServer {
     await drainFrames();
     await res.close().catchError((_) {});
   }
+}
+
+/// Set role RBAC yang valid untuk API key.
+const Set<String> validApiRoles = {'viewer', 'operator', 'admin'};
+
+/// Parse spec `TIKO_API_KEYS` menjadi map key → role.
+///
+/// Format: `key:role[;key2:role2...]` (spasi di trim). Role tidak dikenal →
+/// key diabaikan (fail-closed); key kosong/role kosong juga diabaikan.
+Map<String, String> parseApiKeysSpec(String spec) {
+  final out = <String, String>{};
+  for (final raw in spec.split(';')) {
+    final entry = raw.trim();
+    if (entry.isEmpty) continue;
+    final idx = entry.indexOf(':');
+    if (idx <= 0 || idx == entry.length - 1) continue;
+    final key = entry.substring(0, idx).trim();
+    final role = entry.substring(idx + 1).trim().toLowerCase();
+    if (key.isEmpty || !validApiRoles.contains(role)) continue;
+    out[key] = role;
+  }
+  return out;
 }

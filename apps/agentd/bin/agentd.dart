@@ -1124,6 +1124,7 @@ Future<void> main(List<String> args) async {
     try {
       api = HttpApiServer(
         authToken: token,
+        apiKeys: parseApiKeysSpec(Platform.environment['TIKO_API_KEYS'] ?? ''),
         host: Platform.environment['API_HOST'] ?? '127.0.0.1',
         port: port,
         webhookEndpoint: webhooks,

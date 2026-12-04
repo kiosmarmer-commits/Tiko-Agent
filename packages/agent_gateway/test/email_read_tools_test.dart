@@ -324,6 +324,81 @@ void main() {
       }
     });
 
+    test('label → UID STORE +FLAGS keyword, remove → -FLAGS', () async {
+      final server = _FakeImapServer((tag, cmd, s) {
+        if (cmd.startsWith('UID STORE')) {
+          s.untagged('* 101 FETCH (FLAGS (penting arsip))');
+          s.reply(tag, 'OK selesai');
+        } else {
+          s.reply(tag, 'OK');
+        }
+      });
+      final port = await server.start();
+      try {
+        final res = await _tool(const {}, port).run({
+          'action': 'label',
+          'uid': 101,
+          'labels': 'penting, arsip',
+        }, ctx());
+        expect(res.isError, isFalse, reason: res.content);
+        expect(res.content, contains('tambah'));
+        expect(server.lastCommandStartingWith('UID STORE'),
+            'UID STORE 101 +FLAGS (penting arsip)');
+
+        final res2 = await _tool(const {}, port).run({
+          'action': 'label',
+          'uid': 101,
+          'labels': 'penting',
+          'remove': true,
+        }, ctx());
+        expect(res2.isError, isFalse, reason: res2.content);
+        expect(res2.content, contains('hapus'));
+        expect(
+            server.commands.last, 'UID STORE 101 -FLAGS (penting)');
+      } finally {
+        await server.stop();
+      }
+    });
+
+    test('label: system flag backslash ditolak (kecuali \\Seen), keyword '
+        'invalid ditolak', () async {
+      final server = _FakeImapServer((tag, cmd, s) {
+        s.reply(tag, 'OK');
+      });
+      final port = await server.start();
+      try {
+        final res = await _tool(const {}, port).run({
+          'action': 'label',
+          'uid': 101,
+          'labels': r'\Deleted',
+        }, ctx());
+        expect(res.isError, isTrue);
+        expect(res.content, contains('tidak valid'));
+        expect(
+            server.commands.any((c) => c.startsWith('UID STORE')), isFalse);
+
+        final res2 = await _tool(const {}, port).run({
+          'action': 'label',
+          'uid': 101,
+          'labels': 'label;injeksi',
+        }, ctx());
+        expect(res2.isError, isTrue);
+        expect(
+            server.commands.any((c) => c.startsWith('UID STORE')), isFalse);
+
+        final res3 = await _tool(const {}, port).run({
+          'action': 'label',
+          'uid': 101,
+          'labels': r'\Seen',
+        }, ctx());
+        expect(res3.isError, isFalse, reason: res3.content);
+        expect(server.lastCommandStartingWith('UID STORE'),
+            r'UID STORE 101 +FLAGS (\Seen)');
+      } finally {
+        await server.stop();
+      }
+    });
+
     test('login gagal → error jujur, tanpa SELECT', () async {
       final server = _FakeImapServer((tag, cmd, s) {
         if (cmd.startsWith('LOGIN')) {

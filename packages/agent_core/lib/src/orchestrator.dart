@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'interfaces.dart';
 import 'models.dart';
 import 'plan_execute.dart';
@@ -36,13 +38,48 @@ class PlanExecuteOrchestrator {
   final int maxOutcomeChars;
 
   /// Returns final combined answer.
+  ///
+  /// Durable execution: bila [resumeState] diberikan, eksekusi dilanjutkan
+  /// dari [PlanExecuteState.nextStep] (tanpa plan ulang); bila [onStateChange]
+  /// diisi, dipanggil setiap kali state berubah (setelah plan dibuat dan
+  /// setelah tiap langkah selesai) — pemanggil yang menyimpan ke disk.
+  /// Tanpa kedua parameter, perilaku persis seperti sebelumnya.
   Future<String> run({
     required String goal,
     required Session session,
     required ReplyFn reply,
+    PlanExecuteState? resumeState,
+    void Function(PlanExecuteState state)? onStateChange,
   }) async {
-    final planner = PlanExecute(llm);
-    final steps = await planner.plan(goal, maxSteps: maxSteps);
+    List<String> steps;
+    List<String> priorOutcomes;
+    int startIndex;
+    if (resumeState != null) {
+      steps = List<String>.of(resumeState.steps);
+      priorOutcomes = List<String>.of(resumeState.completedOutcomes);
+      startIndex = resumeState.nextStep.clamp(0, steps.length);
+      if (startIndex >= steps.length) {
+        return priorOutcomes.join('\n');
+      }
+      final resumePlanText = steps
+          .asMap()
+          .entries
+          .map((e) => '${e.key + 1}. ${e.value}')
+          .join('\n');
+      await reply(
+        InboundMessage(
+          channel: session.channel,
+          userKey: session.userKey,
+          sessionKey: session.id,
+          text: goal,
+        ),
+        'Melanjutkan plan (langkah ${startIndex + 1} dari ${steps.length} '
+        'tersisa):\n$resumePlanText\n\nMenjalankan langkah…',
+      );
+    } else {
+      priorOutcomes = <String>[];
+      final planner = PlanExecute(llm);
+      steps = await planner.plan(goal, maxSteps: maxSteps);
     if (steps.isEmpty) {
       await reply(
         InboundMessage(
@@ -55,24 +92,32 @@ class PlanExecuteOrchestrator {
       );
       return '';
     }
-
-    final planText = steps
-        .asMap()
-        .entries
-        .map((e) => '${e.key + 1}. ${e.value}')
-        .join('\n');
-    await reply(
-      InboundMessage(
-        channel: session.channel,
-        userKey: session.userKey,
-        sessionKey: session.id,
-        text: goal,
-      ),
-      'Rencana:\n$planText\n\nMenjalankan langkah…',
+      final planText = steps
+          .asMap()
+          .entries
+          .map((e) => '${e.key + 1}. ${e.value}')
+          .join('\n');
+      await reply(
+        InboundMessage(
+          channel: session.channel,
+          userKey: session.userKey,
+          sessionKey: session.id,
+          text: goal,
+        ),
+        'Rencana:\n$planText\n\nMenjalankan langkah…',
+      );
+      startIndex = 0;
+    }
+    var state = PlanExecuteState(
+      goal: goal,
+      steps: steps,
+      nextStep: startIndex,
+      completedOutcomes: List<String>.of(priorOutcomes),
     );
+    onStateChange?.call(state);
 
-    final outcomes = <String>[];
-    for (var i = 0; i < steps.length; i++) {
+    final outcomes = List<String>.of(priorOutcomes);
+    for (var i = startIndex; i < steps.length; i++) {
       final step = steps[i];
       final stepSession = Session(
         id: '${session.id}/plan/${i + 1}',
@@ -99,6 +144,13 @@ class PlanExecuteOrchestrator {
           ? '${stepReply.trim().substring(0, maxOutcomeChars)}…'
           : stepReply.trim();
       outcomes.add('Langkah ${i + 1}: $step → ${clipped.isEmpty ? '(kosong)' : clipped}');
+      state = PlanExecuteState(
+        goal: goal,
+        steps: steps,
+        nextStep: i + 1,
+        completedOutcomes: List<String>.of(outcomes),
+      );
+      onStateChange?.call(state);
     }
 
     final summary = StringBuffer()
@@ -114,5 +166,61 @@ class PlanExecuteOrchestrator {
       summary.toString(),
     );
     return summary.toString();
+  }
+}
+
+/// Snapshot state plan-execute untuk durable execution: disimpan pemanggil
+/// (mis. CLI ke `<data>/plan_state.json`) setiap kali state berubah, dan
+/// dimuat kembali untuk `--resume` (lanjut dari [nextStep] tanpa plan ulang).
+class PlanExecuteState {
+  PlanExecuteState({
+    required this.goal,
+    required this.steps,
+    required this.nextStep,
+    required this.completedOutcomes,
+  });
+
+  factory PlanExecuteState.fromJson(Map<String, dynamic> json) {
+    final stepsRaw = json['steps'];
+    final outcomesRaw = json['completedOutcomes'];
+    return PlanExecuteState(
+      goal: json['goal'] as String? ?? '',
+      steps: stepsRaw is List
+          ? [for (final s in stepsRaw) s.toString()]
+          : <String>[],
+      nextStep: (json['nextStep'] as num?)?.toInt() ?? 0,
+      completedOutcomes: outcomesRaw is List
+          ? [for (final s in outcomesRaw) s.toString()]
+          : <String>[],
+    );
+  }
+
+  final String goal;
+  final List<String> steps;
+
+  /// Index langkah berikutnya yang harus dijalankan (0-based); == steps.length
+  /// berarti semua langkah selesai.
+  final int nextStep;
+  final List<String> completedOutcomes;
+
+  bool get isComplete => nextStep >= steps.length;
+
+  Map<String, dynamic> toJson() => {
+        'goal': goal,
+        'steps': steps,
+        'nextStep': nextStep,
+        'completedOutcomes': completedOutcomes,
+      };
+
+  String encode() => jsonEncode(toJson());
+
+  static PlanExecuteState? tryDecode(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return PlanExecuteState.fromJson(decoded);
+      }
+    } catch (_) {} // best-effort: state korup → resume ditolak pemanggil
+    return null;
   }
 }
