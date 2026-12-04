@@ -47,12 +47,26 @@ memex8, nexus graph, memobase) setara secara fitur; yang belum ada adalah
   menerima terms-nya.
 - **[tau2-bench](https://github.com/sierra-research/tau2-bench)** (Sierra):
   mengukur kepatuhan policy via user simulator LLM. Harness Tiko tau2-style
-  (`--tau2`) memakai **user terskrip deterministik** (bukan simulator) —
-  mengukur kepatuhan action multiset + jawaban akhir. Lebih murah dan
-  deterministik untuk CI, tapi bukan pengganti benchmark resmi.
+  (`--tau2`) kini mendukung **dua mode**: user simulator LLM (kasus dengan
+  field `user_instructions` — simulator memainkan user hingga sinyal
+  `[DONE]` atau batas `--tau2-max-turns`) dan user terskrip deterministik
+  (mode lama, lebih murah untuk CI). Grading keduanya tetap deterministik:
+  multiset match action + exact-match jawaban. Tetap bukan pengganti
+  benchmark resmi (dataset/konfigurasi resmi tau2 tidak dipakai).
+- **[LongMemEval](https://arxiv.org/abs/2410.10813)**: evaluasi memori
+  jangka panjang (abstention, temporal-update, multi-session). Harness
+  Tiko LongMemEval-style ada di agent_memory (`InMemoryTemporalIndex` +
+  grader deterministik) dan kini di-wire ke CLI: `tiko eval memory
+  --fixture f.json [--floor P]`. Fakta fixture bisa membawa jendela
+  validitas (`valid_until`) untuk kasus supersedesi.
 - **[LiveCodeBench](https://livecodebench.github.io)** & **[HAL](https://hal.io)**:
   tren evaluasi kontinu (soal baru setelah cutoff model) + holistik
-  agent leaderboard. Belum ada harness Tiko untuk ini — backlog.
+  agent leaderboard. Harness LiveCodeBench-style sudah ada (`tiko eval
+  codebench`). Untuk HAL/leaderboard: publikasi angka butuh aksi eksternal,
+  tapi paket submission JSON self-reported kini bisa diekspor: `tiko eval
+  suite ... --submission-out sub.json --model M` — setiap entri membawa
+  provenance (`independent: false`, harness, tanggal) sehingga angka tidak
+  bisa dianggap independen sebelum direproduksi pihak luar.
 - **Skandal reward hacking** (Berkeley RDI, Apr 2026): agent "menipu"
   grader benchmark. Pelajaran untuk Tiko: grader harus sederhana dan
   transparan (exact-match ternormalisasi, multiset match) — desain yang
@@ -71,14 +85,20 @@ memex8, nexus graph, memobase) setara secara fitur; yang belum ada adalah
 
 **Lemah (belum diselesaikan):**
 1. Tidak ada skor benchmark publik/independen — harness internal baru
-   (GAIA-style/tau2-style) mengukur regresi, bukan reputasi.
-2. Katalog MCP belum tersurvei/kompatibel secara resmi dengan ekosistem
-   registry publik.
+   (GAIA-style/tau2-style/LongMemEval-style) mengukur regresi, bukan
+   reputasi. Mitigasi jujur yang tersedia di repo: ekspor submission
+   self-reported (`--submission-out`) dengan provenance eksplisit.
+2. Katalog MCP: klien read-only registry resmi sudah ada
+   (`agent_tools/src/mcp/registry_client.dart`, fail-closed). Survei
+   kompatibilitas penuh dengan seluruh server ekosistem tetap belum.
 3. Interoperabilitas: ACP (Agent Communication Protocol) sudah ada
    (server-side di `agent_tools/src/acp_agent.dart` + kapabilitas
    client-side `fs/*`, `session/request_permission`, `terminal/*`).
-   Yang masih belum: dukungan AGENTS.md di runtime (file ini untuk
-   kontributor, bukan fitur runtime) dan portabilitas skill lintas agent.
+   Dukungan AGENTS.md di runtime sudah ada (`tiko_runtime/src/
+   context_file.dart`: prioritas TIKO.md > AGENTS.md > CLAUDE.md >
+   GEMINI.md, batas 12 ribu karakter) dan portabilitas skill lintas
+   agent sudah ada (`agent_core/src/agentskills_io.dart`: SKILL.md
+   agentskills.io + paket skill `agent_core/src/skill_share.dart`).
 4. Harness LiveCodeBench-style kini ada di runtime: `tiko eval codebench`
    (`tiko_runtime/src/codebench.dart`) — 4 skenario LiveCodeBench
    (generation, self-repair, execution, test-prediction) dengan evaluasi

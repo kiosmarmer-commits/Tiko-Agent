@@ -142,14 +142,24 @@ Evaluation:
   eval suite [--swebench s.jsonl] [--apibank a.jsonl] [--rag f.json]
                [--gaia g.jsonl] [--gaia-limit N] [--tau2 t.jsonl]
                [--swebench-limit N] [--swebench-repo name] [--rag-k K]
-               [--label L] [--out report.json] [--markdown report.md]
-               [--baseline report.json]
+               [--tau2-max-turns N] [--label L] [--out report.json]
+               [--markdown report.md] [--baseline report.json]
+               [--submission-out sub.json --model M]
                              aggregator benchmark gabungan: SWE-bench subset
                              + tool-use (API-Bank) + RAG golden Q&A + GAIA
                              style exact-match + tau2 style tool-policy dalam
                              satu laporan JSON/Markdown (minimal satu
                              dataset; error per-section fail-soft);
-                             --baseline = gerbang regresi pasca-training
+                             --baseline = gerbang regresi pasca-training;
+                             kasus tau2 dengan user_instructions memakai
+                             user simulator LLM (bukan skrip);
+                             --submission-out = paket submission leaderboard
+                             gaya HAL (self-reported, bawa --model)
+  eval memory --fixture f.json [--floor P] [--out report.json]
+                             LongMemEval-style: akurasi memori jangka
+                             panjang per tipe (abstention, single/multi/
+                             temporal-update) atas indeks bi-temporal;
+                             --floor = exit 1 bila akurasi < P%
                              (bandingkan metrik vs laporan suite sebelumnya,
                              exit 1 saat regresi/section hilang)
   eval codebench --dataset c.jsonl [--limit N] [--cutoff YYYY-MM-DD]
@@ -1428,6 +1438,8 @@ Future<void> main(List<String> argv) async {
           gaiaLimit:
               (int.tryParse(opt('--gaia-limit') ?? '') ?? 20).clamp(1, 466),
           tau2ScriptPath: opt('--tau2'),
+          tau2MaxTurns:
+              (int.tryParse(opt('--tau2-max-turns') ?? '') ?? 12).clamp(2, 30),
         );
         try {
           final report =
@@ -1475,6 +1487,27 @@ Future<void> main(List<String> argv) async {
             f.parent.createSync(recursive: true);
             f.writeAsStringSync(report.toMarkdown());
           }
+          final submissionPath = opt('--submission-out');
+          if (submissionPath != null && submissionPath.trim().isNotEmpty) {
+            final model = (opt('--model') ?? '').trim();
+            if (model.isEmpty) {
+              stderr.writeln(
+                  '--submission-out membutuhkan --model <nama-model>');
+              exitCode = 2;
+            } else {
+              final submission = buildLeaderboardSubmission(
+                model: model,
+                entries: benchmarkSuiteToLeaderboardEntries(report),
+                runAt: report.runAt,
+                label: report.label,
+              );
+              final f = File(submissionPath.trim());
+              f.parent.createSync(recursive: true);
+              f.writeAsStringSync(
+                const JsonEncoder.withIndent('  ').convert(submission),
+              );
+            }
+          }
           final artifactDir = Directory(p.join(rt.dataDir, 'eval'))
             ..createSync(recursive: true);
           final artifact = p.join(
@@ -1489,6 +1522,64 @@ Future<void> main(List<String> argv) async {
             reportJson,
             'eval suite: section [${report.sectionsRun.join(', ')}], '
                 'laporan disimpan di $artifact',
+          );
+        } on ArgumentError catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        }
+        return;
+      }
+      // LongMemEval-style (docs/24): harness memori jangka panjang
+      // agent_memory, kini di-wire ke CLI. Seed indeks bi-temporal dari
+      // sesi fixture, lalu ukur akurasi per tipe pertanyaan.
+      if (args.isNotEmpty && args.first == 'memory') {
+        final memArgs = args.skip(1).toList();
+        String? opt(String key) => optValue(memArgs, key);
+        final fixturePath = opt('--fixture');
+        if (fixturePath == null || fixturePath.trim().isEmpty) {
+          stderr.writeln('eval memory membutuhkan --fixture <file.json>');
+          exitCode = 2;
+          return;
+        }
+        try {
+          final fixture = LongMemEvalFixture.fromFile(fixturePath.trim());
+          if (fixture.questions.isEmpty) {
+            throw ArgumentError(
+                'tidak ada pertanyaan LongMemEval di $fixturePath');
+          }
+          final memory = InMemoryTemporalIndex();
+          for (final s in fixture.sessions) {
+            for (final fact in s.facts) {
+              memory.add(
+                text: fact.text,
+                recordedAt: s.at,
+                validFrom: fact.validFrom,
+                validUntil: fact.validUntil,
+              );
+            }
+          }
+          final report =
+              await const LongMemEval().run(memory, fixture);
+          final floorPct =
+              double.tryParse(opt('--floor') ?? '') ?? 0.0;
+          final accuracyPct = report.accuracy * 100.0;
+          if (accuracyPct < floorPct) {
+            stderr.writeln(
+                'GATE GAGAL: akurasi LongMemEval $accuracyPct% < floor $floorPct%');
+            exitCode = 1;
+          }
+          final outPath = opt('--out');
+          if (outPath != null && outPath.trim().isNotEmpty) {
+            final f = File(outPath.trim());
+            f.parent.createSync(recursive: true);
+            f.writeAsStringSync(
+              const JsonEncoder.withIndent('  ').convert(report.toJson()),
+            );
+          }
+          emit(
+            report.toJson(),
+            'eval memory: ${report.correct}/${report.totalQuestions} benar '
+                '(akurasi ${accuracyPct.toStringAsFixed(1)}%)',
           );
         } on ArgumentError catch (error) {
           stderr.writeln(error.message);

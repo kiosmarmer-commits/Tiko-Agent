@@ -83,6 +83,7 @@ part 'eval_gate.dart';
 part 'benchmark_replay.dart';
 part 'codebench.dart';
 part 'benchmark_suite.dart';
+part 'hal_export.dart';
 part 'training_consent.dart';
 part 'training_dataset.dart';
 part 'training_workflow.dart';

@@ -331,4 +331,74 @@ void main() {
           reason: 'tanpa token cocok — tidak ada hit');
     });
   });
+
+  group('LongMemEvalFact parsing (TM-10)', () {
+    test('string polos dan object dengan jendela validitas', () {
+      const sessionJson = {
+        'id': 's1',
+        'at': '2026-01-01T09:00:00Z',
+        'facts': [
+          'fakta polos',
+          {
+            'text': 'fakta berbatas',
+            'valid_from': '2026-01-01T00:00:00Z',
+            'valid_until': '2026-02-01T00:00:00Z',
+          },
+        ],
+      };
+      final s = LongMemEvalSession.fromJson(sessionJson);
+      expect(s.factTexts, ['fakta polos', 'fakta berbatas']);
+      expect(s.facts[0].validUntil, isNull);
+      expect(
+          s.facts[1].validUntil,
+          DateTime.parse('2026-02-01T00:00:00Z').toUtc());
+      expect(
+          s.facts[1].validFrom,
+          DateTime.parse('2026-01-01T00:00:00Z').toUtc());
+    });
+
+    test('supersedesi via valid_until lolos harness temporal-update', () async {
+      final fixture = LongMemEvalFixture.fromJson({
+        'sessions': [
+          {
+            'id': 's1',
+            'at': '2026-01-01T09:00:00Z',
+            'facts': [
+              {
+                'text': 'kota domisili utama pelanggan: Bandung',
+                'valid_until': '2026-02-01T09:00:00Z',
+              },
+            ],
+          },
+          {
+            'id': 's2',
+            'at': '2026-02-01T09:00:00Z',
+            'facts': ['kota domisili utama pelanggan: Surabaya'],
+          },
+        ],
+        'questions': [
+          {
+            'id': 'q1',
+            'type': 'multi_session',
+            'question': 'domisili utama pelanggan kota apa',
+            'expect_terms': ['surabaya'],
+            'forbid_terms': ['bandung'],
+          },
+        ],
+      });
+      final memory = InMemoryTemporalIndex();
+      for (final s in fixture.sessions) {
+        for (final f in s.facts) {
+          memory.add(
+            text: f.text,
+            recordedAt: s.at,
+            validFrom: f.validFrom,
+            validUntil: f.validUntil,
+          );
+        }
+      }
+      final report = await const LongMemEval().run(memory, fixture);
+      expect(report.accuracy, 1.0);
+    });
+  });
 }

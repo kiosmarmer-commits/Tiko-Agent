@@ -1,4 +1,18 @@
 export 'src/tiko_runtime.dart';
+// Harness memori jangka panjang (docs/24): diekspos terbatas agar CLI
+// `tiko eval memory` dan konsumen tiko_runtime bisa memakainya tanpa
+// dependensi langsung ke agent_memory.
+export 'package:agent_memory/agent_memory.dart'
+    show
+        LongMemEval,
+        LongMemEvalFixture,
+        LongMemEvalMemory,
+        LongMemEvalReport,
+        LongMemEvalSession,
+        LongMemEvalFact,
+        LongMemEvalQuestion,
+        LongMemEvalType,
+        InMemoryTemporalIndex;
 export 'src/tiko_config.dart';
 export 'src/provider_factory.dart';
 export 'src/mcp_config_manager.dart';

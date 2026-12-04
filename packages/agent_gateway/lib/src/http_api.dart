@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:agent_core/agent_core.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'webhook_endpoint.dart';
@@ -39,6 +40,7 @@ class HttpApiServer {
     required this.onMessage,
     required this.authToken,
     this.apiKeys = const {},
+    this.apiClientIds = const {},
     this.host = '127.0.0.1',
     this.port = 8787,
     this.statusProvider,
@@ -206,6 +208,14 @@ class HttpApiServer {
   /// ([authToken]) dan cookie UI selalu setara admin. Diisi dari env
   /// `TIKO_API_KEYS` (format `key:role;key2:role2`) via [parseApiKeysSpec].
   final Map<String, String> apiKeys;
+
+  /// Identitas klien per API key (key → client id), untuk A2A per-client
+  /// auth (docs/27): task A2A dan sesi obrolan di-isolasi per klien.
+  /// Diisi dari env `TIKO_API_KEYS` (segmen ketiga `key:role:client`)
+  /// via [parseApiClientIds]. Key tanpa segmen ketiga mendapat id
+  /// deterministik `key-<12 hex sha256(key)>` saat resolve — isolasi tetap
+  /// terjadi tanpa konfigurasi tambahan.
+  final Map<String, String> apiClientIds;
   final String host;
   final int port;
   final Map<String, Object?> Function()? statusProvider;
@@ -4457,6 +4467,10 @@ class HttpApiServer {
   static const int _a2aMaxTasks = 128;
   final Map<String, Map<String, dynamic>> _a2aTasks =
       <String, Map<String, dynamic>>{};
+  /// Pemilik task (client id) — dipisah dari record task publik agar
+  /// atribut internal tidak bocor ke respons A2A. Isolasi per klien
+  /// (docs/27): klien tidak bisa melihat/membatalkan task klien lain.
+  final Map<String, String> _a2aTaskOwners = <String, String>{};
   final Map<String, Completer<void>> _a2aActiveCancels = {};
   final Map<String, StreamController<Map<String, dynamic>>> _a2aInflightEvents =
       {};
@@ -4509,6 +4523,34 @@ class HttpApiServer {
       '$prefix-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
       '${_a2aCounter = (_a2aCounter + 1) & 0xffff}';
 
+  /// Identitas klien A2A dari Bearer (docs/27 per-client auth):
+  /// - API key dengan segmen client di `TIKO_API_KEYS` → id eksplisit.
+  /// - Bearer token utama ([authToken]) / cookie UI → `default`.
+  /// - API key tanpa segmen client → `key-<12 hex sha256(key)>`
+  ///   (deterministik, tidak mengekspos key).
+  String _a2aClientId(HttpRequest req) {
+    final h = req.headers.value('authorization') ?? '';
+    if (h.startsWith('Bearer ')) {
+      final presented = h.substring(7);
+      final mapped = apiClientIds[presented];
+      if (mapped != null && mapped.isNotEmpty) return mapped;
+      if (_constantTimeEquals(presented, authToken)) return 'default';
+      for (final key in apiKeys.keys) {
+        if (_constantTimeEquals(presented, key)) {
+          final digest =
+              sha256.convert(utf8.encode(presented)).toString();
+          return 'key-${digest.substring(0, 12)}';
+        }
+      }
+    }
+    return 'default';
+  }
+
+  /// Nama sesi obrolan A2A: klien non-default diberi namespace sendiri
+  /// agar obrolan, memori, dan skills tidak tercampur antar klien.
+  static String _a2aSessionKey(String clientId, String context) =>
+      clientId == 'default' ? 'a2a:$context' : 'a2a:$clientId:$context';
+
   void _a2aRpcError(HttpRequest req, Object? id, int code, String message) {
     _json(req, {
       'jsonrpc': '2.0',
@@ -4544,15 +4586,19 @@ class HttpApiServer {
     final id = decoded['id'];
     final method = decoded['method'];
     final params = decoded['params'];
+    final clientId = _a2aClientId(req);
     if (method == 'message/send') {
-      await _a2aMessageSend(req, id, params);
+      await _a2aMessageSend(req, id, params, clientId);
       return;
     }
     if (method == 'tasks/get') {
       final p = params;
       final taskId = p is Map<String, dynamic> ? p['id'] : null;
       final task = taskId is String ? _a2aTasks[taskId] : null;
-      if (task == null) {
+      // Isolasi per klien: task klien lain dilaporkan tak dikenal —
+      // tidak membocorkan keberadaannya (-32001, bukan -32003).
+      if (task == null ||
+          taskId is String && _a2aTaskOwners[taskId] != clientId) {
         _a2aRpcError(req, id, -32001, 'Task not found: $taskId');
         return;
       }
@@ -4560,19 +4606,19 @@ class HttpApiServer {
       return;
     }
     if (method == 'tasks/list') {
-      await _a2aTasksList(req, id, params);
+      await _a2aTasksList(req, id, params, clientId);
       return;
     }
     if (method == 'tasks/cancel') {
-      await _a2aTasksCancel(req, id, params);
+      await _a2aTasksCancel(req, id, params, clientId);
       return;
     }
     if (method == 'tasks/resubscribe') {
-      await _a2aTasksResubscribe(req, id, params);
+      await _a2aTasksResubscribe(req, id, params, clientId);
       return;
     }
     if (method == 'message/stream') {
-      await _a2aMessageStream(req, id, params);
+      await _a2aMessageStream(req, id, params, clientId);
       return;
     }
     _a2aRpcError(req, id, -32601, 'Method not found: $method');
@@ -4626,6 +4672,7 @@ class HttpApiServer {
     HttpRequest req,
     Object? id,
     Object? params,
+    String clientId,
   ) async {
     final validated = _a2aValidateMessage(req, id, params);
     if (validated == null) return;
@@ -4637,15 +4684,15 @@ class HttpApiServer {
       'id': taskId,
       'contextId': context,
       'status': {'state': 'working', 'timestamp': _a2aIsoNow()},
-    });
+    }, owner: clientId);
     final cancel = Completer<void>();
     _a2aActiveCancels[taskId] = cancel;
 
     Object? failure;
     final work = onMessage(InboundMessage(
       channel: 'a2a',
-      userKey: 'a2a',
-      sessionKey: 'a2a:$context',
+      userKey: clientId == 'default' ? 'a2a' : 'a2a:$clientId',
+      sessionKey: _a2aSessionKey(clientId, context),
       text: text,
     )).then<String>((a) => a).catchError((Object e) {
       failure = e;
@@ -4666,7 +4713,7 @@ class HttpApiServer {
         'contextId': context,
         'status': {'state': 'canceled', 'timestamp': _a2aIsoNow()},
       };
-      _a2aRemember(task);
+      _a2aRemember(task, owner: clientId);
       _json(req, {'jsonrpc': '2.0', 'id': id, 'result': task});
       return;
     }
@@ -4680,7 +4727,7 @@ class HttpApiServer {
           'message': '$failure',
         },
       };
-      _a2aRemember(task);
+      _a2aRemember(task, owner: clientId);
       _json(req, {'jsonrpc': '2.0', 'id': id, 'result': task});
       return;
     }
@@ -4696,7 +4743,7 @@ class HttpApiServer {
         },
       ],
     };
-    _a2aRemember(task);
+    _a2aRemember(task, owner: clientId);
     _json(req, {'jsonrpc': '2.0', 'id': id, 'result': task});
   }
 
@@ -4708,6 +4755,7 @@ class HttpApiServer {
     HttpRequest req,
     Object? id,
     Object? params,
+    String clientId,
   ) async {
     final validated = _a2aValidateMessage(req, id, params);
     if (validated == null) return;
@@ -4741,7 +4789,7 @@ class HttpApiServer {
       'contextId': context,
       'status': {'state': 'submitted', 'timestamp': _a2aIsoNow()},
     };
-    _a2aRemember(submitted);
+    _a2aRemember(submitted, owner: clientId);
     sse(submitted);
 
     final working = <String, dynamic>{
@@ -4749,14 +4797,14 @@ class HttpApiServer {
       'contextId': context,
       'status': {'state': 'working', 'final': false, 'timestamp': _a2aIsoNow()},
     };
-    _a2aRemember(working);
+    _a2aRemember(working, owner: clientId);
     sse(working);
 
     Object? failure;
     final work = onMessage(InboundMessage(
       channel: 'a2a',
-      userKey: 'a2a',
-      sessionKey: 'a2a:$context',
+      userKey: clientId == 'default' ? 'a2a' : 'a2a:$clientId',
+      sessionKey: _a2aSessionKey(clientId, context),
       text: text,
     )).then<String>((a) => a).catchError((Object e) {
       failure = e;
@@ -4780,7 +4828,7 @@ class HttpApiServer {
           'timestamp': _a2aIsoNow(),
         },
       };
-      _a2aRemember(task);
+      _a2aRemember(task, owner: clientId);
       sse(task);
       await finish();
       return;
@@ -4796,7 +4844,7 @@ class HttpApiServer {
           'message': '$failure',
         },
       };
-      _a2aRemember(task);
+      _a2aRemember(task, owner: clientId);
       sse(task);
       await finish();
       return;
@@ -4817,7 +4865,7 @@ class HttpApiServer {
         },
       ],
     };
-    _a2aRemember(task);
+    _a2aRemember(task, owner: clientId);
     sse(task);
     await finish();
   }
@@ -4830,6 +4878,7 @@ class HttpApiServer {
     HttpRequest req,
     Object? id,
     Object? params,
+    String clientId,
   ) async {
     final p = params is Map<String, dynamic>
         ? params
@@ -4855,6 +4904,8 @@ class HttpApiServer {
     String timestampOf(Map<String, dynamic> task) =>
         ((task['status'] as Map?)?['timestamp'])?.toString() ?? '';
     final all = _a2aTasks.values
+        .where((t) =>
+            _a2aTaskOwners[t['id']?.toString()] == clientId)
         .where((t) =>
             contextId == null || t['contextId']?.toString() == contextId)
         .where((t) => status == null ||
@@ -4894,6 +4945,7 @@ class HttpApiServer {
     HttpRequest req,
     Object? id,
     Object? params,
+    String clientId,
   ) async {
     if (params is! Map<String, dynamic>) {
       _a2aRpcError(req, id, -32602, 'params harus object');
@@ -4903,6 +4955,11 @@ class HttpApiServer {
         params['id']?.toString() ?? params['taskId']?.toString() ?? '';
     if (taskId.isEmpty) {
       _a2aRpcError(req, id, -32602, 'params.id wajib string non-kosong');
+      return;
+    }
+    // Isolasi per klien: task klien lain dilaporkan tak dikenal.
+    if (_a2aTaskOwners[taskId] != clientId) {
+      _a2aRpcError(req, id, -32001, 'Task not found: $taskId');
       return;
     }
     final cancel = _a2aActiveCancels.remove(taskId);
@@ -4937,6 +4994,7 @@ class HttpApiServer {
     HttpRequest req,
     Object? id,
     Object? params,
+    String clientId,
   ) async {
     final acceptsSse =
         (req.headers.value('accept') ?? '').contains('text/event-stream');
@@ -4951,7 +5009,9 @@ class HttpApiServer {
     }
     final taskId =
         params['id']?.toString() ?? params['taskId']?.toString() ?? '';
-    if (!_a2aTasks.containsKey(taskId)) {
+    // Isolasi per klien: task klien lain dilaporkan tak dikenal.
+    if (!_a2aTasks.containsKey(taskId) ||
+        _a2aTaskOwners[taskId] != clientId) {
       _a2aRpcError(req, id, -32001, 'Task not found: $taskId');
       return;
     }
@@ -4993,10 +5053,14 @@ class HttpApiServer {
     }
   }
 
-  void _a2aRemember(Map<String, dynamic> task) {
-    _a2aTasks[task['id'] as String] = task;
+  void _a2aRemember(Map<String, dynamic> task, {String owner = 'default'}) {
+    final taskId = task['id'] as String;
+    _a2aTasks[taskId] = task;
+    _a2aTaskOwners[taskId] = owner;
     while (_a2aTasks.length > _a2aMaxTasks) {
-      _a2aTasks.remove(_a2aTasks.keys.first);
+      final evicted = _a2aTasks.keys.first;
+      _a2aTasks.remove(evicted);
+      _a2aTaskOwners.remove(evicted);
     }
   }
 
@@ -5096,12 +5160,37 @@ Map<String, String> parseApiKeysSpec(String spec) {
   for (final raw in spec.split(';')) {
     final entry = raw.trim();
     if (entry.isEmpty) continue;
-    final idx = entry.indexOf(':');
-    if (idx <= 0 || idx == entry.length - 1) continue;
-    final key = entry.substring(0, idx).trim();
-    final role = entry.substring(idx + 1).trim().toLowerCase();
+    final parts = entry.split(':');
+    if (parts.length < 2) continue;
+    final key = parts[0].trim();
+    // Format `key:role` atau `key:role:client` (segmen ketiga = id klien
+    // A2A, dipakai [parseApiClientIds]) — keduanya diterima di sini.
+    final role = parts[1].trim().toLowerCase();
     if (key.isEmpty || !validApiRoles.contains(role)) continue;
     out[key] = role;
+  }
+  return out;
+}
+
+/// Parse segmen identitas klien opsional dari spesifikasi API key
+/// (`key:role:client;key2:role2`). Return key → client id; key tanpa
+/// segmen ketiga tidak masuk hasil (id-nya diturunkan saat resolve).
+Map<String, String> parseApiClientIds(String spec) {
+  final out = <String, String>{};
+  for (final raw in spec.split(';')) {
+    final entry = raw.trim();
+    if (entry.isEmpty) continue;
+    final parts = entry.split(':');
+    if (parts.length < 3) continue;
+    final key = parts[0].trim();
+    final role = parts[1].trim().toLowerCase();
+    final clientId = parts.sublist(2).join(':').trim();
+    if (key.isEmpty ||
+        !validApiRoles.contains(role) ||
+        clientId.isEmpty) {
+      continue;
+    }
+    out[key] = clientId;
   }
   return out;
 }
