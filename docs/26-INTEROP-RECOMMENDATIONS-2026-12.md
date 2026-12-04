@@ -20,15 +20,22 @@ keamanan repo (docs/12 fase-12, docs/19 §3.1).
 Implementasi (`packages/agent_gateway/lib/src/http_api.dart`):
 
 - `GET /.well-known/agent-card.json` — Agent Card (nama via
-  `HttpApiServer(a2aAgentName: …)`, capabilities `streaming: false`,
+  `HttpApiServer(a2aAgentName: …)`, capabilities `streaming: true`,
   security bearer).
 - `POST /v1/a2a` — JSON-RPC 2.0: `message/send` (jalankan turn via
-  `onMessage`, session `a2a:<contextId>`), `tasks/get` (task in-memory,
-  FIFO cap 128), error `-32700/-32600/-32601/-32602/-32001`.
+  `onMessage`, session `a2a:<contextId>`), `message/stream` (SSE
+  `text/event-stream` + `cache-control: no-cache`; urutan event
+  task `submitted` → status-update `working` (`final: false`) →
+  `artifact-update` + status-update `completed`/`failed`
+  (`final: true`)), `tasks/get` (task in-memory,
+  FIFO cap 128), error `-32700/-32600/-32601/-32602/-32001`. Validasi
+  params bersama lewat `_a2aValidateMessage`; error `-32602` dikirim
+  sebagai JSON biasa sebelum header SSE dibuka.
 - Perbaikan `_isStatic` agar `/.well-known/` tidak ditelan handler file
   statis (root cause bug 404 pertama).
 
-Test: `packages/agent_gateway/test/http_api_a2a_test.dart`.
+Test: `packages/agent_gateway/test/http_api_a2a_test.dart` (termasuk
+urutan SSE streaming dan task tersimpan via `tasks/get`).
 
 ## §2 — (reserved) integrasi channel tambahan
 
@@ -84,6 +91,17 @@ Implementasi:
   webhook yang sudah ada dapat mengobservasi.
 
 Test: `packages/tiko_runtime/test/tool_hooks_test.dart`.
+
+Lanjutan (GUI-PH): CRUD live aturan tool hook lewat REST
+`GET/POST/PATCH/DELETE /v1/tool-hooks*` (`TikoRuntime.toolHookAddRule/
+toolHookUpdateRule/toolHookRemoveRule`, persist ke `tool_hooks:` via
+`ConfigStore.replaceKey`, event `tool_hook.updated`) dan halaman GUI
+**Tool hooks** (apps/agent_flutter `tool_hooks_view.dart`, route
+`AppRoute.toolHooks`) — tanpa restart daemon.
+
+Test tambahan: `packages/agent_gateway/test/http_api_tool_hooks_test.dart`
+(501/400/CRUD/401) + `apps/agent_flutter/test/tool_hooks_repository_test.dart`
+dan `tool_hooks_view_test.dart`.
 
 ## §5 — Skill permissions (R4)
 
