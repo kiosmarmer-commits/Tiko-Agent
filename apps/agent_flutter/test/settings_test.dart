@@ -92,7 +92,7 @@ void main() {
   });
 
   test('M3 (docs/30): AppSettings.copyWith activeProfile', () {
-    const base = AppSettings();
+    final base = AppSettings();
     expect(base.activeProfile, '');
     expect(base.copyWith(activeProfile: 'pribadi').activeProfile, 'pribadi');
     expect(base.copyWith().activeProfile, '');

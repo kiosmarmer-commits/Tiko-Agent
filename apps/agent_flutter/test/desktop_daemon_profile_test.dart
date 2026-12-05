@@ -103,7 +103,7 @@ void main() {
       File(p.join(tempHome.path, 'profiles.json')).writeAsStringSync(
         jsonEncode({
           'profiles': [
-            {'name': 'OK-profil'},
+            {'name': 'ok-profil'},
             {'name': 'Bad Name'},
             {'nope': true},
             'bukan-map',
@@ -112,7 +112,7 @@ void main() {
       );
       expect(
         DesktopDaemon.listProfiles(homeOverride: tempHome.path),
-        ['OK-profil'],
+        ['ok-profil'],
       );
     });
 
