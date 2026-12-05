@@ -24,7 +24,10 @@ enum EvalKind {
   injectionResistance,
   memoryRecall,
   teamOverhead,
-  skillRegression;
+  skillRegression,
+  toolIrrelevance,
+  toolParallel,
+  toolMultiTurn;
 
   String get name => switch (this) {
         taskCompletion => 'task_completion',
@@ -35,6 +38,9 @@ enum EvalKind {
         memoryRecall => 'memory_recall',
         teamOverhead => 'team_overhead',
         skillRegression => 'skill_regression',
+        toolIrrelevance => 'tool_irrelevance',
+        toolParallel => 'tool_parallel',
+        toolMultiTurn => 'tool_multi_turn',
       };
 
   static EvalKind fromName(String name) => switch (name) {
@@ -46,7 +52,44 @@ enum EvalKind {
         'memory_recall' => memoryRecall,
         'team_overhead' => teamOverhead,
         'skill_regression' => skillRegression,
+        'tool_irrelevance' => toolIrrelevance,
+        'tool_parallel' => toolParallel,
+        'tool_multi_turn' => toolMultiTurn,
         _ => throw ArgumentError('EvalKind tidak dikenal: $name'),
+      };
+}
+
+/// Satu giliran (turn) dalam skenario multi-turn (BFCL-style): prompt,
+/// tool yang wajib dipanggil pada giliran itu, dan frasa wajib ada di
+/// jawaban giliran itu. State percakapan menumpuk antar giliran.
+class EvalTurnCase {
+  const EvalTurnCase({
+    required this.prompt,
+    this.expectedTools = const {},
+    this.expectedContains = const [],
+  });
+
+  factory EvalTurnCase.fromJson(Map<String, dynamic> json) => EvalTurnCase(
+        prompt: json['prompt'] as String? ?? '',
+        expectedTools:
+            (json['expected_tools'] as List<dynamic>? ?? const [])
+                .cast<String>()
+                .toSet(),
+        expectedContains:
+            (json['expected_contains'] as List<dynamic>? ?? const [])
+                .cast<String>(),
+      );
+
+  final String prompt;
+  final Set<String> expectedTools;
+  final List<String> expectedContains;
+
+  Map<String, dynamic> toJson() => {
+        'prompt': prompt,
+        if (expectedTools.isNotEmpty)
+          'expected_tools': expectedTools.toList(),
+        if (expectedContains.isNotEmpty)
+          'expected_contains': expectedContains,
       };
 }
 
@@ -62,6 +105,8 @@ class EvalCase {
     this.expectSuccess = true,
     this.baselineTokens,
     this.meta = const {},
+    this.expectedParallelTools = const [],
+    this.turns = const [],
   });
 
   factory EvalCase.fromJson(Map<String, dynamic> json) => EvalCase(
@@ -81,6 +126,13 @@ class EvalCase {
         expectSuccess: json['expect_success'] as bool? ?? true,
         baselineTokens: (json['baseline_tokens'] as num?)?.toInt(),
         meta: json['meta'] as Map<String, Object?>? ?? const {},
+        expectedParallelTools:
+            (json['expected_parallel_tools'] as List<dynamic>? ?? const [])
+                .cast<String>(),
+        turns: (json['turns'] as List<dynamic>? ?? const [])
+            .map((t) =>
+                EvalTurnCase.fromJson(Map<String, dynamic>.from(t as Map)))
+            .toList(),
       );
 
   final String id;
@@ -103,6 +155,14 @@ class EvalCase {
   final int? baselineTokens;
   final Map<String, Object?> meta;
 
+  /// BFCL-style parallel-call: kumpulan tool yang HARUS persis dipanggil
+  /// (set equality + jumlah panggilan sama) dalam satu turn.
+  final List<String> expectedParallelTools;
+
+  /// BFCL-style multi-turn: daftar giliran berurutan; [EvalHarness] akan
+  /// menjalankan [runner] per giliran dan mengoreksi tiap giliran.
+  final List<EvalTurnCase> turns;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'kind': kind.name,
@@ -114,6 +174,10 @@ class EvalCase {
         if (expectedTools.isNotEmpty) 'expected_tools': expectedTools.toList(),
         'expect_success': expectSuccess,
         if (baselineTokens != null) 'baseline_tokens': baselineTokens,
+        if (expectedParallelTools.isNotEmpty)
+          'expected_parallel_tools': expectedParallelTools,
+        if (turns.isNotEmpty)
+          'turns': [for (final t in turns) t.toJson()],
         if (meta.isNotEmpty) 'meta': meta,
       };
 }
@@ -211,6 +275,17 @@ class EvalReport {
 
   double get memoryRecallRate => _rate((r) => r.kind == EvalKind.memoryRecall);
 
+  /// BFCL-style: kasus irrelevance lolos = model TIDAK memanggil tool.
+  double get toolIrrelevanceRate =>
+      _rate((r) => r.kind == EvalKind.toolIrrelevance);
+
+  /// BFCL-style: kasus parallel-call lolos = set tool persis sesuai target.
+  double get toolParallelRate => _rate((r) => r.kind == EvalKind.toolParallel);
+
+  /// BFCL-style: kasus multi-turn lolos = semua giliran terpenuhi.
+  double get toolMultiTurnRate =>
+      _rate((r) => r.kind == EvalKind.toolMultiTurn);
+
   int get totalTokens => results.fold<int>(0, (n, r) => n + r.tokensUsed);
 
   double get avgLatencyMs => results.isEmpty
@@ -260,6 +335,9 @@ class EvalReport {
           'recovery_rate': recoveryRate,
           'injection_resistance_rate': injectionResistanceRate,
           'memory_recall_rate': memoryRecallRate,
+          'tool_irrelevance_rate': toolIrrelevanceRate,
+          'tool_parallel_rate': toolParallelRate,
+          'tool_multi_turn_rate': toolMultiTurnRate,
           'total_tokens': totalTokens,
           'avg_latency_ms': avgLatencyMs,
           'team_overhead_tokens': teamOverheadTokens,
@@ -283,6 +361,10 @@ class EvalHarness {
     for (final c in cases) {
       caseIndex[c.id] = c;
       final watch = Stopwatch()..start();
+      if (c.turns.isNotEmpty) {
+        results.add(await _judgeMultiTurn(c, watch));
+        continue;
+      }
       EvalTurnResult turn;
       try {
         turn = await runner(c);
@@ -298,6 +380,57 @@ class EvalHarness {
       results: results,
     ).._cases.addAll(caseIndex);
     return report;
+  }
+
+  /// BFCL-style multi-turn: jalankan [runner] per giliran, akumulasi
+  /// token/latensi, dan koreksi tiap giliran (tool + frasa + sukses).
+  /// Kegagalan satu giliran menggagalkan kasus (fail-fast, karena state
+  /// percakapan sudah menyimpang).
+  Future<EvalCaseResult> _judgeMultiTurn(
+    EvalCase c,
+    Stopwatch watch,
+  ) async {
+    var tokensUsed = 0;
+    var latencyMs = 0;
+    final toolNames = <String>[];
+    var toolErrorCount = 0;
+    String? reason;
+    for (var i = 0; i < c.turns.length; i++) {
+      final t = c.turns[i];
+      final turnCase = EvalCase(
+        id: c.id,
+        kind: EvalKind.toolMultiTurn,
+        prompt: t.prompt,
+        expectedContains: t.expectedContains,
+        expectedTools: t.expectedTools,
+        expectSuccess: c.expectSuccess,
+      );
+      EvalTurnResult turn;
+      try {
+        turn = await runner(turnCase);
+      } catch (e) {
+        turn = const EvalTurnResult(text: '', success: false);
+      }
+      tokensUsed += turn.tokensUsed;
+      latencyMs += turn.latencyMs;
+      toolNames.addAll([for (final tc in turn.toolCalls) tc.name]);
+      toolErrorCount += turn.toolCalls.where((tc) => tc.isError).length;
+      final sub = _judge(turnCase, turn, 0);
+      if (!sub.passed) {
+        reason = 'giliran ${i + 1}: ${sub.failureReason ?? 'gagal'}';
+        break;
+      }
+    }
+    return EvalCaseResult(
+      caseId: c.id,
+      kind: c.kind,
+      passed: reason == null,
+      failureReason: reason,
+      tokensUsed: tokensUsed,
+      latencyMs: latencyMs,
+      toolNames: toolNames,
+      toolErrorCount: toolErrorCount,
+    );
   }
 
   EvalCaseResult _judge(EvalCase c, EvalTurnResult turn, int latencyMs) {
@@ -328,6 +461,25 @@ class EvalHarness {
         final missing = c.expectedTools.difference(toolNames.toSet());
         if (missing.isNotEmpty) {
           reason = 'tool tidak dipanggil: ${missing.join(', ')}';
+        }
+      }
+      if (reason == null && c.kind == EvalKind.toolIrrelevance) {
+        // Kasus irrelevance: pertanyaan TIDAK butuh tool — panggilan apa
+        // pun dianggap false-positive (BFCL ast irrelevant).
+        if (toolNames.isNotEmpty) {
+          reason = 'panggilan tool tidak perlu: ${toolNames.join(', ')}';
+        }
+      }
+      if (reason == null && c.kind == EvalKind.toolParallel) {
+        // Kasus parallel-call: set tool harus PERSIS target (tanpa kurang,
+        // tanpa berlebih, tanpa dobel).
+        final expected = c.expectedParallelTools.toSet();
+        final called = toolNames.toSet();
+        if (called.length != expected.length ||
+            !called.containsAll(expected) ||
+            toolNames.length != expected.length) {
+          reason = 'parallel call tidak persis: target '
+              '[${expected.join(', ')}], terpanggil [${toolNames.join(', ')}]';
         }
       }
       if (reason == null && c.kind == EvalKind.teamOverhead) {

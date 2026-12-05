@@ -132,6 +132,125 @@ class CredentialManager {
     await _save();
   }
 
+  /// Rotasi terjadwal berbasis TTL (R2): hapus semua entri yang usianya
+  /// (sejak [CredentialEntry.createdAt]) melampaui [maxAge]. Kredensial
+  /// kadaluarsa dicabut dari pool — bukan sekadar ditandai — sehingga
+  /// token long-lived tidak diam-diam dipakai selamanya. Idempoten:
+  /// menjalankan dua kali tanpa entri kadaluarsa tidak menulis ulang
+  /// storage. Mengembalikan daftar id yang dihapus (untuk audit/CLI).
+  Future<List<String>> enforceRotation({
+    required Duration maxAge,
+    DateTime? now,
+  }) async {
+    final reference = (now ?? DateTime.now()).toUtc();
+    final removed = <String>[];
+    for (final provider in _credentials.keys.toList()) {
+      final entries = _credentials[provider]!;
+      final expired = entries
+          .where((e) => reference.difference(e.createdAt) > maxAge)
+          .map((e) => e.id)
+          .toList();
+      if (expired.isEmpty) continue;
+      entries.removeWhere((e) => expired.contains(e.id));
+      removed.addAll(expired);
+    }
+    if (removed.isNotEmpty) await _save();
+    return removed;
+  }
+
+  /// Statistik pool kredensial (R1): ringkasan per-provider TANPA nilai
+  /// key — aman untuk snapshot Security Center dan output CLI.
+  List<CredentialProviderStats> stats() {
+    final result = <CredentialProviderStats>[];
+    for (final entry in _credentials.entries) {
+      final entries = entry.value;
+      DateTime? oldest;
+      DateTime? newestUsed;
+      var usage = 0;
+      var failures = 0;
+      for (final e in entries) {
+        if (oldest == null || e.createdAt.isBefore(oldest)) {
+          oldest = e.createdAt;
+        }
+        final lu = e.lastUsed;
+        if (lu != null && (newestUsed == null || lu.isAfter(newestUsed))) {
+          newestUsed = lu;
+        }
+        usage += e.usageCount;
+        failures += e.failures;
+      }
+      result.add(CredentialProviderStats(
+        provider: entry.key,
+        count: entries.length,
+        totalUsage: usage,
+        totalFailures: failures,
+        oldestCreatedAt: oldest,
+        newestLastUsed: newestUsed,
+      ));
+    }
+    result.sort((a, b) => a.provider.compareTo(b.provider));
+    return result;
+  }
+
+  /// Entri satu provider dalam bentuk aman-tampil (key dimasking) —
+  /// dipakai CLI `credential list/show` dan status OAuth.
+  List<CredentialEntryView> entriesForProvider(String provider) {
+    return [
+      for (final e in _credentials[provider] ?? const <CredentialEntry>[])
+        CredentialEntryView(
+          id: e.id,
+          name: e.name,
+          maskedKey: e.maskedKey,
+          model: e.model,
+          usageCount: e.usageCount,
+          failures: e.failures,
+          createdAt: e.createdAt,
+          lastUsed: e.lastUsed,
+        ),
+    ];
+  }
+
+  /// Cari satu entri berdasar id dalam bentuk aman-tampil (key dimasking);
+  /// null bila id tidak dikenal.
+  CredentialEntryView? findCredential(String id) {
+    for (final entries in _credentials.values) {
+      for (final e in entries) {
+        if (e.id == id) {
+          return CredentialEntryView(
+            id: e.id,
+            name: e.name,
+            maskedKey: e.maskedKey,
+            model: e.model,
+            usageCount: e.usageCount,
+            failures: e.failures,
+            createdAt: e.createdAt,
+            lastUsed: e.lastUsed,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Catat rotasi manual (R1 CLI `credential rotate`): pengguna mengganti
+  /// nilai secret di penyedia lalu mencatatnya di sini — usia TTL
+  /// disetel ulang (createdAt = sekarang) dan counter usage/failures
+  /// dibersihkan. Melempar [StateError] bila id tidak dikenal.
+  Future<void> markRotated(String id, {DateTime? now}) async {
+    for (final entries in _credentials.values) {
+      for (final e in entries) {
+        if (e.id == id) {
+          e.createdAt = (now ?? DateTime.now()).toUtc();
+          e.usageCount = 0;
+          e.failures = 0;
+          await _save();
+          return;
+        }
+      }
+    }
+    throw StateError('Kredensial tidak dikenal: $id');
+  }
+
   /// Get a credential for a provider (with rotation)
   Future<CredentialEntry?> getCredential({
     required String provider,
@@ -467,6 +586,69 @@ class CredentialManager {
 }
 
 /// Rotation strategies for credential selection
+/// Ringkasan pool kredensial satu provider (tanpa nilai key).
+class CredentialProviderStats {
+  const CredentialProviderStats({
+    required this.provider,
+    required this.count,
+    this.totalUsage = 0,
+    this.totalFailures = 0,
+    this.oldestCreatedAt,
+    this.newestLastUsed,
+  });
+
+  final String provider;
+  final int count;
+  final int totalUsage;
+  final int totalFailures;
+  final DateTime? oldestCreatedAt;
+  final DateTime? newestLastUsed;
+
+  Map<String, dynamic> toJson() => {
+        'provider': provider,
+        'count': count,
+        'total_usage': totalUsage,
+        'total_failures': totalFailures,
+        'oldest_created_at': oldestCreatedAt?.toIso8601String(),
+        'newest_last_used': newestLastUsed?.toIso8601String(),
+      };
+}
+
+/// Tampilan aman satu entri kredensial: key selalu dimasking, tidak ada
+/// jalur untuk mengekspos nilai asli lewat CLI/snapshot.
+class CredentialEntryView {
+  const CredentialEntryView({
+    required this.id,
+    required this.name,
+    required this.maskedKey,
+    this.model,
+    this.usageCount = 0,
+    this.failures = 0,
+    this.createdAt,
+    this.lastUsed,
+  });
+
+  final String id;
+  final String name;
+  final String maskedKey;
+  final String? model;
+  final int usageCount;
+  final int failures;
+  final DateTime? createdAt;
+  final DateTime? lastUsed;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'masked_key': maskedKey,
+        if (model != null) 'model': model,
+        'usage_count': usageCount,
+        'failures': failures,
+        'created_at': createdAt?.toIso8601String(),
+        'last_used': lastUsed?.toIso8601String(),
+      };
+}
+
 enum RotationStrategy {
   /// Select credentials in round-robin order
   roundRobin,
@@ -502,7 +684,7 @@ class CredentialEntry {
   final String name;
   final String? model;
   final Map<String, dynamic> metadata;
-  final DateTime createdAt;
+  DateTime createdAt;
   DateTime? lastUsed;
   int usageCount;
   int failures;

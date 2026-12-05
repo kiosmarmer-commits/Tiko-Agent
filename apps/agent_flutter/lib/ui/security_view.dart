@@ -133,6 +133,14 @@ class _SafetyCard extends StatelessWidget {
                     : loc.credsPlaintext,
                 status: snapshot.sealedStorage,
               ),
+              // R1 (docs/31): ukuran pool kredensial + TTL rotasi
+              // terjadwal — hanya angka, tanpa nilai key.
+              _Pill(
+                label:
+                    'creds ${snapshot.credentialTotal} @ ${snapshot.credentialProviders} provider'
+                    '${snapshot.credentialMaxAgeDays > 0 ? ' · TTL ${snapshot.credentialMaxAgeDays}d' : ''}',
+                status: true,
+              ),
             ],
           ),
           const SizedBox(height: 6),

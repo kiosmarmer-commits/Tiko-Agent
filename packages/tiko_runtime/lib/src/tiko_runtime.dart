@@ -1427,6 +1427,9 @@ class TikoRuntime {
       ..register(InvariantDeclareTool(guard: invariantGuard))
       ..register(InvariantCheckTool(guard: invariantGuard))
       ..register(SecretBrokerTool(sandbox: sandbox))
+      // R3 (docs/31): kueri DB read-only via CLI host — fail-closed
+      // tanpa binary/credential; env disuntik agar test deterministik.
+      ..register(DbQueryTool(secretSource: () => effectiveEnv))
       ..register(ClaimTool(ledger: evidence))
       ..register(VerifyClaimsTool(ledger: evidence))
       ..register(DeferQuestionTool(store: deferred))
@@ -1458,6 +1461,7 @@ class TikoRuntime {
       ))
       ..register(KanbanTool(KanbanBoard(p.join(dataDir, 'kanban.json'))))
       ..register(WorktreeTool(WorktreeManager(repoRoot: workspace)));
+
     final gitRunner = GitCommandRunner(workspaceRoot: workspace);
     registry
       ..register(CodeContextTool(workspaceRoot: workspace))
@@ -1483,6 +1487,10 @@ class TikoRuntime {
       ..register(DeleteFileTool(workspaceRoot: workspace))
       ..register(FileWatchTool(workspaceRoot: workspace))
       ..register(DataParseTool(workspaceRoot: workspace))
+      // R4a (docs/31): spreadsheet OOXML — baca/tulis .xlsx di workspace
+      // deterministik (paket archive, tanpa dependensi baru).
+      ..register(const XlsxReadTool())
+      ..register(const XlsxWriteTool())
       ..register(WebhookPostTool())
       // Kategori tool yang di-defer (docs/23): push notification, OCR
       // lokal via tesseract, kalender ICS, dan upload WebDAV. Semua
@@ -1490,6 +1498,10 @@ class TikoRuntime {
       ..register(NotifyPushTool())
       ..register(OcrLocalTool())
       ..register(const CalendarIcsTool())
+      // R4b (docs/31): kalender dua arah — tulis ICS lokal + Google
+      // Calendar REST opt-in (token via env:VAR, fail-closed).
+      ..register(const CalendarIcsWriteTool())
+      ..register(CalendarGcalTool(env: effectiveEnv))
       ..register(UploadWebdavTool())
       // Kategori extended (docs/29): html_select, doc_extract, upload_s3,
       // mlx_convert — implementasi penuh, fail-closed tanpa kredensial.
@@ -1638,6 +1650,68 @@ class TikoRuntime {
       rotationStrategy: RotationStrategy.leastUsed,
     );
     await credentialManager.initialize();
+
+    // R7 (docs/31): validasi koneksi OAuth dari config — koneksi tidak
+    // valid dilewati dengan catatan (ConfigIssue non-fatal), tidak
+    // menggagalkan startup.
+    final oauthConfigs = <String, OAuthConnectionConfig>{};
+    for (final entry in cfg.oauthConnections.entries) {
+      try {
+        oauthConfigs[entry.key] =
+            OAuthConnectionConfig.fromMap(entry.key, entry.value);
+      } on ArgumentError catch (e) {
+        issues.add(ConfigIssue(
+          'oauth.connections.${entry.key}',
+          e.message ?? 'koneksi OAuth tidak valid',
+          fatal: false,
+        ));
+      }
+    }
+
+    // R2 (docs/31): rotasi terjadwal berbasis TTL — kredensial yang usianya
+    // melampaui `agent.credential_max_age_days` (default 90, 0 = off) di-revoke
+    // dari pool saat startup. Nilai negatif diperlakukan sebagai off.
+    if (cfg.credentialMaxAgeDays > 0) {
+      try {
+        await credentialManager.enforceRotation(
+          maxAge: Duration(days: cfg.credentialMaxAgeDays),
+        );
+      } catch (_) {
+        // best-effort: kegagalan enforce tidak boleh menggagalkan startup
+      }
+    }
+
+    // R7 (docs/31): layer OAuth generik — koneksi dari `oauth.connections`
+    // (client_id via env ref), token diserahkan ke CredentialManager
+    // (provider `oauth:<name>`) sehingga ikut tersegel saat
+    // TIKO_SECRET_PASSPHRASE disetel. Tanpa konfigurasi -> fail-closed.
+    registry
+      ..register(OauthStatusTool(
+        connections: oauthConfigs,
+        tokenStatus: (name) {
+          final entries =
+              credentialManager.entriesForProvider('oauth:$name');
+          if (entries.isEmpty) return const {'token_present': false};
+          return {
+            'token_present': true,
+            'expires_hint': entries.first.lastUsed?.toIso8601String(),
+          };
+        },
+      ))
+      ..register(OauthConnectTool(
+        connections: oauthConfigs,
+        env: effectiveEnv,
+        onToken: (connection, accessToken, refreshToken, expiresAt) =>
+            credentialManager.addCredential(
+          provider: 'oauth:$connection',
+          key: accessToken,
+          name: 'oauth-token',
+          metadata: {
+            'has_refresh': refreshToken != null,
+            if (expiresAt != null) 'expires_at': expiresAt.toIso8601String(),
+          },
+        ),
+      ));
     
     // Initialize Fallback Manager (P0 - Critical)
     final fallbackConfig = const FallbackConfig(
@@ -5067,6 +5141,9 @@ class TikoRuntime {
       'sandbox': sandboxKind.name,
       'credentials': {
         'sealed_storage': sealed,
+        'max_age_days': config.credentialMaxAgeDays,
+        'total': credentialManager.stats().fold<int>(0, (n, s) => n + s.count),
+        'providers': credentialManager.stats().length,
       },
       'plugins': [
         for (final plugin in pluginItems)

@@ -1059,6 +1059,9 @@ class SecuritySnapshot {
     this.auditTotal = 0,
     this.auditRecent = const [],
     this.activeSessions = 0,
+    this.credentialTotal = 0,
+    this.credentialProviders = 0,
+    this.credentialMaxAgeDays = 0,
   });
 
   final bool safeMode;
@@ -1085,6 +1088,12 @@ class SecuritySnapshot {
   final List<Map<String, dynamic>> auditRecent;
   final int activeSessions;
 
+  /// R1 (docs/31): jumlah kredensial pool + provider terdaftar (tanpa
+  /// nilai key), dan usia maksimum TTL (hari; 0 = rotasi terjadwal off).
+  final int credentialTotal;
+  final int credentialProviders;
+  final int credentialMaxAgeDays;
+
   factory SecuritySnapshot.fromMap(Map<String, dynamic> map) {
     final safety = map['safety'] as Map? ?? const {};
     final credentials = map['credentials'] as Map? ?? const {};
@@ -1092,12 +1101,16 @@ class SecuritySnapshot {
     final rate = map['rate_anomaly'] as Map? ?? const {};
     final guard = map['guard'] as Map? ?? const {};
     final audit = map['audit'] as Map? ?? const {};
+    final credStats = map['credentials'] as Map? ?? const {};
     return SecuritySnapshot(
       safeMode: safety['safe_mode'] == true,
       panic: safety['panic'] == true,
       stopRequested: safety['stop_requested'] == true,
       sandbox: '${map['sandbox'] ?? 'unknown'}',
       sealedStorage: credentials['sealed_storage'] == true,
+      credentialTotal: (credStats['total'] as num?)?.toInt() ?? 0,
+      credentialProviders: (credStats['providers'] as num?)?.toInt() ?? 0,
+      credentialMaxAgeDays: (credStats['max_age_days'] as num?)?.toInt() ?? 0,
       plugins: [
         for (final p in map['plugins'] as List? ?? const [])
           SecurityPluginItem.fromMap(Map<String, dynamic>.from(p as Map)),

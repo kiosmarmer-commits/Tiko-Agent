@@ -11,6 +11,7 @@ import 'package:tiko_tui/tiko_tui.dart';
 import 'package:tiko/batch_cli.dart';
 import 'package:tiko/settings_menu.dart';
 import 'package:tiko/setup_wizard.dart';
+import 'package:tiko/credential_cli.dart';
 import 'package:tiko/profile_cli.dart';
 import 'package:tiko/tiko_cli.dart';
 import 'package:tiko/self_update.dart';
@@ -96,6 +97,14 @@ Profile (multi-home, docs/30):
   profile delete NAME [--purge] [--yes]
                              unregister (default); --purge hapus home
                              (wajib konfirmasi/--yes)
+
+Credentials (pool kredensial, docs/31):
+  credential list [--json]   daftar kredensial (key selalu dimasked)
+  credential show <ID|PROVIDER>
+                             detail satu entri / semua entri provider
+  credential rotate <ID>     catat rotasi manual (usia TTL disetel ulang)
+  credential revoke <ID> [--yes]
+                             cabut kredensial dari pool
 
 Safety:
   approvals [--all]          daftar approval daemon aktif
@@ -260,6 +269,7 @@ const _helpTopics = <String, List<String>>{
   'route': ['Perintah utama'],
   'status': ['Perintah utama'],
   'profile': ['Profile'],
+  'credential': ['Profile'],
   'config': ['Config'],
   'settings': ['Config'],
   'context': ['Config'],
@@ -404,6 +414,17 @@ Future<void> main(List<String> argv) async {
   // M2 (docs/30): manajemen profil tidak butuh runtime/config aktif.
   if (cmd == 'profile') {
     exitCode = await runProfileCommand(args: args, jsonOut: jsonOut);
+    return;
+  }
+
+  // R1 (docs/31): manajemen kredensial pool juga tanpa runtime penuh;
+  // storage mengikuti home profil (`--profile`) atau TIKO_HOME.
+  if (cmd == 'credential') {
+    exitCode = await runCredentialCommand(
+      args: args,
+      jsonOut: jsonOut,
+      profile: parsed.profile,
+    );
     return;
   }
 

@@ -30,6 +30,21 @@ wajib.
   (hanya tampil bila ada profil terdaftar), preferensi `ui.activeProfile`
   tersimpan lokal, dan desktop app me-bootstrap daemon pada home profil yang
   dipilih saat aplikasi dimulai ulang. i18n EN=ID lengkap.
+- Infrastruktur tool & kredensial R1-R7 (docs/31): CLI
+  `tiko credential list|show|rotate|revoke` (key selalu dimasked, ikut home
+  profil), TTL + rotasi terjadwal pool kredensial
+  (`agent.credential_max_age_days`, default 90, 0=off) yang di-enforce saat
+  startup, stats kredensial di Security Center (GUI + `GET /v1/security`),
+  tool `db_query` read-only via CLI host (psql/mysql/sqlite3 dengan guard
+  `BEGIN READ ONLY` / `mode=ro` / whitelist statement / kredensial wajib
+  `env:VAR`), tool `xlsx_read`/`xlsx_write` (OOXML tanpa dependensi baru),
+  `calendar_ics_write` + `calendar_gcal` (REST v3, opt-in token env:VAR),
+  eval BFCL-style di harness (`tool_irrelevance`, `tool_parallel`,
+  `tool_multi_turn` + rate di summary), dan OAuth generik
+  `oauth_connect`/`oauth_status` (authorization code + PKCE, loopback
+  127.0.0.1, token disimpan ke credential store, konfigurasi YAML
+  `oauth.connections`). R5 (lazy tool-schema) sudah ada sebelumnya
+  (tool_search + tool_subset) - diverifikasi tanpa perubahan.
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 

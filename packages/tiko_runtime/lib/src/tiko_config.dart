@@ -1040,6 +1040,24 @@ class OutboundWebhookConfig {
   final List<String> events;
 }
 
+/// R7 (docs/31): parse `oauth.connections.<name>` sebagai raw map —
+/// validasi HTTPS/env-ref dilakukan di OAuthConnectionConfig.fromMap.
+Map<String, Map<String, dynamic>> _parseOauthConnections(dynamic root) {
+  if (root is! Map) return const {};
+  final oauth = root['oauth'];
+  if (oauth is! Map) return const {};
+  final connections = oauth['connections'];
+  if (connections is! Map) return const {};
+  final result = <String, Map<String, dynamic>>{};
+  for (final entry in connections.entries) {
+    if (entry.value is Map) {
+      result['${entry.key}'] =
+          Map<String, dynamic>.from(entry.value as Map);
+    }
+  }
+  return result;
+}
+
 class TikoConfig {
   TikoConfig({
     this.profile = 'default',
@@ -1064,6 +1082,7 @@ class TikoConfig {
     this.httpDomainAllowlist = const [],
     this.a2uiOpenUrlAllow = const [],
     this.mcpServers = const [],
+    this.oauthConnections = const {},
     this.mcpAnswerServerRequests = false,
     this.mcpLazySchemas = false,
     this.mcpAllowFlaggedTools = false,
@@ -1087,6 +1106,7 @@ class TikoConfig {
     this.maxToolCalls = 30,
     this.toolSubsetThreshold = 24,
     this.toolSubsetK = 20,
+    this.credentialMaxAgeDays = 90,
     this.contextCompaction = true,
     this.compactorThresholdRatio = 0.7,
     this.compactorKeepLastN = 6,
@@ -1469,6 +1489,14 @@ class TikoConfig {
   /// [toolSubsetK] relevant specs plus `tool_search`.
   final int toolSubsetThreshold;
   final int toolSubsetK;
+
+  /// R2 (docs/31): usia maksimum kredensial pool (hari) sebelum
+  /// di-revoke otomatis saat startup runtime. 0 = nonaktif.
+  final int credentialMaxAgeDays;
+
+  /// R7 (docs/31): koneksi OAuth generik dari YAML `oauth.connections`
+  /// (raw map per koneksi; tipe aman divalidasi di agent_tools).
+  final Map<String, Map<String, dynamic>> oauthConnections;
 
   /// ALG-05 kompresi konteks: false mematikan compactor (riwayat penuh
   /// selalu dikirim ke provider), true mengaktifkan ringkasan otomatis.
@@ -2494,6 +2522,8 @@ class TikoConfig {
       maxToolCalls: intOf(agent['max_tool_calls'], 30),
       toolSubsetThreshold: intOf(agent['tool_subset_threshold'], 24),
       toolSubsetK: intOf(agent['tool_subset_k'], 20),
+      credentialMaxAgeDays: intOf(agent['credential_max_age_days'], 90),
+      oauthConnections: _parseOauthConnections(root),
       contextCompaction: agent['context_compaction'] is! bool
           ? true
           : (agent['context_compaction'] as bool),
