@@ -1,4 +1,5 @@
 export 'src/tiko_runtime.dart';
+export 'src/profile_store.dart';
 // Harness memori jangka panjang (docs/24): diekspos terbatas agar CLI
 // `tiko eval memory` dan konsumen tiko_runtime bisa memakainya tanpa
 // dependensi langsung ke agent_memory.

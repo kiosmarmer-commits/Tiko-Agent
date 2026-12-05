@@ -11,6 +11,7 @@ import 'package:tiko_tui/tiko_tui.dart';
 import 'package:tiko/batch_cli.dart';
 import 'package:tiko/settings_menu.dart';
 import 'package:tiko/setup_wizard.dart';
+import 'package:tiko/profile_cli.dart';
 import 'package:tiko/tiko_cli.dart';
 import 'package:tiko/self_update.dart';
 import 'package:tiko/training_cycle.dart';
@@ -84,6 +85,17 @@ Config:
   config diff [--revision N]
   config history
   config rollback <revision>
+
+Profile (multi-home, docs/30):
+  profile list [--json]      daftar profil + penanda aktif
+  profile show [NAME]        detail profil (default: profil aktif)
+  profile create NAME [--home PATH] [--description TEKS]
+                             buat profil + home terisolasi (config/data
+                             sendiri; bootstrap provider mock)
+  profile use NAME           tandai profil aktif untuk perintah baru
+  profile delete NAME [--purge] [--yes]
+                             unregister (default); --purge hapus home
+                             (wajib konfirmasi/--yes)
 
 Safety:
   approvals [--all]          daftar approval daemon aktif
@@ -247,6 +259,7 @@ const _helpTopics = <String, List<String>>{
   'mission': ['Perintah utama'],
   'route': ['Perintah utama'],
   'status': ['Perintah utama'],
+  'profile': ['Profile'],
   'config': ['Config'],
   'settings': ['Config'],
   'context': ['Config'],
@@ -358,7 +371,7 @@ String? _siblingAgentdBinary() {
 
 Future<void> main(List<String> argv) async {
   final parsed = parseTikoArgs(argv);
-  final configPath = parsed.configPath;
+  var configPath = parsed.configPath;
   final jsonOut = parsed.jsonOut;
   final safe = parsed.safe;
   final probe = parsed.probe;
@@ -386,6 +399,30 @@ Future<void> main(List<String> argv) async {
   if (cmd == 'version') {
     stdout.writeln('tiko $tikoVersion');
     return;
+  }
+
+  // M2 (docs/30): manajemen profil tidak butuh runtime/config aktif.
+  if (cmd == 'profile') {
+    exitCode = await runProfileCommand(args: args, jsonOut: jsonOut);
+    return;
+  }
+
+  // M2 (docs/30): `--profile NAME` -> jalankan dalam home profil terdaftar
+  // (config/data/secret terisolasi). Profil menimpa TIKO_HOME/TIKO_CONFIG.
+  if (parsed.profile != null) {
+    try {
+      final resolved = await resolveRunProfile(flagProfile: parsed.profile!);
+      configPath = resolved.configPath;
+      if (resolved.envConflict ||
+          parsed.configPath != 'config/agent.yaml') {
+        stderr.writeln('Peringatan: --profile "${parsed.profile}" menimpa '
+            'TIKO_CONFIG/--config eksplisit (profil menang).');
+      }
+    } on ProfileStoreException catch (error) {
+      stderr.writeln('$error');
+      exitCode = 2;
+      return;
+    }
   }
 
   void emit(Object data, String text) {
