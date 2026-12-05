@@ -67,6 +67,46 @@ providers:
   static bool get isDesktopPlatform =>
       Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
+  /// M3 (docs/30): nama profil valid — sama polanya dengan ProfileStore di
+  /// tiko_runtime (anti path-traversal).
+  static bool isValidProfileName(String name) =>
+      RegExp(r'^[a-z0-9][a-z0-9_-]{0,31}$').hasMatch(name);
+
+  /// M3 (docs/30): home profil terdaftar — `<agentHome>/profiles/<name>`.
+  /// Null bila nama kosong/tidak valid (berarti pakai home default).
+  static String? profileHome(String? profileName, {String? homeOverride}) {
+    final name = (profileName ?? '').trim();
+    if (name.isEmpty || !isValidProfileName(name)) return null;
+    return p.join(agentHome(homeOverride: homeOverride), 'profiles', name);
+  }
+
+  /// M3 (docs/30): daftar nama profil dari registry
+  /// `<agentHome>/profiles.json` — best-effort, `[]` bila registry tidak
+  /// ada/korup atau platform tidak mendukung akses file (web/Android).
+  static List<String> listProfiles({String? homeOverride}) {
+    try {
+      final f = File(p.join(
+          agentHome(homeOverride: homeOverride), 'profiles.json'));
+      if (!f.existsSync()) return const [];
+      final decoded = jsonDecode(f.readAsStringSync());
+      if (decoded is! Map<String, dynamic>) return const [];
+      final raw = decoded['profiles'];
+      if (raw is! List) return const [];
+      final names = <String>[];
+      for (final entry in raw) {
+        if (entry is Map<String, dynamic> &&
+            entry['name'] is String &&
+            isValidProfileName(entry['name'] as String)) {
+          names.add(entry['name'] as String);
+        }
+      }
+      names.sort();
+      return names;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Per-user agent home: `TIKO_HOME` env override, else `~/.tiko-agent`.
   static String agentHome({String? homeOverride}) {
     final env = Platform.environment;

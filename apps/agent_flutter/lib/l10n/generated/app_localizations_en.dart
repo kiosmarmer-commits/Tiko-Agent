@@ -276,6 +276,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionConnection => 'Connection';
 
   @override
+  String get profileLabel => 'Profile';
+
+  @override
+  String get profileDefault => 'Default';
+
+  @override
+  String get profileRestartHint => 'Applies after the app restarts.';
+
+  @override
   String get invalidUrl => 'Enter a valid HTTP(S) URL.';
 
   @override

@@ -590,6 +590,24 @@ abstract class AppLocalizations {
   /// **'Koneksi'**
   String get sectionConnection;
 
+  /// No description provided for @profileLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profileLabel;
+
+  /// No description provided for @profileDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get profileDefault;
+
+  /// No description provided for @profileRestartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies after the app restarts.'**
+  String get profileRestartHint;
+
   /// No description provided for @invalidUrl.
   ///
   /// In id, this message translates to:

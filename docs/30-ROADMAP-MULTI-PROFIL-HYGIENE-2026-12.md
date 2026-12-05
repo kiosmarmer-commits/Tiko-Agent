@@ -1,11 +1,12 @@
 # 30 — Roadmap Multi-Profil & Hygiene Rilis
 
-> **Catatan status:** dokumen ini adalah **rencana kerja** (belum implementasi).
-> Semua fase di §3 dan §4 berstatus "rencana" sampai PR terkait merge.
+> **Catatan status:** H1–H3 (PR #321) serta M1–M3 (PR #322 dan PR GUI
+> profile switcher) sudah terimplementasi dan merge ke `main`. Fase M4–M5
+> masih berstatus "rencana" sampai PR terkait merge.
 > Source dan test tetap menjadi kontrak implementasi; jangan klaim "implemented"
 > sebelum bukti test ada di `main`.
 
-**Terakhir diperbarui:** 5 Desember 2026 (setelah merge PR #318 dan #319).
+**Terakhir diperbarui:** 5 Desember 2026 (M1–M3 multi-profil terimplementasi; M4–M5 menyusul).
 
 ## 0. Prinsip
 
@@ -123,13 +124,13 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 
 | Fase | Judul | Status | Ringkasan |
 |---|---|---|---|
-| M1 | `ProfileStore` + registry | Rencana | Model, CRUD, validasi nama, atomic write, test unit — lihat §3.1 |
-| M2 | CLI `tiko profile*` + resolusi | Rencana | Flag `--profile`, env, wiring config/data dir, smoke — lihat §3.2 |
-| M3 | GUI switcher + spawn per profil | Rencana | Dropdown, `activeProfile`, `lastConnection` per profil, i18n — lihat §3.3 |
+| M1 | `ProfileStore` + registry | ✅ selesai (PR #322) | Model, CRUD, validasi nama, atomic write, test unit — lihat §3.1 |
+| M2 | CLI `tiko profile*` + resolusi | ✅ selesai (PR #322) | Flag `--profile`, env, wiring config/data dir, smoke — lihat §3.2 |
+| M3 | GUI switcher + spawn per profil | ✅ selesai (PR ini) | Dropdown, `activeProfile`, `lastConnection` per profil, i18n — lihat §3.3 |
 | M4 | Persistensi token opt-in | Rencana | Simpan token ke SecretStore profil, default off — lihat §3.4 |
 | M5 | Docs + index | Rencana | UPDATE docs/00-INDEX, docs/08, INSTALL — lihat §3.5 |
 
-### 3.1 M1 — ProfileStore
+### 3.1 M1 — ProfileStore (selesai — PR #322)
 
 - Lokasi: `packages/tiko_runtime/lib/src/profile_store.dart` (murni Dart, I/O
   di-inject agar test deterministik — pola sama dengan `SwarmControl(persistPath:)`).
@@ -140,7 +141,7 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 - Acceptance: `dart test` di paket `tiko_runtime` lulus; test korupsi file →
   error jelas; test nested/traversal → ditolak.
 
-### 3.2 M2 — CLI
+### 3.2 M2 — CLI (selesai — PR #322)
 
 - `tiko profile list|show|create|use|delete` (+ `--json` mengikuti kontrak JSON CLI).
 - Flag `--profile NAME` diterima semua command; resolusi §2.2 dipanggil sekali
@@ -148,7 +149,7 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 - Acceptance: smoke `tiko profile create/list/use` di test CLI; `config show`
   menampilkan home efektif; tanpa registry → output identik dengan main hari ini.
 
-### 3.3 M3 — GUI
+### 3.3 M3 — GUI (selesai — PR ini)
 
 - `AppSettings.activeProfile` + settings UI (dropdown) + `DesktopDaemon` per profil.
 - Widget test: pindah profil mengubah home yang dioper ke spawn; paritas i18n

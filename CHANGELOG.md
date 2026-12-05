@@ -11,7 +11,19 @@ wajib.
 
 ## [Unreleased]
 
-- Belum ada entri.
+### Added
+
+- Multi-profil M1–M2 (PR #322): registry `profiles.json` di
+  `<TIKO_HOME|~/.tiko-agent>` dengan atomic write + fail-closed pada registry
+  korup, validasi nama `^[a-z0-9][a-z0-9_-]{0,31}$`, dan CLI
+  `tiko profile list|show|create|use|delete` (`--json` ikut kontrak JSON CLI).
+  Flag `--profile NAME` diterima semua command (prioritas: `--profile` >
+  `TIKO_PROFILE` > registry active > legacy); data config/workspace/secret
+  terisolasi per home profil.
+- Multi-profil M3 (PR GUI): dropdown pemilih profil di panel Koneksi Settings
+  (hanya tampil bila ada profil terdaftar), preferensi `ui.activeProfile`
+  tersimpan lokal, dan desktop app me-bootstrap daemon pada home profil yang
+  dipilih saat aplikasi dimulai ulang. i18n EN=ID lengkap.
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 

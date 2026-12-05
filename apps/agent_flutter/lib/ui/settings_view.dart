@@ -27,6 +27,7 @@ class SettingsView extends StatefulWidget {
     this.backupCard,
     this.onOpenHooks,
     this.daemonStatus,
+    this.profileNames = const [],
   });
 
   final AppSettings settings;
@@ -46,6 +47,10 @@ class SettingsView extends StatefulWidget {
   /// Status daemon dari `GET /v1/status` (GUI-P1-08): ditampilkan
   /// read-only — config daemon immutable saat hidup (ubah config + restart).
   final Map<String, dynamic>? daemonStatus;
+
+  /// M3 (docs/30): nama profil terdaftar (dari registry). Kosong = sembunyi
+  /// (web/Android atau belum ada profil) — perilaku lama tetap utuh.
+  final List<String> profileNames;
 
   @override
   State<SettingsView> createState() => _SettingsViewState();
@@ -191,6 +196,36 @@ class _SettingsViewState extends State<SettingsView> {
             key: _formKey,
             child: Column(
               children: [
+                if (widget.profileNames.isNotEmpty)
+                  ListTile(
+                    key: const Key('settings-profile'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.account_circle_outlined),
+                    title: Text(loc.profileLabel),
+                    subtitle: Text(
+                      loc.profileRestartHint,
+                      style: TextStyle(
+                          color: SimpulTheme.mutedText(brightness)),
+                    ),
+                    trailing: DropdownButton<String>(
+                      value: ['', ...widget.profileNames]
+                              .contains(widget.settings.activeProfile)
+                          ? widget.settings.activeProfile
+                          : '',
+                      items: [
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(loc.profileDefault),
+                        ),
+                        for (final name in widget.profileNames)
+                          DropdownMenuItem(value: name, child: Text(name)),
+                      ],
+                      onChanged: (value) => _update(
+                        widget.settings.copyWith(
+                            activeProfile: value ?? ''),
+                      ),
+                    ),
+                  ),
                 TextFormField(
                   controller: baseC,
                   keyboardType: TextInputType.url,

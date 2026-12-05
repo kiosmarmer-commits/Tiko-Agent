@@ -107,8 +107,14 @@ Future<void> main() async {
   // agentd daemon so the app works without a manually started daemon. Falls
   // back to the dart-define connection settings when bootstrap does not apply
   // (web/Android) or fails.
+  final settings = await AppSettings.load();
+  // M3 (docs/30): profil aktif menentukan home daemon yang di-bootstrap
+  // (config/data/secret terisolasi per profil). Null = home default.
+  final profileHomePath =
+      kIsWeb ? null : DesktopDaemon.profileHome(settings.activeProfile);
   try {
     final conn = await DesktopDaemon.ensure(
+      homeOverride: profileHomePath,
       binaryOverride: const String.fromEnvironment(
         'AGENTD_BIN',
         defaultValue: '',
@@ -121,12 +127,16 @@ Future<void> main() async {
   } catch (_) {
     // Bootstrap is best-effort; the manual connection settings still work.
   }
-  final settings = await AppSettings.load();
+  // M3 (docs/30): daftar profil untuk dropdown Settings — best-effort,
+  // kosong di web/Android atau tanpa registry.
+  final profileNames =
+      kIsWeb ? const <String>[] : DesktopDaemon.listProfiles();
   runApp(
     AgentApp(
       initialBaseUrl: base,
       initialToken: token,
       initialSettings: settings,
+      initialProfileNames: profileNames,
     ),
   );
 }
@@ -137,11 +147,16 @@ class AgentApp extends StatefulWidget {
     required this.initialBaseUrl,
     required this.initialToken,
     required this.initialSettings,
+    this.initialProfileNames = const [],
   });
 
   final String initialBaseUrl;
   final String initialToken;
   final AppSettings initialSettings;
+
+  /// M3 (docs/30): daftar profil dari registry untuk dropdown Settings
+  /// (kosong di web/Android atau tanpa registry).
+  final List<String> initialProfileNames;
 
   @override
   State<AgentApp> createState() => _AgentAppState();
@@ -151,6 +166,7 @@ class _AgentAppState extends State<AgentApp> {
   late String baseUrl;
   late String token;
   late AppSettings settings = widget.initialSettings;
+  late List<String> profileNames = widget.initialProfileNames;
   late AgentApiClient client;
   late AgentRepository repo;
   late ChatController chat;
@@ -2211,6 +2227,7 @@ class _AgentAppState extends State<AgentApp> {
           baseUrl: baseUrl,
           token: token,
           online: chat.online,
+          profileNames: profileNames,
           onConnect: updateConnection,
           onSettingsChanged: _applySettings,
           daemonCard: _DaemonStatusCard(),

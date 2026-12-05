@@ -276,6 +276,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get sectionConnection => 'Koneksi';
 
   @override
+  String get profileLabel => 'Profil';
+
+  @override
+  String get profileDefault => 'Bawaan';
+
+  @override
+  String get profileRestartHint => 'Berlaku setelah aplikasi dimulai ulang.';
+
+  @override
   String get invalidUrl => 'Masukkan URL HTTP(S) yang valid.';
 
   @override
