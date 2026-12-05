@@ -1,6 +1,6 @@
 # 15 — Roadmap Setara & Unggul vs AI Agent Lain
 
-> **Catatan status:** dokumen ini adalah roadmap implementasi untuk menaikkan kapabilitas Tiko-Agent ke level setara (lalu unggul) dibanding agen AI mainstream, berdasarkan analisa gap (lihat `HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md` dan `docs/12`). Source dan test adalah kontrak implementasi.
+> **Catatan status:** dokumen ini adalah roadmap implementasi untuk menaikkan kapabilitas Tiko-Agent ke level setara (lalu unggul) dibanding agen AI mainstream, berdasarkan analisa gap (lihat `HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md` dan `docs/12`). Source dan test adalah kontrak implementasi. Lanjutan seri berikutnya — algoritma self-model fase 51+ — ada di [docs/33](33-ROADMAP-SELF-MODEL-ALGORITMA-2026-12.md).
 
 **Terakhir diperbarui:** November 2026.
 
