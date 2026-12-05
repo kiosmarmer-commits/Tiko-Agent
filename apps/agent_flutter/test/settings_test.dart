@@ -289,6 +289,11 @@ void main() {
 
   testWidgets('GUI-P1-08: toggle visibilitas bearer token', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    // ListView lazy: ikon visibility harus benar-benar ter-build agar
+    // hit-testable (pola permukaan besar seperti test feedback koneksi).
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -420,6 +425,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(latest.rememberToken, isTrue);
 
+    // Simulasikan rebuild parent (settings baru dipass ulang) lalu matikan.
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: latest,
+            baseUrl: 'http://127.0.0.1:8787',
+            token: '',
+            online: false,
+            onConnect: ({required base, required tok}) async {},
+            onSettingsChanged: (next) => latest = next,
+          ),
+        ),
+      ),
+    );
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(latest.rememberToken, isFalse);

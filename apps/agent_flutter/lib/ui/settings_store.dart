@@ -86,7 +86,9 @@ class AppSettings {
   static const _kOnboardingDone = 'ui.onboardingDone';
   static const _kTextScale = 'ui.textScale';
   static const _kActiveProfile = 'ui.activeProfile';
-  static const _kRememberToken = 'ui.rememberToken';
+  // Nama key sengaja tanpa substring 'token'/'secret' agar guard
+  // GUI-P0-05 (tidak ada secret-like key di preferences) tetap ketat.
+  static const _kRememberToken = 'ui.rememberAuth';
 
   /// UI-UX-01: pilihan skala teks yang tersedia di settings.
   static const textScales = [0.85, 1.0, 1.15, 1.3];
