@@ -111,4 +111,59 @@ void main() {
     expect(report['harvested'], 0);
     expect(File(out).existsSync(), isFalse);
   });
+
+  group('harvestFailureEvals (S21/fase 50 — eval regresi dari kegagalan)', () {
+    test('panen hanya sesi gagal, expect_success false, dedupe, skip internal',
+        () async {
+      final dir = Directory('${base.path}/trajectories')..createSync();
+      File('${dir.path}/traj.jsonl').writeAsStringSync([
+        jsonEncode(entry('f1', 'deploy ke staging gagal', 'error',
+            success: false, tools: ['shell_exec'])),
+        jsonEncode(entry('f2', 'deploy ke staging gagal', 'error lagi',
+            success: false)),
+        jsonEncode(entry('f3', '/perintah internal', 'gagal', success: false)),
+        jsonEncode(entry('ok1', 'tugas sukses', 'ok')),
+      ].join('\n'));
+      final out = '${base.path}/failures.jsonl';
+      final report = await harvestFailureEvals(
+        trajectoryDir: dir.path,
+        outPath: out,
+      );
+      expect(report['harvested'], 1);
+      expect(report['skipped_successful'], 1);
+      expect(report['skipped_internal'], 1);
+      expect(report['duplicates'], 1);
+      expect(report['wrote_file'], isTrue);
+
+      final line =
+          jsonDecode(File(out).readAsLinesSync().first) as Map<String, dynamic>;
+      expect(line['prompt'], 'deploy ke staging gagal');
+      expect(line['expect_success'], isFalse);
+    });
+
+    test('tanpa kegagalan: file tidak ditulis, report jujur', () async {
+      final dir = Directory('${base.path}/trajectories')..createSync();
+      File('${dir.path}/traj.jsonl')
+          .writeAsStringSync('${jsonEncode(entry('x', 'sukses', 'ok'))}\n');
+      final out = '${base.path}/failures.jsonl';
+      final report = await harvestFailureEvals(
+        trajectoryDir: dir.path,
+        outPath: out,
+      );
+      expect(report['harvested'], 0);
+      expect(report['skipped_successful'], 1);
+      expect(File(out).existsSync(), isFalse);
+    });
+
+    test('anti-timpa: file output yang sudah ada ditolak', () async {
+      final dir = Directory('${base.path}/trajectories')..createSync();
+      File('${dir.path}/traj.jsonl')
+          .writeAsStringSync("${jsonEncode(entry('x', 'gagal', 'no', success: false))}\n");
+      final out = File('${base.path}/failures.jsonl')..writeAsStringSync('x');
+      expect(
+        () => harvestFailureEvals(trajectoryDir: dir.path, outPath: out.path),
+        throwsArgumentError,
+      );
+    });
+  });
 }

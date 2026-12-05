@@ -747,8 +747,18 @@ class ToolMakerCfg {
     this.enabled = true,
     this.maxTests = 8,
     this.maxCommandParts = 12,
+    this.autoEnabled = false,
+    this.autoMissedThreshold = 3,
+    this.autoErrorThreshold = 5,
+    this.autoCooldownMinutes = 360,
+    this.autoMaxPerDay = 2,
+    this.cacheEnabled = true,
   })  : assert(maxTests >= 1 && maxTests <= 16),
-        assert(maxCommandParts >= 2 && maxCommandParts <= 32);
+        assert(maxCommandParts >= 2 && maxCommandParts <= 32),
+        assert(autoMissedThreshold >= 2 && autoMissedThreshold <= 20),
+        assert(autoErrorThreshold >= 2 && autoErrorThreshold <= 50),
+        assert(autoCooldownMinutes >= 1 && autoCooldownMinutes <= 60 * 24 * 7),
+        assert(autoMaxPerDay >= 1 && autoMaxPerDay <= 20);
 
   /// Default on (Fase 37): setiap pemanggilan tetap wajib konfirmasi
   /// approval (risk high + never cache), contract tests fail-closed tanpa
@@ -761,6 +771,62 @@ class ToolMakerCfg {
 
   /// Cap jumlah bagian command sandbox.
   final int maxCommandParts;
+
+  /// Fase 50 — pemicu otonom: auto-trigger pipeline saat missed-tool /
+  /// tool-error berulang. Default off (LLM + instalasi tool nyata).
+  final bool autoEnabled;
+
+  /// Ambang pemanggilan tool yang tidak terdaftar sebelum auto-trigger.
+  final int autoMissedThreshold;
+
+  /// Ambang error tool terdaftar yang sama sebelum auto-trigger.
+  final int autoErrorThreshold;
+
+  /// Cooldown percobaan per-signature (menit).
+  final int autoCooldownMinutes;
+
+  /// Batas instalasi otonom per hari.
+  final int autoMaxPerDay;
+
+  /// Fase 50 — cache lintas-instansi tool `made_*` (manifest ber-checksum,
+  /// contract tests wajib lulus saat load). Default on bila enabled.
+  final bool cacheEnabled;
+}
+
+/// Fase 50 — evolusi prompt reflektif (GEPA/AutoGuide-style): refleksi
+/// trajektori → kandidat guideline → A/B tugas golden → promosi fail-closed.
+/// Default off — satu siklus memanggil LLM + menjalankan eval nyata.
+class PromptEvolutionCfg {
+  const PromptEvolutionCfg({
+    this.enabled = false,
+    this.repeats = 2,
+    this.maxTasks = 12,
+    this.minImprovement = 0.05,
+    this.maxGuidelineChars = 1200,
+    this.maxLedgerEntries = 50,
+  })  : assert(repeats >= 1 && repeats <= 5),
+        assert(maxTasks >= 1 && maxTasks <= 100),
+        assert(minImprovement >= 0 && minImprovement <= 0.5),
+        assert(maxGuidelineChars >= 100 && maxGuidelineChars <= 8000),
+        assert(maxLedgerEntries >= 5 && maxLedgerEntries <= 500);
+
+  /// Default off — aktifkan eksplisit via `prompt_evolution.enabled: true`.
+  final bool enabled;
+
+  /// Pengulangan evaluasi interleaved per tugas.
+  final int repeats;
+
+  /// Batas jumlah tugas golden per siklus.
+  final int maxTasks;
+
+  /// Kenaikan weighted-rate minimum agar kandidat dipromosikan.
+  final double minImprovement;
+
+  /// Batas panjang teks guideline.
+  final int maxGuidelineChars;
+
+  /// Batas jumlah entri ledger.
+  final int maxLedgerEntries;
 }
 
 /// Fase 38 — Routines (paritas Grok Bot "observe → retain → rerun"): rekam
@@ -1156,6 +1222,7 @@ class TikoConfig {
     this.graphRag = const GraphRagCfg(),
     this.groupChat = const GroupChatCfg(),
     this.toolMaker = const ToolMakerCfg(),
+    this.promptEvolution = const PromptEvolutionCfg(),
     this.routine = const RoutineCfg(),
     this.authorizationMemory = const AuthorizationMemoryCfg(),
     this.reviewLearnings = const ReviewLearningsCfg(),
@@ -1293,6 +1360,9 @@ class TikoConfig {
 
   /// Fase 38 — routines (default off).
   final RoutineCfg routine;
+
+  /// Fase 50 — evolusi prompt reflektif GEPA/AutoGuide-style (default off).
+  final PromptEvolutionCfg promptEvolution;
 
   /// Fase 39 — smart approvals authorization memory (default off).
   final AuthorizationMemoryCfg authorizationMemory;
@@ -2491,6 +2561,7 @@ class TikoConfig {
       graphRag: _parseGraphRag(root),
       groupChat: _parseGroupChat(root),
       toolMaker: _parseToolMaker(root),
+      promptEvolution: _parsePromptEvolution(root),
       routine: _parseRoutine(root),
       authorizationMemory: _parseAuthorizationMemory(root),
       reviewLearnings: _parseReviewLearnings(root),
@@ -3475,11 +3546,60 @@ class TikoConfig {
     if (sec is! YamlMap) return const ToolMakerCfg();
     final tests = sec['max_tests'];
     final parts = sec['max_command_parts'];
+    final missed = sec['auto_missed_threshold'];
+    final errors = sec['auto_error_threshold'];
+    final cooldown = sec['auto_cooldown_minutes'];
+    final perDay = sec['auto_max_per_day'];
     return ToolMakerCfg(
       enabled: sec['enabled'] is bool ? sec['enabled'] as bool : true,
       maxTests: tests is int && tests >= 1 && tests <= 16 ? tests : 8,
       maxCommandParts:
           parts is int && parts >= 2 && parts <= 32 ? parts : 12,
+      autoEnabled:
+          sec['auto_enabled'] is bool ? sec['auto_enabled'] as bool : false,
+      autoMissedThreshold:
+          missed is int && missed >= 2 && missed <= 20 ? missed : 3,
+      autoErrorThreshold:
+          errors is int && errors >= 2 && errors <= 50 ? errors : 5,
+      autoCooldownMinutes: cooldown is int &&
+              cooldown >= 1 &&
+              cooldown <= 60 * 24 * 7
+          ? cooldown
+          : 360,
+      autoMaxPerDay:
+          perDay is int && perDay >= 1 && perDay <= 20 ? perDay : 2,
+      cacheEnabled:
+          sec['cache_enabled'] is bool ? sec['cache_enabled'] as bool : true,
+    );
+  }
+
+  /// Parser `prompt_evolution:` (fase 50, GEPA-style). Fail-open: scalar
+  /// invalid memakai default tanpa menggagalkan start.
+  static PromptEvolutionCfg _parsePromptEvolution(YamlMap root) {
+    final sec = root['prompt_evolution'];
+    if (sec is! YamlMap) return const PromptEvolutionCfg();
+    final repeats = sec['repeats'];
+    final maxTasks = sec['max_tasks'];
+    final minImp = sec['min_improvement'];
+    final maxChars = sec['max_guideline_chars'];
+    final maxLedger = sec['max_ledger_entries'];
+    return PromptEvolutionCfg(
+      enabled: sec['enabled'] is bool ? sec['enabled'] as bool : false,
+      repeats: repeats is int && repeats >= 1 && repeats <= 5 ? repeats : 2,
+      maxTasks:
+          maxTasks is int && maxTasks >= 1 && maxTasks <= 100 ? maxTasks : 12,
+      minImprovement:
+          minImp is num && minImp >= 0 && minImp <= 0.5
+              ? minImp.toDouble()
+              : 0.05,
+      maxGuidelineChars:
+          maxChars is int && maxChars >= 100 && maxChars <= 8000
+              ? maxChars
+              : 1200,
+      maxLedgerEntries:
+          maxLedger is int && maxLedger >= 5 && maxLedger <= 500
+              ? maxLedger
+              : 50,
     );
   }
 

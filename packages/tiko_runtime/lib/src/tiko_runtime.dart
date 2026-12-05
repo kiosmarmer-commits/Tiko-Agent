@@ -22,6 +22,9 @@ import 'deep_solve.dart';
 import 'graph_rag_tool.dart';
 import 'group_chat.dart';
 import 'tool_maker_pipeline.dart';
+import 'tool_maker_trigger.dart';
+import 'forged_tool_cache.dart';
+import 'prompt_evolution.dart';
 import 'idle_consolidation.dart';
 import 'raptor_tool.dart';
 import 'skill_benchmark.dart';
@@ -844,6 +847,17 @@ class TikoRuntime {
   /// Fase 38 — perekam langkah tool-call untuk routines; null bila config
   /// `routine:` off.
   RoutineRecorder? routineRecorder;
+
+  /// Fase 50 — pemicu otonom tool maker (LATM auto-trigger); non-null hanya
+  /// bila `tool_maker.enabled` + `tool_maker.auto_enabled` + LLM auxiliar.
+  ToolMakerAutoTrigger? toolMakerAutoTrigger;
+
+  /// Fase 50 — cache lintas-instansi tool `made_*` (manifest ber-checksum).
+  ForgedToolCache? forgedToolCache;
+
+  /// Fase 50 — engine evolusi prompt reflektif (GEPA-style); aktif hanya
+  /// bila `prompt_evolution.enabled`.
+  PromptEvolutionEngine? promptEvolution;
 
   /// P0.1 (audit 2026-11-29 §8): jalur replay routine per langkah yang
   /// melewati PermissionGate + approval broker + executor produksi. Diisi
@@ -2317,27 +2331,105 @@ class TikoRuntime {
     if (cfg.toolMaker.enabled && rt.registry.get('tool_maker') == null) {
       final makerLlm = rt.auxiliaryLlm();
       if (makerLlm != null) {
-        rt.registry.register(ToolMakerTool(
-          pipeline: ToolMakerPipeline(
-            forge: ToolForge(sandbox: sandbox),
-            makerTurn: (prompt) async {
-              final request = ChatRequest(
-                messages: [ChatMessage(role: 'user', content: prompt)],
-                stream: false,
-                temperature: 0.0,
-                maxTokens: 2000,
-              );
-              final response = await makerLlm.chat(request).first;
-              return response is LlmTextDelta ? response.delta : null;
-            },
+        final forge = ToolForge(sandbox: sandbox);
+        final cache = ForgedToolCache(dir: p.join(dataDir, 'forged_tool_cache'));
+        rt.forgedToolCache = cache;
+        final cachedDefs = <ForgedToolDef>[];
+        final pipeline = ToolMakerPipeline(
+          forge: forge,
+          makerTurn: (prompt) async {
+            final request = ChatRequest(
+              messages: [ChatMessage(role: 'user', content: prompt)],
+              stream: false,
+              temperature: 0.0,
+              maxTokens: 2000,
+            );
+            final response = await makerLlm.chat(request).first;
+            return response is LlmTextDelta ? response.delta : null;
+          },
+          hasTool: (name) => rt.registry.get(name) != null,
+          registerTool: (tool) {
+            rt.registry.register(tool);
+            if (tool is ForgedTool) {
+              cachedDefs.add(tool.def);
+              if (cfg.toolMaker.cacheEnabled) {
+                cache.saveInstalled(cachedDefs);
+              }
+            }
+          },
+          maxTests: cfg.toolMaker.maxTests,
+          maxCommandParts: cfg.toolMaker.maxCommandParts,
+          emitEvent: rt.events.emit,
+        );
+        rt.registry.register(ToolMakerTool(pipeline: pipeline));
+        // Fase 50 — cache lintas-instansi: muat ulang tool `made_*` dari
+        // manifest ber-checksum; contract tests WAJIB lulus (fail-closed).
+        if (cfg.toolMaker.cacheEnabled) {
+          final loadReport = await cache.loadInto(
             hasTool: (name) => rt.registry.get(name) != null,
-            registerTool: rt.registry.register,
-            maxTests: cfg.toolMaker.maxTests,
-            maxCommandParts: cfg.toolMaker.maxCommandParts,
-            emitEvent: rt.events.emit,
-          ),
-        ));
+            runTests: (def) => forge.runContractTests(def),
+            install: (def) {
+              try {
+                forge.markInstalled(def);
+                rt.registry.register(ForgedTool(def: def, forge: forge));
+                return true;
+              } catch (_) {
+                return false;
+              }
+            },
+          );
+          if (loadReport.installed.isNotEmpty ||
+              loadReport.checksumError != null) {
+            rt.events.emit('tool_maker.cache_load', loadReport.toJson());
+          }
+        }
+        // Fase 50 — pemicu otonom: missed-tool / tool-error berulang
+        // memicu pipeline; default off (`tool_maker.auto_enabled`).
+        if (cfg.toolMaker.autoEnabled) {
+          rt.toolMakerAutoTrigger = ToolMakerAutoTrigger(
+            pipeline: pipeline,
+            config: ToolMakerAutoConfig(
+              enabled: true,
+              missedToolThreshold: cfg.toolMaker.autoMissedThreshold,
+              toolErrorThreshold: cfg.toolMaker.autoErrorThreshold,
+              cooldownMinutes: cfg.toolMaker.autoCooldownMinutes,
+              maxPerDay: cfg.toolMaker.autoMaxPerDay,
+            ),
+            events: rt.events,
+          );
+        }
       }
+    }
+    // Fase 50 — evolusi prompt reflektif (GEPA-style): engine + tool hanya
+    // bila config enabled — satu siklus memanggil LLM + eval nyata.
+    if (cfg.promptEvolution.enabled && rt.registry.get('prompt_evolve') == null) {
+      rt.promptEvolution = PromptEvolutionEngine(
+        config: PromptEvolutionConfig(
+          enabled: true,
+          repeats: cfg.promptEvolution.repeats,
+          maxTasks: cfg.promptEvolution.maxTasks,
+          minImprovement: cfg.promptEvolution.minImprovement,
+          maxGuidelineChars: cfg.promptEvolution.maxGuidelineChars,
+          maxLedgerEntries: cfg.promptEvolution.maxLedgerEntries,
+        ),
+        events: rt.events,
+        persistPath: p.join(dataDir, 'prompt_evolution.json'),
+      );
+      rt.registry.register(PromptEvolveTool(
+        runCycle: (focus, failureSummary) => rt
+            .runPromptEvolutionCycle(
+              focus: focus,
+              failureSummary: failureSummary,
+            )
+            .then((r) => r.toJson()),
+        status: () => {
+          'active_guideline_chars':
+              rt.promptEvolution?.activeGuideline.length ?? 0,
+          'ledger_entries': rt.promptEvolution?.ledger.length ?? 0,
+          'best_candidate_rate':
+              rt.promptEvolution?.bestEntry?.candidateRate ?? 0,
+        },
+      ));
     }
     // Fase 35 (inter-agent messaging AutoGen-style): tool `group_chat`
     // hanya bila config enabled — panggilan LLM berbiaya per putaran.
@@ -3246,6 +3338,101 @@ class TikoRuntime {
     );
     report.save(p.join(dataDir, 'ab_trials', '$slug.json'));
     return report;
+  }
+
+  /// Fase 50 — satu siklus evolusi prompt reflektif (GEPA-style): refleksi
+  /// pola kegagalan → kandidat guideline → A/B pada tugas golden →
+  /// promosi fail-closed (kandidat dipakai hanya bila weighted-rate lebih
+  /// baik melewati ambang). Guideline aktif tersimpan di
+  /// `data/prompt_evolution.json`. Laporan inconclusive bila tidak ada
+  /// tugas golden atau engine nonaktif (fail-closed, never-raises).
+  Future<PromptEvolutionReport> runPromptEvolutionCycle({
+    required String focus,
+    String? failureSummary,
+    List<GoldenTask>? tasks,
+  }) async {
+    if (_closed) throw StateError('runtime is closed');
+    final engine = promptEvolution;
+    if (engine == null) {
+      return const PromptEvolutionReport(
+        ok: false,
+        verdict: 'inconclusive',
+        incumbentRate: 0,
+        candidateRate: 0,
+        tasksRun: 0,
+        error: 'prompt_evolution tidak aktif (config disabled)',
+      );
+    }
+    var taskSet = tasks;
+    taskSet ??= () {
+      final f = File(p.join(goldenDir, 'prompt_evolution.yaml'));
+      if (f.existsSync()) return loadGoldenYaml(f.path);
+      final general = File(p.join(goldenDir, 'skills_smoke.yaml'));
+      if (general.existsSync()) return loadGoldenYaml(general.path);
+      return const <GoldenTask>[];
+    }();
+    final fails = failureSummary ?? await _failureSummaryFromTrajectories();
+    return engine.runCycle(
+      focus: focus,
+      tasks: taskSet,
+      failureSummary: fails,
+      reflect: (prompt) async =>
+          (await chatWithStatus(
+            prompt,
+            sessionId:
+                'prompt-evolution:${DateTime.now().millisecondsSinceEpoch}',
+            channel: 'internal',
+            userKey: 'swe',
+          ))
+              .text,
+      evaluate: (evalTasks, guideline) async {
+        final results = <GoldenResult>[];
+        for (final t in evalTasks) {
+          try {
+            final run = await chatWithStatus(
+              t.input,
+              sessionId:
+                  'prompt-evolution:${t.id}:${DateTime.now().millisecondsSinceEpoch}',
+              channel: 'internal',
+              userKey: 'swe',
+            );
+            results.add(GoldenResult(
+              taskId: t.id,
+              passed: run.success,
+              score: run.success ? 1 : 0,
+              detail: _recallCut(run.text, 200),
+            ));
+          } catch (e) {
+            results.add(GoldenResult(
+              taskId: t.id,
+              passed: false,
+              score: 0,
+              detail: 'eval error: $e',
+            ));
+          }
+        }
+        return results;
+      },
+    );
+  }
+
+  /// Ringkasan kegagalan dari trajektori terakhir (maks 5 sesi gagal,
+  /// prompt dipotong) untuk input refleksi. Fail-soft.
+  Future<String?> _failureSummaryFromTrajectories() async {
+    try {
+      final dir = p.join(dataDir, 'trajectories');
+      if (!Directory(dir).existsSync()) return null;
+      final specs = await specsFromTrajectoryDir(dir);
+      final failed = specs.where((s) => !s.expectSuccess).toList();
+      if (failed.isEmpty) return null;
+      final lines = [
+        for (final s in failed.take(5))
+          '- ${_recallCut(s.prompt, 160)}',
+      ];
+      return lines.join('\n');
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> deleteMemory(String id) async {
@@ -4161,6 +4348,10 @@ class TikoRuntime {
           toolSubsetThreshold: config.toolSubsetThreshold,
           toolSubsetK: config.toolSubsetK,
           errorRecallBlock: errorRecallBlock,
+          evolvedGuideline: () {
+            final g = promptEvolution?.activeGuideline ?? '';
+            return g.isEmpty ? null : g;
+          }(),
           // Self-RAG evidence gate (audit 2026-11-28 §8.2): konteks RAG
           // lemah tidak pernah masuk prompt; event keputusan bebas-konten.
           selfRagGate: config.rag.evidenceGate
@@ -4245,6 +4436,14 @@ class TikoRuntime {
             call.name,
             result.isError,
             detail: result.isError ? result.content : null,
+          );
+          // Fase 50: pemicu otonom tool maker — hitung missed-tool dan
+          // tool-error berulang; pemicu hanya aktif bila config enabled.
+          toolMakerAutoTrigger?.observe(
+            toolName: call.name,
+            toolExists: registry.get(call.name) != null,
+            isError: result.isError,
+            errorDetail: result.isError ? result.content : null,
           );
           // Fase 38 (routines): rekam langkah sukses saat sesi sedang
           // merekam — resep hanya berisi langkah terverifikasi tidak-error.

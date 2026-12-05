@@ -331,6 +331,82 @@ Future<Map<String, dynamic>> harvestGoldenEvals({
   };
 }
 
+/// S21 (fase 50) — harvest eval REGRESI dari trajektori GAGAL.
+///
+/// Melengkapi [harvestGoldenEvals] yang hanya menanen sesi sukses: sesi
+/// yang gagal juga harus menjadi kasus eval permanen (`expect_success:
+/// false`) agar kesalahan lama otomatis jadi uji regresi — kesalahan tidak
+/// hanya di-lesson (reflection_loop) tapi juga diuji ulang di eval gate.
+/// Fail-closed: file output yang sudah ada ditolak (anti-timpa).
+Future<Map<String, dynamic>> harvestFailureEvals({
+  required String trajectoryDir,
+  required String outPath,
+  bool requireTools = false,
+  int limit = 100,
+}) async {
+  final target = File(outPath);
+  if (target.existsSync()) {
+    throw ArgumentError('file output sudah ada, tolak timpa: $outPath');
+  }
+  final specs =
+      await specsFromTrajectoryDir(trajectoryDir, requireTools: requireTools);
+  final seen = <String>{};
+  final harvested = <EvalTaskSpec>[];
+  var skippedSuccessful = 0;
+  var skippedInternal = 0;
+  var duplicates = 0;
+  for (final spec in specs) {
+    if (spec.expectSuccess) {
+      skippedSuccessful++;
+      continue;
+    }
+    if (spec.prompt.startsWith('/')) {
+      skippedInternal++;
+      continue;
+    }
+    final key = spec.prompt.trim().toLowerCase();
+    if (!seen.add(key)) {
+      duplicates++;
+      continue;
+    }
+    if (harvested.length >= limit) continue;
+    harvested.add(EvalTaskSpec(
+      id: spec.id,
+      prompt: spec.prompt,
+      expectSuccess: false,
+      minToolCalls: spec.minToolCalls,
+    ));
+  }
+
+  final buffer = StringBuffer();
+  for (final spec in harvested) {
+    buffer.writeln(jsonEncode({
+      'id': spec.id,
+      'prompt': spec.prompt,
+      'expect_success': spec.expectSuccess,
+      'min_tool_calls': spec.minToolCalls,
+    }));
+  }
+  if (buffer.isNotEmpty) {
+    final dir = Directory(p.dirname(outPath));
+    if (!dir.existsSync()) {
+      await dir.create(recursive: true);
+    }
+    await target.writeAsString(buffer.toString());
+  }
+  return {
+    'trajectory_dir': trajectoryDir,
+    'out_path': outPath,
+    'total_sessions': specs.length,
+    'harvested': harvested.length,
+    'skipped_successful': skippedSuccessful,
+    'skipped_internal': skippedInternal,
+    'duplicates': duplicates,
+    'limit': limit,
+    'wrote_file': buffer.isNotEmpty,
+  };
+}
+
 /// S20-B — loader dataset SWE-bench (JSONL per baris, format resmi
 /// SWE-bench: `instance_id`, `problem_statement`, `repo`, antara lain).
 /// Setiap baris valid jadi satu [EvalTaskSpec]:

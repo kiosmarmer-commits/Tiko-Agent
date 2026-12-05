@@ -45,6 +45,23 @@ wajib.
   127.0.0.1, token disimpan ke credential store, konfigurasi YAML
   `oauth.connections`). R5 (lazy tool-schema) sudah ada sebelumnya
   (tool_search + tool_subset) - diverifikasi tanpa perubahan.
+- Self-learning gaps G1–G5 (docs/32): pemicu otonom tool maker
+  (`tool_maker.auto_enabled` default off — missed-tool/tool-error berulang
+  memicu pipeline `make` dengan cooldown per signature + budget harian +
+  event `tool_maker.auto_trigger|auto_result|auto_skipped`), evolusi prompt
+  reflektif GEPA-style (`prompt_evolution.enabled` default off — siklus
+  reflect → kandidat guideline → A/B interleaved pada tugas golden →
+  promosi hanya bila weighted-rate naik > `min_improvement`, ledger persist
+  `<data_dir>/prompt_evolution.json`, tool `prompt_evolve`, guideline aktif
+  disuntik ke system prompt sebagai `[GUIDELINE EVOLUSI]`), harvest eval
+  regresi dari kegagalan (`tiko eval harvest --failures` → JSONL
+  `expect_success: false`, anti-timpa), distilasi skill antar-agent
+  (`tiko skills distill <package.json> [--profile]` — `SkillPackage` →
+  draft skill lokal via kondensasi heuristik/LLM + `SkillValidator`,
+  selalu draft), dan cache lintas-instansi forged tools
+  (`data/forged_tool_cache/manifest.json` ber-checksum sha256, atomic
+  write, reinstalasi wajib lolos contract tests — fail-closed; event
+  `tool_maker.cache_load` hanya bila ada instalasi/checksum error).
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 

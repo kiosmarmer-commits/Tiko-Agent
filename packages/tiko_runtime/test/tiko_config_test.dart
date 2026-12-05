@@ -981,5 +981,65 @@ agent:
       expect(clamped.deltaCompactionMaxBullets, 96,
           reason: 'di luar 8..512 → fallback default 96');
     });
+
+    test('tool_maker auto + cache (fase 50): default dan custom', () {
+      final (def, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+''');
+      expect(def.toolMaker.autoEnabled, isFalse,
+          reason: 'auto-trigger default off');
+      expect(def.toolMaker.cacheEnabled, isTrue);
+      expect(def.toolMaker.autoMissedThreshold, 3);
+
+      final (cfg, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+tool_maker:
+  auto_enabled: true
+  auto_missed_threshold: 4
+  auto_error_threshold: 6
+  auto_cooldown_minutes: 30
+  auto_max_per_day: 3
+  cache_enabled: false
+prompt_evolution:
+  enabled: true
+  repeats: 3
+  max_tasks: 20
+  min_improvement: 0.1
+''');
+      expect(cfg.toolMaker.autoEnabled, isTrue);
+      expect(cfg.toolMaker.autoMissedThreshold, 4);
+      expect(cfg.toolMaker.autoErrorThreshold, 6);
+      expect(cfg.toolMaker.autoCooldownMinutes, 30);
+      expect(cfg.toolMaker.autoMaxPerDay, 3);
+      expect(cfg.toolMaker.cacheEnabled, isFalse);
+      expect(cfg.promptEvolution.enabled, isTrue);
+      expect(cfg.promptEvolution.repeats, 3);
+      expect(cfg.promptEvolution.maxTasks, 20);
+      expect(cfg.promptEvolution.minImprovement, 0.1);
+
+      final (clamped, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+tool_maker:
+  auto_missed_threshold: 999
+prompt_evolution:
+  repeats: 99
+  min_improvement: 0.9
+''');
+      expect(clamped.toolMaker.autoMissedThreshold, 3);
+      expect(clamped.promptEvolution.repeats, 2);
+      expect(clamped.promptEvolution.minImprovement, 0.05);
+    });
   });
 }
