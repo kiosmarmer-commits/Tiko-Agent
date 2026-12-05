@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -592,38 +589,38 @@ abstract class AppLocalizations {
 
   /// No description provided for @profileLabel.
   ///
-  /// In en, this message translates to:
-  /// **'Profile'**
+  /// In id, this message translates to:
+  /// **'Profil'**
   String get profileLabel;
 
   /// No description provided for @profileDefault.
   ///
-  /// In en, this message translates to:
-  /// **'Default'**
+  /// In id, this message translates to:
+  /// **'Bawaan'**
   String get profileDefault;
 
   /// No description provided for @profileRestartHint.
   ///
-  /// In en, this message translates to:
-  /// **'Applies after the app restarts.'**
+  /// In id, this message translates to:
+  /// **'Berlaku setelah aplikasi dimulai ulang.'**
   String get profileRestartHint;
 
   /// No description provided for @rememberTokenLabel.
   ///
-  /// In en, this message translates to:
-  /// **'Remember token (encrypted)'**
+  /// In id, this message translates to:
+  /// **'Ingat token (terenkripsi)'**
   String get rememberTokenLabel;
 
   /// No description provided for @rememberTokenHint.
   ///
-  /// In en, this message translates to:
-  /// **'Requires TIKO_SECRET_PASSPHRASE; stored encrypted in the profile home.'**
+  /// In id, this message translates to:
+  /// **'Perlu TIKO_SECRET_PASSPHRASE; disimpan terenkripsi di home profil.'**
   String get rememberTokenHint;
 
   /// No description provided for @rememberTokenSaveFailed.
   ///
-  /// In en, this message translates to:
-  /// **'token not saved \u2014 set TIKO_SECRET_PASSPHRASE'**
+  /// In id, this message translates to:
+  /// **'token tidak disimpan — setel TIKO_SECRET_PASSPHRASE'**
   String get rememberTokenSaveFailed;
 
   /// No description provided for @invalidUrl.
@@ -841,6 +838,72 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Simpan'**
   String get save;
+
+  /// No description provided for @navRouteAgentConfig.
+  ///
+  /// In id, this message translates to:
+  /// **'Algoritma agent'**
+  String get navRouteAgentConfig;
+
+  /// No description provided for @sectionAgentConfig.
+  ///
+  /// In id, this message translates to:
+  /// **'Algoritma'**
+  String get sectionAgentConfig;
+
+  /// No description provided for @manageAgentConfig.
+  ///
+  /// In id, this message translates to:
+  /// **'Kelola algoritma agent'**
+  String get manageAgentConfig;
+
+  /// No description provided for @manageAgentConfigSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Flag algoritma (S1–S12), deep solve, twin, dan section lain via API — tanpa edit YAML manual. Berlaku setelah restart daemon.'**
+  String get manageAgentConfigSubtitle;
+
+  /// No description provided for @agentConfigTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Algoritma agent'**
+  String get agentConfigTitle;
+
+  /// No description provided for @agentConfigSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Snapshot config whitelist bebas-secret + patch tervalidasi — berlaku setelah restart daemon.'**
+  String get agentConfigSubtitle;
+
+  /// No description provided for @agentConfigRefreshTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang snapshot config'**
+  String get agentConfigRefreshTooltip;
+
+  /// No description provided for @agentConfigEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Daemon tidak mengekspos key config algoritma (server lama atau tanpa config file).'**
+  String get agentConfigEmpty;
+
+  /// No description provided for @agentConfigDirtyCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} perubahan belum disimpan'**
+  String agentConfigDirtyCount(int count);
+
+  /// No description provided for @agentConfigSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'Tersimpan (revisi {revision}) — berlaku setelah restart daemon.'**
+  String agentConfigSaved(int revision);
+
+  /// No description provided for @agentConfigSaveError.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menyimpan: {error}'**
+  String agentConfigSaveError(String error);
 
   /// No description provided for @daemonVersion.
   ///

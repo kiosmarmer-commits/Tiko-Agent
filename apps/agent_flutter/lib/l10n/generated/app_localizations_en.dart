@@ -293,7 +293,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rememberTokenSaveFailed =>
-      'token not saved \u2014 set TIKO_SECRET_PASSPHRASE';
+      'token not saved — set TIKO_SECRET_PASSPHRASE';
 
   @override
   String get invalidUrl => 'Enter a valid HTTP(S) URL.';
@@ -418,6 +418,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get save => 'Save';
+
+  @override
+  String get navRouteAgentConfig => 'Agent algorithm';
+
+  @override
+  String get sectionAgentConfig => 'Algorithm';
+
+  @override
+  String get manageAgentConfig => 'Manage agent algorithm';
+
+  @override
+  String get manageAgentConfigSubtitle =>
+      'Algorithm flags (S1–S12), deep solve, twin and other sections via API — no manual YAML editing. Applies after daemon restart.';
+
+  @override
+  String get agentConfigTitle => 'Agent algorithm';
+
+  @override
+  String get agentConfigSubtitle =>
+      'Secret-free whitelist config snapshot + validated patch — applies after daemon restart.';
+
+  @override
+  String get agentConfigRefreshTooltip => 'Reload config snapshot';
+
+  @override
+  String get agentConfigEmpty =>
+      'Daemon exposes no algorithm config keys (older server or no config file).';
+
+  @override
+  String agentConfigDirtyCount(int count) {
+    return '$count unsaved changes';
+  }
+
+  @override
+  String agentConfigSaved(int revision) {
+    return 'Saved (revision $revision) — applies after daemon restart.';
+  }
+
+  @override
+  String agentConfigSaveError(String error) {
+    return 'Failed to save: $error';
+  }
 
   @override
   String get daemonVersion => 'Version';

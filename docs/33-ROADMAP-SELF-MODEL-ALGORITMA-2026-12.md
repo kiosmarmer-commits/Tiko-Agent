@@ -263,10 +263,14 @@ pengaturan ini lewat API/GUI, bertahap:
   (`agentConfigProvider`/`agentConfigWriter`); tanpa config file → 501.
   Test: `agent_config_api_test.dart` (15), `http_api_agent_config_test.dart`
   (6, termasuk RBAC + 501).
-- **Fase B — GUI Settings**: panel "Algoritma" di Settings GUI Flutter yang
-  merender snapshot whitelist (toggle bool, input angka ber-rentang, pilihan
-  enum, editor list) dan memanggil PATCH; badge "perlu restart" setelah patch
-  sukses. Belum diimplementasikan.
+- **Fase B — GUI Settings (implemented)**: halaman "Algoritma agent"
+  (`apps/agent_flutter/lib/ui/agent_config_view.dart`, route
+  `AppRoute.agentConfig`, pintasan dari Settings) merender snapshot whitelist
+  per section (toggle bool, field angka, dropdown enum `critic.mode`/
+  `speaker_selection`, field teks/list) dengan bar simpan/buang untuk draft
+  perubahan; submit memanggil PATCH (all-or-nothing), snackbar sukses
+  menampilkan revisi + kewajiban restart, snackbar gagal menampilkan error
+  validasi server. Test: `agent_config_view_test.dart` (5).
 - **Fase C — CLI**: `tiko config agent list|set` paritas JSON CLI. Belum
   diimplementasikan.
 - **Fase D — Live-reload aman (riset)**: penerapan subset flag tanpa restart

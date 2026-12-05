@@ -13,6 +13,14 @@ wajib.
 
 ### Added
 
+- Pengaturan algoritma agent di GUI (fase 56 fase B): halaman "Algoritma
+  agent" (route nav section Settings + pintasan dari panel Settings) yang
+  merender snapshot whitelist `GET /v1/config/agent` per section — toggle
+  bool, field angka, dropdown enum (`critic.mode`, `speaker_selection`), field
+  teks/list — dengan bar simpan/buang draft; submit memanggil
+  `PATCH /v1/config/agent` (all-or-nothing), snackbar sukses menampilkan
+  revisi + kewajiban restart daemon, snackbar gagal menampilkan pesan
+  validasi server. i18n EN=ID lengkap; test `agent_config_view_test.dart` (5).
 - API settings algoritma agent fase 56 fase A: `GET /v1/config/agent`
   (snapshot whitelist bebas-secret: seluruh flag `agent.*` + section
   `adversarial_twin`, `deep_solve`, `task_classifier`, `graph_rag`,

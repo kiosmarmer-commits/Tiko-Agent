@@ -29,6 +29,7 @@ class SettingsView extends StatefulWidget {
     this.daemonCard,
     this.backupCard,
     this.onOpenHooks,
+    this.onOpenAgentConfig,
     this.daemonStatus,
     this.profileNames = const [],
   });
@@ -46,6 +47,10 @@ class SettingsView extends StatefulWidget {
 
   /// SETTINGS-HOOKS: buka halaman Hooks (null = sembunyikan pintasan).
   final VoidCallback? onOpenHooks;
+
+  /// Fase 56 fase B: buka halaman pengaturan algoritma agent
+  /// (null = sembunyikan pintasan).
+  final VoidCallback? onOpenAgentConfig;
 
   /// Status daemon dari `GET /v1/status` (GUI-P1-08): ditampilkan
   /// read-only — config daemon immutable saat hidup (ubah config + restart).
@@ -576,6 +581,26 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: widget.onOpenHooks,
+            ),
+          ),
+        ],
+        if (widget.onOpenAgentConfig != null) ...[
+          const SizedBox(height: SimpulTheme.xxl),
+          _sectionTitle(context, loc.sectionAgentConfig),
+          _panel(
+            brightness,
+            child: ListTile(
+              key: const Key('settings-open-agent-config'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tune_outlined, size: 18),
+              title: Text(loc.manageAgentConfig),
+              subtitle: Text(
+                loc.manageAgentConfigSubtitle,
+                style: TextStyle(color: SimpulTheme.mutedText(brightness)),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: widget.onOpenAgentConfig,
             ),
           ),
         ],

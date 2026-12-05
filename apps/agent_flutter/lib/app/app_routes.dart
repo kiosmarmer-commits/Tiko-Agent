@@ -31,6 +31,7 @@ enum AppRoute {
   logs,
   hooks,
   toolHooks,
+  agentConfig,
   integrations,
   settings,
 }
@@ -249,6 +250,13 @@ const List<AppRouteInfo> kAppRoutes = [
     AppRoute.toolHooks,
     'Tool hooks',
     Icons.handyman_outlined,
+    primaryOnMobile: false,
+    section: 'Settings',
+  ),
+  AppRouteInfo(
+    AppRoute.agentConfig,
+    'Agent algorithm',
+    Icons.tune_outlined,
     primaryOnMobile: false,
     section: 'Settings',
   ),

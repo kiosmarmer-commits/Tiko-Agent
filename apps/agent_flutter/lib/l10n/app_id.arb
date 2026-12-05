@@ -208,6 +208,38 @@
     }
   },
   "save": "Simpan",
+  "navRouteAgentConfig": "Algoritma agent",
+  "sectionAgentConfig": "Algoritma",
+  "manageAgentConfig": "Kelola algoritma agent",
+  "manageAgentConfigSubtitle": "Flag algoritma (S1–S12), deep solve, twin, dan section lain via API — tanpa edit YAML manual. Berlaku setelah restart daemon.",
+  "agentConfigTitle": "Algoritma agent",
+  "agentConfigSubtitle": "Snapshot config whitelist bebas-secret + patch tervalidasi — berlaku setelah restart daemon.",
+  "agentConfigRefreshTooltip": "Muat ulang snapshot config",
+  "agentConfigEmpty": "Daemon tidak mengekspos key config algoritma (server lama atau tanpa config file).",
+  "agentConfigDirtyCount": "{count} perubahan belum disimpan",
+  "@agentConfigDirtyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agentConfigSaved": "Tersimpan (revisi {revision}) — berlaku setelah restart daemon.",
+  "@agentConfigSaved": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "agentConfigSaveError": "Gagal menyimpan: {error}",
+  "@agentConfigSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "daemonVersion": "Versi",
   "daemonDefaultProvider": "Provider default",
   "daemonMemoryBackend": "Backend memori",
