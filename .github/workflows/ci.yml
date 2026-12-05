@@ -108,6 +108,8 @@ jobs:
                   tid = ev.get('testID')
                   name = names.get(tid) or '(suite)'
                   err = (ev.get('error') or '').strip().splitlines()
+                  if not err:
+                      err = (ev.get('stackTrace') or '').strip().splitlines()
                   msg = err[0] if err else 'unknown error'
                   print((pkg + ' | ' + name[:120] + ' | ' + msg[:170]).replace('%', ''))
           PYEOF
@@ -327,9 +329,17 @@ jobs:
                   tid = ev.get('testID')
                   name = names.get(tid) or '(suite)'
                   err = (ev.get('error') or '').strip().splitlines()
+                  if not err:
+                      err = (ev.get('stackTrace') or '').strip().splitlines()
                   msg = err[0] if err else 'unknown error'
                   print((pkg + ' | ' + name[:120] + ' | ' + msg[:170]).replace('%', ''))
           PYEOF
+          fi
+          # Compact rerun saat gagal: pesan exception asli (mis. overflow
+          # layout) hanya tercetak ke console, tidak masuk payload JSON.
+          if [[ $trc -ne 0 ]]; then
+            echo '== flutter test (compact, detail kegagalan) =='
+            flutter test 2>&1 | grep -aE -B3 -A30 'EXCEPTION|The following|Expected:|Actual:|overflowed' | head -200 || true
           fi
           echo '== flutter build web =='
           bout="$(mktemp)"

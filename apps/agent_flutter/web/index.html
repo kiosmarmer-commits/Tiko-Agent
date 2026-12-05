@@ -42,5 +42,20 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // UI-UX-08: registrasi service worker PWA — best-effort, hanya bila
+    // browser mendukung dan halaman disajikan via https/localhost. Kegagalan
+    // registrasi tidak boleh menghalangi aplikasi (fail-open ke web biasa).
+    if ('serviceWorker' in navigator &&
+        (window.location.protocol === 'https:' ||
+         window.location.hostname === 'localhost' ||
+         window.location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {
+          // best-effort
+        });
+      });
+    }
+  </script>
 </body>
 </html>

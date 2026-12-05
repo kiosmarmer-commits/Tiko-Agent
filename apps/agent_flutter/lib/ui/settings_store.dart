@@ -19,6 +19,7 @@ class AppSettings {
     this.voiceReply = false,
     this.language = 'id',
     this.onboardingDone = false,
+    this.textScale = 1.0,
   });
 
   final ThemeMode themeMode;
@@ -54,6 +55,12 @@ class AppSettings {
   /// + status kapabilitas) sudah ditampilkan dan diselesaikan pengguna.
   final bool onboardingDone;
 
+  /// UI-UX-01: skala ukuran teks in-app (1.0 = normal). Dipakai builder
+  /// MaterialApp untuk mengganti textScaler global — aksesibilitas tanpa
+  /// bergantung pada setting font perangkat. Nilai di-clamp 0.85-1.3 agar
+  /// layout desktop/mobile tidak pecah pada skala ekstrem.
+  final double textScale;
+
   static const _kThemeMode = 'ui.themeMode';
   static const _kAccent = 'ui.accent';
   static const _kOllamaHost = 'ui.ollamaHost';
@@ -65,6 +72,16 @@ class AppSettings {
   static const _kVoiceReply = 'ui.voiceReply';
   static const _kLanguage = 'ui.language';
   static const _kOnboardingDone = 'ui.onboardingDone';
+  static const _kTextScale = 'ui.textScale';
+
+  /// UI-UX-01: pilihan skala teks yang tersedia di settings.
+  static const textScales = [0.85, 1.0, 1.15, 1.3];
+
+  static double _clampTextScale(double value) {
+    if (value < 0.85) return 0.85;
+    if (value > 1.3) return 1.3;
+    return value;
+  }
 
   static const accents = [
     Color(0xFF2A9D8F),
@@ -86,6 +103,7 @@ class AppSettings {
     bool? voiceReply,
     String? language,
     bool? onboardingDone,
+    double? textScale,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -99,6 +117,8 @@ class AppSettings {
       voiceReply: voiceReply ?? this.voiceReply,
       language: language ?? this.language,
       onboardingDone: onboardingDone ?? this.onboardingDone,
+      textScale:
+          textScale == null ? this.textScale : _clampTextScale(textScale),
     );
   }
 
@@ -129,6 +149,7 @@ class AppSettings {
       voiceReply: prefs.getBool(_kVoiceReply) ?? false,
       language: prefs.getString(_kLanguage) ?? 'id',
       onboardingDone: prefs.getBool(_kOnboardingDone) ?? false,
+      textScale: _clampTextScale(prefs.getDouble(_kTextScale) ?? 1.0),
     );
   }
 
@@ -145,5 +166,6 @@ class AppSettings {
     await prefs.setBool(_kVoiceReply, voiceReply);
     await prefs.setString(_kLanguage, language);
     await prefs.setBool(_kOnboardingDone, onboardingDone);
+    await prefs.setDouble(_kTextScale, _clampTextScale(textScale));
   }
 }

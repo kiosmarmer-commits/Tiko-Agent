@@ -242,6 +242,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeModeLabel => 'Theme mode';
 
   @override
+  String get textSizeLabel => 'Text size';
+
+  @override
+  String get textScaleSmall => 'Small';
+
+  @override
+  String get textScaleNormal => 'Normal';
+
+  @override
+  String get textScaleLarge => 'Large';
+
+  @override
+  String get textScaleXl => 'Extra large';
+
+  @override
   String get themeSystem => 'System';
 
   @override

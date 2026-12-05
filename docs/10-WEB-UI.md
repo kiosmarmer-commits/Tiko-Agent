@@ -71,3 +71,18 @@ dart run apps/agentd/bin/agentd.dart --api
 - Memerlukan Flutter SDK untuk build; tanpa build, UI statis 404 dengan instruksi di log daemon. Renderer Canvaskit postematik aset engine dari CDN saat pertama kali dibuka, jadi browser pengguna memerlukan akses jaringan keluar; untuk lingkungan offline, pertimbangkan self-host aset Canvaskit pada konfigurasi build Flutter Web.
 - Contract test generik static serving termasuk sesi cookie: `packages/agent_gateway/test/http_api_static_test.dart` (statika, traversal, Set-Cookie, API via cookie, Origin check, ticket via cookie).
 - Pengujian lintas browser/perangkat bersifat manual; tidak ada pengganti otomatis untuk skenario visual tersebut.
+
+## 6. PWA: service worker shell (Desember 2026)
+
+- `apps/agent_flutter/web/sw.js` — service worker minimal tanpa dependency:
+  - **Aset statis** (script/style/ikon): stale-while-revalidate — dilayani dari
+    cache, diperbarui di latar; nama file ber-hash dari build tidak perlu
+    di-hardcode karena caching dilakukan saat dipakai (runtime caching).
+  - **Navigasi halaman**: network-first dengan fallback cache saat offline.
+  - **API `/v1/*` dan `/ws*`: tidak pernah dicache** (network-only) — respons
+    agent dan sesi berbasis cookie tidak boleh tinggal di cache.
+- Registrasi di `index.html` bersifat best-effort: hanya berjalan pada
+  https/localhost dan kegagalan tidak menghalangi aplikasi (fail-open ke web
+  biasa). Verifikasi manual yang masih diperlukan: uji offline reload di
+  browser nyata (DevTools → Application → Service Workers) — belum ada
+  pengganti otomatis untuk skenario tersebut.

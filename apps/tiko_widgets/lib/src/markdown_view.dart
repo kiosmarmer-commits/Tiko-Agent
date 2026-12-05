@@ -70,6 +70,15 @@ class MdCode extends MarkdownBlock {
   final String code;
 }
 
+/// UI-UX-06: blok rumus matematika `$$...$$` (display). DIRENDER SEBAGAI
+/// teks monospace bergaya kotak — bukan typeset LaTeX grafis; subset
+/// markdown ini sengaja bebas dependency, jadi render grafis penuh
+/// ditunda. Fail-open: rumus ditampilkan apa adanya, tidak pernah hilang.
+class MdMath extends MarkdownBlock {
+  const MdMath(this.expr);
+  final String expr;
+}
+
 final RegExp _heading = RegExp(r'^(#{1,6})\s+(.*)$');
 final RegExp _bullet = RegExp(r'^\s*[-*]\s+(.*)$');
 final RegExp _ordered = RegExp(r'^\s*\d+[.)]\s+(.*)$');
@@ -78,6 +87,8 @@ final RegExp _fence = RegExp(r'^(```|~~~)\s*([A-Za-z0-9_+#.-]*)\s*$');
 final RegExp _imageLine = RegExp(r'^!\[(.*?)\]\(([^)\s]+)\)$');
 final RegExp _taskOpen = RegExp(r'^\[ \]\s+');
 final RegExp _taskDone = RegExp(r'^\[[xX]\]\s+');
+final RegExp _mathOneLine = RegExp(r'^\s*\$\$(.+)\$\$\s*$');
+final RegExp _mathFence = RegExp(r'^\s*\$\$\s*$');
 
 /// Syntax highlight minimal pure-Dark (tanpa dependensi) untuk code fence:
 /// komentar, string, angka, dan kata kunci per keluarga bahasa. Bukan
@@ -517,6 +528,29 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
       if (!closed) break;
       continue;
     }
+    final mathOne = _mathOneLine.firstMatch(line);
+    if (mathOne != null) {
+      blocks.add(MdMath(mathOne.group(1)!.trim()));
+      i++;
+      continue;
+    }
+    if (_mathFence.hasMatch(line)) {
+      final expr = <String>[];
+      i++;
+      var closed = false;
+      while (i < lines.length) {
+        if (_mathFence.hasMatch(lines[i])) {
+          closed = true;
+          i++;
+          break;
+        }
+        expr.add(lines[i]);
+        i++;
+      }
+      blocks.add(MdMath(expr.join('\n')));
+      if (!closed) break;
+      continue;
+    }
     if (line.trim().isEmpty) {
       i++;
       continue;
@@ -620,6 +654,8 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
         _ordered.firstMatch(lines[i]) == null &&
         _fence.firstMatch(lines[i]) == null &&
         _imageLine.firstMatch(lines[i].trim()) == null &&
+        _mathOneLine.firstMatch(lines[i]) == null &&
+        !_mathFence.hasMatch(lines[i]) &&
         !lines[i].trimLeft().startsWith('>')) {
       paragraph.add(lines[i].trim());
       i++;
@@ -644,7 +680,10 @@ final RegExp _inline = RegExp(
   r'|(`(.+?)`)'
   r'|(!\[(.+?)\]\(([^)\s]+)\))'
   r'|(\[(.+?)\]\(([^)\s]+)\))'
-  r'|(~~(.+?)~~)',
+  r'|(~~(.+?)~~)'
+      // Inline math `$...$`: wajib tanpa spasi setelah `$` pembuka dan
+      // sebelum `$` penutup agar harga "$5 dan $10" tidak dianggap rumus.
+  r'|(\$([^\s$][^$\n]*?[^\s$]|[^\s$])\$)',
   dotAll: true,
 );
 
@@ -728,6 +767,8 @@ TextSpan buildInlineSpans(
           style: base.copyWith(decoration: TextDecoration.lineThrough),
         ),
       );
+    } else if (m.group(15) != null) {
+      spans.add(TextSpan(text: m.group(16), style: codeStyle));
     }
     last = m.end;
   }
@@ -1039,6 +1080,29 @@ class TikoMarkdownView extends StatelessWidget {
         );
       case MdCode(:final lang, :final code):
         return _MdCodeBlock(lang: lang, code: code, codeStyle: codeStyle);
+      case MdMath(:final expr):
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.5,
+            ),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SelectableText(
+              expr,
+              style: base.copyWith(
+                fontFamily: 'monospace',
+                fontSize: base.fontSize != null ? base.fontSize! + 1 : 15,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        );
     }
   }
 

@@ -120,7 +120,6 @@ class _LogsPageState extends State<LogsPage> {
             icon: const Icon(Icons.refresh),
           ),
         ),
-        if (widget.loading) StatusViews.loadingBanner(context),
         if (widget.error != null)
             StatusViews.errorBanner(
               context,
@@ -143,8 +142,10 @@ class _LogsPageState extends State<LogsPage> {
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: widget.loading
+              ? StatusViews.skeletonList(context, rows: 8, rowHeight: 44)
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 320),

@@ -1388,7 +1388,12 @@ class _AgentAppState extends State<AgentApp> {
             onOpenLink: (uri) => unawaited(
               openExternalLink(context, uri),
             ),
-            child: child ?? const SizedBox.shrink(),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(settings.textScale),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },
@@ -4423,12 +4428,13 @@ class _ApprovalsPage extends StatelessWidget {
             icon: const Icon(Icons.refresh),
           ),
         ),
-        if (loading) StatusViews.loadingBanner(context),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              if (pending.isEmpty)
+          child: loading
+              ? StatusViews.skeletonList(context, rows: 6, rowHeight: 60)
+              : ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    if (pending.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
