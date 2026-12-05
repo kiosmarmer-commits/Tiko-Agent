@@ -334,7 +334,12 @@ void main() {
     expect(find.byKey(const Key('settings-profile')), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
 
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('settings-profile')),
+        matching: find.byType(DropdownButton<String>),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('pribadi').last);
     await tester.pumpAndSettle();
