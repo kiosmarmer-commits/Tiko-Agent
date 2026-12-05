@@ -640,6 +640,7 @@ class AdversarialTwinCfg {
     this.maxTokensPerCall = 700,
     this.maxDraftChars = 4000,
     this.divergenceAlertBelow = 0.15,
+    this.autoOnHighRisk = false,
   });
 
   /// Default off — panggilan LLM kedua berbiaya; aktifkan eksplisit.
@@ -655,6 +656,40 @@ class AdversarialTwinCfg {
 
   /// Divergence di bawah ini pada draft panjang = red flag gema.
   final double divergenceAlertBelow;
+
+  /// Fase 55 — S12 opt-in kedua: verifikasi otomatis (advisory) output turn
+  /// yang memakai tool high/critical. Default false; engine tetap di-cap
+  /// budget harian `max_calls_per_day`.
+  final bool autoOnHighRisk;
+}
+
+/// Fase 55 — Voice wiring (docs/23 §5b.6): section `voice:`. Default OFF
+/// (`tts_provider` kosong). Kunci API hanya via referensi env `env:VAR`.
+class VoiceCfg {
+  const VoiceCfg({
+    this.ttsProvider = '',
+    this.ttsBaseUrl = '',
+    this.ttsApiKeyRef = '',
+    this.defaultVoice = '',
+    this.defaultModel = '',
+    this.commandTemplate = const [],
+  });
+
+  /// Id provider pada katalog `TtsProviderFactory` ('' = voice off).
+  final String ttsProvider;
+
+  final String ttsBaseUrl;
+
+  /// Referensi env `env:NAMA_VAR`; literal kunci tidak pernah dipakai.
+  final String ttsApiKeyRef;
+
+  final String defaultVoice;
+
+  final String defaultModel;
+
+  /// Template argv untuk provider `custom`/unknown id (fail-closed: wajib
+  /// bila id tidak ada di katalog).
+  final List<String> commandTemplate;
 }
 
 class DeepSolveCfg {
@@ -1231,6 +1266,8 @@ class TikoConfig {
     this.agentVoiGate = true,
     this.agentVoiGateEnforce = false,
     this.adversarialTwin = const AdversarialTwinCfg(),
+    this.agentDeliberation = true,
+    this.voice = const VoiceCfg(),
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
@@ -1549,6 +1586,15 @@ class TikoConfig {
   /// Fase 53 — S12 (docs/33 §5): kembar adversarial (LLM kedua menyerang
   /// draft); default OFF — panggilan berbiaya, opt-in eksplisit.
   final AdversarialTwinCfg adversarialTwin;
+
+  /// Fase 55 — deliberasi berbudget (docs/33 item #4): keputusan
+  /// reasoning-effort deterministik dari mode task + tekanan kredit.
+  /// Default ON (murni deterministik, tanpa LLM; tanpa limit kredit
+  /// keputusannya netral).
+  final bool agentDeliberation;
+
+  /// Fase 55 — section `voice:` (default off; lihat [VoiceCfg]).
+  final VoiceCfg voice;
 
   /// Hermes-parity `container_persistent`: keep one hardened docker container
   /// alive and dispatch commands via `docker exec` so state (cwd, installed
@@ -2781,6 +2827,10 @@ class TikoConfig {
       agentVoiGateEnforce: root['agent'] is YamlMap &&
           (root['agent'] as YamlMap)['voi_gate_enforce'] == true,
       adversarialTwin: _parseAdversarialTwin(root),
+      agentDeliberation: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['deliberation'] != false
+          : true,
+      voice: _parseVoice(root),
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false
           : true,
@@ -3511,6 +3561,33 @@ class TikoConfig {
               .toDouble()
               .clamp(0.0, 1.0)
           : 0.15,
+      autoOnHighRisk: sec['auto_on_high_risk'] == true,
+    );
+  }
+
+  /// Fase 55 — section `voice:` (default OFF). Fail-closed: nilai non-string
+  /// diabaikan; template argv dibatasi 32 elemen (konsisten cap args MCP).
+  static VoiceCfg _parseVoice(YamlMap root) {
+    final sec = root['voice'];
+    if (sec is! YamlMap) return const VoiceCfg();
+    String str(Object? v) => v is String ? v.trim() : '';
+    final template = <String>[];
+    final rawTemplate = sec['command_template'];
+    if (rawTemplate is List) {
+      for (final item in rawTemplate) {
+        if (item is String && item.trim().isNotEmpty) {
+          template.add(item.trim());
+        }
+        if (template.length >= 32) break;
+      }
+    }
+    return VoiceCfg(
+      ttsProvider: str(sec['tts_provider']),
+      ttsBaseUrl: str(sec['tts_base_url']),
+      ttsApiKeyRef: str(sec['tts_api_key']),
+      defaultVoice: str(sec['default_voice']),
+      defaultModel: str(sec['default_model']),
+      commandTemplate: template,
     );
   }
 

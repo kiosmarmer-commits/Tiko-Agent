@@ -159,7 +159,20 @@ Lapisan hardening tambahan yang berlaku pada jalur client (`McpToolLoader`) maup
 - **Elicitation (`elicitation/create`)**: request dari server ke client dijawab fail-closed — default `decline`; URL-mode wajib `https` + `expectedOrigin` cocok, else langsung ditolak. Di client stdio, handler bisa dioper ke `StdioMcpClient(onElicitation:)`; request server lain tanpa handler dijawab error `-32601` agar server tidak menggantung. Di server HTTP (`McpHttpServer`), `elicitation/create` dari agent diekspos dengan aturan URL-mode yang sama.
 - **Progress notifications**: `notifications/progress` dikirim oleh server Tiko selama `tools/call` (0/1 sebelum eksekusi, 1/1 sesudah) bila request membawa `progressToken` di `_meta`. Di stdio notifikasi ditulis ke stdout; di jalur HTTP server-side notifikasi dibuang agar framing respons tetap bersih. Client stdio meng-buffer progress (cap 2000) dan menempelkannya sebagai suffix `[progress] ...` pada hasil tool.
 - **Prompts (server-side)**: `tiko mcp` mendefinisikan prompts `tiko_do` dan `tiko_review`; klien MCP dapat me-list dan me-render lewat `prompts/list` / `prompts/get`.
-- **Deferred jujur (sisi client)**: extension Tasks di sisi *client*, OIDC discovery, WWW-Authenticate incremental consent, dan fetch prompts server-side dari client belum diimplementasikan. Di sisi *server* keduanya sudah ada: Tasks extension poll-based (`tools/call` + `params.task` → `tasks/get`/`tasks/cancel`) dan prompts `tiko_do`/`tiko_review` — lihat docs/29.
+- **Deferred jujur (sisi client)** — diperbarui fase 55: fetch prompts
+  server-side dari client dan extension Tasks di sisi *client* **kini ada**
+  pada `StdioMcpClient` (`packages/agent_tools/lib/src/mcp/stdio_client.dart`):
+  `listPrompts()` (cap 32, nama tervalidasi), `getPrompt()` (validasi role +
+  konten, cap 64 pesan / 100.000 char), `callToolAsTask()` (tools/call dengan
+  `params.task`, taskId diparse dari `task.taskId`/`taskId`/structuredContent,
+  tetap wajib allowlist), dan `getTask()`; test mcp_prompts_tasks_test.dart
+  (fixture `tools/mock_mcp_server/server.py` diperluas aditif). OIDC discovery
+  dan WWW-Authenticate incremental consent masih deferred. Di sisi *server*
+  keduanya sudah ada sejak lama: Tasks extension poll-based (`tools/call` +
+  `params.task` → `tasks/get`/`tasks/cancel`) dan prompts `tiko_do`/
+  `tiko_review` — lihat docs/29. Catatan: method prompts/tasks baru belum
+  di-wire ke `McpToolServer` interface/HTTP client dan proxy tool — additive
+  di stdio client dulu.
 
 ## 5. Skills lifecycle
 
