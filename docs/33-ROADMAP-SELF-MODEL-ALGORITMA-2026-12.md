@@ -1,0 +1,196 @@
+# 33 — Roadmap Algoritma Self-Model (S1–S12)
+
+**Terakhir diperbarui:** Desember 2026.
+**Status:** semua item **PLANNED** — dokumen ini adalah kontrak rencana;
+jangan klaim "implemented" sebelum bukti test deterministik ada di `main`.
+
+## 0. Konteks dan posisi terhadap roadmap lama
+
+Roadmap ini melanjutkan rangkaian roadmap Tiko-Agent:
+
+- [docs/15](15-ROADMAP-SETARA-AI-AGENT.md) — F1–F30 paritas/unggul vs agent
+  lain (semua selesai, termasuk F26 DGM archive, F28 kurikulum frontier,
+  F30 Meta Agent Search).
+- [docs/30](30-ROADMAP-MULTI-PROFIL-HYGIENE-2026-12.md) — H1–H3 + M1–M4
+  multi-profil (selesai).
+- [docs/31](31-ROADMAP-TOOL-INFRA-CREDENTIALS-2026-12.md) — R1–R7 tool &
+  kredensial (selesai).
+- [docs/32](32-SELF-LEARNING-GAPS-IMPLEMENTATION-2026-12.md) — G1–G5 gap
+  self-learning (selesai: pemicu otonom tool maker, evolusi prompt
+  GEPA-style, harvest eval kegagalan, distilasi skill, cache forged tools).
+
+Sumber rancangan seri S ini adalah **analisis kualitatif dari sudut pandang
+model yang menjalankan loop agent** (bukan audit paper eksternal): hambatan
+nyata yang dialami LLM dalam loop tool-call adalah (a) tidak ada oracle
+"selesai/benar", (b) reset konteks antar sesi membuang pelajaran, (c)
+ketidakmampuan membedakan "tahu" dari "menebak", dan (d) budget yang tidak
+terasa. Seri S menyerang keempatnya dengan algoritma yang sebagian besar
+deterministik dan hanya opsional memakai LLM auxiliar.
+
+Prinsip warisan tetap berlaku (docs/15 §0, docs/31 §0): fail-closed, tanpa
+dependensi pub baru, never-raises pada API modul, test deterministik tanpa
+jaringan, fitur LLM-heavy default OFF, satu fase = satu PR.
+
+## 1. Kondisi saat ini (bukti source di `main` @ PR #326)
+
+| # | Ide | Status sekarang | Bukti |
+|---|-----|-----------------|-------|
+| 1 | Kontrak subgoal (kriteria selesai terverifikasi mesin) | ❌ belum ada | `PlanExecute` hanya langkah string; `orchestrator.dart` masih experimental/library-only; verify mesin hanya jalur SWE (`swe_pipeline.dart`) |
+| 2 | Self-model ringkas dari kesalahan sendiri | 🟡 sebagian | `VerifyPostMortem` (`tiko_runtime.dart`) hanya untuk tool `verify_project`; `errorRecallBlock` menyuntik error serupa; belum lintas domain |
+| 3 | Kalibrasi ketidakpastian per-domain | ❌ belum ada | tidak ditemukan di repo |
+| 4 | Deliberasi berbudget (refleks vs lambat) | 🟡 sebagian | `task_classifier.dart` hanya advisory telemetry; `deep_solve.dart` opt-in tool |
+| 5 | Retry memaksa ganti kelas strategi | 🟡 sebagian | `LoopDetector` (`agent_loop.dart`) → stop turn, bukan paksa perubahan strategi |
+| 6 | Ekonomi context berbasis value-density | 🟡 sebagian | `memory_layers.dart` decay + access boost (frekuensi akses, bukan dampak akses) |
+| 7 | Handoff note terstruktur antar-instance | 🟡 sebagian | compaction + marker (`compaction_display.dart`); tanpa format wajib antar sesi |
+| 8 | Rekonsiliasi kontradiksi berkala | ❌ belum ada | tidak ditemukan; `idle_consolidation` tidak mendeteksi konflik |
+| B1 | Interoception (budget sadar dalam context) | 🟡 infra ada, tidak ter-wire | `IterationBudget.shouldWarn` + `iterationWarnRatio` ada tanpa pemakai di prompt |
+| B2 | Value-of-information gating | ❌ belum ada | tidak ditemukan |
+| B3 | Kembar adversarial (self-twin) | 🟡 sebagian | role `critic` di `bot_team.dart`; `final_claim_critic.dart` deterministik (bukan serangan LLM) |
+| B4 | Replay kontrafaktual → hint retrieval | 🟡 sebagian | post-mortem + error recall mengingatkan pola; belum menurunkan "info minimal pencegah" |
+| B5 | Fase digest/konsolidasi offline | ✅ ada | `idle_consolidation.dart`, `review_learnings.dart` |
+| B6 | Provenance-weighted trust | 🟡 data ada, kebijakan belum | `enum Provenance` (`models.dart`) + kolom `provenance` di schema; belum jadi bobot trust |
+| B7 | Deteksi premature-done | ✅ ada | `final_claim_critic.dart` (Fase 46) — gerbang klaim final deterministik |
+
+Item berstatus ✅ (B5, B7) tidak butuh pekerjaan baru; keduanya menjadi
+fondasi yang dipakai fase di bawah.
+
+## 2. Ringkasan seri S
+
+| Fase | Judul | Prioritas | Status |
+|---|---|---|---|
+| S1 | Interoception — status budget dalam context | Tinggi (usaha kecil) | Planned |
+| S2 | Kontrak subgoal — kriteria selesai terverifikasi mesin | Tinggi | Planned |
+| S3 | Self-model lintas domain | Tinggi | Planned |
+| S4 | Retry ganti kelas strategi | Menengah | Planned |
+| S5 | Provenance-weighted trust | Menengah | Planned |
+| S6 | Hint kontrafaktual dari kegagalan | Menengah | Planned |
+| S7 | Handoff note terstruktur | Menengah | Planned |
+| S8 | Value-density memory eviction | Riset | Planned |
+| S9 | Rekonsiliasi kontradiksi | Riset | Planned |
+| S10 | Kalibrasi ketidakpastian per-domain | Riset | Planned |
+| S11 | VOI gating eksplorasi | Riset | Planned |
+| S12 | Adversarial twin untuk langkah berisiko | Riset | Planned |
+
+## 3. Gelombang 1 — fase 51 (dampak besar, usaha kecil)
+
+### S1 — Interoception
+
+- Satu baris status jujur disuntik ke system prompt tiap turn: iterasi
+  ke-N dari maks, token/credit terpakai vs limit harian, durasi turn,
+  jumlah kegagalan tool berurutan.
+- Mengaktifkan infrastruktur yang sudah ada: `IterationBudget` (cap +
+  `shouldWarn`), `usage_anchor`/credit tracker, `resource_monitor`;
+  penyuntiknya di `RuntimeContext` (pola sama dengan `errorRecallBlock`
+  dan `evolvedGuideline` fase 50).
+- Deterministik, tanpa LLM; config `agent.interoception` (default **on**,
+  bisa dimatikan); teks lokal Indonesia; tidak pernah membocorkan data
+  selain statistik turn itu sendiri.
+- Test: baris muncul/hilang sesuai config, akurat saat mendekati cap,
+  tidak mengganggu kontrak JSON/CLI.
+
+### S2 — Kontrak subgoal
+
+- Langkah plan (tool `plan` + jalur plan-execute runtime) wajib membawa
+  kriteria selesai yang bisa dicek mesin, salah satu jenis:
+  `test_lulus` (command exit 0), `file_ada` (path di workspace),
+  `output_cocok` (regex terhadap hasil), `tool_ok` (call tool sukses).
+- Runtime yang memverifikasi sebelum langkah dinyatakan selesai — bukan
+  klaim model; fail-closed: kriteria tidak ada / tidak terverifikasi →
+  langkah tidak selesai (status `unverified`), diteruskan atau eskalasi.
+- Eksekutor verifikasi memakai `final_claim_critic` (B7) sebagai gerbang
+  akhir; panjang kriteria di-cap (fail-open clamp ala fase 50).
+- Config `agent.subgoal_contract` (default **on** deterministik; mode
+  ketat wajib-kriteria via opt-in).
+- Test: langkah dengan kriteria terverifikasi/unverified, kriteria korup
+  ditolak, integrasi dengan `final_claim_critic`.
+
+### S3 — Self-model lintas domain
+
+- Generalisasi `VerifyPostMortem` (kini hanya tool `verify_project`) →
+  `SelfModelMaintainer`: mengamati semua tool call + verdict turn (hook
+  audit callback yang sama dengan G1 fase 50), menumpuk pola
+  gagal→perbaikan per domain tool.
+- Kompaksi periodik (memakai fase digest B5 `idle_consolidation`) menjadi
+  entri ringkas per domain: "pola gagal saya di domain X = Y; strategi
+  yang terbukti = W" — bukan log mentah; di-inject ke system prompt dengan
+  cap karakter (pola `[GUIDELINE EVOLUSI]`).
+- Kompaksi heuristik deterministik default; penyempurnaan via LLM
+  auxiliar opt-in; entri di memori prosedural bertag `self_model` agar
+  tunduk pada decay/retensi `memory_layers`.
+- Test: akumulasi pola dari bukan-verify_project, kompaksi, cap, inject.
+
+## 4. Gelombang 2 — fase 52 (menengah)
+
+### S4 — Retry ganti kelas strategi
+
+- Saat `LoopDetector` mendeteksi loop, jangan hanya `break` dengan pesan:
+  sebelum berhenti, satu reprompt wajib mendeklarasikan **axis perubahan**
+  (tool berbeda / dekomposisi berbeda / level abstraksi berbeda / eskalasi
+  user). Retry dengan signature sama ditolak deterministik.
+- Tag retry disimpan di context sehingga "pengetukan berulang" berubah
+  menjadi eksplorasi bertanda; tetap ada cap keras (perilaku break
+  sekarang sebagai fallback terakhir).
+- Config `agent.retry_strategy` (default on; jumlah kesempatan ganti-axis
+  clamp 1..3).
+
+### S5 — Provenance-weighted trust
+
+- Fakta memori (yang sudah membawa `enum Provenance`) mendapat bobot
+  trust: terbukti-eksekusi (bukti `evidence_ledger`) > user >
+  trustedConfig > localFile/web/mcp > memory/agent > unknown.
+- Bobot dipakai saat (a) ranking retrieval (`memory_reranker`), (b)
+  resolusi konflik dua fakta (provenance lebih tinggi menang; bila sama,
+  terbaru menang + ditandai), (c) langkah berisiko tinggi: wajib
+  menyebut derajat sumber klaim.
+- Deterministik; tidak mengubah skema DB (kolom sudah ada).
+
+### S6 — Hint kontrafaktual dari kegagalan
+
+- Dari pasangan post-mortem gagal→sukses (S3) dan `ErrorMemoryStore`,
+  turunkan **hint retrieval berkondisi**: satu kalimat "sebelum melakukan
+  X, cek dulu Y" dengan pemicu kondisi deterministik (nama tool/domain).
+- Mode heuristik dulu (kata kunci pembeda antara attempt gagal dan sukses
+  yang sama); LLM auxiliar opsional untuk merumuskan; hint di-cap dan
+  tunduk pada validasi memori.
+- Di-inject lewat jalur `errorRecallBlock` yang sudah ada.
+
+### S7 — Handoff note terstruktur
+
+- Format wajib 4 field di akhir sesi/compaction: state dunia, sudah
+  dicoba + kenapa gagal, asumsi yang masih diragukan, langkah berikutnya
+  paling masuk akal.
+- Disimpan per sesi dan di-inject ke awal sesi lanjutan (menggantikan
+  replay trajectory mentah); cap ketat per field; deterministik.
+
+## 5. Gelombang 3 — fase 53 (riset, desain bisa berubah)
+
+- **S8 — Value-density memory**: skor setiap item memori dari *dampak*
+  retrieval terhadap outcome (dipakai→benar / dipakai→salah /
+  tak-dipakai), evict berdasarkan usefulness terbukti, item krusial yang
+  dihapus tinggal pointer. Perlu telemetri baru "retrieval mengubah
+  keputusan".
+- **S9 — Rekonsiliasi kontradiksi**: deteksi konflik fakta (bi-temporal
+  F25 + similarity), tandai dan paksa resolusi (lebih baru menang /
+  perlu verifikasi); jadwal di fase digest.
+- **S10 — Kalibrasi per-domain**: confidence per langkah vs realita
+  (verify lulus / diterima user / tool error) → peta kalibrasi; domain
+  buruk → verifikasi wajib; domain andal → otonom. Menautkan kebijakan
+  approval ke rekam jejak, bukan hanya config statis.
+- **S11 — VOI gating**: langkah eksplorasi (baca/search/list) wajib
+  menyatakan keputusan yang akan berubah; mulai advisory-telemetry (pola
+  `task_classifier`) sebelum jadi gate.
+- **S12 — Adversarial twin**: langkah berisiko tinggi → panggilan LLM
+  kedua yang bertugas menyerang; divergence draft-vs-serangan jadi sinyal
+  kualitas; opt-in ketat (budget, config off).
+
+## 6. Urutan eksekusi dan definisi selesai
+
+- Urutan: S1 → S2 → S3 (satu PR per fase, `vibe/<slug>-d55b0a`) → S4..S7
+  → S8..S12.
+- Definisi selesai per fase: analizer bersih (`--fatal-warnings`), test
+  deterministik baru lulus tanpa jaringan, suite paket terdampak lulus,
+  `audit_empty_catch` + `audit_docs_index` PASS, entri CHANGELOG
+  `Unreleased` untuk perubahan user-visible, dokumen ini diperbarui
+  statusnya.
+- Setiap fase menambah status ✅ pada tabel §2 beserta ringkasan bukti
+  (lokasi source + nama test), mengikuti pola docs/15.

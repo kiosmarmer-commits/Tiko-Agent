@@ -2,7 +2,7 @@
 
 **Source snapshot:** commit `ecf9d1e` pada branch `main` (merge PR #224; status merge lihat GitHub).
 
-**Terakhir diperbarui:** 30 November 2026.
+**Terakhir diperbarui:** Desember 2026.
 
 **Aturan status:** source code dan test adalah bukti utama. “Tersedia sebagai library” tidak sama dengan “terhubung ke runtime/user command”. Status CI harus dibaca dari [GitHub Actions](https://github.com/kiosmarmer-commits/Tiko-Agent/actions).
 
@@ -43,6 +43,7 @@
 | 30 | [30-ROADMAP-MULTI-PROFIL-HYGIENE-2026-12.md](30-ROADMAP-MULTI-PROFIL-HYGIENE-2026-12.md) | Multi-profil/akun — IMPLEMENTED (H1–H3 + M1–M4): registry `profiles.json` fail-closed, resolusi `--profile`/`TIKO_PROFILE`/legacy, isolasi home per profil, CLI `tiko profile*`, GUI switcher + spawn daemon per profil, token opt-in terenkripsi (SecretStore, passphrase env, default off); M5 docs (halaman ini, docs/08, INSTALL.md) |
 | 31 | [31-ROADMAP-TOOL-INFRA-CREDENTIALS-2026-12.md](31-ROADMAP-TOOL-INFRA-CREDENTIALS-2026-12.md) | Infrastruktur tool & kredensial — IMPLEMENTED (R1–R4, R6, R7): CLI `tiko credential list/show/rotate/revoke` (key dimasked), TTL + rotasi terjadwal (`agent.credential_max_age_days`), tool `db_query` read-only (psql/mysql/sqlite3, fail-closed), `xlsx_read`/`xlsx_write` (OOXML tanpa dep baru), `calendar_ics_write` + `calendar_gcal` (opt-in env:VAR), eval BFCL-style (`tool_irrelevance`/`tool_parallel`/`tool_multi_turn`), OAuth generik `oauth_connect`/`oauth_status` (PKCE, loopback, token ke CredentialManager); R5 lazy tool-schema sudah ada (tool_search + tool_subset) |
 | 32 | [32-SELF-LEARNING-GAPS-IMPLEMENTATION-2026-12.md](32-SELF-LEARNING-GAPS-IMPLEMENTATION-2026-12.md) | Gap self-learning G1–G5 — IMPLEMENTED: pemicu otonom ToolMakerPipeline (`tool_maker.auto_enabled`, cooldown + budget harian, event `tool_maker.auto_*`), evolusi prompt GEPA-style (reflect → kandidat guideline → A/B tugas golden → promosi fail-closed, tool `prompt_evolve`, default off), harvest eval regresi dari kegagalan (`tiko eval harvest --failures`, `expect_success: false`), distilasi skill antar-agent (`tiko skills distill`, hasil selalu draft + SkillValidator), cache lintas-instansi forged tools (`data/forged_tool_cache/manifest.json` ber-checksum, reinstalasi wajib lolos contract tests) |
+| 33 | [33-ROADMAP-SELF-MODEL-ALGORITMA-2026-12.md](33-ROADMAP-SELF-MODEL-ALGORITMA-2026-12.md) | Roadmap algoritma self-model seri S1–S12 (PLANNED, fase 51+): kontrak subgoal terverifikasi mesin, self-model lintas domain, interoception budget, retry ganti strategi, provenance trust, hint kontrafaktual, handoff note, value-density memory, rekonsiliasi kontradiksi, kalibrasi per-domain, VOI gating, adversarial twin — melanjutkan docs/15 (F1–F30), docs/30 (H/M), docs/31 (R), docs/32 (G) |
 
 ## Status implementasi
 
@@ -147,6 +148,10 @@
 
 Validasi lokal pada snapshot ini:
 
+- Sesi dokumentasi docs/33 (2026-12, snapshot main @ merge PR #326):
+  roadmap seri S1–S12 dibuat (semua PLANNED); paritas docs index
+  diverifikasi `python3 scripts/audit_docs_index.py` — PASS (33 dokumen
+  bernomo tercantum).
 - Sesi implementasi docs/29 (2026-12): `dart analyze --fatal-warnings` agent_core, agent_tools, agent_gateway, tiko_runtime, apps/agentd, apps/tiko — semua "No issues found!"; `dart test` agent_core 611, agent_tools 809, agent_gateway 510, tiko_runtime 1004 (~1 skipped) lulus; `python3 scripts/audit_empty_catch.py .` PASS; smoke `tiko bench` + `tiko plan --resume` berjalan (artefak smoke dibersihkan).
 - `dart analyze packages/agent_tools packages/agent_gateway apps/agentd --fatal-warnings`: tidak ada error/warning fatal; tersisa info lint nonfatal.
 - OAuth dan smart-home tests: lulus.
