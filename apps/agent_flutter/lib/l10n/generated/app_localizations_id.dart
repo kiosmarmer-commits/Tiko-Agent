@@ -293,7 +293,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get rememberTokenSaveFailed =>
-      'token tidak disimpan \u2014 setel TIKO_SECRET_PASSPHRASE';
+      'token tidak disimpan — setel TIKO_SECRET_PASSPHRASE';
 
   @override
   String get invalidUrl => 'Masukkan URL HTTP(S) yang valid.';
@@ -419,6 +419,48 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get save => 'Simpan';
+
+  @override
+  String get navRouteAgentConfig => 'Algoritma agent';
+
+  @override
+  String get sectionAgentConfig => 'Algoritma';
+
+  @override
+  String get manageAgentConfig => 'Kelola algoritma agent';
+
+  @override
+  String get manageAgentConfigSubtitle =>
+      'Flag algoritma (S1–S12), deep solve, twin, dan section lain via API — tanpa edit YAML manual. Berlaku setelah restart daemon.';
+
+  @override
+  String get agentConfigTitle => 'Algoritma agent';
+
+  @override
+  String get agentConfigSubtitle =>
+      'Snapshot config whitelist bebas-secret + patch tervalidasi — berlaku setelah restart daemon.';
+
+  @override
+  String get agentConfigRefreshTooltip => 'Muat ulang snapshot config';
+
+  @override
+  String get agentConfigEmpty =>
+      'Daemon tidak mengekspos key config algoritma (server lama atau tanpa config file).';
+
+  @override
+  String agentConfigDirtyCount(int count) {
+    return '$count perubahan belum disimpan';
+  }
+
+  @override
+  String agentConfigSaved(int revision) {
+    return 'Tersimpan (revisi $revision) — berlaku setelah restart daemon.';
+  }
+
+  @override
+  String agentConfigSaveError(String error) {
+    return 'Gagal menyimpan: $error';
+  }
 
   @override
   String get daemonVersion => 'Versi';

@@ -84,6 +84,12 @@ abstract class AgentRepository {
   Future<void> deleteFeed(String id);
   Future<Map<String, dynamic>> checkFeed(String id);
   Future<Map<String, dynamic>> digest();
+  /// Agent algorithm config (fase 56 fase B): snapshot whitelist + patch
+  /// tervalidasi `GET/PATCH /v1/config/agent` — payload dari daemon apa
+  /// adanya (section/agent map + revision + restart_required).
+  Future<Map<String, dynamic>> agentConfig();
+  Future<Map<String, dynamic>> patchAgentConfig(Map<String, dynamic> updates);
+
   Future<HooksSnapshot> hooks();
   Future<HooksSnapshot> addHook(Map<String, dynamic> body);
   Future<HooksSnapshot> updateHook(int index, Map<String, dynamic> body);
@@ -576,6 +582,16 @@ class HttpAgentRepository implements AgentRepository {
     final res = await _guard(() => _client.setPluginConsent(plugin, action));
     return '${res['message'] ?? ''}';
   }
+
+  @override
+  Future<Map<String, dynamic>> agentConfig() async =>
+      _guard(_client.fetchAgentConfig);
+
+  @override
+  Future<Map<String, dynamic>> patchAgentConfig(
+    Map<String, dynamic> updates,
+  ) async =>
+      _guard(() => _client.patchAgentConfig(updates));
 
   @override
   Future<HooksSnapshot> hooks() async =>

@@ -39,6 +39,7 @@ import 'ui/plugin_manager_view.dart';
 import 'ui/channels_view.dart';
 import 'ui/backup_card.dart';
 import 'ui/context_ref_suggest.dart';
+import 'ui/agent_config_view.dart';
 import 'ui/hooks_view.dart';
 import 'ui/tool_hooks_view.dart';
 import 'ui/chat_search_bar.dart';
@@ -213,6 +214,9 @@ class _AgentAppState extends State<AgentApp> {
   List<Map<String, dynamic>> integrationsFeeds = [];
   bool loadingIntegrations = false;
   String? integrationsError;
+  Map<String, dynamic>? agentConfigSnapshot;
+  bool loadingAgentConfig = false;
+  String? agentConfigError;
   String? digestText;
   bool loadingDigest = false;
   String? digestError;
@@ -422,6 +426,29 @@ class _AgentAppState extends State<AgentApp> {
       setState(() {
         integrationsError = e.toString();
         loadingIntegrations = false;
+      });
+    }
+  }
+
+  /// Fase 56 fase B — snapshot + patch algoritma agent.
+  Future<void> _loadAgentConfig() async {
+    if (loadingAgentConfig) return;
+    setState(() {
+      loadingAgentConfig = true;
+      agentConfigError = null;
+    });
+    try {
+      final snapshot = await repo.agentConfig();
+      if (!mounted) return;
+      setState(() {
+        agentConfigSnapshot = snapshot;
+        loadingAgentConfig = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        agentConfigError = e.toString();
+        loadingAgentConfig = false;
       });
     }
   }
@@ -1483,6 +1510,9 @@ class _AgentAppState extends State<AgentApp> {
     if (next == AppRoute.integrations) {
       unawaited(_loadIntegrations());
     }
+    if (next == AppRoute.agentConfig && agentConfigSnapshot == null) {
+      unawaited(_loadAgentConfig());
+    }
     if (next == AppRoute.dashboard) {
       unawaited(_loadDigest());
     }
@@ -2214,6 +2244,19 @@ class _AgentAppState extends State<AgentApp> {
             await repo.deleteToolHook(index);
           }),
         );
+      case AppRoute.agentConfig:
+        return AgentConfigPage(
+          snapshot: agentConfigSnapshot,
+          online: chat.online,
+          loading: loadingAgentConfig,
+          error: agentConfigError,
+          onRefresh: _loadAgentConfig,
+          onPatch: (updates) async {
+            final result = await repo.patchAgentConfig(updates);
+            await _loadAgentConfig();
+            return result;
+          },
+        );
       case AppRoute.integrations:
         return IntegrationsPage(
           integrations: integrationsSnapshot,
@@ -2253,6 +2296,7 @@ class _AgentAppState extends State<AgentApp> {
           ),
           daemonStatus: status,
           onOpenHooks: () => _selectRoute(AppRoute.hooks),
+          onOpenAgentConfig: () => _selectRoute(AppRoute.agentConfig),
         );
     }
   }

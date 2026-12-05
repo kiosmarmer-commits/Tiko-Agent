@@ -44,7 +44,7 @@ void main() {
               AppRoute.security, AppRoute.audit, AppRoute.artifacts,
               AppRoute.surfaces, AppRoute.sessions, AppRoute.memory,
               AppRoute.events, AppRoute.logs, AppRoute.hooks,
-              AppRoute.toolHooks,
+              AppRoute.toolHooks, AppRoute.agentConfig,
               AppRoute.integrations,
               AppRoute.settings, AppRoute.approvals, AppRoute.mission,
               AppRoute.missionBoard});

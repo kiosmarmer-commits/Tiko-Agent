@@ -112,6 +112,8 @@ class HttpApiServer {
     this.mcpConfigDeleter,
     this.mcpEnabledSetter,
     this.toolEnabledSetter,
+    this.agentConfigProvider,
+    this.agentConfigWriter,
     this.pluginProvider,
     this.pluginConsentSetter,
     this.hooksSnapshotProvider,
@@ -1371,6 +1373,14 @@ class HttpApiServer {
   mcpEnabledSetter;
   final Future<Map<String, dynamic>> Function(String tool, bool enabled)?
   toolEnabledSetter;
+
+  /// Agent algorithm config API (fase 56): snapshot whitelist bebas-secret
+  /// `GET /v1/config/agent` + patch tervalidasi `PATCH /v1/config/agent`
+  /// (satu commit atomik, berlaku setelah restart). Callback null membuat
+  /// endpoint terkait merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? agentConfigProvider;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  agentConfigWriter;
 
   /// Plugin & tools manager callbacks (GUI-P1-06). Callback yang null
   /// membuat endpoint terkait merespons 501 not_implemented.
@@ -3297,6 +3307,52 @@ class HttpApiServer {
         }
         try {
           _json(req, await mcpConfigWriter!(Map<String, dynamic>.from(body)));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
+        // Agent algorithm config (fase 56): snapshot whitelist bebas-secret
+        // + patch tervalidasi. Callback null → 501. RBAC: viewer boleh GET;
+        // PATCH /v1/config/* hanya admin (prefix destruktif di _roleAllowed).
+      } else if (path == '/v1/config/agent' && req.method == 'GET') {
+        final snapshot =
+            await (agentConfigProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'agent config api not configured',
+                )));
+        _json(req, snapshot);
+      } else if (path == '/v1/config/agent' && req.method == 'PATCH') {
+        if (agentConfigWriter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'agent config api not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final updates = body['updates'];
+        if (updates is! Map || updates.isEmpty) {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            "body wajib memuat map non-kosong 'updates' berupa path → nilai",
+          );
+          return;
+        }
+        try {
+          _json(
+            req,
+            await agentConfigWriter!(
+              {'updates': Map<String, dynamic>.from(updates)},
+            ),
+          );
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {

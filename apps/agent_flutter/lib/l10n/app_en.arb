@@ -131,6 +131,38 @@
   "accentSelected": "Accent color #{hex} selected",
   "accentPick": "Pick accent color #{hex}",
   "save": "Save",
+  "navRouteAgentConfig": "Agent algorithm",
+  "sectionAgentConfig": "Algorithm",
+  "manageAgentConfig": "Manage agent algorithm",
+  "manageAgentConfigSubtitle": "Algorithm flags (S1–S12), deep solve, twin and other sections via API — no manual YAML editing. Applies after daemon restart.",
+  "agentConfigTitle": "Agent algorithm",
+  "agentConfigSubtitle": "Secret-free whitelist config snapshot + validated patch — applies after daemon restart.",
+  "agentConfigRefreshTooltip": "Reload config snapshot",
+  "agentConfigEmpty": "Daemon exposes no algorithm config keys (older server or no config file).",
+  "agentConfigDirtyCount": "{count} unsaved changes",
+  "@agentConfigDirtyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agentConfigSaved": "Saved (revision {revision}) — applies after daemon restart.",
+  "@agentConfigSaved": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "agentConfigSaveError": "Failed to save: {error}",
+  "@agentConfigSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "daemonVersion": "Version",
   "daemonDefaultProvider": "Default provider",
   "daemonMemoryBackend": "Memory backend",

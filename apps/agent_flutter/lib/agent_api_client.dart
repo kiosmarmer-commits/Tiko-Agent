@@ -804,6 +804,30 @@ class AgentApiClient {
 
   /// Hooks manager (SETTINGS-HOOKS): snapshot aturan aktif + statistik
   /// fire dari GET /v1/hooks.
+  /// Agent algorithm config (fase 56 fase B): snapshot whitelist
+  /// `GET /v1/config/agent` + patch tervalidasi `PATCH /v1/config/agent`.
+  Future<Map<String, dynamic>> fetchAgentConfig() async {
+    final res = await _http
+        .get(_u('/v1/config/agent'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'agent config');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> patchAgentConfig(
+    Map<String, dynamic> updates,
+  ) async {
+    final res = await _http
+        .patch(
+          _u('/v1/config/agent'),
+          headers: _headers,
+          body: jsonEncode({'updates': updates}),
+        )
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'patch agent config');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> fetchHooks() async {
     final res = await _http
         .get(_u('/v1/hooks'), headers: _headers)
