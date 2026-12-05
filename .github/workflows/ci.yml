@@ -33,6 +33,8 @@ jobs:
         run: dart pub get
       - name: Audit empty-catch (A8)
         run: python3 scripts/audit_empty_catch.py .
+      - name: Audit docs index parity (H3)
+        run: python3 scripts/audit_docs_index.py .
       - name: Static analysis (strict release gate)
         shell: bash
         run: |

@@ -1,0 +1,130 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
+[SemVer](https://semver.org/lang/id/). `apps/tiko` (CLI, saat ini 0.2.0) dan
+`apps/agent_flutter` (GUI, saat ini 0.1.0) dicatat dengan nama paket bila
+ritme rilisnya berbeda.
+
+Aturan berjalan (docs/30 §4): setiap PR yang mengubah perilaku user-visible
+wajib menambah entri di bagian `Unreleased`; PR internal (docs/test/CI) tidak
+wajib.
+
+## [Unreleased]
+
+- Belum ada entri.
+
+## Backfill riwayat (2026-11-26 – 2026-12-05)
+
+Bagian ini direkonstruksi dari judul PR yang sudah merge (sumber: GitHub);
+satu baris per PR, dikelompokkan per periode. Sebelum CHANGELOG ini ada,
+aturan entri per PR belum berlaku.
+
+### 2026-11-26 – 2026-11-28 — paritas Hermes Agent & fondasi GUI (#199–#234)
+
+- #199 — navigasi GUI baru + output JSON CLI yang konsisten.
+- #200–#220 — paritas Hermes fase 1–35: ketahanan runtime (guard empty-response,
+  repetisi, rate-limit, ESTOP, liveness turn, preflight), observability (usage
+  pricing, credits, compaction event), checkpoint + `/undo` + `/context`,
+  `/btw`, `/fast`, `/plan`, `/insights`, file-safety guard, idle compaction,
+  RAG-01 rehidrasi + Self-RAG gate, ToT/LATS `deep_solve`, task classifier +
+  router, API-Bank schema, RAPTOR-lite/GraphRAG-lite, inter-agent messaging
+  group chat.
+- #221 — paging control-flow ala MemGPT (`ContextPager` + tool `memory_page`).
+- #222 — pipeline LATM maker/user tool-generation.
+- #223–#225 — adopsi bot ala Grok Bot: routines, smart approvals, review
+  learnings, team bot sharing, X/Twitter gateway, meeting notes, check-in
+  proaktif, skill packages, CRITIC gate, curriculum, SOP templates, SWE pipeline.
+- #226–#228 — perbaikan menyeluruh hasil audit (hygiene git, CI, SDK, guard
+  turn) + polish GUI chat (usage token, timestamp, ekspor header, regenerate).
+- #229–#231 — draft persisten, carousel varian jawaban, i18n penuh GUI (EN+ID).
+- #232–#234 — tool prediksi callable dari chat + 7 tool baru riset eksternal +
+  perbaikan LLM-usability.
+
+### 2026-11-29 — riset pencarian, training lokal, benchmark (#235–#252)
+
+- #235–#238 — perbaikan audit Awesome AI Agents (Fase A), critic evidence,
+  real step output orchestrator, benchmark internal gabungan (SWE-bench subset
+  + tool-use + RAG golden).
+- #239–#243 — pipeline dataset training AI lokal fase T0–T5: consent ledger,
+  DPO dari feedback, judge LLM panen, validator, provider llamacpp adapter,
+  induksi workflow, endpoint `/v1/training*`, GUI Training, eval gate CI.
+- #244–#251 — riset pencarian 12 domain (30 paper): web search keyless
+  `ddg_html` + fallback chain, BM25F, HyDE, HippoRAG-lite, SPECTER-lite
+  rerank, recency half-life, `docs_ingest`, `log_search`, call-edge graph.
+- #252 — audit source-vs-docs: peta package/modul/algoritma + refresh docs stale.
+
+### 2026-11-30 — otonomi mandiri V1–V5 (#253–#258)
+
+- #253 — `bot_manage` (AI membuat bot baru) + `tool_maker` default on.
+- #254 — `tiko update` self-update ber-ESTOP + unit systemd agentd.
+- #255 — `tiko training cycle` orkestrasi pipeline training satu perintah.
+- #256 — papan misi: mission scan deterministik + tool `mission_board`.
+- #257 — loop self-dev: tool `self_dev` branch/gate/push/PR/CI fail-closed.
+- #258 — ekonomi otonomi: router auto-downgrade ke model lokal saat kredit
+  mendekati limit.
+
+### 2026-12-01 — mission executor, native FFI, memori generasi baru (#259–#273)
+
+- #259–#266 — F15–F21: binding job↔bot + budget bot, jadwal orkestra swarm
+  (job↔team DAG), mission executor (klaim atomik → turn bounded), mission
+  autopilot, governance, escalation & self-healing quarantine, mission board
+  GUI+CLI, integrasi native FFI (BLAS/Argon2/llama.cpp) fail-closed.
+- #267 — kompaksi delta gaya ACE (playbook bullet append-only anti
+  context-collapse).
+- #268–#269 — LlamaCppProvider v2 (worker isolate persisten) + memori
+  bi-temporal ala Zep/Graphiti + harness LongMemEval-style.
+- #270–#273 — self-evolution non-greedy DGM (arsip varian + rollback aktif),
+  kurikulum otomatis frontier ala Voyager, memori graf entitas ala HippoRAG,
+  Meta Agent Search ala ADAS.
+
+### 2026-12-02 — hardening, interop, efisiensi token (#274–#288)
+
+- #275–#277 — pengosongan daftar hutang (lint, coverage gate, release pipeline),
+  temuan P1/P2/P3 audit (compactor, db_search, ssrf, prompt_guard, telegram,
+  sqlite_store, agent_team, fts_index, installer).
+- #278 — penutupan seluruh gap paritas Hermes (144/144).
+- #279–#285 — harness GAIA-style + tau2-style, perbaikan T1–T7 pencarian +
+  provider BrightData/Apify, 10 temuan UI/UX, agent-ux R1–R3 (undo turn,
+  approval card terinformasi), paritas tool debugging Claude, efisiensi token
+  R1–R6 (baseline tools, pagination MCP, knob compactor, nudge, recovery).
+- #286–#288 — MCP hardening & spesifikasi (screening poisoning, anti rug-pull,
+  structured output, lazy schema, elicitation, progress, prompts), SSE
+  streaming McpHttpServer, interop audit eksternal (MCP Registry, A2A v1.0
+  incoming, subagent latar, OTel GenAI), `nl_to_sql` opt-in, interop tahap 2
+  (A2A message/stream + push notification).
+
+### 2026-12-03 — wizard GUI, pencarian pesan, gateway (#289–#304)
+
+- #290–#292 — moderator chat dua lapis + `svg_design`, A/B skill trial, digest
+  harian + ringkasan moderasi.
+- #293–#294 — webhook inbound universal `/webhooks/custom/{id}`.
+- #295–#304 — deretan GUI: halaman Integrasi + syntax highlighting, pencarian
+  dalam sesi & lintas sesi (`/v1/sessions/search`), wizard provider + API key,
+  wizard server MCP + toggle tool, form kredensial channel + backup/export
+  settings, hot-reload provider config tanpa restart, highlight istilah
+  pencarian, shortcut Esc.
+
+### 2026-12-04 — backup, conformance protokol, paritas 60 sumber (#305–#317)
+
+- #305–#307 — paritas GUI menyeluruh (research, teams, estop, insights,
+  compact), backup/restore data pengguna + auto-backup harian, restore
+  selektif dari GUI.
+- #308–#312 — rekomendasi audit R1–R5 (plan-execute, tool hooks CRUD, A2A,
+  skill permissions, config migrations), conformance A2A v1.0 (`tasks/list`,
+  `tasks/cancel`, `tasks/resubscribe`, header `A2A-Version`) di server
+  standalone dan endpoint daemon `/v1/a2a`.
+- #313–#317 — AST-lite chunking `code_search`, parity email IMAP read,
+  paritas penuh gap 60 sumber (MCP stateless 2026-07-28, A2A card signing
+  JWS, RBAC API keys, `tiko bench`, tool extended SigV4/doc_extract/mlx,
+  durable plan `--resume`), MRTR input_required (SEP-2322), SEP-414 trace
+  propagation, A2A binding HTTP+JSON, docs/26 interop R1–R5, optimasi
+  menyeluruh (ACP client-side, codebench, OTel GenAI hirarki).
+
+### 2026-12-05 — gap terakhir, UI/UX hardening, roadmap (#318–#320)
+
+- #318 — A2A per-client auth, tau2 user simulator LLM, submission leaderboard
+  HAL, CLI LongMemEval, audit bersih `scripts/`.
+- #319 — hardening UI/UX: `Semantics(header:)`, setting skala teks,
+  skeleton loading, render math markdown `$$..$$`, streaming TUI, PWA service
+  worker.
+- #320 — roadmap multi-profil & hygiene rilis (docs/30).
