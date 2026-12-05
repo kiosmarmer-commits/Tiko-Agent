@@ -98,6 +98,18 @@ void main() {
     expect(base.copyWith().activeProfile, '');
   });
 
+  test('M4 (docs/30): AppSettings.rememberToken roundtrip, default off', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect((await AppSettings.load()).rememberToken, isFalse);
+
+    final saved = AppSettings(rememberToken: true);
+    await saved.save();
+    expect((await AppSettings.load()).rememberToken, isTrue);
+
+    expect(AppSettings().copyWith(rememberToken: true).rememberToken, isTrue);
+    expect(AppSettings().copyWith().rememberToken, isFalse);
+  });
+
   testWidgets('UI-UX-01: SettingsView menyediakan pilihan ukuran teks',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -277,6 +289,11 @@ void main() {
 
   testWidgets('GUI-P1-08: toggle visibilitas bearer token', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    // ListView lazy: ikon visibility harus benar-benar ter-build agar
+    // hit-testable (pola permukaan besar seperti test feedback koneksi).
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -370,5 +387,64 @@ void main() {
 
     expect(find.byKey(const Key('settings-profile')), findsNothing);
     expect(find.text('Profil'), findsNothing);
+  });
+
+  testWidgets('M4 (docs/30): toggle ingat-token memanggil onSettingsChanged',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var latest = AppSettings();
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: latest,
+            baseUrl: 'http://127.0.0.1:8787',
+            token: '',
+            online: false,
+            onConnect: ({required base, required tok}) async {},
+            onSettingsChanged: (next) => latest = next,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('settings-remember-token')), findsOneWidget);
+    expect(find.text('Ingat token (terenkripsi)'), findsOneWidget);
+
+    final toggle = find.descendant(
+      of: find.byKey(const Key('settings-remember-token')),
+      matching: find.byType(Switch),
+    );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(latest.rememberToken, isTrue);
+
+    // Simulasikan rebuild parent (settings baru dipass ulang) lalu matikan.
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: latest,
+            baseUrl: 'http://127.0.0.1:8787',
+            token: '',
+            online: false,
+            onConnect: ({required base, required tok}) async {},
+            onSettingsChanged: (next) => latest = next,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(latest.rememberToken, isFalse);
   });
 }

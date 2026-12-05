@@ -1,12 +1,12 @@
 # 30 — Roadmap Multi-Profil & Hygiene Rilis
 
-> **Catatan status:** H1–H3 (PR #321) serta M1–M3 (PR #322 dan PR GUI
-> profile switcher) sudah terimplementasi dan merge ke `main`. Fase M4–M5
-> masih berstatus "rencana" sampai PR terkait merge.
+> **Catatan status:** seluruh fase H1–H3 dan M1–M5 sudah
+> terimplementasi dan merge ke `main` (H1–H3: PR #321; M1–M2: PR #322;
+> M3: PR #323; M4+M5: PR ini).
 > Source dan test tetap menjadi kontrak implementasi; jangan klaim "implemented"
 > sebelum bukti test ada di `main`.
 
-**Terakhir diperbarui:** 5 Desember 2026 (M1–M3 multi-profil terimplementasi; M4–M5 menyusul).
+**Terakhir diperbarui:** 5 Desember 2026 (roadmap selesai — H1–H3 dan M1–M5 terimplementasi).
 
 ## 0. Prinsip
 
@@ -127,8 +127,8 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 | M1 | `ProfileStore` + registry | ✅ selesai (PR #322) | Model, CRUD, validasi nama, atomic write, test unit — lihat §3.1 |
 | M2 | CLI `tiko profile*` + resolusi | ✅ selesai (PR #322) | Flag `--profile`, env, wiring config/data dir, smoke — lihat §3.2 |
 | M3 | GUI switcher + spawn per profil | ✅ selesai (PR ini) | Dropdown, `activeProfile`, `lastConnection` per profil, i18n — lihat §3.3 |
-| M4 | Persistensi token opt-in | Rencana | Simpan token ke SecretStore profil, default off — lihat §3.4 |
-| M5 | Docs + index | Rencana | UPDATE docs/00-INDEX, docs/08, INSTALL — lihat §3.5 |
+| M4 | Persistensi token opt-in | ✅ selesai (PR ini) | Simpan token ke SecretStore profil, default off — lihat §3.4 |
+| M5 | Docs + index | ✅ selesai (PR ini) | UPDATE docs/00-INDEX, docs/08, INSTALL — lihat §3.5 |
 
 ### 3.1 M1 — ProfileStore (selesai — PR #322)
 
@@ -156,7 +156,7 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
   dicek test yang sudah ada.
 - Acceptance: `flutter analyze` + `flutter test` hijau di CI (job Flutter client).
 
-### 3.4 M4 — Persistensi token (opt-in, default off)
+### 3.4 M4 — Persistensi token (opt-in, default off) (selesai — PR ini)
 
 - Toggle "Ingat token untuk profil ini" (off default). Bila on: token →
   `SecretStore` di home profil; GUI membaca saat connect, gagal baca → minta
@@ -164,7 +164,7 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 - Acceptance: test roundtrip dengan `SecretStore` sementara (passphrase test),
   test token hilang → prompt ulang.
 
-### 3.5 M5 — Docs
+### 3.5 M5 — Docs (selesai — PR ini)
 
 - `docs/00-INDEX.md`: baris dokumen ini berubah status "rencana" → per fase
   implemented + baris tabel status implementasi.

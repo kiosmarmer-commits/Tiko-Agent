@@ -285,6 +285,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileRestartHint => 'Applies after the app restarts.';
 
   @override
+  String get rememberTokenLabel => 'Remember token (encrypted)';
+
+  @override
+  String get rememberTokenHint =>
+      'Requires TIKO_SECRET_PASSPHRASE; stored encrypted in the profile home.';
+
+  @override
+  String get rememberTokenSaveFailed =>
+      'token not saved \u2014 set TIKO_SECRET_PASSPHRASE';
+
+  @override
   String get invalidUrl => 'Enter a valid HTTP(S) URL.';
 
   @override

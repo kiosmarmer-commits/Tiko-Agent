@@ -229,6 +229,31 @@ tidak crash-loop diam-diam), `WorkingDirectory` mengarah ke clone repo
 (sesuaikan bila beda), dan menyetel `LD_LIBRARY_PATH=~/.local/lib` untuk
 libsqlite3 lokal. Log: `journalctl --user -u tiko-agentd -f`.
 
+## 7b. Multi-profil (opsional)
+
+Multi-profil memberikan home terpisah per konteks (mis. kerja vs pribadi):
+config, workspace, data, dan secret tidak bercampur. Registry-nya ada di
+`<TIKO_HOME|~/.tiko-agent>/profiles.json`.
+
+```bash
+tiko profile create kerja      # buat profil baru
+tiko profile use kerja         # jadikan profil aktif (registry)
+tiko profile list --json       # daftar profil (kontrak JSON CLI)
+tiko profile delete kerja      # hapus dari registry
+```
+
+- Semua command menerima `--profile NAME`. Prioritas resolusi:
+  `--profile` > env `TIKO_PROFILE` > profil aktif registry > home default.
+- Nama profil valid: `^[a-z0-9][a-z0-9_-]{0,31}$`.
+- Home profil: `<TIKO_HOME|~/.tiko-agent>/profiles/<nama>`. Config relatif
+  (`config/agent.yaml`), workspace, dan data otomatis terisolasi di dalamnya.
+- GUI desktop: pilih profil di Settings -> Koneksi (berlaku setelah aplikasi
+  dimulai ulang); daemon di-bootstrap pada home profil yang dipilih.
+- Ingat token (opt-in, default off): toggle di Settings menyimpan token daemon
+  terenkripsi (SecretStore) di `<home-profil>/data/api.secrets`. Butuh env
+  `TIKO_SECRET_PASSPHRASE` - tanpa env itu token tidak pernah disimpan
+  (fail-closed). Mematikan toggle menghapus secret tersimpan.
+
 ## 8. Troubleshooting
 
 | Gejala | Pemeriksaan |

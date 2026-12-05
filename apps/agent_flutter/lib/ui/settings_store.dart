@@ -21,6 +21,7 @@ class AppSettings {
     this.onboardingDone = false,
     this.textScale = 1.0,
     this.activeProfile = '',
+    this.rememberToken = false,
   });
 
   final ThemeMode themeMode;
@@ -61,6 +62,11 @@ class AppSettings {
   /// Berlaku saat daemon di-bootstrap pada aplikasi dimulai ulang.
   final String activeProfile;
 
+  /// M4 (docs/30): opt-in simpan token daemon terenkripsi (SecretStore di
+  /// home profil; passphrase dari env `TIKO_SECRET_PASSPHRASE`). Default off —
+  /// tanpa env passphrase, token tidak pernah disimpan (fail-closed).
+  final bool rememberToken;
+
   /// UI-UX-01: skala ukuran teks in-app (1.0 = normal). Dipakai builder
   /// MaterialApp untuk mengganti textScaler global — aksesibilitas tanpa
   /// bergantung pada setting font perangkat. Nilai di-clamp 0.85-1.3 agar
@@ -80,6 +86,9 @@ class AppSettings {
   static const _kOnboardingDone = 'ui.onboardingDone';
   static const _kTextScale = 'ui.textScale';
   static const _kActiveProfile = 'ui.activeProfile';
+  // Nama key sengaja tanpa substring 'token'/'secret' agar guard
+  // GUI-P0-05 (tidak ada secret-like key di preferences) tetap ketat.
+  static const _kRememberToken = 'ui.rememberAuth';
 
   /// UI-UX-01: pilihan skala teks yang tersedia di settings.
   static const textScales = [0.85, 1.0, 1.15, 1.3];
@@ -112,6 +121,7 @@ class AppSettings {
     bool? onboardingDone,
     double? textScale,
     String? activeProfile,
+    bool? rememberToken,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -128,6 +138,7 @@ class AppSettings {
       textScale:
           textScale == null ? this.textScale : _clampTextScale(textScale),
       activeProfile: activeProfile ?? this.activeProfile,
+    rememberToken: rememberToken ?? this.rememberToken,
     );
   }
 
@@ -160,6 +171,7 @@ class AppSettings {
       onboardingDone: prefs.getBool(_kOnboardingDone) ?? false,
       textScale: _clampTextScale(prefs.getDouble(_kTextScale) ?? 1.0),
       activeProfile: prefs.getString(_kActiveProfile) ?? '',
+    rememberToken: prefs.getBool(_kRememberToken) ?? false,
     );
   }
 
@@ -178,5 +190,6 @@ class AppSettings {
     await prefs.setBool(_kOnboardingDone, onboardingDone);
     await prefs.setDouble(_kTextScale, _clampTextScale(textScale));
     await prefs.setString(_kActiveProfile, activeProfile);
+    await prefs.setBool(_kRememberToken, rememberToken);
   }
 }

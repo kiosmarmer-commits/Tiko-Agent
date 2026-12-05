@@ -13,6 +13,7 @@ import 'agent_api_client.dart';
 import 'app/app_routes.dart';
 import 'app/route_labels.dart';
 import 'daemon/desktop_daemon.dart';
+import 'daemon/token_secret.dart';
 import 'data/admin_event_feed.dart';
 import 'data/agent_repository.dart';
 import 'data/artifact_saver.dart';
@@ -131,6 +132,16 @@ Future<void> main() async {
   // kosong di web/Android atau tanpa registry.
   final profileNames =
       kIsWeb ? const <String>[] : DesktopDaemon.listProfiles();
+  // M4 (docs/30): opt-in — token tersimpan terenkripsi hanya dipakai bila
+  // tidak ada token dari daemon/dart-define; gagal baca = tanpa token
+  // (fail-closed, minta input ulang).
+  if (!kIsWeb && token.isEmpty && settings.rememberToken) {
+    final saved = await readSavedToken(
+      home: DesktopDaemon.secretHome(settings.activeProfile),
+      passphrase: DesktopDaemon.secretPassphrase(),
+    );
+    if (saved != null && saved.isNotEmpty) token = saved;
+  }
   runApp(
     AgentApp(
       initialBaseUrl: base,

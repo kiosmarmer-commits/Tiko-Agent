@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../daemon/desktop_daemon.dart';
+import '../daemon/token_secret.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'settings_store.dart';
 import 'theme.dart';
@@ -226,6 +229,37 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                     ),
                   ),
+                if (!kIsWeb)
+                  ListTile(
+                    key: const Key('settings-remember-token'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.vpn_key_outlined),
+                    title: Text(loc.rememberTokenLabel),
+                    subtitle: Text(
+                      loc.rememberTokenHint,
+                      style: TextStyle(
+                          color: SimpulTheme.mutedText(brightness)),
+                    ),
+                    trailing: Switch(
+                      value: widget.settings.rememberToken,
+                      onChanged: (value) {
+                        _update(
+                          widget.settings.copyWith(rememberToken: value),
+                        );
+                        if (!value) {
+                          // Opt-in dimatikan — hapus secret tersimpan
+                          // (best-effort, tidak pernah mematikan UI).
+                          unawaited(
+                            deleteSavedToken(
+                              home: DesktopDaemon.secretHome(
+                                widget.settings.activeProfile,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  ),
                 TextFormField(
                   controller: baseC,
                   keyboardType: TextInputType.url,
@@ -293,9 +327,28 @@ class _SettingsViewState extends State<SettingsView> {
                           ),
                           tok: tokC.text.trim(),
                         );
+                        // M4 (docs/30): opt-in simpan token terenkripsi di
+                        // home profil. Gagal (mis. TIKO_SECRET_PASSPHRASE
+                        // kosong) tidak menggagalkan koneksi — feedback
+                        // fail-closed.
+                        var savedNote = '';
+                        if (!kIsWeb &&
+                            widget.settings.rememberToken &&
+                            tokC.text.trim().isNotEmpty) {
+                          final ok = await saveTokenSecret(
+                            home: DesktopDaemon.secretHome(
+                              widget.settings.activeProfile,
+                            ),
+                            token: tokC.text.trim(),
+                            passphrase: DesktopDaemon.secretPassphrase(),
+                          );
+                          if (!ok) savedNote = ' ${loc.rememberTokenSaveFailed}';
+                        }
                         if (mounted) {
                           setState(() {
-                            _connectionFeedback = loc.configUpdated;
+                            _connectionFeedback = savedNote.isEmpty
+                                ? loc.configUpdated
+                                : '${loc.configUpdated}$savedNote';
                           });
                         }
                       } catch (error) {
