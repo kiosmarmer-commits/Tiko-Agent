@@ -80,6 +80,24 @@ void main() {
     expect(AppSettings().textScale, 1.0);
   });
 
+  test('M3 (docs/30): AppSettings.activeProfile roundtrip', () async {
+    SharedPreferences.setMockInitialValues({});
+    final saved = AppSettings(activeProfile: 'kerja');
+    await saved.save();
+    final loaded = await AppSettings.load();
+    expect(loaded.activeProfile, 'kerja');
+
+    SharedPreferences.setMockInitialValues({});
+    expect((await AppSettings.load()).activeProfile, '');
+  });
+
+  test('M3 (docs/30): AppSettings.copyWith activeProfile', () {
+    final base = AppSettings();
+    expect(base.activeProfile, '');
+    expect(base.copyWith(activeProfile: 'pribadi').activeProfile, 'pribadi');
+    expect(base.copyWith().activeProfile, '');
+  });
+
   testWidgets('UI-UX-01: SettingsView menyediakan pilihan ukuran teks',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -285,5 +303,72 @@ void main() {
 
     expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
     expect(find.text('secret-token-123'), findsOneWidget);
+  });
+
+  testWidgets('M3 (docs/30): dropdown profil tampil dan memilih profil',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var latest = AppSettings();
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: latest,
+            baseUrl: 'http://127.0.0.1:8787',
+            token: '',
+            online: false,
+            onConnect: ({required base, required tok}) async {},
+            onSettingsChanged: (next) => latest = next,
+            profileNames: ['kerja', 'pribadi'],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('settings-profile')), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('settings-profile')),
+        matching: find.byType(DropdownButton<String>),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('pribadi').last);
+    await tester.pumpAndSettle();
+
+    expect(latest.activeProfile, 'pribadi');
+  });
+
+  testWidgets('M3 (docs/30): tanpa profileNames dropdown tidak tampil',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: AppSettings(),
+            baseUrl: 'http://127.0.0.1:8787',
+            token: '',
+            online: false,
+            onConnect: ({required base, required tok}) async {},
+            onSettingsChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('settings-profile')), findsNothing);
+    expect(find.text('Profil'), findsNothing);
   });
 }

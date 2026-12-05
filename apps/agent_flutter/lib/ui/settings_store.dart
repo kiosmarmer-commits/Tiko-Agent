@@ -20,6 +20,7 @@ class AppSettings {
     this.language = 'id',
     this.onboardingDone = false,
     this.textScale = 1.0,
+    this.activeProfile = '',
   });
 
   final ThemeMode themeMode;
@@ -55,6 +56,11 @@ class AppSettings {
   /// + status kapabilitas) sudah ditampilkan dan diselesaikan pengguna.
   final bool onboardingDone;
 
+  /// M3 (docs/30): profil aktif (nama dari registry
+  /// `<TIKO_HOME|~/.tiko-agent>/profiles.json`). Kosong = home default.
+  /// Berlaku saat daemon di-bootstrap pada aplikasi dimulai ulang.
+  final String activeProfile;
+
   /// UI-UX-01: skala ukuran teks in-app (1.0 = normal). Dipakai builder
   /// MaterialApp untuk mengganti textScaler global — aksesibilitas tanpa
   /// bergantung pada setting font perangkat. Nilai di-clamp 0.85-1.3 agar
@@ -73,6 +79,7 @@ class AppSettings {
   static const _kLanguage = 'ui.language';
   static const _kOnboardingDone = 'ui.onboardingDone';
   static const _kTextScale = 'ui.textScale';
+  static const _kActiveProfile = 'ui.activeProfile';
 
   /// UI-UX-01: pilihan skala teks yang tersedia di settings.
   static const textScales = [0.85, 1.0, 1.15, 1.3];
@@ -104,6 +111,7 @@ class AppSettings {
     String? language,
     bool? onboardingDone,
     double? textScale,
+    String? activeProfile,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -119,6 +127,7 @@ class AppSettings {
       onboardingDone: onboardingDone ?? this.onboardingDone,
       textScale:
           textScale == null ? this.textScale : _clampTextScale(textScale),
+      activeProfile: activeProfile ?? this.activeProfile,
     );
   }
 
@@ -150,6 +159,7 @@ class AppSettings {
       language: prefs.getString(_kLanguage) ?? 'id',
       onboardingDone: prefs.getBool(_kOnboardingDone) ?? false,
       textScale: _clampTextScale(prefs.getDouble(_kTextScale) ?? 1.0),
+      activeProfile: prefs.getString(_kActiveProfile) ?? '',
     );
   }
 
@@ -167,5 +177,6 @@ class AppSettings {
     await prefs.setString(_kLanguage, language);
     await prefs.setBool(_kOnboardingDone, onboardingDone);
     await prefs.setDouble(_kTextScale, _clampTextScale(textScale));
+    await prefs.setString(_kActiveProfile, activeProfile);
   }
 }
