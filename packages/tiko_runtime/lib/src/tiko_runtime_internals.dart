@@ -285,6 +285,8 @@ class RuntimeContext extends ContextBuilder {
     this.curatedMemoryBlock,
     this.errorRecallBlock,
     this.evolvedGuideline,
+    this.interoceptionLine,
+    this.selfModelBlock,
     this.nudgeDirective,
     this.interruptNote,
     this.botPersona,
@@ -310,6 +312,14 @@ class RuntimeContext extends ContextBuilder {
   /// Fase 50 — guideline aktif hasil evolusi prompt (GEPA-style) yang sudah
   /// terbukti lebih baik pada tugas golden; null bila belum ada.
   final String? evolvedGuideline;
+
+  /// Fase 51 — S1 interoception: satu baris status jujur (iterasi maks,
+  /// kredit harian, kegagalan tool berurutan); null/kosong = dilewati.
+  final String? interoceptionLine;
+
+  /// Fase 51 — S3 self-model: ringkasan pelajaran gagal→perbaikan per tool
+  /// dari memori prosedural; null = belum ada pelajaran.
+  final String? selfModelBlock;
   final String? nudgeDirective;
   final String? interruptNote;
 
@@ -378,6 +388,14 @@ class RuntimeContext extends ContextBuilder {
     final evolved = evolvedGuideline;
     if (evolved != null && evolved.isNotEmpty) {
       system = '$system\n\n[GUIDELINE EVOLUSI]\n$evolved';
+    }
+    final intero = interoceptionLine;
+    if (intero != null && intero.isNotEmpty) {
+      system = '$system\n\n$intero';
+    }
+    final selfModel = selfModelBlock;
+    if (selfModel != null && selfModel.isNotEmpty) {
+      system = '$system\n\n$selfModel';
     }
     final nudge = nudgeDirective;
     if (nudge != null && nudge.isNotEmpty) {

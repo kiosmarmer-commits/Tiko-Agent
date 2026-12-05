@@ -1,8 +1,9 @@
 # 33 — Roadmap Algoritma Self-Model (S1–S12)
 
 **Terakhir diperbarui:** Desember 2026.
-**Status:** semua item **PLANNED** — dokumen ini adalah kontrak rencana;
-jangan klaim "implemented" sebelum bukti test deterministik ada di `main`.
+**Status:** Gelombang 1 (S1–S3) **IMPLEMENTED** (bukti test deterministik di
+fase 51); S4–S12 masih **PLANNED** — jangan klaim "implemented" sebelum
+bukti test deterministik ada di `main`.
 
 ## 0. Konteks dan posisi terhadap roadmap lama
 
@@ -58,9 +59,9 @@ fondasi yang dipakai fase di bawah.
 
 | Fase | Judul | Prioritas | Status |
 |---|---|---|---|
-| S1 | Interoception — status budget dalam context | Tinggi (usaha kecil) | Planned |
-| S2 | Kontrak subgoal — kriteria selesai terverifikasi mesin | Tinggi | Planned |
-| S3 | Self-model lintas domain | Tinggi | Planned |
+| S1 | Interoception — status budget dalam context | Tinggi (usaha kecil) | ✅ selesai — `interoception.dart` (`formatInteroceptionLine` + `ConsecutiveToolFailures`) di-inject sebagai `[STATUS AGENT]` via `RuntimeContext.interoceptionLine`; config `agent.interoception` (default on); test INT-1..6 |
+| S2 | Kontrak subgoal — kriteria selesai terverifikasi mesin | Tinggi | ✅ selesai — `subgoal_contract.dart` (`parseSubgoalCriterion` + `verifySubgoal`: `file_ada`/`output_cocok`/`test_lulus`, fail-closed) di-wire ke `/plan-execute` (`PlanStepOutcome.verified`, retry baru juga saat kriteria gagal, event `plan_execute.step.subgoal_status`, laporan `✓ terverifikasi mesin`); kriteria bebas tetap perilaku lama dan dilaporkan jujur; config `agent.subgoal_contract` (default on); test SUB-1..7 |
+| S3 | Self-model lintas domain | Tinggi | ✅ selesai — `self_model.dart` (`SelfModelMaintainer`: pola gagal→sukses SEMUA tool → entri prosedural bertag `self_model` + event `self_model.learned` + blok `[MODEL DIRI]` di system prompt, cap harian/baris/karakter, `seedFromMemory` antar restart); config `agent.self_model` (default on); test SM-1..6 |
 | S4 | Retry ganti kelas strategi | Menengah | Planned |
 | S5 | Provenance-weighted trust | Menengah | Planned |
 | S6 | Hint kontrafaktual dari kegagalan | Menengah | Planned |

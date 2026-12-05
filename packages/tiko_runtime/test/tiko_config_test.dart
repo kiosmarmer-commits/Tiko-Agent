@@ -982,6 +982,34 @@ agent:
           reason: 'di luar 8..512 → fallback default 96');
     });
 
+    test('fase 51 (S1–S3): interoception/subgoal_contract/self_model default on & bisa dimatikan', () {
+      final (def, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+''');
+      expect(def.agentInteroception, isTrue);
+      expect(def.agentSubgoalContract, isTrue);
+      expect(def.agentSelfModel, isTrue);
+
+      final (off, _) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+agent:
+  interoception: false
+  subgoal_contract: false
+  self_model: false
+''');
+      expect(off.agentInteroception, isFalse);
+      expect(off.agentSubgoalContract, isFalse);
+      expect(off.agentSelfModel, isFalse);
+    });
+
     test('tool_maker auto + cache (fase 50): default dan custom', () {
       final (def, _) = TikoConfig.parse('''
 providers:
