@@ -22,6 +22,9 @@ import 'deep_solve.dart';
 import 'graph_rag_tool.dart';
 import 'group_chat.dart';
 import 'tool_maker_pipeline.dart';
+import 'interoception.dart';
+import 'self_model.dart';
+import 'subgoal_contract.dart';
 import 'tool_maker_trigger.dart';
 import 'forged_tool_cache.dart';
 import 'prompt_evolution.dart';
@@ -1028,6 +1031,15 @@ class TikoRuntime {
     memory: layeredMemory,
     memoryPath: p.join(dataDir, 'layered_memory.json'),
   );
+
+  /// Fase 51 — S3 self-model lintas domain (gagal→sukses semua tool);
+  /// null bila `agent.self_model` dimatikan.
+  SelfModelMaintainer? selfModel;
+
+  /// Fase 51 — S1 interoception: penghitung kegagalan tool berurutan per
+  /// sesi untuk baris status prompt.
+  final ConsecutiveToolFailures consecutiveToolFailures =
+      ConsecutiveToolFailures();
 
   /// Error memory store (NEW-09) — dipakai auto-recall F3 per turn.
   final ErrorMemoryStore errorMemory;
@@ -2430,6 +2442,16 @@ class TikoRuntime {
               rt.promptEvolution?.bestEntry?.candidateRate ?? 0,
         },
       ));
+    }
+    // Fase 51 — S3 self-model lintas domain: pengamat pola gagal→sukses
+    // semua tool (deterministik, default on via `agent.self_model`).
+    if (cfg.agentSelfModel) {
+      rt.selfModel = SelfModelMaintainer(
+        memory: layeredMemory,
+        memoryPath: p.join(dataDir, 'layered_memory.json'),
+        emitEvent: (data) =>
+            rt.events.emit('self_model.learned', data),
+      )..seedFromMemory();
     }
     // Fase 35 (inter-agent messaging AutoGen-style): tool `group_chat`
     // hanya bila config enabled — panggilan LLM berbiaya per putaran.
@@ -4352,6 +4374,18 @@ class TikoRuntime {
             final g = promptEvolution?.activeGuideline ?? '';
             return g.isEmpty ? null : g;
           }(),
+          // Fase 51 — S1 interoception: status budget turn ini (deterministik).
+          interoceptionLine: config.agentInteroception
+              ? formatInteroceptionLine(
+                  maxIterations: config.maxIterations,
+                  spentUsd: credits.spentToday,
+                  remainingUsd: credits.remaining,
+                  consecutiveFailures:
+                      consecutiveToolFailures.forSession(session.id),
+                )
+              : null,
+          // Fase 51 — S3 self-model: pelajaran gagal→perbaikan terakhir.
+          selfModelBlock: selfModel?.promptBlock(),
           // Self-RAG evidence gate (audit 2026-11-28 §8.2): konteks RAG
           // lemah tidak pernah masuk prompt; event keputusan bebas-konten.
           selfRagGate: config.rag.evidenceGate
@@ -4444,6 +4478,14 @@ class TikoRuntime {
             toolExists: registry.get(call.name) != null,
             isError: result.isError,
             errorDetail: result.isError ? result.content : null,
+          );
+          // Fase 51 — S1 interoception: kegagalan tool berurutan per sesi.
+          consecutiveToolFailures.observe(session.id, result.isError);
+          // Fase 51 — S3 self-model: pola gagal→sukses semua tool.
+          selfModel?.observe(
+            call.name,
+            result.isError,
+            detail: result.isError ? result.content : null,
           );
           // Fase 38 (routines): rekam langkah sukses saat sesi sedang
           // merekam — resep hanya berisi langkah terverifikasi tidak-error.
@@ -6809,16 +6851,43 @@ class TikoRuntime {
         internalCommand: true,
       );
       var retried = false;
-      if (!attempt.success) {
+      // Fase 51 — S2 kontrak subgoal: verifikasi mesin kriteria
+      // terstruktur (`agent.subgoal_contract`, default on). Kriteria bebas
+      // tetap memakai perilaku lama (dilaporkan jujur tanpa verifikasi).
+      final criterion = config.agentSubgoalContract
+          ? parseSubgoalCriterion(step.criteria)
+          : null;
+      SubgoalVerdict? verdict;
+      Future<SubgoalVerdict?> reverify() async {
+        if (criterion == null) return null;
+        return verifySubgoal(
+          criterion,
+          resultText: attempt.text,
+          workspaceRoot: workspace,
+          runCommand: _sandbox == null
+              ? null
+              : (argv) => _sandbox.run(argv, timeout: commandTimeout),
+        );
+      }
+
+      verdict = await reverify();
+      var criteriaFailed =
+          verdict != null && verdict.status != SubgoalStatus.verified;
+      if (!attempt.success || criteriaFailed) {
         retried = true;
+        final failureNote = criteriaFailed
+            ? 'langkah dianggap sukses oleh model TAPI kriteria penerimaan '
+                'terstruktur gagal verifikasi mesin: ${verdict.detail}. '
+                'Perbaiki agar kriteria benar-benar terpenuhi.'
+            : attempt.text.trim().length > 500
+                ? '${attempt.text.trim().substring(0, 500)}\u2026'
+                : attempt.text.trim();
         attempt = await chatWithStatus(
           buildPlanExecuteStepPrompt(
             goal: cmd.goal,
             step: step,
             total: steps.length,
-            priorFailure: attempt.text.trim().length > 500
-                ? '${attempt.text.trim().substring(0, 500)}\u2026'
-                : attempt.text.trim(),
+            priorFailure: failureNote,
           ),
           sessionId: '$sessionId/plan/${step.index}',
           channel: channel,
@@ -6826,12 +6895,18 @@ class TikoRuntime {
           confirm: confirm,
           internalCommand: true,
         );
+        verdict = await reverify();
+        criteriaFailed =
+            verdict != null && verdict.status != SubgoalStatus.verified;
       }
       final outcome = PlanStepOutcome(
         step: step,
-        done: attempt.success,
-        skipped: !attempt.success,
+        done: attempt.success && !criteriaFailed,
+        skipped: !attempt.success || criteriaFailed,
         notes: attempt.text.trim(),
+        verified: verdict == null
+            ? null
+            : verdict.status == SubgoalStatus.verified,
       );
       outcomes.add(outcome);
       events.emit('plan_execute.step', {
@@ -6840,6 +6915,7 @@ class TikoRuntime {
         'done': outcome.done,
         'skipped': outcome.skipped,
         'retried': retried,
+        if (verdict != null) 'subgoal_status': verdict.status.name,
       });
     }
     final verifyRun = await chatWithStatus(

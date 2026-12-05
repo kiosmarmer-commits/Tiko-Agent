@@ -1193,6 +1193,9 @@ class TikoConfig {
     this.agentPlanExecute = false,
     this.agentNlToSql = false,
     this.agentErrorRecall = true,
+    this.agentInteroception = true,
+    this.agentSubgoalContract = true,
+    this.agentSelfModel = true,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
@@ -1447,6 +1450,23 @@ class TikoConfig {
 
   /// Enable vision tools (image analysis, OCR)
   final bool enableVision;
+
+  /// Fase 51 — S1 interoception (`agent.interoception`, default true): satu
+  /// baris status jujur (iterasi maks, kredit harian, kegagalan tool
+  /// berurutan) disuntik ke system prompt tiap turn; matikan bila tidak
+  /// diinginkan.
+  final bool agentInteroception;
+
+  /// Fase 51 — S2 kontrak subgoal (`agent.subgoal_contract`, default true):
+  /// kriteria penerimaan terstruktur di `/plan-execute` diverifikasi mesin
+  /// (file_ada/output_cocok/test_lulus); kriteria gagal → langkah tidak
+  /// selesai (fail-closed).
+  final bool agentSubgoalContract;
+
+  /// Fase 51 — S3 self-model (`agent.self_model`, default true): pola
+  /// gagal→perbaikan per tool direkam ke memori prosedural dan ringkasannya
+  /// disuntik ke system prompt.
+  final bool agentSelfModel;
 
   /// Hermes-parity `container_persistent`: keep one hardened docker container
   /// alive and dispatch commands via `docker exec` so state (cwd, installed
@@ -2641,6 +2661,15 @@ class TikoConfig {
               (root['agent'] as YamlMap)['nl_to_sql'] == true,
       agentErrorRecall: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['error_recall'] != false
+          : true,
+      agentInteroception: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['interoception'] != false
+          : true,
+      agentSubgoalContract: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['subgoal_contract'] != false
+          : true,
+      agentSelfModel: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['self_model'] != false
           : true,
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false

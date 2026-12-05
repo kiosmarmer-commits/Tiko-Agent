@@ -39,6 +39,7 @@ class PlanStepOutcome {
     required this.done,
     required this.skipped,
     this.notes,
+    this.verified,
   });
 
   final PlanStep step;
@@ -50,6 +51,11 @@ class PlanStepOutcome {
   final bool skipped;
 
   final String? notes;
+
+  /// Fase 51 — S2 kontrak subgoal: hasil verifikasi mesin kriteria
+  /// terstruktur; null = tanpa kriteria terstruktur (kriteria bebas →
+  /// perilaku lama, dilaporkan jujur sebagai tidak diverifikasi mesin).
+  final bool? verified;
 }
 
 /// Prompt penyusunan rencana — format jawaban dipatok agar [parsePlanSteps]
@@ -60,7 +66,11 @@ String buildPlanExecutePrompt(String goal, {required int maxSteps}) => 'Pecah tu
     'Format jawaban WAJIB persis seperti ini (satu langkah per baris, tanpa '
     'teks lain):\n'
     '1. langkah ringkas :: kriteria penerimaan yang bisa diverifikasi\n'
-    '2. langkah berikutnya :: kriteria penerimaan\n';
+    '2. langkah berikutnya :: kriteria penerimaan\n\n'
+    'Gunakan kriteria TERSTRUKTUR bila memungkinkan (diverifikasi mesin): '
+    '`file_ada: <path relatif>`, `output_cocok: <regex>`, atau '
+    '`test_lulus: <argumen command tanpa shell>`. Kriteria bebas tetap '
+    'diterima tapi tidak diverifikasi mesin.\n';
 
 /// Parse jawaban rencana model: baris `N. teks :: kriteria` (atau `N) teks`).
 /// Baris non-langkah diabaikan; maks [maxSteps] langkah diambil.
@@ -148,6 +158,11 @@ String buildPlanExecuteReport({
     final mark = o.done ? 'x' : ' ';
     buf.write('- [$mark] ${o.step.index}. ${o.step.text}');
     if (o.step.criteria != null) buf.write(' — *kriteria: ${o.step.criteria}*');
+    if (o.verified != null) {
+      buf.write(o.verified! ? ' ✓ terverifikasi mesin' : ' ✗ kriteria gagal');
+    } else if (o.step.criteria != null) {
+      buf.write(' — kriteria bebas (tidak diverifikasi mesin)');
+    }
     if (o.skipped) buf.write(' (dilompati setelah retry gagal)');
     buf.writeln();
     if (o.notes != null && o.notes!.trim().isNotEmpty) {

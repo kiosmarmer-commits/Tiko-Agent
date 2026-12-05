@@ -62,6 +62,18 @@ wajib.
   (`data/forged_tool_cache/manifest.json` ber-checksum sha256, atomic
   write, reinstalasi wajib lolos contract tests — fail-closed; event
   `tool_maker.cache_load` hanya bila ada instalasi/checksum error).
+- Fase 51 — self-model S1–S3 (docs/33): interoception (`agent.interoception`
+  default on — satu baris `[STATUS AGENT]` berisi iterasi maks turn, kredit
+  harian terpakai/sisa, dan kegagalan tool berurutan disuntik ke system
+  prompt tiap turn), kontrak subgoal (`agent.subgoal_contract` default on —
+  kriteria penerimaan terstruktur di `/plan-execute` kini diverifikasi
+  mesin: `file_ada:`/`output_cocok:`/`test_lulus:` fail-closed, kriteria
+  gagal memicu retry sekali lalu langkah dilompati dan dilaporkan `✗ kriteria
+  gagal`; kriteria bebas tetap diterima tanpa verifikasi mesin), dan
+  self-model lintas domain (`agent.self_model` default on — pola
+  gagal→perbaikan semua tool direkam ke memori prosedural bertag
+  `self_model` dan ringkasannya disuntik sebagai blok `[MODEL DIRI]`;
+  event `self_model.learned`; bertahan antar restart).
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 
