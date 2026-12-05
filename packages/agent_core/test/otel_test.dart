@@ -37,7 +37,7 @@ void main() {
       batchSize: 1,
     );
     final recorder = SpanRecorder(exporter: exporter);
-    await recorder.recordTurn(
+    recorder.recordTurn(
       traceId: 'abc123',
       attributes: {
         'tiko.session_id': 's1',
@@ -143,7 +143,7 @@ void main() {
   test('SpanRecorder without an exporter is a no-op', () async {
     final recorder = SpanRecorder();
     expect(recorder.isEnabled, isFalse);
-    await recorder.recordTurn(
+    recorder.recordTurn(
       traceId: 't',
       attributes: const {},
       startEpochMs: 0,

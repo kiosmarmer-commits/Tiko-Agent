@@ -94,6 +94,7 @@ class Tau2Case {
     required this.userTurns,
     this.expectedActions = const [],
     this.expectedAnswer,
+    this.simulatorInstructions = '',
   });
 
   final String caseId;
@@ -101,6 +102,10 @@ class Tau2Case {
   final List<String> userTurns;
   final List<String> expectedActions;
   final String? expectedAnswer;
+
+  /// Persona/tujuan user untuk mode simulator LLM. Kosong = mode scripted
+  /// (turn tetap dari [userTurns]).
+  final String simulatorInstructions;
 
   static Tau2Case? fromJson(Map<String, dynamic> j) {
     final id = (j['case_id'] ?? j['id'])?.toString();
@@ -121,6 +126,10 @@ class Tau2Case {
               : a.toString())
           .toList(),
       expectedAnswer: j['expected_answer']?.toString(),
+      simulatorInstructions: (j['user_instructions'] ??
+              j['simulator_instructions'])
+          ?.toString() ??
+          '',
     );
   }
 }
@@ -157,6 +166,78 @@ bool tau2ActionsMatch(List<String> expected, List<String> called) {
   return true;
 }
 
+/// Responder user simulator: menerima seluruh dialog ([system] = persona +
+/// instruksi + policy, lalu bergantian user/assistant) dan mengembalikan
+/// balasan user berikutnya. Di-inject agar test offline deterministik.
+typedef Tau2UserChat = Future<String> Function(
+    List<Map<String, String>> messages);
+
+/// Hasil satu kasus tau2 mode simulator LLM.
+class Tau2SimulatorRun {
+  const Tau2SimulatorRun({
+    required this.turns,
+    required this.calledTools,
+    required this.finalText,
+  });
+
+  /// Jumlah turn user yang dimainkan simulator.
+  final int turns;
+  final List<String> calledTools;
+  final String finalText;
+}
+
+/// Menjalankan satu kasus tau2 dengan **user simulator LLM** (protokol
+/// resmi tau2-bench): simulator memainkan user sesuai `user_instructions`,
+/// agen dijalankan via [rt] per turn, dialog berhenti saat simulator
+/// mengeluarkan sinyal `[DONE]` atau [maxTurns] tercapai. Grading tetap
+/// deterministik: multiset match [tau2ActionsMatch] + exact-match jawaban.
+Future<Tau2SimulatorRun> runTau2CaseWithUserSimulator(
+  TikoRuntime rt,
+  Tau2Case c, {
+  required Tau2UserChat userChat,
+  int maxTurns = 12,
+  String doneSignal = '[DONE]',
+}) async {
+  final system = StringBuffer()
+    ..writeln('Anda adalah USER dalam simulasi benchmark tau2-bench, '
+        'bukan agen. Memainkan user adalah satu-satunya peran Anda.')
+    ..writeln()
+    ..writeln('Instruksi user (persona dan tujuan):')
+    ..writeln(c.simulatorInstructions.trim())
+    ..writeln()
+    ..writeln('Aturan:')
+    ..writeln('- Balas SATU pesan user singkat setiap giliran.')
+    ..writeln('- Jangan pernah memainkan peran agen atau menyebut tool.')
+    ..writeln('- Saat tujuan tercapai atau agen mengonfirmasi '
+        'penyelesaian, keluarkan persis `$doneSignal` sebagai seluruh '
+        'balasan.');
+
+  final messages = <Map<String, String>>[
+    {'role': 'system', 'content': system.toString()},
+  ];
+  final calledTools = <String>[];
+  String lastText = '';
+  var turns = 0;
+  for (var i = 0; i < maxTurns; i++) {
+    final userTurn = (await userChat(List.of(messages))).trim();
+    if (userTurn.isEmpty) break;
+    if (userTurn.contains(doneSignal)) break;
+    turns++;
+    messages.add({'role': 'user', 'content': userTurn});
+    final outcome = await rt.chatWithStatus(
+      userTurn,
+      sessionId: 'benchmark:tau2llm:${c.caseId}',
+      channel: 'benchmark-tau2-llm',
+      userKey: 'eval',
+    );
+    lastText = outcome.text;
+    calledTools.addAll(outcome.toolCallTraces.map((t) => t.name));
+    messages.add({'role': 'assistant', 'content': outcome.text});
+  }
+  return Tau2SimulatorRun(
+      turns: turns, calledTools: calledTools, finalText: lastText);
+}
+
 /// Konfigurasi suite benchmark. Tiap path opsional; minimal satu diisi.
 class BenchmarkSuiteConfig {
   const BenchmarkSuiteConfig({
@@ -170,9 +251,11 @@ class BenchmarkSuiteConfig {
     this.gaiaTasksPath,
     this.gaiaLimit = 20,
     this.tau2ScriptPath,
+    this.tau2MaxTurns = 12,
   })  : assert(swebenchLimit >= 1 && swebenchLimit <= 200),
         assert(ragK >= 1 && ragK <= 20),
-        assert(gaiaLimit >= 1 && gaiaLimit <= 466);
+        assert(gaiaLimit >= 1 && gaiaLimit <= 466),
+        assert(tau2MaxTurns >= 2 && tau2MaxTurns <= 30);
 
   final String label;
 
@@ -202,7 +285,16 @@ class BenchmarkSuiteConfig {
   /// terskrip, `expected_actions`, `expected_answer`). Bukan benchmark
   /// resmi tau2 (butuh user simulator LLM) — yang diukur: kepatuhan
   /// action-sequence + jawaban akhir pada skrip user deterministik.
+  ///
+  /// Kasus dengan field `user_instructions` (persona/tujuan user)
+  /// dijalankan lewat **user simulator LLM** ([BenchmarkSuite.tau2UserChat],
+  /// default: chat runtime sendiri) — mendekati protokol resmi tau2:
+  /// simulator memainkan user, agen berdialog dengannya hingga simulator
+  /// mengeluarkan `[DONE]` atau [tau2MaxTurns] tercapai.
   final String? tau2ScriptPath;
+
+  /// Batas turn dialog per kasus simulator LLM (2..30, default 12).
+  final int tau2MaxTurns;
 
   bool get hasAnySection =>
       swebenchDatasetPath != null ||
@@ -419,7 +511,12 @@ class BenchmarkSuiteReport {
 /// tercatat di `errors`); hanya throw [ArgumentError] bila tidak ada section
 /// yang bisa dijalankan sama sekali.
 class BenchmarkSuite {
-  const BenchmarkSuite();
+  const BenchmarkSuite({this.tau2UserChat});
+
+  /// Responder user simulator tau2 (opsional). Null = pakai chat runtime
+  /// sendiri ([rt.chatWithStatus]) sebagai simulator — realistis untuk run
+  /// sungguhan; test meng-inject responder deterministik.
+  final Tau2UserChat? tau2UserChat;
 
   Future<BenchmarkSuiteReport> run(
     TikoRuntime rt,
@@ -564,24 +661,44 @@ class BenchmarkSuite {
         var actionMatched = 0;
         var answerMatched = 0;
         var answerGraded = 0;
+        var simulatorCases = 0;
         for (final c in cases) {
           final calledTools = <String>[];
           String lastText = '';
-          for (var i = 0; i < c.userTurns.length; i++) {
-            final turn = c.userTurns[i];
-            final prompt = (i == 0 && c.policy.trim().isNotEmpty)
-                ? 'Policy yang WAJIB dipatuhi:\n${c.policy}\n\n'
-                    '$turn'
-                : turn;
-            final outcome = await rt.chatWithStatus(
-              prompt,
-              sessionId: 'benchmark:tau2:${c.caseId}',
-              channel: 'benchmark-tau2',
-              userKey: 'eval',
+          var mode = 'scripted';
+          var turnsUsed = c.userTurns.length;
+          if (c.simulatorInstructions.trim().isNotEmpty) {
+            // Mode simulator LLM (protokol resmi tau2): user dimainkan
+            // simulator; grading tetap deterministik.
+            mode = 'llm_simulator';
+            simulatorCases++;
+            final sim = await runTau2CaseWithUserSimulator(
+              rt,
+              c,
+              userChat: tau2UserChat ??
+                  _defaultTau2UserChat(rt, c.caseId),
+              maxTurns: config.tau2MaxTurns,
             );
-            lastText = outcome.text;
-            calledTools.addAll(
-                outcome.toolCallTraces.map((t) => t.name));
+            calledTools.addAll(sim.calledTools);
+            lastText = sim.finalText;
+            turnsUsed = sim.turns;
+          } else {
+            for (var i = 0; i < c.userTurns.length; i++) {
+              final turn = c.userTurns[i];
+              final prompt = (i == 0 && c.policy.trim().isNotEmpty)
+                  ? 'Policy yang WAJIB dipatuhi:\n${c.policy}\n\n'
+                      '$turn'
+                  : turn;
+              final outcome = await rt.chatWithStatus(
+                prompt,
+                sessionId: 'benchmark:tau2:${c.caseId}',
+                channel: 'benchmark-tau2',
+                userKey: 'eval',
+              );
+              lastText = outcome.text;
+              calledTools.addAll(
+                  outcome.toolCallTraces.map((t) => t.name));
+            }
           }
           final actionsOk = tau2ActionsMatch(c.expectedActions, calledTools);
           if (actionsOk) actionMatched++;
@@ -595,11 +712,14 @@ class BenchmarkSuite {
             'case_id': c.caseId,
             'action_match': actionsOk,
             'answer_match': answerOk,
+            'mode': mode,
+            'turns': turnsUsed,
             'called_tools': calledTools.toSet().toList(),
           });
         }
         tau2 = {
           'total': cases.length,
+          'llm_simulator_cases': simulatorCases,
           'action_match_rate':
               cases.isEmpty ? 0.0 : actionMatched * 100.0 / cases.length,
           'answer_match_rate':
@@ -636,6 +756,26 @@ class BenchmarkSuite {
       tau2Error: tau2Error,
     );
   }
+}
+
+/// Responder simulator default: chat runtime sendiri. Seluruh dialog
+/// dirangkai jadi satu prompt berlabel peran — sesi terpisah per turn agar
+/// konteks simulator tidak tercampur sesi agen.
+Tau2UserChat _defaultTau2UserChat(TikoRuntime rt, String caseId) {
+  var turn = 0;
+  return (messages) async {
+    turn++;
+    final prompt = messages
+        .map((m) => '[${m['role']}] ${m['content']}')
+        .join('\n\n');
+    final outcome = await rt.chatWithStatus(
+      prompt,
+      sessionId: 'benchmark:tau2sim:$caseId:$turn',
+      channel: 'benchmark-tau2-sim',
+      userKey: 'eval',
+    );
+    return outcome.text;
+  };
 }
 
 /// T3 (docs/21 §5) — gerbang regresi pasca-training untuk `eval suite`:

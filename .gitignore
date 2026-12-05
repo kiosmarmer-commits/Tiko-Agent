@@ -26,6 +26,7 @@ __pycache__/
 /data/*.db-journal
 /data/
 /eval/data/
+/eval/logs/
 /eval/latest.json
 apps/tiko/data/
 apps/tiko/skills/

@@ -5,3 +5,4 @@ providers:
     mock:
       type: mock
       scenario: single_tool
+schema_version: 1

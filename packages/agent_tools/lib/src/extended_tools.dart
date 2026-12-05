@@ -487,13 +487,21 @@ class UploadS3Tool implements Tool {
     Map<String, String>? env,
     SsrfGuard? ssrf,
     http.Client? client,
+    DateTime? now,
   })  : _env = env,
         _ssrf = ssrf ?? SsrfGuard(),
-        _client = client;
+        _client = client,
+        _now = now;
 
   final Map<String, String>? _env;
   final SsrfGuard _ssrf;
   final http.Client? _client;
+
+  /// Waktu tanda tangan deterministik (test/injeksi); null = sekarang.
+  /// `x-amz-date` bergranularitas menit — tanpa injeksi, perbandingan
+  /// signature antara dua build header bisa meleset saat melewati batas
+  /// menit (sumber flakiness test).
+  final DateTime? _now;
 
   Map<String, String> get _effectiveEnv => _env ?? Platform.environment;
 
@@ -604,7 +612,6 @@ class UploadS3Tool implements Tool {
     final uri = Uri.parse(
         '${endpoint.endsWith('/') ? endpoint.substring(0, endpoint.length - 1) : endpoint}/$bucket/${_encodeS3Path(key)}');
     final host = uri.host + (uri.hasPort ? ':${uri.port}' : '');
-    final now = DateTime.now().toUtc();
     final headers = buildSigV4Headers(
       method: 'PUT',
       uriPath: uri.path.isEmpty ? '/' : uri.path,
@@ -615,7 +622,7 @@ class UploadS3Tool implements Tool {
       secretKey: secretKey,
       region: region,
       service: 's3',
-      now: now,
+      now: _now,
       s3: true,
     );
 

@@ -208,6 +208,35 @@ enum LongMemEvalType {
 }
 
 /// Satu sesi episode: fakta-fakta yang terekam pada waktu [at].
+/// Satu fakta episode dengan jendela validitas opsional. Bentuk JSON
+/// fleksibel: string polos ("Password saya adalah x") atau object
+/// `{"text": ..., "valid_from": ..., "valid_until": ...}` untuk
+/// mengekspresikan supersedesi eksplisit (temporal-update).
+class LongMemEvalFact {
+  const LongMemEvalFact({
+    required this.text,
+    this.validFrom,
+    this.validUntil,
+  });
+
+  factory LongMemEvalFact.fromJson(Object? json) {
+    if (json is Map<String, dynamic>) {
+      return LongMemEvalFact(
+        text: json['text']?.toString() ?? '',
+        validFrom: DateTime.tryParse(json['valid_from']?.toString() ?? '')
+            ?.toUtc(),
+        validUntil: DateTime.tryParse(json['valid_until']?.toString() ?? '')
+            ?.toUtc(),
+      );
+    }
+    return LongMemEvalFact(text: json.toString());
+  }
+
+  final String text;
+  final DateTime? validFrom;
+  final DateTime? validUntil;
+}
+
 class LongMemEvalSession {
   const LongMemEvalSession({
     required this.id,
@@ -222,13 +251,18 @@ class LongMemEvalSession {
             DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
         facts: [
           for (final v in json['facts'] as List? ?? const [])
-            if (v is String) v,
+            if (v is String || v is Map<String, dynamic>)
+              LongMemEvalFact.fromJson(v),
         ],
       );
 
   final String id;
   final DateTime at;
-  final List<String> facts;
+  final List<LongMemEvalFact> facts;
+
+  /// Teks fakta saja (kompatibilitas dengan pemakaian lama).
+  List<String> get factTexts =>
+      [for (final f in facts) f.text];
 }
 
 /// Satu pertanyaan evaluasi berlabel.

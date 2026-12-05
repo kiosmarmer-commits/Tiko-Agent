@@ -85,7 +85,17 @@ Kini memuat `preferredTransport: 'JSONRPC'` (rekomendasi discovery spec v1.0).
   event yang belum dikonsumsi (buffer single-subscription sejak awal turn).
 - Pembatalan bersifat kooperatif (lihat catatan jujur di atas).
 - Binding HTTP+JSON/REST (A2A v1.0, routes tanpa prefix `/v1`, error google.rpc.Status) sudah ada; yang tetap tidak ada: binding gRPC (konvensi repo tanpa dependensi baru).
-- Bearer token statis satu-server; belum ada per-client auth scheme.
+- ~~Bearer token statis satu-server; belum ada per-client auth scheme.~~
+  **Per-client auth kini ada** (docs/26 §1): API key dengan segmen identitas
+  `key:role:client` di `TIKO_API_KEYS` mendapat namespace terpisah — task
+  A2A di-isolasi per klien (tasks/get/list/cancel/resubscribe klien lain
+  dikembalikan -32001 tanpa membocorkan keberadaan) dan sesi obrolan
+  diberi namespace `a2a:<client>:<context>` (userKey `a2a:<client>`).
+  Klien default (Bearer token utama) mempertahankan perilaku lama
+  (`a2a:<context>`); API key tanpa segmen identitas mendapat id
+  deterministik `key-<12 hex sha256(key)>` — isolasi tetap terjadi tanpa
+  konfigurasi tambahan. Yang belum: OAuth per-klien dan rate-limit per
+  klien.
 
 ## Endpoint daemon `/v1/a2a` (agent_gateway)
 
