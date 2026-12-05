@@ -160,6 +160,12 @@ void main() {
 
   testWidgets('SettingsView menampilkan feedback saat koneksi diperbarui',
       (tester) async {
+    // ListView mem-build child secara lazy: scrollUntilVisible hanya menjamin
+    // tombol ada di tree (cache extent), belum hit-testable. Permukaan besar
+    // membuat tombol sepenuhnya terlihat sehingga tap tepat sasaran.
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -178,14 +184,12 @@ void main() {
       ),
     );
 
-    // UI-UX-01: baris "Ukuran teks" menambah tinggi panel Tampilan, jadi
-    // tombol koneksi bisa di bawah lipatan layar test — gulir dulu agar
-    // tap hit-testable.
     await tester.scrollUntilVisible(
       find.text('Simpan & hubungkan'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan & hubungkan'));
     await tester.pumpAndSettle();
 
