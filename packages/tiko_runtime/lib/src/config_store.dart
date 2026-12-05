@@ -102,6 +102,34 @@ class ConfigStore {
     return _commit(map, actor: actor, note: note ?? 'replace $dottedPath');
   }
 
+  /// Terapkan banyak dotted-path sekaligus dalam SATU commit atomik —
+  /// dipakai API `PATCH /v1/config/agent` (fase 56). Commit tetap
+  /// tervalidasi penuh oleh [TikoConfig.load] sebelum menimpa file config.
+  Future<({int revision, List<ConfigIssue> issues})> replacePaths(
+    Map<String, dynamic> updates, {
+    String actor = 'api',
+    String? note,
+  }) async {
+    await ensure();
+    final raw = await File(configPath).readAsString();
+    final root = _convert(loadYaml(raw));
+    if (root is! Map) {
+      return const (
+        revision: 0,
+        issues: [ConfigIssue('config', 'root bukan map')],
+      );
+    }
+    final map = Map<String, dynamic>.from(root);
+    for (final entry in updates.entries) {
+      _setNested(map, entry.key.split('.'), entry.value);
+    }
+    return _commit(
+      map,
+      actor: actor,
+      note: note ?? 'replace ${updates.length} path',
+    );
+  }
+
   /// Parse YAML config ke map top-level (restore selektif backup): null
   /// bila root bukan mapping. Value sudah dikonversi ke tipe Dart murni.
   static Map<String, dynamic>? parseTopLevel(String yamlContent) {

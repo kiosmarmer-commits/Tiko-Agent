@@ -1759,6 +1759,45 @@ Future<void> main(List<String> args) async {
             throw ApiRequestException(404, 'not_found', '$e');
           }
         },
+        agentConfigProvider: () async {
+          final configPath = rt.configFilePath;
+          if (configPath == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          return AgentConfigApi(
+            configPath: configPath,
+            revisionsDir: '${rt.dataDir}/config_revisions',
+          ).snapshot();
+        },
+        agentConfigWriter: (body) async {
+          final configPath = rt.configFilePath;
+          if (configPath == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          final api = AgentConfigApi(
+            configPath: configPath,
+            revisionsDir: '${rt.dataDir}/config_revisions',
+          );
+          try {
+            return await api.patch(body);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
+          } on StateError catch (e) {
+            throw ApiRequestException(409, 'conflict', '$e');
+          }
+        },
         pluginProvider: () async {
           final base = rt.pluginSnapshot();
           return {

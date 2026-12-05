@@ -92,3 +92,4 @@ export 'src/adversarial_twin.dart';
 export 'src/self_gate_binding.dart';
 export 'src/deliberation_policy.dart';
 export 'src/voice_binding.dart';
+export 'src/agent_config_api.dart';

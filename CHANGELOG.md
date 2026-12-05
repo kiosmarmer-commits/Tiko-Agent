@@ -13,6 +13,18 @@ wajib.
 
 ### Added
 
+- API settings algoritma agent fase 56 fase A: `GET /v1/config/agent`
+  (snapshot whitelist bebas-secret: seluruh flag `agent.*` + section
+  `adversarial_twin`, `deep_solve`, `task_classifier`, `graph_rag`,
+  `group_chat`, `routine`, `prompt_evolution`, `critic`, `swe`, `voice`; nilai
+  kunci API wajib referensi `env:VAR`, literal disamarkan) dan
+  `PATCH /v1/config/agent` (body `{"updates": {path: nilai}}`; validasi tipe +
+  rentang paritas parser config, all-or-nothing, satu commit atomik terevisi,
+  berlaku setelah restart). RBAC: GET untuk viewer, PATCH hanya admin; server
+  tanpa config file merespons 501. Implementasi `AgentConfigApi` (tiko_runtime)
+  + `ConfigStore.replacePaths`; test `agent_config_api_test.dart` (15) dan
+  `http_api_agent_config_test.dart` (6).
+
 - Multi-profil M1–M2 (PR #322): registry `profiles.json` di
   `<TIKO_HOME|~/.tiko-agent>` dengan atomic write + fail-closed pada registry
   korup, validasi nama `^[a-z0-9][a-z0-9_-]{0,31}$`, dan CLI

@@ -236,3 +236,42 @@ dual-process penuh; batasan itu dicatat jujur di §5 S12/fase 55).
   auto-verdict advisory (opt-in ganda). Batasan yang tersisa (jujur): S8
   tetap proksi telemetri; S12 auto masih advisory event-only (tidak
   mengganti hasil turn); gate S11 opt-in default off.
+
+## 7. Fase 56 — Settings UI algoritma (API dulu) — Fase A IMPLEMENTED
+
+Semua flag/section algoritma (S1–S12, deep solve, graph rag, group chat,
+routine, prompt evolution, critic, swe, twin, voice, economy) sejauh ini
+hanya bisa diatur lewat edit manual `config/agent.yaml`. Fase 56 menghadirkan
+pengaturan ini lewat API/GUI, bertahap:
+
+- **Fase A — API backend (implemented)**: `AgentConfigApi`
+  (`packages/tiko_runtime/lib/src/agent_config_api.dart`) + endpoint
+  `GET /v1/config/agent` (snapshot whitelist bebas-secret, sematan metadata
+  `revision` + `restart_required: true`) dan `PATCH /v1/config/agent`
+  (body `{"updates": {"<dotted.path>": value}}`). Fail-closed: hanya dotted
+  path di whitelist (± 90 path — semua flag `agent.*`, section
+  `adversarial_twin`/`deep_solve`/`task_classifier`/`graph_rag`/`group_chat`/
+  `routine`/`prompt_evolution`/`critic`/`swe`/`voice`) yang diekspos; secret
+  (`providers`, `gateway`, dsb.) tidak pernah masuk; nilai `*_api_key` wajib
+  referensi `env:VAR` (literal disamarkan `[redacted]` di snapshot, ditolak
+  di patch); patch tervalidasi tipe + rentang yang dicerminkan dari parser
+  `TikoConfig`, all-or-nothing, satu commit atomik via
+  `ConfigStore.replacePaths` (tervalidasi penuh + terevisi untuk rollback).
+  Perubahan berlaku setelah restart (`applied: pending_restart`) — runtime
+  tidak dimutasi mid-turn. RBAC: viewer GET ok; PATCH hanya admin (operator
+  diblokir prefix destruktif `/v1/config`). Wiring di `apps/agentd`
+  (`agentConfigProvider`/`agentConfigWriter`); tanpa config file → 501.
+  Test: `agent_config_api_test.dart` (15), `http_api_agent_config_test.dart`
+  (6, termasuk RBAC + 501).
+- **Fase B — GUI Settings**: panel "Algoritma" di Settings GUI Flutter yang
+  merender snapshot whitelist (toggle bool, input angka ber-rentang, pilihan
+  enum, editor list) dan memanggil PATCH; badge "perlu restart" setelah patch
+  sukses. Belum diimplementasikan.
+- **Fase C — CLI**: `tiko config agent list|set` paritas JSON CLI. Belum
+  diimplementasikan.
+- **Fase D — Live-reload aman (riset)**: penerapan subset flag tanpa restart
+  (mis. via handler reload mirip `providerReloadHandler`) hanya untuk flag
+  yang aman dibaca ulang antar-turn; sisanya tetap `pending_restart`. Belum
+  diimplementasikan.
+- **Fase E — Twin & deliberasi di GUI**: monitor budget/pemakaian twin
+  (`max_calls_per_day`) dan sinyal deliberasi. Belum diimplementasikan.
