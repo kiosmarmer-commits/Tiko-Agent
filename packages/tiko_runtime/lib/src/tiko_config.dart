@@ -633,6 +633,30 @@ class RagConfig {
 /// Fase 30 — ToT/LATS bounded deep-solve (audit 2026-11-28 §6.5, "adopt
 /// selectively"): planner eksplorasi bounded untuk task berat. Default off
 /// (panggilan LLM berbiaya) — aktifkan eksplisit via `enabled`.
+class AdversarialTwinCfg {
+  const AdversarialTwinCfg({
+    this.enabled = false,
+    this.maxCallsPerDay = 10,
+    this.maxTokensPerCall = 700,
+    this.maxDraftChars = 4000,
+    this.divergenceAlertBelow = 0.15,
+  });
+
+  /// Default off — panggilan LLM kedua berbiaya; aktifkan eksplisit.
+  final bool enabled;
+
+  /// Cap panggilan twin per UTC day (fail-closed saat habis).
+  final int maxCallsPerDay;
+
+  final int maxTokensPerCall;
+
+  /// Cap karakter draft per permintaan (clamp, bukan tolak).
+  final int maxDraftChars;
+
+  /// Divergence di bawah ini pada draft panjang = red flag gema.
+  final double divergenceAlertBelow;
+}
+
 class DeepSolveCfg {
   const DeepSolveCfg({
     this.enabled = false,
@@ -1200,6 +1224,11 @@ class TikoConfig {
     this.agentProvenanceTrust = true,
     this.agentCounterfactualHints = true,
     this.agentHandoffNote = true,
+    this.agentValueDensity = true,
+    this.agentContradictionReconcile = true,
+    this.agentDomainCalibration = true,
+    this.agentVoiGate = true,
+    this.adversarialTwin = const AdversarialTwinCfg(),
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
@@ -1488,6 +1517,25 @@ class TikoConfig {
   /// Fase 52 — S7 (docs/33 §4): handoff note 4 field antar-sesi (tool
   /// `handoff_note` + inject di awal sesi lanjutan).
   final bool agentHandoffNote;
+
+  /// Fase 53 — S8 (docs/33 §5): telemetri value-density + eviksi memori
+  /// berbasis usefulness terbukti (konservatif: min sampel + cap per pass).
+  final bool agentValueDensity;
+
+  /// Fase 53 — S9 (docs/33 §5): rekonsiliasi kontradiksi fakta berkala
+  /// (pihak kalah ditandai pending, tidak pernah dihapus).
+  final bool agentContradictionReconcile;
+
+  /// Fase 53 — S10 (docs/33 §5): kalibrasi keandalan per-domain + blok
+  /// advisory verifikasi wajib untuk domain buruk.
+  final bool agentDomainCalibration;
+
+  /// Fase 53 — S11 (docs/33 §5): VOI gating eksplorasi (advisory-telemetry).
+  final bool agentVoiGate;
+
+  /// Fase 53 — S12 (docs/33 §5): kembar adversarial (LLM kedua menyerang
+  /// draft); default OFF — panggilan berbiaya, opt-in eksplisit.
+  final AdversarialTwinCfg adversarialTwin;
 
   /// Hermes-parity `container_persistent`: keep one hardened docker container
   /// alive and dispatch commands via `docker exec` so state (cwd, installed
@@ -2702,6 +2750,19 @@ class TikoConfig {
       agentHandoffNote: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['handoff_note'] != false
           : true,
+      agentValueDensity: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['value_density'] != false
+          : true,
+      agentContradictionReconcile: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['contradiction_reconcile'] != false
+          : true,
+      agentDomainCalibration: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['domain_calibration'] != false
+          : true,
+      agentVoiGate: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['voi_gate'] != false
+          : true,
+      adversarialTwin: _parseAdversarialTwin(root),
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false
           : true,
@@ -3411,6 +3472,30 @@ class TikoConfig {
 
   /// Parser `deep_solve:` (fase 30, ToT/LATS bounded). Fail-open: scalar
   /// invalid memakai default tanpa menggagalkan start.
+  /// Parser `adversarial_twin:` (fase 53 — S12). Fail-open: nilai invalid
+  /// memakai default tanpa menggagalkan start.
+  static AdversarialTwinCfg _parseAdversarialTwin(YamlMap root) {
+    final sec = root['adversarial_twin'];
+    if (sec is! YamlMap) return const AdversarialTwinCfg();
+    int intVal(Object? v, int def, {int? min, int? max}) {
+      if (v is int && (min == null || v >= min) && (max == null || v <= max)) {
+        return v;
+      }
+      return def;
+    }
+    return AdversarialTwinCfg(
+      enabled: sec['enabled'] is bool ? sec['enabled'] as bool : false,
+      maxCallsPerDay: intVal(sec['max_calls_per_day'], 10, min: 1, max: 200),
+      maxTokensPerCall: intVal(sec['max_tokens_per_call'], 700, min: 64),
+      maxDraftChars: intVal(sec['max_draft_chars'], 4000, min: 200),
+      divergenceAlertBelow: sec['divergence_alert_below'] is num
+          ? (sec['divergence_alert_below'] as num)
+              .toDouble()
+              .clamp(0.0, 1.0)
+          : 0.15,
+    );
+  }
+
   static DeepSolveCfg _parseDeepSolve(YamlMap root) {
     final sec = root['deep_solve'];
     if (sec is! YamlMap) return const DeepSolveCfg();

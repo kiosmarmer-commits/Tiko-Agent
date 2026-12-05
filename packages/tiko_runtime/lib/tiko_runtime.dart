@@ -84,3 +84,8 @@ export 'src/sdd_checkpoint.dart';
 export 'src/estop.dart';
 export 'src/counterfactual_hints.dart';
 export 'src/handoff_note.dart';
+export 'src/value_density.dart';
+export 'src/contradiction_reconciler.dart';
+export 'src/domain_calibration.dart';
+export 'src/voi_gate.dart';
+export 'src/adversarial_twin.dart';

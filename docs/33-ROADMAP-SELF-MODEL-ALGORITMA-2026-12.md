@@ -3,8 +3,12 @@
 **Terakhir diperbarui:** Desember 2026.
 **Status:** Gelombang 1 (S1–S3) **IMPLEMENTED** (fase 51); Gelombang 2
 (S4–S7) **IMPLEMENTED** (fase 52 — bukti test deterministik di `main`);
-Gelombang 3 (S8–S12) masih **PLANNED** — jangan klaim "implemented" sebelum
-bukti test deterministik ada di `main`.
+Gelombang 3 (S8–S12) **IMPLEMENTED** (fase 53) dengan catatan jujur:
+S8 memakai proksi telemetri (surfaced→turn sukses/gagal — bukan bukti
+kausal "retrieval mengubah keputusan" penuh), S10/S11 masih
+advisory-telemetry + blok prompt (belum mengikat gate approval/eksekusi
+nyata), S12 opt-in default **off** (`adversarial_twin.enabled: false`)
+karena berbiaya panggilan LLM.
 
 ## 0. Konteks dan posisi terhadap roadmap lama
 
@@ -67,11 +71,11 @@ fondasi yang dipakai fase di bawah.
 | S5 | Provenance-weighted trust | Menengah | ✅ selesai — `provenance_trust.dart` (`ProvenanceTrust.trustScore` urutan docs/33: eksekusi-terbukti > user > trustedConfig > localFile/web/mcp > memory/agent > unknown; `resolveConflict` provenance lebih tinggi menang, seri → terbaru + flag; `policyPromptBlock` `[KEBIJAKAN SUMBER]` untuk langkah berisiko tinggi); `MemoryReranker.trustScore` delegasi + param `executionProven` pada `rerank`; dedupe `InMemoryStore`/`PersistentMemoryStore.upsertFact` kini memakai resolusi konflik (provenance tersimpan tetap konservatif via `_mergeProvenance` — invarian anti-eskalasi dipertahankan); config `agent.provenance_trust` (default on); test provenance_trust_test.dart + memory_reranker_test.dart |
 | S6 | Hint kontrafaktual dari kegagalan | Menengah | ✅ selesai — `counterfactual_hints.dart` (`CounterfactualHintEngine`: dari entri `ErrorMemoryStore` berpasangan cause+fix → satu kalimat "Sebelum melakukan X, cek dulu: Y" dengan pemicu Jaccard token signature, cap 2 hint / 700 char, never-raises); di-inject via jalur error-recall (`RuntimeContext.counterfactualHintBlock`); config `agent.counterfactual_hints` (default on); test counterfactual_hints_test.dart |
 | S7 | Handoff note terstruktur | Menengah | ✅ selesai — `handoff_note.dart` (`HandoffNote` 4 field wajib STATE/TRIED/DOUBT/NEXT, cap 400 char/field, parse fail-closed field kosong; `HandoffNoteStore` JSON per sesi `<dataDir>/handoff/` dengan nama file disanitasi anti path-escape; tool `handoff_note` risk low); inject di awal sesi lanjutan sebagai `[HANDOFF SESI SEBELUMNYA]` (`RuntimeContext.handoffNoteBlock`); config `agent.handoff_note` (default on); test handoff_note_test.dart |
-| S8 | Value-density memory eviction | Riset | Planned |
-| S9 | Rekonsiliasi kontradiksi | Riset | Planned |
-| S10 | Kalibrasi ketidakpastian per-domain | Riset | Planned |
-| S11 | VOI gating eksplorasi | Riset | Planned |
-| S12 | Adversarial twin untuk langkah berisiko | Riset | Planned |
+| S8 | Value-density memory eviction | Riset | ✅ selesai — `value_density.dart` (`ValueDensityLedger`: usefulness Laplace `(succ+1)/(n+2)` dari telemetri proksi surfaced→turn sukses/gagal, `minSamples` 3, eviksi bertahap cap 8/pass, entri krusial importance ≥0.8 / tag `crucial` diganti pointer `[POINTER]`, bukan dihapus); wiring feedback per-turn + eviction pass tiap 50 turn (`value_density.evicted`); config `agent.value_density` (default on); test value_density_test.dart |
+| S9 | Rekonsiliasi kontradiksi | Riset | ✅ selesai — `contradiction_reconciler.dart` (`ContradictionReconciler.reconcile`: konflik = ownerKey sama + token overlap ≥0.5 + isi beda via marker negasi asimetris / angka beda; resolusi deterministik pakai `ProvenanceTrust.resolveConflict` S5; pihak kalah di-upsert state `pending` — perlu verifikasi, tidak pernah dihapus; scan O(n²) di-cap 500); jadwal pass tiap 40 turn (`contradiction.reconciled`); config `agent.contradiction_reconcile` (default on); test contradiction_reconciler_test.dart |
+| S10 | Kalibrasi ketidakpastian per-domain | Riset | ✅ selesai (advisory-telemetry) — `domain_calibration.dart` (`DomainCalibration`: keandalan Laplace per tool dari observasi tool error/sukses (sumber sama dengan S3), jendela 64, `minSamples` 5; domain buruk < 0.5 → blok `[KALIBRASI DOMAIN — rekam jejak terukur]` "WAJIB verifikasi" di system prompt + report untuk event; belum mengikat gate approval nyata); config `agent.domain_calibration` (default on); test domain_calibration_test.dart |
+| S11 | VOI gating eksplorasi | Riset | ✅ selesai (advisory-telemetry) — `voi_gate.dart` (`VoiGate`: tool eksplorasi dideteksi marker read/search/list/find/grep/dkk; deklarasi VOI = argumen `voi`/`alasan_keputusan`/`reason` string ≥8 char; statistik total + per tool, momen advisory tiap 25 call → event `voi.advisory`, blok `[VOI ADVISORY]` bila rasio deklarasi < 0.3; belum menolak eksekusi) | config `agent.voi_gate` (default on); test voi_gate_test.dart |
+| S12 | Adversarial twin untuk langkah berisiko | Riset | ✅ selesai (opt-in default off) — `adversarial_twin.dart` (`AdversarialTwinEngine.attack`: satu panggilan LLM kedua dengan system prompt adversarial "tugasnya MENYERANG draft"; divergence = 1−Jaccard token draft-vs-serangan; echo flag red-flag bila serangan menggema; fail-closed — draft kosong/serangan kosong/LLM error → exception, tidak pernah menggema draft; budget cap panggilan per UTC-day + cap token per call; tool `adversarial_twin` risk low, event `twin.verdict` bebas-konten); config `adversarial_twin.enabled` default **false**; test adversarial_twin_test.dart |
 
 ## 3. Gelombang 1 — fase 51 (dampak besar, usaha kecil)
 
@@ -164,26 +168,33 @@ fondasi yang dipakai fase di bawah.
 - Disimpan per sesi dan di-inject ke awal sesi lanjutan (menggantikan
   replay trajectory mentah); cap ketat per field; deterministik.
 
-## 5. Gelombang 3 — fase 53 (riset, desain bisa berubah)
+## 5. Gelombang 3 — fase 53 (riset) — IMPLEMENTED (dengan batasan)
 
 - **S8 — Value-density memory**: skor setiap item memori dari *dampak*
   retrieval terhadap outcome (dipakai→benar / dipakai→salah /
   tak-dipakai), evict berdasarkan usefulness terbukti, item krusial yang
-  dihapus tinggal pointer. Perlu telemetri baru "retrieval mengubah
-  keputusan".
-- **S9 — Rekonsiliasi kontradiksi**: deteksi konflik fakta (bi-temporal
-  F25 + similarity), tandai dan paksa resolusi (lebih baru menang /
-  perlu verifikasi); jadwal di fase digest.
+  dihapus tinggal pointer. Batasan jujur: telemetri "retrieval mengubah
+  keputusan" dimodelkan sebagai **proksi** (surfaced→turn sukses/gagal),
+  bukan bukti kausal penuh.
+- **S9 — Rekonsiliasi kontradiksi**: deteksi konflik fakta (similarity
+  token + marker negasi/angka), resolusi deterministik via S5
+  (`ProvenanceTrust.resolveConflict`), pihak kalah ditandai `pending`
+  (perlu verifikasi), tidak pernah dihapus; jadwal pass berkala.
 - **S10 — Kalibrasi per-domain**: confidence per langkah vs realita
   (verify lulus / diterima user / tool error) → peta kalibrasi; domain
-  buruk → verifikasi wajib; domain andal → otonom. Menautkan kebijakan
-  approval ke rekam jejak, bukan hanya config statis.
+  buruk → verifikasi wajib; domain andal → otonom. Batasan jujur: saat
+  ini **advisory-telemetry + blok prompt**; keterikatan gate approval
+  nyata menyusul setelah data cukup.
 - **S11 — VOI gating**: langkah eksplorasi (baca/search/list) wajib
-  menyatakan keputusan yang akan berubah; mulai advisory-telemetry (pola
-  `task_classifier`) sebelum jadi gate.
+  menyatakan keputusan yang akan berubah; implementasi gelombang ini
+  **advisory-telemetry** (pola `task_classifier`) — dihitung, dilaporkan,
+  dan di-inject sebagai blok prompt, belum menolak eksekusi.
 - **S12 — Adversarial twin**: langkah berisiko tinggi → panggilan LLM
   kedua yang bertugas menyerang; divergence draft-vs-serangan jadi sinyal
-  kualitas; opt-in ketat (budget, config off).
+  kualitas; opt-in ketat (budget, config off). Batasan jujur: saat ini
+  diekspos sebagai tool opt-in `adversarial_twin` (dipakai model secara
+  eksplisit pada langkah berisiko tinggi), bukan pemanggilan otomatis
+  untuk setiap langkah berisiko.
 
 ## 6. Urutan eksekusi dan definisi selesai
 

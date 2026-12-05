@@ -22,8 +22,13 @@ import 'deep_solve.dart';
 import 'graph_rag_tool.dart';
 import 'group_chat.dart';
 import 'tool_maker_pipeline.dart';
+import 'adversarial_twin.dart';
+import 'contradiction_reconciler.dart';
 import 'counterfactual_hints.dart';
+import 'domain_calibration.dart';
 import 'handoff_note.dart';
+import 'value_density.dart';
+import 'voi_gate.dart';
 import 'interoception.dart';
 import 'self_model.dart';
 import 'subgoal_contract.dart';
@@ -1052,6 +1057,41 @@ class TikoRuntime {
   late final HandoffNoteStore handoffNotes =
       HandoffNoteStore(persistDir: p.join(dataDir, 'handoff'));
 
+  /// Fase 53 — S8 (docs/33 §5): telemetri + eviksi value-density.
+  final ValueDensityLedger valueDensity = ValueDensityLedger();
+
+  /// Fase 53 — S9 (docs/33 §5): rekonsiliasi kontradiksi fakta.
+  final ContradictionReconciler contradictionReconciler =
+      const ContradictionReconciler();
+
+  /// Fase 53 — S10 (docs/33 §5): kalibrasi keandalan per-domain.
+  final DomainCalibration domainCalibration = DomainCalibration();
+
+  /// Fase 53 — S11 (docs/33 §5): VOI gating eksplorasi (advisory).
+  final VoiGate voiGate = VoiGate();
+
+  /// Penghitung turn untuk jadwal pass berkala S8/S9.
+  int _densityTurnCounter = 0;
+  int _reconcileTurnCounter = 0;
+
+  /// Fase 53 — S12 (docs/33 §5): kembar adversarial (LLM kedua); dibuat
+  /// lazy hanya bila config enabled — default OFF.
+  AdversarialTwinEngine? _adversarialTwin;
+  AdversarialTwinEngine? adversarialTwinFor(LlmProvider? aux) {
+    if (!config.adversarialTwin.enabled) return null;
+    if (aux == null) return null;
+    return _adversarialTwin ??= AdversarialTwinEngine(
+      llm: aux,
+      config: AdversarialTwinCfg(
+        enabled: true,
+        maxCallsPerDay: config.adversarialTwin.maxCallsPerDay,
+        maxTokensPerCall: config.adversarialTwin.maxTokensPerCall,
+        maxDraftChars: config.adversarialTwin.maxDraftChars,
+        divergenceAlertBelow: config.adversarialTwin.divergenceAlertBelow,
+      ),
+    );
+  }
+
   /// Error memory store (NEW-09) — dipakai auto-recall F3 per turn.
   final ErrorMemoryStore errorMemory;
 
@@ -1901,6 +1941,18 @@ class TikoRuntime {
         );
         rt.deepSolveEngine = engine;
         rt.registry.register(DeepSolveTool(engine));
+      }
+    }
+    // Fase 53 — S12 kembar adversarial (docs/33 §5): tool
+    // `adversarial_twin` hanya bila config enabled + provider auxiliar;
+    // default OFF (panggilan LLM kedua berbiaya).
+    if (cfg.adversarialTwin.enabled) {
+      final twinAux = rt.auxiliaryLlm();
+      if (twinAux != null) {
+        final twin = rt.adversarialTwinFor(twinAux);
+        if (twin != null) {
+          rt.registry.register(AdversarialTwinTool(twin, rt.events));
+        }
       }
     }
     // RAG-03 (audit 2026-11-28 §6.3): telemetry kegagalan embedding —
@@ -3294,6 +3346,80 @@ class TikoRuntime {
     }).toList(growable: false);
   }
 
+  /// Kumpulan fakta aktif untuk rekonsiliasi kontradiksi (S9). Unwrap
+  /// dekorator keamanan yang sama dengan [listMemories]; store tak dikenal
+  /// → daftar kosong (fail-closed, tanpa pass).
+  Future<List<Fact>> _collectFactsForReconcile() async {
+    final store = _baseMemory is SafeMemoryStore
+        ? (_baseMemory as SafeMemoryStore).inner
+        : _baseMemory;
+    if (store is SqliteMemoryStore) {
+      final rows = await store.listFacts(limit: 500);
+      return [for (final r in rows) _factFromRow(r)].whereType<Fact>().toList();
+    }
+    if (store is PersistentMemoryStore) {
+      return store.facts.values.toList();
+    }
+    if (store is InMemoryStore) {
+      return store.listFacts();
+    }
+    return const <Fact>[];
+  }
+
+  Fact? _factFromRow(Map<String, dynamic> r) {
+    try {
+      final id = r['id']?.toString() ?? '';
+      final text = r['text']?.toString() ?? '';
+      if (id.isEmpty || text.isEmpty) return null;
+      return Fact(
+        id: id,
+        text: text,
+        kind: r['kind']?.toString() ?? 'fact',
+        importance: (r['importance'] as num?)?.toDouble() ?? 0.5,
+        ownerKey: r['owner_key']?.toString(),
+        createdAt: DateTime.tryParse(r['created_at']?.toString() ?? ''),
+        provenance:
+            Fact.provenanceFromName(r['provenance']?.toString()),
+        confidence: (r['confidence'] as num?)?.toDouble() ?? 0.7,
+        ttlDays: (r['ttl_days'] as num?)?.toInt(),
+        state: r['state']?.toString() ?? 'active',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fase 53 — S9: pass rekonsiliasi kontradiksi (berkala, best-effort);
+  /// pihak kalah ditandai `pending` via upsert (riwayat tidak dihapus).
+  Future<void> _runContradictionPass() async {
+    try {
+      final facts = await _collectFactsForReconcile();
+      if (facts.isEmpty) return;
+      final report = contradictionReconciler.reconcile(facts, (loser, winner) {
+        unawaited(
+          memory.upsertFact(
+            Fact(
+              id: loser.id,
+              text: loser.text,
+              kind: loser.kind,
+              importance: loser.importance,
+              sourceSession: loser.sourceSession,
+              ownerKey: loser.ownerKey,
+              createdAt: loser.createdAt,
+              provenance: loser.provenance,
+              confidence: loser.confidence,
+              ttlDays: loser.ttlDays,
+              state: 'pending',
+            ),
+          ),
+        );
+      });
+      if (report.conflicts > 0) {
+        events.emit('contradiction.reconciled', report.toJson());
+      }
+    } catch (_) {} // best-effort — rekonsiliasi tidak boleh menggagalkan turn
+  }
+
   /// Delete by stable fact ID through the same decorated runtime store.
   /// P4 parity: imports conversation history from other agents (Claude Code
   /// session JSONL, ChatGPT export, generic JSON) into memory as searchable
@@ -4165,6 +4291,9 @@ class TikoRuntime {
         );
       }
       await plugins.dispatchMessage(session.id, effectiveText, fromUser: true);
+      // Fase 53 — S8: set entri layered memory yang di-surface turn ini
+      // (diisi via callback RuntimeContext; feedback diproses pasca-turn).
+      final surfacedThisTurn = <String>{};
       // F3 (docs/15 §4): auto-recall error memory — maks 3 kecocokan per
       // turn, read-only; dimatikan via agent.error_recall: false.
       final errorRecallBlock = config.agentErrorRecall
@@ -4400,6 +4529,17 @@ class TikoRuntime {
           provenancePolicyBlock:
               config.agentProvenanceTrust ? ProvenanceTrust.policyPromptBlock : null,
           handoffNoteBlock: handoffNoteBlock,
+          // Fase 53 — S10/S11: blok advisory kalibrasi domain + VOI.
+          calibrationBlock: config.agentDomainCalibration
+              ? domainCalibration.advisoryBlock()
+              : null,
+          voiBlock: config.agentVoiGate
+              ? voiGate.advisoryBlock()
+              : null,
+          // Fase 53 — S8: kumpulkan id entri layered yang di-surface.
+          onLayeredSurfaced: config.agentValueDensity
+              ? (ids) => surfacedThisTurn.addAll(ids)
+              : null,
           evolvedGuideline: () {
             final g = promptEvolution?.activeGuideline ?? '';
             return g.isEmpty ? null : g;
@@ -4511,6 +4651,16 @@ class TikoRuntime {
           );
           // Fase 51 — S1 interoception: kegagalan tool berurutan per sesi.
           consecutiveToolFailures.observe(session.id, result.isError);
+          // Fase 53 — S10 kalibrasi per-domain: rekam jejak keandalan tool.
+          if (config.agentDomainCalibration) {
+            domainCalibration.observe(call.name, result.isError);
+          }
+          // Fase 53 — S11 VOI gate (advisory-telemetry) untuk tool
+          // eksplorasi; event berkala tanpa isi konten.
+          if (config.agentVoiGate &&
+              voiGate.observe(call.name, call.args)) {
+            events.emit('voi.advisory', voiGate.total.toJson());
+          }
           // Fase 51 — S3 self-model: pola gagal→sukses semua tool.
           selfModel?.observe(
             call.name,
@@ -4658,6 +4808,34 @@ class TikoRuntime {
         assistantText: answer,
         success: loop.lastTurnSucceeded,
       ));
+      // Fase 53 — S8 value-density: rekam dampak retrieval turn ini, lalu
+      // pass eviksi berkala (bertahap, cap per pass, entri krusial →
+      // pointer). Best-effort: kegagalan tidak pernah menggagalkan turn.
+      if (config.agentValueDensity) {
+        try {
+          valueDensity.feedback(
+            surfaced: surfacedThisTurn,
+            success: loop.lastTurnSucceeded,
+          );
+          _densityTurnCounter += 1;
+          if (_densityTurnCounter >= 50) {
+            _densityTurnCounter = 0;
+            final report = valueDensity.evictPass(layeredMemory);
+            if (report.evicted > 0 || report.pointers > 0) {
+              events.emit('value_density.evicted', report.toJson());
+            }
+          }
+        } catch (_) {} // best-effort
+      }
+      // Fase 53 — S9 rekonsiliasi kontradiksi: pass berkala; pihak kalah
+      // ditandai pending (perlu verifikasi), tidak pernah dihapus.
+      if (config.agentContradictionReconcile) {
+        _reconcileTurnCounter += 1;
+        if (_reconcileTurnCounter >= 40) {
+          _reconcileTurnCounter = 0;
+          unawaited(_runContradictionPass());
+        }
+      }
       final result = ChatRunResult(
         text: outbound.sanitizedText ?? answer,
         success: loop.lastTurnSucceeded,
