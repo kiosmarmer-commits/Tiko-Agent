@@ -21,7 +21,7 @@ void main() {
     );
 
     final semantics = tester.getSemantics(find.text('Chat'));
-    expect(semantics.hasFlag(SemanticsFlag.header), isTrue);
+    expect(semantics.flagsCollection.isHeader, isTrue);
     handle.dispose();
   });
 }

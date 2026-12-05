@@ -59,7 +59,8 @@ void main() {
 
   test('UI-UX-01: AppSettings.textScale roundtrip dan clamp 0.85-1.3', () async {
     SharedPreferences.setMockInitialValues({});
-    final saved = await (AppSettings(textScale: 1.15)..save());
+    final saved = AppSettings(textScale: 1.15);
+    await saved.save();
     final loaded = await AppSettings.load();
     expect(loaded.textScale, 1.15);
     expect(saved.textScale, 1.15);

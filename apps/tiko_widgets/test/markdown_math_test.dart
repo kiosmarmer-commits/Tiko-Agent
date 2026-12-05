@@ -72,7 +72,7 @@ void main() {
     );
 
     test('backtick code tetap diprioritaskan di atas math', () {
-      final span = spansOf('tulis \`\$x\$\` literal');
+      final span = spansOf('tulis `\$x\$` literal');
       final styled = span.children!
           .whereType<TextSpan>()
           .where(hasCodeBg)
