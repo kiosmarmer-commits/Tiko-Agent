@@ -13,6 +13,17 @@ wajib.
 
 ### Added
 
+- Fase 56 fase C–E (docs/33 §7): CLI `tiko config agent list|set <path>
+  <value>` (snapshot whitelist + patch tervalidasi, paritas kontrak JSON
+  CLI via `--json`; helper `parseAgentConfigValue`/`formatAgentConfigSnapshot`
+  di tiko_cli), live-reload subset flag aman (`TikoRuntime.reloadAgentConfigFlags`
+  + `agentConfigLiveSafePaths`: `agent.deliberation`, `adversarial_twin.*`,
+  `task_classifier.*` — all-or-nothing, cache engine twin di-reset; respons
+  PATCH `applied: live|pending_restart` dan snackbar GUI "langsung aktif"),
+  dan monitor twin + deliberasi (`agent_monitor` di `GET /v1/status` dari
+  `TikoRuntime.agentMonitorStatus()`, baris read-only tambahan di panel
+  Settings). Test: `agent_config_reload_test.dart` (7), `tiko_cli_test.dart`
+  (+7), `agent_config_view_test.dart` (6), `settings_test.dart` (+1).
 - Pengaturan algoritma agent di GUI (fase 56 fase B): halaman "Algoritma
   agent" (route nav section Settings + pintasan dari panel Settings) yang
   merender snapshot whitelist `GET /v1/config/agent` per section — toggle

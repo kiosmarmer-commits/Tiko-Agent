@@ -1095,6 +1095,80 @@ class TikoRuntime {
     );
   }
 
+  /// Fase 56 (Fase D, docs/33 §7) — subset path config agent yang aman
+  /// di-reload live. Semua path di sini dibaca ulang tiap turn/call dari
+  /// objek [config] (deliberasi per-turn, TaskClassifier dibangun per-call,
+  /// twin engine dibaca lazy) atau cache-nya di-reset oleh
+  /// [reloadAgentConfigFlags]. Engine yang menyimpan snapshot config saat
+  /// konstruksi (deep_solve, prompt_evolution, group_chat, routine,
+  /// economy/credit) sengaja TIDAK masuk subset ini — tetap butuh restart.
+  static const Set<String> agentConfigLiveSafePaths = {
+    'agent.deliberation',
+    'adversarial_twin.enabled',
+    'adversarial_twin.max_calls_per_day',
+    'adversarial_twin.max_tokens_per_call',
+    'adversarial_twin.max_draft_chars',
+    'adversarial_twin.divergence_alert_below',
+    'adversarial_twin.auto_on_high_risk',
+    'task_classifier.enabled',
+    'task_classifier.fast_max_chars',
+    'task_classifier.coding_keywords',
+    'task_classifier.research_keywords',
+    'task_classifier.knowledge_keywords',
+    'task_classifier.plan_keywords',
+    'task_classifier.deep_keywords',
+    'task_classifier.tool_keywords',
+  };
+
+  /// Fase 56 (Fase D) — muat ulang subset flag config agent dari file ke
+  /// runtime yang sedang berjalan. All-or-nothing: bila ada SATU path saja
+  /// di luar [agentConfigLiveSafePaths], tidak ada yang dimutasi (kembalikan
+  /// `applied: pending_restart`) agar turn berikutnya tidak berjalan dengan
+  /// kombinasi config campuran. Fail-closed: config baru yang gagal dimuat
+  /// (fatal) tidak pernah menggantikan config lama.
+  Future<Map<String, dynamic>> reloadAgentConfigFlags(
+    Iterable<String> paths,
+  ) async {
+    const pending = <String, dynamic>{
+      'applied': 'pending_restart',
+      'reloaded': <String>[],
+    };
+    final requested = paths.toSet();
+    if (requested.isEmpty ||
+        !requested.every(agentConfigLiveSafePaths.contains) ||
+        configFilePath == null) {
+      return pending;
+    }
+    final (newCfg, issues) = TikoConfig.load(configFilePath!);
+    if (issues.any((issue) => issue.fatal)) {
+      return {
+        ...pending,
+        'reason': 'config file gagal divalidasi — config lama dipertahankan',
+      };
+    }
+    config = newCfg;
+    _adversarialTwin = null;
+    return {
+      'applied': 'live',
+      'reloaded': requested.toList()..sort(),
+    };
+  }
+
+  /// Fase 56 (Fase E, docs/33 §7) — telemetri monitor twin adversarial dan
+  /// sinyal deliberasi untuk `GET /v1/status` (`agent_monitor`). Read-only:
+  /// tidak pernah memicu pembuatan engine twin lazy; counter 0 bila engine
+  /// belum pernah dibangun turn ini.
+  Map<String, dynamic> agentMonitorStatus() => {
+        'adversarial_twin': {
+          'enabled': config.adversarialTwin.enabled,
+          'calls_today': _adversarialTwin?.callsToday ?? 0,
+          'max_calls_per_day': config.adversarialTwin.maxCallsPerDay,
+        },
+        'deliberation': {
+          'enabled': config.agentDeliberation,
+        },
+      };
+
   /// Fase 55 — voice wiring (docs/23 §5b.6): provider TTS dari config
   /// `voice:` (fail-closed; null = voice off / konfigurasi gagal). Eval
   /// provider di sini (bukan di simpan) agar perubahan env langsung efektif.

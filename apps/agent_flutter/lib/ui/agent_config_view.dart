@@ -83,10 +83,13 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
         _saving = false;
       });
       final revision = (result['revision'] as num?)?.toInt() ?? _revision;
+      final live = result['applied'] == 'live';
       messenger.showSnackBar(SnackBar(
-        key: const Key('agent-config-saved-snackbar'),
+        key: Key(
+            live ? 'agent-config-saved-live-snackbar' : 'agent-config-saved-snackbar'),
         backgroundColor: context.simpulSuccess,
-        content: Text(loc.agentConfigSaved(revision)),
+        content: Text(
+            live ? loc.agentConfigSavedLive(revision) : loc.agentConfigSaved(revision)),
       ));
     } catch (e) {
       if (!mounted) return;

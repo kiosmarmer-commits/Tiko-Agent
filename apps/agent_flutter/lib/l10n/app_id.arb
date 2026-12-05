@@ -232,6 +232,14 @@
       }
     }
   },
+  "agentConfigSavedLive": "Tersimpan (revisi {revision}) — langsung aktif tanpa restart.",
+  "@agentConfigSavedLive": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
   "agentConfigSaveError": "Gagal menyimpan: {error}",
   "@agentConfigSaveError": {
     "placeholders": {
@@ -243,6 +251,8 @@
   "daemonVersion": "Versi",
   "daemonDefaultProvider": "Provider default",
   "daemonMemoryBackend": "Backend memori",
+  "daemonTwinStatus": "Twin adversarial",
+  "daemonDeliberation": "Deliberasi",
   "safeMode": "Safe mode",
   "sandbox": "Sandbox",
   "resourceProfile": "Profil resource",
