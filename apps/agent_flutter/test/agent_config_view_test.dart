@@ -130,6 +130,44 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('applied=live → snackbar "langsung aktif" tanpa restart',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(host(AgentConfigPage(
+      snapshot: snapshot,
+      online: true,
+      loading: false,
+      onPatch: (updates) async => {
+        'ok': true,
+        'revision': 9,
+        'applied': 'live',
+        'updated': updates.keys.toList(),
+      },
+    )));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const Key('agent-config-row-agent.deliberation')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('agent-config-save')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('agent-config-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('agent-config-saved-live-snackbar')),
+        findsOneWidget);
+    expect(find.text('Tersimpan (revisi 9) — langsung aktif tanpa restart.'),
+        findsOneWidget);
+  });
+
   testWidgets('discard mengosongkan draft tanpa memanggil onPatch',
       (tester) async {
     tester.view.physicalSize = const Size(900, 1400);

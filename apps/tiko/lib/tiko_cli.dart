@@ -171,6 +171,73 @@ String getCfg(TikoConfig c, String path) {
   }
 }
 
+/// Fase 56 (Fase C, docs/33 §7) — parse nilai mentah `tiko config agent set
+/// `<path> <value>`` menjadi nilai bertipe sesuai spesifikasi whitelist
+/// [AgentConfigApi.whitelist]. Melempar [ArgumentError] bila tipe tidak
+/// cocok (patch akan menolaknya — fail-closed, tidak ada penulisan parsial).
+dynamic parseAgentConfigValue(String path, String raw) {
+  final spec = AgentConfigApi.whitelist[path];
+  if (spec == null) {
+    throw ArgumentError("path '$path' tidak ada di whitelist config agent");
+  }
+  if (spec == 'bool') {
+    if (raw == 'true') return true;
+    if (raw == 'false') return false;
+    throw ArgumentError("nilai '$path' wajib true|false");
+  }
+  if (spec.startsWith('int:')) {
+    final n = int.tryParse(raw);
+    if (n == null) {
+      throw ArgumentError("nilai '$path' wajib integer");
+    }
+    return n;
+  }
+  if (spec.startsWith('num:')) {
+    final n = num.tryParse(raw);
+    if (n == null) {
+      throw ArgumentError("nilai '$path' wajib angka");
+    }
+    return n;
+  }
+  if (spec == 'list') {
+    final inner = raw.startsWith('[') && raw.endsWith(']')
+        ? raw.substring(1, raw.length - 1)
+        : raw;
+    return inner
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  return raw;
+}
+
+/// Fase 56 (Fase C) — render snapshot `tiko config agent list` untuk output
+/// teks (bukan `--json`). Nilai secret non-env sudah disamarkan di snapshot.
+String formatAgentConfigSnapshot(Map<String, dynamic> snap) {
+  final buf = StringBuffer()
+    ..writeln('config: ${snap['config_path']} revision=${snap['revision']}');
+  final sections = <String, dynamic>{
+    if (snap['sections'] is Map)
+      for (final e in (snap['sections'] as Map).entries)
+        '${e.key}': e.value,
+    if (snap['agent'] is Map) 'agent': snap['agent'],
+  };
+  for (final section in sections.entries) {
+    if (section.value is! Map) continue;
+    for (final key in (section.value as Map).keys) {
+      final path = section.key == 'agent'
+          ? 'agent.$key'
+          : '${section.key}.$key';
+      buf
+        ..write(path)
+        ..write(' = ')
+        ..writeln((section.value as Map)[key]);
+    }
+  }
+  return buf.toString().trimRight();
+}
+
 /// Perintah slash yang dilengkapi tab pada REPL chat.
 const chatCommands = [
   '/help',

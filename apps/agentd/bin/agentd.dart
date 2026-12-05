@@ -1787,7 +1787,18 @@ Future<void> main(List<String> args) async {
             revisionsDir: '${rt.dataDir}/config_revisions',
           );
           try {
-            return await api.patch(body);
+            final result = await api.patch(body);
+            // Fase 56 (Fase D) — subset flag aman langsung aktif di runtime
+            // berjalan; sisanya tetap `pending_restart` (all-or-nothing).
+            final updates = body['updates'];
+            final reload = await rt.reloadAgentConfigFlags(
+              updates is Map ? updates.keys.cast<String>() : const <String>[],
+            );
+            return {
+              ...result,
+              'applied': reload['applied'],
+              if (reload['reason'] != null) 'reason': reload['reason'],
+            };
           } on ArgumentError catch (e) {
             throw ApiRequestException(
               400,
@@ -2319,6 +2330,7 @@ Future<void> main(List<String> args) async {
           'jobs': rt.jobs.all.length,
           'resource_profile': rt.resourceProfile,
           'sandbox': rt.sandboxKind.name,
+          'agent_monitor': rt.agentMonitorStatus(),
           'routing': {
             'default': rt.config.defaultProvider,
             'tiers': {

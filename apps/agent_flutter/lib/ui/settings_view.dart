@@ -736,7 +736,7 @@ List<MapEntry<String, String>> _daemonStatusRows(
   AppLocalizations loc,
 ) {
   String value(Object? key) => '${status[key] ?? '-'}';
-  return [
+  final rows = [
     MapEntry(loc.daemonVersion, value('version')),
     MapEntry(loc.daemonDefaultProvider, value('provider')),
     MapEntry(loc.daemonMemoryBackend, value('memory')),
@@ -744,4 +744,26 @@ List<MapEntry<String, String>> _daemonStatusRows(
     MapEntry(loc.sandbox, value('sandbox')),
     MapEntry(loc.resourceProfile, value('resource_profile')),
   ];
+  // Fase 56 (Fase E) — monitor twin adversarial & sinyal deliberasi;
+  // hanya muncul bila daemon sudah mengirim `agent_monitor` (kompatibel
+  // dengan daemon lama yang payload-nya belum memuat key ini).
+  final monitor = status['agent_monitor'];
+  if (monitor is Map) {
+    final twin = monitor['adversarial_twin'];
+    if (twin is Map) {
+      rows.add(MapEntry(
+        loc.daemonTwinStatus,
+        '${twin['enabled'] == true} '
+            '(${twin['calls_today'] ?? 0}/${twin['max_calls_per_day'] ?? '-'})',
+      ));
+    }
+    final deliberation = monitor['deliberation'];
+    if (deliberation is Map) {
+      rows.add(MapEntry(
+        loc.daemonDeliberation,
+        '${deliberation['enabled'] == true}',
+      ));
+    }
+  }
+  return rows;
 }

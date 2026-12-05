@@ -458,6 +458,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String agentConfigSavedLive(int revision) {
+    return 'Tersimpan (revisi $revision) — langsung aktif tanpa restart.';
+  }
+
+  @override
   String agentConfigSaveError(String error) {
     return 'Gagal menyimpan: $error';
   }
@@ -470,6 +475,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get daemonMemoryBackend => 'Backend memori';
+
+  @override
+  String get daemonTwinStatus => 'Twin adversarial';
+
+  @override
+  String get daemonDeliberation => 'Deliberasi';
 
   @override
   String get safeMode => 'Safe mode';

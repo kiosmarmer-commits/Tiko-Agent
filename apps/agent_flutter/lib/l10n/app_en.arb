@@ -148,6 +148,7 @@
     }
   },
   "agentConfigSaved": "Saved (revision {revision}) — applies after daemon restart.",
+  "agentConfigSavedLive": "Saved (revision {revision}) — live, no restart needed.",
   "@agentConfigSaved": {
     "placeholders": {
       "revision": {
@@ -166,6 +167,8 @@
   "daemonVersion": "Version",
   "daemonDefaultProvider": "Default provider",
   "daemonMemoryBackend": "Memory backend",
+  "daemonTwinStatus": "Adversarial twin",
+  "daemonDeliberation": "Deliberation",
   "safeMode": "Safe mode",
   "sandbox": "Sandbox",
   "resourceProfile": "Resource profile",

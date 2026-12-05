@@ -154,6 +154,78 @@ void main() {
     });
   });
 
+  group('parseAgentConfigValue (fase 56 fase C)', () {
+    test('bool diparse ketat', () {
+      expect(parseAgentConfigValue('agent.deliberation', 'true'), isTrue);
+      expect(parseAgentConfigValue('agent.deliberation', 'false'), isFalse);
+      expect(
+        () => parseAgentConfigValue('agent.deliberation', '1'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('int diparse ketat (bukan double)', () {
+      expect(parseAgentConfigValue('deep_solve.branching', '3'), 3);
+      expect(
+        () => parseAgentConfigValue('deep_solve.branching', '3.5'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('num menerima pecahan', () {
+      expect(
+        parseAgentConfigValue(
+            'adversarial_twin.divergence_alert_below', '0.75'),
+        0.75,
+      );
+    });
+
+    test('list menerima format CSV dan bracket CSV', () {
+      expect(
+        parseAgentConfigValue('task_classifier.coding_keywords', 'dart, flutter'),
+        ['dart', 'flutter'],
+      );
+      expect(
+        parseAgentConfigValue('task_classifier.coding_keywords', '[a , b]'),
+        ['a', 'b'],
+      );
+    });
+
+    test('string/enum lolos apa adanya', () {
+      expect(
+        parseAgentConfigValue('group_chat.speaker_selection', 'round_robin'),
+        'round_robin',
+      );
+    });
+
+    test('path di luar whitelist ditolak', () {
+      expect(
+        () => parseAgentConfigValue('providers.x.api_key', 'sk-test'),
+        throwsA(isA<ArgumentError>().having(
+          (e) => e.message,
+          'message',
+          contains('whitelist'),
+        )),
+      );
+    });
+
+    test('formatAgentConfigSnapshot merender path dan redaksi', () {
+      final out = formatAgentConfigSnapshot({
+        'config_path': '/tmp/agent.yaml',
+        'revision': 8,
+        'sections': {
+          'group_chat': {'enabled': true},
+        },
+        'agent': {
+          'deliberation': false,
+        },
+      });
+      expect(out, contains('config: /tmp/agent.yaml revision=8'));
+      expect(out, contains('group_chat.enabled = true'));
+      expect(out, contains('agent.deliberation = false'));
+    });
+  });
+
   group('chatCompleter', () {
     test('melengkapi berdasarkan prefiks token', () {
       expect(chatCompleter('/', '/'), chatCommands);

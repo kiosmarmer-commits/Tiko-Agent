@@ -237,7 +237,7 @@ dual-process penuh; batasan itu dicatat jujur di §5 S12/fase 55).
   tetap proksi telemetri; S12 auto masih advisory event-only (tidak
   mengganti hasil turn); gate S11 opt-in default off.
 
-## 7. Fase 56 — Settings UI algoritma (API dulu) — Fase A IMPLEMENTED
+## 7. Fase 56 — Settings UI algoritma (API dulu) — Fase A–E IMPLEMENTED
 
 Semua flag/section algoritma (S1–S12, deep solve, graph rag, group chat,
 routine, prompt evolution, critic, swe, twin, voice, economy) sejauh ini
@@ -271,11 +271,33 @@ pengaturan ini lewat API/GUI, bertahap:
   perubahan; submit memanggil PATCH (all-or-nothing), snackbar sukses
   menampilkan revisi + kewajiban restart, snackbar gagal menampilkan error
   validasi server. Test: `agent_config_view_test.dart` (5).
-- **Fase C — CLI**: `tiko config agent list|set` paritas JSON CLI. Belum
-  diimplementasikan.
-- **Fase D — Live-reload aman (riset)**: penerapan subset flag tanpa restart
-  (mis. via handler reload mirip `providerReloadHandler`) hanya untuk flag
-  yang aman dibaca ulang antar-turn; sisanya tetap `pending_restart`. Belum
-  diimplementasikan.
-- **Fase E — Twin & deliberasi di GUI**: monitor budget/pemakaian twin
-  (`max_calls_per_day`) dan sinyal deliberasi. Belum diimplementasikan.
+- **Fase C — CLI (implemented)**: `tiko config agent list` (snapshot
+  whitelist bebas-secret; `--json` memuntahkan snapshot mentah sesuai
+  kontrak JSON CLI) dan `tiko config agent set <path> <value>` (validasi
+  tipe + rentang via `AgentConfigApi.patch` — fail-closed, revisi atomik;
+  nilai diparse sesuai spesifikasi whitelist: bool ketat, int tanpa
+  pecahan, num pecahan, list CSV/bracket-CSV). Output non-JSON mencantumkan
+  status `applied` agar jelas flag yang langsung aktif vs butuh restart
+  daemon. Helper testable di `apps/tiko/lib/tiko_cli.dart`
+  (`parseAgentConfigValue`, `formatAgentConfigSnapshot`); test di
+  `tiko_cli_test.dart`.
+- **Fase D — Live-reload aman (implemented)**: subset flag yang dibaca ulang
+  per turn/call di-reload live oleh `TikoRuntime.reloadAgentConfigFlags`
+  (`agentConfigLiveSafePaths`: `agent.deliberation`, seluruh
+  `adversarial_twin.*`, seluruh `task_classifier.*`): config baru dimuat
+  dari file, `config` diganti, cache engine twin di-reset (engine dibangun
+  ulang lazy dengan config terbaru). All-or-nothing — ada SATU path di luar
+  subset saja, tidak ada yang dimutasi (`applied: pending_restart`); config
+  fatal tidak pernah menggantikan config lama. `agentConfigWriter` di
+  agentd menggabungkan status `applied` hasil reload ke respons PATCH;
+  GUI menampilkan snackbar "langsung aktif" bila `applied: live`. Engine
+  yang menyimpan snapshot config saat konstruksi (deep_solve,
+  prompt_evolution, group_chat, routine, economy/credit) tetap butuh
+  restart. Test: `agent_config_reload_test.dart` (7).
+- **Fase E — Twin & deliberasi monitor (implemented)**: `GET /v1/status`
+  memuat `agent_monitor` (`agentMonitorStatus()`): status twin
+  (`enabled`, `calls_today` dari engine live, `max_calls_per_day`) dan
+  sinyal deliberasi (`enabled`) — read-only, tidak pernah memicu pembuatan
+  engine lazy. Panel Settings GUI menambahkan baris read-only "Twin
+  adversarial" (`true (2/7)`) dan "Deliberasi" bila daemon mengirim key
+  tersebut (kompatibel daemon lama). Test: settings + monitor runtime.

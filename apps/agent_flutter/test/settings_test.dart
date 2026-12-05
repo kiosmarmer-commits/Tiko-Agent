@@ -287,6 +287,62 @@ void main() {
     expect(find.textContaining('Config immutable'), findsOneWidget);
   });
 
+  testWidgets('fase 56 fase E: agent_monitor menambah baris twin + deliberasi',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: AppSettings(),
+            baseUrl: 'http://127.0.0.1:8787',
+            token: 'tok',
+            online: false,
+            onConnect: ({required base, required tok}) {},
+            onSettingsChanged: (_) {},
+            daemonStatus: {
+              'ok': true,
+              'version': '1.2.3',
+              'provider': 'mock-1',
+              'memory': 'sqlite',
+              'safe_mode': true,
+              'sandbox': 'process',
+              'resource_profile': 'laptop',
+              'agent_monitor': {
+                'adversarial_twin': {
+                  'enabled': true,
+                  'calls_today': 2,
+                  'max_calls_per_day': 7,
+                },
+                'deliberation': {'enabled': false},
+              },
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.dragUntilVisible(
+      find.text('Daemon \u2014 status runtime'),
+      find.byType(ListView),
+      const Offset(0, -250),
+    );
+    await tester.pump();
+
+    expect(find.text('Daemon \u2014 status runtime'), findsOneWidget);
+    expect(find.text('Twin adversarial'), findsOneWidget);
+    expect(find.text('true (2/7)'), findsOneWidget);
+    expect(find.text('Deliberasi'), findsOneWidget);
+    expect(find.text('false'), findsOneWidget);
+  });
+
   testWidgets('GUI-P1-08: toggle visibilitas bearer token', (tester) async {
     SharedPreferences.setMockInitialValues({});
     // ListView lazy: ikon visibility harus benar-benar ter-build agar

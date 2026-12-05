@@ -457,6 +457,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String agentConfigSavedLive(int revision) {
+    return 'Saved (revision $revision) — live, no restart needed.';
+  }
+
+  @override
   String agentConfigSaveError(String error) {
     return 'Failed to save: $error';
   }
@@ -469,6 +474,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get daemonMemoryBackend => 'Memory backend';
+
+  @override
+  String get daemonTwinStatus => 'Adversarial twin';
+
+  @override
+  String get daemonDeliberation => 'Deliberation';
 
   @override
   String get safeMode => 'Safe mode';

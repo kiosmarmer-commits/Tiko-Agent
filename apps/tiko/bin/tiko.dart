@@ -86,6 +86,11 @@ Config:
   config diff [--revision N]
   config history
   config rollback <revision>
+  config agent list           snapshot whitelist config algoritma agent
+                              (fase 56; --json untuk output mentah)
+  config agent set <path> <value>
+                              set path whitelist (mis. agent.deliberation
+                              true); validasi tipe+rentang, revisi atomik
 
 Profile (multi-home, docs/30):
   profile list [--json]      daftar profil + penanda aktif
@@ -3565,12 +3570,15 @@ Future<void> _configCmd(
   bool jsonOut,
 ) async {
   if (args.isEmpty) {
-    stderr.writeln('config show|validate|get|set|diff|history|rollback');
+    stderr.writeln('config show|validate|get|set|agent|diff|history|rollback');
     exitCode = 2;
     return;
   }
   final sub = args.first;
   switch (sub) {
+    case 'agent':
+      await _configAgentCmd(store, args.sublist(1), emit, jsonOut);
+      return;
     case 'validate':
       final (cfg, issues) = TikoConfig.load(store.configPath);
       if (issues.isEmpty) {
@@ -3652,6 +3660,63 @@ Future<void> _configCmd(
       emit({'revision': r.revision}, 'rollback -> r${r.revision}');
     default:
       exitCode = 2;
+  }
+}
+
+/// Fase 56 (Fase C, docs/33 §7) — `tiko config agent list|set` dengan
+/// paritas JSON CLI (`--json`): list = snapshot whitelist AgentConfigApi
+/// (fail-closed bila file config tidak ada), set = patch tervalidasi via
+/// [AgentConfigApi.patch] (revisi atomik; status `applied` dicetak agar
+/// jelas flag mana yang langsung aktif vs butuh restart daemon).
+Future<void> _configAgentCmd(
+  ConfigStore store,
+  List<String> args,
+  void Function(Object, String) emit,
+  bool jsonOut,
+) async {
+  if (args.isEmpty || (args.first != 'list' && args.first != 'set')) {
+    stderr.writeln('config agent list | config agent set <path> <value>');
+    exitCode = 2;
+    return;
+  }
+  final api = AgentConfigApi(
+    configPath: store.configPath,
+    revisionsDir: store.revisionsDir,
+  );
+  try {
+    if (args.first == 'list') {
+      final snap = await api.snapshot();
+      if (jsonOut) {
+        emit(snap, '');
+      } else {
+        stdout.writeln(formatAgentConfigSnapshot(snap));
+      }
+      return;
+    }
+    if (args.length < 3) {
+      stderr.writeln('config agent set <path> <value>');
+      exitCode = 2;
+      return;
+    }
+    final value = parseAgentConfigValue(args[1], args.sublist(2).join(' '));
+    final result = await api.patch({
+      'updates': {args[1]: value},
+    });
+    if (jsonOut) {
+      emit(result, '');
+    } else {
+      final applied = result['applied'];
+      stdout.writeln(
+        'OK revision ${result['revision']} — applied=$applied'
+        '${applied == 'live' ? '' : ' (restart daemon agar berlaku penuh)'}',
+      );
+    }
+  } on ArgumentError catch (e) {
+    stderr.writeln(e.message ?? e);
+    exitCode = 1;
+  } on StateError catch (e) {
+    stderr.writeln(e);
+    exitCode = 1;
   }
 }
 

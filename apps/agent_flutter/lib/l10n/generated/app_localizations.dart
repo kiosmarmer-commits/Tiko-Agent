@@ -899,6 +899,12 @@ abstract class AppLocalizations {
   /// **'Tersimpan (revisi {revision}) — berlaku setelah restart daemon.'**
   String agentConfigSaved(int revision);
 
+  /// No description provided for @agentConfigSavedLive.
+  ///
+  /// In id, this message translates to:
+  /// **'Tersimpan (revisi {revision}) — langsung aktif tanpa restart.'**
+  String agentConfigSavedLive(int revision);
+
   /// No description provided for @agentConfigSaveError.
   ///
   /// In id, this message translates to:
@@ -922,6 +928,18 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Backend memori'**
   String get daemonMemoryBackend;
+
+  /// No description provided for @daemonTwinStatus.
+  ///
+  /// In id, this message translates to:
+  /// **'Twin adversarial'**
+  String get daemonTwinStatus;
+
+  /// No description provided for @daemonDeliberation.
+  ///
+  /// In id, this message translates to:
+  /// **'Deliberasi'**
+  String get daemonDeliberation;
 
   /// No description provided for @safeMode.
   ///
