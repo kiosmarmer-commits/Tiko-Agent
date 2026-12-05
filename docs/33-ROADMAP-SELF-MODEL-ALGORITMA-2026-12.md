@@ -38,28 +38,32 @@ Prinsip warisan tetap berlaku (docs/15 §0, docs/31 §0): fail-closed, tanpa
 dependensi pub baru, never-raises pada API modul, test deterministik tanpa
 jaringan, fitur LLM-heavy default OFF, satu fase = satu PR.
 
-## 1. Kondisi saat ini (bukti source di `main` @ PR #326)
+## 1. Kondisi awal vs kini (snapshot awal: bukti source di `main` @ PR #326)
 
-| # | Ide | Status sekarang | Bukti |
-|---|-----|-----------------|-------|
-| 1 | Kontrak subgoal (kriteria selesai terverifikasi mesin) | ❌ belum ada | `PlanExecute` hanya langkah string; `orchestrator.dart` masih experimental/library-only; verify mesin hanya jalur SWE (`swe_pipeline.dart`) |
-| 2 | Self-model ringkas dari kesalahan sendiri | 🟡 sebagian | `VerifyPostMortem` (`tiko_runtime.dart`) hanya untuk tool `verify_project`; `errorRecallBlock` menyuntik error serupa; belum lintas domain |
-| 3 | Kalibrasi ketidakpastian per-domain | ❌ belum ada | tidak ditemukan di repo |
-| 4 | Deliberasi berbudget (refleks vs lambat) | 🟡 sebagian | `task_classifier.dart` hanya advisory telemetry; `deep_solve.dart` opt-in tool |
-| 5 | Retry memaksa ganti kelas strategi | ✅ selesai (S4, fase 52) | `retry_strategy.dart` + wiring `agent_loop.dart` |
-| 6 | Ekonomi context berbasis value-density | 🟡 sebagian | `memory_layers.dart` decay + access boost (frekuensi akses, bukan dampak akses) |
-| 7 | Handoff note terstruktur antar-instance | ✅ selesai (S7, fase 52) | `handoff_note.dart` + tool `handoff_note` + inject sesi lanjutan |
-| 8 | Rekonsiliasi kontradiksi berkala | ❌ belum ada | tidak ditemukan; `idle_consolidation` tidak mendeteksi konflik |
-| B1 | Interoception (budget sadar dalam context) | 🟡 infra ada, tidak ter-wire | `IterationBudget.shouldWarn` + `iterationWarnRatio` ada tanpa pemakai di prompt |
-| B2 | Value-of-information gating | ❌ belum ada | tidak ditemukan |
-| B3 | Kembar adversarial (self-twin) | 🟡 sebagian | role `critic` di `bot_team.dart`; `final_claim_critic.dart` deterministik (bukan serangan LLM) |
-| B4 | Replay kontrafaktual → hint retrieval | 🟡 sebagian | post-mortem + error recall mengingatkan pola; belum menurunkan "info minimal pencegah" |
-| B5 | Fase digest/konsolidasi offline | ✅ ada | `idle_consolidation.dart`, `review_learnings.dart` |
-| B6 | Provenance-weighted trust | ✅ selesai (S5, fase 52) | `provenance_trust.dart` + delegasi `MemoryReranker` + resolusi konflik dedupe |
-| B7 | Deteksi premature-done | ✅ ada | `final_claim_critic.dart` (Fase 46) — gerbang klaim final deterministik |
+Tabel ini awalnya snapshot kondisi saat roadmap dibuat (`main` @ PR #326,
+sebelum fase 51). Kolom "Status kini" memutakhirkan setiap baris setelah
+fase 51–54 — snapshot lama dipertahankan sebagai bukti titik awal.
 
-Item berstatus ✅ (B5, B7) tidak butuh pekerjaan baru; keduanya menjadi
-fondasi yang dipakai fase di bawah.
+| # | Ide | Status @ PR #326 | Status kini | Bukti kini |
+|---|-----|------------------|-------------|------------|
+| 1 | Kontrak subgoal (kriteria selesai terverifikasi mesin) | ❌ belum ada | ✅ selesai (S2, fase 51) | `subgoal_contract.dart` (`parseSubgoalCriterion` + `verifySubgoal`) di-wire ke `/plan-execute`; test subgoal_contract_test.dart |
+| 2 | Self-model ringkas dari kesalahan sendiri | 🟡 sebagian | ✅ selesai (S3, fase 51) | `self_model.dart` (`SelfModelMaintainer`) lintas domain + blok `[MODEL DIRI]`; test self_model_test.dart |
+| 3 | Kalibrasi ketidakpastian per-domain | ❌ belum ada | ✅ selesai (S10, fase 53 + gate fase 54) | `domain_calibration.dart` + `DomainCalibrationGate` (`self_gate_binding.dart`); test domain_calibration_test.dart + self_gate_binding_test.dart |
+| 4 | Deliberasi berbudget (refleks vs lambat) | 🟡 sebagian | 🟡 tetap sebagian (jujur) | `task_classifier.dart` masih advisory-telemetry; `deep_solve.dart` masih opt-in tool — refleks-vs-lambat penuh belum diimplementasikan |
+| 5 | Retry memaksa ganti kelas strategi | ❌ belum ada | ✅ selesai (S4, fase 52) | `retry_strategy.dart` + wiring `agent_loop.dart` |
+| 6 | Ekonomi context berbasis value-density | 🟡 sebagian | ✅ selesai (S8, fase 53 — proksi telemetri) | `value_density.dart` (`ValueDensityLedger`, usefulness dari dampak retrieval terukur); test value_density_test.dart |
+| 7 | Handoff note terstruktur antar-instance | ❌ belum ada | ✅ selesai (S7, fase 52) | `handoff_note.dart` + tool `handoff_note` + inject sesi lanjutan |
+| 8 | Rekonsiliasi kontradiksi berkala | ❌ belum ada | ✅ selesai (S9, fase 53) | `contradiction_reconciler.dart` (resolusi via S5, pihak kalah → `pending`); test contradiction_reconciler_test.dart |
+| B1 | Interoception (budget sadar dalam context) | 🟡 infra ada, tidak ter-wire | ✅ selesai (S1, fase 51) | `interoception.dart` ter-wire via `RuntimeContext.interoceptionLine` (`[STATUS AGENT]`); test interoception_test.dart |
+| B2 | Value-of-information gating | ❌ belum ada | ✅ selesai (S11, fase 53 + gate opt-in fase 54) | `voi_gate.dart` + `VoiEnforceGate` (`agent.voi_gate_enforce` default off); test voi_gate_test.dart + self_gate_binding_test.dart |
+| B3 | Kembar adversarial (self-twin) | 🟡 sebagian | ✅ selesai (S12, fase 53 — opt-in tool default off) | `adversarial_twin.dart` (LLM kedua menyerang draft + divergence); test adversarial_twin_test.dart |
+| B4 | Replay kontrafaktual → hint retrieval | 🟡 sebagian | ✅ selesai (S6, fase 52) | `counterfactual_hints.dart` (hint berkondisi dari pasangan cause+fix via jalur error recall); test counterfactual_hints_test.dart |
+| B5 | Fase digest/konsolidasi offline | ✅ ada | ✅ ada (tanpa perubahan) | `idle_consolidation.dart`, `review_learnings.dart` |
+| B6 | Provenance-weighted trust | ❌ belum ada | ✅ selesai (S5, fase 52) | `provenance_trust.dart` + delegasi `MemoryReranker` + resolusi konflik dedupe |
+| B7 | Deteksi premature-done | ✅ ada | ✅ ada (tanpa perubahan) | `final_claim_critic.dart` (Fase 46) — gerbang klaim final deterministik |
+
+Satu-satunya baris yang tetap 🟡 adalah #4 (deliberasi berbudget) — bukan
+bagian seri S1–S12; batasan ini dicatat jujur dan tidak diklaim selesai.
 
 ## 2. Ringkasan seri S
 
