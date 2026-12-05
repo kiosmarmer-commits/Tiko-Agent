@@ -173,15 +173,17 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 
 | Fase | Judul | Status | Ringkasan |
 |---|---|---|---|
-| H1 | `CHANGELOG.md` + backfill | Rencana | Keep-a-Changelog, bahasa Indonesia, backfill dari git log PR #199–#319 — lihat §4.1 |
-| H2 | Kebijakan versi | Rencana | Semver, bump di PR user-visible, sinkron kedua app — lihat §4.2 |
-| H3 | Audit paritas docs | Rencana | Script ringan + checklist, jaga 00-INDEX jujur — lihat §4.3 |
+| H1 | `CHANGELOG.md` + backfill | ✅ selesai | Keep-a-Changelog, bahasa Indonesia, backfill dari git log PR #199–#319 — lihat §4.1 |
+| H2 | Kebijakan versi | ✅ selesai (kebijakan) | Semver, bump di PR user-visible, sinkron kedua app — aturan tertulis di header CHANGELOG; keputusan tagging rilis tetap ditunda — lihat §4.2 |
+| H3 | Audit paritas docs | ✅ selesai | Script `scripts/audit_docs_index.py` di CI (menemukan & menutup 2 dokumen yatim: docs/13, docs/26) — lihat §4.3 |
 
-### 4.1 H1 — CHANGELOG
+### 4.1 H1 — CHANGELOG (selesai)
 
 - Format Keep a Changelog (`Unreleased` / versi, kategori: Added/Changed/Fixed/Security).
 - Backfill ringkas dari `git log --oneline` + judul PR yang sudah merge
   (#199–#319); tidak menulis ulang sejarah, cukup 1–3 baris per PR.
+- Terimplementasi: `CHANGELOG.md` (bagian `Unreleased` + backfill per periode
+  2026-11-26 – 2026-12-05).
 - Aturan berjalan: setiap PR yang mengubah perilaku user-visible wajib menambah
   entri `Unreleased` (masuk checklist review); PR internal (docs/test/CI)
   tidak wajib.
@@ -196,12 +198,15 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 - Tag rilis: `v<versi>` per app (`tiko-v0.3.0`, `gui-v0.2.0`) bila mulai tagging;
   keputusan tagging ditunda sampai H1 selesai.
 
-### 4.3 H3 — Audit paritas docs
+### 4.3 H3 — Audit paritas docs (selesai)
 
 - Script ringan `scripts/audit_docs_index.py`: setiap `docs/NN-*.md` harus
   tercantum di `docs/00-INDEX.md` (dan sebaliknya), exit 1 bila ada yang
   hilang — mencegah dokumen yatim lagi (lihat pelajaran docs/26 yang sempat
   tidak masuk index).
+- Terimplementasi: script + step CI `Audit docs index parity (H3)` di job
+  `Dart analysis, tests and CLI smoke`; pertama dijalankan langsung menemukan
+  dan menutup 2 dokumen yatim (docs/13, docs/26).
 - Checklist manual per merge besar: status tabel index masih benar, klaim
   "implemented" ada bukti test, tanggal pembaruan dokumen disentuh.
 - Menjalankan script di CI job `Analyze (python)` (murah, murni filesystem).
