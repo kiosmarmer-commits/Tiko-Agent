@@ -20,6 +20,12 @@ wajib.
   Flag `--profile NAME` diterima semua command (prioritas: `--profile` >
   `TIKO_PROFILE` > registry active > legacy); data config/workspace/secret
   terisolasi per home profil.
+- Multi-profil M4 (PR GUI): toggle opt-in "Ingat token (terenkripsi)" di
+  Settings — token daemon disimpan terenkripsi (SecretStore XChaCha20-Poly1305)
+  di `<home-profil>/data/api.secrets`, passphrase hanya dari env
+  `TIKO_SECRET_PASSPHRASE` (tanpa env → token tidak pernah disimpan,
+  fail-closed); token tersimpan dipakai saat aplikasi dimulai bila tidak ada
+  token daemon/dart-define; mematikan toggle menghapus secret.
 - Multi-profil M3 (PR GUI): dropdown pemilih profil di panel Koneksi Settings
   (hanya tampil bila ada profil terdaftar), preferensi `ui.activeProfile`
   tersimpan lokal, dan desktop app me-bootstrap daemon pada home profil yang

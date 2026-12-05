@@ -285,6 +285,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get profileRestartHint => 'Berlaku setelah aplikasi dimulai ulang.';
 
   @override
+  String get rememberTokenLabel => 'Ingat token (terenkripsi)';
+
+  @override
+  String get rememberTokenHint =>
+      'Perlu TIKO_SECRET_PASSPHRASE; disimpan terenkripsi di home profil.';
+
+  @override
+  String get rememberTokenSaveFailed =>
+      'token tidak disimpan \u2014 setel TIKO_SECRET_PASSPHRASE';
+
+  @override
   String get invalidUrl => 'Masukkan URL HTTP(S) yang valid.';
 
   @override

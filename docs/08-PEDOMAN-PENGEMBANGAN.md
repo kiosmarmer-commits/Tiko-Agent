@@ -106,6 +106,24 @@ bash scripts/validate.sh
 
 Gunakan random-order seed untuk menemukan state global dan test yang berbagi port/file. Jangan memperbaiki nondeterminism dengan menonaktifkan parallelism; isolasikan fixture, port, temporary directory, clock, dan cleanup.
 
+## Multi-profil saat dev/test
+
+Gunakan home terisolasi agar test/dev tidak menyentuh data user:
+
+```sh
+export TIKO_HOME="$(mktemp -d)"          # registry + home default terpisah
+tiko profile create devtest
+tiko --profile devtest config show       # cek home efektif di config show
+tiko --profile devtest daemon --api      # daemon pada home profil
+```
+
+- `TIKO_HOME` per-proses (env) sudah cukup untuk test; jangan pernah menulis ke
+  `~/.tiko-agent` bawaan dari test.
+- Isolasi otomatis bekerja karena config relatif (`config/agent.yaml`,
+  workspace, data) diturunkan ke dirname config profil.
+- Secret opt-in GUI (M4) memakai env `TIKO_SECRET_PASSPHRASE`; di CI/test
+  biarkan kosong agar jalur simpan fail-closed (tidak pernah menulis secret).
+
 ## Pull request dan dokumentasi
 
 PR harus memuat ringkasan sebelum/sesudah, package yang berubah, kontrak/schema, security dan compatibility impact, test command, hasil test, status fitur (`Implemented`, `Conditional`, `Library only`, `Partial`, atau `Not implemented`), serta daftar dokumentasi yang diperbarui.

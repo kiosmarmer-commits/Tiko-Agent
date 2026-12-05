@@ -69,6 +69,16 @@ providers:
 
   /// M3 (docs/30): nama profil valid — sama polanya dengan ProfileStore di
   /// tiko_runtime (anti path-traversal).
+  /// M4 (docs/30): passphrase SecretStore SELALU dari env — tidak pernah
+  /// dibaca dari file/preferences (konvensi repo: secret hanya env).
+  static String? secretPassphrase() => Platform.environment['TIKO_SECRET_PASSPHRASE'];
+
+  /// M4 (docs/30): home efektif untuk secret profil — home profil bila nama
+  /// valid, else home default.
+  static String secretHome(String? profileName, {String? homeOverride}) =>
+      profileHome(profileName, homeOverride: homeOverride) ??
+      agentHome(homeOverride: homeOverride);
+
   static bool isValidProfileName(String name) =>
       RegExp(r'^[a-z0-9][a-z0-9_-]{0,31}$').hasMatch(name);
 

@@ -608,6 +608,24 @@ abstract class AppLocalizations {
   /// **'Applies after the app restarts.'**
   String get profileRestartHint;
 
+  /// No description provided for @rememberTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember token (encrypted)'**
+  String get rememberTokenLabel;
+
+  /// No description provided for @rememberTokenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires TIKO_SECRET_PASSPHRASE; stored encrypted in the profile home.'**
+  String get rememberTokenHint;
+
+  /// No description provided for @rememberTokenSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'token not saved \u2014 set TIKO_SECRET_PASSPHRASE'**
+  String get rememberTokenSaveFailed;
+
   /// No description provided for @invalidUrl.
   ///
   /// In id, this message translates to:
