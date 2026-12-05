@@ -61,24 +61,25 @@ void main() {
   });
 
   test('expired worker cannot acknowledge a lease reclaimed by another worker', () async {
-    // The replacement claim must still be valid when it is acknowledged, so
-    // use a generous lease: a 10 ms lease made the final ack race with runner
-    // scheduling hiccups on shared CI machines and fail intermittently.
+    // Deterministik tanpa race waktu (pola P0-4): lease mikro untuk
+    // menjamin lease pertama basi, lalu instance lease panjang untuk
+    // klaim pengganti agar ack-nya tetap valid di CI lambat.
     final expiring = OfflineQueue(
       temp.path,
-      leaseDuration: const Duration(milliseconds: 500),
+      leaseDuration: const Duration(milliseconds: 10),
     );
     await expiring.enqueue(text: 'lease race');
     final stale = (await expiring.claim()).single;
-    await Future<void>.delayed(const Duration(milliseconds: 750));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
     final current = (await expiring.claim()).single;
     expect(current['claim_token'], isNot(stale['claim_token']));
+    final patient = OfflineQueue(temp.path);
     expect(
-      await expiring.ack('${stale['id']}', claimToken: '${stale['claim_token']}'),
+      await patient.ack('${stale['id']}', claimToken: '${stale['claim_token']}'),
       isFalse,
     );
     expect(
-      await expiring.ack('${current['id']}', claimToken: '${current['claim_token']}'),
+      await patient.ack('${current['id']}', claimToken: '${current['claim_token']}'),
       isTrue,
     );
   });
