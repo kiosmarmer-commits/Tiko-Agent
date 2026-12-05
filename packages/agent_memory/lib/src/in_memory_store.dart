@@ -46,9 +46,15 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
     // Dedup by high textual overlap (simple).
     for (final existing in facts.values) {
       if (existing.ownerKey == f.ownerKey && _jaccard(existing.text, f.text) > 0.85) {
+        // Fase 52 — S5 (docs/33 §4): konflik dua fakta diselesaikan
+        // deterministik — provenance lebih tinggi menang; seri → terbaru.
+        // Provenance tersimpan tetap hasil _mergeProvenance (konservatif,
+        // fakta dedup tidak pernah naik trust hanya karena sumber baru).
+        final conflict =
+            ProvenanceTrust.resolveConflict(existing, f);
         facts[existing.id] = Fact(
           id: existing.id,
-          text: f.text,
+          text: conflict.winner.text,
           kind: f.kind,
           importance: f.importance > existing.importance
               ? f.importance

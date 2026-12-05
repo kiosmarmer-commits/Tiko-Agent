@@ -194,9 +194,14 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
 
     for (final existing in facts.values) {
       if (existing.ownerKey == f.ownerKey && _jaccard(existing.text, f.text) > 0.85) {
+        // Fase 52 — S5 (docs/33 §4): konten pemenang konflik ditentukan
+        // provenance trust (lebih tinggi menang; seri → terbaru);
+        // provenance tersimpan tetap konservatif via _mergeProvenance.
+        final conflict =
+            ProvenanceTrust.resolveConflict(existing, f);
         facts[existing.id] = Fact(
           id: existing.id,
-          text: f.text,
+          text: conflict.winner.text,
           kind: f.kind,
           importance: f.importance > existing.importance
               ? f.importance
@@ -215,10 +220,10 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
           validFrom: f.validFrom ?? existing.validFrom,
           validUntil: f.validUntil ?? existing.validUntil,
         );
-        fts.upsert(existing.id, f.text);
+        fts.upsert(existing.id, conflict.winner.text);
         await fts.save();
         await _saveFacts();
-        await _maybeEmbed(existing.id, f.text);
+        await _maybeEmbed(existing.id, conflict.winner.text);
         return;
       }
     }

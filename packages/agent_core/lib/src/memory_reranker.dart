@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'provenance_trust.dart';
 
 /// Re-ranks memory retrieval hits (PRD 9.1) by blending the original
 /// retrieval score with lexical query overlap, stored confidence and
@@ -16,15 +17,11 @@ class MemoryReranker {
   final double confidenceWeight;
   final double trustWeight;
 
-  /// Trusted provenances rank highest; web-sourced facts rank lowest.
-  double trustScore(Provenance provenance) => switch (provenance) {
-        Provenance.user || Provenance.trustedConfig => 1.0,
-        Provenance.agent || Provenance.memory => 0.8,
-        Provenance.localFile || Provenance.email => 0.6,
-        Provenance.mcp => 0.5,
-        Provenance.web => 0.4,
-        Provenance.unknown => 0.3,
-      };
+  /// Fase 52 — S5 (docs/33 §4): delegasi ke [ProvenanceTrust.trustScore]
+  /// dengan urutan docs/33: terbukti-eksekusi > user > trustedConfig >
+  /// localFile/web/mcp > memory/agent > unknown.
+  double trustScore(Provenance provenance) =>
+      ProvenanceTrust.trustScore(provenance);
 
   /// T2: tokenizer unicode (konsisten dengan FTS agent_memory) — teks
   /// beraksara/CJK tidak lagi menghasilkan lexical overlap 0 diam-diam.
@@ -46,26 +43,42 @@ class MemoryReranker {
     return overlap / queryTokens.length;
   }
 
-  /// Combined 0..1 relevance of [hit] for [query].
-  double score(String query, MemoryHit hit) {
+  /// Combined 0..1 relevance of [hit] for [query]. [executionProven]
+  /// (S5) menaikkan hit ke tier trust tertinggi (bukti evidence ledger).
+  double score(String query, MemoryHit hit, {bool executionProven = false}) {
     final weightSum =
         retrievalWeight + lexicalWeight + confidenceWeight + trustWeight;
     if (weightSum <= 0) return hit.score.clamp(0.0, 1.0).toDouble();
     final combined = retrievalWeight * hit.score.clamp(0.0, 1.0) +
         lexicalWeight * lexicalOverlap(query, hit.text) +
         confidenceWeight * hit.confidence.clamp(0.0, 1.0) +
-        trustWeight * trustScore(hit.provenance);
+        trustWeight * trustScore(hit.provenance) +
+        trustWeight *
+            (executionProven
+                ? 1.0 - ProvenanceTrust.trustScore(hit.provenance)
+                : 0.0);
     return (combined / weightSum).clamp(0.0, 1.0).toDouble();
   }
 
   /// Stable re-rank: returns up to [topK] hits (all when null), best
   /// first, with [MemoryHit.score] replaced by the combined score. Ties
-  /// keep the incoming order.
-  List<MemoryHit> rerank(String query, List<MemoryHit> hits, {int? topK}) {
+  /// keep the incoming order. [executionProven] (S5, opsional) menandai
+  /// hit yang punya bukti eksekusi di evidence ledger.
+  List<MemoryHit> rerank(
+    String query,
+    List<MemoryHit> hits, {
+    int? topK,
+    bool Function(MemoryHit hit)? executionProven,
+  }) {
     if (hits.isEmpty) return const <MemoryHit>[];
     final scored = <_ScoredHit>[
       for (var i = 0; i < hits.length; i++)
-        _ScoredHit(score(query, hits[i]), i, hits[i]),
+        _ScoredHit(
+          score(query, hits[i],
+              executionProven: executionProven?.call(hits[i]) ?? false),
+          i,
+          hits[i],
+        ),
     ];
     scored.sort((a, b) {
       final byScore = b.combined.compareTo(a.combined);
