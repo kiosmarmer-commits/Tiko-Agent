@@ -290,6 +290,9 @@ class RuntimeContext extends ContextBuilder {
     this.selfModelBlock,
     this.provenancePolicyBlock,
     this.handoffNoteBlock,
+    this.calibrationBlock,
+    this.voiBlock,
+    this.onLayeredSurfaced,
     this.nudgeDirective,
     this.interruptNote,
     this.botPersona,
@@ -323,6 +326,18 @@ class RuntimeContext extends ContextBuilder {
   /// Fase 52 — S7 (docs/33 §4): handoff note sesi sebelumnya untuk sesi
   /// lanjutan; null bila belum ada note (sesi baru).
   final String? handoffNoteBlock;
+
+  /// Fase 53 — S10 (docs/33 §5): blok advisory domain bermasalah (kalibrasi
+  /// keandalan terukur); null bila tidak ada domain yang memicu.
+  final String? calibrationBlock;
+
+  /// Fase 53 — S11 (docs/33 §5): blok advisory VOI eksplorasi; null bila
+  /// rasio deklarasi cukup atau sampel belum cukup.
+  final String? voiBlock;
+
+  /// Fase 53 — S8 (docs/33 §5): callback id entri layered memory yang
+  /// di-surface ke prompt turn ini (telemetri value-density); null = off.
+  final void Function(List<String> entryIds)? onLayeredSurfaced;
 
   /// Fase 50 — guideline aktif hasil evolusi prompt (GEPA-style) yang sudah
   /// terbukti lebih baik pada tugas golden; null bila belum ada.
@@ -411,6 +426,14 @@ class RuntimeContext extends ContextBuilder {
     final handoff = handoffNoteBlock;
     if (handoff != null && handoff.isNotEmpty) {
       system = '$system\n\n$handoff';
+    }
+    final calibration = calibrationBlock;
+    if (calibration != null && calibration.isNotEmpty) {
+      system = '$system\n\n$calibration';
+    }
+    final voi = voiBlock;
+    if (voi != null && voi.isNotEmpty) {
+      system = '$system\n\n$voi';
     }
     final evolved = evolvedGuideline;
     if (evolved != null && evolved.isNotEmpty) {
@@ -545,6 +568,10 @@ class RuntimeContext extends ContextBuilder {
             'Memori berlapis relevan:\n'
             '${hits.map((e) => '- ${e.text}').join('\n')}',
           );
+          // Fase 53 — S8: telemetri value-density (surfaced → dampak turn).
+          try {
+            onLayeredSurfaced?.call(hits.map((e) => e.id).toList());
+          } catch (_) {} // best-effort
         }
       } catch (e) {
         stderr.writeln('context_builder: retrieve layered memory gagal: $e');

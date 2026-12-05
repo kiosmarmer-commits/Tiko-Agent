@@ -90,6 +90,21 @@ wajib.
   (`agent.handoff_note` default on — tool `handoff_note` 4 field wajib
   STATE/TRIED/DOUBT/NEXT dengan cap per field, disimpan per sesi dan
   di-inject di awal sesi lanjutan sebagai `[HANDOFF SESI SEBELUMNYA]`).
+- Fase 53 — self-model S8–S12 (docs/33): value-density memory eviction
+  (`agent.value_density` default on — usefulness Laplace dari telemetri
+  proksi surfaced→turn sukses/gagal, eviksi bertahap cap 8/pass tiap 50
+  turn, entri krusial diganti pointer `[POINTER]` bukan dihapus),
+  rekonsiliasi kontradiksi (`agent.contradiction_reconcile` default on —
+  konflik fakta owner-sama/similarity-tinggi/isi-beda diselesaikan
+  deterministik via provenance trust; pihak kalah ditandai `pending`,
+  tidak pernah dihapus), kalibrasi domain (`agent.domain_calibration`
+  default on — keandalan Laplace per tool; domain buruk → blok prompt
+  "WAJIB verifikasi"), VOI advisory (`agent.voi_gate` default on —
+  langkah eksplorasi tanpa deklarasi keputusan dihitung dan dilaporkan
+  sebagai advisory-telemetry), dan adversarial twin (tool
+  `adversarial_twin` opt-in, `adversarial_twin.enabled` default **false**
+  — LLM kedua menyerang draft berisiko tinggi; divergence + echo flag;
+  budget cap harian; event bebas-konten; fail-closed).
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 
