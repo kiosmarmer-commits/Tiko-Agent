@@ -10,6 +10,8 @@ environment:
 dependencies:
   agent_core:
     path: ../../packages/agent_core
+  agent_security:
+    path: ../../packages/agent_security
   agent_tools:
     path: ../../packages/agent_tools
   path: ^1.9.0
