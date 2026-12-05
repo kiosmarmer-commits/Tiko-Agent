@@ -1227,7 +1227,9 @@ class TikoConfig {
     this.agentValueDensity = true,
     this.agentContradictionReconcile = true,
     this.agentDomainCalibration = true,
+    this.agentDomainCalibrationGate = true,
     this.agentVoiGate = true,
+    this.agentVoiGateEnforce = false,
     this.adversarialTwin = const AdversarialTwinCfg(),
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
@@ -1532,6 +1534,17 @@ class TikoConfig {
 
   /// Fase 53 — S11 (docs/33 §5): VOI gating eksplorasi (advisory-telemetry).
   final bool agentVoiGate;
+
+  /// Fase 54 — keterikatan gate S10 (docs/33 §5/§6): tool di domain dengan
+  /// keandalan terukur buruk dieskalasi allowed → needsConfirm (verifikasi
+  /// user wajib). Hanya mengetatkan; default on.
+  final bool agentDomainCalibrationGate;
+
+  /// Fase 54 — keterikatan gate S11 (docs/33 §5/§6): setelah N langkah
+  /// eksplorasi beruntun tanpa deklarasi VOI, panggilan eksplorasi
+  /// berikutnya tanpa deklarasi ditolak. Default OFF — mengubah perilaku
+  /// eksekusi; aktifkan via `agent.voi_gate_enforce: true`.
+  final bool agentVoiGateEnforce;
 
   /// Fase 53 — S12 (docs/33 §5): kembar adversarial (LLM kedua menyerang
   /// draft); default OFF — panggilan berbiaya, opt-in eksplisit.
@@ -2762,6 +2775,11 @@ class TikoConfig {
       agentVoiGate: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['voi_gate'] != false
           : true,
+      agentDomainCalibrationGate: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['domain_calibration_gate'] != false
+          : true,
+      agentVoiGateEnforce: root['agent'] is YamlMap &&
+          (root['agent'] as YamlMap)['voi_gate_enforce'] == true,
       adversarialTwin: _parseAdversarialTwin(root),
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false
