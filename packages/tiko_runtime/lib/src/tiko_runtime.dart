@@ -22,6 +22,8 @@ import 'deep_solve.dart';
 import 'graph_rag_tool.dart';
 import 'group_chat.dart';
 import 'tool_maker_pipeline.dart';
+import 'counterfactual_hints.dart';
+import 'handoff_note.dart';
 import 'interoception.dart';
 import 'self_model.dart';
 import 'subgoal_contract.dart';
@@ -1041,6 +1043,15 @@ class TikoRuntime {
   final ConsecutiveToolFailures consecutiveToolFailures =
       ConsecutiveToolFailures();
 
+  /// Fase 52 — S6 (docs/33 §4): hint kontrafaktual dari error memory;
+  /// deterministik, tanpa persist baru (turunan entri error.json).
+  late final CounterfactualHintEngine counterfactualHints =
+      CounterfactualHintEngine(store: errorMemory);
+
+  /// Fase 52 — S7 (docs/33 §4): handoff note terstruktur per sesi.
+  late final HandoffNoteStore handoffNotes =
+      HandoffNoteStore(persistDir: p.join(dataDir, 'handoff'));
+
   /// Error memory store (NEW-09) — dipakai auto-recall F3 per turn.
   final ErrorMemoryStore errorMemory;
 
@@ -1449,6 +1460,10 @@ class TikoRuntime {
       ..register(UpdateJobTool(jobs))
       ..register(ErrorLookupTool(store: errorMemory))
       ..register(ErrorRecordTool(store: errorMemory))
+      // Fase 52 — S7 (docs/33 §4): handoff note 4 field antar-sesi.
+      ..register(HandoffNoteTool(store: HandoffNoteStore(
+        persistDir: p.join(dataDir, 'handoff'),
+      )))
       ..register(LeaseTool(manager: leases))
       ..register(InvariantDeclareTool(guard: invariantGuard))
       ..register(InvariantCheckTool(guard: invariantGuard))
@@ -4155,6 +4170,15 @@ class TikoRuntime {
       final errorRecallBlock = config.agentErrorRecall
           ? formatErrorRecall(await errorMemory.lookup(effectiveText, k: 3))
           : null;
+      // Fase 52 — S6: hint kontrafaktual berkondisi (deterministik, tanpa
+      // LLM) dari entri error-memory yang cocok; inject via jalur recall.
+      final counterfactualHintBlock = config.agentCounterfactualHints
+          ? await counterfactualHints.hintBlockFor(effectiveText)
+          : null;
+      // Fase 52 — S7: handoff note sesi lanjutan (null = sesi baru).
+      final handoffNoteBlock = config.agentHandoffNote
+          ? (await handoffNotes.load(session.id))?.promptBlock()
+          : null;
       final replies = <String>[];
       final defaultConfig = AgentConfig(
           maxIterations: resourceProfile == 'eco' ? 6 : config.maxIterations,
@@ -4168,6 +4192,8 @@ class TikoRuntime {
           serviceTier: config.agentServiceTier,
           fastWindowSec: config.agentFastAutoSeconds,
           reasoningEffort: config.agentReasoningEffort,
+          // Fase 52 — S4: kesempatan ganti-axis saat loop terdeteksi.
+          strategyRetryAttempts: config.agentRetryStrategyAttempts,
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
 
@@ -4370,6 +4396,10 @@ class TikoRuntime {
           toolSubsetThreshold: config.toolSubsetThreshold,
           toolSubsetK: config.toolSubsetK,
           errorRecallBlock: errorRecallBlock,
+          counterfactualHintBlock: counterfactualHintBlock,
+          provenancePolicyBlock:
+              config.agentProvenanceTrust ? ProvenanceTrust.policyPromptBlock : null,
+          handoffNoteBlock: handoffNoteBlock,
           evolvedGuideline: () {
             final g = promptEvolution?.activeGuideline ?? '';
             return g.isEmpty ? null : g;

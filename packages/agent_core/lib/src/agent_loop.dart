@@ -20,6 +20,7 @@ import 'image_eviction_policy.dart';
 import 'message_sanitization.dart';
 import 'turn_deadline.dart';
 import 'loop_detector.dart';
+import 'retry_strategy.dart';
 import 'usage_anchor.dart';
 import 'edit_loop_guard.dart';
 import 'budget_guard.dart';
@@ -55,6 +56,7 @@ class AgentConfig {
     this.serviceTier,
     this.fastWindowSec = 60,
     this.reasoningEffort,
+    this.strategyRetryAttempts = 1,
   });
 
   final int maxIterations;
@@ -118,6 +120,11 @@ class AgentConfig {
   /// callers (team runner, subagent) can pin a per-role model tier instead
   /// of relying on text-based routing only.
   final int? preferredTier;
+
+  /// Fase 52 — S4 (docs/33 §4): jumlah kesempatan ganti-axis saat loop
+  /// terdeteksi sebelum turn diakhiri `loop_detected`. Di-clamp 1..3 oleh
+  /// [StrategyRetryController]; 0 = off (perilaku lama langsung berhenti).
+  final int strategyRetryAttempts;
 }
 
 /// Observed execution of one tool call inside an agent turn. Args are
@@ -410,6 +417,11 @@ class AgentLoop {
   String? get lastAnswer => _lastAnswer;
 
   final _loopDetector = LoopDetector();
+
+  /// Fase 52 — S4 retry ganti kelas strategi (docs/33 §4). `late final`
+  /// agar initializer boleh membaca [AgentConfig.strategyRetryAttempts].
+  late final _strategyRetry =
+      StrategyRetryController(attempts: config.strategyRetryAttempts);
   final _budget = BudgetGuard();
 
   /// Hermes fase-23: deadline monotonik turn aktif (off bila budget 0).
@@ -482,6 +494,7 @@ class AgentLoop {
     _fileMutationsOk.clear();
     _fileMutationsFailed.clear();
     _editGuard.reset();
+    _strategyRetry.reset();
     final cancel = _turnCancel = cancelToken ?? CancellationToken();
     final trace = TraceContext();
     trace.span('start');
@@ -836,6 +849,31 @@ class AgentLoop {
             success = false;
             break agentLoop;
           }
+          // Fase 52 — S4: retry dengan signature yang sama seperti loop
+          // yang sedang diwajibkan berubah ditolak sebelum eksekusi; jika
+          // model terus mengulang setelah penolakan, turn diakhiri
+          // deterministik (fallback perilaku lama).
+          final strategyRejection = _strategyRetry.rejectionFor(call);
+          if (strategyRejection != null) {
+            final rejected = ToolResult(
+              callId: call.id,
+              content: strategyRejection,
+              isError: true,
+            );
+            metrics?.recordTool(error: true);
+            success = false;
+            ctx = ctx.withToolResult(call, rejected);
+            if (_strategyRetry.registerRejectedRepeat()) {
+              _lastTurnEndReason = 'loop_detected';
+              await reply(
+                m,
+                'Loop terdeteksi (retry identik ditolak, axis tidak '
+                    'berubah). Berhenti.',
+              );
+              break agentLoop;
+            }
+            continue;
+          }
           var verdict = await gate.check(call, session);
           if (verdict.verdict == PermissionVerdict.needsConfirm) {
             final ok = confirm != null ? await confirm!(call, session) : false;
@@ -980,6 +1018,27 @@ class AgentLoop {
           ctx = ctx.withToolResult(call, safeResult);
           _recordFileMutation(call, result);
           if (_loopDetector.isLooping(ctx.recentToolCalls)) {
+            // Fase 52 — S4: sebelum berhenti, beri SATU reprompt wajib
+            // ganti-axis (tool/dekomposisi/abstraksi/eskalasi). Signature
+            // yang sama tidak pernah diberi dua kesempatan.
+            final loopSignature = ctx.recentToolCalls.isEmpty
+                ? ''
+                : StrategyRetryController.callSignature(
+                    ctx.recentToolCalls.last,
+                  );
+            if (_strategyRetry.shouldOfferChange(loopSignature)) {
+              final nudge = _strategyRetry.demandChange(loopSignature);
+              ctx = AgentContext(
+                messages: [
+                  ...ctx.messages,
+                  ChatMessage(role: 'system', content: nudge),
+                ],
+                tools: ctx.tools,
+                session: ctx.session,
+                systemPrompt: ctx.systemPrompt,
+              )..recentToolCalls.addAll(ctx.recentToolCalls);
+              continue agentLoop;
+            }
             _lastTurnEndReason = 'loop_detected';
             await reply(m, 'Loop terdeteksi (tool+args sama ≥3×). Berhenti.');
             success = false;

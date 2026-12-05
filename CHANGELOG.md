@@ -74,6 +74,22 @@ wajib.
   gagal→perbaikan semua tool direkam ke memori prosedural bertag
   `self_model` dan ringkasannya disuntik sebagai blok `[MODEL DIRI]`;
   event `self_model.learned`; bertahan antar restart).
+- Fase 52 — self-model S4–S7 (docs/33): retry ganti kelas strategi
+  (`agent.retry_strategy` default on, kesempatan `retry_strategy_attempts`
+  clamp 0..3 default 1 — saat loop terdeteksi, satu reprompt wajib
+  mendeklarasikan axis perubahan via `[RETRY STRATEGI]`; retry tool+args
+  identik ditolak deterministik sebelum eksekusi; mengulang terus tetap
+  diakhiri `loop_detected`), provenance-weighted trust
+  (`agent.provenance_trust` default on — urutan trust docs/33 di
+  `MemoryReranker` + penanda bukti eksekusi opsional + resolusi konflik
+  dedupe fakta: provenance lebih tinggi menang, seri → terbaru; kebijakan
+  derajat sumber `[KEBIJAKAN SUMBER]` untuk langkah berisiko tinggi), hint
+  kontrafaktual (`agent.counterfactual_hints` default on — dari entri error
+  memory berpasangan cause+fix, satu kalimat "Sebelum melakukan X, cek dulu:
+  Y" berkondisi via jalur error recall), dan handoff note terstruktur
+  (`agent.handoff_note` default on — tool `handoff_note` 4 field wajib
+  STATE/TRIED/DOUBT/NEXT dengan cap per field, disimpan per sesi dan
+  di-inject di awal sesi lanjutan sebagai `[HANDOFF SESI SEBELUMNYA]`).
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 

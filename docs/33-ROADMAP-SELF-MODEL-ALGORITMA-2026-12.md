@@ -1,8 +1,9 @@
 # 33 — Roadmap Algoritma Self-Model (S1–S12)
 
 **Terakhir diperbarui:** Desember 2026.
-**Status:** Gelombang 1 (S1–S3) **IMPLEMENTED** (bukti test deterministik di
-fase 51); S4–S12 masih **PLANNED** — jangan klaim "implemented" sebelum
+**Status:** Gelombang 1 (S1–S3) **IMPLEMENTED** (fase 51); Gelombang 2
+(S4–S7) **IMPLEMENTED** (fase 52 — bukti test deterministik di `main`);
+Gelombang 3 (S8–S12) masih **PLANNED** — jangan klaim "implemented" sebelum
 bukti test deterministik ada di `main`.
 
 ## 0. Konteks dan posisi terhadap roadmap lama
@@ -40,16 +41,16 @@ jaringan, fitur LLM-heavy default OFF, satu fase = satu PR.
 | 2 | Self-model ringkas dari kesalahan sendiri | 🟡 sebagian | `VerifyPostMortem` (`tiko_runtime.dart`) hanya untuk tool `verify_project`; `errorRecallBlock` menyuntik error serupa; belum lintas domain |
 | 3 | Kalibrasi ketidakpastian per-domain | ❌ belum ada | tidak ditemukan di repo |
 | 4 | Deliberasi berbudget (refleks vs lambat) | 🟡 sebagian | `task_classifier.dart` hanya advisory telemetry; `deep_solve.dart` opt-in tool |
-| 5 | Retry memaksa ganti kelas strategi | 🟡 sebagian | `LoopDetector` (`agent_loop.dart`) → stop turn, bukan paksa perubahan strategi |
+| 5 | Retry memaksa ganti kelas strategi | ✅ selesai (S4, fase 52) | `retry_strategy.dart` + wiring `agent_loop.dart` |
 | 6 | Ekonomi context berbasis value-density | 🟡 sebagian | `memory_layers.dart` decay + access boost (frekuensi akses, bukan dampak akses) |
-| 7 | Handoff note terstruktur antar-instance | 🟡 sebagian | compaction + marker (`compaction_display.dart`); tanpa format wajib antar sesi |
+| 7 | Handoff note terstruktur antar-instance | ✅ selesai (S7, fase 52) | `handoff_note.dart` + tool `handoff_note` + inject sesi lanjutan |
 | 8 | Rekonsiliasi kontradiksi berkala | ❌ belum ada | tidak ditemukan; `idle_consolidation` tidak mendeteksi konflik |
 | B1 | Interoception (budget sadar dalam context) | 🟡 infra ada, tidak ter-wire | `IterationBudget.shouldWarn` + `iterationWarnRatio` ada tanpa pemakai di prompt |
 | B2 | Value-of-information gating | ❌ belum ada | tidak ditemukan |
 | B3 | Kembar adversarial (self-twin) | 🟡 sebagian | role `critic` di `bot_team.dart`; `final_claim_critic.dart` deterministik (bukan serangan LLM) |
 | B4 | Replay kontrafaktual → hint retrieval | 🟡 sebagian | post-mortem + error recall mengingatkan pola; belum menurunkan "info minimal pencegah" |
 | B5 | Fase digest/konsolidasi offline | ✅ ada | `idle_consolidation.dart`, `review_learnings.dart` |
-| B6 | Provenance-weighted trust | 🟡 data ada, kebijakan belum | `enum Provenance` (`models.dart`) + kolom `provenance` di schema; belum jadi bobot trust |
+| B6 | Provenance-weighted trust | ✅ selesai (S5, fase 52) | `provenance_trust.dart` + delegasi `MemoryReranker` + resolusi konflik dedupe |
 | B7 | Deteksi premature-done | ✅ ada | `final_claim_critic.dart` (Fase 46) — gerbang klaim final deterministik |
 
 Item berstatus ✅ (B5, B7) tidak butuh pekerjaan baru; keduanya menjadi
@@ -62,10 +63,10 @@ fondasi yang dipakai fase di bawah.
 | S1 | Interoception — status budget dalam context | Tinggi (usaha kecil) | ✅ selesai — `interoception.dart` (`formatInteroceptionLine` + `ConsecutiveToolFailures`) di-inject sebagai `[STATUS AGENT]` via `RuntimeContext.interoceptionLine`; config `agent.interoception` (default on); test INT-1..6 |
 | S2 | Kontrak subgoal — kriteria selesai terverifikasi mesin | Tinggi | ✅ selesai — `subgoal_contract.dart` (`parseSubgoalCriterion` + `verifySubgoal`: `file_ada`/`output_cocok`/`test_lulus`, fail-closed) di-wire ke `/plan-execute` (`PlanStepOutcome.verified`, retry baru juga saat kriteria gagal, event `plan_execute.step.subgoal_status`, laporan `✓ terverifikasi mesin`); kriteria bebas tetap perilaku lama dan dilaporkan jujur; config `agent.subgoal_contract` (default on); test SUB-1..7 |
 | S3 | Self-model lintas domain | Tinggi | ✅ selesai — `self_model.dart` (`SelfModelMaintainer`: pola gagal→sukses SEMUA tool → entri prosedural bertag `self_model` + event `self_model.learned` + blok `[MODEL DIRI]` di system prompt, cap harian/baris/karakter, `seedFromMemory` antar restart); config `agent.self_model` (default on); test SM-1..6 |
-| S4 | Retry ganti kelas strategi | Menengah | Planned |
-| S5 | Provenance-weighted trust | Menengah | Planned |
-| S6 | Hint kontrafaktual dari kegagalan | Menengah | Planned |
-| S7 | Handoff note terstruktur | Menengah | Planned |
+| S4 | Retry ganti kelas strategi | Menengah | ✅ selesai — `retry_strategy.dart` (`StrategyRetryController`: reprompt wajib ganti-axis `[RETRY STRATEGI]` saat loop terdeteksi, retry signature-identik ditolak sebelum eksekusi, ≥2 penolakan berulang → `loop_detected`, clamp attempts 0..3); wiring `agent_loop.dart` + `AgentConfig.strategyRetryAttempts`; config `agent.retry_strategy`/`retry_strategy_attempts` (default 1); test retry_strategy_test.dart (unit + integrasi loop scripted provider, eksekusi berhenti di 3) |
+| S5 | Provenance-weighted trust | Menengah | ✅ selesai — `provenance_trust.dart` (`ProvenanceTrust.trustScore` urutan docs/33: eksekusi-terbukti > user > trustedConfig > localFile/web/mcp > memory/agent > unknown; `resolveConflict` provenance lebih tinggi menang, seri → terbaru + flag; `policyPromptBlock` `[KEBIJAKAN SUMBER]` untuk langkah berisiko tinggi); `MemoryReranker.trustScore` delegasi + param `executionProven` pada `rerank`; dedupe `InMemoryStore`/`PersistentMemoryStore.upsertFact` kini memakai resolusi konflik (provenance tersimpan tetap konservatif via `_mergeProvenance` — invarian anti-eskalasi dipertahankan); config `agent.provenance_trust` (default on); test provenance_trust_test.dart + memory_reranker_test.dart |
+| S6 | Hint kontrafaktual dari kegagalan | Menengah | ✅ selesai — `counterfactual_hints.dart` (`CounterfactualHintEngine`: dari entri `ErrorMemoryStore` berpasangan cause+fix → satu kalimat "Sebelum melakukan X, cek dulu: Y" dengan pemicu Jaccard token signature, cap 2 hint / 700 char, never-raises); di-inject via jalur error-recall (`RuntimeContext.counterfactualHintBlock`); config `agent.counterfactual_hints` (default on); test counterfactual_hints_test.dart |
+| S7 | Handoff note terstruktur | Menengah | ✅ selesai — `handoff_note.dart` (`HandoffNote` 4 field wajib STATE/TRIED/DOUBT/NEXT, cap 400 char/field, parse fail-closed field kosong; `HandoffNoteStore` JSON per sesi `<dataDir>/handoff/` dengan nama file disanitasi anti path-escape; tool `handoff_note` risk low); inject di awal sesi lanjutan sebagai `[HANDOFF SESI SEBELUMNYA]` (`RuntimeContext.handoffNoteBlock`); config `agent.handoff_note` (default on); test handoff_note_test.dart |
 | S8 | Value-density memory eviction | Riset | Planned |
 | S9 | Rekonsiliasi kontradiksi | Riset | Planned |
 | S10 | Kalibrasi ketidakpastian per-domain | Riset | Planned |
@@ -120,7 +121,7 @@ fondasi yang dipakai fase di bawah.
   tunduk pada decay/retensi `memory_layers`.
 - Test: akumulasi pola dari bukan-verify_project, kompaksi, cap, inject.
 
-## 4. Gelombang 2 — fase 52 (menengah)
+## 4. Gelombang 2 — fase 52 (menengah) — IMPLEMENTED
 
 ### S4 — Retry ganti kelas strategi
 

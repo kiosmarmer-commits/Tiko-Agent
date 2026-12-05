@@ -284,9 +284,12 @@ class RuntimeContext extends ContextBuilder {
     this.layeredMemory,
     this.curatedMemoryBlock,
     this.errorRecallBlock,
+    this.counterfactualHintBlock,
     this.evolvedGuideline,
     this.interoceptionLine,
     this.selfModelBlock,
+    this.provenancePolicyBlock,
+    this.handoffNoteBlock,
     this.nudgeDirective,
     this.interruptNote,
     this.botPersona,
@@ -308,6 +311,18 @@ class RuntimeContext extends ContextBuilder {
   /// F3 — blok recall error (hasil [formatErrorRecall] dari ErrorMemoryStore);
   /// null bila tidak ada kecocokan atau auto-recall dimatikan.
   final String? errorRecallBlock;
+
+  /// Fase 52 — S6 (docs/33 §4): hint kontrafaktual berkondisi dari entri
+  /// error-memory yang cocok dengan permintaan; null bila tidak ada.
+  final String? counterfactualHintBlock;
+
+  /// Fase 52 — S5 (docs/33 §4): kebijakan derajat sumber klaim untuk
+  /// langkah berisiko tinggi; null bila `agent.provenance_trust` off.
+  final String? provenancePolicyBlock;
+
+  /// Fase 52 — S7 (docs/33 §4): handoff note sesi sebelumnya untuk sesi
+  /// lanjutan; null bila belum ada note (sesi baru).
+  final String? handoffNoteBlock;
 
   /// Fase 50 — guideline aktif hasil evolusi prompt (GEPA-style) yang sudah
   /// terbukti lebih baik pada tugas golden; null bila belum ada.
@@ -384,6 +399,18 @@ class RuntimeContext extends ContextBuilder {
     final recall = errorRecallBlock;
     if (recall != null && recall.isNotEmpty) {
       system = '$system\n\n$recall';
+    }
+    final hint = counterfactualHintBlock;
+    if (hint != null && hint.isNotEmpty) {
+      system = '$system\n\n$hint';
+    }
+    final provPolicy = provenancePolicyBlock;
+    if (provPolicy != null && provPolicy.isNotEmpty) {
+      system = '$system\n\n$provPolicy';
+    }
+    final handoff = handoffNoteBlock;
+    if (handoff != null && handoff.isNotEmpty) {
+      system = '$system\n\n$handoff';
     }
     final evolved = evolvedGuideline;
     if (evolved != null && evolved.isNotEmpty) {

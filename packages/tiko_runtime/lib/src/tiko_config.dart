@@ -1196,6 +1196,10 @@ class TikoConfig {
     this.agentInteroception = true,
     this.agentSubgoalContract = true,
     this.agentSelfModel = true,
+    this.agentRetryStrategyAttempts = 1,
+    this.agentProvenanceTrust = true,
+    this.agentCounterfactualHints = true,
+    this.agentHandoffNote = true,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
@@ -1467,6 +1471,23 @@ class TikoConfig {
   /// gagal→perbaikan per tool direkam ke memori prosedural dan ringkasannya
   /// disuntik ke system prompt.
   final bool agentSelfModel;
+
+  /// Fase 52 — S4 (docs/33 §4): kesempatan ganti-axis saat loop terdeteksi
+  /// sebelum turn diakhiri; clamp 1..3, 0 = off (`agent.retry_strategy:
+  /// false` atau `retry_strategy_attempts: 0`).
+  final int agentRetryStrategyAttempts;
+
+  /// Fase 52 — S5 (docs/33 §4): kebijakan provenance-weighted trust
+  /// (urutan trust + kebijakan sumber untuk langkah berisiko tinggi).
+  final bool agentProvenanceTrust;
+
+  /// Fase 52 — S6 (docs/33 §4): hint kontrafaktual berkondisi dari error
+  /// memory, inject via jalur error recall.
+  final bool agentCounterfactualHints;
+
+  /// Fase 52 — S7 (docs/33 §4): handoff note 4 field antar-sesi (tool
+  /// `handoff_note` + inject di awal sesi lanjutan).
+  final bool agentHandoffNote;
 
   /// Hermes-parity `container_persistent`: keep one hardened docker container
   /// alive and dispatch commands via `docker exec` so state (cwd, installed
@@ -2671,6 +2692,16 @@ class TikoConfig {
       agentSelfModel: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['self_model'] != false
           : true,
+      agentRetryStrategyAttempts: _retryStrategyAttempts(root),
+      agentProvenanceTrust: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['provenance_trust'] != false
+          : true,
+      agentCounterfactualHints: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['counterfactual_hints'] != false
+          : true,
+      agentHandoffNote: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['handoff_note'] != false
+          : true,
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false
           : true,
@@ -2890,6 +2921,18 @@ class TikoConfig {
   static int _positiveIntSec(Object? v, int defaultSec) {
     if (v is num && v >= 0 && v.isFinite) return v.toInt();
     return defaultSec;
+  }
+
+  /// Fase 52 — S4 (docs/33 §4): jumlah kesempatan ganti-axis saat loop
+  /// terdeteksi. `agent.retry_strategy: false` → 0 (off); angka di-clamp
+  /// 0..3 (fail-open ala fase 50); tanpa key → default 1.
+  static int _retryStrategyAttempts(YamlMap root) {
+    if (root['agent'] is! YamlMap) return 1;
+    final agent = root['agent'] as YamlMap;
+    if (agent['retry_strategy'] == false) return 0;
+    final v = agent['retry_strategy_attempts'];
+    if (v is num && v.isFinite) return v.toInt().clamp(0, 3);
+    return 1;
   }
 
   /// Hermes `agent.reasoning_effort`: kata (string) diteruskan apa adanya
