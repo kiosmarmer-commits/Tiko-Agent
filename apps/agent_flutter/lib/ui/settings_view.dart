@@ -233,7 +233,7 @@ class _SettingsViewState extends State<SettingsView> {
                   ListTile(
                     key: const Key('settings-remember-token'),
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.key_outline),
+                    leading: const Icon(Icons.vpn_key_outlined),
                     title: Text(loc.rememberTokenLabel),
                     subtitle: Text(
                       loc.rememberTokenHint,
