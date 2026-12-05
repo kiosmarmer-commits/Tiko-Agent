@@ -284,6 +284,7 @@ class RuntimeContext extends ContextBuilder {
     this.layeredMemory,
     this.curatedMemoryBlock,
     this.errorRecallBlock,
+    this.evolvedGuideline,
     this.nudgeDirective,
     this.interruptNote,
     this.botPersona,
@@ -305,6 +306,10 @@ class RuntimeContext extends ContextBuilder {
   /// F3 — blok recall error (hasil [formatErrorRecall] dari ErrorMemoryStore);
   /// null bila tidak ada kecocokan atau auto-recall dimatikan.
   final String? errorRecallBlock;
+
+  /// Fase 50 — guideline aktif hasil evolusi prompt (GEPA-style) yang sudah
+  /// terbukti lebih baik pada tugas golden; null bila belum ada.
+  final String? evolvedGuideline;
   final String? nudgeDirective;
   final String? interruptNote;
 
@@ -369,6 +374,10 @@ class RuntimeContext extends ContextBuilder {
     final recall = errorRecallBlock;
     if (recall != null && recall.isNotEmpty) {
       system = '$system\n\n$recall';
+    }
+    final evolved = evolvedGuideline;
+    if (evolved != null && evolved.isNotEmpty) {
+      system = '$system\n\n[GUIDELINE EVOLUSI]\n$evolved';
     }
     final nudge = nudgeDirective;
     if (nudge != null && nudge.isNotEmpty) {

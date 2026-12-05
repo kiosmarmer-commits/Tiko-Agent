@@ -84,3 +84,4 @@ export 'src/genui.dart';
 export 'src/genui_actions.dart';
 export 'src/agent_a2ui.dart';
 export 'src/skill_share.dart';
+export 'src/skill_distill.dart';

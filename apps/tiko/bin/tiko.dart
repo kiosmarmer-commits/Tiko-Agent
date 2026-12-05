@@ -125,6 +125,7 @@ Direct (tanpa LLM):
 
 Skills:
   skills list|scan|evaluate|approve|rollback|feedback
+  skills distill <package.json> [--profile name]
   offline status|enqueue|drain
 
 Session:
@@ -153,9 +154,10 @@ Evaluation:
                              sebagai kasus eval; bandingkan skor dengan
                              baseline bila ada (exit 1 saat regresi)
   eval harvest --dir data/trajectories --out golden.jsonl
-               [--limit N] [--require-tools]
+               [--limit N] [--require-tools] [--failures]
                              S19-D: panen golden eval dari trajektori sukses
-                             (dedupe prompt, anti-timpa file output)
+                             (dedupe prompt, anti-timpa file output);
+                             --failures: panen eval regresi dari sesi gagal
   eval swebench --dataset sweb.jsonl [--limit N] [--repo name]
                [--baseline report.json] [--out report.json]
                              S20-B: putar dataset SWE-bench JSONL sebagai
@@ -1082,6 +1084,63 @@ Future<void> main(List<String> argv) async {
           stderr.writeln(error.message);
           exitCode = 1;
         }
+      } else if (args.first == 'distill' && args.length > 1) {
+        // Fase 50 — distilasi skill antar-agent (SkillWeaver-style):
+        // paket skill sumber (skill_share) → skill draft ringan untuk
+        // profil target. Status draft — aktivasi lewat `skills evaluate`.
+        final pkgPath = args[1];
+        var profile = 'default';
+        for (var i = 2; i + 1 < args.length; i++) {
+          if (args[i] == '--profile') profile = args[i + 1];
+        }
+        try {
+          final raw = await File(pkgPath).readAsString();
+          final pkg = SkillPackage.parse(raw);
+          final result = await SkillDistiller()
+              .distill(source: pkg, targetProfile: profile);
+          final skill = result.skill;
+          if (!result.ok || skill == null) {
+            stderr.writeln(result.error ?? 'distilasi gagal');
+            exitCode = 1;
+            return;
+          }
+          String yamlSafe(String v) =>
+              '"${v.replaceAll('\\', '\\\\').replaceAll('"', "'")}"';
+          final md = StringBuffer()
+            ..writeln('---')
+            ..writeln('name: ${yamlSafe(skill.name)}')
+            ..writeln('description: ${yamlSafe(skill.description)}')
+            ..writeln(
+                'triggers: [${skill.triggers.map((t) => yamlSafe(t)).join(', ')}]')
+            ..writeln('tools: [${skill.tools.join(', ')}]')
+            ..writeln('version: 1')
+            ..writeln('status: draft')
+            ..writeln('---')
+            ..writeln()
+            ..writeln(skill.body);
+          final saved = await SkillDraftBuilder.saveDraft(
+            md.toString(),
+            skillsDir: skillsDir,
+          );
+          if (saved == null) {
+            stderr.writeln('hasil distilasi gagal divalidasi/dipersist.');
+            exitCode = 1;
+            return;
+          }
+          emit({
+            'ok': true,
+            'slug': saved.slug,
+            'source': pkg.slug,
+            'target_profile': profile,
+            'body_chars': saved.body.length,
+          }, 'skill draft dibuat: ${saved.slug} (status draft)');
+        } on SkillPackageException catch (error) {
+          stderr.writeln(error.toString());
+          exitCode = 1;
+        } on FileSystemException catch (error) {
+          stderr.writeln('gagal membaca paket: ${error.message}');
+          exitCode = 1;
+        }
       } else if (args.first == 'hub') {
         final hubUrl = Platform.environment['TIKO_SKILLS_HUB_URL']?.trim() ?? '';
         if (hubUrl.isEmpty) {
@@ -1384,14 +1443,28 @@ Future<void> main(List<String> argv) async {
         }
         final limitRaw = optValue(harvestArgs, '--limit');
         try {
-          final report = await harvestGoldenEvals(
-            trajectoryDir: dir.trim(),
-            outPath: outPath.trim(),
-            requireTools: harvestArgs.contains('--require-tools'),
-            limit:
-                (int.tryParse(limitRaw ?? '') ?? 100).clamp(1, 1000),
-          );
-          emit(report, 'eval harvest: ${report['harvested']} kasus golden');
+          // S21 (fase 50): `eval harvest --failures` menanen kasus eval
+          // REGRESI dari sesi gagal (expect_success: false) — kesalahan
+          // lama menjadi uji permanen di eval gate.
+          if (harvestArgs.contains('--failures')) {
+            final report = await harvestFailureEvals(
+              trajectoryDir: dir.trim(),
+              outPath: outPath.trim(),
+              requireTools: harvestArgs.contains('--require-tools'),
+              limit:
+                  (int.tryParse(limitRaw ?? '') ?? 100).clamp(1, 1000),
+            );
+            emit(report, 'eval harvest: ${report['harvested']} kasus gagal');
+          } else {
+            final report = await harvestGoldenEvals(
+              trajectoryDir: dir.trim(),
+              outPath: outPath.trim(),
+              requireTools: harvestArgs.contains('--require-tools'),
+              limit:
+                  (int.tryParse(limitRaw ?? '') ?? 100).clamp(1, 1000),
+            );
+            emit(report, 'eval harvest: ${report['harvested']} kasus golden');
+          }
         } on ArgumentError catch (error) {
           stderr.writeln(error.message);
           exitCode = 2;
