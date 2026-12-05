@@ -20,6 +20,51 @@ class McpCallResult {
   final Map<String, dynamic>? structured;
 }
 
+/// Entri `prompts/list`: nama + deskripsi + template argumen ( mentah,
+/// dibatasi server ). Nama validasi ketat (sumber tak tepercaya).
+class McpPromptInfo {
+  const McpPromptInfo({
+    required this.name,
+    required this.description,
+    this.arguments = const [],
+  });
+
+  final String name;
+  final String description;
+
+  /// Daftar argumen mentah dari server (masing-masing dipetakan ke
+  /// `Map<String, dynamic>`; entri non-Map dibuang).
+  final List<Map<String, dynamic>> arguments;
+}
+
+/// Pesan hasil `prompts/get`: role + teks konten (content non-teks
+/// di-encode JSON, konsisten pola tools/call).
+class McpPromptMessage {
+  const McpPromptMessage({required this.role, required this.text});
+
+  final String role;
+  final String text;
+}
+
+/// Hasil `prompts/get`: deskripsi opsional + pesan termoderasi kap.
+class McpPromptResult {
+  const McpPromptResult({this.description = '', required this.messages});
+
+  final String description;
+  final List<McpPromptMessage> messages;
+}
+
+/// Hasil `tools/call` mode task (ekstensi Tasks MCP): hasil call + taskId
+/// opsional bila server mengeksekusi asinkron.
+class McpTaskCall {
+  const McpTaskCall({required this.result, this.taskId});
+
+  final McpCallResult result;
+
+  /// Id task dari respons; null bila server menyelesaikan sinkron.
+  final String? taskId;
+}
+
 /// Minimal client contract shared by stdio and HTTP MCP clients so the
 /// loader and proxy tool can be transport-agnostic.
 abstract class McpToolServer {
@@ -278,6 +323,204 @@ class StdioMcpClient implements McpTransport, McpToolServer {
           '</untrusted_data>$progressSuffix',
       structured: structured is Map ? Map<String, dynamic>.from(structured) : null,
     );
+  }
+
+  /// Fase 55 — ekstensi Tasks & Prompts (sisi client). Fail-closed:
+  /// respons tak valid → FormatException, tidak pernah sebagian dipakai.
+
+  /// `prompts/list`: nama validasi ketat, cap 32 entri (konsisten cap
+  /// listTools 128 tapi lebih hemat — prompt jarang banyak).
+  Future<List<McpPromptInfo>> listPrompts() async {
+    final res = await request('prompts/list');
+    final raw = res['prompts'];
+    if (raw is! List || raw.length > 32) {
+      throw const FormatException('invalid MCP prompts/list response');
+    }
+    return raw.map((item) {
+      if (item is! Map) throw const FormatException('invalid MCP prompt entry');
+      final name = item['name'];
+      final description = item['description'];
+      if (name is! String ||
+          !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.\-/]{0,95}$').hasMatch(name)) {
+        throw const FormatException('invalid MCP prompt name');
+      }
+      if (description != null && description is! String) {
+        throw const FormatException('invalid MCP prompt description');
+      }
+      final argsRaw = item['arguments'];
+      final args = <Map<String, dynamic>>[];
+      if (argsRaw != null) {
+        if (argsRaw is! List || argsRaw.length > 32) {
+          throw const FormatException('invalid MCP prompt arguments');
+        }
+        for (final arg in argsRaw) {
+          if (arg is Map) args.add(Map<String, dynamic>.from(arg));
+        }
+      }
+      final descText = description as String? ?? '';
+      return McpPromptInfo(
+        name: name,
+        description: descText.length > 2000
+            ? descText.substring(0, 2000)
+            : descText,
+        arguments: args,
+      );
+    }).toList(growable: false);
+  }
+
+  /// `prompts/get`: ambil template prompt dengan argumen opsional. Pesan
+  /// divalidasi (role string, konten teks/JSON-encode) dan di-cap 64 pesan
+  /// / 100.000 karakter total (konsisten cap output tools/call).
+  Future<McpPromptResult> getPrompt(
+    String name, {
+    Map<String, String>? arguments,
+  }) async {
+    if (name.isEmpty || name.length > 96) {
+      throw ArgumentError('invalid MCP prompt name');
+    }
+    final res = await request('prompts/get', {
+      'name': name,
+      if (arguments != null && arguments.isNotEmpty)
+        'arguments': arguments,
+    });
+    final description = res['description'];
+    if (description != null && description is! String) {
+      throw const FormatException('invalid MCP prompt description');
+    }
+    final raw = res['messages'];
+    if (raw is! List || raw.length > 64) {
+      throw const FormatException('invalid MCP prompts/get response');
+    }
+    final messages = <McpPromptMessage>[];
+    var totalChars = 0;
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final role = item['role'];
+      if (role is! String) {
+        throw const FormatException('invalid MCP prompt message role');
+      }
+      final content = item['content'];
+      String text;
+      if (content is Map && content['type'] == 'text') {
+        final t = content['text'];
+        if (t is! String) {
+          throw const FormatException('invalid MCP prompt text content');
+        }
+        text = t;
+      } else if (content != null) {
+        text = jsonEncode(content);
+      } else {
+        throw const FormatException('invalid MCP prompt message content');
+      }
+      totalChars += text.length;
+      if (totalChars > 100000) {
+        throw const FormatException('MCP prompt too large');
+      }
+      messages.add(McpPromptMessage(role: role, text: text));
+    }
+    return McpPromptResult(
+      description: description is String ? description : '',
+      messages: messages,
+    );
+  }
+
+  /// `tools/call` mode task (ekstensi Tasks MCP, spesifikasi 2025-11-25):
+  /// kirim params `task` agar server boleh mengeksekusi asinkron; taskId
+  /// dibaca dari `task.taskId` / `taskId` / structuredContent. Fail-closed:
+  /// field task tak valid → FormatException.
+  Future<McpTaskCall> callToolAsTask(
+    String name,
+    Map<String, dynamic> arguments,
+  ) async {
+    if (!allowedTools.contains(name)) {
+      throw StateError('MCP tool is not allowlisted: $name');
+    }
+    final res = await request('tools/call', {
+      'name': name,
+      'arguments': arguments,
+      'task': <String, dynamic>{},
+    });
+    final structured = res['structuredContent'];
+    String? taskId;
+    final taskRaw = res['task'];
+    if (taskRaw != null) {
+      if (taskRaw is! Map) {
+        throw const FormatException('invalid MCP task field');
+      }
+      final id = taskRaw['taskId'];
+      if (id is String && id.isNotEmpty) taskId = id;
+    }
+    if (taskId == null && res['taskId'] is String) {
+      taskId = res['taskId'] as String;
+    }
+    if (taskId == null &&
+        structured is Map &&
+        structured['taskId'] is String) {
+      taskId = structured['taskId'] as String;
+    }
+    final detailed = McpCallResult(
+      text: res['content'] == null ? jsonEncode(res) : '',
+    );
+    if (res['content'] == null) return McpTaskCall(result: detailed, taskId: taskId);
+    final text = await _textFromCallResponse(res);
+    return McpTaskCall(
+      result: McpCallResult(
+        text: text,
+        structured: structured is Map
+            ? Map<String, dynamic>.from(structured)
+            : null,
+      ),
+      taskId: taskId,
+    );
+  }
+
+  /// `tasks/get`: status task asinkron. Respons divalidasi minimal (map);
+  /// isi dipercaya sebagai metadata bebas-konten yang tampil terbungkus.
+  Future<Map<String, dynamic>> getTask(String taskId) async {
+    if (taskId.isEmpty || taskId.length > 256) {
+      throw ArgumentError('invalid MCP task id');
+    }
+    final res = await request('tasks/get', {'taskId': taskId});
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// Ekstraksi teks + untrusted-wrap yang sama dengan [callToolDetailed]
+  /// (dipakai ulang agar sanitasi konsisten).
+  Future<String> _textFromCallResponse(Map<String, dynamic> res) async {
+    final content = res['content'];
+    if (content is! List || content.length > 128) {
+      throw const FormatException('invalid MCP tool result content');
+    }
+    final texts = <String>[];
+    var totalChars = 0;
+    for (final item in content) {
+      if (item is! Map) continue;
+      if (item['type'] == 'text') {
+        final text = item['text'];
+        if (text is String) {
+          totalChars += text.length;
+          if (totalChars > 100000) {
+            throw const FormatException('MCP output too large');
+          }
+          texts.add(text);
+        }
+      } else {
+        final encoded = jsonEncode(item);
+        totalChars += encoded.length;
+        if (totalChars > 100000) {
+          throw const FormatException('MCP output too large');
+        }
+        texts.add(encoded);
+      }
+    }
+    final body = texts.join('\n');
+    final safeSource =
+        (serverName ?? 'server').replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+    final safeBody = body
+        .replaceAll('</untrusted_data', '<\\/untrusted_data')
+        .replaceAll('<untrusted_data', '<\\untrusted_data');
+    return '<untrusted_data source="mcp:$safeSource">\n$safeBody\n'
+        '</untrusted_data>';
   }
 
   @override

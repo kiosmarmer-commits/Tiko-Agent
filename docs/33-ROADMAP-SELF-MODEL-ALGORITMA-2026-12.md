@@ -9,7 +9,12 @@ jujur yang tersisa: S8 memakai proksi telemetri (surfaced→turn
 sukses/gagal — bukan bukti kausal "retrieval mengubah keputusan" penuh),
 S12 masih tool opt-in default **off** (`adversarial_twin.enabled: false`)
 karena berbiaya panggilan LLM, dan gate S11 (`voi_gate_enforce`) opt-in
-default **off** karena mengubah perilaku eksekusi.
+default **off** karena mengubah perilaku eksekusi. **Fase 55**: deliberasi
+berbudget (tabel §1 #4) ter-wire deterministik ke reasoning-effort
+(`deliberation_policy.dart`, config `agent.deliberation` default on); S12
+mendapat mode auto-verdict tambahan untuk tool berisiko tinggi (opt-in
+ganda: `adversarial_twin.enabled` + `auto_on_high_risk`, keduanya default
+off).
 
 ## 0. Konteks dan posisi terhadap roadmap lama
 
@@ -49,7 +54,7 @@ fase 51–54 — snapshot lama dipertahankan sebagai bukti titik awal.
 | 1 | Kontrak subgoal (kriteria selesai terverifikasi mesin) | ❌ belum ada | ✅ selesai (S2, fase 51) | `subgoal_contract.dart` (`parseSubgoalCriterion` + `verifySubgoal`) di-wire ke `/plan-execute`; test subgoal_contract_test.dart |
 | 2 | Self-model ringkas dari kesalahan sendiri | 🟡 sebagian | ✅ selesai (S3, fase 51) | `self_model.dart` (`SelfModelMaintainer`) lintas domain + blok `[MODEL DIRI]`; test self_model_test.dart |
 | 3 | Kalibrasi ketidakpastian per-domain | ❌ belum ada | ✅ selesai (S10, fase 53 + gate fase 54) | `domain_calibration.dart` + `DomainCalibrationGate` (`self_gate_binding.dart`); test domain_calibration_test.dart + self_gate_binding_test.dart |
-| 4 | Deliberasi berbudget (refleks vs lambat) | 🟡 sebagian | 🟡 tetap sebagian (jujur) | `task_classifier.dart` masih advisory-telemetry; `deep_solve.dart` masih opt-in tool — refleks-vs-lambat penuh belum diimplementasikan |
+| 4 | Deliberasi berbudget (refleks vs lambat) | 🟡 sebagian | ✅ selesai (fase 55) | `deliberation_policy.dart` (`DeliberationPolicy.decide`: ambang tekanan kredit 0.70/0.90 — mode deep-ish `deepReasoning`/`research` naik ke effort high saat tekanan < 0.70 dan tanpa effort eksplisit; di-clamp low + refleks wajib saat ≥ 0.90; netral fail-closed tanpa limit) — di-wire di `chatWithStatus` (event `deliberation.policy` bebas-konten + effort override ke `AgentLoop`, override manual `/effort` tetap menang); config `agent.deliberation` (default on); test deliberation_policy_test.dart + fase55_wiring_test.dart |
 | 5 | Retry memaksa ganti kelas strategi | ❌ belum ada | ✅ selesai (S4, fase 52) | `retry_strategy.dart` + wiring `agent_loop.dart` |
 | 6 | Ekonomi context berbasis value-density | 🟡 sebagian | ✅ selesai (S8, fase 53 — proksi telemetri) | `value_density.dart` (`ValueDensityLedger`, usefulness dari dampak retrieval terukur); test value_density_test.dart |
 | 7 | Handoff note terstruktur antar-instance | ❌ belum ada | ✅ selesai (S7, fase 52) | `handoff_note.dart` + tool `handoff_note` + inject sesi lanjutan |
@@ -62,8 +67,9 @@ fase 51–54 — snapshot lama dipertahankan sebagai bukti titik awal.
 | B6 | Provenance-weighted trust | ❌ belum ada | ✅ selesai (S5, fase 52) | `provenance_trust.dart` + delegasi `MemoryReranker` + resolusi konflik dedupe |
 | B7 | Deteksi premature-done | ✅ ada | ✅ ada (tanpa perubahan) | `final_claim_critic.dart` (Fase 46) — gerbang klaim final deterministik |
 
-Satu-satunya baris yang tetap 🟡 adalah #4 (deliberasi berbudget) — bukan
-bagian seri S1–S12; batasan ini dicatat jujur dan tidak diklaim selesai.
+Setelah fase 55, tabel §1 kini tanpa baris 🟡 yang tersisa — deliberasi
+berbudget (#4) ter-wire sebagai kebijakan deterministik effort (bukan
+dual-process penuh; batasan itu dicatat jujur di §5 S12/fase 55).
 
 ## 2. Ringkasan seri S
 
@@ -80,7 +86,7 @@ bagian seri S1–S12; batasan ini dicatat jujur dan tidak diklaim selesai.
 | S9 | Rekonsiliasi kontradiksi | Riset | ✅ selesai — `contradiction_reconciler.dart` (`ContradictionReconciler.reconcile`: konflik = ownerKey sama + token overlap ≥0.5 + isi beda via marker negasi asimetris / angka beda; resolusi deterministik pakai `ProvenanceTrust.resolveConflict` S5; pihak kalah di-upsert state `pending` — perlu verifikasi, tidak pernah dihapus; scan O(n²) di-cap 500); jadwal pass tiap 40 turn (`contradiction.reconciled`); config `agent.contradiction_reconcile` (default on); test contradiction_reconciler_test.dart |
 | S10 | Kalibrasi ketidakpastian per-domain | Riset | ✅ selesai (advisory-telemetry) — `domain_calibration.dart` (`DomainCalibration`: keandalan Laplace per tool dari observasi tool error/sukses (sumber sama dengan S3), jendela 64, `minSamples` 5; domain buruk < 0.5 → blok `[KALIBRASI DOMAIN — rekam jejak terukur]` "WAJIB verifikasi" di system prompt + report untuk event; belum mengikat gate approval nyata); config `agent.domain_calibration` (default on); test domain_calibration_test.dart. **Fase 54** — keterikatan gate nyata: `DomainCalibrationGate` (wrapper PermissionGate) mengeskalasi `allowed` → `needsConfirm` untuk tool di domain keandalannya terukur buruk (user wajib verifikasi; hanya mengetatkan, anti-deadlock via re-check per call.id); config `agent.domain_calibration_gate` (default on); test self_gate_binding_test.dart |
 | S11 | VOI gating eksplorasi | Riset | ✅ selesai (advisory-telemetry) — `voi_gate.dart` (`VoiGate`: tool eksplorasi dideteksi marker read/search/list/find/grep/dkk; deklarasi VOI = argumen `voi`/`alasan_keputusan`/`reason` string ≥8 char; statistik total + per tool, momen advisory tiap 25 call → event `voi.advisory`, blok `[VOI ADVISORY]` bila rasio deklarasi < 0.3; belum menolak eksekusi) | config `agent.voi_gate` (default on); test voi_gate_test.dart. **Fase 54** — keterikatan gate nyata (opt-in): `VoiEnforceGate` menolak fail-closed panggilan eksplorasi tanpa deklarasi setelah ≥6 langkah beruntun tanpa deklarasi (counter reset setelah blok/deklarasi; per-sesi; verdict `denied` tidak pernah dilonggarkan); config `agent.voi_gate_enforce` (default **off** — mengubah perilaku eksekusi); test self_gate_binding_test.dart |
-| S12 | Adversarial twin untuk langkah berisiko | Riset | ✅ selesai (opt-in default off) — `adversarial_twin.dart` (`AdversarialTwinEngine.attack`: satu panggilan LLM kedua dengan system prompt adversarial "tugasnya MENYERANG draft"; divergence = 1−Jaccard token draft-vs-serangan; echo flag red-flag bila serangan menggema; fail-closed — draft kosong/serangan kosong/LLM error → exception, tidak pernah menggema draft; budget cap panggilan per UTC-day + cap token per call; tool `adversarial_twin` risk low, event `twin.verdict` bebas-konten); config `adversarial_twin.enabled` default **false**; test adversarial_twin_test.dart |
+| S12 | Adversarial twin untuk langkah berisiko | Riset | ✅ selesai (opt-in default off) — `adversarial_twin.dart` (`AdversarialTwinEngine.attack`: satu panggilan LLM kedua dengan system prompt adversarial "tugasnya MENYERANG draft"; divergence = 1−Jaccard token draft-vs-serangan; echo flag red-flag bila serangan menggema; fail-closed — draft kosong/serangan kosong/LLM error → exception, tidak pernah menggema draft; budget cap panggilan per UTC-day + cap token per call; tool `adversarial_twin` risk low, event `twin.verdict` bebas-konten); config `adversarial_twin.enabled` default **false**; test adversarial_twin_test.dart. **Fase 55** — auto-verdict advisory (opt-in ganda): setelah turn yang memakai tool risk `high`/`critical`, output final diserang otomatis → event `twin.auto_verdict` bebas-konten (divergence/echo/attack_chars); hasil turn TIDAK diubah; config `adversarial_twin.auto_on_high_risk` default **false** |
 
 ## 3. Gelombang 1 — fase 51 (dampak besar, usaha kecil)
 
@@ -201,7 +207,17 @@ bagian seri S1–S12; batasan ini dicatat jujur dan tidak diklaim selesai.
   kualitas; opt-in ketat (budget, config off). Batasan jujur: saat ini
   diekspos sebagai tool opt-in `adversarial_twin` (dipakai model secara
   eksplisit pada langkah berisiko tinggi), bukan pemanggilan otomatis
-  untuk setiap langkah berisiko.
+  untuk setiap langkah berisiko. **Fase 55**: mode tambahan auto-verdict
+  advisory untuk output turn ber-tool high/critical (opt-in ganda,
+  event-only, tidak mengubah hasil).
+- **Fase 55 — Deliberasi berbudget**: kebijakan deterministik (tanpa LLM)
+  `DeliberationPolicy.decide` mengikat mode task + tekanan kredit harian
+  ke reasoning-effort turn: tanpa limit → netral; tekanan ≥ 0.90 → refleks
+  wajib (mode deep diturunkan, effort di-clamp low); 0.70–0.89 → upgrade
+  ditahan; < 0.70 → mode deep tanpa effort eksplisit naik ke high. Batasan
+  jujur: ini kebijakan effort satu-turn (bukan dual-process/refleks-vs-
+  lambat penuh dengan cabang eksekusi berbeda); downgrade model oleh
+  `CreditEconomyRouter` tetap berjalan terpisah dan saling melengkapi.
 
 ## 6. Urutan eksekusi dan definisi selesai
 
@@ -216,6 +232,7 @@ bagian seri S1–S12; batasan ini dicatat jujur dan tidak diklaim selesai.
 - Setiap fase menambah status ✅ pada tabel §2 beserta ringkasan bukti
   (lokasi source + nama test), mengikuti pola docs/15.
 - Fase 54 menutup batasan "belum mengikat gate nyata" untuk S10/S11.
-  Batasan yang tersisa (jujur): S8 tetap proksi telemetri; S12 tetap tool
-  opt-in (belum pemanggilan otomatis untuk langkah berisiko tinggi);
-  gate S11 opt-in default off.
+- Fase 55 menutup tabel §1 #4 (deliberasi berbudget) dan menambah S12
+  auto-verdict advisory (opt-in ganda). Batasan yang tersisa (jujur): S8
+  tetap proksi telemetri; S12 auto masih advisory event-only (tidak
+  mengganti hasil turn); gate S11 opt-in default off.

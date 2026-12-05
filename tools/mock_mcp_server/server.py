@@ -87,16 +87,62 @@ def main():
                     {'name': 'roots_probe', 'description': 'Calls roots/list on the client and echoes the roots', 'inputSchema': {'type': 'object', 'properties': {}}},
                 ]},
             })
+        elif method == 'prompts/list':
+            write_message({
+                'jsonrpc': '2.0', 'id': id_,
+                'result': {'prompts': [
+                    {'name': 'greet', 'description': 'Sapa user',
+                     'arguments': [{'name': 'who', 'required': False}]},
+                    {'name': 'plain', 'description': 'Tanpa argumen'},
+                ]},
+            })
+        elif method == 'prompts/get':
+            name = params.get('name')
+            args = params.get('arguments') or {}
+            if name == 'greet':
+                write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                    'description': 'Sapa user',
+                    'messages': [{'role': 'user', 'content': {
+                        'type': 'text', 'text': f"Halo {args.get('who', 'dunia')}"}}],
+                }})
+            elif name == 'plain':
+                write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                    'messages': [{'role': 'assistant', 'content': {
+                        'type': 'text', 'text': 'Halo juga'}}],
+                }})
+            else:
+                error(id_, -32602, 'Unknown prompt')
+        elif method == 'tasks/get':
+            task_id = params.get('taskId')
+            write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                'taskId': task_id, 'status': 'completed'}})
         elif method == 'tools/call':
             if MODERN and (params.get('_meta') or {}).get('io.modelcontextprotocol/protocolVersion') != '2026-07-28':
                 error(id_, -32022, 'Unsupported protocol version', {'supported': ['2026-07-28']})
                 continue
             name = params.get('name')
             arguments = params.get('arguments') or {}
+            task_mode = isinstance(params.get('task'), dict)
             if name == 'ping':
                 text = 'pong'
             elif name == 'echo':
                 text = arguments.get('text', '')
+                if task_mode:
+                    # Ekstensi Tasks: server mengantrikan eksekusi asinkron.
+                    write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                        'content': [{'type': 'text', 'text': 'queued'}], 'isError': False,
+                        'task': {'taskId': 'task-123'},
+                    }})
+                    continue
+            elif name == 'now':
+                text = 'done'
+                if task_mode:
+                    # Server menyelesaikan sinkron meski mode task diminta.
+                    write_message({'jsonrpc': '2.0', 'id': id_, 'result': {
+                        'content': [{'type': 'text', 'text': 'done'}], 'isError': False,
+                        'structuredContent': {'ok': True},
+                    }})
+                    continue
             elif name == 'report':
                 token = (params.get('_meta') or {}).get('progressToken')
                 if token:

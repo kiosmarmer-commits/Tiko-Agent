@@ -25,10 +25,12 @@ import 'tool_maker_pipeline.dart';
 import 'adversarial_twin.dart';
 import 'contradiction_reconciler.dart';
 import 'counterfactual_hints.dart';
+import 'deliberation_policy.dart';
 import 'domain_calibration.dart';
 import 'handoff_note.dart';
 import 'self_gate_binding.dart';
 import 'value_density.dart';
+import 'voice_binding.dart';
 import 'voi_gate.dart';
 import 'interoception.dart';
 import 'self_model.dart';
@@ -1091,6 +1093,40 @@ class TikoRuntime {
         divergenceAlertBelow: config.adversarialTwin.divergenceAlertBelow,
       ),
     );
+  }
+
+  /// Fase 55 — voice wiring (docs/23 §5b.6): provider TTS dari config
+  /// `voice:` (fail-closed; null = voice off / konfigurasi gagal). Eval
+  /// provider di sini (bukan di simpan) agar perubahan env langsung efektif.
+  gateway.TtsProvider? get voiceProvider =>
+      VoiceBinding.resolve(config.voice);
+
+  /// Fase 55 — S12 opt-in kedua: verifikasi otomatis (advisory) output turn
+  /// yang memakai tool high/critical. Tidak pernah mengubah hasil turn;
+  /// verdict hanya jadi event `twin.auto_verdict` (bebas-konten).
+  Future<void> _runAutoTwinVerdict(
+    String sessionId,
+    ChatRunResult result,
+  ) async {
+    if (!config.adversarialTwin.enabled) return;
+    if (!config.adversarialTwin.autoOnHighRisk) return;
+    if (result.text.trim().isEmpty) return;
+    final risky = result.toolCallTraces.any((call) {
+      final risk = registry.get(call.name)?.spec.risk;
+      return risk == 'high' || risk == 'critical';
+    });
+    if (!risky) return;
+    final twin = adversarialTwinFor(auxiliaryLlm());
+    if (twin == null) return;
+    try {
+      final verdict = await twin.attack(result.text);
+      events.emit('twin.auto_verdict', {
+        'session_id': sessionId,
+        'divergence': verdict.divergence,
+        'echo_flag': verdict.echoFlag,
+        'attack_chars': verdict.attack.length,
+      });
+    } catch (_) {} // best-effort — verdict advisory, budget engine sudah di-cap
   }
 
   /// Error memory store (NEW-09) — dipakai auto-recall F3 per turn.
@@ -3771,12 +3807,14 @@ class TikoRuntime {
       // Perintah internal ("/…") tidak diklasifikasi; classifier off
       // menghasilkan mode kosong. Telemetry bebas-konten (sinyal + panjang).
       var taskMode = '';
+      TaskMode? classifiedMode;
       if (config.taskClassifier.enabled && !internalCommand &&
           !text.trim().startsWith('/')) {
         try {
           final assessment = TaskClassifier(config: config.taskClassifier)
               .classify(prompt);
           taskMode = assessment.mode.name;
+          classifiedMode = assessment.mode;
           events.emit('task.mode', {
             'session_id': sessionId,
             'mode': assessment.mode.name,
@@ -3786,6 +3824,33 @@ class TikoRuntime {
         } catch (_) {
           taskMode = '';
         }
+      }
+      // Fase 55 — deliberasi berbudget (docs/33 item #4): ikat mode task ke
+      // keputusan reasoning-effort dengan tekanan kredit harian. Murni
+      // deterministik (tanpa LLM); fail-closed: tanpa limit → netral; ke
+      // gagalan apapun effort override null (perilaku lama dipertahankan).
+      String? deliberationEffort;
+      if (config.agentDeliberation && !internalCommand) {
+        try {
+          final pressure = DeliberationPolicy.pressureOf(
+            dailyLimitUsd: credits.dailyLimitUsd,
+            spentToday: credits.spentToday,
+          );
+          final decision = DeliberationPolicy.decide(
+            mode: classifiedMode ?? TaskMode.fast,
+            pressure: pressure,
+            baseEffort: config.agentReasoningEffort,
+          );
+          deliberationEffort = decision.effort;
+          if (decision.effort != null || decision.downgraded) {
+            events.emit('deliberation.policy', {
+              'session_id': sessionId,
+              'mode': taskMode,
+              'pressure': pressure,
+              ...decision.toJson(),
+            });
+          }
+        } catch (_) {} // best-effort — deliberasi tidak pernah menggagalkan turn
       }
       final result = await _chatWithStatusCore(
         prompt,
@@ -3805,6 +3870,7 @@ class TikoRuntime {
         personaPrompt: personaPrompt,
         attachments: attachments,
         turnEntry: entry,
+        reasoningEffortOverride: deliberationEffort,
       );
       turnInspector.finish(
         entry.id,
@@ -4020,6 +4086,9 @@ class TikoRuntime {
     void Function(ToolCallTrace trace)? onToolTrace,
     void Function(String toolName)? onToolStart,
     void Function(ToolCall call)? onToolCallStart,
+    /// Fase 55 — deliberasi berbudget: effort efektif kebijakan turn ini
+    /// (null = tidak ada perubahan). Manual override sesi tetap menang.
+    String? reasoningEffortOverride,
   }) async {
     // Turn internal (/learn authoring) berjalan di bawah lock panggilan
     // luarnya — SessionLock tidak re-entrant.
@@ -4622,7 +4691,8 @@ class TikoRuntime {
         imageTokenCosts: imageTokenCosts,
         checkpointStore: checkpointStore,
         fastMode: _fastModeFor(session.id),
-        reasoningEffortOverride: _reasoningEfforts[session.id],
+        reasoningEffortOverride:
+            _reasoningEfforts[session.id] ?? reasoningEffortOverride,
         config: configOverride ?? defaultConfig,
         editLoopVerify: config.agentEditLoopVerify,
         // P1-4: sanitize each delta before it reaches a live chat message;
@@ -4861,6 +4931,15 @@ class TikoRuntime {
         model: loop.lastModelUsed ?? '',
         contextPressureTokens: loop.lastAnchoredPressureTokens,
       );
+      // Fase 55 — S12 auto-verdict (advisory): jalankan setelah hasil turn
+      // final; tidak mengubah [result], hanya event. Fail-closed total.
+      if (config.adversarialTwin.enabled &&
+          config.adversarialTwin.autoOnHighRisk &&
+          !internalCommand) {
+        try {
+          await _runAutoTwinVerdict(session.id, result);
+        } catch (_) {} // best-effort
+      }
       // Hermes fase-7 `title_generator` tahap 2: upgrade judul dengan satu
       // panggilan model kecil. Di-await DALAM lock agar bebas race dengan
       // rename user; guard answer-shaped menjaga jawaban model tidak menjadi

@@ -115,6 +115,32 @@ wajib.
   beruntun tanpa deklarasi VOI, panggilan eksplorasi berikutnya tanpa
   deklarasi ditolak fail-closed dengan instruksi pemulihan; counter reset
   setelah blok/deklarasi; per-sesi; event `voi.blocked` bebas-konten).
+- Fase 55 — deliberasi berbudget + voice wiring + MCP client Tasks/Prompts
+  + S12 auto-verdict + koreksi docs:
+  (1) `DeliberationPolicy.decide` (docs/33 #4, deterministik tanpa LLM):
+  mode task + tekanan kredit harian (`agent.deliberation` default on,
+  fail-closed netral tanpa limit) → reasoning-effort turn — mode deep-ish
+  naik ke `high` saat tekanan < 0.70 dan tanpa effort eksplisit, refleks
+  wajib + effort clamp `low` saat ≥ 0.90, upgrade ditahan di 0.70–0.89;
+  event `deliberation.policy` bebas-konten; override manual `/effort` tetap
+  menang.
+  (2) Voice wiring (docs/23 §5b.6): katalog `TtsProviderFactory` kini
+  ter-wire ke config section `voice:` (`tts_provider` default kosong = off;
+  kunci API hanya env `env:VAR`), `VoiceBinding.resolve` fail-closed
+  (unknown id tanpa `command_template` → null), getter
+  `TikoRuntime.voiceProvider`.
+  (3) MCP client Tasks & Prompts sisi client (docs/03): `StdioMcpClient`
+  kini punya `listPrompts()` (cap 32), `getPrompt()` (validasi role +
+  konten), `callToolAsTask()` (allowlist tetap wajib; taskId diparse dari
+  `task.taskId`/`taskId`/structuredContent), dan `getTask()` — fail-closed,
+  fixture mock server diperluas aditif.
+  (4) S12 auto-verdict advisory (opt-in ganda): config
+  `adversarial_twin.auto_on_high_risk` default **off** — bila aktif, output
+  turn ber-tool risk high/critical diserang twin otomatis → event
+  `twin.auto_verdict` bebas-konten; hasil turn tidak pernah diubah.
+  (5) Koreksi docs/18: metadata vector path `dense_used` terkonfirmasi
+  sudah ada sejak P1.1 (`SelfRagAssessment.toJson` → event
+  `rag.evidence_gate`) — catatan PR #332 yang keliru diperbaiki.
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 
