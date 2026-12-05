@@ -178,6 +178,14 @@ void main() {
       ),
     );
 
+    // UI-UX-01: baris "Ukuran teks" menambah tinggi panel Tampilan, jadi
+    // tombol koneksi bisa di bawah lipatan layar test — gulir dulu agar
+    // tap hit-testable.
+    await tester.scrollUntilVisible(
+      find.text('Simpan & hubungkan'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Simpan & hubungkan'));
     await tester.pumpAndSettle();
 

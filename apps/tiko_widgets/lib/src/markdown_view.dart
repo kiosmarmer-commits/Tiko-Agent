@@ -654,6 +654,8 @@ List<MarkdownBlock> parseMarkdownBlocks(String source) {
         _ordered.firstMatch(lines[i]) == null &&
         _fence.firstMatch(lines[i]) == null &&
         _imageLine.firstMatch(lines[i].trim()) == null &&
+        _mathOneLine.firstMatch(lines[i]) == null &&
+        !_mathFence.hasMatch(lines[i]) &&
         !lines[i].trimLeft().startsWith('>')) {
       paragraph.add(lines[i].trim());
       i++;
