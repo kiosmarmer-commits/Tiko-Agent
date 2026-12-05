@@ -67,9 +67,10 @@ Profil = pasangan bernama:
 
 Aturan:
 
-- Flag/env `TIKO_PROFILE` **meng-override** `TIKO_HOME`/`TIKO_CONFIG` bila keduanya
-  disetel bersamaan → peringatan eksplisit ke stderr, bukan error (profil menang,
-  karena lebih spesifik).
+- Flag/env `TIKO_PROFILE` **meng-override** `TIKO_CONFIG`/`--config` bila
+  disetel bersamaan → peringatan eksplisit ke stderr, bukan error (profil
+  menang, karena lebih spesifik). `TIKO_HOME` tidak dianggap konflik: itulah
+  lokasi normal registry profil.
 - Nama profil tidak valid (regex di atas, anti path-traversal) → ditolak fail-closed.
 - Profil tidak dikenal di registry → ditolak dengan daftar profil yang ada.
 

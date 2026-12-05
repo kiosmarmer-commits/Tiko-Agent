@@ -13,6 +13,7 @@ class TikoArgs {
     this.mode = 'auto',
     this.help = false,
     this.rest = const [],
+    this.profile,
   });
 
   final String configPath;
@@ -34,6 +35,10 @@ class TikoArgs {
   final String mode;
   final bool help;
   final List<String> rest;
+
+  /// M2 (docs/30) — `--profile NAME`: jalankan perintah dalam home profil
+  /// terdaftar (menimpa `TIKO_HOME`/`TIKO_CONFIG` bila disetel bersamaan).
+  final String? profile;
 }
 
 /// Parse opsi global CLI tiko. Opsi `--mode`/`--config` tanpa nilai jatuh ke
@@ -46,6 +51,7 @@ TikoArgs parseTikoArgs(List<String> argv) {
   var fix = false;
   var mode = 'auto';
   var help = false;
+  String? profile;
   final binList = <String>[];
   String? preset;
   final rest = <String>[];
@@ -69,6 +75,8 @@ TikoArgs parseTikoArgs(List<String> argv) {
       preset = argv[++i].trim();
     } else if (a == '--mode' && i + 1 < argv.length) {
       mode = argv[++i];
+    } else if (a == '--profile' && i + 1 < argv.length) {
+      profile = argv[++i];
     } else if (a == '-h' || a == '--help') {
       help = true;
     } else {
@@ -85,6 +93,7 @@ TikoArgs parseTikoArgs(List<String> argv) {
     preset: preset,
     mode: mode,
     help: help,
+    profile: profile,
     rest: rest,
   );
 }
