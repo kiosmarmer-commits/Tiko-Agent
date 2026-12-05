@@ -524,6 +524,36 @@ abstract class AppLocalizations {
   /// **'Mode tema'**
   String get themeModeLabel;
 
+  /// No description provided for @textSizeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Ukuran teks'**
+  String get textSizeLabel;
+
+  /// No description provided for @textScaleSmall.
+  ///
+  /// In id, this message translates to:
+  /// **'Kecil'**
+  String get textScaleSmall;
+
+  /// No description provided for @textScaleNormal.
+  ///
+  /// In id, this message translates to:
+  /// **'Normal'**
+  String get textScaleNormal;
+
+  /// No description provided for @textScaleLarge.
+  ///
+  /// In id, this message translates to:
+  /// **'Besar'**
+  String get textScaleLarge;
+
+  /// No description provided for @textScaleXl.
+  ///
+  /// In id, this message translates to:
+  /// **'Sangat besar'**
+  String get textScaleXl;
+
   /// No description provided for @themeSystem.
   ///
   /// In id, this message translates to:

@@ -93,3 +93,54 @@ perangkat/layar nyata (Codex item 12 sisa):
 - Uji otomatis aksesibilitas (`semantics` golden test) untuk StatusViews.
 - Pertimbangkan toggle ukuran font in-app yang membungkus `MediaQuery
   .textScalerOf`.
+
+## 4. Pembaruan UI/UX hardening (Desember 2026 — PR vibe/uiux-hardening)
+
+Pekerjaan lanjutan yang mengimplementasikan §3 dan menutup sebagian celah dari
+analisis UI/UX. Semua tanpa dependency baru.
+
+### 4.1 Yang sekarang sudah otomatis terverifikasi
+
+1. **`Semantics(header: true)` pada judul `PageHeader`** — semua halaman yang
+   memakai header bersama kini terstruktur untuk screen reader (§3 item 1).
+   Test: `apps/agent_flutter/test/page_header_semantics_test.dart`
+   (`tester.getSemantics` + `SemanticsFlag.header`).
+2. **Toggle ukuran font in-app** (§3 item 3) — `AppSettings.textScale`
+   (clamp 0.85–1.3, persist `ui.textScale`), SegmentedButton 4 opsi
+   (Kecil/Normal/Besar/Sangat besar) di SettingsView, diterapkan global lewat
+   `builder:` MaterialApp (`TextScaler.linear`). Test: roundtrip + clamp +
+   interaksi UI di `apps/agent_flutter/test/settings_test.dart`.
+3. **Text scaling 1.6 tanpa overflow** — asersi otomatis PageHeader dan
+   SettingsView pada `TextScaler.linear(1.6)` di
+   `apps/agent_flutter/test/text_scale_accessibility_test.dart`. Ini
+   menggantikan verifikasi manual item §2.3 untuk dua komponen ini; item §2.3
+   untuk command palette/banner lain tetap butuh perangkat nyata.
+4. **Skeleton loading** — `StatusViews.skeletonList` (shimmer pure-Dart,
+   hormat reduce-motion, liveRegion "Memuat…") dipakai halaman Tasks, Logs,
+   dan Approvals menggantikan banner loading saat daftar dimuat. Test:
+   `apps/tiko_widgets/test/skeleton_list_test.dart`.
+
+### 4.2 Fitur UI/UX baru lain (di luar aksesibilitas)
+
+- **Math minimal di markdown**: blok `$$…$$` (display, kotak monospace italic
+  dengan scroll horizontal) dan inline `$…$` (gaya code, anti false-positive
+  harga "$5 dan $10"). Bukan typeset LaTeX grafis — jujur dirender sebagai
+  teks; fail-open. Test: `apps/tiko_widgets/test/markdown_math_test.dart`.
+- **Streaming token di TUI**: host `tiko chat` (embedded) kini memasang
+  `onTextDelta` — baris status menampilkan "menulis: <ekor 60 karakter>"
+  selama turn berjalan.
+- **PWA service worker**: `apps/agent_flutter/web/sw.js` (stale-while-revalidate
+  untuk aset statis, network-only untuk `/v1/*` dan `/ws*`, network-first untuk
+  navigasi) + registrasi best-effort di `index.html` (hanya https/localhost).
+  Lihat [dokumen 10](10-WEB-UI.md).
+
+### 4.3 Putusan yang terekam (jangan diulang tanpa alasan baru)
+
+- **Golden pixel test TIDAK dibuat**: CI menjalankan `flutter test` di Linux,
+  macOS, dan Windows — rendering font berbeda antar-OS membuat
+  `matchesGoldenFile` flaky. Penggantinya: test semantics/assertion (§4.1).
+- **Tetap butuh perangkat fisik (§2, belum dibuktikan)**: screen reader nyata
+  (TalkBack/NVDA/VoiceOver), high contrast OS, keyboard-only penuh, zoom 200%,
+  dan font scaling OS pada command palette/banner.
+- **Deferred secara eksplisit**: RTL/bahasa ketiga, switcher multi-akun,
+  render LaTeX grafis penuh (butuh dependency), push notification FCM.

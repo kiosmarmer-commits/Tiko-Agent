@@ -57,6 +57,60 @@ void main() {
     expect(loaded.autoLockMinutes, 0);
   });
 
+  test('UI-UX-01: AppSettings.textScale roundtrip dan clamp 0.85-1.3', () async {
+    SharedPreferences.setMockInitialValues({});
+    final saved = await (AppSettings(textScale: 1.15)..save());
+    final loaded = await AppSettings.load();
+    expect(loaded.textScale, 1.15);
+    expect(saved.textScale, 1.15);
+  });
+
+  test('UI-UX-01: textScale di luar rentang di-clamp saat load dan copyWith',
+      () async {
+    SharedPreferences.setMockInitialValues({'ui.textScale': 2.5});
+    expect((await AppSettings.load()).textScale, 1.3);
+
+    SharedPreferences.setMockInitialValues({'ui.textScale': 0.1});
+    expect((await AppSettings.load()).textScale, 0.85);
+
+    SharedPreferences.setMockInitialValues({});
+    expect(AppSettings().copyWith(textScale: 9.9).textScale, 1.3);
+    expect(AppSettings().copyWith(textScale: -1).textScale, 0.85);
+    expect(AppSettings().textScale, 1.0);
+  });
+
+  testWidgets('UI-UX-01: SettingsView menyediakan pilihan ukuran teks',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var latest = AppSettings();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: latest,
+            baseUrl: 'http://127.0.0.1:8787',
+            token: '',
+            online: false,
+            onConnect: ({required base, required tok}) async {},
+            onSettingsChanged: (next) => latest = next,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Ukuran teks'), findsOneWidget);
+    await tester.tap(find.text('Besar'));
+    await tester.pump();
+    expect(latest.textScale, 1.15);
+
+    await tester.tap(find.text('Kecil'));
+    await tester.pump();
+    expect(latest.textScale, 0.85);
+  });
+
   test('SimpulTheme.theme menghasilkan brightness dan aksen yang diminta', () {
     final dark = SimpulTheme.theme(Brightness.dark, AppSettings.accents[1]);
     expect(dark.brightness, Brightness.dark);

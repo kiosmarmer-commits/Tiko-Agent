@@ -130,6 +130,19 @@ abstract final class StatusViews {
     );
   }
 
+  /// UI-UX-03: placeholder baris ber-shimmer (skeleton) untuk daftar yang
+  /// sedang dimuat — memberi umpan balik struktur konten, bukan sekadar
+  /// spinner. Shimmer dibuat pure-Dart (AnimatedBuilder + LinearGradient
+  /// bergeser) tanpa dependency; hormat pada "reduce motion" perangkat
+  /// dengan menampilkan blok statis; pembaca layar mendapat label memuat.
+  static Widget skeletonList(
+    BuildContext context, {
+    int rows = 5,
+    double rowHeight = 56,
+  }) {
+    return SkeletonListView(rows: rows, rowHeight: rowHeight);
+  }
+
   /// Tampilan kosong terpusat: ikon + pesan + detail opsional + aksi opsional.
   static Widget empty(
     BuildContext context, {
@@ -163,6 +176,88 @@ abstract final class StatusViews {
               ),
             if (action != null) const SizedBox(height: 12),
             if (action != null) action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Stateful host untuk shimmer [StatusViews.skeletonList] — memegang
+/// [AnimationController] dan membuangnya saat widget dilepas.
+class SkeletonListView extends StatefulWidget {
+  const SkeletonListView({
+    super.key,
+    this.rows = 5,
+    this.rowHeight = 56,
+  });
+
+  final int rows;
+  final double rowHeight;
+
+  @override
+  State<SkeletonListView> createState() => _SkeletonListViewState();
+}
+
+class _SkeletonListViewState extends State<SkeletonListView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final base = colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
+    final highlight = colorScheme.onSurface.withValues(alpha: 0.06);
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      label: StatusLabels.of(context).loading,
+      child: ExcludeSemantics(
+        child: Column(
+          children: [
+            for (var i = 0; i < widget.rows; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: SizedBox(
+                  height: widget.rowHeight,
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      final t = reducedMotion ? 0.25 : _controller.value;
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          gradient: LinearGradient(
+                            begin: Alignment(-1 + 2 * t, 0),
+                            end: Alignment(0 + 2 * t, 0),
+                            colors: [base, highlight, base],
+                            stops: const [0.0, 0.5, 1.0],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
           ],
         ),
       ),

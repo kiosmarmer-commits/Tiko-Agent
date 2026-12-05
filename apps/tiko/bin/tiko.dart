@@ -3231,11 +3231,26 @@ Future<void> main(List<String> argv) async {
           }
           // TUI-P3: progress live — status tool/durasi saat turn berjalan,
           // ringkasan tool setelah respons, Ctrl-C kooperatif membatalkan.
+          // UI-UX-07: streaming token — onTextDelta mengisi buffer teks
+          // balasan dan menampilkan ekor 60 karakter terakhir di baris
+          // status, jadi pengguna melihat jawaban "menulis" secara live
+          // meski TUI belum merender ulang pesan penuh per-token.
           final p = turnProgress;
           final traces = <ToolCallTrace>[];
+          final replyBuffer = StringBuffer();
           final res = await rt.chatWithStatus(
             input,
             confirm: askUser,
+            onTextDelta: p == null
+                ? null
+                : (delta) {
+                    replyBuffer.write(delta);
+                    final text = replyBuffer.toString();
+                    final tail = text.length <= 60
+                        ? text
+                        : text.substring(text.length - 60);
+                    p.status('menulis: ${tail.replaceAll('\n', ' ')}');
+                  },
             onToolStart:
                 p == null ? null : (name) => p.status('tool $name…'),
             onToolTrace: (t) {

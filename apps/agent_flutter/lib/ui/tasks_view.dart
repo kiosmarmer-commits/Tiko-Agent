@@ -53,27 +53,28 @@ class TaskBoardPage extends StatelessWidget {
                 ),
         ),
         if (surfaceSection != null) surfaceSection!,
-        if (loading) StatusViews.loadingBanner(context),
         if (error != null)
           StatusViews.errorBanner(context, error!, onRetry: onRefresh),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= TikoTheme.wideGridBreakpoint;
-              final columns = GridView.count(
-                crossAxisCount: wide ? 4 : 2,
-                childAspectRatio: 0.9,
-                padding: const EdgeInsets.all(12),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                children: [
-                  for (final state in kKanbanStates)
-                    _KanbanColumn(state: state, tasks: _ofState(state)),
-                ],
-              );
-              return columns;
-            },
-          ),
+          child: loading
+              ? StatusViews.skeletonList(context, rows: 6, rowHeight: 64)
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide =
+                        constraints.maxWidth >= TikoTheme.wideGridBreakpoint;
+                    return GridView.count(
+                      crossAxisCount: wide ? 4 : 2,
+                      childAspectRatio: 0.9,
+                      padding: const EdgeInsets.all(12),
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      children: [
+                        for (final state in kKanbanStates)
+                          _KanbanColumn(state: state, tasks: _ofState(state)),
+                      ],
+                    );
+                  },
+                ),
         ),
       ],
     );

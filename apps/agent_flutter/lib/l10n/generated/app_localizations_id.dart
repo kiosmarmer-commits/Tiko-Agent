@@ -242,6 +242,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get themeModeLabel => 'Mode tema';
 
   @override
+  String get textSizeLabel => 'Ukuran teks';
+
+  @override
+  String get textScaleSmall => 'Kecil';
+
+  @override
+  String get textScaleNormal => 'Normal';
+
+  @override
+  String get textScaleLarge => 'Besar';
+
+  @override
+  String get textScaleXl => 'Sangat besar';
+
+  @override
   String get themeSystem => 'Sistem';
 
   @override

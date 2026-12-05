@@ -118,6 +118,34 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
               ListTile(
+                key: const Key('settings-text-scale'),
+                leading: const Icon(Icons.format_size),
+                title: Text(loc.textSizeLabel),
+                subtitle: SegmentedButton<double>(
+                  segments: [
+                    ButtonSegment(
+                      value: 0.85,
+                      label: Text(loc.textScaleSmall),
+                    ),
+                    ButtonSegment(
+                      value: 1.0,
+                      label: Text(loc.textScaleNormal),
+                    ),
+                    ButtonSegment(
+                      value: 1.15,
+                      label: Text(loc.textScaleLarge),
+                    ),
+                    ButtonSegment(
+                      value: 1.3,
+                      label: Text(loc.textScaleXl),
+                    ),
+                  ],
+                  selected: {settings.textScale},
+                  onSelectionChanged: (selection) =>
+                      _update(settings.copyWith(textScale: selection.first)),
+                ),
+              ),
+              ListTile(
                 leading: const Icon(Icons.color_lens_outlined),
                 title: Text(loc.accentColor),
                 subtitle: Wrap(

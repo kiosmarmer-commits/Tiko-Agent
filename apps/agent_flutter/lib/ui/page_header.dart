@@ -41,11 +41,14 @@ class PageHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SimpulTheme.pageTitle.copyWith(fontSize: 18),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: SimpulTheme.pageTitle.copyWith(fontSize: 18),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
