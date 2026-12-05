@@ -178,3 +178,27 @@ Paritas pola bot teams Hermes/Claude Code dalam satu panggilan:
 Tim tersimpan `BotTeamStore` (`data/teams/<id>.json`) dipakai CLI
 (`tiko team`) dan REST (`/v1/teams`); tim tanpa konfigurasi memakai roster
 bawaan (planner, researcher, coder, critic, summarizer).
+
+## 11. Self-model (fase 51–54, 2026-12)
+
+Seri algoritma self-model S1–S12 (fase 51–53) dan keterikatan gate-nya
+(fase 54) terdokumentasi penuh — status, bukti source, dan nama test — di
+[docs/33](33-ROADMAP-SELF-MODEL-ALGORITMA-2026-12.md). Ringkasan modul yang
+relevan untuk self-learning di halaman ini:
+
+- **Self-model lintas domain** — `self_model.dart` (`agent_core`,
+  `SelfModelMaintainer`): pola gagal→sukses semua tool → entri prosedural
+  bertag `self_model` + blok `[MODEL DIRI]` di system prompt (S3).
+- **Hint kontrafaktual** — `counterfactual_hints.dart` (`tiko_runtime`):
+  pasangan cause+fix dari error memory → hint retrieval berkondisi via
+  jalur error recall (S6).
+- **Kalibrasi per-domain + gate** — `domain_calibration.dart` +
+  `self_gate_binding.dart` (`tiko_runtime`): keandalan Laplace per tool;
+  domain buruk → blok verifikasi wajib dan (fase 54) eskalasi approval
+  `allowed` → `needsConfirm` (S10, config `agent.domain_calibration_gate`).
+- **Rekonsiliasi kontradiksi** — `contradiction_reconciler.dart`
+  (`tiko_runtime`): konflik fakta diselesaikan via provenance trust; pihak
+  kalah ditandai `pending`, tidak pernah dihapus (S9).
+
+Semua deterministik tanpa LLM; status jujur per modul (batasan proksi
+telemetri S8, advisory vs gate) ada di docs/33.

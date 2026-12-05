@@ -26,7 +26,7 @@ Setiap klaim diverifikasi langsung ke kode pada snapshot yang sama:
 | **P1.2** | `PlanExecuteOrchestrator` placeholder `outcomes → (selesai)` dan tidak di-wire ke runtime | `agent_core/lib/src/orchestrator.dart:80` (lama): teks statis, tanpa output verifikasi; tanpa pemanggil runtime | ✅ **TERKONFIRMASI → DITANDAI** (§3.3) |
 | **P1.3** | `FinalClaimCritic` menyatakan "verified" hanya karena file ada | `final_claim_critic.dart`: `File(resolved).existsSync()` → `verified` | ✅ **TERKONFIRMASI → DIPERBAIKI** (§3.4) |
 | **P1.4** | `rl_pipeline` hanya koleksi rollout untuk trainer eksternal, bukan training online | `rl_pipeline.dart`: `RolloutTask`/`RolloutResult`/trajectory JSONL saja | ℹ️ Sesuai desain — label jujur di docs |
-| P1.5 | Routine tanpa provenance/freshness validation | Belum ada hash schema versi tool / revalidasi per langkah | ❌ **Terbuka** (terkait P0.1) |
+| P1.5 | Routine tanpa provenance/freshness validation | Belum ada hash schema versi tool / revalidasi per langkah | ✅ **TERKONFIRMASI → DITUTUP** — `RoutineStep.schemaHash` + `routineSpecHash` (`routine.dart`): hash spesifiksi behavioral tool direkam saat capture, replay revalidasi per langkah menandai schema yang berubah di report (test `routine_provenance_test.dart` ROUTINE-PROV-1/2) |
 | **P1.6** | `task.mode` advisory, bukan router eksekusi | `task_classifier.dart:4`: "Output mode hanya *advisory telemetry*" | ℹ️ Sesuai desain — jangan di-oversell di UI |
 | — | Default provider `config/agent.yaml` = `mock`; onboarding harus menjelaskannya | `config/agent.yaml:13`: `default_chat: mock` | ❌ **Terbuka** (wizard onboarding, Fase F) |
 
