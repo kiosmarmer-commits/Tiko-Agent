@@ -3,12 +3,13 @@
 **Terakhir diperbarui:** Desember 2026.
 **Status:** Gelombang 1 (S1–S3) **IMPLEMENTED** (fase 51); Gelombang 2
 (S4–S7) **IMPLEMENTED** (fase 52 — bukti test deterministik di `main`);
-Gelombang 3 (S8–S12) **IMPLEMENTED** (fase 53) dengan catatan jujur:
-S8 memakai proksi telemetri (surfaced→turn sukses/gagal — bukan bukti
-kausal "retrieval mengubah keputusan" penuh), S10/S11 masih
-advisory-telemetry + blok prompt (belum mengikat gate approval/eksekusi
-nyata), S12 opt-in default **off** (`adversarial_twin.enabled: false`)
-karena berbiaya panggilan LLM.
+Gelombang 3 (S8–S12) **IMPLEMENTED** (fase 53); keterikatan gate nyata
+S10/S11 **IMPLEMENTED** (fase 54 — `self_gate_binding.dart`). Catatan
+jujur yang tersisa: S8 memakai proksi telemetri (surfaced→turn
+sukses/gagal — bukan bukti kausal "retrieval mengubah keputusan" penuh),
+S12 masih tool opt-in default **off** (`adversarial_twin.enabled: false`)
+karena berbiaya panggilan LLM, dan gate S11 (`voi_gate_enforce`) opt-in
+default **off** karena mengubah perilaku eksekusi.
 
 ## 0. Konteks dan posisi terhadap roadmap lama
 
@@ -73,8 +74,8 @@ fondasi yang dipakai fase di bawah.
 | S7 | Handoff note terstruktur | Menengah | ✅ selesai — `handoff_note.dart` (`HandoffNote` 4 field wajib STATE/TRIED/DOUBT/NEXT, cap 400 char/field, parse fail-closed field kosong; `HandoffNoteStore` JSON per sesi `<dataDir>/handoff/` dengan nama file disanitasi anti path-escape; tool `handoff_note` risk low); inject di awal sesi lanjutan sebagai `[HANDOFF SESI SEBELUMNYA]` (`RuntimeContext.handoffNoteBlock`); config `agent.handoff_note` (default on); test handoff_note_test.dart |
 | S8 | Value-density memory eviction | Riset | ✅ selesai — `value_density.dart` (`ValueDensityLedger`: usefulness Laplace `(succ+1)/(n+2)` dari telemetri proksi surfaced→turn sukses/gagal, `minSamples` 3, eviksi bertahap cap 8/pass, entri krusial importance ≥0.8 / tag `crucial` diganti pointer `[POINTER]`, bukan dihapus); wiring feedback per-turn + eviction pass tiap 50 turn (`value_density.evicted`); config `agent.value_density` (default on); test value_density_test.dart |
 | S9 | Rekonsiliasi kontradiksi | Riset | ✅ selesai — `contradiction_reconciler.dart` (`ContradictionReconciler.reconcile`: konflik = ownerKey sama + token overlap ≥0.5 + isi beda via marker negasi asimetris / angka beda; resolusi deterministik pakai `ProvenanceTrust.resolveConflict` S5; pihak kalah di-upsert state `pending` — perlu verifikasi, tidak pernah dihapus; scan O(n²) di-cap 500); jadwal pass tiap 40 turn (`contradiction.reconciled`); config `agent.contradiction_reconcile` (default on); test contradiction_reconciler_test.dart |
-| S10 | Kalibrasi ketidakpastian per-domain | Riset | ✅ selesai (advisory-telemetry) — `domain_calibration.dart` (`DomainCalibration`: keandalan Laplace per tool dari observasi tool error/sukses (sumber sama dengan S3), jendela 64, `minSamples` 5; domain buruk < 0.5 → blok `[KALIBRASI DOMAIN — rekam jejak terukur]` "WAJIB verifikasi" di system prompt + report untuk event; belum mengikat gate approval nyata); config `agent.domain_calibration` (default on); test domain_calibration_test.dart |
-| S11 | VOI gating eksplorasi | Riset | ✅ selesai (advisory-telemetry) — `voi_gate.dart` (`VoiGate`: tool eksplorasi dideteksi marker read/search/list/find/grep/dkk; deklarasi VOI = argumen `voi`/`alasan_keputusan`/`reason` string ≥8 char; statistik total + per tool, momen advisory tiap 25 call → event `voi.advisory`, blok `[VOI ADVISORY]` bila rasio deklarasi < 0.3; belum menolak eksekusi) | config `agent.voi_gate` (default on); test voi_gate_test.dart |
+| S10 | Kalibrasi ketidakpastian per-domain | Riset | ✅ selesai (advisory-telemetry) — `domain_calibration.dart` (`DomainCalibration`: keandalan Laplace per tool dari observasi tool error/sukses (sumber sama dengan S3), jendela 64, `minSamples` 5; domain buruk < 0.5 → blok `[KALIBRASI DOMAIN — rekam jejak terukur]` "WAJIB verifikasi" di system prompt + report untuk event; belum mengikat gate approval nyata); config `agent.domain_calibration` (default on); test domain_calibration_test.dart. **Fase 54** — keterikatan gate nyata: `DomainCalibrationGate` (wrapper PermissionGate) mengeskalasi `allowed` → `needsConfirm` untuk tool di domain keandalannya terukur buruk (user wajib verifikasi; hanya mengetatkan, anti-deadlock via re-check per call.id); config `agent.domain_calibration_gate` (default on); test self_gate_binding_test.dart |
+| S11 | VOI gating eksplorasi | Riset | ✅ selesai (advisory-telemetry) — `voi_gate.dart` (`VoiGate`: tool eksplorasi dideteksi marker read/search/list/find/grep/dkk; deklarasi VOI = argumen `voi`/`alasan_keputusan`/`reason` string ≥8 char; statistik total + per tool, momen advisory tiap 25 call → event `voi.advisory`, blok `[VOI ADVISORY]` bila rasio deklarasi < 0.3; belum menolak eksekusi) | config `agent.voi_gate` (default on); test voi_gate_test.dart. **Fase 54** — keterikatan gate nyata (opt-in): `VoiEnforceGate` menolak fail-closed panggilan eksplorasi tanpa deklarasi setelah ≥6 langkah beruntun tanpa deklarasi (counter reset setelah blok/deklarasi; per-sesi; verdict `denied` tidak pernah dilonggarkan); config `agent.voi_gate_enforce` (default **off** — mengubah perilaku eksekusi); test self_gate_binding_test.dart |
 | S12 | Adversarial twin untuk langkah berisiko | Riset | ✅ selesai (opt-in default off) — `adversarial_twin.dart` (`AdversarialTwinEngine.attack`: satu panggilan LLM kedua dengan system prompt adversarial "tugasnya MENYERANG draft"; divergence = 1−Jaccard token draft-vs-serangan; echo flag red-flag bila serangan menggema; fail-closed — draft kosong/serangan kosong/LLM error → exception, tidak pernah menggema draft; budget cap panggilan per UTC-day + cap token per call; tool `adversarial_twin` risk low, event `twin.verdict` bebas-konten); config `adversarial_twin.enabled` default **false**; test adversarial_twin_test.dart |
 
 ## 3. Gelombang 1 — fase 51 (dampak besar, usaha kecil)
@@ -182,13 +183,15 @@ fondasi yang dipakai fase di bawah.
   (perlu verifikasi), tidak pernah dihapus; jadwal pass berkala.
 - **S10 — Kalibrasi per-domain**: confidence per langkah vs realita
   (verify lulus / diterima user / tool error) → peta kalibrasi; domain
-  buruk → verifikasi wajib; domain andal → otonom. Batasan jujur: saat
-  ini **advisory-telemetry + blok prompt**; keterikatan gate approval
-  nyata menyusul setelah data cukup.
+  buruk → verifikasi wajib; domain andal → otonom. **Fase 54**: gate
+  approval nyata terikat — `DomainCalibrationGate` mengeskalasi tool
+  domain-buruk ke konfirmasi user (default on).
 - **S11 — VOI gating**: langkah eksplorasi (baca/search/list) wajib
-  menyatakan keputusan yang akan berubah; implementasi gelombang ini
-  **advisory-telemetry** (pola `task_classifier`) — dihitung, dilaporkan,
-  dan di-inject sebagai blok prompt, belum menolak eksekusi.
+  menyatakan keputusan yang akan berubah; fase 53 = **advisory-telemetry**
+  (pola `task_classifier`). **Fase 54**: gate eksekusi nyata tersedia
+  sebagai opt-in (`agent.voi_gate_enforce`, default off) — setelah 6
+  langkah eksplorasi beruntun tanpa deklarasi, panggilan berikutnya tanpa
+  deklarasi ditolak fail-closed dengan instruksi pemulihan.
 - **S12 — Adversarial twin**: langkah berisiko tinggi → panggilan LLM
   kedua yang bertugas menyerang; divergence draft-vs-serangan jadi sinyal
   kualitas; opt-in ketat (budget, config off). Batasan jujur: saat ini
@@ -199,7 +202,8 @@ fondasi yang dipakai fase di bawah.
 ## 6. Urutan eksekusi dan definisi selesai
 
 - Urutan: S1 → S2 → S3 (satu PR per fase, `vibe/<slug>-d55b0a`) → S4..S7
-  → S8..S12.
+  → S8..S12 → fase 54 (keterikatan gate nyata S10/S11,
+  `self_gate_binding.dart`).
 - Definisi selesai per fase: analizer bersih (`--fatal-warnings`), test
   deterministik baru lulus tanpa jaringan, suite paket terdampak lulus,
   `audit_empty_catch` + `audit_docs_index` PASS, entri CHANGELOG
@@ -207,3 +211,7 @@ fondasi yang dipakai fase di bawah.
   statusnya.
 - Setiap fase menambah status ✅ pada tabel §2 beserta ringkasan bukti
   (lokasi source + nama test), mengikuti pola docs/15.
+- Fase 54 menutup batasan "belum mengikat gate nyata" untuk S10/S11.
+  Batasan yang tersisa (jujur): S8 tetap proksi telemetri; S12 tetap tool
+  opt-in (belum pemanggilan otomatis untuk langkah berisiko tinggi);
+  gate S11 opt-in default off.

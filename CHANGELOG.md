@@ -105,6 +105,16 @@ wajib.
   `adversarial_twin` opt-in, `adversarial_twin.enabled` default **false**
   — LLM kedua menyerang draft berisiko tinggi; divergence + echo flag;
   budget cap harian; event bebas-konten; fail-closed).
+- Fase 54 — keterikatan gate nyata self-model S10/S11 (docs/33):
+  `DomainCalibrationGate` (`agent.domain_calibration_gate` default on —
+  tool di domain dengan keandalan terukur buruk dieskalasi
+  `allowed` → `needsConfirm`; verifikasi user wajib; hanya mengetatkan,
+  anti-deadlock via re-check per call.id; event
+  `calibration.gate_escalated` bebas-konten) dan `VoiEnforceGate`
+  (`agent.voi_gate_enforce` default **off** — setelah 6 langkah eksplorasi
+  beruntun tanpa deklarasi VOI, panggilan eksplorasi berikutnya tanpa
+  deklarasi ditolak fail-closed dengan instruksi pemulihan; counter reset
+  setelah blok/deklarasi; per-sesi; event `voi.blocked` bebas-konten).
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 

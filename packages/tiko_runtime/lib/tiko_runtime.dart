@@ -89,3 +89,4 @@ export 'src/contradiction_reconciler.dart';
 export 'src/domain_calibration.dart';
 export 'src/voi_gate.dart';
 export 'src/adversarial_twin.dart';
+export 'src/self_gate_binding.dart';

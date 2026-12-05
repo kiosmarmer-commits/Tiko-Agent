@@ -27,6 +27,7 @@ import 'contradiction_reconciler.dart';
 import 'counterfactual_hints.dart';
 import 'domain_calibration.dart';
 import 'handoff_note.dart';
+import 'self_gate_binding.dart';
 import 'value_density.dart';
 import 'voi_gate.dart';
 import 'interoception.dart';
@@ -4326,10 +4327,21 @@ class TikoRuntime {
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
 
-      final sessionGate = _TirithPreGate(
-        gateOverride ?? _botGate(boundBot),
-        tirith,
-        channel,
+      final sessionGate = VoiEnforceGate(
+        inner: DomainCalibrationGate(
+          inner: _TirithPreGate(
+            gateOverride ?? _botGate(boundBot),
+            tirith,
+            channel,
+          ),
+          calibration: domainCalibration,
+          enabled: config.agentDomainCalibration &&
+              config.agentDomainCalibrationGate,
+          onEvent: events.emit,
+        ),
+        voi: voiGate,
+        enabled: config.agentVoiGate && config.agentVoiGateEnforce,
+        onEvent: events.emit,
       );
       final toolExecutor = toolHookExecutor ??
           _withToolHooks(
