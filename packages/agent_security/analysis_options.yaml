@@ -1,0 +1,7 @@
+# Gerbang analisis tambahan untuk paket keamanan: larang tipe raw agar
+# batas-batas trust boundary selalu bertipe eksplisit.
+include: ../../analysis_options.yaml
+
+analyzer:
+  language:
+    strict-raw-types: true

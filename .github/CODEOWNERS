@@ -1,0 +1,8 @@
+# Pemilik area — review otomatis diminta saat path berikut berubah.
+# Sesuaikan username/tim bila keanggotaan berubah.
+*                         @kiosmarmer-commits
+
+# Area kritikal: runtime inti, keamanan, dan gerbang API.
+/packages/tiko_runtime/   @kiosmarmer-commits
+/packages/agent_security/ @kiosmarmer-commits
+/packages/agent_gateway/  @kiosmarmer-commits
