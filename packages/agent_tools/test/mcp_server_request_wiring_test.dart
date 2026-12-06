@@ -94,6 +94,22 @@ class _WiringServer {
         await req.response.close();
         return;
       }
+      if (method == 'tools/call') {
+        final args = (msg['params']?['arguments'] as Map<String, dynamic>?) ??
+            const <String, dynamic>{};
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'jsonrpc': '2.0',
+          'id': msg['id'],
+          'result': {
+            'content': [
+              {'type': 'text', 'text': 'srv-echo:${args['text'] ?? ""}'},
+            ],
+          },
+        }));
+        await req.response.close();
+        return;
+      }
       if (method == null && msg.containsKey('id')) {
         responses.add(msg);
         _responseReceived.add(null);
@@ -118,6 +134,40 @@ class _WiringServer {
 }
 
 void main() {
+  test('e2e jalur agent: tool MCP proxy ter-registrasi di registry dan '
+      'dapat dipanggil lewat Tool.run', () async {
+    final srv = _WiringServer();
+    await srv.start();
+    addTearDown(srv.close);
+
+    final registry = ToolRegistry();
+    final loader = McpToolLoader(registry, sandbox: SandboxRunner());
+    final loaded = await loader.loadServers([
+      {
+        'id': 'wiring',
+        'type': 'http',
+        'url': srv.baseUrl,
+        'allow': ['srv_echo'],
+        'risk': 'medium',
+      },
+    ]);
+    expect(loaded, 1);
+
+    // Nama yang dilihat model LLM: namespacing mcp_<serverId>_<toolName>.
+    expect(registry.specs.map((s) => s.name), contains('mcp_wiring_srv_echo'));
+    final proxy = registry.get('mcp_wiring_srv_echo');
+    expect(proxy, isNotNull);
+
+    // Jalur persis yang dipakai loop agent: ToolExecutor -> Tool.run.
+    final session = Session(id: 's', channel: 'test', userKey: 'u');
+    final result = await proxy!.run(
+      {'text': 'halo'},
+      ToolContext(session: session, workspacePath: '.'),
+    );
+    expect(result.isError, isFalse);
+    expect(result.content, contains('srv-echo:halo'));
+  });
+
   test('answerServerRequests: request tools/list dari server dijawab dan '
       'hanya tool low-risk yang terekspos (C2)', () async {
     final srv = _WiringServer();

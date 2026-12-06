@@ -267,6 +267,15 @@ class McpServerConfig {
     this.oauthClientId,
     this.oauthClientSecretRef,
     this.oauthScopes = const [],
+    this.oauthGrantType = 'client_credentials',
+    this.oauthServerUrl,
+    this.oauthAuthorizationUrl,
+    this.oauthRegistrationUrl,
+    this.oauthRedirectPort = 0,
+    this.oauthAuthMethod = 'auto',
+    this.oauthUseDiscovery = true,
+    this.oauthUsePkce = true,
+    this.oauthTokenStore,
   });
 
   final String id;
@@ -308,10 +317,42 @@ class McpServerConfig {
   /// OAuth scopes requested from the token endpoint.
   final List<String> oauthScopes;
 
+  /// Grant OAuth: `client_credentials` (default) atau `authorization_code`
+  /// (login browser + PKCE, kompatibel Gmail/Notion/Slack).
+  final String oauthGrantType;
+
+  /// URL dasar server MCP untuk discovery RFC 9728 + Resource Indicator
+  /// RFC 8707; null berarti pakai [url].
+  final String? oauthServerUrl;
+
+  /// Endpoint otorisasi manual (melewati discovery); null = discovery.
+  final String? oauthAuthorizationUrl;
+
+  /// Endpoint registrasi dinamis manual (RFC 7591); null = discovery.
+  final String? oauthRegistrationUrl;
+
+  /// Port redirect loopback; 0 = ephemeral (disarankan).
+  final int oauthRedirectPort;
+
+  /// Cara mengirim kredensial klien: `auto|basic|post|none`.
+  final String oauthAuthMethod;
+
+  /// Coba metadata discovery (RFC 9728 + RFC 8414) bila endpoint manual
+  /// belum lengkap.
+  final bool oauthUseDiscovery;
+
+  /// PKCE S256 (RFC 7636); wajib untuk public client.
+  final bool oauthUsePkce;
+
+  /// Path file JSON (mode 0600) penyimpanan token antar proses; null =
+  /// runtime memakai path default di dataDir.
+  final String? oauthTokenStore;
+
   bool get hasOauth =>
-      oauthTokenUrl != null &&
-      oauthClientId != null &&
-      oauthClientSecretRef != null;
+      oauthGrantType == 'authorization_code' ||
+      (oauthTokenUrl != null &&
+          oauthClientId != null &&
+          oauthClientSecretRef != null);
 }
 
 /// Typed, validated configuration (PRD P0: typed config schema).
@@ -2437,6 +2478,15 @@ class TikoConfig {
         var oauthTokenUrl = '';
         var oauthClientId = '';
         var oauthClientSecretRef = '';
+        var oauthGrantType = 'client_credentials';
+        String? oauthServerUrl;
+        String? oauthAuthorizationUrl;
+        String? oauthRegistrationUrl;
+        var oauthRedirectPort = 0;
+        var oauthAuthMethod = 'auto';
+        var oauthUseDiscovery = true;
+        var oauthUsePkce = true;
+        String? oauthTokenStore;
         final oauthScopes = <String>[];
         final oauthValue = entry['oauth'];
         if (oauthValue != null) {
@@ -2447,47 +2497,188 @@ class TikoConfig {
             issues.add(ConfigIssue('$path.oauth', 'harus berupa mapping'));
             valid = false;
           } else {
-            final tokenUrlValue = oauthValue['token_url'];
-            final clientIdValue = oauthValue['client_id'];
-            final clientSecretValue = oauthValue['client_secret'];
-            final scopesValue = oauthValue['scopes'];
-            if (tokenUrlValue is! String || tokenUrlValue.trim().isEmpty) {
-              issues.add(ConfigIssue('$path.oauth.token_url', 'wajib berupa URL token endpoint'));
-              valid = false;
-            } else {
-              final uri = Uri.tryParse(tokenUrlValue);
-              if (uri == null ||
-                  !const {'http', 'https'}.contains(uri.scheme) ||
-                  uri.host.isEmpty ||
-                  uri.userInfo.isNotEmpty ||
-                  uri.hasFragment ||
-                  RegExp(r'[\x00-\x20\x7F]').hasMatch(tokenUrlValue)) {
-                issues.add(ConfigIssue(
-                  '$path.oauth.token_url',
-                  'harus berupa URL HTTP/HTTPS tanpa user-info, fragment, atau karakter kontrol',
-                ));
-                valid = false;
-              } else {
-                oauthTokenUrl = tokenUrlValue;
-              }
-            }
-            if (clientIdValue is! String || clientIdValue.trim().isEmpty || clientIdValue.length > 128) {
-              issues.add(ConfigIssue('$path.oauth.client_id', 'wajib berupa string 1-128 karakter'));
-              valid = false;
-            } else {
-              oauthClientId = clientIdValue;
-            }
-            if (clientSecretValue is! String ||
-                !RegExp(r'^env:[A-Z_][A-Z0-9_]{0,127}$').hasMatch(clientSecretValue)) {
+            final grantValue = oauthValue['grant_type'] ?? 'client_credentials';
+            if (grantValue is! String ||
+                !const {'client_credentials', 'authorization_code'}.contains(grantValue)) {
               issues.add(ConfigIssue(
-                '$path.oauth.client_secret',
-                "gunakan SecretRef 'env:NAMA_VAR', jangan menulis secret di file",
+                '$path.oauth.grant_type',
+                "harus 'client_credentials' atau 'authorization_code'",
               ));
               valid = false;
             } else {
-              oauthClientSecretRef = clientSecretValue;
+              oauthGrantType = grantValue;
             }
-            if (scopesValue != null) {
+            bool safeOptionalUrl(String key) {
+              final value = oauthValue[key];
+              if (value == null) return true;
+              if (value is! String || value.trim().isEmpty) {
+                issues.add(ConfigIssue('$path.oauth.$key', 'harus berupa URL non-kosong atau dihilangkan'));
+                return false;
+              }
+              final parsed = Uri.tryParse(value);
+              if (parsed == null ||
+                  !const {'http', 'https'}.contains(parsed.scheme) ||
+                  parsed.host.isEmpty ||
+                  parsed.userInfo.isNotEmpty ||
+                  parsed.hasFragment ||
+                  RegExp(r'[\x00-\x20\x7F]').hasMatch(value)) {
+                issues.add(ConfigIssue(
+                  '$path.oauth.$key',
+                  'harus berupa URL HTTP/HTTPS tanpa user-info, fragment, atau karakter kontrol',
+                ));
+                return false;
+              }
+              return true;
+            }
+            if (grantValue == 'authorization_code') {
+              // PKCE + discovery: token_url/client_id/secret semuanya
+              // opsional (public client + DCR RFC 7591).
+              final serverUrlValue = oauthValue['server_url'];
+              if (serverUrlValue != null) {
+                if (serverUrlValue is! String || serverUrlValue.trim().isEmpty) {
+                  issues.add(ConfigIssue('$path.oauth.server_url', 'harus berupa URL non-kosong atau dihilangkan'));
+                  valid = false;
+                } else {
+                  final parsed = Uri.tryParse(serverUrlValue);
+                  if (parsed == null ||
+                      !const {'http', 'https'}.contains(parsed.scheme) ||
+                      parsed.host.isEmpty ||
+                      parsed.userInfo.isNotEmpty ||
+                      parsed.hasFragment ||
+                      RegExp(r'[\x00-\x20\x7F]').hasMatch(serverUrlValue)) {
+                    issues.add(ConfigIssue(
+                      '$path.oauth.server_url',
+                      'harus berupa URL HTTP/HTTPS tanpa user-info, fragment, atau karakter kontrol',
+                    ));
+                    valid = false;
+                  } else {
+                    oauthServerUrl = serverUrlValue;
+                  }
+                }
+              }
+              for (final key in const ['authorization_url', 'registration_url', 'token_url']) {
+                if (!safeOptionalUrl(key)) {
+                  valid = false;
+                } else if (oauthValue[key] is String) {
+                  if (key == 'authorization_url') {
+                    oauthAuthorizationUrl = oauthValue[key] as String;
+                  } else if (key == 'registration_url') {
+                    oauthRegistrationUrl = oauthValue[key] as String;
+                  } else {
+                    oauthTokenUrl = oauthValue[key] as String;
+                  }
+                }
+              }
+              final clientIdValue = oauthValue['client_id'];
+              if (clientIdValue != null) {
+                if (clientIdValue is! String || clientIdValue.length > 128) {
+                  issues.add(ConfigIssue('$path.oauth.client_id', 'harus berupa string 0-128 karakter'));
+                  valid = false;
+                } else {
+                  oauthClientId = clientIdValue;
+                }
+              }
+              final clientSecretValue = oauthValue['client_secret'];
+              if (clientSecretValue != null) {
+                if (clientSecretValue is! String ||
+                    !RegExp(r'^env:[A-Z_][A-Z0-9_]{0,127}$').hasMatch(clientSecretValue)) {
+                  issues.add(ConfigIssue(
+                    '$path.oauth.client_secret',
+                    "gunakan SecretRef 'env:NAMA_VAR', jangan menulis secret di file",
+                  ));
+                  valid = false;
+                } else {
+                  oauthClientSecretRef = clientSecretValue;
+                }
+              }
+              final redirectPortValue = oauthValue['redirect_port'];
+              if (redirectPortValue != null &&
+                  (redirectPortValue is! int || redirectPortValue < 0 || redirectPortValue > 65535)) {
+                issues.add(ConfigIssue('$path.oauth.redirect_port', 'harus berupa bilangan bulat 0-65535'));
+                valid = false;
+              } else if (redirectPortValue is int) {
+                oauthRedirectPort = redirectPortValue;
+              }
+              final authMethodValue = oauthValue['auth_method'];
+              if (authMethodValue != null &&
+                  (authMethodValue is! String ||
+                      !const {'auto', 'basic', 'post', 'none'}.contains(authMethodValue))) {
+                issues.add(ConfigIssue('$path.oauth.auth_method', "harus 'auto', 'basic', 'post', atau 'none'"));
+                valid = false;
+              } else if (authMethodValue is String) {
+                oauthAuthMethod = authMethodValue;
+              }
+              for (final pair in const [
+                ('use_discovery', true),
+                ('use_pkce', true),
+              ]) {
+                final flagValue = oauthValue[pair.$1];
+                if (flagValue != null && flagValue is! bool) {
+                  issues.add(ConfigIssue('$path.oauth.${pair.$1}', 'harus boolean'));
+                  valid = false;
+                } else if (flagValue is bool) {
+                  if (pair.$1 == 'use_discovery') {
+                    oauthUseDiscovery = flagValue;
+                  } else {
+                    oauthUsePkce = flagValue;
+                  }
+                }
+              }
+              final tokenStoreValue = oauthValue['token_store'];
+              if (tokenStoreValue != null) {
+                if (tokenStoreValue is! String ||
+                    tokenStoreValue.trim().isEmpty ||
+                    tokenStoreValue.length > 4096 ||
+                    tokenStoreValue.contains('\u0000')) {
+                  issues.add(ConfigIssue('$path.oauth.token_store', 'harus berupa path file non-kosong'));
+                  valid = false;
+                } else {
+                  oauthTokenStore = tokenStoreValue;
+                }
+              }
+            } else {
+              final tokenUrlValue = oauthValue['token_url'];
+              final clientIdValue = oauthValue['client_id'];
+              final clientSecretValue = oauthValue['client_secret'];
+              if (tokenUrlValue is! String || tokenUrlValue.trim().isEmpty) {
+                issues.add(ConfigIssue('$path.oauth.token_url', 'wajib berupa URL token endpoint'));
+                valid = false;
+              } else {
+                final uri = Uri.tryParse(tokenUrlValue);
+                if (uri == null ||
+                    !const {'http', 'https'}.contains(uri.scheme) ||
+                    uri.host.isEmpty ||
+                    uri.userInfo.isNotEmpty ||
+                    uri.hasFragment ||
+                    RegExp(r'[\x00-\x20\x7F]').hasMatch(tokenUrlValue)) {
+                  issues.add(ConfigIssue(
+                    '$path.oauth.token_url',
+                    'harus berupa URL HTTP/HTTPS tanpa user-info, fragment, atau karakter kontrol',
+                  ));
+                  valid = false;
+                } else {
+                  oauthTokenUrl = tokenUrlValue;
+                }
+              }
+              if (clientIdValue is! String || clientIdValue.trim().isEmpty || clientIdValue.length > 128) {
+                issues.add(ConfigIssue('$path.oauth.client_id', 'wajib berupa string 1-128 karakter'));
+                valid = false;
+              } else {
+                oauthClientId = clientIdValue;
+              }
+              if (clientSecretValue is! String ||
+                  !RegExp(r'^env:[A-Z_][A-Z0-9_]{0,127}$').hasMatch(clientSecretValue)) {
+                issues.add(ConfigIssue(
+                  '$path.oauth.client_secret',
+                  "gunakan SecretRef 'env:NAMA_VAR', jangan menulis secret di file",
+                ));
+                valid = false;
+              } else {
+                oauthClientSecretRef = clientSecretValue;
+              }
+            }
+            if (oauthValue['scopes'] != null) {
+              final scopesValue = oauthValue['scopes'];
               if (scopesValue is! YamlList ||
                   scopesValue.length > 32 ||
                   scopesValue.any((v) => v is! String || v.isEmpty || v.length > 128)) {
@@ -2517,6 +2708,15 @@ class TikoConfig {
             oauthClientId: oauthClientId.isEmpty ? null : oauthClientId,
             oauthClientSecretRef: oauthClientSecretRef.isEmpty ? null : oauthClientSecretRef,
             oauthScopes: oauthScopes,
+            oauthGrantType: oauthGrantType,
+            oauthServerUrl: oauthServerUrl,
+            oauthAuthorizationUrl: oauthAuthorizationUrl,
+            oauthRegistrationUrl: oauthRegistrationUrl,
+            oauthRedirectPort: oauthRedirectPort,
+            oauthAuthMethod: oauthAuthMethod,
+            oauthUseDiscovery: oauthUseDiscovery,
+            oauthUsePkce: oauthUsePkce,
+            oauthTokenStore: oauthTokenStore,
           ));
         }
       }

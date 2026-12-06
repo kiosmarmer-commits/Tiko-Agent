@@ -110,7 +110,35 @@ Setiap proxy diberi nama `mcp_<serverId>_<originalToolName>`. Built-in tidak dap
 
 `HttpMcpClient` menangani initialize/session ID, header `mcp-session-id` dan `mcp-protocol-version`, JSON tunggal/batch, SSE pada respons POST, serta GET SSE opsional untuk notifikasi server-to-client. Runtime config mendukung `protocol_version` per server HTTP (default `2025-11-25`, baseline); negosiasi selaras stdio: client mencoba versi modern `2026-07-28` lebih dulu, lalu jatuh ke baseline bila server menolak (RPC error/HTTP 4xx) atau menurunkan versi lewat hasil initialize; versi hasil negosiasi dipakai pada request berikutnya, GET, dan DELETE. Read-only JSON-RPC methods memiliki retry terbatas (default 2, atur melalui `max_read_retries` bernilai 0–3) untuk network exception atau status HTTP transient (408/425/429/502/503/504); `tools/call` dan notifications tidak diulang. Notifikasi GET tersedia melalui `serverEvents` dan `notifications`; server-initiated JSON-RPC request ber-ID di-dispatch ke `McpServerRequestHandler` (via `EnhancedHttpMcpClient`) dan dijawab dengan POST JSON-RPC kembali ke endpoint: `tools/call`, `tools/list`, `resources/list`, `resources/read`, dan `sampling/createMessage` (callback `onSampling`, rate limit `maxSamplingPerMinute`, default 10/menit; tanpa callback ditolak -32601, melebihi kuota ditolak -32005). Event SSE dibatasi 256 KiB secara default dan daftar diagnostik menyimpan maksimal 100 item terbaru. Stream diputus saat close dan session DELETE dicoba best-effort.
 
-**Belum didukung:** resume/cursor untuk GET SSE; OAuth dynamic client registration. Retry `tools/call` sengaja tidak transparan karena operasi bisa non-idempotent. Auth tetap header SecretRef statis. URL HTTP admin-configured menolak user-info/fragment/control chars, tetapi loader tidak menerapkan `SsrfGuard`; hanya operator tepercaya boleh mengubah URL dan jaringan deployment harus membatasi egress. Jalur aktif adalah `http_client.dart` (`HttpMcpClient`); API standalone legacy `mcp/streamable_http.dart` sudah dihapus karena tidak pernah dipakai `McpToolLoader`.
+**Auth HTTP:** empat jalur, semuanya per-server di `mcp.servers[].oauth` / `headers`
+(dengan SecretRef `env:VAR`, tanpa secret mentah di config):
+
+1. **Header statis** — `headers: {Authorization: env:VAR}` untuk server ber-API-key
+   (Context7, GitHub remote PAT, Slack webhook, dll.).
+2. **OAuth client_credentials** (machine-to-machine) — `oauth.token_url` +
+   `client_id` + `client_secret` (SecretRef); token di-cache, refresh otomatis
+   satu kali setelah 401 (`McpOAuthClientCredentials`).
+3. **OAuth authorization_code + PKCE** (login browser) — `oauth.grant_type:
+   authorization_code`; discovery RFC 9728 → RFC 8414, dynamic client
+   registration RFC 7591 (opsional, `client_id`/secret boleh kosong untuk
+   public client), PKCE S256 RFC 7636, resource indicator RFC 8707 pada
+   request authorize+token, refresh token, token store JSON 0600
+   (`McpOAuthAuthorizationCode`). Kompatibel dengan server ber-OAuth seperti
+   Google Workspace/Gmail (yang tidak menyediakan DCR — pakai client_id
+   statis) dan Notion/Slack. Lihat docs/36 untuk panduan per server.
+4. **GET SSE resume** — client menyimpan `Last-Event-ID` dan mengirimkannya
+   pada (re)connect sehingga server dapat me-resume stream notifikasi.
+
+**Belum didukung:** Client ID Metadata Documents (CIMD, metode registrasi
+ yang disarankan spec 2025-11-25; DCR masih jalur fallback valid per spec),
+ OAuth device-code grant, step-up authorization. Retry `tools/call` sengaja
+ tidak transparan karena operasi bisa non-idempotent. URL HTTP
+ admin-configured menolak user-info/fragment/control chars, tetapi loader
+ tidak menerapkan `SsrfGuard`; hanya operator tepercaya boleh mengubah URL
+ dan jaringan deployment harus membatasi egress. Jalur aktif adalah
+ `http_client.dart` (`HttpMcpClient`); API standalone legacy
+ `mcp/streamable_http.dart` sudah dihapus karena tidak pernah dipakai
+ `McpToolLoader`.
 
 ### Tiko sebagai MCP Server
 

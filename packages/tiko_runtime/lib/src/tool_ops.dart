@@ -219,7 +219,42 @@ class ToolOps {
         }
       }
       Map<String, dynamic>? resolvedOauth;
-      if (server.hasOauth) {
+      if (server.hasOauth &&
+          server.oauthGrantType == 'authorization_code') {
+        // Public client + DCR: secret opsional; bila diisi wajib resolvable.
+        String? resolvedSecret;
+        if (server.oauthClientSecretRef != null) {
+          resolvedSecret = TikoConfig.resolveSecretRef(
+            server.oauthClientSecretRef!,
+            env: _rt.mcpEnvironment,
+          );
+          if (resolvedSecret == null) missingSecret = true;
+        }
+        final serverUrl = server.oauthServerUrl ?? server.url ?? '';
+        if (serverUrl.isEmpty) {
+          missingSecret = true;
+        } else {
+          resolvedOauth = {
+            'grant_type': 'authorization_code',
+            'server_url': serverUrl,
+            if (server.oauthAuthorizationUrl != null)
+              'authorization_url': server.oauthAuthorizationUrl,
+            if (server.oauthTokenUrl != null)
+              'token_url': server.oauthTokenUrl,
+            if (server.oauthRegistrationUrl != null)
+              'registration_url': server.oauthRegistrationUrl,
+            'client_id': server.oauthClientId ?? '',
+            if (resolvedSecret != null) 'client_secret': resolvedSecret,
+            if (server.oauthScopes.isNotEmpty) 'scopes': server.oauthScopes,
+            'redirect_port': server.oauthRedirectPort,
+            'auth_method': server.oauthAuthMethod,
+            'use_discovery': server.oauthUseDiscovery,
+            'use_pkce': server.oauthUsePkce,
+            'token_store': server.oauthTokenStore ??
+                p.join(_rt.dataDir, 'mcp_oauth_${server.id}.json'),
+          };
+        }
+      } else if (server.hasOauth) {
         final secret = TikoConfig.resolveSecretRef(
           server.oauthClientSecretRef!,
           env: _rt.mcpEnvironment,
@@ -228,6 +263,7 @@ class ToolOps {
           missingSecret = true;
         } else {
           resolvedOauth = {
+            'grant_type': 'client_credentials',
             'token_url': server.oauthTokenUrl,
             'client_id': server.oauthClientId,
             'client_secret': secret,

@@ -94,6 +94,79 @@ security:
     expect(entry['protocol_version'], '2025-11-25');
   });
 
+  test('upsert http oauth authorization_code: grant_type + secret env + parser paritas',
+      () async {
+    final result = await manager.upsert({
+      'id': 'gmail',
+      'type': 'http',
+      'url': 'https://gmailmcp.googleapis.com/mcp/v1',
+      'allow': ['send_email'],
+      'risk': 'high',
+      'oauth_grant_type': 'authorization_code',
+      'oauth_client_id': 'tiko-agent.apps.googleusercontent.com',
+      'oauth_client_secret': 'GOCSPX-rahasia',
+      'oauth_scopes': ['https://mail.google.com/'],
+      'oauth_auth_method': 'post',
+    });
+    expect(result['ok'], isTrue);
+
+    final yaml = File(configPath).readAsStringSync();
+    expect(yaml.contains('GOCSPX-rahasia'), isFalse,
+        reason: 'secret oauth tidak boleh masuk config');
+    expect(yaml.contains('grant_type'), isTrue);
+    expect(
+        yaml.contains('env:TIKO_MCP_GMAIL_OAUTH_SECRET'), isTrue);
+
+    final (cfg, issues) = TikoConfig.load(configPath);
+    expect(issues.where((i) => i.fatal), isEmpty, reason: '$issues');
+    final server = cfg.mcpServers.single;
+    expect(server.oauthGrantType, 'authorization_code');
+    expect(server.hasOauth, isTrue);
+    expect(server.oauthClientId, 'tiko-agent.apps.googleusercontent.com');
+    expect(server.oauthClientSecretRef, 'env:TIKO_MCP_GMAIL_OAUTH_SECRET');
+    expect(server.oauthAuthMethod, 'post');
+
+    final snap = manager.snapshot();
+    final entry = snap['servers']
+        .firstWhere((s) => s['id'] == 'gmail') as Map<String, dynamic>;
+    expect((entry['oauth'] as Map)['grant_type'], 'authorization_code');
+  });
+
+  test('upsert menolak oauth_grant_type dan auth_method tidak valid', () async {
+    expect(
+      () => manager.upsert({
+        'id': 'srv',
+        'type': 'http',
+        'url': 'https://mcp.example.com/mcp',
+        'allow': ['t'],
+        'oauth_grant_type': 'password',
+      }),
+      throwsArgumentError,
+    );
+    expect(
+      () => manager.upsert({
+        'id': 'srv',
+        'type': 'http',
+        'url': 'https://mcp.example.com/mcp',
+        'allow': ['t'],
+        'oauth_grant_type': 'authorization_code',
+        'oauth_auth_method': 'digest',
+      }),
+      throwsArgumentError,
+    );
+    expect(
+      () => manager.upsert({
+        'id': 'srv',
+        'type': 'http',
+        'url': 'https://mcp.example.com/mcp',
+        'allow': ['t'],
+        'oauth_grant_type': 'authorization_code',
+        'oauth_redirect_port': 70000,
+      }),
+      throwsArgumentError,
+    );
+  });
+
   test('validasi menolak input tidak valid (fail-closed)', () async {
     // id tidak cocok regex config.
     expect(

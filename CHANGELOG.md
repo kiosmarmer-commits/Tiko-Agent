@@ -39,6 +39,17 @@ wajib.
   `loadCorpus`/`parseCorpus`; runner-agnostic via kontrak `McpToolServer`
   (stdio + Streamable HTTP), pola MCPMark/MCP-Universe tanpa LLM-as-judge.
   Test: `mcp_eval_harness_test.dart` (14).
+- Kompatibilitas MCP eksternal penuh (docs/36): grant OAuth
+  `authorization_code` (login browser + PKCE S256 + discovery RFC 9728→8414
+  + DCR RFC 7591 + resource indicator RFC 8707 + refresh token + token
+  store 0600) kini dapat dikonfigurasi dari YAML `mcp.servers[].oauth`
+  (`grant_type`, `server_url`, `authorization_url`, `registration_url`,
+  `redirect_port`, `auth_method`, `use_discovery`, `use_pkce`) dan GUI
+  `mcp_config_manager` — membuka Gmail/Google Workspace resmi (tanpa DCR,
+  client_id/secret statis), Notion, Slack, dan server MCP ber-OAuth lain.
+  Panduan koneksi per server populer + matriks kompatibilitas: docs/36.
+  Test: `tiko_config_test.dart` (4 baru), `mcp_config_manager_test.dart`
+  (2 baru), `mcp_and_search_test.dart` (2 baru).
 - Triase wiring tool parity Hermes: 12 kelas tool yang sebelumnya hanya ada
   kelas+test tanpa registrasi kini ter-wiring di runtime via
   `createExternalParityTools` (gating env/platform teruji deterministik):
@@ -233,6 +244,10 @@ wajib.
 
 ### Fixed
 
+- Koreksi docs/03: klaim "resume/cursor GET SSE" dan "OAuth dynamic client
+  registration belum didukung" sudah basi — GET SSE resume via
+  `Last-Event-ID` dan engine authorization_code+PKCE+DCR sudah ada di
+  kode; bagian Auth HTTP ditulis ulang merujuk docs/36.
 - Audit wiring menyeluruh menemukan 4 file mati (nol referensi produksi dan
   test) dan menghapusnya: `agent_tools/src/web_search_tool.dart` (duplikat tua
   `WebSearchTool` — jalur wired adalah `web_search.dart` 9-provider via
