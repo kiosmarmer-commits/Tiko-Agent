@@ -226,16 +226,15 @@ class ChatController extends ChangeNotifier {
     busy = true;
     _activeSessionKey = sk;
     activityPhase = AgentActivityPhase.submitting;
-    // C2 Chat-UX: lampiran ditampilkan jujur sebagai ringkasan di gelembung
-    // user (isi file nyata diekspansi runtime menjadi konteks `[lampiran:]`).
-    // Gambar juga disimpan sebagai data URI agar bubble user menampilkan
+    // C2 Chat-UX: teks pesan user tetap murni prompt — lampiran dirender
+    // terpisah dari `message['attachments']` (chip file / thumbnail gambar)
+    // sehingga tidak ada ringkasan yang tertanam di teks (dan tidak ikut
+    // terkirim ulang saat edit-resend/regenerate).
+    // Gambar disimpan sebagai data URI agar bubble user menampilkan
     // pratinjau thumbnail, bukan hanya nama file.
-    final label = attachments.isEmpty
-        ? t
-        : '$t\n📎 ${attachments.map((a) => a.name).join(', ')}';
     messages.add({
       'role': 'user',
-      'text': label,
+      'text': t,
       'ts': DateTime.now().toIso8601String(),
       if (attachments.isNotEmpty)
         'attachments': jsonEncode([

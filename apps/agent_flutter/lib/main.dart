@@ -2604,16 +2604,7 @@ class _ChatPageState extends State<_ChatPage> {
     final attachments = isLastUser
         ? ChatController.attachmentsFromRaw(chat.messages[index]['attachments'])
         : const <ChatAttachmentPayload>[];
-    // Ringkasan lampiran ('📎 ...') pada gelembung user adalah label
-    // turunan, bukan bagian prompt — dibuang sebelum kirim ulang.
-    var prompt = value;
-    if (attachments.isNotEmpty) {
-      prompt = value
-          .split('\n')
-          .where((line) => !line.trimLeft().startsWith('\u{1F4CE}'))
-          .join('\n')
-          .trim();
-    }
+    final prompt = value.trim();
     if (prompt.isEmpty) return;
     if (isLastUser) {
       chat.messages.removeRange(index, chat.messages.length);

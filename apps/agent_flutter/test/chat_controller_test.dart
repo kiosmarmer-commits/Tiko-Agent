@@ -258,10 +258,10 @@ void main() {
     ]);
 
     expect(client.recordedAttachments.single.single.name, 'laporan.md');
-    expect(
-      controller.messages.any((m) => m['text'].toString().contains('laporan.md')),
-      isTrue,
-    );
+    final userBubble = controller.messages
+        .singleWhere((m) => m['role'] == 'user' && m['text'] == 'analisis ini');
+    expect(userBubble['attachments'].toString(), contains('laporan.md'));
+    expect(userBubble['text'], 'analisis ini');
     expect(controller.messages.last['text'], 'hasil lampiran');
   });
 

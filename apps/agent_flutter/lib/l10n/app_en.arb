@@ -624,22 +624,6 @@
       }
     }
   },
-  "positiveCount": "👍 {n}",
-  "@positiveCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "negativeCount": "👎 {n}",
-  "@negativeCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "gateHistoryTitle": "Gate history: {slug}",
   "@gateHistoryTitle": {
     "placeholders": {
@@ -649,7 +633,7 @@
     }
   },
   "noGateHistory": "No gate history yet.",
-  "feedbackPositiveTooltip": "👍 Feedback for {slug}",
+  "feedbackPositiveTooltip": "Positive feedback for {slug}",
   "@feedbackPositiveTooltip": {
     "placeholders": {
       "slug": {
@@ -657,7 +641,7 @@
       }
     }
   },
-  "feedbackNegativeTooltip": "👎 Feedback for {slug}",
+  "feedbackNegativeTooltip": "Negative feedback for {slug}",
   "@feedbackNegativeTooltip": {
     "placeholders": {
       "slug": {

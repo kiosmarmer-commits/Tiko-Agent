@@ -3332,18 +3332,6 @@ abstract class AppLocalizations {
   /// **'sukses {rate}%'**
   String successPct(String rate);
 
-  /// No description provided for @positiveCount.
-  ///
-  /// In id, this message translates to:
-  /// **'👍 {n}'**
-  String positiveCount(int n);
-
-  /// No description provided for @negativeCount.
-  ///
-  /// In id, this message translates to:
-  /// **'👎 {n}'**
-  String negativeCount(int n);
-
   /// No description provided for @gateHistoryTitle.
   ///
   /// In id, this message translates to:
@@ -3359,13 +3347,13 @@ abstract class AppLocalizations {
   /// No description provided for @feedbackPositiveTooltip.
   ///
   /// In id, this message translates to:
-  /// **'Feedback 👍 untuk {slug}'**
+  /// **'Feedback positif untuk {slug}'**
   String feedbackPositiveTooltip(String slug);
 
   /// No description provided for @feedbackNegativeTooltip.
   ///
   /// In id, this message translates to:
-  /// **'Feedback 👎 untuk {slug}'**
+  /// **'Feedback negatif untuk {slug}'**
   String feedbackNegativeTooltip(String slug);
 
   /// No description provided for @feedbackNotAllowedTooltip.
