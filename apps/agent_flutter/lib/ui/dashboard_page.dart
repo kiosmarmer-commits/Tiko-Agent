@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart';
+
+import '../data/models.dart';
+import '../l10n/loc.dart';
+import 'package:tiko_widgets/tiko_widgets.dart';
+
+import 'capability_status_view.dart';
+import 'estop_card.dart';
+import 'info_card.dart';
+import 'insights_card.dart';
+import 'page_header.dart';
+import 'theme.dart';
+
+/// GUI-P4/P1.5: halaman dashboard diekstrak dari main.dart agar file induk
+/// lebih mudah dirawat. Widget murni presentasional — seluruh state dan
+/// callback tetap dimiliki pemiliknya (_AgentAppState).
+
+// ——— Dashboard ———
+class DashboardPage extends StatelessWidget {
+  const DashboardPage({super.key,
+    required this.status,
+    required this.caps,
+    required this.capabilitySnapshot,
+    required this.doctor,
+    required this.events,
+    required this.approvals,
+    required this.loading,
+    required this.error,
+    required this.online,
+    required this.onRefresh,
+    this.digestText,
+    this.digestLoading = false,
+    this.digestError,
+    this.onLoadDigest,
+    this.estopSnapshot,
+    this.estopLoading = false,
+    this.estopError,
+    this.onSetEstop,
+    this.onRefreshEstop,
+    this.insightsReport,
+    this.insightsDays = 30,
+    this.insightsLoading = false,
+    this.insightsError,
+    this.onLoadInsights,
+  });
+
+  /// Digest harian deterministik (F5) — null = belum dimuat.
+  final String? digestText;
+  final bool digestLoading;
+  final String? digestError;
+  final Future<void> Function()? onLoadDigest;
+
+  /// GUI-P4: kartu ESTOP runtime.
+  final EstopSnapshot? estopSnapshot;
+  final bool estopLoading;
+  final String? estopError;
+  final Future<bool> Function(bool engaged, String? reason)? onSetEstop;
+  final Future<void> Function()? onRefreshEstop;
+
+  /// GUI-P4: kartu insight pemakaian (paritas `/insights [days]` TUI).
+  final Map<String, dynamic>? insightsReport;
+  final int insightsDays;
+  final bool insightsLoading;
+  final String? insightsError;
+  final Future<void> Function({int? days})? onLoadInsights;
+
+  final Map<String, dynamic>? status;
+  final Map<String, dynamic>? caps;
+  final CapabilitySnapshot? capabilitySnapshot;
+  final List<Map<String, dynamic>> doctor;
+  final List<RuntimeEvent> events;
+  final List<ApprovalSummary> approvals;
+  final bool loading;
+  final String? error;
+  final bool online;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = locOf(context);
+    final pending = approvals.where((a) => a.isPending).length;
+    final routing = RoutingSummary.fromStatus(status);
+    return Column(
+      children: [
+        PageHeader(
+          title: loc.dashboardTitle,
+          subtitle: online ? 'online' : 'offline',
+          online: online,
+          trailing: IconButton(
+            tooltip: loc.reloadTooltip,
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ),
+        if (loading) StatusViews.loadingBanner(context),
+        if (error != null)
+          StatusViews.errorBanner(context, error!, onRetry: onRefresh),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  InfoCard(
+                    title: loc.runtimeCard,
+                    child: Text(
+                      'provider: ${status?['provider'] ?? caps?['provider'] ?? '—'}\n'
+                      'memory: ${status?['memory'] ?? caps?['memory'] ?? '—'}\n'
+                      'profile: ${status?['resource_profile'] ?? caps?['resource_profile'] ?? '—'}\n'
+                      'safe: ${status?['safe_mode'] ?? '—'}\n'
+                      'sandbox: ${status?['sandbox'] ?? caps?['sandbox'] ?? '—'}',
+                      style: const TextStyle(height: 1.5),
+                    ),
+                  ),
+                  InfoCard(
+                    title: loc.capabilityTitle,
+                    child: CapabilityStatusSection(
+                        snapshot: capabilitySnapshot),
+                  ),
+                  InfoCard(
+                    title: loc.routingCard,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(loc.routingDefaultProvider(routing.defaultProvider)),
+                        for (final tier in const ['1', '2', '3'])
+                          Text(loc.routingTierMapping(tier, routing.providerForTier(tier))),
+                        if (routing.health.isEmpty)
+                          Text(
+                            loc.noHealthData,
+                            style: TextStyle(color: context.simpulMuted),
+                          ),
+                        for (final e in routing.health.entries)
+                          Text(
+                            '${e.key}: ${e.value['open'] == true ? loc.circuitOpen : loc.healthy}'
+                            ' (${loc.failuresCount((e.value['failures'] ?? 0) as int)})',
+                            style: TextStyle(
+                              color: e.value['open'] == true
+                                  ? context.simpulDanger
+                                  : context.simpulMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  InfoCard(
+                    title: loc.mcpCard,
+                    child: routing.mcpServers.isEmpty
+                        ? Text(
+                            loc.noMcpServers,
+                            style: TextStyle(color: context.simpulMuted),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final s in routing.mcpServers)
+                                Text(
+                                  '${s['id']} · ${s['type']} · '
+                                  '${s['enabled'] == true ? loc.mcpActive : loc.mcpInactive}',
+                                  style: TextStyle(
+                                    color: s['enabled'] == true
+                                        ? null
+                                        : context.simpulMuted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
+                  EstopCard(
+                    snapshot: estopSnapshot,
+                    loading: estopLoading,
+                    error: estopError,
+                    onToggle: onSetEstop,
+                    onRefresh: onRefreshEstop,
+                  ),
+                  InsightsCard(
+                    report: insightsReport,
+                    days: insightsDays,
+                    loading: insightsLoading,
+                    error: insightsError,
+                    onDaysChanged: (days) =>
+                        onLoadInsights?.call(days: days),
+                    onRefresh: () async {
+                      await onLoadInsights?.call();
+                    },
+                  ),
+                  InfoCard(
+                    title: loc.digestCardTitle,
+                    child: digestLoading
+                        ? Text(
+                            '…',
+                            style: TextStyle(color: context.simpulMuted),
+                          )
+                        : digestError != null
+                            ? Text(
+                                digestError!,
+                                style:
+                                    TextStyle(color: context.simpulDanger),
+                              )
+                            : Text(
+                                (digestText == null || digestText!.isEmpty)
+                                    ? loc.digestEmpty
+                                    : digestText!,
+                                style: const TextStyle(height: 1.4),
+                              ),
+                  ),
+                  InfoCard(
+                    title: loc.approvalsCard,
+                    child: Text(
+                      pending == 0
+                          ? loc.noPendingApprovals
+                          : loc.pendingDecisionCount(pending),
+                      style: TextStyle(
+                        color: pending > 0
+                            ? context.simpulWarn
+                            : context.simpulMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  InfoCard(
+                    title: loc.doctorCard,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: doctor.isEmpty
+                          ? [
+                              Text(
+                                '—',
+                                style: TextStyle(color: context.simpulMuted),
+                              ),
+                            ]
+                          : doctor
+                                .map(
+                                  (c) => Text(
+                                    '[${c['status']}] ${c['name']}: ${c['detail']}',
+                                    style: TextStyle(
+                                      color: c['status'] == 'fail'
+                                          ? context.simpulDanger
+                                          : c['status'] == 'warn'
+                                          ? context.simpulWarn
+                                          : null,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                loc.recentEvents,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              ...events
+                  .take(20)
+                  .map(
+                    (e) => ListTile(
+                      dense: true,
+                      title: Text(e.type),
+                      subtitle: Text(e.at),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
