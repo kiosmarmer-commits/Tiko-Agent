@@ -242,7 +242,7 @@ jobs:
           fi
 
   coverage:
-    name: Coverage gate (agent_security, agent_tools)
+    name: Coverage gate (agent_security, agent_tools, gateway, providers, prediksi)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -258,6 +258,12 @@ jobs:
         run: bash scripts/coverage.sh packages/agent_security 55 coverage-agent_security/lcov.info
       - name: Coverage agent_tools (floor 45%)
         run: bash scripts/coverage.sh packages/agent_tools 45 coverage-agent_tools/lcov.info
+      - name: Coverage agent_gateway (floor 60%)
+        run: bash scripts/coverage.sh packages/agent_gateway 60 coverage-agent_gateway/lcov.info
+      - name: Coverage agent_providers (floor 35%)
+        run: bash scripts/coverage.sh packages/agent_providers 35 coverage-agent_providers/lcov.info
+      - name: Coverage prediksi (floor 80%)
+        run: bash scripts/coverage.sh packages/prediksi 80 coverage-prediksi/lcov.info
       - name: Upload LCOV artifacts
         if: always()
         uses: actions/upload-artifact@v4
