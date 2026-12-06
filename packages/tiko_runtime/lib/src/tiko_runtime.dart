@@ -10,6 +10,7 @@ import 'package:agent_providers/agent_providers.dart';
 import 'package:agent_security/agent_security.dart' hide RateLimitTracker;
 import 'package:agent_scheduler/agent_scheduler.dart';
 import 'package:agent_tools/agent_tools.dart';
+import 'external_tool_wiring.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
@@ -1340,6 +1341,10 @@ class TikoRuntime {
       ..register(DocCreateTool(workspaceRoot: workspace))
       ..register(PkgLookupTool())
       ..register(WebhookPostTool())
+      // Parity Hermes (docs/12) — kelas yang sebelumnya hanya ada kelas+test
+      // tanpa registrasi (tertangkap kontrak tool_wiring_contract_test).
+      // Gating env/platform terpusat di external_tool_wiring.dart; loop
+      // pendaftarannya ada setelah cascade ini selesai.
       // Kategori tool yang di-defer (docs/23): push notification, OCR
       // lokal via tesseract, kalender ICS, dan upload WebDAV. Semua
       // fail-closed tanpa konfigurasi/kredensial yang relevan.
@@ -1440,6 +1445,17 @@ class TikoRuntime {
     final scriptTools = await scriptRunner.loadAll();
     for (final tool in scriptTools) {
       if (registry.get(tool.spec.name) == null) registry.register(tool);
+    }
+
+    // Parity Hermes (docs/12): tool lokal fail-closed + tool kredensial
+    // ber-gating env + termux khusus host Android.
+    for (final parityTool in createExternalParityTools(
+      env: effectiveEnv,
+      isAndroid: runningOnAndroid,
+    )) {
+      if (registry.get(parityTool.spec.name) == null) {
+        registry.register(parityTool);
+      }
     }
 
     // MCP child processes start only after agentd acquires its instance lock.

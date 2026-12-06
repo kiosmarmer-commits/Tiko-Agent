@@ -89,37 +89,15 @@ void main() {
   });
 }
 
-/// Kelas Tool yang diketahui belum ter-wiring (status quo, bukan regresi).
-/// Setiap entri wajib punya alasan; entri yang sudah ter-wiring wajib
-/// dihapus (lihat test kedua).
-const Map<String, String> _knownUnwired = {
-  // Backend browser alternatif — belum terhubung ke selector BrowserTool.
-  'BrowserCdpTool': 'backend browser CDP, belum di-wiring ke selector',
-  'BrowserDialogTool': 'backend browser dialog, belum di-wiring',
-  'BrowserUseTool': 'backend browser-use, belum di-wiring',
-  'BrowserVaultTool': 'backend browser vault, belum di-wiring',
-  'BrowserbaseTool': 'backend browserbase (cloud), belum di-wiring',
-  'CamofoxBrowserTool': 'backend camofox, belum di-wiring',
-  'LightpandaBrowserTool': 'backend lightpanda, belum di-wiring',
-  'FirecrawlBrowserTool': 'backend firecrawl browser, belum di-wiring',
-  'FirecrawlAnyDocTool': 'backend firecrawl anydoc, belum di-wiring',
-  'FileBrowserTool': 'backend file browser, belum di-wiring',
-  'NousPortalBrowserTool': 'backend nous portal browser, belum di-wiring',
-  // Klien MCP khusus layanan — belum diregistrasi di registry runtime.
-  'GitHubMcpTool': 'klien MCP GitHub, belum diregistrasi',
-  'DeepWikiMcpTool': 'klien MCP DeepWiki, belum diregistrasi',
-  'LinearMcpTool': 'klien MCP Linear, belum diregistrasi',
-  // Integrasi observability layanan eksternal — belum diregistrasi.
-  'AlibabaObservabilityTool': 'observability Alibaba Cloud, belum diregistrasi',
-  'LangfuseTool': 'observability Langfuse, belum diregistrasi',
-  'HermesCloudTool': 'observability Hermes Cloud, belum diregistrasi',
-  'HermesTelemetryTool': 'telemetri Hermes, belum diregistrasi',
-  'TraceverseOtelTool': 'observability OTel Traceverse, belum diregistrasi',
-  // Lainnya.
-  'SessionLensTool': 'inspeksi trajectory sesi, belum diregistrasi',
-  'TermuxTool': 'eksekusi Android Termux, belum diregistrasi',
-  'CheckpointToolWrapper': 'wrapper checkpoint, belum dipakai dekorator',
-};
+/// Kelas Tool yang diketahui belum ter-wiring. Sejak triase parity Hermes
+/// (PR tool-quality) daftar ini KOSONG: 12 kelas di-wiring lewat
+/// `createExternalParityTools` (tiko_runtime), 10 kelas duplikat/superseded
+/// dihapus (browserbase/browseruse/browser_cdp/browser_dialog/browser_vault/
+/// firecrawl_browser, GitHub/DeepWiki/Linear MCP, CheckpointToolWrapper).
+///
+/// Entri baru di sini harus selalu disertai alasan eksplisit dan rencana
+/// tindak lanjut (wiring atau hapus).
+const Map<String, String> _knownUnwired = {};
 
 bool _isWired(
   String name,
