@@ -1426,8 +1426,10 @@ class _AgentAppState extends State<AgentApp> {
       locale: Locale(settings.language),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: TikoTheme.theme(Brightness.light, settings.accent),
-      darkTheme: TikoTheme.theme(Brightness.dark, settings.accent),
+      theme: TikoTheme.theme(Brightness.light, settings.accent,
+          highContrast: settings.highContrast),
+      darkTheme: TikoTheme.theme(Brightness.dark, settings.accent,
+          highContrast: settings.highContrast),
       themeMode: settings.themeMode,
       builder: (context, child) {
         final loc = _locOf(context);
@@ -1445,6 +1447,7 @@ class _AgentAppState extends State<AgentApp> {
             child: MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 textScaler: TextScaler.linear(settings.textScale),
+                highContrast: settings.highContrast,
               ),
               child: child ?? const SizedBox.shrink(),
             ),

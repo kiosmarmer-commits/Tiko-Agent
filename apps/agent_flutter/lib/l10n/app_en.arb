@@ -2377,5 +2377,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "highContrastTitle": "High contrast",
+  "highContrastSubtitle": "Strengthen borders and secondary text for readability"
 }

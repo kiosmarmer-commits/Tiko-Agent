@@ -4371,4 +4371,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String providerDefaultSuffix(String id) {
     return '$id (default)';
   }
+
+  @override
+  String get highContrastTitle => 'High contrast';
+
+  @override
+  String get highContrastSubtitle =>
+      'Strengthen borders and secondary text for readability';
 }

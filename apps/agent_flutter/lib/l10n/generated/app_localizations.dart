@@ -7319,6 +7319,18 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'{id} (default)'**
   String providerDefaultSuffix(String id);
+
+  /// No description provided for @highContrastTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kontras tinggi'**
+  String get highContrastTitle;
+
+  /// No description provided for @highContrastSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Perkuat border dan teks sekunder untuk keterbacaan'**
+  String get highContrastSubtitle;
 }
 
 class _AppLocalizationsDelegate

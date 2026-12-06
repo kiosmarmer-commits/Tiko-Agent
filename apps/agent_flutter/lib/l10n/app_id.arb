@@ -3885,5 +3885,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "highContrastTitle": "Kontras tinggi",
+  "highContrastSubtitle": "Perkuat border dan teks sekunder untuk keterbacaan"
 }

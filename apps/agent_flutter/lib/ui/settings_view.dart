@@ -158,6 +158,15 @@ class _SettingsViewState extends State<SettingsView> {
                       _update(settings.copyWith(textScale: selection.first)),
                 ),
               ),
+              SwitchListTile(
+                key: const Key('settings-high-contrast'),
+                secondary: const Icon(Icons.contrast),
+                title: Text(loc.highContrastTitle),
+                subtitle: Text(loc.highContrastSubtitle),
+                value: settings.highContrast,
+                onChanged: (v) =>
+                    _update(settings.copyWith(highContrast: v)),
+              ),
               ListTile(
                 leading: const Icon(Icons.color_lens_outlined),
                 title: Text(loc.accentColor),
