@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_tools/agent_tools.dart';
-import 'package:agent_tools/src/mcp/sampling_tools.dart';
 import 'package:test/test.dart';
 
 /// Harness in-memory untuk [McpAgent] (pola mcp_agent_server_test.dart).
