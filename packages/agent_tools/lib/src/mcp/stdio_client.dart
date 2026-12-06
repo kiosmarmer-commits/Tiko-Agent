@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'sampling_tools.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -98,6 +100,7 @@ class StdioMcpClient implements McpTransport, McpToolServer {
     this.maxMessageBytes = 1024 * 1024,
     this.roots = const [],
     this.onElicitation,
+    this.onSampling,
   });
 
   final String command;
@@ -122,6 +125,12 @@ class StdioMcpClient implements McpTransport, McpToolServer {
   /// Permintaan server lain dijawab error -32601 (method tidak didukung).
   Future<Map<String, dynamic>> Function(Map<String, dynamic> params)?
       onElicitation;
+
+  /// Handler `sampling/createMessage` dari server (SEP-1577; docs/35 §4).
+  /// Null = capability sampling tidak dideklarasikan dan request dari server
+  /// dijawab -32601 (fail-closed).
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> params)?
+      onSampling;
 
   Process? _proc;
   final _pending = <Object, Completer<Map<String, dynamic>>>{};
@@ -641,6 +650,7 @@ class StdioMcpClient implements McpTransport, McpToolServer {
         'tools': {},
         if (roots.isNotEmpty)
           'roots': {'listChanged': true},
+        if (onSampling != null) 'sampling': {'tools': {}},
       },
       'clientInfo': {'name': 'tiko', 'version': '0.1.0'},
     }, includeMeta: false);
@@ -888,6 +898,45 @@ class StdioMcpClient implements McpTransport, McpToolServer {
           'roots': [for (final r in roots) r.toJson()],
         },
       };
+    } else if (method == 'sampling/createMessage') {
+      Map<String, dynamic>? result;
+      String? validationError;
+      if (onSampling == null) {
+        validationError = 'sampling tidak didukung klien Tiko';
+      } else if (params is Map) {
+        final pmap = Map<String, dynamic>.from(params);
+        final err = SamplingToolsValidation.validate(pmap);
+        if (err != null) {
+          validationError = err;
+        } else {
+          try {
+            result = await onSampling!(pmap);
+          } on Object {
+            // best-effort: callback gagal → error JSON-RPC, bukan hang.
+            result = null;
+            validationError = 'sampling callback gagal';
+          }
+        }
+      } else {
+        validationError = 'params sampling harus object';
+      }
+      response = (result != null && validationError == null)
+          ? {
+              'jsonrpc': '2.0',
+              'id': id,
+              'result': result,
+            }
+          : {
+              'jsonrpc': '2.0',
+              'id': id,
+              'error': {
+                'code': validationError != null &&
+                        validationError.startsWith('sampling tidak')
+                    ? -32601
+                    : -32602,
+                'message': validationError ?? 'sampling gagal',
+              },
+            };
     } else if (method == 'elicitation/create') {
       Map<String, dynamic>? result;
       if (onElicitation != null && params is Map) {
