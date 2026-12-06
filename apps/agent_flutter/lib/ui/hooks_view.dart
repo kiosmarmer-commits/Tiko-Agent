@@ -414,7 +414,7 @@ class _TargetChip extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: context.simpulAccent,
+          color: context.simpulAccentText,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),

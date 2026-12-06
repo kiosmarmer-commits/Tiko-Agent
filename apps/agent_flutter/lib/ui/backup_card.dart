@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -101,7 +102,13 @@ class _BackupCardState extends State<BackupCard> {
       list = await onBackups();
     } catch (err) {
       messenger.showSnackBar(
-        SnackBar(content: Text(loc.backupRestoreListFailed('$err'))),
+        SnackBar(
+          content: Text(loc.backupRestoreListFailed('$err')),
+          action: SnackBarAction(
+            label: loc.retry,
+            onPressed: () => unawaited(_openRestore()),
+          ),
+        ),
       );
       return;
     }
@@ -167,7 +174,13 @@ class _BackupCardState extends State<BackupCard> {
       );
     } catch (err) {
       messenger.showSnackBar(
-        SnackBar(content: Text(loc.backupDownloadFailed('$err'))),
+        SnackBar(
+          content: Text(loc.backupDownloadFailed('$err')),
+          action: SnackBarAction(
+            label: loc.retry,
+            onPressed: () => unawaited(_download(name)),
+          ),
+        ),
       );
     }
   }

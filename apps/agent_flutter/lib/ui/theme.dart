@@ -44,10 +44,28 @@ Color _onAccent(Color accent) =>
     ? Colors.black
     : Colors.white;
 
+/// ScrollBehavior aplikasi: scrollbar tematik tampil di semua platform —
+/// desktop adalah target utama dan pengguna mouse butuh indikator posisi
+/// scroll pada daftar panjang.
+class TikoScrollBehavior extends MaterialScrollBehavior {
+  const TikoScrollBehavior();
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => Scrollbar(controller: details.controller, child: child);
+}
+
 /// Shared Tiko design tokens for web and responsive Flutter surfaces.
 abstract final class TikoTheme {
   // Layout breakpoints shared by the app shell and feature panels.
   static const desktopBreakpoint = 1100.0;
+
+  /// Density resmi untuk baris aksi inline (pesan chat, panel sempit);
+  /// satu-satunya pengecualian dari density standar tema.
+  static const denseControls = VisualDensity.compact;
   static const multiPaneBreakpoint = 1360.0;
   static const wideGridBreakpoint = 720.0;
   // Dark palette (default).
@@ -213,6 +231,7 @@ abstract final class TikoTheme {
       brightness: brightness,
       scaffoldBackgroundColor: background(brightness),
       colorScheme: scheme,
+      visualDensity: VisualDensity.standard,
       dividerColor: border,
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
       useMaterial3: true,
@@ -456,6 +475,14 @@ extension SimpulThemeContext on BuildContext {
   Color get simpulBg => SimpulTheme.background(Theme.of(this).brightness);
   Color get simpulPanel => SimpulTheme.surface(Theme.of(this).brightness);
   Color get simpulAccent => Theme.of(this).colorScheme.primary;
+
+  /// Aksen khusus teks/glyph kecil: dijamin kontras >= 4.5:1 terhadap
+  /// surface tema (WCAG 1.4.3). Untuk area besar/ikon tetap pakai
+  /// [simpulAccent] (ambang non-teks 3:1).
+  Color get simpulAccentText => _accessibleAccentForeground(
+        Theme.of(this).brightness,
+        Theme.of(this).colorScheme.primary,
+      );
   Color get simpulUserBubble =>
       SimpulTheme.bubble(Theme.of(this).brightness, user: true);
   Color get simpulBotBubble =>

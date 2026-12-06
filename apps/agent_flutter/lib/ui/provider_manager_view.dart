@@ -315,7 +315,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                                 child: Text(
                                   loc.providerConfigDefaultChip,
                                   style: TextStyle(
-                                    color: context.simpulAccent,
+                                    color: context.simpulAccentText,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -626,7 +626,7 @@ class _ProviderCard extends StatelessWidget {
                   ),
                   child: Text(locOf(context).providerDefaultTag,
                       style: TextStyle(
-                          color: context.simpulAccent,
+                          color: context.simpulAccentText,
                           fontSize: 11,
                           fontWeight: FontWeight.w600)),
                 ),
