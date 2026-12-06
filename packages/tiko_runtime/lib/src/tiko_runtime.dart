@@ -153,6 +153,7 @@ class TikoRuntime {
   TikoRuntime._({
     required this.config,
     required this.issues,
+    this.embedder,
     required this.providers,
     required this.registry,
     required this.sessions,
@@ -894,6 +895,10 @@ class TikoRuntime {
   late final TurnJournal turnJournal =
       TurnJournal(path: p.join(dataDir, 'journal', 'turn_journal.jsonl'));
 
+  /// T1 — embedder opsional (config `memory.embed`) untuk reranker hybrid
+  /// tool_search; null → tool_search murni lexical (fail-closed).
+  final Future<List<double>> Function(String text)? embedder;
+
   /// A2UI surface bridge (Fase E): state + store + event surface.* dan
   /// validasi aksi anti-replay untuk POST /v1/ui/actions.
   late final A2uiToolBridge a2ui;
@@ -1623,6 +1628,7 @@ class TikoRuntime {
     final rt = TikoRuntime._(
       config: cfg,
       configFilePath: p.absolute(configPath),
+      embedder: embedder,
       issues: issues,
       errorMemory: errorMemory,
       jobOutputs: jobOutputs,
@@ -1979,7 +1985,8 @@ class TikoRuntime {
     );
     // P2 tool breadth: dynamic tool discovery + controlled multi-step
     // execution. Both see the fully-loaded registry.
-    rt.registry.register(ToolSearchTool(() => rt.registry.specs));
+    rt.registry.register(
+        ToolSearchTool(() => rt.registry.specs, embedder: rt.embedder));
     // A1 (docs/35 §2): decorator jurnal durabel paling dalam — hanya
     // eksekusi nyata yang tercatat (pre-hook deny tidak menulis jurnal).
     final journaledExecutor = cfg.agentTurnJournal
