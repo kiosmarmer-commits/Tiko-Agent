@@ -676,13 +676,16 @@ Future<void> main(List<String> argv) async {
       if (jsonOut && !fix) {
         emit({'checks': checks.map((c) => c.toJson()).toList()}, '');
       } else if (!jsonOut) {
+        // UI-UX-06: status doctor diberi warna TTY-aware (NO_COLOR/dumb
+        // terminal/pipe otomatis polos agar log tetap parseable).
+        final theme = TuiTheme(color: TuiTheme.terminalColorAllowed());
         for (final c in checks) {
           final mark = c.status == CheckStatus.ok
-              ? 'OK'
+              ? theme.success('[OK]')
               : c.status == CheckStatus.warn
-                  ? 'WARN'
-                  : 'FAIL';
-          stdout.writeln('[$mark] ${c.name}: ${c.detail}');
+                  ? theme.warning('[WARN]')
+                  : theme.error('[FAIL]');
+          stdout.writeln('$mark ${c.name}: ${c.detail}');
         }
       }
       // F8.4 — `doctor --fix`: provisioning toolchain registry secara
@@ -3564,7 +3567,10 @@ Future<void> main(List<String> argv) async {
       return;
 
     default:
-      stderr.writeln('Perintah tidak dikenal: $cmd\n');
+      stderr.writeln(
+        TuiTheme(color: TuiTheme.terminalColorAllowed())
+            .error('Perintah tidak dikenal: $cmd\n'),
+      );
       stdout.write(_usage);
       exitCode = 2;
     }
