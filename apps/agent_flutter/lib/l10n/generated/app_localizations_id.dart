@@ -1951,16 +1951,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String positiveCount(int n) {
-    return '👍 $n';
-  }
-
-  @override
-  String negativeCount(int n) {
-    return '👎 $n';
-  }
-
-  @override
   String gateHistoryTitle(String slug) {
     return 'Riwayat gate $slug';
   }
@@ -1970,12 +1960,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String feedbackPositiveTooltip(String slug) {
-    return 'Feedback 👍 untuk $slug';
+    return 'Feedback positif untuk $slug';
   }
 
   @override
   String feedbackNegativeTooltip(String slug) {
-    return 'Feedback 👎 untuk $slug';
+    return 'Feedback negatif untuk $slug';
   }
 
   @override

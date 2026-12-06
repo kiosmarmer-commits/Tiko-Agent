@@ -43,10 +43,11 @@ void main() {
       expect(find.text('netral'), findsOneWidget);
       expect(find.text('approved'), findsOneWidget);
       expect(find.text('draft'), findsOneWidget);
-      expect(
-          find.text('v3 \u00b7 uses 12 \u00b7 \ud83d\udc4d 7 \u00b7 \ud83d\udc4e 2 \u00b7 sukses 92%'),
-          findsOneWidget);
-      expect(find.byTooltip('Feedback \ud83d\udc4d untuk catatan-keuangan'),
+      expect(find.textContaining('v3 \u00b7 uses 12'), findsOneWidget);
+      expect(find.textContaining('sukses 92%'), findsOneWidget);
+      expect(find.byIcon(Icons.thumb_up_outlined), findsWidgets);
+      expect(find.byIcon(Icons.thumb_down_outlined), findsWidgets);
+      expect(find.byTooltip('Feedback positif untuk catatan-keuangan'),
           findsOneWidget);
     });
 
@@ -69,7 +70,7 @@ void main() {
       await tester.pump();
 
       await tester.tap(
-          find.byTooltip('Feedback \ud83d\udc4d untuk catatan-keuangan'));
+          find.byTooltip('Feedback positif untuk catatan-keuangan'));
       await tester.pump();
       expect(calls.single, ('catatan-keuangan', true));
     });

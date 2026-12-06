@@ -241,8 +241,26 @@ class _SkillsPageState extends State<SkillsPage> {
               style: TextStyle(color: context.simpulMuted, fontSize: 12),
             ),
             const SizedBox(height: 12),
-            Text(
-              '${loc.usesCount(skill.uses)} \u00b7 ${loc.successPct((skill.successRate * 100).toStringAsFixed(0))} \u00b7 ${loc.positiveCount(skill.positive)} \u00b7 ${loc.negativeCount(skill.negative)}',
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    '${loc.usesCount(skill.uses)} \u00b7 ${loc.successPct((skill.successRate * 100).toStringAsFixed(0))}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Icon(Icons.thumb_up_outlined,
+                    size: 14, color: context.simpulMuted),
+                const SizedBox(width: 4),
+                Text('${skill.positive}'),
+                const SizedBox(width: 12),
+                Icon(Icons.thumb_down_outlined,
+                    size: 14, color: context.simpulMuted),
+                const SizedBox(width: 4),
+                Text('${skill.negative}'),
+              ],
             ),
             if (widget.onUpdateTools != null) ...[
               const SizedBox(height: 12),
@@ -361,14 +379,35 @@ class _SkillCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            [
-              'v${skill.version}',
-              loc.usesCount(skill.uses),
-              loc.positiveCount(skill.positive),
-              loc.negativeCount(skill.negative),
-              loc.successPct((skill.successRate * 100).toStringAsFixed(0)),
-            ].join(' \u00b7 '),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                    text:
+                        'v${skill.version} \u00b7 ${loc.usesCount(skill.uses)}'),
+                const WidgetSpan(
+                    child: SizedBox(width: 8),
+                    alignment: PlaceholderAlignment.middle),
+                WidgetSpan(
+                  child: Icon(Icons.thumb_up_outlined,
+                      size: 12, color: context.simpulMuted),
+                  alignment: PlaceholderAlignment.middle,
+                ),
+                TextSpan(text: ' ${skill.positive}'),
+                const WidgetSpan(
+                    child: SizedBox(width: 8),
+                    alignment: PlaceholderAlignment.middle),
+                WidgetSpan(
+                  child: Icon(Icons.thumb_down_outlined,
+                      size: 12, color: context.simpulMuted),
+                  alignment: PlaceholderAlignment.middle,
+                ),
+                TextSpan(text: ' ${skill.negative}'),
+                TextSpan(
+                    text:
+                        ' \u00b7 ${loc.successPct((skill.successRate * 100).toStringAsFixed(0))}'),
+              ],
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
