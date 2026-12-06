@@ -50,6 +50,8 @@ import 'context_file.dart';
 import 'estop.dart';
 import 'event_hooks.dart';
 import 'tool_hooks.dart';
+import 'turn_journal.dart';
+import 'turn_journal_tool.dart';
 import 'plan_execute_runtime.dart';
 import 'script_repair_advisor.dart';
 import 'config_store.dart';
@@ -815,6 +817,11 @@ class TikoRuntime {
         'deliberation': {
           'enabled': config.agentDeliberation,
         },
+        'turn_journal': {
+          'enabled': config.agentTurnJournal,
+          'unfinished':
+              config.agentTurnJournal ? turnJournal.unfinished().length : 0,
+        },
         'tool_schema': {
           'registered': registry.names.length,
           'subset_threshold': config.toolSubsetThreshold,
@@ -881,6 +888,11 @@ class TikoRuntime {
       SwarmControl(persistPath: p.join(dataDir, 'swarm', 'snapshot.json'));
   final CapabilityVault capabilities;
   final EventBus events = EventBus();
+
+  /// A1 — jurnal tool durabel (docs/35 §2): pasangan begin/end per eksekusi
+  /// tool, survive crash; entri unfinished terdeteksi saat restart.
+  late final TurnJournal turnJournal =
+      TurnJournal(path: p.join(dataDir, 'journal', 'turn_journal.jsonl'));
 
   /// A2UI surface bridge (Fase E): state + store + event surface.* dan
   /// validasi aksi anti-replay untuk POST /v1/ui/actions.
@@ -1968,8 +1980,17 @@ class TikoRuntime {
     // P2 tool breadth: dynamic tool discovery + controlled multi-step
     // execution. Both see the fully-loaded registry.
     rt.registry.register(ToolSearchTool(() => rt.registry.specs));
+    // A1 (docs/35 §2): decorator jurnal durabel paling dalam — hanya
+    // eksekusi nyata yang tercatat (pre-hook deny tidak menulis jurnal).
+    final journaledExecutor = cfg.agentTurnJournal
+        ? JournaledToolExecutor(
+            inner: RegistryToolExecutor(rt.registry),
+            journal: rt.turnJournal,
+          )
+        : RegistryToolExecutor(rt.registry);
+    rt.registry.register(TurnJournalTool(rt.turnJournal));
     final hookedExecutor = HookedToolExecutor(
-      inner: RegistryToolExecutor(rt.registry),
+      inner: journaledExecutor,
       rules: cfg.toolHooks,
       events: rt.events,
       workspace: workspace,

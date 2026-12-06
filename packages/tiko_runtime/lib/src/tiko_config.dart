@@ -1260,6 +1260,7 @@ class TikoConfig {
     this.agentCounterfactualHints = true,
     this.agentHandoffNote = true,
     this.agentValueDensity = true,
+    this.agentTurnJournal = true,
     this.agentContradictionReconcile = true,
     this.agentDomainCalibration = true,
     this.agentDomainCalibrationGate = true,
@@ -1552,6 +1553,11 @@ class TikoConfig {
   /// Fase 52 — S6 (docs/33 §4): hint kontrafaktual berkondisi dari error
   /// memory, inject via jalur error recall.
   final bool agentCounterfactualHints;
+
+  /// A1 — jurnal tool durabel (docs/35 §2): pasangan begin/end per eksekusi
+  /// tool ke `<dataDir>/journal/turn_journal.jsonl` (bebas-konten). Default
+  /// on; `agent.turn_journal: false` menonaktifkan decorator jurnal.
+  final bool agentTurnJournal;
 
   /// Fase 52 — S7 (docs/33 §4): handoff note 4 field antar-sesi (tool
   /// `handoff_note` + inject di awal sesi lanjutan).
@@ -2805,6 +2811,9 @@ class TikoConfig {
           : true,
       agentCounterfactualHints: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['counterfactual_hints'] != false
+          : true,
+      agentTurnJournal: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['turn_journal'] != false
           : true,
       agentHandoffNote: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['handoff_note'] != false
