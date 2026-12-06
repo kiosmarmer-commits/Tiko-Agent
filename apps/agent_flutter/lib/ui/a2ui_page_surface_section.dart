@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
+import '../l10n/loc.dart';
 import 'theme.dart';
 
 /// Hermes S8: seksi surface A2UI dinamis untuk halaman GUI statik
@@ -84,7 +85,7 @@ class A2uiPageSurfaceSection extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'UI dinamis agent (A2UI) · ${matches.length} surface',
+                  locOf(context).a2uiSurfaceHeader(matches.length),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -94,7 +95,7 @@ class A2uiPageSurfaceSection extends StatelessWidget {
               if (onRefresh != null)
                 IconButton(
                   key: const Key('btn-page-surface-refresh'),
-                  tooltip: 'Muat ulang surface A2UI',
+                  tooltip: locOf(context).a2uiSurfaceRefreshTooltip,
                   onPressed: onRefresh,
                   icon: const Icon(Icons.refresh, size: 18),
                 ),
@@ -102,7 +103,8 @@ class A2uiPageSurfaceSection extends StatelessWidget {
                 TextButton(
                   key: const Key('btn-page-surface-manager'),
                   onPressed: onOpenManager,
-                  child: const Text('Kelola', style: TextStyle(fontSize: 12)),
+                  child: Text(locOf(context).a2uiSurfaceManage,
+                      style: const TextStyle(fontSize: 12)),
                 ),
             ],
           ),
@@ -188,19 +190,20 @@ class _PageSurfaceTileState extends State<_PageSurfaceTile> {
   Future<void> _confirmDelete() async {
     final deleter = widget.onDelete;
     if (deleter == null) return;
+    final loc = locOf(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus surface?'),
-        content: Text('$_surfaceId akan dihapus dari halaman ini.'),
+        title: Text(loc.a2uiDeleteSurfaceTitle),
+        content: Text(loc.a2uiDeleteSurfaceBody(_surfaceId)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),

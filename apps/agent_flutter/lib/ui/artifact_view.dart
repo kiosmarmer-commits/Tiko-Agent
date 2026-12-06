@@ -357,9 +357,9 @@ class _PreviewCard extends StatelessWidget {
                     );
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('File tersalin'),
-                          duration: Duration(seconds: 1),
+                        SnackBar(
+                          content: Text(locOf(context).fileCopied),
+                          duration: const Duration(seconds: 1),
                         ),
                       );
                     }
@@ -369,14 +369,14 @@ class _PreviewCard extends StatelessWidget {
               if (onDownload != null)
                 IconButton(
                   key: const Key('btn-artifact-download'),
-                  tooltip: 'Unduh file',
+                  tooltip: locOf(context).artifactDownloadTooltip,
                   onPressed: onDownload,
                   icon: const Icon(Icons.download_rounded, size: 18),
                 ),
               if (onPublish != null)
                 IconButton(
                   key: const Key('btn-artifact-publish'),
-                  tooltip: 'Publikasikan artifact (share)',
+                  tooltip: locOf(context).artifactPublishTooltip,
                   onPressed: onPublish,
                   icon: const Icon(Icons.share_outlined, size: 18),
                 ),
@@ -391,10 +391,13 @@ class _PreviewCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   constraints:
                       const BoxConstraints(minHeight: 28, minWidth: 44),
-                  children: const [
-                    Text('Preview', style: TextStyle(fontSize: 11)),
-                    Text('Code', style: TextStyle(fontSize: 11)),
-                    Text('Diff', style: TextStyle(fontSize: 11)),
+                  children: [
+                    Text(locOf(context).artifactTabPreview,
+                        style: const TextStyle(fontSize: 11)),
+                    Text(locOf(context).artifactTabCode,
+                        style: const TextStyle(fontSize: 11)),
+                    Text(locOf(context).artifactTabDiff,
+                        style: const TextStyle(fontSize: 11)),
                   ],
                 ),
               IconButton(
@@ -412,7 +415,7 @@ class _PreviewCard extends StatelessWidget {
   Widget _body(BuildContext context, ArtifactDiff? diff) {
     if (content.binary &&
         !(content.isImage && imageBytes != null)) {
-      return Text('(File biner \u2014 pratinjau teks tidak tersedia)',
+      return Text(locOf(context).artifactBinaryPreview,
           style: TextStyle(color: context.simpulMuted, fontSize: 12));
     }
     if (mode == 'diff' && diff != null) {
@@ -420,7 +423,7 @@ class _PreviewCard extends StatelessWidget {
     }
     if (mode == 'preview' && content.isImage) {
       if (imageBytes == null) {
-        return Text('(Gambar belum termuat...)',
+        return Text(locOf(context).artifactImageNotLoaded,
             style: TextStyle(color: context.simpulMuted, fontSize: 12));
       }
       return Center(
@@ -459,7 +462,7 @@ class _PreviewCard extends StatelessWidget {
                 ),
               ),
             if (content.truncated)
-              Text('\u2026 (terpotong di batas server)',
+              Text(locOf(context).artifactTruncated,
                   style: TextStyle(color: context.simpulMuted, fontSize: 11)),
           ],
         ),
@@ -468,7 +471,9 @@ class _PreviewCard extends StatelessWidget {
     return SingleChildScrollView(
       child: Text(
         content.content +
-            (content.truncated ? '\n\u2026 (terpotong di batas server)' : ''),
+            (content.truncated
+                ? '\n${locOf(context).artifactTruncated}'
+                : ''),
         style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
       ),
     );
@@ -483,7 +488,7 @@ class _DiffView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!diff.oldExists) {
-      return Text('Tidak ada versi `.bak` untuk dibandingkan.',
+      return Text(locOf(context).artifactNoBakVersion,
           style: TextStyle(color: context.simpulMuted, fontSize: 12));
     }
     return Column(
@@ -505,7 +510,7 @@ class _DiffView extends StatelessWidget {
             ),
           ),
         if (diff.truncated)
-          Text('\u2026 diff terpotong di batas server',
+          Text(locOf(context).artifactDiffTruncated,
               style: TextStyle(color: context.simpulMuted, fontSize: 11)),
       ],
     );

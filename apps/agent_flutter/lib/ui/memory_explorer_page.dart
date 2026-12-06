@@ -136,12 +136,16 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
                   labelText: loc.layerFieldLabel,
                   border: const OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'episodic', child: Text('episodic')),
-                  DropdownMenuItem(value: 'semantic', child: Text('semantic')),
+                items: [
+                  DropdownMenuItem(
+                      value: 'episodic',
+                      child: Text(loc.memoryLayerEpisodic)),
+                  DropdownMenuItem(
+                      value: 'semantic',
+                      child: Text(loc.memoryLayerSemantic)),
                   DropdownMenuItem(
                     value: 'procedural',
-                    child: Text('procedural'),
+                    child: Text(loc.memoryLayerProcedural),
                   ),
                 ],
                 onChanged: (v) =>
@@ -169,7 +173,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
               StatefulBuilder(
                 builder: (sheetContext, setSliderState) => Row(
                   children: [
-                    const Text('Importance'),
+                    Text(loc.memoryLayerImportance),
                     Expanded(
                       child: Slider(
                         key: const Key('layer-importance'),

@@ -537,9 +537,11 @@ class _HookFormDialogState extends State<_HookFormDialog> {
             ),
             const SizedBox(height: SimpulTheme.m),
             SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('Webhook')),
-                ButtonSegment(value: false, label: Text('Script')),
+              segments: [
+                ButtonSegment(
+                    value: true, label: Text(locOf(context).hookTypeWebhook)),
+                ButtonSegment(
+                    value: false, label: Text(locOf(context).hookTypeScript)),
               ],
               selected: {_webhook},
               onSelectionChanged: (selection) =>
@@ -591,7 +593,7 @@ class _HookFormDialogState extends State<_HookFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(locOf(context).cancel),
         ),
         FilledButton(
           key: const Key('hook-form-save'),
@@ -599,7 +601,7 @@ class _HookFormDialogState extends State<_HookFormDialog> {
             final rule = _submit();
             if (rule != null) Navigator.pop(context, rule);
           },
-          child: const Text('Simpan'),
+          child: Text(locOf(context).save),
         ),
       ],
     );

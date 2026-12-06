@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:tiko_widgets/tiko_widgets.dart';
 
+import '../l10n/loc.dart';
 import 'page_header.dart';
 
 /// Papan misi otonom (F21, docs/15 §13–§21): kartu misi Kanban
@@ -64,9 +65,17 @@ class _MissionBoardViewState extends State<MissionBoardView> {
     if (!mounted) return;
     setState(() => _busy = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? okLabel : 'Aksi gagal — lihat log daemon')),
+      SnackBar(
+          content: Text(
+              ok ? okLabel : locOf(context).missionActionFailed)),
     );
     unawaited(Future<void>.sync(() => widget.onRefresh?.call()));
+  }
+
+  /// Buang prefix judul misi agar kartu ringkas (konvensi daemon).
+  String _missionTitle(BuildContext context, String raw) {
+    final prefix = locOf(context).missionTitlePrefix;
+    return raw.startsWith(prefix) ? raw.substring(prefix.length) : raw;
   }
 
   Color _stateColor(String state) => switch (state) {
@@ -135,11 +144,16 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Autopilot: '
-                              '${!apEnabled ? 'nonaktif' : apPaused ? 'dijeda' : 'aktif'}'
-                              ' — scan ${ap['scans'] ?? 0}, '
-                              'usul ${ap['proposed'] ?? 0}, '
-                              'lewati ${ap['skipped'] ?? 0}',
+                              locOf(context).missionAutopilotStatus(
+                                !apEnabled
+                                    ? locOf(context).missionAutopilotInactive
+                                    : apPaused
+                                        ? locOf(context).missionAutopilotPaused
+                                        : locOf(context).missionAutopilotActive,
+                                '${ap['scans'] ?? 0}',
+                                '${ap['proposed'] ?? 0}',
+                                '${ap['skipped'] ?? 0}',
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -150,9 +164,13 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                                   : () => _run(
                                       () => widget.onPauseResume!(!apPaused),
                                       apPaused
-                                          ? 'Autopilot dilanjutkan'
-                                          : 'Autopilot dijeda'),
-                              child: Text(apPaused ? 'Lanjut' : 'Jeda'),
+                                          ? locOf(context)
+                                              .missionAutopilotResumedToast
+                                          : locOf(context)
+                                              .missionAutopilotPausedToast),
+                              child: Text(apPaused
+                                  ? locOf(context).missionResume
+                                  : locOf(context).missionPause),
                             ),
                         ],
                       ),
@@ -168,8 +186,9 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                       children: [
                         Row(
                           children: [
-                            const Expanded(
-                              child: Text('Kebijakan retensi (anti-churn)'),
+                            Expanded(
+                              child: Text(
+                                  locOf(context).retentionPolicyTitle),
                             ),
                             if (widget.onRetentionReset != null &&
                                 retentionEntries.isNotEmpty)
@@ -178,19 +197,19 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                                     ? null
                                     : () => _run(
                                         () => widget.onRetentionReset!(null),
-                                        'Kebijakan retensi direset'),
-                                child: const Text('Reset semua'),
+                                        locOf(context)
+                                            .retentionPolicyResetToast),
+                                child: Text(locOf(context).resetAll),
                               ),
                           ],
                         ),
                         if (widget.retention == null)
-                          const Text('Belum tersedia (daemon lama?)',
-                              style: TextStyle(color: Colors.blueGrey)),
+                          Text(locOf(context).unavailableLegacyDaemon,
+                              style: const TextStyle(color: Colors.blueGrey)),
                         if (retentionEntries.isEmpty &&
                             widget.retention != null)
-                          const Text(
-                              'Tidak ada entri — belum ada sinyal yang dibatasi.',
-                              style: TextStyle(color: Colors.blueGrey)),
+                          Text(locOf(context).retentionEmpty,
+                              style: const TextStyle(color: Colors.blueGrey)),
                         for (final e in retentionEntries)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -198,20 +217,28 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    '${e['key']} — added ${e['added']}'
-                                    '${e['notified'] == true ? ' (tereskalasi)' : ''}',
+                                    locOf(context).retentionEntryAdded(
+                                      '${e['key']}',
+                                      '${e['added']}',
+                                    ) +
+                                    (e['notified'] == true
+                                        ? locOf(context)
+                                            .retentionEntryEscalated
+                                        : ''),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 if (widget.onRetentionReset != null)
                                   IconButton(
-                                    tooltip: 'Reset entri ini',
+                                    tooltip: locOf(context)
+                                        .retentionResetEntryTooltip,
                                     onPressed: _busy
                                         ? null
                                         : () => _run(
                                             () => widget.onRetentionReset!(
                                                 e['key'] as String),
-                                            'Entri direset'),
+                                            locOf(context)
+                                                .retentionEntryResetToast),
                                     icon: const Icon(Icons.undo, size: 18),
                                   ),
                               ],
@@ -223,11 +250,11 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                 ),
                 Row(
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 12, 8, 4),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                       child: Text(
-                        'Kartu misi',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        locOf(context).missionCardsTitle,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                     if (widget.onScan != null)
@@ -238,7 +265,7 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                               _busy ? null : () => _run(widget.onScan!,
                                   'Scan selesai'),
                           icon: const Icon(Icons.radar, size: 18),
-                          label: const Text('Scan'),
+                          label: Text(locOf(context).scan),
                         ),
                       ),
                   ],
@@ -248,8 +275,8 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                     padding: const EdgeInsets.all(16),
                     child: Text(
                       widget.cards == null
-                          ? 'Belum ada snapshot — tekan muat ulang.'
-                          : 'Belum ada kartu misi. Jalankan scan atau aktifkan autopilot.',
+                          ? locOf(context).missionBoardNoSnapshot
+                          : locOf(context).missionBoardNoCards,
                       style: const TextStyle(color: Colors.blueGrey),
                     ),
                   ),
@@ -269,10 +296,7 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                         visualDensity: VisualDensity.compact,
                       ),
                       title: Text(
-                        '${c['title'] ?? ''}'
-                                .startsWith('Misi: ')
-                            ? ('${c['title']}'.substring('Misi: '.length))
-                            : '${c['title'] ?? ''}',
+                        _missionTitle(context, c['title']?.toString() ?? ''),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -292,8 +316,8 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                                   : () => _run(
                                       () => widget.onExecute!(
                                           c['id'] as String),
-                                      'Eksekusi misi dimulai — pantau di kartu'),
-                              child: const Text('Kerjakan'),
+                                      locOf(context).missionExecuteToast),
+                              child: Text(locOf(context).workOn),
                             )
                           : null,
                     ),

@@ -150,7 +150,7 @@
   "profileRestartHint": "Berlaku setelah aplikasi dimulai ulang.",
   "rememberTokenLabel": "Ingat token (terenkripsi)",
   "rememberTokenHint": "Perlu TIKO_SECRET_PASSPHRASE; disimpan terenkripsi di home profil.",
-  "rememberTokenSaveFailed": "token tidak disimpan \u2014 setel TIKO_SECRET_PASSPHRASE",
+  "rememberTokenSaveFailed": "token tidak disimpan — setel TIKO_SECRET_PASSPHRASE",
   "invalidUrl": "Masukkan URL HTTP(S) yang valid.",
   "bearerTokenOptional": "Bearer token (opsional)",
   "bearerTokenHelper": "Tidak diperlukan saat UI ini dilayani langsung oleh daemon (sama-origin) — koneksi memakai sesi cookie otomatis. Hanya di memori sesi; tidak disimpan ke penyimpanan perangkat.",
@@ -3587,6 +3587,301 @@
   "@backupDownloadFailed": {
     "placeholders": {
       "error": {
+        "type": "String"
+      }
+    }
+  },
+  "a2uiSurfaceManage": "Kelola",
+  "a2uiDeleteSurfaceTitle": "Hapus surface?",
+  "a2uiDeleteSurfaceBody": "{id} akan dihapus dari halaman ini.",
+  "@a2uiDeleteSurfaceBody": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "fileCopied": "File tersalin",
+  "artifactTabPreview": "Preview",
+  "artifactTabCode": "Code",
+  "artifactTabDiff": "Diff",
+  "artifactBinaryPreview": "(File biner — pratinjau teks tidak tersedia)",
+  "artifactImageNotLoaded": "(Gambar belum termuat...)",
+  "artifactTruncated": "… (terpotong di batas server)",
+  "artifactNoBakVersion": "Tidak ada versi `.bak` untuk dibandingkan.",
+  "artifactDiffTruncated": "… diff terpotong di batas server",
+  "deliveryStateLabel": "delivery {state}",
+  "@deliveryStateLabel": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "runNow": "Jalankan sekarang",
+  "noteNotFound": "Catatan tidak ditemukan: {path}",
+  "@noteNotFound": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "hookTypeWebhook": "Webhook",
+  "hookTypeScript": "Script",
+  "memoryLayerImportance": "Importance",
+  "memoryLayerEpisodic": "episodic",
+  "memoryLayerSemantic": "semantic",
+  "memoryLayerProcedural": "procedural",
+  "retentionPolicyTitle": "Kebijakan retensi (anti-churn)",
+  "resetAll": "Reset semua",
+  "unavailableLegacyDaemon": "Belum tersedia (daemon lama?)",
+  "scan": "Scan",
+  "workOn": "Kerjakan",
+  "stopTurn": "Stop",
+  "securitySectionSafety": "Safety",
+  "securitySectionTokenAnomaly": "Token anomaly (E1)",
+  "securitySectionPluginConsent": "Plugin & consent",
+  "securitySectionGuardRate": "Guard & rate",
+  "skillsToolPermissionTitle": "Izin tools — {slug}",
+  "@skillsToolPermissionTitle": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsToolPermissions": "Izin tools",
+  "edit": "Edit",
+  "skillsNoCustomPermissions": "Tidak ada izin tools khusus — skill memakai tool yang tersedia umum.",
+  "smartHomeCapabilities": "kapabilitas: {capabilities}",
+  "@smartHomeCapabilities": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "capabilities": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookDeleteTitle": "Hapus tool hook?",
+  "toolHookDeleteBody": "Aturan tool hook #{index} akan dihapus permanen.",
+  "@toolHookDeleteBody": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "toolHookDeleted": "Tool hook #{index} dihapus",
+  "@toolHookDeleted": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "toolHookDeleteFailed": "Gagal hapus tool hook #{index}: {error}",
+  "@toolHookDeleteFailed": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookSaveFailed": "Gagal simpan tool hook: {error}",
+  "@toolHookSaveFailed": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookEmpty": "Belum ada tool hook",
+  "hookPhasePre": "Pre",
+  "hookPhasePost": "Post",
+  "urlCopied": "URL disalin: {url}",
+  "@urlCopied": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "routingDefaultProvider": "default: {provider}",
+  "@routingDefaultProvider": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "routingTierMapping": "tier {tier} → {provider}",
+  "@routingTierMapping": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultLabel": "default ({id})",
+  "@providerDefaultLabel": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultTag": "default",
+  "toolHookAdded": "Tool hook {tool} ditambahkan",
+  "@toolHookAdded": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookUpdated": "Tool hook #{index} diperbarui",
+  "@toolHookUpdated": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "toolHookAddTitle": "Tambah tool hook",
+  "toolHookEditTitle": "Ubah tool hook {tool}",
+  "@toolHookEditTitle": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookToolLabel": "Tool",
+  "toolHookToolHint": "shell, execute_code, atau *",
+  "toolHookScriptPathLabel": "Path script",
+  "toolHookScriptPathHint": "hooks/deny-rm.sh",
+  "toolHookScriptPathHelper": "Path relatif workspace, tanpa ../ atau ~",
+  "toolHookTimeoutLabel": "Timeout (detik)",
+  "toolHookEnvLabel": "Env (opsional)",
+  "toolHookEnvHint": "MODE=strict",
+  "toolHookEmptyDescription": "Aturan pre/post hook menjalankan script sebelum/sesudah tool dipakai — mis. blokir `rm -rf` di fase pre (exit 2).",
+  "toolHookErrToolRequired": "Nama tool wajib diisi (atau * untuk semua)",
+  "toolHookErrScriptRequired": "Path script wajib diisi",
+  "toolHookErrScriptRelative": "Script harus path relatif workspace (tanpa ../ ~)",
+  "toolHookErrTimeout": "Timeout 1-120 detik",
+  "toolHookErrEnvFormat": "Env harus format KEY=VALUE per baris",
+  "toolHookPreBehavior": "Exit 2 = tool call ditolak; error lain fail-open.",
+  "toolHookPostBehavior": "Observasional — tidak mengubah hasil tool.",
+  "a2uiSurfaceHeader": "UI dinamis agent (A2UI) · {count} surface",
+  "@a2uiSurfaceHeader": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "a2uiSurfaceRefreshTooltip": "Muat ulang surface A2UI",
+  "artifactDownloadTooltip": "Unduh file",
+  "artifactPublishTooltip": "Publikasikan artifact (share)",
+  "auditEntryError": "error: {error}",
+  "missionActionFailed": "Aksi gagal — lihat log daemon",
+  "missionAutopilotStatus": "Autopilot: {state} — scan {scans}, usul {proposed}, lewati {skipped}",
+  "@missionAutopilotStatus": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "state": {
+        "type": "String"
+      },
+      "scans": {
+        "type": "String"
+      },
+      "proposed": {
+        "type": "String"
+      },
+      "skipped": {
+        "type": "String"
+      }
+    }
+  },
+  "missionAutopilotInactive": "nonaktif",
+  "missionAutopilotPaused": "dijeda",
+  "missionAutopilotActive": "aktif",
+  "missionResume": "Lanjut",
+  "missionPause": "Jeda",
+  "missionAutopilotResumedToast": "Autopilot dilanjutkan",
+  "missionAutopilotPausedToast": "Autopilot dijeda",
+  "retentionPolicyResetToast": "Kebijakan retensi direset",
+  "retentionEmpty": "Tidak ada entri — belum ada sinyal yang dibatasi.",
+  "retentionEntryAdded": "{key} — ditambahkan {added}",
+  "@retentionEntryAdded": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "key": {
+        "type": "String"
+      },
+      "added": {
+        "type": "String"
+      }
+    }
+  },
+  "retentionEntryEscalated": " (tereskalasi)",
+  "retentionResetEntryTooltip": "Reset entri ini",
+  "retentionEntryResetToast": "Entri direset",
+  "missionCardsTitle": "Kartu misi",
+  "missionBoardNoSnapshot": "Belum ada snapshot — tekan muat ulang.",
+  "missionBoardNoCards": "Belum ada kartu misi. Jalankan scan atau aktifkan autopilot.",
+  "missionExecuteToast": "Eksekusi misi dimulai — pantau di kartu",
+  "missionTitlePrefix": "Misi: ",
+  "skillsToolNameFieldLabel": "Nama tool (pisahkan dengan koma)",
+  "skillsToolNameFieldHint": "shell, browser_open, memory_search",
+  "smartHomeStateLabel": "state: {state}",
+  "@smartHomeStateLabel": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeOnline": "online",
+  "smartHomeOffline": "offline",
+  "providerDefaultItem": "default ({id})",
+  "@providerDefaultItem": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultSuffix": "{id} (default)",
+  "@providerDefaultSuffix": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
         "type": "String"
       }
     }

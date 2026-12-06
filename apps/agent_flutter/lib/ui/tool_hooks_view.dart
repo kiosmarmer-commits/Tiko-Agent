@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -42,22 +43,23 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
   Future<void> _delete(BuildContext context, int index) async {
     final callback = widget.onDelete;
     if (callback == null) return;
+    final loc = locOf(context);
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus tool hook?'),
-        content: Text('Aturan tool hook #$index akan dihapus permanen.'),
+        title: Text(loc.toolHookDeleteTitle),
+        content: Text(loc.toolHookDeleteBody(index)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(loc.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(loc.delete),
           ),
         ],
       ),
@@ -68,13 +70,13 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
-        content: Text('Tool hook #$index dihapus'),
+        content: Text(loc.toolHookDeleted(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal hapus tool hook #$index: $e'),
+        content: Text(loc.toolHookDeleteFailed(index, '$e')),
       ));
     }
   }
@@ -84,6 +86,7 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
     final Future<void> Function(Map<String, dynamic> body)? callback =
         index == null ? widget.onAdd : (b) => widget.onUpdate!(index, b);
     if (callback == null) return;
+    final loc = locOf(context);
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
@@ -98,14 +101,14 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
       messenger.showSnackBar(SnackBar(
         backgroundColor: okColor,
         content: Text(index == null
-            ? 'Tool hook ${rule.tool} ditambahkan'
-            : 'Tool hook #$index diperbarui'),
+            ? loc.toolHookAdded(rule.tool)
+            : loc.toolHookUpdated(index)),
       ));
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
         backgroundColor: failColor,
-        content: Text('Gagal simpan tool hook: $e'),
+        content: Text(loc.toolHookSaveFailed('$e')),
       ));
     }
   }
@@ -169,12 +172,10 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
                               Icon(Icons.handyman_outlined,
                                   size: 32, color: context.simpulMuted),
                               const SizedBox(height: SimpulTheme.m),
-                              Text('Belum ada tool hook',
+                              Text(locOf(context).toolHookEmpty,
                                   style: TextStyle(color: context.simpulMuted)),
                               Text(
-                                'Aturan pre/post hook menjalankan script '
-                                'sebelum/sesudah tool dipakai \u2014 mis. '
-                                'blokir `rm -rf` di fase pre (exit 2).',
+                                locOf(context).toolHookEmptyDescription,
                                 style: TextStyle(
                                     color: context.simpulMuted, fontSize: 12),
                               ),
@@ -283,8 +284,8 @@ class _ToolHookCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             pre
-                ? 'Exit 2 = tool call ditolak; error lain fail-open.'
-                : 'Observasional \u2014 tidak mengubah hasil tool.',
+                ? locOf(context).toolHookPreBehavior
+                : locOf(context).toolHookPostBehavior,
             style: TextStyle(color: context.simpulMuted, fontSize: 11),
           ),
         ],
@@ -371,26 +372,26 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
   }
 
   ToolHookRuleInfo? _submit() {
+    final loc = locOf(context);
     final tool = _tool.text.trim();
     final script = _script.text.trim();
     if (tool.isEmpty) {
-      setState(() => _error = 'Nama tool wajib diisi (atau * untuk semua)');
+      setState(() => _error = loc.toolHookErrToolRequired);
       return null;
     }
     if (script.isEmpty) {
-      setState(() => _error = 'Path script wajib diisi');
+      setState(() => _error = loc.toolHookErrScriptRequired);
       return null;
     }
     if (script.startsWith('/') ||
         script.startsWith('~') ||
         script.split('/').contains('..')) {
-      setState(
-          () => _error = 'Script harus path relatif workspace (tanpa ../ ~)');
+      setState(() => _error = loc.toolHookErrScriptRelative);
       return null;
     }
     final timeout = int.tryParse(_timeout.text.trim());
     if (timeout == null || timeout < 1 || timeout > 120) {
-      setState(() => _error = 'Timeout 1-120 detik');
+      setState(() => _error = loc.toolHookErrTimeout);
       return null;
     }
     final env = <String, String>{};
@@ -399,7 +400,7 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
       if (trimmed.isEmpty) continue;
       final eq = trimmed.indexOf('=');
       if (eq <= 0) {
-        setState(() => _error = 'Env harus format KEY=VALUE per baris');
+        setState(() => _error = loc.toolHookErrEnvFormat);
         return null;
       }
       env[trimmed.substring(0, eq).trim()] = trimmed.substring(eq + 1).trim();
@@ -415,10 +416,11 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = locOf(context);
     return AlertDialog(
       title: Text(widget.existing == null
-          ? 'Tambah tool hook'
-          : 'Ubah tool hook ${widget.existing!.tool}'),
+          ? loc.toolHookAddTitle
+          : loc.toolHookEditTitle(widget.existing!.tool)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -427,10 +429,10 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
             TextField(
               key: const Key('tool-hook-form-tool'),
               controller: _tool,
-              decoration: const InputDecoration(
-                labelText: 'Tool',
-                hintText: 'shell, execute_code, atau *',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.toolHookToolLabel,
+                hintText: loc.toolHookToolHint,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: SimpulTheme.m),
@@ -447,9 +449,9 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
             ),
             const SizedBox(height: SimpulTheme.m),
             SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('Pre')),
-                ButtonSegment(value: false, label: Text('Post')),
+              segments: [
+                ButtonSegment(value: true, label: Text(loc.hookPhasePre)),
+                ButtonSegment(value: false, label: Text(loc.hookPhasePost)),
               ],
               selected: {_pre},
               onSelectionChanged: (selection) =>
@@ -459,11 +461,11 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
             TextField(
               key: const Key('tool-hook-form-script'),
               controller: _script,
-              decoration: const InputDecoration(
-                labelText: 'Path script',
-                hintText: 'hooks/deny-rm.sh',
-                helperText: 'Path relatif workspace, tanpa ../ atau ~',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.toolHookScriptPathLabel,
+                hintText: loc.toolHookScriptPathHint,
+                helperText: loc.toolHookScriptPathHelper,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: SimpulTheme.m),
@@ -471,9 +473,9 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
               key: const Key('tool-hook-form-timeout'),
               controller: _timeout,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Timeout (detik)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.toolHookTimeoutLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: SimpulTheme.m),
@@ -481,10 +483,10 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
               key: const Key('tool-hook-form-env'),
               controller: _env,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Env (opsional)',
-                hintText: 'MODE=strict',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: loc.toolHookEnvLabel,
+                hintText: loc.toolHookEnvHint,
+                border: const OutlineInputBorder(),
               ),
             ),
             if (_error != null) ...[
@@ -497,7 +499,7 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(loc.cancel),
         ),
         FilledButton(
           key: const Key('tool-hook-form-save'),
@@ -505,7 +507,7 @@ class _ToolHookFormDialogState extends State<_ToolHookFormDialog> {
             final rule = _submit();
             if (rule != null) Navigator.pop(context, rule);
           },
-          child: const Text('Simpan'),
+          child: Text(loc.save),
         ),
       ],
     );

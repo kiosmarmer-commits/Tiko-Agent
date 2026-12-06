@@ -4012,4 +4012,369 @@ class AppLocalizationsId extends AppLocalizations {
   String backupDownloadFailed(String error) {
     return 'Unduh snapshot gagal: $error';
   }
+
+  @override
+  String get a2uiSurfaceManage => 'Kelola';
+
+  @override
+  String get a2uiDeleteSurfaceTitle => 'Hapus surface?';
+
+  @override
+  String a2uiDeleteSurfaceBody(String id) {
+    return '$id akan dihapus dari halaman ini.';
+  }
+
+  @override
+  String get fileCopied => 'File tersalin';
+
+  @override
+  String get artifactTabPreview => 'Preview';
+
+  @override
+  String get artifactTabCode => 'Code';
+
+  @override
+  String get artifactTabDiff => 'Diff';
+
+  @override
+  String get artifactBinaryPreview =>
+      '(File biner — pratinjau teks tidak tersedia)';
+
+  @override
+  String get artifactImageNotLoaded => '(Gambar belum termuat...)';
+
+  @override
+  String get artifactTruncated => '… (terpotong di batas server)';
+
+  @override
+  String get artifactNoBakVersion =>
+      'Tidak ada versi `.bak` untuk dibandingkan.';
+
+  @override
+  String get artifactDiffTruncated => '… diff terpotong di batas server';
+
+  @override
+  String deliveryStateLabel(String state) {
+    return 'delivery $state';
+  }
+
+  @override
+  String get runNow => 'Jalankan sekarang';
+
+  @override
+  String noteNotFound(String path) {
+    return 'Catatan tidak ditemukan: $path';
+  }
+
+  @override
+  String get hookTypeWebhook => 'Webhook';
+
+  @override
+  String get hookTypeScript => 'Script';
+
+  @override
+  String get memoryLayerImportance => 'Importance';
+
+  @override
+  String get memoryLayerEpisodic => 'episodic';
+
+  @override
+  String get memoryLayerSemantic => 'semantic';
+
+  @override
+  String get memoryLayerProcedural => 'procedural';
+
+  @override
+  String get retentionPolicyTitle => 'Kebijakan retensi (anti-churn)';
+
+  @override
+  String get resetAll => 'Reset semua';
+
+  @override
+  String get unavailableLegacyDaemon => 'Belum tersedia (daemon lama?)';
+
+  @override
+  String get scan => 'Scan';
+
+  @override
+  String get workOn => 'Kerjakan';
+
+  @override
+  String get stopTurn => 'Stop';
+
+  @override
+  String get securitySectionSafety => 'Safety';
+
+  @override
+  String get securitySectionTokenAnomaly => 'Token anomaly (E1)';
+
+  @override
+  String get securitySectionPluginConsent => 'Plugin & consent';
+
+  @override
+  String get securitySectionGuardRate => 'Guard & rate';
+
+  @override
+  String skillsToolPermissionTitle(String slug) {
+    return 'Izin tools — $slug';
+  }
+
+  @override
+  String get skillsToolPermissions => 'Izin tools';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get skillsNoCustomPermissions =>
+      'Tidak ada izin tools khusus — skill memakai tool yang tersedia umum.';
+
+  @override
+  String smartHomeCapabilities(String capabilities) {
+    return 'kapabilitas: $capabilities';
+  }
+
+  @override
+  String get toolHookDeleteTitle => 'Hapus tool hook?';
+
+  @override
+  String toolHookDeleteBody(int index) {
+    return 'Aturan tool hook #$index akan dihapus permanen.';
+  }
+
+  @override
+  String toolHookDeleted(int index) {
+    return 'Tool hook #$index dihapus';
+  }
+
+  @override
+  String toolHookDeleteFailed(int index, String error) {
+    return 'Gagal hapus tool hook #$index: $error';
+  }
+
+  @override
+  String toolHookSaveFailed(String error) {
+    return 'Gagal simpan tool hook: $error';
+  }
+
+  @override
+  String get toolHookEmpty => 'Belum ada tool hook';
+
+  @override
+  String get hookPhasePre => 'Pre';
+
+  @override
+  String get hookPhasePost => 'Post';
+
+  @override
+  String urlCopied(String url) {
+    return 'URL disalin: $url';
+  }
+
+  @override
+  String routingDefaultProvider(String provider) {
+    return 'default: $provider';
+  }
+
+  @override
+  String routingTierMapping(String tier, String provider) {
+    return 'tier $tier → $provider';
+  }
+
+  @override
+  String providerDefaultLabel(String id) {
+    return 'default ($id)';
+  }
+
+  @override
+  String get providerDefaultTag => 'default';
+
+  @override
+  String toolHookAdded(String tool) {
+    return 'Tool hook $tool ditambahkan';
+  }
+
+  @override
+  String toolHookUpdated(int index) {
+    return 'Tool hook #$index diperbarui';
+  }
+
+  @override
+  String get toolHookAddTitle => 'Tambah tool hook';
+
+  @override
+  String toolHookEditTitle(String tool) {
+    return 'Ubah tool hook $tool';
+  }
+
+  @override
+  String get toolHookToolLabel => 'Tool';
+
+  @override
+  String get toolHookToolHint => 'shell, execute_code, atau *';
+
+  @override
+  String get toolHookScriptPathLabel => 'Path script';
+
+  @override
+  String get toolHookScriptPathHint => 'hooks/deny-rm.sh';
+
+  @override
+  String get toolHookScriptPathHelper =>
+      'Path relatif workspace, tanpa ../ atau ~';
+
+  @override
+  String get toolHookTimeoutLabel => 'Timeout (detik)';
+
+  @override
+  String get toolHookEnvLabel => 'Env (opsional)';
+
+  @override
+  String get toolHookEnvHint => 'MODE=strict';
+
+  @override
+  String get toolHookEmptyDescription =>
+      'Aturan pre/post hook menjalankan script sebelum/sesudah tool dipakai — mis. blokir `rm -rf` di fase pre (exit 2).';
+
+  @override
+  String get toolHookErrToolRequired =>
+      'Nama tool wajib diisi (atau * untuk semua)';
+
+  @override
+  String get toolHookErrScriptRequired => 'Path script wajib diisi';
+
+  @override
+  String get toolHookErrScriptRelative =>
+      'Script harus path relatif workspace (tanpa ../ ~)';
+
+  @override
+  String get toolHookErrTimeout => 'Timeout 1-120 detik';
+
+  @override
+  String get toolHookErrEnvFormat => 'Env harus format KEY=VALUE per baris';
+
+  @override
+  String get toolHookPreBehavior =>
+      'Exit 2 = tool call ditolak; error lain fail-open.';
+
+  @override
+  String get toolHookPostBehavior =>
+      'Observasional — tidak mengubah hasil tool.';
+
+  @override
+  String a2uiSurfaceHeader(int count) {
+    return 'UI dinamis agent (A2UI) · $count surface';
+  }
+
+  @override
+  String get a2uiSurfaceRefreshTooltip => 'Muat ulang surface A2UI';
+
+  @override
+  String get artifactDownloadTooltip => 'Unduh file';
+
+  @override
+  String get artifactPublishTooltip => 'Publikasikan artifact (share)';
+
+  @override
+  String auditEntryError(Object error) {
+    return 'error: $error';
+  }
+
+  @override
+  String get missionActionFailed => 'Aksi gagal — lihat log daemon';
+
+  @override
+  String missionAutopilotStatus(
+    String state,
+    String scans,
+    String proposed,
+    String skipped,
+  ) {
+    return 'Autopilot: $state — scan $scans, usul $proposed, lewati $skipped';
+  }
+
+  @override
+  String get missionAutopilotInactive => 'nonaktif';
+
+  @override
+  String get missionAutopilotPaused => 'dijeda';
+
+  @override
+  String get missionAutopilotActive => 'aktif';
+
+  @override
+  String get missionResume => 'Lanjut';
+
+  @override
+  String get missionPause => 'Jeda';
+
+  @override
+  String get missionAutopilotResumedToast => 'Autopilot dilanjutkan';
+
+  @override
+  String get missionAutopilotPausedToast => 'Autopilot dijeda';
+
+  @override
+  String get retentionPolicyResetToast => 'Kebijakan retensi direset';
+
+  @override
+  String get retentionEmpty =>
+      'Tidak ada entri — belum ada sinyal yang dibatasi.';
+
+  @override
+  String retentionEntryAdded(String key, String added) {
+    return '$key — ditambahkan $added';
+  }
+
+  @override
+  String get retentionEntryEscalated => ' (tereskalasi)';
+
+  @override
+  String get retentionResetEntryTooltip => 'Reset entri ini';
+
+  @override
+  String get retentionEntryResetToast => 'Entri direset';
+
+  @override
+  String get missionCardsTitle => 'Kartu misi';
+
+  @override
+  String get missionBoardNoSnapshot => 'Belum ada snapshot — tekan muat ulang.';
+
+  @override
+  String get missionBoardNoCards =>
+      'Belum ada kartu misi. Jalankan scan atau aktifkan autopilot.';
+
+  @override
+  String get missionExecuteToast => 'Eksekusi misi dimulai — pantau di kartu';
+
+  @override
+  String get missionTitlePrefix => 'Misi: ';
+
+  @override
+  String get skillsToolNameFieldLabel => 'Nama tool (pisahkan dengan koma)';
+
+  @override
+  String get skillsToolNameFieldHint => 'shell, browser_open, memory_search';
+
+  @override
+  String smartHomeStateLabel(String state) {
+    return 'state: $state';
+  }
+
+  @override
+  String get smartHomeOnline => 'online';
+
+  @override
+  String get smartHomeOffline => 'offline';
+
+  @override
+  String providerDefaultItem(String id) {
+    return 'default ($id)';
+  }
+
+  @override
+  String providerDefaultSuffix(String id) {
+    return '$id (default)';
+  }
 }

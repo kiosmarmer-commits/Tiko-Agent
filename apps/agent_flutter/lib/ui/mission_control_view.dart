@@ -254,7 +254,7 @@ class _RunCard extends StatelessWidget {
                         ? null
                         : () => onCancel(runId),
                     icon: const Icon(Icons.stop_circle_outlined),
-                    label: const Text('Stop'),
+                    label: Text(loc.stopTurn),
                   ),
                 ),
               ),

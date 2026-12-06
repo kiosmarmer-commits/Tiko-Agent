@@ -315,7 +315,7 @@ class _AuditTile extends StatelessWidget {
           ],
           if (entry.error != null) ...[
             const SizedBox(height: 4),
-            Text('error: ${entry.error}',
+            Text(locOf(context).auditEntryError('${entry.error}'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: context.simpulDanger, fontSize: 11)),

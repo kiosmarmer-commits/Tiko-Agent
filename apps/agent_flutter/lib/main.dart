@@ -4318,9 +4318,9 @@ class _DashboardPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('default: ${routing.defaultProvider}'),
+                        Text(loc.routingDefaultProvider(routing.defaultProvider)),
                         for (final tier in const ['1', '2', '3'])
-                          Text('tier $tier → ${routing.providerForTier(tier)}'),
+                          Text(loc.routingTierMapping(tier, routing.providerForTier(tier))),
                         if (routing.health.isEmpty)
                           Text(
                             loc.noHealthData,

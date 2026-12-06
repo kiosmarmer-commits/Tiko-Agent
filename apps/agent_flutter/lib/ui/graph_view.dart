@@ -1054,7 +1054,7 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
     final file = p.join(vault, path);
     if (!File(file).existsSync()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Catatan tidak ditemukan: $path')),
+        SnackBar(content: Text(locOf(context).noteNotFound(path))),
       );
       return;
     }
