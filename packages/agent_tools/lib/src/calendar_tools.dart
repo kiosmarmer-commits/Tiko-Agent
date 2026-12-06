@@ -26,10 +26,10 @@ String _escapeIcsText(String s) => s
     .replaceAll('\n', '\\n');
 
 /// Format UTC `YYYYMMDDTHHMMSSZ`.
-String _icsStamp(DateTime utc) => utc.toUtc().toIso8601String().replaceAll(
+String _icsStamp(DateTime utc) => '${utc.toUtc().toIso8601String().replaceAll(
       RegExp(r'[-:]'),
       '',
-    ).split('.').first + 'Z';
+    ).split('.').first}Z';
 
 /// UID deterministik dari konten event (tanpa CSPRNG agar test stabil).
 String _eventUid(Map<String, String> fields) {

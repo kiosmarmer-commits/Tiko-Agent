@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -101,11 +100,11 @@ void main() {
       server.listen((req) async {
         req.response.headers.contentType =
             ContentType.parse('text/event-stream');
-        req.response.write('data: {\"type\": \"chat.delta\",\n');
-        req.response.write('data:  \"text\": \"potongan\"}\n\n');
+        req.response.write('data: {"type": "chat.delta",\n');
+        req.response.write('data:   "text": "potongan"}\n\n');
         req.response.write('data: bukan-json\n\n');
-        req.response.write('data: {\"type\": \"text\", \"text\": \"potongan\"}\n\n');
-        req.response.write('data: {\"type\": \"done\"}\n\n');
+        req.response.write('data: {"type": "text",  "text": "potongan"}\n\n');
+        req.response.write('data: {"type": "done"}\n\n');
         await req.response.close();
       });
 
