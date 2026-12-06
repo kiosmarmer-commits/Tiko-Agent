@@ -2274,10 +2274,10 @@ Future<void> main(List<String> args) async {
           }
         },
         runsProvider: () async => rt.turnInspectorSnapshot(),
-        memoryCuratedProvider: () async => rt.memoryCuratedGet(),
+        memoryCuratedProvider: () async => rt.memoryExplorer.memoryCuratedGet(),
         memoryCuratedSetProvider: (body) async {
           try {
-            return await rt.memoryCuratedSet(
+            return await rt.memoryExplorer.memoryCuratedSet(
               file: body['file'] as String,
               text: body['text'] as String,
             );
@@ -2285,13 +2285,13 @@ Future<void> main(List<String> args) async {
             throw ApiRequestException(400, 'invalid_request', '$e');
           }
         },
-        memoryLayersProvider: (filters) async => rt.memoryLayersGet(
+        memoryLayersProvider: (filters) async => rt.memoryExplorer.memoryLayersGet(
           query: filters['q'] as String?,
           limit: filters['limit'] as int? ?? 200,
         ),
         memoryLayerAddProvider: (body) async {
           try {
-            return await rt.memoryLayerAdd(
+            return await rt.memoryExplorer.memoryLayerAdd(
               layer: body['layer'] as String,
               text: body['text'] as String,
               importance: body['importance'] as double? ?? 0.5,
@@ -2305,12 +2305,12 @@ Future<void> main(List<String> args) async {
         },
         memoryLayerDeleteProvider: (id) async {
           try {
-            return await rt.memoryLayerDelete(id);
+            return await rt.memoryExplorer.memoryLayerDelete(id);
           } on StateError catch (e) {
             throw ApiRequestException(404, 'not_found', '$e');
           }
         },
-        memoryRagProvider: () async => rt.memoryRagSources(),
+        memoryRagProvider: () async => rt.memoryExplorer.memoryRagSources(),
         // P0.3 (Fase F): status kapabilitas riil (groups + degraded) untuk
         // GUI onboarding; field lama dipertahankan demi kompatibilitas.
         capabilitiesProvider: () => {
