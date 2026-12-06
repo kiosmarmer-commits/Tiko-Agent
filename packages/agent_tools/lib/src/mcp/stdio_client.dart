@@ -22,6 +22,227 @@ class McpCallResult {
   final Map<String, dynamic>? structured;
 }
 
+/// Entri `resources/list`: URI + nama + deskripsi + mimeType (sumber tak
+/// tepercaya — divalidasi ketat sebelum dipakai).
+class McpResourceInfo {
+  const McpResourceInfo({
+    required this.uri,
+    required this.name,
+    this.description = '',
+    this.mimeType,
+  });
+
+  final String uri;
+  final String name;
+  final String description;
+  final String? mimeType;
+}
+
+/// Satu konten teks dari `resources/read`.
+class McpResourceText {
+  const McpResourceText({required this.uri, this.mimeType, required this.text});
+
+  final String uri;
+  final String? mimeType;
+  final String text;
+}
+
+/// Hasil `resources/read`: URI + konten teks termoderasi kap.
+class McpResourceReadResult {
+  const McpResourceReadResult({required this.uri, required this.contents});
+
+  final String uri;
+  final List<McpResourceText> contents;
+}
+
+/// Parser bersama respons kapabilitas prompts/resources MCP. Fail-closed:
+/// respons tak valid -> FormatException, tidak pernah sebagian dipakai.
+/// Dipakai StdioMcpClient dan HttpMcpClient agar validasi identik antar
+/// transport.
+abstract final class McpCapabilityParser {
+  static final RegExp _promptName =
+      RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.\-/]{0,95}$');
+
+  /// `prompts/list`: cap 32 entri, nama validasi ketat.
+  static List<McpPromptInfo> parsePromptsList(Map<String, dynamic> res) {
+    final raw = res['prompts'];
+    if (raw is! List || raw.length > 32) {
+      throw const FormatException('invalid MCP prompts/list response');
+    }
+    return raw.map((item) {
+      if (item is! Map) throw const FormatException('invalid MCP prompt entry');
+      final name = item['name'];
+      final description = item['description'];
+      if (name is! String || !_promptName.hasMatch(name)) {
+        throw const FormatException('invalid MCP prompt name');
+      }
+      if (description != null && description is! String) {
+        throw const FormatException('invalid MCP prompt description');
+      }
+      final argsRaw = item['arguments'];
+      final args = <Map<String, dynamic>>[];
+      if (argsRaw != null) {
+        if (argsRaw is! List || argsRaw.length > 32) {
+          throw const FormatException('invalid MCP prompt arguments');
+        }
+        for (final arg in argsRaw) {
+          if (arg is Map) args.add(Map<String, dynamic>.from(arg));
+        }
+      }
+      final descText = description as String? ?? '';
+      return McpPromptInfo(
+        name: name,
+        description: descText.length > 2000
+            ? descText.substring(0, 2000)
+            : descText,
+        arguments: args,
+      );
+    }).toList(growable: false);
+  }
+
+  /// `prompts/get`: pesan divalidasi (role string, konten teks/JSON-encode)
+  /// dan di-cap 64 pesan / 100.000 karakter total.
+  static McpPromptResult parsePromptGet(Map<String, dynamic> res) {
+    final description = res['description'];
+    if (description != null && description is! String) {
+      throw const FormatException('invalid MCP prompt description');
+    }
+    final raw = res['messages'];
+    if (raw is! List || raw.length > 64) {
+      throw const FormatException('invalid MCP prompts/get response');
+    }
+    final messages = <McpPromptMessage>[];
+    var totalChars = 0;
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final role = item['role'];
+      if (role is! String) {
+        throw const FormatException('invalid MCP prompt message role');
+      }
+      final content = item['content'];
+      String text;
+      if (content is Map && content['type'] == 'text') {
+        final t = content['text'];
+        if (t is! String) {
+          throw const FormatException('invalid MCP prompt text content');
+        }
+        text = t;
+      } else if (content != null) {
+        text = jsonEncode(content);
+      } else {
+        throw const FormatException('invalid MCP prompt message content');
+      }
+      totalChars += text.length;
+      if (totalChars > 100000) {
+        throw const FormatException('MCP prompt too large');
+      }
+      messages.add(McpPromptMessage(role: role, text: text));
+    }
+    return McpPromptResult(
+      description: description is String ? description : '',
+      messages: messages,
+    );
+  }
+
+  static final RegExp _resourceUri =
+      RegExp(r'^[A-Za-z][A-Za-z0-9+.\-]{0,63}:');
+
+  /// `resources/list`: cap 64 entri, URI harus punya scheme valid.
+  static List<McpResourceInfo> parseResourcesList(Map<String, dynamic> res) {
+    final raw = res['resources'];
+    if (raw is! List || raw.length > 64) {
+      throw const FormatException('invalid MCP resources/list response');
+    }
+    return raw.map((item) {
+      if (item is! Map) {
+        throw const FormatException('invalid MCP resource entry');
+      }
+      final uri = item['uri'];
+      final name = item['name'];
+      final description = item['description'];
+      final mimeType = item['mimeType'];
+      if (uri is! String ||
+          uri.isEmpty ||
+          uri.length > 2048 ||
+          !_resourceUri.hasMatch(uri)) {
+        throw const FormatException('invalid MCP resource uri');
+      }
+      if (name is! String || name.isEmpty || name.length > 256) {
+        throw const FormatException('invalid MCP resource name');
+      }
+      if (description != null && description is! String) {
+        throw const FormatException('invalid MCP resource description');
+      }
+      if (mimeType != null &&
+          (mimeType is! String ||
+              !RegExp(r'^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/'
+                      r'[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$')
+                  .hasMatch(mimeType))) {
+        throw const FormatException('invalid MCP resource mimeType');
+      }
+      final descText = description as String? ?? '';
+      return McpResourceInfo(
+        uri: uri,
+        name: name,
+        description:
+            descText.length > 2000 ? descText.substring(0, 2000) : descText,
+        mimeType: mimeType as String?,
+      );
+    }).toList(growable: false);
+  }
+
+  /// `resources/read`: konten teks di-cap 100.000 karakter total (konsisten
+  /// cap output tools/call); konten non-teks di-encode JSON.
+  static McpResourceReadResult parseResourceRead(
+    Map<String, dynamic> res,
+    String uri,
+  ) {
+    final raw = res['contents'];
+    if (raw is! List || raw.isEmpty || raw.length > 16) {
+      throw const FormatException('invalid MCP resources/read response');
+    }
+    final contents = <McpResourceText>[];
+    var totalChars = 0;
+    for (final item in raw) {
+      if (item is! Map) {
+        throw const FormatException('invalid MCP resource content entry');
+      }
+      final contentUri = item['uri'];
+      if (contentUri is! String ||
+          contentUri.isEmpty ||
+          contentUri.length > 2048) {
+        throw const FormatException('invalid MCP resource content uri');
+      }
+      final mimeType = item['mimeType'];
+      if (mimeType != null && mimeType is! String) {
+        throw const FormatException('invalid MCP resource content mimeType');
+      }
+      String text;
+      final textValue = item['text'];
+      if (textValue is String) {
+        text = textValue;
+      } else if (item['blob'] != null) {
+        text = jsonEncode({
+          'type': 'blob',
+          'mimeType': mimeType ?? 'application/octet-stream',
+        });
+      } else {
+        throw const FormatException('invalid MCP resource content body');
+      }
+      totalChars += text.length;
+      if (totalChars > 100000) {
+        throw const FormatException('MCP resource too large');
+      }
+      contents.add(McpResourceText(
+        uri: contentUri,
+        mimeType: mimeType is String ? mimeType : null,
+        text: text,
+      ));
+    }
+    return McpResourceReadResult(uri: uri, contents: contents);
+  }
+}
+
 /// Entri `prompts/list`: nama + deskripsi + template argumen ( mentah,
 /// dibatasi server ). Nama validasi ketat (sumber tak tepercaya).
 class McpPromptInfo {
@@ -85,9 +306,28 @@ abstract class McpToolServer {
   Future<void> close();
 }
 
+/// Kapabilitas opsional di luar tools (prompts/resources). Default-safe:
+/// mengembalikan null bila transport tidak mengimplementasikan kapabilitas
+/// atau server menolak — loader memakai null sebagai sinyal "tidak terekspos"
+/// alih-alih gagal memuat server. Terpisah dari [McpToolServer] agar fake
+/// tool server di test tidak wajib menyediakan keempat metode ini.
+abstract class McpCapabilityServer implements McpToolServer {
+  Future<List<McpPromptInfo>?> listPromptsSafe() async => null;
+
+  Future<McpPromptResult?> getPromptSafe(
+    String name,
+    Map<String, String> arguments,
+  ) async =>
+      null;
+
+  Future<List<McpResourceInfo>?> listResourcesSafe() async => null;
+
+  Future<McpResourceReadResult?> readResourceSafe(String uri) async => null;
+}
+
 /// MCP JSON-RPC client over stdio. Child processes must run in an OS sandbox;
 /// only tests may explicitly opt into unsandboxed fixture processes.
-class StdioMcpClient implements McpTransport, McpToolServer {
+class StdioMcpClient implements McpTransport, McpCapabilityServer {
   StdioMcpClient({
     required this.command,
     this.args = const [],
@@ -340,46 +580,11 @@ class StdioMcpClient implements McpTransport, McpToolServer {
   /// `prompts/list`: nama validasi ketat, cap 32 entri (konsisten cap
   /// listTools 128 tapi lebih hemat — prompt jarang banyak).
   Future<List<McpPromptInfo>> listPrompts() async {
-    final res = await request('prompts/list');
-    final raw = res['prompts'];
-    if (raw is! List || raw.length > 32) {
-      throw const FormatException('invalid MCP prompts/list response');
-    }
-    return raw.map((item) {
-      if (item is! Map) throw const FormatException('invalid MCP prompt entry');
-      final name = item['name'];
-      final description = item['description'];
-      if (name is! String ||
-          !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.\-/]{0,95}$').hasMatch(name)) {
-        throw const FormatException('invalid MCP prompt name');
-      }
-      if (description != null && description is! String) {
-        throw const FormatException('invalid MCP prompt description');
-      }
-      final argsRaw = item['arguments'];
-      final args = <Map<String, dynamic>>[];
-      if (argsRaw != null) {
-        if (argsRaw is! List || argsRaw.length > 32) {
-          throw const FormatException('invalid MCP prompt arguments');
-        }
-        for (final arg in argsRaw) {
-          if (arg is Map) args.add(Map<String, dynamic>.from(arg));
-        }
-      }
-      final descText = description as String? ?? '';
-      return McpPromptInfo(
-        name: name,
-        description: descText.length > 2000
-            ? descText.substring(0, 2000)
-            : descText,
-        arguments: args,
-      );
-    }).toList(growable: false);
+    return McpCapabilityParser.parsePromptsList(await request('prompts/list'));
   }
 
   /// `prompts/get`: ambil template prompt dengan argumen opsional. Pesan
-  /// divalidasi (role string, konten teks/JSON-encode) dan di-cap 64 pesan
-  /// / 100.000 karakter total (konsisten cap output tools/call).
+  /// divalidasi dan di-cap oleh parser bersama.
   Future<McpPromptResult> getPrompt(
     String name, {
     Map<String, String>? arguments,
@@ -392,45 +597,64 @@ class StdioMcpClient implements McpTransport, McpToolServer {
       if (arguments != null && arguments.isNotEmpty)
         'arguments': arguments,
     });
-    final description = res['description'];
-    if (description != null && description is! String) {
-      throw const FormatException('invalid MCP prompt description');
-    }
-    final raw = res['messages'];
-    if (raw is! List || raw.length > 64) {
-      throw const FormatException('invalid MCP prompts/get response');
-    }
-    final messages = <McpPromptMessage>[];
-    var totalChars = 0;
-    for (final item in raw) {
-      if (item is! Map) continue;
-      final role = item['role'];
-      if (role is! String) {
-        throw const FormatException('invalid MCP prompt message role');
-      }
-      final content = item['content'];
-      String text;
-      if (content is Map && content['type'] == 'text') {
-        final t = content['text'];
-        if (t is! String) {
-          throw const FormatException('invalid MCP prompt text content');
-        }
-        text = t;
-      } else if (content != null) {
-        text = jsonEncode(content);
-      } else {
-        throw const FormatException('invalid MCP prompt message content');
-      }
-      totalChars += text.length;
-      if (totalChars > 100000) {
-        throw const FormatException('MCP prompt too large');
-      }
-      messages.add(McpPromptMessage(role: role, text: text));
-    }
-    return McpPromptResult(
-      description: description is String ? description : '',
-      messages: messages,
+    return McpCapabilityParser.parsePromptGet(res);
+  }
+
+  /// `resources/list`: cap 64 entri, URI harus punya scheme valid.
+  Future<List<McpResourceInfo>> listResources() async {
+    return McpCapabilityParser.parseResourcesList(
+      await request('resources/list'),
     );
+  }
+
+  /// `resources/read`: konten teks di-cap oleh parser bersama.
+  Future<McpResourceReadResult> readResource(String uri) async {
+    if (uri.isEmpty || uri.length > 2048) {
+      throw ArgumentError('invalid MCP resource uri');
+    }
+    return McpCapabilityParser.parseResourceRead(
+      await request('resources/read', {'uri': uri}),
+      uri,
+    );
+  }
+
+  @override
+  Future<List<McpPromptInfo>?> listPromptsSafe() async {
+    try {
+      return await listPrompts();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<McpPromptResult?> getPromptSafe(
+    String name,
+    Map<String, String> arguments,
+  ) async {
+    try {
+      return await getPrompt(name, arguments: arguments);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<McpResourceInfo>?> listResourcesSafe() async {
+    try {
+      return await listResources();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<McpResourceReadResult?> readResourceSafe(String uri) async {
+    try {
+      return await readResource(uri);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// `tools/call` mode task (ekstensi Tasks MCP, spesifikasi 2025-11-25):

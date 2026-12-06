@@ -53,6 +53,8 @@ refresh token → token store JSON mode 0600. Implementasi:
 | Google Workspace lain (Drive, Calendar, Sheets) | http | OAuth per-user | ✅ Siap (§3) | Pola sama dengan Gmail |
 | Notion (`mcp.notion.com/mcp`) | http | OAuth + DCR | ✅ Siap (§3) | DCR didukung server — `client_id` boleh kosong |
 | Slack | http | OAuth per-user | ✅ Siap (§3) | client_id + secret statis dari app Slack |
+| Server legacy HTTP+SSE (spec 2024-11-05) | http (legacy) | per server | ✅ Siap (§3.6) | Fallback otomatis saat POST `initialize` ditolak 404/405 |
+| Server OAuth device-code (RFC 8628) | http | device code | ✅ Siap (§3.7) | Host headless tanpa browser |
 | Server OAuth CIMD-only | http | CIMD | ❌ Belum | Lihat §5 |
 
 Catatan umum: maksimal 8 server per runtime, allowlist tool eksplisit
@@ -167,18 +169,59 @@ alur PKCE standar. Bila server tidak mempublikasikan metadata, isi
 
 GUI (`mcp_config_manager`) mengekspos semua field ini
 (`oauth_grant_type`, `oauth_server_url`, `oauth_authorization_url`,
-`oauth_registration_url`, `oauth_redirect_port`, `oauth_auth_method`,
-`oauth_use_discovery`, `oauth_use_pkce`) dan memindahkan secret plaintext
-ke env file 0600 secara otomatis.
+`oauth_registration_url`, `oauth_device_auth_url`, `oauth_redirect_port`,
+`oauth_auth_method`, `oauth_use_discovery`, `oauth_use_pkce`) dan
+memindahkan secret plaintext ke env file 0600 secara otomatis.
+
+### 3.6 http + transport legacy HTTP+SSE (spec 2024-11-05)
+
+Server yang belum mengadopsi Streamable HTTP (masih memakai pasangan
+GET-SSE + POST terpisah dari spec 2024-11-05, mis. implementasi SDK lama)
+tidak butuh konfigurasi khusus: tulis saja `type: http` seperti biasa.
+Bila POST `initialize` ditolak 404/405, loader otomatis mencoba transport
+legacy (`LegacySseMcpClient`) dan status server menandai
+`'transport': 'legacy-sse'`. Kendala keamanan: endpoint POST harus
+same-origin dengan URL yang dikonfigurasi (server tidak bisa mengarahkan
+POST ke host lain) dan seluruh output tetap melewati envelope
+`untrusted_data`.
+
+### 3.7 http + OAuth device code (RFC 8628, host headless)
+
+Untuk deployment tanpa browser lokal (server, container, SSH):
+
+```yaml
+mcp:
+  servers:
+    - id: ghdev
+      type: http
+      url: https://mcp.githubcopilot.example.test/mcp
+      oauth:
+        grant_type: device_code
+        device_auth_url: https://github.com/login/device/code
+        token_url: https://github.com/login/oauth/access_token
+        client_id: tiko-cli
+        scopes: [repo]
+      allow: [list_prs]
+      risk: high
+```
+
+Saat start, Tiko meminta `device_code` + `user_code`, lalu mem-poll token
+endpoint. Operator membuka `verification_uri` dari perangkat lain
+(ponsel/laptop) dan memasukkan `user_code`. `slow_down` dihormati (+5
+detik), `expired_token`/`access_denied` gagal permanen dengan pesan jelas.
+`client_secret` tetap opsional (confidential client) via SecretRef.
 
 ## 4. Verifikasi
 
 - Parser config: `packages/tiko_runtime/test/tiko_config_test.dart`
-  (test `mcp oauth authorization_code*`).
+  (test `mcp oauth authorization_code*`, `mcp oauth device_code*`).
 - Round-trip GUI + paritas parser: `mcp_config_manager_test.dart`.
 - Loader menerima bentuk oauth emission: `mcp_and_search_test.dart`.
 - Engine OAuth: `packages/agent_tools/test/mcp_oauth_test.dart`,
-  `mcp_oauth_authcode_test.dart`, `oauth_connection_test.dart`.
+  `mcp_oauth_authcode_test.dart`, `mcp_oauth_device_test.dart`,
+  `oauth_connection_test.dart`.
+- Transport legacy + fallback loader: `mcp_legacy_sse_test.dart`.
+- Tool prompts/resources: `mcp_extras_tools_test.dart`.
 
 ## 5. Belum didukung (jujur)
 
@@ -186,9 +229,7 @@ ke env file 0600 secara otomatis.
    CIMD sebagai metode registrasi yang disarankan (SHOULD) dan menurunkan
    DCR ke MAY. Tiko memakai jalur DCR + kredensial statis, yang tetap
    valid, tetapi server yang *hanya* menerima CIMD belum bisa dihubungi.
-2. **OAuth device-code grant** — untuk host tanpa browser. Saat ini alur
-   authorization_code membuka browser lokal (loopback redirect).
-3. **Step-up authorization** (RFC 9728 §7.5 + OAuth 2.1 §5, diformalkan di
+2. **Step-up authorization** (RFC 9728 §7.5 + OAuth 2.1 §5, diformalkan di
    2025-11-25) — 403 `insufficient_scope` tidak memicu re-authorization
    otomatis; operator perlu memperbarui scope dan mengulang login.
 
@@ -198,7 +239,7 @@ ke env file 0600 secara otomatis.
   <https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization>
 - RFC 9728 (Protected Resource Metadata), RFC 8414 (Authorization Server
   Metadata), RFC 7591 (Dynamic Client Registration), RFC 7636 (PKCE),
-  RFC 8707 (Resource Indicators).
+  RFC 8707 (Resource Indicators), RFC 8628 (Device Authorization Grant).
 - GitHub MCP server: <https://github.com/github/github-mcp-server>
 - Context7 remote MCP: <https://github.com/upstash/context7>
 - Gmail / Google Workspace MCP: Google Cloud console OAuth client setup

@@ -132,6 +132,44 @@ security:
     expect((entry['oauth'] as Map)['grant_type'], 'authorization_code');
   });
 
+  test('upsert http oauth device_code: wajib device_auth_url + paritas parser',
+      () async {
+    final result = await manager.upsert({
+      'id': 'ghdev',
+      'type': 'http',
+      'url': 'https://mcp.githubcopilot.example.test/mcp',
+      'allow': ['list_prs'],
+      'risk': 'high',
+      'oauth_grant_type': 'device_code',
+      'oauth_device_auth_url': 'https://github.com/login/device/code',
+      'oauth_token_url': 'https://github.com/login/oauth/access_token',
+      'oauth_client_id': 'tiko-cli',
+      'expose_prompts': false,
+    });
+    expect(result['ok'], isTrue);
+
+    final (cfg, issues) = TikoConfig.load(configPath);
+    expect(issues.where((i) => i.fatal), isEmpty, reason: '$issues');
+    final server = cfg.mcpServers.single;
+    expect(server.oauthGrantType, 'device_code');
+    expect(server.hasOauth, isTrue);
+    expect(
+        server.oauthDeviceAuthUrl, 'https://github.com/login/device/code');
+    expect(
+        server.oauthTokenUrl, 'https://github.com/login/oauth/access_token');
+    expect(server.oauthClientId, 'tiko-cli');
+    expect(server.oauthClientSecretRef, isNull);
+    expect(server.exposePrompts, isFalse);
+    expect(server.exposeResources, isTrue);
+
+    final snap = manager.snapshot();
+    final entry = snap['servers']
+        .firstWhere((s) => s['id'] == 'ghdev') as Map<String, dynamic>;
+    expect((entry['oauth'] as Map)['grant_type'], 'device_code');
+    expect((entry['oauth'] as Map)['device_auth_url'],
+        'https://github.com/login/device/code');
+  });
+
   test('upsert menolak oauth_grant_type dan auth_method tidak valid', () async {
     expect(
       () => manager.upsert({
@@ -164,6 +202,18 @@ security:
         'oauth_redirect_port': 70000,
       }),
       throwsArgumentError,
+    );
+    expect(
+      () => manager.upsert({
+        'id': 'srv',
+        'type': 'http',
+        'url': 'https://mcp.example.com/mcp',
+        'allow': ['t'],
+        'oauth_grant_type': 'device_code',
+        'oauth_token_url': 'https://example.com/token',
+      }),
+      throwsArgumentError,
+      reason: 'device_code wajib device_auth_url + token_url + client_id',
     );
   });
 
