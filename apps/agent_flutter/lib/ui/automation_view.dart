@@ -1,10 +1,13 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../ui/theme.dart';
+import 'result_snack.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -62,8 +65,11 @@ class _AutomationPageState extends State<AutomationPage> {
       await action();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$failureLabel: $error')),
+        showResultSnack(
+          context,
+          '$failureLabel: $error',
+          actionLabel: locOf(context).retry,
+          onAction: () => unawaited(_runAction(action, failureLabel)),
         );
       }
     } finally {

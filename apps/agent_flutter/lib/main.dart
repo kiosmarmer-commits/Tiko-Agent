@@ -29,6 +29,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'ui/link_launcher.dart';
 import 'l10n/loc.dart';
 import 'ui/page_header.dart';
+import 'ui/result_snack.dart';
 import 'ui/shortcut_cheatsheet.dart';
 import 'ui/turn_progress_strip.dart';
 import 'ui/file_card.dart';
@@ -601,10 +602,11 @@ class _AgentAppState extends State<AgentApp> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showResultSnack(
         context,
-      ).showSnackBar(
-        SnackBar(content: Text(_locOf(context).downloadFileFailed('$error'))),
+        _locOf(context).downloadFileFailed('$error'),
+        actionLabel: _locOf(context).retry,
+        onAction: () => unawaited(_downloadArtifact(path)),
       );
     }
   }
@@ -650,8 +652,11 @@ class _AgentAppState extends State<AgentApp> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_locOf(context).publishFailed('$error'))),
+      showResultSnack(
+        context,
+        _locOf(context).publishFailed('$error'),
+        actionLabel: _locOf(context).retry,
+        onAction: () => unawaited(_publishArtifact(path)),
       );
     }
   }
@@ -858,8 +863,11 @@ class _AgentAppState extends State<AgentApp> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.researchStartFailed('$e'))),
+      showResultSnack(
+        context,
+        loc.researchStartFailed('$e'),
+        actionLabel: loc.retry,
+        onAction: () => unawaited(_startResearch(body)),
       );
     }
     await _loadResearchRuns();
@@ -896,8 +904,11 @@ class _AgentAppState extends State<AgentApp> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.teamsSaveFailed('$e'))),
+      showResultSnack(
+        context,
+        loc.teamsSaveFailed('$e'),
+        actionLabel: loc.retry,
+        onAction: () => unawaited(_createTeam(body)),
       );
     }
     await _loadTeams();
@@ -917,8 +928,11 @@ class _AgentAppState extends State<AgentApp> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.teamsSaveFailed('$e'))),
+      showResultSnack(
+        context,
+        loc.teamsSaveFailed('$e'),
+        actionLabel: loc.retry,
+        onAction: () => unawaited(_updateTeam(id, body)),
       );
     }
     await _loadTeams();
@@ -1428,6 +1442,7 @@ class _AgentAppState extends State<AgentApp> {
       darkTheme: TikoTheme.theme(Brightness.dark, settings.accent,
           highContrast: settings.highContrast),
       themeMode: settings.themeMode,
+      scrollBehavior: const TikoScrollBehavior(),
       builder: (context, child) {
         final loc = _locOf(context);
         chat.labels = _chatLabels(loc);
@@ -3222,7 +3237,7 @@ class _ChatPageState extends State<_ChatPage> {
         IconButton(
           key: Key('btn-speak-msg-$i'),
           tooltip: widget.voice.speaking ? loc.stopAudio : loc.listen,
-          visualDensity: VisualDensity.compact,
+          visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
           onPressed: () => _speakOrStop(speakable),
@@ -3234,7 +3249,7 @@ class _ChatPageState extends State<_ChatPage> {
         IconButton(
           key: Key('btn-edit-msg-$i'),
           tooltip: loc.editResend,
-          visualDensity: VisualDensity.compact,
+          visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
           onPressed: () => _editAndResend(i, messageText),
@@ -3244,7 +3259,7 @@ class _ChatPageState extends State<_ChatPage> {
         IconButton(
           key: Key('btn-retry-msg-$i'),
           tooltip: loc.retry,
-          visualDensity: VisualDensity.compact,
+          visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
           onPressed: chat.retryText == null
@@ -3263,7 +3278,7 @@ class _ChatPageState extends State<_ChatPage> {
         IconButton(
           key: const Key('btn-chat-regenerate'),
           tooltip: loc.regenerateAnswer,
-          visualDensity: VisualDensity.compact,
+          visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
           onPressed: () => unawaited(
@@ -3275,7 +3290,7 @@ class _ChatPageState extends State<_ChatPage> {
         IconButton(
           key: Key('btn-copy-msg-$i'),
           tooltip: loc.copyMessage,
-          visualDensity: VisualDensity.compact,
+          visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
           onPressed: () => _copyMessage(messageText),
@@ -3290,7 +3305,7 @@ class _ChatPageState extends State<_ChatPage> {
         IconButton(
           key: Key('btn-feedback-up-$i'),
           tooltip: loc.feedbackGood,
-          visualDensity: VisualDensity.compact,
+          visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
           onPressed: () => _sendTurnFeedback(true),
@@ -3299,7 +3314,7 @@ class _ChatPageState extends State<_ChatPage> {
         IconButton(
           key: Key('btn-feedback-down-$i'),
           tooltip: loc.feedbackBad,
-          visualDensity: VisualDensity.compact,
+          visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
           onPressed: () => _sendTurnFeedback(false),
@@ -3411,7 +3426,7 @@ class _ChatPageState extends State<_ChatPage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: ActionChip(
                 key: Key('chip-file-ref-$i-$j'),
-                visualDensity: VisualDensity.compact,
+                visualDensity: SimpulTheme.denseControls,
                 label: Text(
                   '@file:${fileRefs[j]}',
                   style: const TextStyle(
@@ -3460,7 +3475,7 @@ class _ChatPageState extends State<_ChatPage> {
                     IconButton(
                       key: const Key('btn-variant-prev'),
                       tooltip: loc.variantPrev,
-                      visualDensity: VisualDensity.compact,
+                      visualDensity: SimpulTheme.denseControls,
                       iconSize: 14,
                       color: context.simpulMuted,
                       onPressed: index <= 0
@@ -3479,7 +3494,7 @@ class _ChatPageState extends State<_ChatPage> {
                     IconButton(
                       key: const Key('btn-variant-next'),
                       tooltip: loc.variantNext,
-                      visualDensity: VisualDensity.compact,
+                      visualDensity: SimpulTheme.denseControls,
                       iconSize: 14,
                       color: context.simpulMuted,
                       onPressed: index >= variants.length - 1

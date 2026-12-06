@@ -286,6 +286,20 @@ void main() {
             ratio(0x6B7280, bgLight),
             greaterThanOrEqualTo(3.0),
           );
+          // 1.4.3 aksen sebagai teks: simpulAccentText dijamin >= 4.5:1
+          // terhadap surface tema (aksen bawa #2A9D8F hanya 3.06:1 di light).
+          // Warna terbaca dari TextButtonTheme (memakai accentForeground
+          // yang sama dengan getter simpulAccentText).
+          double accentTextRatio(Brightness brightness) {
+            final theme = TikoTheme.theme(brightness, const Color(0xFF2A9D8F));
+            final resolved = theme.textButtonTheme.style?.foregroundColor
+                ?.resolve(const {});
+            expect(resolved, isNotNull);
+            final surface = SimpulTheme.surface(brightness).toARGB32() & 0xFFFFFF;
+            return ratio(resolved!.toARGB32() & 0xFFFFFF, surface);
+          }
+          expect(accentTextRatio(Brightness.light), greaterThanOrEqualTo(4.5));
+          expect(accentTextRatio(Brightness.dark), greaterThanOrEqualTo(4.5));
     });
     test('skala spacing, radius, dan tipografi tersedia', () {
           expect(SimpulTheme.xxxl, 32.0);

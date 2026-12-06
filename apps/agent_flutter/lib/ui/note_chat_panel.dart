@@ -228,7 +228,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
                 Tooltip(
                   message: paused ? loc.resumeAiTooltip : loc.pauseAiTooltip,
                   child: IconButton(
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: SimpulTheme.denseControls,
                     iconSize: 18,
                     isSelected: paused,
                     selectedIcon: const Icon(Icons.play_arrow),

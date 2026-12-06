@@ -360,6 +360,9 @@ class _ChannelEnvDialogState extends State<_ChannelEnvDialog> {
                           labelText: name,
                           suffixIcon: widget._isSecret(name)
                               ? IconButton(
+                                  tooltip: (_visible[name] ?? false)
+                                      ? loc.hide
+                                      : loc.show,
                                   icon: Icon(
                                     (_visible[name] ?? false)
                                         ? Icons.visibility_off

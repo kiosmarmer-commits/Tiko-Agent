@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'dart:io';
+import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
 import 'package:simpul_core/simpul_core.dart';
@@ -9,6 +10,7 @@ import '../l10n/loc.dart';
 import 'command_palette.dart';
 import 'index_dashboard.dart';
 import 'note_chat_panel.dart';
+import 'result_snack.dart';
 import 'theme.dart';
 
 /// Opens the note editor page for [path] inside [vault].
@@ -209,8 +211,11 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.saveFailed(e.toString()))),
+        showResultSnack(
+          context,
+          loc.saveFailed(e.toString()),
+          actionLabel: loc.retry,
+          onAction: () => unawaited(_save()),
         );
       }
     }
@@ -976,7 +981,7 @@ class MarkdownPreview extends StatelessWidget {
         final label = inner.split('|').last.split('#').first;
         spans.add(TextSpan(
           text: label,
-          style: TextStyle(color: context.simpulAccent),
+          style: TextStyle(color: context.simpulAccentText),
         ));
       } else if (token.startsWith('**')) {
         spans.add(TextSpan(
@@ -995,7 +1000,7 @@ class MarkdownPreview extends StatelessWidget {
         final md = RegExp(r'\[([^\]]+)\]\(([^)]+)\)').firstMatch(token);
         spans.add(TextSpan(
           text: md?.group(1) ?? token,
-          style: TextStyle(color: context.simpulAccent),
+          style: TextStyle(color: context.simpulAccentText),
         ));
       } else {
         spans.add(TextSpan(

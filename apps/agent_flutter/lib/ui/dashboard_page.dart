@@ -84,7 +84,7 @@ class DashboardPage extends StatelessWidget {
       children: [
         PageHeader(
           title: loc.dashboardTitle,
-          subtitle: online ? 'online' : 'offline',
+          subtitle: online ? loc.chatStatusOnline : loc.chatStatusOffline,
           online: online,
           trailing: IconButton(
             tooltip: loc.reloadTooltip,
@@ -92,9 +92,26 @@ class DashboardPage extends StatelessWidget {
             icon: const Icon(Icons.refresh),
           ),
         ),
-        if (loading) StatusViews.loadingBanner(context),
-        if (error != null)
-          StatusViews.errorBanner(context, error!, onRetry: onRefresh),
+        AnimatedSwitcher(
+          duration: prefersReducedMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          child: loading
+              ? KeyedSubtree(
+                  key: const ValueKey('dash-loading'),
+                  child: StatusViews.loadingBanner(context),
+                )
+              : error != null
+                  ? KeyedSubtree(
+                      key: const ValueKey('dash-error'),
+                      child: StatusViews.errorBanner(
+                        context,
+                        error!,
+                        onRetry: onRefresh,
+                      ),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('dash-idle')),
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(16),

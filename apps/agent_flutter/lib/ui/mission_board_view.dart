@@ -6,6 +6,7 @@ import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../l10n/loc.dart';
 import 'page_header.dart';
+import 'theme.dart';
 
 /// Papan misi otonom (F21, docs/15 §13–§21): kartu misi Kanban
 /// (`GET /v1/tasks` difilter judul `Misi: `), panel autopilot
@@ -293,7 +294,7 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                         ),
                         backgroundColor: _stateColor(
                             '${c['state'] ?? ''}'),
-                        visualDensity: VisualDensity.compact,
+                        visualDensity: SimpulTheme.denseControls,
                       ),
                       title: Text(
                         _missionTitle(context, c['title']?.toString() ?? ''),

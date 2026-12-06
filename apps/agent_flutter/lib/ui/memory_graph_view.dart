@@ -188,7 +188,7 @@ class _TimelineTile extends StatelessWidget {
                 if (onDelete != null)
                   IconButton(
                     key: Key('btn-delete-graph-${entry.id}'),
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: SimpulTheme.denseControls,
                     tooltip: loc.deleteEntryTooltip,
                     icon: const Icon(Icons.delete_outline, size: 18),
                     onPressed: () => onDelete!(entry.id),
