@@ -62,7 +62,7 @@ void main() {
     )));
     await tester.pump();
 
-    expect(find.text('Belum ada data job.'), findsOneWidget);
+    expect(find.text('Belum ada data job — tekan ikon muat ulang untuk mengambil snapshot pertama.'), findsOneWidget);
   });
 
   testWidgets('tombol Run now memanggil onRunNow dan refresh',

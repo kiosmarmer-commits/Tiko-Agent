@@ -960,8 +960,8 @@ class McpHttpServer {
       utf8.encode(expected),
       utf8.encode(parts[1]),
     )) {
-      // ignore: avoid_print
-      print('DBG sig mismatch');
+      // best-effort: signature tidak valid = state ditolak senyap agar
+      // kegagalan HMAC tidak bocor ke stdout/log produksi.
       return null;
     }
     final dynamic payload;

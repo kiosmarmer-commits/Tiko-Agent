@@ -740,7 +740,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSnapshotYet => 'No snapshot yet — press reload.';
 
   @override
-  String get noRunsRecorded => 'No runs recorded yet.';
+  String get noRunsRecorded =>
+      'No runs recorded yet. Run your first prompt from the Chat page — run history will appear here.';
 
   @override
   String get noArtifactsLoaded => 'No artifact files loaded.';
@@ -1394,7 +1395,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createJobTooltip => 'Create new job';
 
   @override
-  String get noJobsData => 'No jobs data yet.';
+  String get noJobsData =>
+      'No jobs data yet — press the refresh icon to fetch the first snapshot.';
 
   @override
   String get jobsEmptyGuide =>
@@ -1909,7 +1911,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterSkillsHint => 'Filter by slug, name, or status…';
 
   @override
-  String get noSkillsRegistered => 'No skills registered yet.';
+  String get noSkillsRegistered =>
+      'No skills registered yet. Create one from the Training page (skill distillation) or import a .skill package from another team.';
 
   @override
   String get noSkillsMatch => 'No matching skills.';

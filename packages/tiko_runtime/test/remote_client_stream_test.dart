@@ -129,6 +129,31 @@ void main() {
         throwsA(isA<HttpException>()),
       );
     });
+
+    test('idle timeout: daemon diam > frameTimeout melempar HttpException',
+        () async {
+      server.listen((req) async {
+        req.response.headers.contentType =
+            ContentType.parse('text/event-stream');
+        req.response.write(
+          'data: ${jsonEncode({'type': 'chat.status', 'state': 'running'})}\n\n',
+        );
+        // Sengaja tidak mengirim frame lagi dan tidak menutup respons.
+        await Future<void>.delayed(const Duration(seconds: 2));
+        await req.response.close();
+      });
+
+      await expectLater(
+        client.chatStream('x', frameTimeout: const Duration(milliseconds: 80)),
+        throwsA(
+          isA<HttpException>().having(
+            (e) => e.message,
+            'message',
+            contains('idle timeout'),
+          ),
+        ),
+      );
+    });
   });
 
   group('TikoRemoteClient.cancelTurn (WS ticket B-08)', () {

@@ -741,7 +741,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get noSnapshotYet => 'Belum ada snapshot — tekan muat ulang.';
 
   @override
-  String get noRunsRecorded => 'Belum ada run terekam.';
+  String get noRunsRecorded =>
+      'Belum ada run terekam. Jalankan prompt pertama dari halaman Chat — riwayat run tampil di sini.';
 
   @override
   String get noArtifactsLoaded => 'Belum ada file artifacts yang dimuat.';
@@ -1397,7 +1398,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get createJobTooltip => 'Buat job baru';
 
   @override
-  String get noJobsData => 'Belum ada data job.';
+  String get noJobsData =>
+      'Belum ada data job — tekan ikon muat ulang untuk mengambil snapshot pertama.';
 
   @override
   String get jobsEmptyGuide =>
@@ -1912,7 +1914,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get filterSkillsHint => 'Saring slug, nama, atau status…';
 
   @override
-  String get noSkillsRegistered => 'Belum ada skill terdaftar.';
+  String get noSkillsRegistered =>
+      'Belum ada skill terdaftar. Buat dari halaman Training (distilasi skill) atau impor paket .skill dari tim lain.';
 
   @override
   String get noSkillsMatch => 'Tidak ada skill yang cocok.';

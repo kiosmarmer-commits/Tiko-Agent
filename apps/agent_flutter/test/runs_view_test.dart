@@ -132,7 +132,7 @@ void main() {
       onRefresh: () async {},
     )));
     await tester.pump();
-    expect(find.text('Belum ada run terekam.'), findsOneWidget);
+    expect(find.text('Belum ada run terekam. Jalankan prompt pertama dari halaman Chat — riwayat run tampil di sini.'), findsOneWidget);
   });
 
   testWidgets('null snapshot menampilkan instruksi refresh', (tester) async {

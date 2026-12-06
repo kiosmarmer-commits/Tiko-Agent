@@ -424,7 +424,7 @@
   "filesTab": "Files",
   "inspectorTitle": "Inspector",
   "noSnapshotYet": "Belum ada snapshot — tekan muat ulang.",
-  "noRunsRecorded": "Belum ada run terekam.",
+  "noRunsRecorded": "Belum ada run terekam. Jalankan prompt pertama dari halaman Chat — riwayat run tampil di sini.",
   "noArtifactsLoaded": "Belum ada file artifacts yang dimuat.",
   "listTruncatedHint": "Daftar terpotong — buka halaman Artifacts.",
   "badgeRunning": "RUNNING",
@@ -1124,7 +1124,7 @@
     }
   },
   "createJobTooltip": "Buat job baru",
-  "noJobsData": "Belum ada data job.",
+  "noJobsData": "Belum ada data job — tekan ikon muat ulang untuk mengambil snapshot pertama.",
   "jobsEmptyGuide": "Belum ada job terjadwal. Buat cron (mis. 0 9 * * *) dan prompt; daemon menjalankan prompt pada jadwal persetujuan lewat kredensial siapa pun. Klik ikon + untuk membuat job pertama.",
   "jobsGuide": "Job adalah prompt terjadwal yang berjalan pada scheduler daemon (tick ≈ 20 detik). missed_policy menentukan perilaku saat daemon mati: skip tidak mengirim ulang, run_once menjalankan sekali setelah hidup, catch_up mengejar semua jadwal terlewat.",
   "jobToggleFailed": "Gagal mengubah job",
@@ -1591,7 +1591,7 @@
   "insertToNote": "Sisipkan ke catatan (AI-U05)",
   "skillsSubtitle": "{count} skill · lifecycle & feedback",
   "filterSkillsHint": "Saring slug, nama, atau status…",
-  "noSkillsRegistered": "Belum ada skill terdaftar.",
+  "noSkillsRegistered": "Belum ada skill terdaftar. Buat dari halaman Training (distilasi skill) atau impor paket .skill dari tim lain.",
   "noSkillsMatch": "Tidak ada skill yang cocok.",
   "actionOkToast": "{slug}: {stage} OK{message}",
   "@actionOkToast": {
