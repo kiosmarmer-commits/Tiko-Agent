@@ -13,6 +13,28 @@ wajib.
 
 ### Added
 
+- Triase wiring tool parity Hermes: 12 kelas tool yang sebelumnya hanya ada
+  kelas+test tanpa registrasi kini ter-wiring di runtime via
+  `createExternalParityTools` (gating env/platform teruji deterministik):
+  `camoufox_browser`, `lightpanda_browser`, `nous_portal_browser`,
+  `firecrawl_anydoc`, `file_browser`, `session_lens`, `traceverse_otel`,
+  `alibaba_observability`, `hermes_cloud` (fail-closed tanpa env/binary),
+  `termux` (hanya host Android), serta `langfuse` + `hermes_telemetry`
+  (hanya bila env kredensialnya ada: `TIKO_LANGFUSE_API_KEY`+
+  `TIKO_LANGFUSE_PROJECT_ID`, `TIKO_HERMES_TELEMETRY_KEY`).
+- Telemetri efektivitas lazy tool-schema (R5) di `GET /v1/status`
+  (`agent_monitor.tool_schema`): jumlah tool terdaftar, threshold/K subset,
+  jumlah turn ber-tool, berapa yang memakai subset relevan, dan ukuran subset
+  terakhir — read-only, bebas-konten, in-memory.
+- Korpus eval seleksi tool BFCL-style (`ToolEvalCorpus.toolSelectionCases` di
+  agent_core) untuk `notebook_edit`, `doc_create`, `pkg_lookup` — kasus
+  `tool_precision`, `tool_irrelevance`, `tool_parallel`, `tool_multi_turn`,
+  runner-agnostic via `EvalHarness`.
+- Kontrak wiring tool (test `tool_wiring_contract_test.dart`): setiap kelas
+  publik `implements Tool` di agent_tools wajib ter-bukti dikonstruksi di
+  kode produksi (terdaftar, ter-wiring via factory, atau dihapus); allowlist
+  kini kosong setelah triase 23 kelas yang tertunda (12 di-wiring, 10
+  duplikat dihapus, 1 wrapper tak terpakai dihapus).
 - Tiga tool baru di agent_tools (terdaftar di TikoRuntime): `notebook_edit`
   (edit struktural notebook Jupyter `.ipynb` nbformat 4 — read/insert/update/
   delete cell, tanpa eksekusi kernel; insert pada file baru membuat scaffold
@@ -182,6 +204,18 @@ wajib.
   (5) Koreksi docs/18: metadata vector path `dense_used` terkonfirmasi
   sudah ada sejak P1.1 (`SelfRagAssessment.toJson` → event
   `rag.evidence_gate`) — catatan PR #332 yang keliru diperbaiki.
+
+### Removed
+
+- Sepuluh kelas tool duplikat/superseded dihapus dari agent_tools (fungsinya
+  sudah tercakup tool terdaftar; akses MCP layanan lewat konfigurasi server
+  MCP generik `mcp.servers`): `BrowserbaseTool` + `BrowserUseTool`
+  (digantikan backend `cloud_browser`), `BrowserCdpTool` +
+  `BrowserDialogTool` + `BrowserVaultTool` (digantikan `browser` via
+  `cdp_browser.dart`), `FirecrawlBrowserTool` (digantikan `firecrawl_anydoc`
+  + firecrawl di `web_search`), `GitHubMcpTool` + `DeepWikiMcpTool` +
+  `LinearMcpTool` (digantikan MCP generik), dan `CheckpointToolWrapper`
+  (runtime memakai jalur `rollback`/`patch_file`/`list_checkpoints`).
 
 ## Backfill riwayat (2026-11-26 – 2026-12-05)
 

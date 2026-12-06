@@ -472,56 +472,6 @@ extension CheckpointToolIntegration on Tool {
   }
 }
 
-/// Tool wrapper that automatically creates checkpoints for file modifications.
-class CheckpointToolWrapper implements Tool {
-  CheckpointToolWrapper({
-    required this.tool,
-    required this.checkpointManager,
-  });
-
-  final Tool tool;
-  final CheckpointManager checkpointManager;
-
-  @override
-  ToolSpec get spec => tool.spec;
-
-  @override
-  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
-    // Check if this tool modifies files
-    if (_isFileModifyingTool(tool)) {
-      // Create checkpoint before execution
-      await checkpointManager.createPreChangeCheckpoint(
-        'Before ${tool.spec.name} execution',
-      );
-    }
-
-    // Execute the tool
-    return await tool.run(args, ctx);
-  }
-
-  bool _isFileModifyingTool(Tool tool) {
-    // Check if tool name or description indicates file modification
-    final name = tool.spec.name.toLowerCase();
-    final description = tool.spec.description.toLowerCase();
-
-    const fileModifyingKeywords = [
-      'write',
-      'patch',
-      'delete',
-      'create',
-      'modify',
-      'edit',
-      'update',
-      'save',
-      'file',
-    ];
-
-    return fileModifyingKeywords.any((keyword) =>
-      name.contains(keyword) || description.contains(keyword),
-    );
-  }
-}
-
 /// Command-line interface for checkpoint management.
 class CheckpointCli {
   CheckpointCli(this.checkpointManager);
