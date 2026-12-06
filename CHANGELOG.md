@@ -13,6 +13,16 @@ wajib.
 
 ### Added
 
+- Tiga tool baru di agent_tools (terdaftar di TikoRuntime): `notebook_edit`
+  (edit struktural notebook Jupyter `.ipynb` nbformat 4 — read/insert/update/
+  delete cell, tanpa eksekusi kernel; insert pada file baru membuat scaffold
+  nbformat otomatis), `doc_create` (konversi markdown → html/docx/pdf pure-Dart
+  tanpa dependensi baru: HTML dengan CSS inline, DOCX via ZIP+XML paket
+  `archive`, PDF pola Helvetica single-stream; backup `.bak` otomatis), dan
+  `pkg_lookup` (cek paket di registry pub.dev | npm | PyPI — versi terbaru/
+  spesifik, deskripsi, lisensi, tautan; fail-closed 404, klien HTTP dapat
+  disuntik untuk test). Test: `notebook_edit_test.dart` (7), `doc_create_test.dart`
+  (8), `pkg_lookup_test.dart` (8).
 - Fase 56 fase C–E (docs/33 §7): CLI `tiko config agent list|set <path>
   <value>` (snapshot whitelist + patch tervalidasi, paritas kontrak JSON
   CLI via `--json`; helper `parseAgentConfigValue`/`formatAgentConfigSnapshot`

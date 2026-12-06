@@ -1319,6 +1319,9 @@ class TikoRuntime {
       // deterministik (paket archive, tanpa dependensi baru).
       ..register(const XlsxReadTool())
       ..register(const XlsxWriteTool())
+      ..register(NotebookEditTool(workspaceRoot: workspace))
+      ..register(DocCreateTool(workspaceRoot: workspace))
+      ..register(PkgLookupTool())
       ..register(WebhookPostTool())
       // Kategori tool yang di-defer (docs/23): push notification, OCR
       // lokal via tesseract, kalender ICS, dan upload WebDAV. Semua
