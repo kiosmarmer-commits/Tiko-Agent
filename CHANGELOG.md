@@ -231,6 +231,24 @@ wajib.
   sudah ada sejak P1.1 (`SelfRagAssessment.toJson` → event
   `rag.evidence_gate`) — catatan PR #332 yang keliru diperbaiki.
 
+### Fixed
+
+- Audit wiring menyeluruh menemukan 4 file mati (nol referensi produksi dan
+  test) dan menghapusnya: `agent_tools/src/web_search_tool.dart` (duplikat tua
+  `WebSearchTool` — jalur wired adalah `web_search.dart` 9-provider via
+  `builtin.dart`), `agent_tools/src/audio_tools.dart` (duplikat TTS/STT —
+  jalur wired `agent_gateway/tts.dart`+`stt.dart`),
+  `agent_tools/src/checkpoint_manager.dart` (duplikat — jalur wired
+  `agent_core/checkpoints.dart`), dan `agent_core/src/progressive_skill_loader.dart`
+  (tidak pernah diekspor/diimpor/test). Kontrak wiring
+  (`tool_wiring_contract_test.dart`) diperkuat: bukti instantiasi kini
+  import-aware (graph import/export/part transitif + conditional export),
+  kelas nama-duplikat diverifikasi per file definisi, deklarasi konstruktor
+  primer tidak lagi dihitung sebagai pemakaian, dan komentar satu-baris
+  penuh dihapus sebelum pemindaian — menutup blind spot yang membuat
+  duplikat mati lolos allowlist kosong. docs/23 dikoreksi (klaim
+  `audio_tools.dart` terwiring).
+
 ### Removed
 
 - Sepuluh kelas tool duplikat/superseded dihapus dari agent_tools (fungsinya

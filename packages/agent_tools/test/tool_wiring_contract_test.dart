@@ -13,18 +13,31 @@ import 'package:test/test.dart';
 /// Ini melengkapi gerbang anti-regresi PR #340: tool baru bisa lolos
 /// `analyze` + test tapi terlupa didaftarkan di registry runtime.
 ///
-/// Bukti instantiasi dipindai dari source (Dark tidak punya reflection):
-/// - lintas file: ada `\bNamaTool(` di file produksi lain, atau
-/// - se-file: ada `NamaTool(` di file definisi di luar deklarasi konstruktor
-///   primer dan `factory NamaTool(`.
+/// Bukti instantiasi dipindai dari source (Dart tidak punya reflection);
+/// komentar satu-baris penuh dihapus lebih dulu agar contoh doc comment
+/// tidak dihitung:
+/// - lintas file: ada `\bNamaTool(` di file produksi yang **bisa melihat**
+///   file definisi — yaitu file yang meng-import/mengekspor file definisi
+///   secara langsung maupun transitif (graph import, lihat
+///   [_computeImporters]) dan file itu sendiri tidak mendeklarasikan kelas
+///   bernama sama; atau
+/// - se-file: ada `NamaTool(` dalam konteks pemanggilan (setelah `=`,
+///   `return`, `=>`, `(`, `[`, `,`, `:`, `)`, `await`, `throw`) — deklarasi
+///   konstruktor primer (di awal member) tidak dihitung sebagai pemakaian.
+///
+/// Syarat "bisa melihat" penting untuk nama kelas duplikat: dua file boleh
+/// mendefinisikan kelas bernama sama (satu wired, satu mati). Bukti
+/// `NamaTool(` hanya sah bila berasal dari file yang benar-benar meng-import
+/// file definisi tersebut — persis seperti resolusi simbol Dart.
 void main() {
   final root = _findRepoRoot();
   final toolSources = _dartFiles('${root.path}/packages/agent_tools/lib');
   final productionSources = <String, String>{
     for (final dir in _productionDirs(root)) ..._dartFiles(dir),
   };
+  final importers = _computeImporters(productionSources, root.path);
 
-  final toolClasses = <String, String>{};
+  final toolClasses = <String, Set<String>>{};
   final abstractClasses = <String>{};
   for (final entry in toolSources.entries) {
     final src = entry.value;
@@ -38,7 +51,7 @@ void main() {
       final isTool = RegExp(r'\bimplements\s+[^{]*\bTool\b').hasMatch(window) ||
           RegExp(r'\bextends\s+\w*Tool\b').hasMatch(window);
       if (!isTool) continue;
-      toolClasses[name] = entry.key;
+      toolClasses.putIfAbsent(name, () => {}).add(entry.key);
       if (RegExp(r'(?:abstract|sealed)\s+class\s+' + name + r'\b')
           .hasMatch(src)) {
         abstractClasses.add(name);
@@ -47,24 +60,29 @@ void main() {
   }
 
   group('kontrak wiring tool agent_tools', () {
-    test('kelas Tool yang tidak dikonstruksi hanya yang di allowlist',
+    test('setiap definisi kelas Tool ter-bukti dikonstruksi di kode produksi',
         () {
-      final unwired = <String>[];
+      final dead = <String, List<String>>{};
       for (final name in toolClasses.keys) {
         if (abstractClasses.contains(name)) continue;
-        if (_isWired(name, toolClasses[name]!, productionSources)) continue;
-        unwired.add(name);
+        for (final defFile in toolClasses[name]!) {
+          if (_isWired(name, defFile, productionSources, importers)) continue;
+          dead.putIfAbsent(name, () => []).add(defFile);
+        }
       }
-
-      final unexpected =
-          unwired.where((n) => !_knownUnwired.containsKey(n)).toList();
+      final unexpected = dead.keys
+          .where((n) => !_knownUnwired.containsKey(n))
+          .toList()
+        ..sort();
       expect(
         unexpected,
         isEmpty,
-        reason: 'Kelas Tool berikut tidak pernah dikonstruksi di kode '
-            'produksi sehingga model tidak akan pernah bisa memanggilnya. '
-            'Daftarkan di registry runtime, atau tambahkan ke _knownUnwired '
-            'dengan alasan eksplisit: $unexpected',
+        reason: 'Definisi kelas Tool berikut tidak pernah dikonstruksi di '
+            'kode produksi yang bisa melihatnya (import graph), sehingga '
+            'model tidak akan pernah bisa memanggilnya — hapus file, '
+            'ekspor+import yang benar lalu daftarkan di registry runtime, '
+            'atau tambahkan ke _knownUnwired dengan alasan eksplisit: '
+            '$dead',
       );
     });
 
@@ -75,7 +93,10 @@ void main() {
         expect(toolClasses.containsKey(name), isTrue,
             reason: '$name ada di _knownUnwired tapi kelasnya sudah tidak '
                 'ada di agent_tools — hapus entrinya');
-        if (_isWired(name, toolClasses[name]!, productionSources)) {
+        final anyWired = toolClasses[name]!.any(
+          (f) => _isWired(name, f, productionSources, importers),
+        );
+        if (anyWired) {
           stale.add(name);
         }
       }
@@ -93,7 +114,11 @@ void main() {
 /// (PR tool-quality) daftar ini KOSONG: 12 kelas di-wiring lewat
 /// `createExternalParityTools` (tiko_runtime), 10 kelas duplikat/superseded
 /// dihapus (browserbase/browseruse/browser_cdp/browser_dialog/browser_vault/
-/// firecrawl_browser, GitHub/DeepWiki/Linear MCP, CheckpointToolWrapper).
+/// firecrawl_browser, GitHub/DeepWiki/Linear MCP, CheckpointToolWrapper),
+/// dan 4 file mati sisanya dihapus pada audit wiring 2026-12
+/// (web_search_tool, progressive_skill_loader, audio_tools,
+/// checkpoint_manager). Duplikat nama kelas kini terdeteksi per file
+/// definisi via import graph, bukan per nama.
 ///
 /// Entri baru di sini harus selalu disertai alasan eksplisit dan rencana
 /// tindak lanjut (wiring atau hapus).
@@ -103,22 +128,101 @@ bool _isWired(
   String name,
   String defFile,
   Map<String, String> sources,
+  Map<String, Set<String>> importers,
 ) {
   final defSrc = sources[defFile] ?? '';
-  final declRe = RegExp(
-    r'\bclass\s+' + name + r'\b[^{]*\{\s*(?:const\s+)?' + name + r'\s*\(',
-    dotAll: true,
+  final usageRe = RegExp(
+    r'(?:=>|=|\breturn\b|\bawait\b|\bthrow\b|\(|\[|,|:|\))\s*\b' +
+        name +
+        r'\s*\(',
   );
-  final declCount = declRe.allMatches(defSrc).length +
-      RegExp(r'\bfactory\s+' + name + r'\s*\(').allMatches(defSrc).length;
-  final ownMatches =
-      RegExp(r'\b' + name + r'\s*\(').allMatches(defSrc).length;
-  if (ownMatches > declCount) return true;
-  return sources.entries.any(
-    (e) =>
-        e.key != defFile &&
-        RegExp(r'\b' + name + r'\s*\(').hasMatch(e.value),
+  if (usageRe.hasMatch(defSrc)) return true;
+  final classDeclRe = RegExp(r'\bclass\s+' + name + r'\b');
+  return (importers[defFile] ?? const <String>{}).any(
+    (f) {
+      final src = sources[f] ?? '';
+      if (classDeclRe.hasMatch(src)) return false;
+      return RegExp(r'\b' + name + r'\s*\(').hasMatch(src);
+    },
   );
+}
+
+/// Graph "siapa bisa melihat siapa": untuk tiap file produksi, parse
+/// directive `import`/`export`/`part` (termasuk baris lanjutan conditional
+/// export `if (dart.library.*) '...'`), resolve URI relative dan
+/// `package:`, lalu hitung closure terbalik — `hasil[target]` = semua file
+/// yang memiliki jalur referensi menuju `target`. File yang tidak dicapai
+/// file manapun tidak mungkin simbolnya dipakai lintas file.
+Map<String, Set<String>> _computeImporters(
+  Map<String, String> sources,
+  String rootPath,
+) {
+  final dirRe = RegExp(
+    r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]''',
+    multiLine: true,
+  );
+  final condRe = RegExp(r'''if\s*\([^)]*\)\s*['"]([^'"]+\.dart)['"]''');
+  String? resolve(String importer, String uri) {
+    if (uri.startsWith('dart:')) return null;
+    if (uri.startsWith('package:')) {
+      final rest = uri.substring('package:'.length);
+      final slash = rest.indexOf('/');
+      if (slash <= 0) return null;
+      final pkg = rest.substring(0, slash);
+      final path = rest.substring(slash + 1);
+      for (final base in ['packages', 'apps']) {
+        final cand = '$rootPath/$base/$pkg/lib/$path';
+        if (sources.containsKey(cand)) return cand;
+      }
+      return null;
+    }
+    final segs = <String>[
+      ...importer.split('/')..removeLast(),
+      ...uri.split('/'),
+    ];
+    final out = <String>[];
+    for (final part in segs) {
+      if (part == '.' || part.isEmpty) continue;
+      if (part == '..') {
+        if (out.isNotEmpty) out.removeLast();
+        continue;
+      }
+      out.add(part);
+    }
+    var joined = out.join('/');
+    if (importer.startsWith('/') && !joined.startsWith('/')) {
+      joined = '/$joined';
+    }
+    return sources.containsKey(joined) ? joined : null;
+  }
+
+  final rev = <String, Set<String>>{};
+  for (final e in sources.entries) {
+    final targets = <String>{
+      for (final m in dirRe.allMatches(e.value))
+        if (resolve(e.key, m.group(1)!) case final t?) t,
+      for (final m in condRe.allMatches(e.value))
+        if (resolve(e.key, m.group(1)!) case final t?) t,
+    };
+    for (final t in targets) {
+      rev.putIfAbsent(t, () => {}).add(e.key);
+    }
+  }
+
+  final importers = <String, Set<String>>{};
+  for (final target in rev.keys) {
+    final seen = <String>{};
+    final queue = <String>[target];
+    while (queue.isNotEmpty) {
+      final cur = queue.removeLast();
+      for (final f in rev[cur] ?? const <String>{}) {
+        if (seen.add(f)) queue.add(f);
+      }
+    }
+    seen.remove(target);
+    importers[target] = seen;
+  }
+  return importers;
 }
 
 List<String> _productionDirs(Directory root) => [
@@ -154,7 +258,16 @@ Map<String, String> _dartFiles(String dirPath) {
       .listSync(recursive: true)
       .whereType<File>()
       .where((f) => f.path.endsWith('.dart'))) {
-    out[f.path] = f.readAsStringSync();
+    out[f.path] = _stripFullLineComments(f.readAsStringSync());
   }
   return out;
+}
+
+/// Hapus komentar yang menguasai satu baris penuh (`//`, `///`, `/* */`)
+/// supaya contoh di doc comment tidak dihitung sebagai bukti pemakaian.
+/// Komentar di belakang kode dibiarkan — murah dan cukup untuk heuristik.
+String _stripFullLineComments(String src) {
+  final lineRe = RegExp(r'^[ \t]*(?://.*|/\*.*\*/)[ \t]*$', multiLine: true);
+  final blockRe = RegExp(r'^[ \t]*/\*.*?\*/[ \t]*$', multiLine: true, dotAll: true);
+  return src.replaceAll(blockRe, '').replaceAll(lineRe, '');
 }
