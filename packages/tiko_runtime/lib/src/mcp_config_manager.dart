@@ -59,8 +59,15 @@ class McpConfigManager {
   /// Tambah / update satu server MCP. Body GUI:
   /// `{id, type, command?, args?, url?, risk?, allow?, enabled?,
   ///   headers?: {Nama: nilai}, env?: {KEY: nilai}, max_read_retries?,
-  ///   protocol_version?, oauth_token_url?, oauth_client_id?,
-  ///   oauth_client_secret?, oauth_scopes?}`.
+  ///   protocol_version?, oauth_grant_type?, oauth_token_url?,
+  ///   oauth_client_id?, oauth_client_secret?, oauth_scopes?,
+  ///   oauth_server_url?, oauth_authorization_url?, oauth_registration_url?,
+  ///   oauth_redirect_port?, oauth_auth_method?, oauth_use_discovery?,
+  ///   oauth_use_pkce?}`.
+  ///
+  /// Grant `client_credentials` (default) butuh token_url + client_id;
+  /// grant `authorization_code` (login browser + PKCE + DCR) membolehkan
+  /// keduanya kosong (discovery RFC 9728 + registrasi dinamis RFC 7591).
   ///
   /// Nilai header/env/secret plaintext otomatis dipindah ke env file 0600
   /// dan config hanya menyimpan SecretRef `env:VAR`.
@@ -191,6 +198,15 @@ class McpConfigManager {
       await OnboardingWizard.upsertEnvFileEntries(dataDir, envEntries);
     }
 
+    final oauthGrantType =
+        (body['oauth_grant_type'] as String?)?.trim() ?? 'client_credentials';
+    if (!const {'client_credentials', 'authorization_code'}
+        .contains(oauthGrantType)) {
+      throw ArgumentError(
+        "oauth_grant_type harus 'client_credentials' atau 'authorization_code'",
+      );
+    }
+    final isAuthCode = oauthGrantType == 'authorization_code';
     final oauthTokenUrl = (body['oauth_token_url'] as String?)?.trim() ?? '';
     final oauthClientId = (body['oauth_client_id'] as String?)?.trim() ?? '';
     var oauthSecretRef = (body['oauth_client_secret_ref'] as String?)?.trim() ?? '';
@@ -200,13 +216,62 @@ class McpConfigManager {
       if (body['oauth_scopes'] is List)
         for (final s in body['oauth_scopes'] as List) '$s'.trim(),
     ]..removeWhere((s) => s.isEmpty);
-    final hasOauthInput =
-        oauthTokenUrl.isNotEmpty || oauthClientId.isNotEmpty || oauthScopes.isNotEmpty;
-    if (hasOauthInput && (oauthTokenUrl.isEmpty || oauthClientId.isEmpty)) {
+    final oauthServerUrl = (body['oauth_server_url'] as String?)?.trim() ?? '';
+    final oauthAuthorizationUrl =
+        (body['oauth_authorization_url'] as String?)?.trim() ?? '';
+    final oauthRegistrationUrl =
+        (body['oauth_registration_url'] as String?)?.trim() ?? '';
+    final oauthRedirectPortRaw = body['oauth_redirect_port'];
+    final oauthRedirectPort = oauthRedirectPortRaw is int ? oauthRedirectPortRaw : 0;
+    final oauthAuthMethod =
+        (body['oauth_auth_method'] as String?)?.trim() ?? 'auto';
+    final oauthUseDiscovery = body['oauth_use_discovery'] is bool
+        ? body['oauth_use_discovery'] as bool
+        : true;
+    final oauthUsePkce = body['oauth_use_pkce'] is bool
+        ? body['oauth_use_pkce'] as bool
+        : true;
+    if (!const {'auto', 'basic', 'post', 'none'}.contains(oauthAuthMethod)) {
       throw ArgumentError(
-        'OAuth butuh oauth_token_url dan oauth_client_id sekaligus',
+        "oauth_auth_method harus 'auto', 'basic', 'post', atau 'none'",
       );
     }
+    if (oauthRedirectPort < 0 || oauthRedirectPort > 65535) {
+      throw ArgumentError('oauth_redirect_port harus bilangan bulat 0-65535');
+    }
+    final hasOauthInput = isAuthCode ||
+        oauthTokenUrl.isNotEmpty ||
+        oauthClientId.isNotEmpty ||
+        oauthScopes.isNotEmpty;
+    if (!isAuthCode &&
+        hasOauthInput &&
+        (oauthTokenUrl.isEmpty || oauthClientId.isEmpty)) {
+      throw ArgumentError(
+        'OAuth client_credentials butuh oauth_token_url dan oauth_client_id sekaligus',
+      );
+    }
+    String? validateOptionalUrl(String value, String field) {
+      if (value.isEmpty) return null;
+      final parsed = Uri.tryParse(value);
+      if (parsed == null ||
+          !const {'http', 'https'}.contains(parsed.scheme) ||
+          parsed.host.isEmpty ||
+          parsed.userInfo.isNotEmpty ||
+          parsed.hasFragment ||
+          RegExp(r'[\x00-\x20\x7F]').hasMatch(value)) {
+        throw ArgumentError(
+          '$field harus URL HTTP/HTTPS tanpa user-info, fragment, atau karakter kontrol',
+        );
+      }
+      return value;
+    }
+    if (isAuthCode && oauthServerUrl.isEmpty) {
+      // Default: url server MCP (sudah divalidasi di atas).
+    } else {
+      validateOptionalUrl(oauthServerUrl, 'oauth_server_url');
+    }
+    validateOptionalUrl(oauthAuthorizationUrl, 'oauth_authorization_url');
+    validateOptionalUrl(oauthRegistrationUrl, 'oauth_registration_url');
     if (oauthTokenUrl.isNotEmpty) {
       final uri = Uri.tryParse(oauthTokenUrl);
       if (uri == null ||
@@ -253,12 +318,23 @@ class McpConfigManager {
       'allow': allow,
       'risk': risk,
       'enabled': enabled,
-      if (type == 'http' && oauthTokenUrl.isNotEmpty)
+      if (type == 'http' && hasOauthInput)
         'oauth': {
-          'token_url': oauthTokenUrl,
-          'client_id': oauthClientId,
+          if (isAuthCode) 'grant_type': 'authorization_code',
+          if (isAuthCode && oauthServerUrl.isNotEmpty)
+            'server_url': oauthServerUrl,
+          if (isAuthCode && oauthAuthorizationUrl.isNotEmpty)
+            'authorization_url': oauthAuthorizationUrl,
+          if (isAuthCode && oauthRegistrationUrl.isNotEmpty)
+            'registration_url': oauthRegistrationUrl,
+          if (oauthTokenUrl.isNotEmpty) 'token_url': oauthTokenUrl,
+          if (oauthClientId.isNotEmpty) 'client_id': oauthClientId,
           if (oauthSecretRef.isNotEmpty) 'client_secret': oauthSecretRef,
           if (oauthScopes.isNotEmpty) 'scopes': oauthScopes,
+          if (isAuthCode) 'redirect_port': oauthRedirectPort,
+          if (isAuthCode) 'auth_method': oauthAuthMethod,
+          if (isAuthCode && !oauthUseDiscovery) 'use_discovery': false,
+          if (isAuthCode && !oauthUsePkce) 'use_pkce': false,
         },
     };
 

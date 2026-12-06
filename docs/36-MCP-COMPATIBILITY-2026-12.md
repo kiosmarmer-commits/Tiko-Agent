@@ -1,0 +1,205 @@
+# 36 — Kompatibilitas MCP Eksternal (2026-12)
+
+Status: **Implemented** untuk jalur yang didokumentasikan; item "belum
+didukung" eksplisit di §5. Dokumen ini adalah panduan operator untuk
+menghubungkan Tiko ke server MCP eksternal populer, plus matriks jujur atas
+apa yang kompatibel dan apa yang belum.
+
+## 1. Dasar spesifikasi
+
+Tiko mendukung dua transport client MCP:
+
+- **stdio** (`StdioMcpClient`): child process lokal, wajib sandbox OS,
+  env per-server via SecretRef, framing JSONL + `Content-Length`,
+  negosiasi `server/discover` (2026-07-28) → fallback `initialize`
+  (2025-11-25). Detail: docs/03 §Stdio.
+- **Streamable HTTP** (`HttpMcpClient`): session id, JSON tunggal/batch,
+  SSE pada POST, GET SSE opsional dengan resume `Last-Event-ID`,
+  retry read-only 0–3, stateless 2026-07-28 dengan header
+  `Mcp-Method`/`Mcp-Name`. Detail: docs/03 §Streamable HTTP.
+
+Auth mengikuti kebutuhan server (lihat docs/03 §Auth HTTP untuk mekanisme
+lengkap):
+
+| Kebutuhan server | Mekanisme Tiko | Konfigurasi |
+|---|---|---|
+| API key / bearer statis | header SecretRef | `headers: {Authorization: env:VAR}` |
+| Machine-to-machine OAuth | client_credentials | `oauth: {token_url, client_id, client_secret: env:VAR, scopes}` |
+| Login browser per-user | authorization_code + PKCE | `oauth: {grant_type: authorization_code, ...}` |
+| Registrasi klien otomatis | DCR RFC 7591 | biarkan `client_id` kosong; discovery RFC 9728→8414 mencari `registration_endpoint` |
+
+Alur authorization_code mengikuti rantai spec MCP authorization
+(2025-06-18 → 2025-11-25): metadata protected resource (RFC 9728) →
+metadata authorization server (RFC 8414 atau OIDC Discovery) →
+registrasi klien (DCR RFC 7591, masih jalur fallback valid per spec
+2025-11-25 yang menurunkannya dari SHOULD ke MAY demi CIMD) →
+authorization endpoint dengan PKCE S256 (RFC 7636) + resource indicator
+(RFC 8707, wajib pada request authorize dan token) → tukar code →
+refresh token → token store JSON mode 0600. Implementasi:
+`packages/agent_tools/lib/src/mcp/oauth_authcode.dart`.
+
+## 2. Matriks kompatibilitas server populer
+
+| Server | Transport | Auth | Status di Tiko | Catatan |
+|---|---|---|---|---|
+| GitHub lokal (`ghcr.io/github/github-mcp-server`) | stdio (docker) | PAT via env | ✅ Siap | `env: GITHUB_PERSONAL_ACCESS_TOKEN: env:GITHUB_PAT` |
+| GitHub remote (`api.githubcopilot.com/mcp/`) | http | PAT bearer | ✅ Siap | Header `Authorization: env:GITHUB_MCP_PAT`; OAuth per-user memakai alur §3 |
+| Context7 (`mcp.context7.com/mcp`) | http | API key | ✅ Siap | `Authorization: env:CONTEXT7_API_KEY` (nilai `Bearer <key>` diisi env) atau header `CONTEXT7_API_KEY` |
+| Filesystem (`@modelcontextprotocol/server-filesystem`) | stdio (npx) | — | ✅ Siap | Sandbox private workspace + roots |
+| Playwright (`@playwright/mcp`) | stdio (npx) | — | ✅ Siap | Butuh browser runtime di dalam sandbox |
+| Memory / Sequential Thinking / Fetch | stdio (npx/uvx) | — | ✅ Siap | Tanpa kredensial |
+| Brave Search (`@modelcontextprotocol/server-brave-search`) | stdio (npx) | env API key | ✅ Siap | `env: BRAVE_API_KEY: env:BRAVE_API_KEY` |
+| Gmail resmi Google (`gmailmcp.googleapis.com/mcp/v1`) | http | OAuth per-user | ✅ Siap (§3) | Google **tidak** menyediakan DCR — wajib `client_id` + `client_secret` statis dari Google Cloud Console, `auth_method: post` |
+| Google Workspace lain (Drive, Calendar, Sheets) | http | OAuth per-user | ✅ Siap (§3) | Pola sama dengan Gmail |
+| Notion (`mcp.notion.com/mcp`) | http | OAuth + DCR | ✅ Siap (§3) | DCR didukung server — `client_id` boleh kosong |
+| Slack | http | OAuth per-user | ✅ Siap (§3) | client_id + secret statis dari app Slack |
+| Server OAuth CIMD-only | http | CIMD | ❌ Belum | Lihat §5 |
+
+Catatan umum: maksimal 8 server per runtime, allowlist tool eksplisit
+wajib, risk minimal `medium`, screening tool poisoning aktif
+(`McpToolGuard`), anti rug-pull via fingerprint. Konvensi keamanan ini
+tidak dapat dilonggarkan per server.
+
+## 3. Contoh konfigurasi per pola auth
+
+Semua secret ditulis sebagai SecretRef `env:NAMA_VAR` di
+`config/agent.yaml`; nilai plaintext hidup di env file 0600
+(`dataDir/gateway.env`, dikelola GUI/onboarding).
+
+### 3.1 stdio + env (GitHub lokal)
+
+```yaml
+mcp:
+  servers:
+    - id: github-local
+      type: stdio
+      command: docker
+      args: [run, -i, --rm, -e, GITHUB_PERSONAL_ACCESS_TOKEN,
+             ghcr.io/github/github-mcp-server]
+      env:
+        GITHUB_PERSONAL_ACCESS_TOKEN: env:GITHUB_PAT
+      allow: [search_repositories, get_issue, create_pull_request]
+      risk: high
+```
+
+### 3.2 http + header statis (Context7)
+
+```yaml
+mcp:
+  servers:
+    - id: context7
+      type: http
+      url: https://mcp.context7.com/mcp
+      protocol_version: 2025-11-25
+      headers:
+        Authorization: env:CONTEXT7_AUTH_HEADER   # nilai: Bearer ck-...
+      allow: [resolve-library-id, query-docs]
+      risk: medium
+```
+
+### 3.3 http + OAuth client_credentials (machine-to-machine)
+
+```yaml
+mcp:
+  servers:
+    - id: corp-mcp
+      type: http
+      url: https://mcp.corp.example.com/mcp
+      oauth:
+        token_url: https://auth.corp.example.com/oauth2/token
+        client_id: tiko-agent
+        client_secret: env:CORP_MCP_CLIENT_SECRET
+        scopes: [mcp:tools]
+      allow: [query_data]
+      risk: high
+```
+
+### 3.4 http + OAuth authorization_code (Gmail resmi Google)
+
+Google Workspace MCP servers tidak menyediakan Dynamic Client
+Registration (dokumentasi Google Cloud: *"Google and Google Cloud remote
+MCP servers don't support Dynamic Client Registration or OAuth Client ID
+Metadata Documents"*), jadi `client_id` + `client_secret` statis dari
+Google Cloud Console wajib diisi, dan redirect URI `http://localhost:<port>`
+(tipe klien Desktop) didaftarkan di konsol.
+
+```yaml
+mcp:
+  servers:
+    - id: gmail
+      type: http
+      url: https://gmailmcp.googleapis.com/mcp/v1
+      oauth:
+        grant_type: authorization_code
+        client_id: <CLIENT_ID>.apps.googleusercontent.com
+        client_secret: env:GMAIL_OAUTH_CLIENT_SECRET
+        scopes: [https://mail.google.com/]
+        auth_method: post          # Google menerima client_secret di body
+      allow: [send_email, list_threads]
+      risk: high
+```
+
+Saat pertama dijalankan, Tiko membuka browser untuk consent Google,
+menukar code via token endpoint (PKCE S256 + `resource` RFC 8707), lalu
+menyimpan access/refresh token di
+`<dataDir>/mcp_oauth_gmail.json` (mode 0600). Sesi berikutnya tidak butuh
+login ulang selama refresh token valid.
+
+### 3.5 http + OAuth dengan DCR (Notion)
+
+```yaml
+mcp:
+  servers:
+    - id: notion
+      type: http
+      url: https://mcp.notion.com/mcp
+      oauth:
+        grant_type: authorization_code   # client_id kosong → DCR RFC 7591
+        scopes: []
+      allow: [search, fetch]
+      risk: high
+```
+
+Discovery RFC 9728 menemukan `authorization_servers` Notion, membaca
+`registration_endpoint`, mendaftarkan klien publik Tiko, lalu melanjutkan
+alur PKCE standar. Bila server tidak mempublikasikan metadata, isi
+`authorization_url`/`token_url`/`registration_url` manual.
+
+GUI (`mcp_config_manager`) mengekspos semua field ini
+(`oauth_grant_type`, `oauth_server_url`, `oauth_authorization_url`,
+`oauth_registration_url`, `oauth_redirect_port`, `oauth_auth_method`,
+`oauth_use_discovery`, `oauth_use_pkce`) dan memindahkan secret plaintext
+ke env file 0600 secara otomatis.
+
+## 4. Verifikasi
+
+- Parser config: `packages/tiko_runtime/test/tiko_config_test.dart`
+  (test `mcp oauth authorization_code*`).
+- Round-trip GUI + paritas parser: `mcp_config_manager_test.dart`.
+- Loader menerima bentuk oauth emission: `mcp_and_search_test.dart`.
+- Engine OAuth: `packages/agent_tools/test/mcp_oauth_test.dart`,
+  `mcp_oauth_authcode_test.dart`, `oauth_connection_test.dart`.
+
+## 5. Belum didukung (jujur)
+
+1. **Client ID Metadata Documents (CIMD)** — spec 2025-11-25 menempatkan
+   CIMD sebagai metode registrasi yang disarankan (SHOULD) dan menurunkan
+   DCR ke MAY. Tiko memakai jalur DCR + kredensial statis, yang tetap
+   valid, tetapi server yang *hanya* menerima CIMD belum bisa dihubungi.
+2. **OAuth device-code grant** — untuk host tanpa browser. Saat ini alur
+   authorization_code membuka browser lokal (loopback redirect).
+3. **Step-up authorization** (RFC 9728 §7.5 + OAuth 2.1 §5, diformalkan di
+   2025-11-25) — 403 `insufficient_scope` tidak memicu re-authorization
+   otomatis; operator perlu memperbarui scope dan mengulang login.
+
+## 6. Referensi
+
+- MCP Authorization (2025-11-25):
+  <https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization>
+- RFC 9728 (Protected Resource Metadata), RFC 8414 (Authorization Server
+  Metadata), RFC 7591 (Dynamic Client Registration), RFC 7636 (PKCE),
+  RFC 8707 (Resource Indicators).
+- GitHub MCP server: <https://github.com/github/github-mcp-server>
+- Context7 remote MCP: <https://github.com/upstash/context7>
+- Gmail / Google Workspace MCP: Google Cloud console OAuth client setup
+  (tanpa DCR/CIMD).

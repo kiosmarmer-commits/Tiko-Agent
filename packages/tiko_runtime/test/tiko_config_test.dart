@@ -187,6 +187,128 @@ mcp:
       expect(cfg.mcpServers.single.environmentRefs['API_KEY'], 'env:MCP_API_KEY');
     });
 
+    test('mcp oauth authorization_code: PKCE + DCR, token_url/client_id opsional', () {
+      final (cfg, issues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: gmail
+      type: http
+      url: https://gmailmcp.googleapis.com/mcp/v1
+      allow: [send_email]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        scopes: [https://mail.google.com/]
+        redirect_port: 8765
+        auth_method: post
+''');
+      expect(issues.where((issue) => issue.fatal), isEmpty, reason: '$issues');
+      final server = cfg.mcpServers.single;
+      expect(server.oauthGrantType, 'authorization_code');
+      expect(server.hasOauth, isTrue,
+          reason: 'authorization_code aktif tanpa token_url/client_id (DCR)');
+      expect(server.oauthTokenUrl, isNull);
+      expect(server.oauthClientId, isNull);
+      expect(server.oauthRedirectPort, 8765);
+      expect(server.oauthAuthMethod, 'post');
+      expect(server.oauthUseDiscovery, isTrue);
+      expect(server.oauthUsePkce, isTrue);
+      expect(server.oauthScopes, ['https://mail.google.com/']);
+    });
+
+    test('mcp oauth authorization_code: endpoint manual + secret SecretRef', () {
+      final (cfg, issues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: notion
+      type: http
+      url: https://mcp.notion.com/mcp
+      allow: [search]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        server_url: https://mcp.notion.com/mcp
+        authorization_url: https://mcp.notion.com/authorize
+        registration_url: https://mcp.notion.com/register
+        client_id: tiko-agent
+        client_secret: env:NOTION_OAUTH_SECRET
+        use_pkce: false
+''');
+      expect(issues.where((issue) => issue.fatal), isEmpty, reason: '$issues');
+      final server = cfg.mcpServers.single;
+      expect(server.oauthGrantType, 'authorization_code');
+      expect(server.oauthServerUrl, 'https://mcp.notion.com/mcp');
+      expect(server.oauthAuthorizationUrl, 'https://mcp.notion.com/authorize');
+      expect(server.oauthRegistrationUrl, 'https://mcp.notion.com/register');
+      expect(server.oauthClientId, 'tiko-agent');
+      expect(server.oauthClientSecretRef, 'env:NOTION_OAUTH_SECRET');
+      expect(server.oauthUsePkce, isFalse);
+    });
+
+    test('mcp oauth: grant_type/redirect_port/auth_method tidak valid ditolak', () {
+      final (badGrant, grantIssues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: srv
+      type: http
+      url: https://mcp.example.com/mcp
+      allow: [t]
+      oauth:
+        grant_type: password
+''');
+      expect(
+          grantIssues.map((i) => i.path),
+          contains('mcp.servers[0].oauth.grant_type'));
+      expect(badGrant.mcpServers, isEmpty);
+
+      final (badPort, portIssues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: srv
+      type: http
+      url: https://mcp.example.com/mcp
+      allow: [t]
+      oauth:
+        grant_type: authorization_code
+        redirect_port: 70000
+''');
+      expect(
+          portIssues.map((i) => i.path),
+          contains('mcp.servers[0].oauth.redirect_port'));
+      expect(badPort.mcpServers, isEmpty);
+
+      final (badMethod, methodIssues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: srv
+      type: http
+      url: https://mcp.example.com/mcp
+      allow: [t]
+      oauth:
+        grant_type: authorization_code
+        auth_method: digest
+''');
+      expect(
+          methodIssues.map((i) => i.path),
+          contains('mcp.servers[0].oauth.auth_method'));
+      expect(badMethod.mcpServers, isEmpty);
+    });
+
+    test('mcp oauth client_credentials: tetap wajib token_url + client_id + secret', () {
+      final (_, issues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: m2m
+      type: http
+      url: https://mcp.example.com/mcp
+      allow: [t]
+      oauth:
+        token_url: https://mcp.example.com/token
+''');
+      expect(issues.map((i) => i.path),
+          containsAll(['mcp.servers[0].oauth.client_id', 'mcp.servers[0].oauth.client_secret']));
+    });
+
     test('mcp.answer_server_requests: default false, override boolean (C2)', () {
       final (defaults, defaultIssues) = TikoConfig.parse('''
 mcp:
