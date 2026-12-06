@@ -34,18 +34,18 @@ mcp:
   });
 
   test('kurasi: get kosong, set + persist ke MEMORY.md, budget ditolak', () async {
-    final empty = rt.memoryCuratedGet();
+    final empty = rt.memoryExplorer.memoryCuratedGet();
     expect(empty['used'], 0);
     expect((empty['memory'] as Map)['text'], '');
 
-    final ok = await rt.memoryCuratedSet(
+    final ok = await rt.memoryExplorer.memoryCuratedSet(
       file: 'memory',
       text: 'pemilik: Andi\nbahasa: Indonesia',
     );
     expect(ok['ok'], isTrue);
     expect(ok['used'] as int, greaterThan(0));
 
-    final after = rt.memoryCuratedGet();
+    final after = rt.memoryExplorer.memoryCuratedGet();
     expect(((after['memory'] as Map)['text'] as String), contains('Andi'));
     expect(after['budget'], (empty['budget'] as int));
 
@@ -55,21 +55,21 @@ mcp:
     expect(persisted.readAsStringSync(), contains('Andi'));
 
     await expectLater(
-      rt.memoryCuratedSet(file: 'user', text: 'x' * 5000),
+      rt.memoryExplorer.memoryCuratedSet(file: 'user', text: 'x' * 5000),
       throwsA(isA<ArgumentError>()),
     );
 
     await expectLater(
-      rt.memoryCuratedSet(file: 'kanal', text: 'x'),
+      rt.memoryExplorer.memoryCuratedSet(file: 'kanal', text: 'x'),
       throwsA(isA<ArgumentError>()),
     );
 
-    final restored = await rt.memoryCuratedSet(file: 'memory', text: '');
+    final restored = await rt.memoryExplorer.memoryCuratedSet(file: 'memory', text: '');
     expect(restored['used'], 0);
   });
 
   test('lapisan: add → list → retrieval query → delete → 404', () async {
-    final added = await rt.memoryLayerAdd(
+    final added = await rt.memoryExplorer.memoryLayerAdd(
       layer: 'semantic',
       text: 'deploy memakai script release.sh di folder deploy',
       importance: 0.8,
@@ -80,41 +80,41 @@ mcp:
     expect(added['importance'], 0.8);
     final id = added['id'] as String;
 
-    rt.memoryLayerAdd(layer: 'episodic', text: 'catatan sesi pagi');
+    rt.memoryExplorer.memoryLayerAdd(layer: 'episodic', text: 'catatan sesi pagi');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    final listing = rt.memoryLayersGet();
+    final listing = rt.memoryExplorer.memoryLayersGet();
     expect(listing['total'], 2);
     expect((listing['entries'] as List), hasLength(2));
     expect((listing['stats'] as Map)['semantic'], containsPair('count', 1));
 
-    final searched = rt.memoryLayersGet(query: 'deploy script release');
+    final searched = rt.memoryExplorer.memoryLayersGet(query: 'deploy script release');
     expect((searched['entries'] as List), isNotEmpty);
     expect(((searched['entries'] as List).first as Map)['id'], id);
 
     final persisted = File(p.join(temp.path, 'data', 'layered_memory.json'));
     expect(persisted.existsSync(), isTrue);
 
-    expect(await rt.memoryLayerDelete(id), isTrue);
-    expect(rt.memoryLayersGet()['total'], 1);
+    expect(await rt.memoryExplorer.memoryLayerDelete(id), isTrue);
+    expect(rt.memoryExplorer.memoryLayersGet()['total'], 1);
 
     await expectLater(
-      rt.memoryLayerDelete('m-tak-ada'),
+      rt.memoryExplorer.memoryLayerDelete('m-tak-ada'),
       throwsA(isA<StateError>()),
     );
 
     expect(
-      () => rt.memoryLayerAdd(layer: 'bos', text: 'x'),
+      () => rt.memoryExplorer.memoryLayerAdd(layer: 'bos', text: 'x'),
       throwsA(isA<ArgumentError>()),
     );
     expect(
-      () => rt.memoryLayerAdd(layer: 'semantic', text: '   '),
+      () => rt.memoryExplorer.memoryLayerAdd(layer: 'semantic', text: '   '),
       throwsA(isA<ArgumentError>()),
     );
   });
 
   test('rag: sumber kosong, ingest → dikelompokkan per dokumen', () async {
-    final empty = rt.memoryRagSources();
+    final empty = rt.memoryExplorer.memoryRagSources();
     expect(empty['chunk_count'], 0);
     expect((empty['docs'] as List), isEmpty);
 
@@ -128,7 +128,7 @@ mcp:
       'Algoritma loop agent menjalankan tool berulang. ' * 3,
     );
 
-    final sources = rt.memoryRagSources();
+    final sources = rt.memoryExplorer.memoryRagSources();
     expect(sources['chunk_count'] as int, greaterThan(0));
     final docs = sources['docs'] as List;
     expect(docs.length, 2);
