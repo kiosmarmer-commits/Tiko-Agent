@@ -148,7 +148,7 @@ Future<void> main(List<String> args) async {
   }
 
   try {
-    final mcpCount = await rt.startMcp();
+    final mcpCount = await rt.toolOps.startMcp();
     if (mcpCount > 0) {
       stdout.writeln('$mcpCount MCP tool(s) aktif dalam sandbox OS');
     }
@@ -1754,7 +1754,7 @@ Future<void> main(List<String> args) async {
         },
         toolEnabledSetter: (tool, enabled) async {
           try {
-            return await rt.setToolDisabled(tool, !enabled);
+            return await rt.toolOps.setToolDisabled(tool, !enabled);
           } on StateError catch (e) {
             throw ApiRequestException(404, 'not_found', '$e');
           }
@@ -1814,7 +1814,7 @@ Future<void> main(List<String> args) async {
           return {
             'plugins': base['plugins'],
             'events': base['events'],
-            'tools': rt.toolCatalog(),
+            'tools': rt.toolOps.toolCatalog(),
             'mcp': rt.mcpSnapshot(),
             'hooks': rt.hookSnapshot(),
             'idle_compaction': rt.idleCompactionSnapshot(),
@@ -2015,10 +2015,10 @@ Future<void> main(List<String> args) async {
             throw ApiRequestException(500, 'persist_failed', '$e');
           }
         },
-        toolHooksSnapshotProvider: () async => rt.toolHookSnapshot(),
+        toolHooksSnapshotProvider: () async => rt.toolOps.toolHookSnapshot(),
         toolHookAddProvider: (body) async {
           try {
-            return await rt.toolHookAddRule(body);
+            return await rt.toolOps.toolHookAddRule(body);
           } on ArgumentError catch (e) {
             throw ApiRequestException(400, 'invalid_request', '$e');
           } on StateError catch (e) {
@@ -2027,7 +2027,7 @@ Future<void> main(List<String> args) async {
         },
         toolHookUpdateProvider: (index, body) async {
           try {
-            return await rt.toolHookUpdateRule(index, body);
+            return await rt.toolOps.toolHookUpdateRule(index, body);
           } on RangeError {
             throw ApiRequestException(
               404,
@@ -2042,7 +2042,7 @@ Future<void> main(List<String> args) async {
         },
         toolHookDeleteProvider: (index) async {
           try {
-            return await rt.toolHookRemoveRule(index);
+            return await rt.toolOps.toolHookRemoveRule(index);
           } on RangeError {
             throw ApiRequestException(
               404,
