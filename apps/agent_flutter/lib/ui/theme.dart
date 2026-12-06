@@ -79,7 +79,8 @@ abstract final class TikoTheme {
   static const botBubbleLight = Color(0xFFECEEF1);
   static const borderLight = Color(0xFFD8DCE2);
   static const mutedLight = Color(0xFF5F6672);
-  static const warnLight = Color(0xFF9C6F08);
+  /// WCAG 1.4.3 AA di light bg: 5.02:1 (vs `#9C6F08` lama yang hanya 4.14:1).
+  static const warnLight = Color(0xFF8A6306);
   static const dangerLight = Color(0xFFB23A24);
 
   // Extended surface states, light variant.
@@ -117,12 +118,13 @@ abstract final class TikoTheme {
       brightness == Brightness.dark ? bg : bgLight;
 
   /// P0.2 aksesibilitas: mode kontras tinggi memperkuat border dan teks
-  /// sekunder. Nilai diuji >= 3:1 terhadap latar dark/light (WCAG non-text).
+  /// sekunder. Nilai diuji >= 3:1 terhadap latar dark/light (WCAG 1.4.11
+  /// non-text); dark `#646B78` = 3.52:1, light `#6B7280` = 4.47:1.
   static Color outline(Brightness brightness, {bool highContrast = false}) =>
       highContrast
           ? (brightness == Brightness.dark
-              ? const Color(0xFF5A6270)
-              : const Color(0xFF9AA1AC))
+              ? const Color(0xFF646B78)
+              : const Color(0xFF6B7280))
           : (brightness == Brightness.dark ? border : borderLight);
 
   static Color mutedText(Brightness brightness, {bool highContrast = false}) =>

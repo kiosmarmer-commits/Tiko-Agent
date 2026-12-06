@@ -75,13 +75,22 @@ class TermuxTool implements Tool {
     }
   }
 
+  /// Semua eksekusi proses Termux dibungkus timeout [timeout] (field yang
+  /// sebelumnya dideklarasikan tapi tidak dipakai) agar command macet tidak
+  /// menggantung tool call tanpa batas.
+  Future<ProcessResult> _run(
+    String executable,
+    List<String> arguments,
+  ) =>
+      Process.run(executable, arguments).timeout(timeout);
+
   Future<ToolResult> _runCommand(Map<String, dynamic> args, ToolContext ctx) async {
     final command = args['command'] as String?;
     if (command == null || command.isEmpty) {
       return ToolResult(
         callId: '',content: jsonEncode({'error': 'command is required'}), isError: true);
     }
-    final result = await Process.run('sh', ['-c', command]);
+    final result = await _run('sh', ['-c', command]);
     return ToolResult(
       callId: '',
       content: jsonEncode({'status': 'executed', 'command': command, 'exit_code': result.exitCode, 'stdout': result.stdout.toString(), 'stderr': result.stderr.toString()}),
@@ -95,7 +104,7 @@ class TermuxTool implements Tool {
       return ToolResult(
         callId: '',content: jsonEncode({'error': 'package is required'}), isError: true);
     }
-    final result = await Process.run('${termuxPrefix}pkg', ['install', '-y', package]);
+    final result = await _run('${termuxPrefix}pkg', ['install', '-y', package]);
     return ToolResult(
       callId: '',
       content: jsonEncode({'status': 'installed', 'package': package, 'exit_code': result.exitCode}),
@@ -110,7 +119,7 @@ class TermuxTool implements Tool {
       return ToolResult(
         callId: '',content: jsonEncode({'error': 'package is required'}), isError: true);
     }
-    final result = await Process.run('${termuxPrefix}pkg', ['uninstall', '-y', if (force) '-f', package]);
+    final result = await _run('${termuxPrefix}pkg', ['uninstall', '-y', if (force) '-f', package]);
     return ToolResult(
       callId: '',
       content: jsonEncode({'status': 'uninstalled', 'package': package, 'exit_code': result.exitCode}),
@@ -119,7 +128,7 @@ class TermuxTool implements Tool {
   }
 
   Future<ToolResult> _listPackages(Map<String, dynamic> args, ToolContext ctx) async {
-    final result = await Process.run('${termuxPrefix}pkg', ['list-installed']);
+    final result = await _run('${termuxPrefix}pkg', ['list-installed']);
     final packages = result.stdout.toString().split('\n').where((line) => line.trim().isNotEmpty).toList();
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'listed', 'packages': packages, 'count': packages.length}), isError: result.exitCode != 0);
@@ -131,26 +140,26 @@ class TermuxTool implements Tool {
       return ToolResult(
         callId: '',content: jsonEncode({'error': 'package is required'}), isError: true);
     }
-    final result = await Process.run('${termuxPrefix}pkg', ['show', package]);
+    final result = await _run('${termuxPrefix}pkg', ['show', package]);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'checked', 'package': package, 'installed': result.exitCode == 0}), isError: false);
   }
 
   Future<ToolResult> _updatePackages(Map<String, dynamic> args, ToolContext ctx) async {
-    final result = await Process.run('${termuxPrefix}pkg', ['update']);
+    final result = await _run('${termuxPrefix}pkg', ['update']);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'updated', 'exit_code': result.exitCode}), isError: result.exitCode != 0);
   }
 
   Future<ToolResult> _upgradePackages(Map<String, dynamic> args, ToolContext ctx) async {
-    final result = await Process.run('${termuxPrefix}pkg', ['upgrade', '-y']);
+    final result = await _run('${termuxPrefix}pkg', ['upgrade', '-y']);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'upgraded', 'exit_code': result.exitCode}), isError: result.exitCode != 0);
   }
 
   Future<ToolResult> _listFiles(Map<String, dynamic> args, ToolContext ctx) async {
     final path = args['path'] as String? ?? '.';
-    final result = await Process.run('ls', ['-la', path]);
+    final result = await _run('ls', ['-la', path]);
     final files = result.stdout.toString().split('\n').where((line) => line.trim().isNotEmpty).toList();
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'listed', 'path': path, 'files': files, 'count': files.length}), isError: result.exitCode != 0);
@@ -232,13 +241,13 @@ class TermuxTool implements Tool {
   }
 
   Future<ToolResult> _listDevices(Map<String, dynamic> args, ToolContext ctx) async {
-    final result = await Process.run('termux-deviceinfo', ['list']);
+    final result = await _run('termux-deviceinfo', ['list']);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'listed', 'devices': result.stdout.toString()}), isError: result.exitCode != 0);
   }
 
   Future<ToolResult> _getInfo(Map<String, dynamic> args, ToolContext ctx) async {
-    final result = await Process.run('termux-info', []);
+    final result = await _run('termux-info', []);
     final info = <String, String>{};
     final lines = result.stdout.toString().split('\n');
     for (final line in lines) {
@@ -259,13 +268,13 @@ class TermuxTool implements Tool {
       return ToolResult(
         callId: '',content: jsonEncode({'error': 'text is required'}), isError: true);
     }
-    final result = await Process.run('${termuxPrefix}clipboard-set', [text]);
+    final result = await _run('${termuxPrefix}clipboard-set', [text]);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'set', 'text': text}), isError: result.exitCode != 0);
   }
 
   Future<ToolResult> _getClipboard(Map<String, dynamic> args, ToolContext ctx) async {
-    final result = await Process.run('${termuxPrefix}clipboard-get', []);
+    final result = await _run('${termuxPrefix}clipboard-get', []);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'retrieved', 'text': result.stdout.toString()}), isError: result.exitCode != 0);
   }
@@ -276,14 +285,14 @@ class TermuxTool implements Tool {
       return ToolResult(
         callId: '',content: jsonEncode({'error': 'text is required'}), isError: true);
     }
-    final result = await Process.run('${termuxPrefix}toast', [text]);
+    final result = await _run('${termuxPrefix}toast', [text]);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'shown', 'text': text}), isError: result.exitCode != 0);
   }
 
   Future<ToolResult> _vibrate(Map<String, dynamic> args, ToolContext ctx) async {
     final duration = args['duration'] as num? ?? 1000;
-    final result = await Process.run('${termuxPrefix}vibrate', ['-d', duration.toString()]);
+    final result = await _run('${termuxPrefix}vibrate', ['-d', duration.toString()]);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'vibrated', 'duration_ms': duration}), isError: result.exitCode != 0);
   }
@@ -295,7 +304,7 @@ class TermuxTool implements Tool {
       return ToolResult(
         callId: '',content: jsonEncode({'error': 'text is required'}), isError: true);
     }
-    final result = await Process.run('${termuxPrefix}notification', ['--title', title, '--content', text]);
+    final result = await _run('${termuxPrefix}notification', ['--title', title, '--content', text]);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'shown', 'title': title, 'text': text}), isError: result.exitCode != 0);
   }

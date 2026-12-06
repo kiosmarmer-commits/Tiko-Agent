@@ -205,7 +205,10 @@ class TikoRemoteClient {
   /// `POST /v1/messages` (`stream: true`). Frame `chat.delta`,
   /// `chat.toolStart`, `chat.tool`, `chat.usage`, `chat.status` direlay ke
   /// callback saat turn berjalan; jawaban final dari frame `text`.
-  /// Melempar [HttpException] bila HTTP >= 400 atau frame `error`.
+  /// Melempar [HttpException] bila HTTP >= 400 atau frame `error`, dan bila
+  /// daemon tidak mengirim frame apa pun selama [frameTimeout] (idle timeout
+  /// antar-frame; timeout ter-reset setiap frame masuk) — REPL tidak boleh
+  /// menggantung tanpa batas saat daemon mati di tengah turn.
   Future<RemoteChatResult> chatStream(
     String text, {
     String sessionKey = 'cli:remote',
@@ -214,6 +217,7 @@ class TikoRemoteClient {
     void Function(String toolName)? onToolStart,
     void Function(RemoteToolTrace trace)? onToolTrace,
     void Function(String state)? onStatus,
+    Duration frameTimeout = const Duration(seconds: 120),
   }) async {
     final client = HttpClient();
     try {
@@ -241,7 +245,12 @@ class TikoRemoteClient {
       var sseData = '';
       await for (final line in res
           .transform(utf8.decoder)
-          .transform(const LineSplitter())) {
+          .transform(const LineSplitter())
+          .timeout(frameTimeout, onTimeout: (sink) {
+        sink.addError(HttpException(
+            'idle timeout: daemon tidak mengirim frame dalam '
+            '${frameTimeout.inSeconds} detik'));
+      })) {
         // SSE: frame dipisah baris kosong; satu event boleh multibaris data.
         if (line.isEmpty) {
           if (sseData.isEmpty) continue;

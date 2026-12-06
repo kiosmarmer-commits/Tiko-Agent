@@ -1409,7 +1409,7 @@ abstract class AppLocalizations {
   /// No description provided for @noRunsRecorded.
   ///
   /// In id, this message translates to:
-  /// **'Belum ada run terekam.'**
+  /// **'Belum ada run terekam. Jalankan prompt pertama dari halaman Chat — riwayat run tampil di sini.'**
   String get noRunsRecorded;
 
   /// No description provided for @noArtifactsLoaded.
@@ -2435,7 +2435,7 @@ abstract class AppLocalizations {
   /// No description provided for @noJobsData.
   ///
   /// In id, this message translates to:
-  /// **'Belum ada data job.'**
+  /// **'Belum ada data job — tekan ikon muat ulang untuk mengambil snapshot pertama.'**
   String get noJobsData;
 
   /// No description provided for @jobsEmptyGuide.
@@ -3287,7 +3287,7 @@ abstract class AppLocalizations {
   /// No description provided for @noSkillsRegistered.
   ///
   /// In id, this message translates to:
-  /// **'Belum ada skill terdaftar.'**
+  /// **'Belum ada skill terdaftar. Buat dari halaman Training (distilasi skill) atau impor paket .skill dari tim lain.'**
   String get noSkillsRegistered;
 
   /// No description provided for @noSkillsMatch.

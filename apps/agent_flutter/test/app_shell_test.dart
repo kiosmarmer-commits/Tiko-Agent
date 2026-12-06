@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:agent_flutter/app/app_routes.dart';
 import 'package:agent_flutter/app/route_labels.dart';
 import 'package:agent_flutter/l10n/generated/app_localizations.dart';
@@ -245,6 +247,45 @@ void main() {
               isNot(SimpulTheme.successColor(Brightness.light)));
           expect(SimpulTheme.infoColor(Brightness.dark),
               isNot(SimpulTheme.infoColor(Brightness.light)));
+    });
+    test('WCAG: token kritis lolos kontras AA (regresi audit v2)', () {
+          // Rasio dihitung dengan formula luminans WCAG.
+          double ratio(int fg, int bg) {
+            double lin(int c) {
+              final v = c / 255.0;
+              return v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+            }
+            double lum(int hex) => 0.2126 * lin((hex >> 16) & 255) +
+                0.7152 * lin((hex >> 8) & 255) + 0.0722 * lin(hex & 255);
+            final l1 = lum(fg); final l2 = lum(bg);
+            return (l1 > l2 ? (l1 + 0.05) : (l2 + 0.05)) /
+                (l1 > l2 ? (l2 + 0.05) : (l1 + 0.05));
+          }
+          const bgDark = 0xFF0F1115, bgLight = 0xFFF5F6F8;
+          // 1.4.3 teks: >= 4.5:1 — warn light (#8A6306) = 5.02:1.
+          expect(SimpulTheme.warning(Brightness.light).toARGB32(), 0xFF8A6306);
+          expect(
+            ratio(0x8A6306, bgLight),
+            greaterThanOrEqualTo(4.5),
+          );
+          // 1.4.11 non-text: outline HC >= 3:1 — dark #646B78 = 3.52:1,
+          // light #6B7280 = 4.47:1 (regresi: nilai lama 2.41:1/3.07:1).
+          expect(
+            SimpulTheme.outline(Brightness.dark, highContrast: true).toARGB32(),
+            0xFF646B78,
+          );
+          expect(
+            SimpulTheme.outline(Brightness.light, highContrast: true).toARGB32(),
+            0xFF6B7280,
+          );
+          expect(
+            ratio(0x646B78, bgDark),
+            greaterThanOrEqualTo(3.0),
+          );
+          expect(
+            ratio(0x6B7280, bgLight),
+            greaterThanOrEqualTo(3.0),
+          );
     });
     test('skala spacing, radius, dan tipografi tersedia', () {
           expect(SimpulTheme.xxxl, 32.0);
