@@ -12,7 +12,7 @@
 #   1. (Opsional) Pasang Dart SDK stabil (pin 3.13.4, sama dengan CI) ke
 #      ~/.tiko/dart-sdk bila `dart` tidak ada / versinya < 3.8.
 #   2. `dart pub get` untuk seluruh workspace.
-#   3. Compile biner release: tiko, agentd, agent_cli (dart compile exe).
+#   3. Compile biner release: tiko, agentd (dart compile exe).
 #   4. Pasang biner ke direktori prefix (default ~/.local/bin).
 #   5. Smoke test `--help` untuk tiap biner.
 #   6. Pastikan prefix biner ada di PATH (set shell rc, kecuali --no-path).
@@ -180,15 +180,13 @@ dart compile exe apps/tiko/bin/tiko.dart -o build/tiko >/dev/null
 ok "build/tiko"
 dart compile exe apps/agentd/bin/agentd.dart -o build/agentd >/dev/null
 ok "build/agentd"
-dart compile exe apps/agent_cli/bin/agent_cli.dart -o build/agent_cli >/dev/null
-ok "build/agent_cli"
 
 # ---------------------------------------------------------------------------
 # 4. Pasang ke prefix.
 # ---------------------------------------------------------------------------
 say "Memasang ke ${PREFIX}..."
 mkdir -p "$PREFIX"
-for b in tiko agentd agent_cli; do
+for b in tiko agentd; do
   cp -f "build/$b" "${PREFIX}/$b"
   chmod +x "${PREFIX}/$b"
   ok "${PREFIX}/$b"
@@ -219,7 +217,7 @@ run_with_timeout() {
 }
 
 say "Smoke test --help (timeout 30s per biner)..."
-for b in tiko agentd agent_cli; do
+for b in tiko agentd; do
   run_with_timeout 30 "${PREFIX}/$b" --help >/dev/null 2>&1 ||
     die "biner $b gagal smoke --help (exit non-zero atau timeout)"
   ok "$b --help ok"

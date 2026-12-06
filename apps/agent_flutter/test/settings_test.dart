@@ -142,6 +142,63 @@ void main() {
     expect(latest.textScale, 0.85);
   });
 
+  test('P0.2 aksesibilitas: AppSettings.highContrast roundtrip, default off', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect((await AppSettings.load()).highContrast, isFalse);
+
+    final saved = AppSettings(highContrast: true);
+    await saved.save();
+    expect((await AppSettings.load()).highContrast, isTrue);
+
+    expect(AppSettings().copyWith(highContrast: true).highContrast, isTrue);
+    expect(AppSettings().copyWith().highContrast, isFalse);
+  });
+
+  testWidgets('P0.2 aksesibilitas: SettingsView toggle kontras tinggi',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var latest = AppSettings();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: SettingsView(
+            settings: latest,
+            baseUrl: 'http://127.0.0.1:8787',
+            token: '',
+            online: false,
+            onConnect: ({required base, required tok}) async {},
+            onSettingsChanged: (next) => latest = next,
+          ),
+        ),
+      ),
+    );
+
+    final toggle = find.byKey(const Key('settings-high-contrast'));
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(latest.highContrast, isTrue);
+  });
+
+  test('P0.2 aksesibilitas: tema kontras tinggi memperkuat outline & muted', () {
+    final accent = AppSettings.accents[1];
+    final normal = SimpulTheme.theme(Brightness.dark, accent);
+    final hc = SimpulTheme.theme(Brightness.dark, accent, highContrast: true);
+    expect(
+      hc.colorScheme.outline.toARGB32(),
+      isNot(normal.colorScheme.outline.toARGB32()),
+    );
+    final lightNormal = SimpulTheme.theme(Brightness.light, accent);
+    final lightHc = SimpulTheme.theme(Brightness.light, accent, highContrast: true);
+    expect(
+      lightHc.colorScheme.outline.toARGB32(),
+      isNot(lightNormal.colorScheme.outline.toARGB32()),
+    );
+  });
+
   test('SimpulTheme.theme menghasilkan brightness dan aksen yang diminta', () {
     final dark = SimpulTheme.theme(Brightness.dark, AppSettings.accents[1]);
     expect(dark.brightness, Brightness.dark);

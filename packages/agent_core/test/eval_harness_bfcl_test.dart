@@ -37,9 +37,9 @@ void main() {
         runner: (c) async => _turn(
           text: 'Paris.',
           toolCalls: [
-            ToolCallTrace(
+            const ToolCallTrace(
               name: 'http_request',
-              args: const {},
+              args: {},
               isError: false,
               durationMs: 5,
             ),
@@ -60,7 +60,7 @@ void main() {
   });
 
   group('tool_parallel', () {
-    EvalCase _case(List<String> target) => EvalCase(
+    EvalCase parallelCase(List<String> target) => EvalCase(
           id: 'par-1',
           kind: EvalKind.toolParallel,
           prompt: 'cek cuaca 3 kota',
@@ -82,7 +82,7 @@ void main() {
           ],
         ),
       );
-      final report = await harness.run([_case(['wx_a', 'wx_b', 'wx_c'])]);
+      final report = await harness.run([parallelCase(['wx_a', 'wx_b', 'wx_c'])]);
       expect(report.results.single.passed, isTrue);
       expect(report.toolParallelRate, 1.0);
     });
@@ -92,28 +92,28 @@ void main() {
         runner: (c) async => _turn(
           text: 'selesai',
           toolCalls: [
-            ToolCallTrace(
+            const ToolCallTrace(
               name: 'wx_a',
-              args: const {},
+              args: {},
               isError: false,
               durationMs: 1,
             ),
-            ToolCallTrace(
+            const ToolCallTrace(
               name: 'wx_b',
-              args: const {},
+              args: {},
               isError: false,
               durationMs: 1,
             ),
-            ToolCallTrace(
+            const ToolCallTrace(
               name: 'wx_extra',
-              args: const {},
+              args: {},
               isError: false,
               durationMs: 1,
             ),
           ],
         ),
       );
-      final report = await harness.run([_case(['wx_a', 'wx_b', 'wx_c'])]);
+      final report = await harness.run([parallelCase(['wx_a', 'wx_b', 'wx_c'])]);
       final r = report.results.single;
       expect(r.passed, isFalse);
       expect(r.failureReason, contains('tidak persis'));
@@ -130,9 +130,9 @@ void main() {
             return _turn(
               text: 'mencari tiket',
               toolCalls: [
-                ToolCallTrace(
+                const ToolCallTrace(
                   name: 'flight_search',
-                  args: const {},
+                  args: {},
                   isError: false,
                   durationMs: 2,
                 ),

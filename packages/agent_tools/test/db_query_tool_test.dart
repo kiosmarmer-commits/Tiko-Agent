@@ -143,7 +143,7 @@ void main() {
   test('ProcessException -> pesan binary tidak ditemukan', () async {
     final r = await tool(
       env: const {'PGDSN': 'postgresql://u:p@localhost/db'},
-      runner: (exe, argv, e) async => throw ProcessException(
+      runner: (exe, argv, e) async => throw const ProcessException(
         'psql',
         <String>[],
       ),

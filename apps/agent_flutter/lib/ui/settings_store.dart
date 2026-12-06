@@ -20,6 +20,7 @@ class AppSettings {
     this.language = 'id',
     this.onboardingDone = false,
     this.textScale = 1.0,
+    this.highContrast = false,
     this.activeProfile = '',
     this.rememberToken = false,
   });
@@ -73,6 +74,11 @@ class AppSettings {
   /// layout desktop/mobile tidak pecah pada skala ekstrem.
   final double textScale;
 
+  /// P0.2 aksesibilitas: override kontras tinggi in-app. Diteruskan ke
+  /// [MediaQuery.copyWith] dan token tema (border/muted diperkuat). Null
+  /// pada preferensi berarti mengikuti setting sistem.
+  final bool highContrast;
+
   static const _kThemeMode = 'ui.themeMode';
   static const _kAccent = 'ui.accent';
   static const _kOllamaHost = 'ui.ollamaHost';
@@ -85,6 +91,7 @@ class AppSettings {
   static const _kLanguage = 'ui.language';
   static const _kOnboardingDone = 'ui.onboardingDone';
   static const _kTextScale = 'ui.textScale';
+  static const _kHighContrast = 'ui.highContrast';
   static const _kActiveProfile = 'ui.activeProfile';
   // Nama key sengaja tanpa substring 'token'/'secret' agar guard
   // GUI-P0-05 (tidak ada secret-like key di preferences) tetap ketat.
@@ -120,6 +127,7 @@ class AppSettings {
     String? language,
     bool? onboardingDone,
     double? textScale,
+    bool? highContrast,
     String? activeProfile,
     bool? rememberToken,
   }) {
@@ -137,6 +145,7 @@ class AppSettings {
       onboardingDone: onboardingDone ?? this.onboardingDone,
       textScale:
           textScale == null ? this.textScale : _clampTextScale(textScale),
+      highContrast: highContrast ?? this.highContrast,
       activeProfile: activeProfile ?? this.activeProfile,
     rememberToken: rememberToken ?? this.rememberToken,
     );
@@ -170,6 +179,7 @@ class AppSettings {
       language: prefs.getString(_kLanguage) ?? 'id',
       onboardingDone: prefs.getBool(_kOnboardingDone) ?? false,
       textScale: _clampTextScale(prefs.getDouble(_kTextScale) ?? 1.0),
+      highContrast: prefs.getBool(_kHighContrast) ?? false,
       activeProfile: prefs.getString(_kActiveProfile) ?? '',
     rememberToken: prefs.getBool(_kRememberToken) ?? false,
     );
@@ -189,6 +199,7 @@ class AppSettings {
     await prefs.setString(_kLanguage, language);
     await prefs.setBool(_kOnboardingDone, onboardingDone);
     await prefs.setDouble(_kTextScale, _clampTextScale(textScale));
+    await prefs.setBool(_kHighContrast, highContrast);
     await prefs.setString(_kActiveProfile, activeProfile);
     await prefs.setBool(_kRememberToken, rememberToken);
   }

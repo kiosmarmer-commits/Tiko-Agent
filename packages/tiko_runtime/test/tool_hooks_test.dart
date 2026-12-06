@@ -127,7 +127,14 @@ void main() {
     expect(res.content, 'hasil-rahasia');
     final lines = await envFile.readAsLines();
     expect(lines.length, 2);
-    expect(lines[0], startsWith('shell true 0 post'));
+    // Durasi tidak di-pin ke 0 — pada CI hook bisa selesai >1 ms.
+    // Validasi struktur: <tool> <ok> <durasi-ms>=bilangan bulat >=0 <fase>.
+    final fields = lines[0].split(' ');
+    expect(fields.length, 4);
+    expect(fields[0], 'shell');
+    expect(fields[1], 'true');
+    expect(int.parse(fields[2]), greaterThanOrEqualTo(0));
+    expect(fields[3], 'post');
     expect(lines[1], jsonEncode({'cmd': 'ls -la'}));
     expect(lines.join('\n'), isNot(contains(res.content)));
   });

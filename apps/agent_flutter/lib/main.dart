@@ -32,7 +32,6 @@ import 'ui/page_header.dart';
 import 'ui/shortcut_cheatsheet.dart';
 import 'ui/turn_progress_strip.dart';
 import 'ui/file_card.dart';
-import 'ui/info_card.dart';
 import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';
 import 'ui/plugin_manager_view.dart';
@@ -54,8 +53,6 @@ import 'ui/multi_pane_view.dart';
 import 'ui/session_history_view.dart';
 import 'ui/mission_board_view.dart';
 import 'ui/mission_control_view.dart';
-import 'ui/estop_card.dart';
-import 'ui/insights_card.dart';
 import 'ui/research_view.dart';
 import 'ui/teams_view.dart';
 import 'ui/runs_page.dart';
@@ -64,7 +61,6 @@ import 'ui/approval_card.dart';
 import 'ui/security_view.dart';
 import 'ui/skills_view.dart';
 import 'ui/training_view.dart';
-import 'ui/capability_status_view.dart';
 import 'ui/onboarding_wizard.dart';
 import 'ui/settings_store.dart';
 import 'ui/settings_view.dart';
@@ -73,6 +69,7 @@ import 'ui/smart_home_view.dart';
 import 'ui/theme.dart';
 import 'ui/tiko_mark.dart';
 import 'ui/tasks_view.dart';
+import 'ui/dashboard_page.dart';
 import 'ui/events_view.dart';
 import 'ui/voice_service.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -1426,8 +1423,10 @@ class _AgentAppState extends State<AgentApp> {
       locale: Locale(settings.language),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: TikoTheme.theme(Brightness.light, settings.accent),
-      darkTheme: TikoTheme.theme(Brightness.dark, settings.accent),
+      theme: TikoTheme.theme(Brightness.light, settings.accent,
+          highContrast: settings.highContrast),
+      darkTheme: TikoTheme.theme(Brightness.dark, settings.accent,
+          highContrast: settings.highContrast),
       themeMode: settings.themeMode,
       builder: (context, child) {
         final loc = _locOf(context);
@@ -1445,6 +1444,7 @@ class _AgentAppState extends State<AgentApp> {
             child: MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 textScaler: TextScaler.linear(settings.textScale),
+                highContrast: settings.highContrast,
               ),
               child: child ?? const SizedBox.shrink(),
             ),
@@ -1656,7 +1656,7 @@ class _AgentAppState extends State<AgentApp> {
           ],
         );
       case AppRoute.dashboard:
-        return _DashboardPage(
+        return DashboardPage(
           status: status,
           caps: caps,
           capabilitySnapshot: capabilitySnapshot,
@@ -4207,264 +4207,6 @@ Future<void> showSlashCommandHelp(BuildContext context) async {
       ],
     ),
   );
-}
-
-// ——— Dashboard ———
-class _DashboardPage extends StatelessWidget {
-  const _DashboardPage({
-    required this.status,
-    required this.caps,
-    required this.capabilitySnapshot,
-    required this.doctor,
-    required this.events,
-    required this.approvals,
-    required this.loading,
-    required this.error,
-    required this.online,
-    required this.onRefresh,
-    this.digestText,
-    this.digestLoading = false,
-    this.digestError,
-    this.onLoadDigest,
-    this.estopSnapshot,
-    this.estopLoading = false,
-    this.estopError,
-    this.onSetEstop,
-    this.onRefreshEstop,
-    this.insightsReport,
-    this.insightsDays = 30,
-    this.insightsLoading = false,
-    this.insightsError,
-    this.onLoadInsights,
-  });
-
-  /// Digest harian deterministik (F5) — null = belum dimuat.
-  final String? digestText;
-  final bool digestLoading;
-  final String? digestError;
-  final Future<void> Function()? onLoadDigest;
-
-  /// GUI-P4: kartu ESTOP runtime.
-  final EstopSnapshot? estopSnapshot;
-  final bool estopLoading;
-  final String? estopError;
-  final Future<bool> Function(bool engaged, String? reason)? onSetEstop;
-  final Future<void> Function()? onRefreshEstop;
-
-  /// GUI-P4: kartu insight pemakaian (paritas `/insights [days]` TUI).
-  final Map<String, dynamic>? insightsReport;
-  final int insightsDays;
-  final bool insightsLoading;
-  final String? insightsError;
-  final Future<void> Function({int? days})? onLoadInsights;
-
-  final Map<String, dynamic>? status;
-  final Map<String, dynamic>? caps;
-  final CapabilitySnapshot? capabilitySnapshot;
-  final List<Map<String, dynamic>> doctor;
-  final List<RuntimeEvent> events;
-  final List<ApprovalSummary> approvals;
-  final bool loading;
-  final String? error;
-  final bool online;
-  final Future<void> Function() onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = _locOf(context);
-    final pending = approvals.where((a) => a.isPending).length;
-    final routing = RoutingSummary.fromStatus(status);
-    return Column(
-      children: [
-        PageHeader(
-          title: loc.dashboardTitle,
-          subtitle: online ? 'online' : 'offline',
-          online: online,
-          trailing: IconButton(
-            tooltip: loc.reloadTooltip,
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ),
-        if (loading) StatusViews.loadingBanner(context),
-        if (error != null)
-          StatusViews.errorBanner(context, error!, onRetry: onRefresh),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  InfoCard(
-                    title: loc.runtimeCard,
-                    child: Text(
-                      'provider: ${status?['provider'] ?? caps?['provider'] ?? '—'}\n'
-                      'memory: ${status?['memory'] ?? caps?['memory'] ?? '—'}\n'
-                      'profile: ${status?['resource_profile'] ?? caps?['resource_profile'] ?? '—'}\n'
-                      'safe: ${status?['safe_mode'] ?? '—'}\n'
-                      'sandbox: ${status?['sandbox'] ?? caps?['sandbox'] ?? '—'}',
-                      style: const TextStyle(height: 1.5),
-                    ),
-                  ),
-                  InfoCard(
-                    title: loc.capabilityTitle,
-                    child: CapabilityStatusSection(
-                        snapshot: capabilitySnapshot),
-                  ),
-                  InfoCard(
-                    title: loc.routingCard,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('default: ${routing.defaultProvider}'),
-                        for (final tier in const ['1', '2', '3'])
-                          Text('tier $tier → ${routing.providerForTier(tier)}'),
-                        if (routing.health.isEmpty)
-                          Text(
-                            loc.noHealthData,
-                            style: TextStyle(color: context.simpulMuted),
-                          ),
-                        for (final e in routing.health.entries)
-                          Text(
-                            '${e.key}: ${e.value['open'] == true ? loc.circuitOpen : loc.healthy}'
-                            ' (${loc.failuresCount((e.value['failures'] ?? 0) as int)})',
-                            style: TextStyle(
-                              color: e.value['open'] == true
-                                  ? context.simpulDanger
-                                  : context.simpulMuted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  InfoCard(
-                    title: loc.mcpCard,
-                    child: routing.mcpServers.isEmpty
-                        ? Text(
-                            loc.noMcpServers,
-                            style: TextStyle(color: context.simpulMuted),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final s in routing.mcpServers)
-                                Text(
-                                  '${s['id']} · ${s['type']} · '
-                                  '${s['enabled'] == true ? loc.mcpActive : loc.mcpInactive}',
-                                  style: TextStyle(
-                                    color: s['enabled'] == true
-                                        ? null
-                                        : context.simpulMuted,
-                                  ),
-                                ),
-                            ],
-                          ),
-                  ),
-                  EstopCard(
-                    snapshot: estopSnapshot,
-                    loading: estopLoading,
-                    error: estopError,
-                    onToggle: onSetEstop,
-                    onRefresh: onRefreshEstop,
-                  ),
-                  InsightsCard(
-                    report: insightsReport,
-                    days: insightsDays,
-                    loading: insightsLoading,
-                    error: insightsError,
-                    onDaysChanged: (days) =>
-                        onLoadInsights?.call(days: days),
-                    onRefresh: () async {
-                      await onLoadInsights?.call();
-                    },
-                  ),
-                  InfoCard(
-                    title: loc.digestCardTitle,
-                    child: digestLoading
-                        ? Text(
-                            '…',
-                            style: TextStyle(color: context.simpulMuted),
-                          )
-                        : digestError != null
-                            ? Text(
-                                digestError!,
-                                style:
-                                    TextStyle(color: context.simpulDanger),
-                              )
-                            : Text(
-                                (digestText == null || digestText!.isEmpty)
-                                    ? loc.digestEmpty
-                                    : digestText!,
-                                style: const TextStyle(height: 1.4),
-                              ),
-                  ),
-                  InfoCard(
-                    title: loc.approvalsCard,
-                    child: Text(
-                      pending == 0
-                          ? loc.noPendingApprovals
-                          : loc.pendingDecisionCount(pending),
-                      style: TextStyle(
-                        color: pending > 0
-                            ? context.simpulWarn
-                            : context.simpulMuted,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  InfoCard(
-                    title: loc.doctorCard,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: doctor.isEmpty
-                          ? [
-                              Text(
-                                '—',
-                                style: TextStyle(color: context.simpulMuted),
-                              ),
-                            ]
-                          : doctor
-                                .map(
-                                  (c) => Text(
-                                    '[${c['status']}] ${c['name']}: ${c['detail']}',
-                                    style: TextStyle(
-                                      color: c['status'] == 'fail'
-                                          ? context.simpulDanger
-                                          : c['status'] == 'warn'
-                                          ? context.simpulWarn
-                                          : null,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                loc.recentEvents,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              ...events
-                  .take(20)
-                  .map(
-                    (e) => ListTile(
-                      dense: true,
-                      title: Text(e.type),
-                      subtitle: Text(e.at),
-                    ),
-                  ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 // ——— Approvals ———

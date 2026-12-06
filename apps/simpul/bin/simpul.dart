@@ -1236,12 +1236,11 @@ Future<void> _template(List<String> args) async {
     case 'list':
       final vault = _positional(rest);
       final templates = await TemplateStore.listTemplates(Directory(vault));
-      for (final t in templates) {
-        stdout.writeln(t.name);
-      }
-      if (templates.isEmpty) {
-        stdout.writeln('(belum ada template di .simpul/templates)');
-      }
+      stdout.writeln(jsonEncode({
+        'templates': [
+          for (final t in templates) {'name': t.name, 'file': t.file.path},
+        ],
+      }));
     case 'create':
       final positional = rest.where((a) => !a.startsWith('--')).toList();
       if (positional.length < 2) {
@@ -1250,7 +1249,7 @@ Future<void> _template(List<String> args) async {
       final body = await stdin.transform(utf8.decoder).join();
       final file = await TemplateStore.create(
           Directory(positional.first), positional[1], body);
-      stdout.writeln('template tersimpan: ${file.path}');
+      stdout.writeln(jsonEncode({'saved': file.path}));
     default:
       throw ArgumentError(
           'subperintah template tidak dikenal: $sub (list|create)');
@@ -1310,7 +1309,7 @@ Future<void> _exportHtml(List<String> args) async {
   final outFile = File(p.join(vault, out));
   await outFile.parent.create(recursive: true);
   await outFile.writeAsString(html);
-  stdout.writeln('HTML tersimpan: ${outFile.path}');
+  stdout.writeln(jsonEncode({'saved': outFile.path, 'format': 'html'}));
 }
 
 Future<void> _exportGraph(List<String> args) async {
@@ -1328,12 +1327,12 @@ Future<void> _exportGraph(List<String> args) async {
     final xml = VaultExporter.graphToGraphml(graph);
     final out = opts['out'] ?? 'graph.graphml';
     await File(out).writeAsString(xml);
-    stdout.writeln('GraphML tersimpan: $out');
+    stdout.writeln(jsonEncode({'saved': out, 'format': 'graphml'}));
   } else {
     final json = VaultExporter.graphToJson(graph);
     final out = opts['out'] ?? 'graph.json';
     await File(out).writeAsString(const JsonEncoder.withIndent('  ').convert(json));
-    stdout.writeln('JSON tersimpan: $out');
+    stdout.writeln(jsonEncode({'saved': out, 'format': 'json'}));
   }
 }
 
@@ -1344,16 +1343,15 @@ Future<void> _searchSave(List<String> args) async {
   }
   final store = SavedSearchStore(positional.first);
   await store.save(positional[1], positional[2]);
-  stdout.writeln('tersimpan: ${positional[1]}');
+  stdout.writeln(jsonEncode({'saved': positional[1], 'query': positional[2]}));
 }
 
 Future<void> _searchList(List<String> args) async {
   final store = SavedSearchStore(_positional(args));
   final searches = await store.list();
-  for (final s in searches) {
-    stdout.writeln('${s.name}\t${s.query}');
-  }
-  if (searches.isEmpty) stdout.writeln('(belum ada pencarian tersimpan)');
+  stdout.writeln(jsonEncode({
+    'searches': [for (final s in searches) s.toJson()],
+  }));
 }
 
 Future<void> _searchRun(List<String> args) async {

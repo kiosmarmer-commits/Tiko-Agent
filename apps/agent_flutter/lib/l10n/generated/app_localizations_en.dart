@@ -4008,4 +4008,374 @@ class AppLocalizationsEn extends AppLocalizations {
   String backupDownloadFailed(String error) {
     return 'Snapshot download failed: $error';
   }
+
+  @override
+  String get a2uiSurfaceManage => 'Manage';
+
+  @override
+  String get a2uiDeleteSurfaceTitle => 'Delete surface?';
+
+  @override
+  String a2uiDeleteSurfaceBody(String id) {
+    return '$id will be removed from this page.';
+  }
+
+  @override
+  String get fileCopied => 'File copied';
+
+  @override
+  String get artifactTabPreview => 'Preview';
+
+  @override
+  String get artifactTabCode => 'Code';
+
+  @override
+  String get artifactTabDiff => 'Diff';
+
+  @override
+  String get artifactBinaryPreview =>
+      '(Binary file — text preview unavailable)';
+
+  @override
+  String get artifactImageNotLoaded => '(Image not loaded...)';
+
+  @override
+  String get artifactTruncated => '… (truncated at server limit)';
+
+  @override
+  String get artifactNoBakVersion => 'No `.bak` version to compare.';
+
+  @override
+  String get artifactDiffTruncated => '… diff truncated at server limit';
+
+  @override
+  String deliveryStateLabel(String state) {
+    return 'delivery $state';
+  }
+
+  @override
+  String get runNow => 'Run now';
+
+  @override
+  String noteNotFound(String path) {
+    return 'Note not found: $path';
+  }
+
+  @override
+  String get hookTypeWebhook => 'Webhook';
+
+  @override
+  String get hookTypeScript => 'Script';
+
+  @override
+  String get memoryLayerImportance => 'Importance';
+
+  @override
+  String get memoryLayerEpisodic => 'episodic';
+
+  @override
+  String get memoryLayerSemantic => 'semantic';
+
+  @override
+  String get memoryLayerProcedural => 'procedural';
+
+  @override
+  String get retentionPolicyTitle => 'Retention policy (anti-churn)';
+
+  @override
+  String get resetAll => 'Reset all';
+
+  @override
+  String get unavailableLegacyDaemon => 'Unavailable (old daemon?)';
+
+  @override
+  String get scan => 'Scan';
+
+  @override
+  String get workOn => 'Work on';
+
+  @override
+  String get stopTurn => 'Stop';
+
+  @override
+  String get securitySectionSafety => 'Safety';
+
+  @override
+  String get securitySectionTokenAnomaly => 'Token anomaly (E1)';
+
+  @override
+  String get securitySectionPluginConsent => 'Plugin & consent';
+
+  @override
+  String get securitySectionGuardRate => 'Guard & rate';
+
+  @override
+  String skillsToolPermissionTitle(String slug) {
+    return 'Tool permissions — $slug';
+  }
+
+  @override
+  String get skillsToolPermissions => 'Tool permissions';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get skillsNoCustomPermissions =>
+      'No custom tool permissions — the skill uses generally available tools.';
+
+  @override
+  String smartHomeCapabilities(String capabilities) {
+    return 'capabilities: $capabilities';
+  }
+
+  @override
+  String get toolHookDeleteTitle => 'Delete tool hook?';
+
+  @override
+  String toolHookDeleteBody(int index) {
+    return 'Tool hook rule #$index will be deleted permanently.';
+  }
+
+  @override
+  String toolHookDeleted(int index) {
+    return 'Tool hook #$index deleted';
+  }
+
+  @override
+  String toolHookDeleteFailed(int index, String error) {
+    return 'Failed to delete tool hook #$index: $error';
+  }
+
+  @override
+  String toolHookSaveFailed(String error) {
+    return 'Failed to save tool hook: $error';
+  }
+
+  @override
+  String get toolHookEmpty => 'No tool hooks yet';
+
+  @override
+  String get hookPhasePre => 'Pre';
+
+  @override
+  String get hookPhasePost => 'Post';
+
+  @override
+  String urlCopied(String url) {
+    return 'URL copied: $url';
+  }
+
+  @override
+  String routingDefaultProvider(String provider) {
+    return 'default: $provider';
+  }
+
+  @override
+  String routingTierMapping(String tier, String provider) {
+    return 'tier $tier → $provider';
+  }
+
+  @override
+  String providerDefaultLabel(String id) {
+    return 'default ($id)';
+  }
+
+  @override
+  String get providerDefaultTag => 'default';
+
+  @override
+  String toolHookAdded(String tool) {
+    return 'Tool hook $tool added';
+  }
+
+  @override
+  String toolHookUpdated(int index) {
+    return 'Tool hook #$index updated';
+  }
+
+  @override
+  String get toolHookAddTitle => 'Add tool hook';
+
+  @override
+  String toolHookEditTitle(String tool) {
+    return 'Edit tool hook $tool';
+  }
+
+  @override
+  String get toolHookToolLabel => 'Tool';
+
+  @override
+  String get toolHookToolHint => 'shell, execute_code, or *';
+
+  @override
+  String get toolHookScriptPathLabel => 'Script path';
+
+  @override
+  String get toolHookScriptPathHint => 'hooks/deny-rm.sh';
+
+  @override
+  String get toolHookScriptPathHelper =>
+      'Workspace-relative path, without ../ or ~';
+
+  @override
+  String get toolHookTimeoutLabel => 'Timeout (seconds)';
+
+  @override
+  String get toolHookEnvLabel => 'Env (optional)';
+
+  @override
+  String get toolHookEnvHint => 'MODE=strict';
+
+  @override
+  String get toolHookEmptyDescription =>
+      'Pre/post hook rules run scripts before/after tool use — e.g. block `rm -rf` in pre phase (exit 2).';
+
+  @override
+  String get toolHookErrToolRequired => 'Tool name is required (or * for all)';
+
+  @override
+  String get toolHookErrScriptRequired => 'Script path is required';
+
+  @override
+  String get toolHookErrScriptRelative =>
+      'Script must be a workspace-relative path (no ../ ~)';
+
+  @override
+  String get toolHookErrTimeout => 'Timeout 1-120 seconds';
+
+  @override
+  String get toolHookErrEnvFormat => 'Env must be KEY=VALUE, one per line';
+
+  @override
+  String get toolHookPreBehavior =>
+      'Exit 2 = tool call rejected; other errors fail open.';
+
+  @override
+  String get toolHookPostBehavior =>
+      'Observational — does not change tool results.';
+
+  @override
+  String a2uiSurfaceHeader(int count) {
+    return 'Agent dynamic UI (A2UI) · $count surface(s)';
+  }
+
+  @override
+  String get a2uiSurfaceRefreshTooltip => 'Reload A2UI surfaces';
+
+  @override
+  String get artifactDownloadTooltip => 'Download file';
+
+  @override
+  String get artifactPublishTooltip => 'Publish artifact (share)';
+
+  @override
+  String auditEntryError(Object error) {
+    return 'error: $error';
+  }
+
+  @override
+  String get missionActionFailed => 'Action failed — see daemon logs';
+
+  @override
+  String missionAutopilotStatus(
+    String state,
+    String scans,
+    String proposed,
+    String skipped,
+  ) {
+    return 'Autopilot: $state — scans $scans, proposed $proposed, skipped $skipped';
+  }
+
+  @override
+  String get missionAutopilotInactive => 'inactive';
+
+  @override
+  String get missionAutopilotPaused => 'paused';
+
+  @override
+  String get missionAutopilotActive => 'active';
+
+  @override
+  String get missionResume => 'Resume';
+
+  @override
+  String get missionPause => 'Pause';
+
+  @override
+  String get missionAutopilotResumedToast => 'Autopilot resumed';
+
+  @override
+  String get missionAutopilotPausedToast => 'Autopilot paused';
+
+  @override
+  String get retentionPolicyResetToast => 'Retention policy reset';
+
+  @override
+  String get retentionEmpty => 'No entries — no signals throttled yet.';
+
+  @override
+  String retentionEntryAdded(String key, String added) {
+    return '$key — added $added';
+  }
+
+  @override
+  String get retentionEntryEscalated => ' (escalated)';
+
+  @override
+  String get retentionResetEntryTooltip => 'Reset this entry';
+
+  @override
+  String get retentionEntryResetToast => 'Entry reset';
+
+  @override
+  String get missionCardsTitle => 'Mission cards';
+
+  @override
+  String get missionBoardNoSnapshot => 'No snapshot yet — press reload.';
+
+  @override
+  String get missionBoardNoCards =>
+      'No mission cards yet. Run a scan or enable autopilot.';
+
+  @override
+  String get missionExecuteToast =>
+      'Mission execution started — watch the card';
+
+  @override
+  String get missionTitlePrefix => 'Mission: ';
+
+  @override
+  String get skillsToolNameFieldLabel => 'Tool names (comma separated)';
+
+  @override
+  String get skillsToolNameFieldHint => 'shell, browser_open, memory_search';
+
+  @override
+  String smartHomeStateLabel(String state) {
+    return 'state: $state';
+  }
+
+  @override
+  String get smartHomeOnline => 'online';
+
+  @override
+  String get smartHomeOffline => 'offline';
+
+  @override
+  String providerDefaultItem(String id) {
+    return 'default ($id)';
+  }
+
+  @override
+  String providerDefaultSuffix(String id) {
+    return '$id (default)';
+  }
+
+  @override
+  String get highContrastTitle => 'High contrast';
+
+  @override
+  String get highContrastSubtitle =>
+      'Strengthen borders and secondary text for readability';
 }

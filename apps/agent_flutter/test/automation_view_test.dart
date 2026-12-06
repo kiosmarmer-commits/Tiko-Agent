@@ -1,5 +1,7 @@
 import 'package:agent_flutter/data/models.dart';
+import 'package:agent_flutter/l10n/generated/app_localizations.dart';
 import 'package:agent_flutter/ui/automation_view.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -77,7 +79,7 @@ void main() {
     )));
     await tester.pump();
 
-    final runs = find.text('Run now');
+    final runs = find.text(lookupAppLocalizations(const Locale('id')).runNow);
     expect(runs, findsNWidgets(2));
     await tester.tap(runs.first);
     await tester.pump();
@@ -94,7 +96,7 @@ void main() {
     )));
     await tester.pump();
 
-    final runs = find.text('Run now');
+    final runs = find.text(lookupAppLocalizations(const Locale('id')).runNow);
     expect(runs, findsNWidgets(2));
     await tester.tap(runs.first);
     await tester.pump();

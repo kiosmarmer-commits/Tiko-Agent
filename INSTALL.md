@@ -23,7 +23,7 @@ bash install.sh --help                   # daftar lengkap
 
 Yang dilakukan installer: pasang Dart SDK stabil (pin 3.13.4, sama dengan CI)
 ke `~/.tiko/dart-sdk` bila `dart` tidak ada/terlalu tua, `dart pub get`,
-compile `tiko`/`agentd`/`agent_cli` ke `build/`, pasang ke prefix, smoke
+compile `tiko`/`agentd` ke `build/`, pasang ke prefix, smoke
 test `--help`, dan memastikan prefix biner ada di PATH (set shell rc;
 lewati dengan `--no-path`). Bila `tiko: command not found` muncul setelah
 install, jalankan `source ~/.bashrc` (atau buka terminal baru) — installer

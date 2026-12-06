@@ -439,7 +439,7 @@ class _JobCard extends StatelessWidget {
                   color: deliveryColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text('delivery ${job.deliveryState}',
+                child: Text(locOf(context).deliveryStateLabel(job.deliveryState),
                     style: TextStyle(
                         color: deliveryColor,
                         fontSize: 11,
@@ -454,7 +454,7 @@ class _JobCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: busy ? null : onRunNow,
                   icon: const Icon(Icons.play_arrow, size: 18),
-                  label: const Text('Run now'),
+                  label: Text(locOf(context).runNow),
                 ),
               const Spacer(),
               if (onDelete != null)

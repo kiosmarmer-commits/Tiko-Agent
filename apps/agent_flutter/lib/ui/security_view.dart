@@ -111,7 +111,7 @@ class _SafetyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Safety',
+          Text(loc.securitySectionSafety,
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 6),
           Wrap(
@@ -171,7 +171,7 @@ class _TokenAnomalyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Token anomaly (E1)',
+          Text(loc.securitySectionTokenAnomaly,
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 6),
           Text(
@@ -220,7 +220,7 @@ class _PluginConsentsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Plugin & consent',
+          Text(loc.securitySectionPluginConsent,
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 6),
           if (plugins.isEmpty)
@@ -278,7 +278,7 @@ class _GuardCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Guard & rate',
+          Text(loc.securitySectionGuardRate,
               style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 6),
           Text(

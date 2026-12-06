@@ -116,11 +116,21 @@ abstract final class TikoTheme {
   static Color background(Brightness brightness) =>
       brightness == Brightness.dark ? bg : bgLight;
 
-  static Color outline(Brightness brightness) =>
-      brightness == Brightness.dark ? border : borderLight;
+  /// P0.2 aksesibilitas: mode kontras tinggi memperkuat border dan teks
+  /// sekunder. Nilai diuji >= 3:1 terhadap latar dark/light (WCAG non-text).
+  static Color outline(Brightness brightness, {bool highContrast = false}) =>
+      highContrast
+          ? (brightness == Brightness.dark
+              ? const Color(0xFF5A6270)
+              : const Color(0xFF9AA1AC))
+          : (brightness == Brightness.dark ? border : borderLight);
 
-  static Color mutedText(Brightness brightness) =>
-      brightness == Brightness.dark ? muted : mutedLight;
+  static Color mutedText(Brightness brightness, {bool highContrast = false}) =>
+      highContrast
+          ? (brightness == Brightness.dark
+              ? const Color(0xFFC9CED6)
+              : const Color(0xFF3E444E))
+          : (brightness == Brightness.dark ? muted : mutedLight);
 
   static Color bubble(Brightness brightness, {required bool user}) =>
       brightness == Brightness.dark
@@ -171,7 +181,11 @@ abstract final class TikoTheme {
     borderSide: BorderSide(color: color ?? outline(brightness), width: width),
   );
 
-  static ThemeData theme(Brightness brightness, Color accentColor) {
+  static ThemeData theme(
+    Brightness brightness,
+    Color accentColor, {
+    bool highContrast = false,
+  }) {
     final accentForeground = _accessibleAccentForeground(
       brightness,
       accentColor,
@@ -185,12 +199,13 @@ abstract final class TikoTheme {
           primary: accentColor,
           onPrimary: onAccent,
           surface: surface(brightness),
-          outline: outline(brightness),
-          outlineVariant: outline(brightness),
+          outline: outline(brightness, highContrast: highContrast),
+          outlineVariant:
+              outline(brightness, highContrast: highContrast),
           onSurface: bodyText(brightness),
           onSurfaceVariant: mutedText(brightness),
         );
-    final border = outline(brightness);
+    final border = outline(brightness, highContrast: highContrast);
     final onSelect = selected(brightness);
     return ThemeData(
       brightness: brightness,
@@ -201,7 +216,8 @@ abstract final class TikoTheme {
       useMaterial3: true,
       splashFactory: InkSparkle.splashFactory,
       textTheme: textTheme(brightness),
-      iconTheme: IconThemeData(color: mutedText(brightness)),
+      iconTheme: IconThemeData(
+          color: mutedText(brightness, highContrast: highContrast)),
       appBarTheme: AppBarTheme(
         backgroundColor: background(brightness),
         elevation: 0,
@@ -442,8 +458,14 @@ extension SimpulThemeContext on BuildContext {
       SimpulTheme.bubble(Theme.of(this).brightness, user: true);
   Color get simpulBotBubble =>
       SimpulTheme.bubble(Theme.of(this).brightness, user: false);
-  Color get simpulBorder => SimpulTheme.outline(Theme.of(this).brightness);
-  Color get simpulMuted => SimpulTheme.mutedText(Theme.of(this).brightness);
+  Color get simpulBorder => SimpulTheme.outline(
+        Theme.of(this).brightness,
+        highContrast: MediaQuery.highContrastOf(this),
+      );
+  Color get simpulMuted => SimpulTheme.mutedText(
+        Theme.of(this).brightness,
+        highContrast: MediaQuery.highContrastOf(this),
+      );
   Color get simpulWarn => SimpulTheme.warning(Theme.of(this).brightness);
   Color get simpulDanger => SimpulTheme.dangerColor(Theme.of(this).brightness);
   Color get simpulSurfaceRaised =>

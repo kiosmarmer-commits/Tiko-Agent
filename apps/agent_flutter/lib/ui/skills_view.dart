@@ -170,13 +170,13 @@ class _SkillsPageState extends State<SkillsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Izin tools \u2014 ${skill.slug}'),
+        title: Text(locOf(context).skillsToolPermissionTitle(skill.slug)),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Nama tool (pisahkan dengan koma)',
-            hintText: 'shell, browser_open, memory_search',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: locOf(context).skillsToolNameFieldLabel,
+            hintText: locOf(context).skillsToolNameFieldHint,
+            border: const OutlineInputBorder(),
           ),
           minLines: 2,
           maxLines: 4,
@@ -184,11 +184,11 @@ class _SkillsPageState extends State<SkillsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(locOf(context).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Simpan'),
+            child: Text(locOf(context).save),
           ),
         ],
       ),
@@ -249,19 +249,18 @@ class _SkillsPageState extends State<SkillsPage> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('Izin tools',
+                    child: Text(locOf(context).skillsToolPermissions,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                   TextButton.icon(
                     onPressed: () => _editTools(context, skill),
                     icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Edit'),
+                    label: Text(locOf(context).edit),
                   ),
                 ],
               ),
               if (skill.tools.isEmpty)
-                Text('Tidak ada izin tools khusus \u2014 skill memakai '
-                    'tool yang tersedia umum.',
+                Text(locOf(context).skillsNoCustomPermissions,
                     style: TextStyle(
                         color: context.simpulMuted, fontSize: 12))
               else

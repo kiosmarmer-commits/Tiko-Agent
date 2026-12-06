@@ -42,7 +42,7 @@ jobs:
           set +e
           fail=0
           report="$(mktemp)"
-          for dir in packages/* apps/agentd apps/tiko apps/agent_cli apps/simpul; do
+          for dir in packages/* apps/agentd apps/tiko apps/simpul; do
             [[ -d "$dir" ]] || continue
             echo "== analyze: $dir =="
             # Dart workspaces keep the package_config at the workspace root.
@@ -80,7 +80,7 @@ jobs:
           set +e
           fail=0
           tf="$(mktemp)"
-          for dir in packages/* apps/agentd apps/tiko apps/agent_cli apps/simpul; do
+          for dir in packages/* apps/agentd apps/tiko apps/simpul; do
             if [[ -d "$dir/test" ]]; then
               echo "== dart test: $dir =="
               out="$(mktemp)"
@@ -218,7 +218,7 @@ jobs:
             grep -E 'Error|error:|✗' "$cout" | head -10 | sed 's/^/::error ::/' || true
             exit 1
           fi
-          test -x build/tiko && test -x build/agentd && test -x build/agent_cli || {
+          test -x build/tiko && test -x build/agentd || {
             echo '::error::biner build/ tidak lengkap setelah installer'
             exit 1
           }

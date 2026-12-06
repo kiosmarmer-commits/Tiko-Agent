@@ -268,13 +268,13 @@ class _DeviceCard extends StatelessWidget {
           children: [
             Text(
               '${device.provider} \u00b7 ${device.id}'
-              '${online == null ? '' : online == true ? ' \u00b7 online' : ' \u00b7 offline'}',
+              '${online == null ? '' : online == true ? ' \u00b7 ${locOf(context).smartHomeOnline}' : ' \u00b7 ${locOf(context).smartHomeOffline}'}',
             ),
             if (device.capabilities.isNotEmpty)
-              Text('kapabilitas: ${device.capabilities.join(', ')}'),
+              Text(locOf(context).smartHomeCapabilities(device.capabilities.join(', '))),
             if (device.state.isNotEmpty)
               Text(
-                'state: ${device.state.entries.take(4).map((e) => '${e.key}=${e.value}').join(', ')}',
+                locOf(context).smartHomeStateLabel(device.state.entries.take(4).map((e) => '${e.key}=${e.value}').join(', ')),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

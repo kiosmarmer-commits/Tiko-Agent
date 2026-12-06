@@ -676,13 +676,16 @@ Future<void> main(List<String> argv) async {
       if (jsonOut && !fix) {
         emit({'checks': checks.map((c) => c.toJson()).toList()}, '');
       } else if (!jsonOut) {
+        // UI-UX-06: status doctor diberi warna TTY-aware (NO_COLOR/dumb
+        // terminal/pipe otomatis polos agar log tetap parseable).
+        final theme = TuiTheme(color: TuiTheme.terminalColorAllowed());
         for (final c in checks) {
           final mark = c.status == CheckStatus.ok
-              ? 'OK'
+              ? theme.success('[OK]')
               : c.status == CheckStatus.warn
-                  ? 'WARN'
-                  : 'FAIL';
-          stdout.writeln('[$mark] ${c.name}: ${c.detail}');
+                  ? theme.warning('[WARN]')
+                  : theme.error('[FAIL]');
+          stdout.writeln('$mark ${c.name}: ${c.detail}');
         }
       }
       // F8.4 — `doctor --fix`: provisioning toolchain registry secara
@@ -3364,6 +3367,12 @@ Future<void> main(List<String> argv) async {
                 stdout.writeln(ans);
                 return;
               }
+              // UI-UX-01: paritas chat TUI daemon-mode dengan mode lokal —
+              // streaming delta (ekor 60 char di baris status), progress
+              // tool, ringkasan trace + usage, Ctrl-C kooperatif via
+              // WS cancel (ticket B-08).
+              TuiProgress? turnProgress;
+              const remoteSession = 'cli:remote';
               await TuiSession(
                 handler: (input) async {
                   if (input == '/help') {
@@ -3388,12 +3397,54 @@ Future<void> main(List<String> argv) async {
                     return await openSettingsShortcut();
                   }
                   try {
-                    return TuiOutcome(['tiko> ${await remote.chat(input)}']);
+                    final p = turnProgress;
+                    final traces = <RemoteToolTrace>[];
+                    final replyBuffer = StringBuffer();
+                    final res = await remote.chatStream(
+                      input,
+                      sessionKey: remoteSession,
+                      onTextDelta: p == null
+                          ? null
+                          : (delta) {
+                              replyBuffer.write(delta);
+                              final text = replyBuffer.toString();
+                              final tail = text.length <= 60
+                                  ? text
+                                  : text.substring(text.length - 60);
+                              p.status(
+                                  'menulis: ${tail.replaceAll('\n', ' ')}');
+                            },
+                      onToolStart:
+                          p == null ? null : (name) => p.status('tool $name…'),
+                      onToolTrace: (t) {
+                        traces.add(t);
+                        p?.status(
+                          'tool ${t.name} ${t.isError ? 'gagal' : 'selesai'} '
+                          '(${(t.durationMs / 1000).toStringAsFixed(1)}s)',
+                        );
+                      },
+                    );
+                    final lines = <String>['tiko> ${res.text}'];
+                    if (res.toolTraces.isNotEmpty) {
+                      lines.add(
+                          'tools: ${res.toolTraces.length} call · '
+                          '${res.tokensUsed} token');
+                      for (final t in res.toolTraces) {
+                        lines.add(
+                            '  [${t.isError ? 'err' : 'ok'}] ${t.name} '
+                            '${(t.durationMs / 1000).toStringAsFixed(1)}s');
+                      }
+                    } else if (res.tokensUsed > 0) {
+                      lines.add('tokens: ${res.tokensUsed}');
+                    }
+                    return TuiOutcome(lines);
                   } catch (e) {
                     return TuiOutcome(['error: $e']);
                   }
                 },
                 completer: chatCompleter,
+                onTurnStart: (progress) => turnProgress = progress,
+                onCancelKey: () => remote.cancelTurn(remoteSession),
                 historyStore: TuiHistoryStore(
                   p.join(rt.dataDir, 'tui-history.txt'),
                 ),
@@ -3516,7 +3567,10 @@ Future<void> main(List<String> argv) async {
       return;
 
     default:
-      stderr.writeln('Perintah tidak dikenal: $cmd\n');
+      stderr.writeln(
+        TuiTheme(color: TuiTheme.terminalColorAllowed())
+            .error('Perintah tidak dikenal: $cmd\n'),
+      );
       stdout.write(_usage);
       exitCode = 2;
     }

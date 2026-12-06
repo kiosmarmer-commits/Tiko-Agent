@@ -503,12 +503,13 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                   if (snapshot.defaultId != null)
                     DropdownMenuItem(
                         value: 'default',
-                        child: Text('default (${snapshot.defaultId})')),
+                        child: Text(locOf(context)
+                            .providerDefaultItem(snapshot.defaultId!))),
                   for (final p in snapshot.providers)
                     DropdownMenuItem(
                         value: p.id,
                         child: Text(p.id == snapshot.defaultId
-                            ? '${p.id} (default)'
+                            ? locOf(context).providerDefaultSuffix(p.id)
                             : p.id)),
                 ],
                 onChanged: (v) {
@@ -623,7 +624,7 @@ class _ProviderCard extends StatelessWidget {
                     color: phaseColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text('default',
+                  child: Text(locOf(context).providerDefaultTag,
                       style: TextStyle(
                           color: context.simpulAccent,
                           fontSize: 11,

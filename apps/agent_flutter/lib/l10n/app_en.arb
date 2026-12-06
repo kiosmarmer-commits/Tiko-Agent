@@ -94,7 +94,7 @@
   "profileRestartHint": "Applies after the app restarts.",
   "rememberTokenLabel": "Remember token (encrypted)",
   "rememberTokenHint": "Requires TIKO_SECRET_PASSPHRASE; stored encrypted in the profile home.",
-  "rememberTokenSaveFailed": "token not saved \u2014 set TIKO_SECRET_PASSPHRASE",
+  "rememberTokenSaveFailed": "token not saved — set TIKO_SECRET_PASSPHRASE",
   "invalidUrl": "Enter a valid HTTP(S) URL.",
   "bearerTokenOptional": "Bearer token (optional)",
   "bearerTokenHelper": "Not needed when this UI is served directly by the daemon (same-origin) — the connection uses the automatic cookie session. Session memory only; never written to device storage.",
@@ -2082,5 +2082,302 @@
         "type": "String"
       }
     }
-  }
+  },
+  "a2uiSurfaceManage": "Manage",
+  "a2uiDeleteSurfaceTitle": "Delete surface?",
+  "a2uiDeleteSurfaceBody": "{id} will be removed from this page.",
+  "@a2uiDeleteSurfaceBody": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "fileCopied": "File copied",
+  "artifactTabPreview": "Preview",
+  "artifactTabCode": "Code",
+  "artifactTabDiff": "Diff",
+  "artifactBinaryPreview": "(Binary file — text preview unavailable)",
+  "artifactImageNotLoaded": "(Image not loaded...)",
+  "artifactTruncated": "… (truncated at server limit)",
+  "artifactNoBakVersion": "No `.bak` version to compare.",
+  "artifactDiffTruncated": "… diff truncated at server limit",
+  "deliveryStateLabel": "delivery {state}",
+  "@deliveryStateLabel": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "runNow": "Run now",
+  "noteNotFound": "Note not found: {path}",
+  "@noteNotFound": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "hookTypeWebhook": "Webhook",
+  "hookTypeScript": "Script",
+  "memoryLayerImportance": "Importance",
+  "memoryLayerEpisodic": "episodic",
+  "memoryLayerSemantic": "semantic",
+  "memoryLayerProcedural": "procedural",
+  "retentionPolicyTitle": "Retention policy (anti-churn)",
+  "resetAll": "Reset all",
+  "unavailableLegacyDaemon": "Unavailable (old daemon?)",
+  "scan": "Scan",
+  "workOn": "Work on",
+  "stopTurn": "Stop",
+  "securitySectionSafety": "Safety",
+  "securitySectionTokenAnomaly": "Token anomaly (E1)",
+  "securitySectionPluginConsent": "Plugin & consent",
+  "securitySectionGuardRate": "Guard & rate",
+  "skillsToolPermissionTitle": "Tool permissions — {slug}",
+  "@skillsToolPermissionTitle": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "slug": {
+        "type": "String"
+      }
+    }
+  },
+  "skillsToolPermissions": "Tool permissions",
+  "edit": "Edit",
+  "skillsNoCustomPermissions": "No custom tool permissions — the skill uses generally available tools.",
+  "smartHomeCapabilities": "capabilities: {capabilities}",
+  "@smartHomeCapabilities": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "capabilities": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookDeleteTitle": "Delete tool hook?",
+  "toolHookDeleteBody": "Tool hook rule #{index} will be deleted permanently.",
+  "@toolHookDeleteBody": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "toolHookDeleted": "Tool hook #{index} deleted",
+  "@toolHookDeleted": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "toolHookDeleteFailed": "Failed to delete tool hook #{index}: {error}",
+  "@toolHookDeleteFailed": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookSaveFailed": "Failed to save tool hook: {error}",
+  "@toolHookSaveFailed": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookEmpty": "No tool hooks yet",
+  "hookPhasePre": "Pre",
+  "hookPhasePost": "Post",
+  "urlCopied": "URL copied: {url}",
+  "@urlCopied": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "routingDefaultProvider": "default: {provider}",
+  "@routingDefaultProvider": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "routingTierMapping": "tier {tier} → {provider}",
+  "@routingTierMapping": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultLabel": "default ({id})",
+  "@providerDefaultLabel": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultTag": "default",
+  "toolHookAdded": "Tool hook {tool} added",
+  "@toolHookAdded": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookUpdated": "Tool hook #{index} updated",
+  "@toolHookUpdated": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "toolHookAddTitle": "Add tool hook",
+  "toolHookEditTitle": "Edit tool hook {tool}",
+  "@toolHookEditTitle": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "toolHookToolLabel": "Tool",
+  "toolHookToolHint": "shell, execute_code, or *",
+  "toolHookScriptPathLabel": "Script path",
+  "toolHookScriptPathHint": "hooks/deny-rm.sh",
+  "toolHookScriptPathHelper": "Workspace-relative path, without ../ or ~",
+  "toolHookTimeoutLabel": "Timeout (seconds)",
+  "toolHookEnvLabel": "Env (optional)",
+  "toolHookEnvHint": "MODE=strict",
+  "toolHookEmptyDescription": "Pre/post hook rules run scripts before/after tool use — e.g. block `rm -rf` in pre phase (exit 2).",
+  "toolHookErrToolRequired": "Tool name is required (or * for all)",
+  "toolHookErrScriptRequired": "Script path is required",
+  "toolHookErrScriptRelative": "Script must be a workspace-relative path (no ../ ~)",
+  "toolHookErrTimeout": "Timeout 1-120 seconds",
+  "toolHookErrEnvFormat": "Env must be KEY=VALUE, one per line",
+  "toolHookPreBehavior": "Exit 2 = tool call rejected; other errors fail open.",
+  "toolHookPostBehavior": "Observational — does not change tool results.",
+  "a2uiSurfaceHeader": "Agent dynamic UI (A2UI) · {count} surface(s)",
+  "@a2uiSurfaceHeader": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "a2uiSurfaceRefreshTooltip": "Reload A2UI surfaces",
+  "artifactDownloadTooltip": "Download file",
+  "artifactPublishTooltip": "Publish artifact (share)",
+  "auditEntryError": "error: {error}",
+  "missionActionFailed": "Action failed — see daemon logs",
+  "missionAutopilotStatus": "Autopilot: {state} — scans {scans}, proposed {proposed}, skipped {skipped}",
+  "@missionAutopilotStatus": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "state": {
+        "type": "String"
+      },
+      "scans": {
+        "type": "String"
+      },
+      "proposed": {
+        "type": "String"
+      },
+      "skipped": {
+        "type": "String"
+      }
+    }
+  },
+  "missionAutopilotInactive": "inactive",
+  "missionAutopilotPaused": "paused",
+  "missionAutopilotActive": "active",
+  "missionResume": "Resume",
+  "missionPause": "Pause",
+  "missionAutopilotResumedToast": "Autopilot resumed",
+  "missionAutopilotPausedToast": "Autopilot paused",
+  "retentionPolicyResetToast": "Retention policy reset",
+  "retentionEmpty": "No entries — no signals throttled yet.",
+  "retentionEntryAdded": "{key} — added {added}",
+  "@retentionEntryAdded": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "key": {
+        "type": "String"
+      },
+      "added": {
+        "type": "String"
+      }
+    }
+  },
+  "retentionEntryEscalated": " (escalated)",
+  "retentionResetEntryTooltip": "Reset this entry",
+  "retentionEntryResetToast": "Entry reset",
+  "missionCardsTitle": "Mission cards",
+  "missionBoardNoSnapshot": "No snapshot yet — press reload.",
+  "missionBoardNoCards": "No mission cards yet. Run a scan or enable autopilot.",
+  "missionExecuteToast": "Mission execution started — watch the card",
+  "missionTitlePrefix": "Mission: ",
+  "skillsToolNameFieldLabel": "Tool names (comma separated)",
+  "skillsToolNameFieldHint": "shell, browser_open, memory_search",
+  "smartHomeStateLabel": "state: {state}",
+  "@smartHomeStateLabel": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "smartHomeOnline": "online",
+  "smartHomeOffline": "offline",
+  "providerDefaultItem": "default ({id})",
+  "@providerDefaultItem": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultSuffix": "{id} (default)",
+  "@providerDefaultSuffix": {
+    "description": "UI/UX audit: migrated from hardcoded string.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "highContrastTitle": "High contrast",
+  "highContrastSubtitle": "Strengthen borders and secondary text for readability"
 }

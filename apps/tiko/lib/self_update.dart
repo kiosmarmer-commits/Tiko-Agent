@@ -31,7 +31,7 @@ import 'dart:io';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
 /// Nama biner hasil compile yang di-install ke prefix.
-const kUpdateBinaries = ['tiko', 'agentd', 'agent_cli'];
+const kUpdateBinaries = ['tiko', 'agentd'];
 
 /// Timeout tiap `dart compile exe` — compile AOT workspace besar bisa lama.
 const _compileTimeout = Duration(minutes: 10);
@@ -134,7 +134,6 @@ List<String> buildUpdateStepLabels() => const [
       'dart pub get',
       'dart compile exe apps/tiko/bin/tiko.dart -o build/tiko',
       'dart compile exe apps/agentd/bin/agentd.dart -o build/agentd',
-      'dart compile exe apps/agent_cli/bin/agent_cli.dart -o build/agent_cli',
       'install biner ke prefix (atomic replace)',
       'smoke test --help per biner',
       'restart daemon (bila sebelumnya berjalan)',
@@ -363,7 +362,6 @@ Future<SelfUpdateReport> runSelfUpdate({
     final builds = <String, String>{
       'tiko': 'apps/tiko/bin/tiko.dart',
       'agentd': 'apps/agentd/bin/agentd.dart',
-      'agent_cli': 'apps/agent_cli/bin/agent_cli.dart',
     };
     final built = <String>[];
     for (final e in builds.entries) {

@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -6705,6 +6708,629 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Unduh snapshot gagal: {error}'**
   String backupDownloadFailed(String error);
+
+  /// No description provided for @a2uiSurfaceManage.
+  ///
+  /// In id, this message translates to:
+  /// **'Kelola'**
+  String get a2uiSurfaceManage;
+
+  /// No description provided for @a2uiDeleteSurfaceTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus surface?'**
+  String get a2uiDeleteSurfaceTitle;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'{id} akan dihapus dari halaman ini.'**
+  String a2uiDeleteSurfaceBody(String id);
+
+  /// No description provided for @fileCopied.
+  ///
+  /// In id, this message translates to:
+  /// **'File tersalin'**
+  String get fileCopied;
+
+  /// No description provided for @artifactTabPreview.
+  ///
+  /// In id, this message translates to:
+  /// **'Preview'**
+  String get artifactTabPreview;
+
+  /// No description provided for @artifactTabCode.
+  ///
+  /// In id, this message translates to:
+  /// **'Code'**
+  String get artifactTabCode;
+
+  /// No description provided for @artifactTabDiff.
+  ///
+  /// In id, this message translates to:
+  /// **'Diff'**
+  String get artifactTabDiff;
+
+  /// No description provided for @artifactBinaryPreview.
+  ///
+  /// In id, this message translates to:
+  /// **'(File biner — pratinjau teks tidak tersedia)'**
+  String get artifactBinaryPreview;
+
+  /// No description provided for @artifactImageNotLoaded.
+  ///
+  /// In id, this message translates to:
+  /// **'(Gambar belum termuat...)'**
+  String get artifactImageNotLoaded;
+
+  /// No description provided for @artifactTruncated.
+  ///
+  /// In id, this message translates to:
+  /// **'… (terpotong di batas server)'**
+  String get artifactTruncated;
+
+  /// No description provided for @artifactNoBakVersion.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada versi `.bak` untuk dibandingkan.'**
+  String get artifactNoBakVersion;
+
+  /// No description provided for @artifactDiffTruncated.
+  ///
+  /// In id, this message translates to:
+  /// **'… diff terpotong di batas server'**
+  String get artifactDiffTruncated;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'delivery {state}'**
+  String deliveryStateLabel(String state);
+
+  /// No description provided for @runNow.
+  ///
+  /// In id, this message translates to:
+  /// **'Jalankan sekarang'**
+  String get runNow;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan tidak ditemukan: {path}'**
+  String noteNotFound(String path);
+
+  /// No description provided for @hookTypeWebhook.
+  ///
+  /// In id, this message translates to:
+  /// **'Webhook'**
+  String get hookTypeWebhook;
+
+  /// No description provided for @hookTypeScript.
+  ///
+  /// In id, this message translates to:
+  /// **'Script'**
+  String get hookTypeScript;
+
+  /// No description provided for @memoryLayerImportance.
+  ///
+  /// In id, this message translates to:
+  /// **'Importance'**
+  String get memoryLayerImportance;
+
+  /// No description provided for @memoryLayerEpisodic.
+  ///
+  /// In id, this message translates to:
+  /// **'episodic'**
+  String get memoryLayerEpisodic;
+
+  /// No description provided for @memoryLayerSemantic.
+  ///
+  /// In id, this message translates to:
+  /// **'semantic'**
+  String get memoryLayerSemantic;
+
+  /// No description provided for @memoryLayerProcedural.
+  ///
+  /// In id, this message translates to:
+  /// **'procedural'**
+  String get memoryLayerProcedural;
+
+  /// No description provided for @retentionPolicyTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kebijakan retensi (anti-churn)'**
+  String get retentionPolicyTitle;
+
+  /// No description provided for @resetAll.
+  ///
+  /// In id, this message translates to:
+  /// **'Reset semua'**
+  String get resetAll;
+
+  /// No description provided for @unavailableLegacyDaemon.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum tersedia (daemon lama?)'**
+  String get unavailableLegacyDaemon;
+
+  /// No description provided for @scan.
+  ///
+  /// In id, this message translates to:
+  /// **'Scan'**
+  String get scan;
+
+  /// No description provided for @workOn.
+  ///
+  /// In id, this message translates to:
+  /// **'Kerjakan'**
+  String get workOn;
+
+  /// No description provided for @stopTurn.
+  ///
+  /// In id, this message translates to:
+  /// **'Stop'**
+  String get stopTurn;
+
+  /// No description provided for @securitySectionSafety.
+  ///
+  /// In id, this message translates to:
+  /// **'Safety'**
+  String get securitySectionSafety;
+
+  /// No description provided for @securitySectionTokenAnomaly.
+  ///
+  /// In id, this message translates to:
+  /// **'Token anomaly (E1)'**
+  String get securitySectionTokenAnomaly;
+
+  /// No description provided for @securitySectionPluginConsent.
+  ///
+  /// In id, this message translates to:
+  /// **'Plugin & consent'**
+  String get securitySectionPluginConsent;
+
+  /// No description provided for @securitySectionGuardRate.
+  ///
+  /// In id, this message translates to:
+  /// **'Guard & rate'**
+  String get securitySectionGuardRate;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Izin tools — {slug}'**
+  String skillsToolPermissionTitle(String slug);
+
+  /// No description provided for @skillsToolPermissions.
+  ///
+  /// In id, this message translates to:
+  /// **'Izin tools'**
+  String get skillsToolPermissions;
+
+  /// No description provided for @edit.
+  ///
+  /// In id, this message translates to:
+  /// **'Edit'**
+  String get edit;
+
+  /// No description provided for @skillsNoCustomPermissions.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada izin tools khusus — skill memakai tool yang tersedia umum.'**
+  String get skillsNoCustomPermissions;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'kapabilitas: {capabilities}'**
+  String smartHomeCapabilities(String capabilities);
+
+  /// No description provided for @toolHookDeleteTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus tool hook?'**
+  String get toolHookDeleteTitle;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Aturan tool hook #{index} akan dihapus permanen.'**
+  String toolHookDeleteBody(int index);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Tool hook #{index} dihapus'**
+  String toolHookDeleted(int index);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal hapus tool hook #{index}: {error}'**
+  String toolHookDeleteFailed(int index, String error);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal simpan tool hook: {error}'**
+  String toolHookSaveFailed(String error);
+
+  /// No description provided for @toolHookEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada tool hook'**
+  String get toolHookEmpty;
+
+  /// No description provided for @hookPhasePre.
+  ///
+  /// In id, this message translates to:
+  /// **'Pre'**
+  String get hookPhasePre;
+
+  /// No description provided for @hookPhasePost.
+  ///
+  /// In id, this message translates to:
+  /// **'Post'**
+  String get hookPhasePost;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'URL disalin: {url}'**
+  String urlCopied(String url);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'default: {provider}'**
+  String routingDefaultProvider(String provider);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'tier {tier} → {provider}'**
+  String routingTierMapping(String tier, String provider);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'default ({id})'**
+  String providerDefaultLabel(String id);
+
+  /// No description provided for @providerDefaultTag.
+  ///
+  /// In id, this message translates to:
+  /// **'default'**
+  String get providerDefaultTag;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Tool hook {tool} ditambahkan'**
+  String toolHookAdded(String tool);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Tool hook #{index} diperbarui'**
+  String toolHookUpdated(int index);
+
+  /// No description provided for @toolHookAddTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah tool hook'**
+  String get toolHookAddTitle;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah tool hook {tool}'**
+  String toolHookEditTitle(String tool);
+
+  /// No description provided for @toolHookToolLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Tool'**
+  String get toolHookToolLabel;
+
+  /// No description provided for @toolHookToolHint.
+  ///
+  /// In id, this message translates to:
+  /// **'shell, execute_code, atau *'**
+  String get toolHookToolHint;
+
+  /// No description provided for @toolHookScriptPathLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Path script'**
+  String get toolHookScriptPathLabel;
+
+  /// No description provided for @toolHookScriptPathHint.
+  ///
+  /// In id, this message translates to:
+  /// **'hooks/deny-rm.sh'**
+  String get toolHookScriptPathHint;
+
+  /// No description provided for @toolHookScriptPathHelper.
+  ///
+  /// In id, this message translates to:
+  /// **'Path relatif workspace, tanpa ../ atau ~'**
+  String get toolHookScriptPathHelper;
+
+  /// No description provided for @toolHookTimeoutLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Timeout (detik)'**
+  String get toolHookTimeoutLabel;
+
+  /// No description provided for @toolHookEnvLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Env (opsional)'**
+  String get toolHookEnvLabel;
+
+  /// No description provided for @toolHookEnvHint.
+  ///
+  /// In id, this message translates to:
+  /// **'MODE=strict'**
+  String get toolHookEnvHint;
+
+  /// No description provided for @toolHookEmptyDescription.
+  ///
+  /// In id, this message translates to:
+  /// **'Aturan pre/post hook menjalankan script sebelum/sesudah tool dipakai — mis. blokir `rm -rf` di fase pre (exit 2).'**
+  String get toolHookEmptyDescription;
+
+  /// No description provided for @toolHookErrToolRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama tool wajib diisi (atau * untuk semua)'**
+  String get toolHookErrToolRequired;
+
+  /// No description provided for @toolHookErrScriptRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Path script wajib diisi'**
+  String get toolHookErrScriptRequired;
+
+  /// No description provided for @toolHookErrScriptRelative.
+  ///
+  /// In id, this message translates to:
+  /// **'Script harus path relatif workspace (tanpa ../ ~)'**
+  String get toolHookErrScriptRelative;
+
+  /// No description provided for @toolHookErrTimeout.
+  ///
+  /// In id, this message translates to:
+  /// **'Timeout 1-120 detik'**
+  String get toolHookErrTimeout;
+
+  /// No description provided for @toolHookErrEnvFormat.
+  ///
+  /// In id, this message translates to:
+  /// **'Env harus format KEY=VALUE per baris'**
+  String get toolHookErrEnvFormat;
+
+  /// No description provided for @toolHookPreBehavior.
+  ///
+  /// In id, this message translates to:
+  /// **'Exit 2 = tool call ditolak; error lain fail-open.'**
+  String get toolHookPreBehavior;
+
+  /// No description provided for @toolHookPostBehavior.
+  ///
+  /// In id, this message translates to:
+  /// **'Observasional — tidak mengubah hasil tool.'**
+  String get toolHookPostBehavior;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'UI dinamis agent (A2UI) · {count} surface'**
+  String a2uiSurfaceHeader(int count);
+
+  /// No description provided for @a2uiSurfaceRefreshTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Muat ulang surface A2UI'**
+  String get a2uiSurfaceRefreshTooltip;
+
+  /// No description provided for @artifactDownloadTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduh file'**
+  String get artifactDownloadTooltip;
+
+  /// No description provided for @artifactPublishTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Publikasikan artifact (share)'**
+  String get artifactPublishTooltip;
+
+  /// No description provided for @auditEntryError.
+  ///
+  /// In id, this message translates to:
+  /// **'error: {error}'**
+  String auditEntryError(Object error);
+
+  /// No description provided for @missionActionFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Aksi gagal — lihat log daemon'**
+  String get missionActionFailed;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'Autopilot: {state} — scan {scans}, usul {proposed}, lewati {skipped}'**
+  String missionAutopilotStatus(
+    String state,
+    String scans,
+    String proposed,
+    String skipped,
+  );
+
+  /// No description provided for @missionAutopilotInactive.
+  ///
+  /// In id, this message translates to:
+  /// **'nonaktif'**
+  String get missionAutopilotInactive;
+
+  /// No description provided for @missionAutopilotPaused.
+  ///
+  /// In id, this message translates to:
+  /// **'dijeda'**
+  String get missionAutopilotPaused;
+
+  /// No description provided for @missionAutopilotActive.
+  ///
+  /// In id, this message translates to:
+  /// **'aktif'**
+  String get missionAutopilotActive;
+
+  /// No description provided for @missionResume.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjut'**
+  String get missionResume;
+
+  /// No description provided for @missionPause.
+  ///
+  /// In id, this message translates to:
+  /// **'Jeda'**
+  String get missionPause;
+
+  /// No description provided for @missionAutopilotResumedToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Autopilot dilanjutkan'**
+  String get missionAutopilotResumedToast;
+
+  /// No description provided for @missionAutopilotPausedToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Autopilot dijeda'**
+  String get missionAutopilotPausedToast;
+
+  /// No description provided for @retentionPolicyResetToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Kebijakan retensi direset'**
+  String get retentionPolicyResetToast;
+
+  /// No description provided for @retentionEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada entri — belum ada sinyal yang dibatasi.'**
+  String get retentionEmpty;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'{key} — ditambahkan {added}'**
+  String retentionEntryAdded(String key, String added);
+
+  /// No description provided for @retentionEntryEscalated.
+  ///
+  /// In id, this message translates to:
+  /// **' (tereskalasi)'**
+  String get retentionEntryEscalated;
+
+  /// No description provided for @retentionResetEntryTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Reset entri ini'**
+  String get retentionResetEntryTooltip;
+
+  /// No description provided for @retentionEntryResetToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Entri direset'**
+  String get retentionEntryResetToast;
+
+  /// No description provided for @missionCardsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kartu misi'**
+  String get missionCardsTitle;
+
+  /// No description provided for @missionBoardNoSnapshot.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada snapshot — tekan muat ulang.'**
+  String get missionBoardNoSnapshot;
+
+  /// No description provided for @missionBoardNoCards.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada kartu misi. Jalankan scan atau aktifkan autopilot.'**
+  String get missionBoardNoCards;
+
+  /// No description provided for @missionExecuteToast.
+  ///
+  /// In id, this message translates to:
+  /// **'Eksekusi misi dimulai — pantau di kartu'**
+  String get missionExecuteToast;
+
+  /// No description provided for @missionTitlePrefix.
+  ///
+  /// In id, this message translates to:
+  /// **'Misi: '**
+  String get missionTitlePrefix;
+
+  /// No description provided for @skillsToolNameFieldLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama tool (pisahkan dengan koma)'**
+  String get skillsToolNameFieldLabel;
+
+  /// No description provided for @skillsToolNameFieldHint.
+  ///
+  /// In id, this message translates to:
+  /// **'shell, browser_open, memory_search'**
+  String get skillsToolNameFieldHint;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'state: {state}'**
+  String smartHomeStateLabel(String state);
+
+  /// No description provided for @smartHomeOnline.
+  ///
+  /// In id, this message translates to:
+  /// **'online'**
+  String get smartHomeOnline;
+
+  /// No description provided for @smartHomeOffline.
+  ///
+  /// In id, this message translates to:
+  /// **'offline'**
+  String get smartHomeOffline;
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'default ({id})'**
+  String providerDefaultItem(String id);
+
+  /// UI/UX audit: migrated from hardcoded string.
+  ///
+  /// In id, this message translates to:
+  /// **'{id} (default)'**
+  String providerDefaultSuffix(String id);
+
+  /// No description provided for @highContrastTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kontras tinggi'**
+  String get highContrastTitle;
+
+  /// No description provided for @highContrastSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Perkuat border dan teks sekunder untuk keterbacaan'**
+  String get highContrastSubtitle;
 }
 
 class _AppLocalizationsDelegate

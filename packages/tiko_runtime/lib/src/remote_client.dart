@@ -1,5 +1,39 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+/// Trace satu tool call yang dilaporkan frame `chat.tool` SSE.
+class RemoteToolTrace {
+  RemoteToolTrace({
+    required this.callId,
+    required this.name,
+    required this.isError,
+    required this.durationMs,
+  });
+
+  final String callId;
+  final String name;
+  final bool isError;
+  final int durationMs;
+}
+
+/// Hasil satu turn chat streaming (UI-UX-01): jawaban final + ringkasan
+/// tool + usage token bila daemon melaporkannya.
+class RemoteChatResult {
+  RemoteChatResult({
+    required this.text,
+    this.tokensUsed = 0,
+    this.promptTokens = 0,
+    this.completionTokens = 0,
+    this.toolTraces = const [],
+  });
+
+  final String text;
+  final int tokensUsed;
+  final int promptTokens;
+  final int completionTokens;
+  final List<RemoteToolTrace> toolTraces;
+}
 
 /// Minimal HTTP client to talk to running agentd (mode daemon/auto).
 class TikoRemoteClient {
@@ -164,6 +198,161 @@ class TikoRemoteClient {
       return json['ok'] == true;
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// UI-UX-01 (paritas chat TUI daemon): satu turn chat via SSE
+  /// `POST /v1/messages` (`stream: true`). Frame `chat.delta`,
+  /// `chat.toolStart`, `chat.tool`, `chat.usage`, `chat.status` direlay ke
+  /// callback saat turn berjalan; jawaban final dari frame `text`.
+  /// Melempar [HttpException] bila HTTP >= 400 atau frame `error`.
+  Future<RemoteChatResult> chatStream(
+    String text, {
+    String sessionKey = 'cli:remote',
+    String userKey = 'cli',
+    void Function(String delta)? onTextDelta,
+    void Function(String toolName)? onToolStart,
+    void Function(RemoteToolTrace trace)? onToolTrace,
+    void Function(String state)? onStatus,
+  }) async {
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(Uri.parse('$baseUrl/v1/messages'));
+      req.headers.set('Authorization', 'Bearer $token');
+      req.headers.contentType = ContentType.json;
+      req.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
+      req.write(jsonEncode({
+        'text': text,
+        'session_key': sessionKey,
+        'user_key': userKey,
+        'stream': true,
+      }));
+      final res = await req.close();
+      if (res.statusCode >= 400) {
+        final body = await res.transform(utf8.decoder).join();
+        throw HttpException('HTTP ${res.statusCode}: $body');
+      }
+      final traces = <RemoteToolTrace>[];
+      var answer = '';
+      var tokensUsed = 0;
+      var promptTokens = 0;
+      var completionTokens = 0;
+      var done = false;
+      var sseData = '';
+      await for (final line in res
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())) {
+        // SSE: frame dipisah baris kosong; satu event boleh multibaris data.
+        if (line.isEmpty) {
+          if (sseData.isEmpty) continue;
+          final payload = sseData;
+          sseData = '';
+          Map<String, dynamic> frame;
+          try {
+            frame = jsonDecode(payload) as Map<String, dynamic>;
+          } on FormatException {
+            continue;
+          }
+          final type = frame['type'] as String? ?? '';
+          switch (type) {
+            case 'chat.delta':
+              final d = frame['text'] as String? ?? '';
+              if (d.isNotEmpty) onTextDelta?.call(d);
+            case 'chat.toolStart':
+              onToolStart?.call(frame['name'] as String? ?? '');
+            case 'chat.tool':
+              final trace = RemoteToolTrace(
+                callId: frame['call_id'] as String? ?? '',
+                name: frame['name'] as String? ?? '',
+                isError: frame['is_error'] == true,
+                durationMs:
+                    (frame['duration_ms'] as num?)?.toInt() ?? 0,
+              );
+              traces.add(trace);
+              onToolTrace?.call(trace);
+            case 'chat.usage':
+              tokensUsed = (frame['tokens'] as num?)?.toInt() ?? 0;
+              promptTokens = (frame['prompt'] as num?)?.toInt() ?? 0;
+              completionTokens =
+                  (frame['completion'] as num?)?.toInt() ?? 0;
+            case 'chat.status':
+              onStatus?.call(frame['state'] as String? ?? '');
+            case 'text':
+              answer = frame['text'] as String? ?? '';
+            case 'error':
+              throw HttpException(
+                frame['message'] as String? ?? 'daemon error',
+              );
+            case 'done':
+              done = true;
+          }
+          if (done) break;
+        } else if (line.startsWith('data:')) {
+          final chunk = line.substring(5);
+          sseData = sseData.isEmpty
+              ? (chunk.startsWith(' ') ? chunk.substring(1) : chunk)
+              : '$sseData\n$chunk';
+        }
+      }
+      if (!done && answer.isEmpty) {
+        throw const HttpException('stream ditutup tanpa frame final');
+      }
+      return RemoteChatResult(
+        text: answer,
+        tokensUsed: tokensUsed,
+        promptTokens: promptTokens,
+        completionTokens: completionTokens,
+        toolTraces: List.unmodifiable(traces),
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Mint WebSocket ticket 30 detik sekali-pakai (B-08) — dipakai
+  /// [cancelTurn] karena `WebSocket.connect` tidak bisa mengirim header.
+  Future<String> mintTicket() async {
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(Uri.parse('$baseUrl/v1/auth/ticket'));
+      req.headers.set('Authorization', 'Bearer $token');
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode >= 400) {
+        throw HttpException('HTTP ${res.statusCode}: $body');
+      }
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      return json['ticket'] as String? ?? '';
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// UI-UX-01: minta daemon menghentikan turn pada [sessionKey] via WS
+  /// `{type: cancel}` (sama dengan tombol Stop GUI). Return `ok` dari
+  /// frame `cancel_ack`; false bila daemon tidak bisa menghentikan.
+  Future<bool> cancelTurn(String sessionKey) async {
+    try {
+      final ticket = await mintTicket();
+      if (ticket.isEmpty) return false;
+      final wsUrl = baseUrl
+          .replaceFirst('http://', 'ws://')
+          .replaceFirst('https://', 'wss://');
+      final ws = await WebSocket.connect('$wsUrl/v1/stream?ticket=$ticket')
+          .timeout(const Duration(seconds: 8));
+      try {
+        ws.add(jsonEncode({
+          'type': 'cancel',
+          'session_key': sessionKey,
+        }));
+        final ack = await ws.first.timeout(const Duration(seconds: 8));
+        final frame = jsonDecode(ack as String) as Map<String, dynamic>;
+        return frame['type'] == 'cancel_ack' && frame['ok'] == true;
+      } finally {
+        await ws.close().catchError((_) {});
+      }
+    } catch (_) {
+      return false;
     }
   }
 
