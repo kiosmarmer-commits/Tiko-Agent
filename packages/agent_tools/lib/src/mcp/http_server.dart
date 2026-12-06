@@ -612,6 +612,8 @@ class McpHttpServer {
         'capabilities': {
           'tools': {'listChanged': false},
           if (agent.prompts.isNotEmpty) 'prompts': {'listChanged': false},
+          'completions': {},
+          'logging': {},
         },
         'extensions': {
           tasksExtensionUri: {'version': '1.0'},

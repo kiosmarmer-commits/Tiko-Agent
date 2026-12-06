@@ -13,6 +13,32 @@ wajib.
 
 ### Added
 
+- Durable turn journal (docs/35 §1, A1): `TurnJournal` append-only JSONL
+  bebas-konten (`dataDir/journal/turn_journal.jsonl`, pasangan `begin`/`end`
+  per tool-call, rotasi 1 MiB atomik, fail-closed terhadap file korup),
+  decorator `JournaledToolExecutor` paling dalam di chain executor, tool
+  `turn_journal` (aksi `list`/`resume`) untuk self-recovery pasca-crash,
+  default on (`agent.turn_journal != false`), status di
+  `agentMonitorStatus()`. Test: `turn_journal_test.dart` (8).
+- Reranker hybrid `tool_search` (docs/35 §2, T1): fusi RRF (k=60) peringkat
+  leksikal + kosinus embedding deskripsi tool (embedder runtime dari
+  `factory.buildEmbedder`, provider `memory.embed`); fail-closed ke leksikal
+  murni bila embedder null/gagal/kosong; cache vektor cap 2048. Test:
+  `tool_search_hybrid_test.dart` (6).
+- Capability MCP tambahan (docs/35 §3): server `completion/complete`
+  (kandidat enum inputSchema tool/prompt, prefix case-insensitive, cap 100 +
+  `hasMore` + `total`) + `logging/setLevel` (`agent.logLevel`); client sampling
+  SEP-1577 — `StdioMcpClient(onSampling: ...)` mendeklarasikan capability
+  `sampling.tools` dan menjawab `sampling/createMessage` (null handler
+  → -32601, callback throw → -32602), `HttpMcpClient(supportsSampling: true)`,
+  validasi payload `tools`/`toolChoice` (`SamplingToolsValidation`). Test:
+  `mcp_completion_sampling_test.dart` (5).
+- Harness eval MCP deterministik (docs/35 §4, M2): `McpEvalHarness` +
+  `McpEvalCase` (verifikasi programatik path dot JSON, akhiran `~` contains,
+  `output`/`output~` teks mentah; JSON invalid = gagal jujur; never-raises) +
+  `loadCorpus`/`parseCorpus`; runner-agnostic via kontrak `McpToolServer`
+  (stdio + Streamable HTTP), pola MCPMark/MCP-Universe tanpa LLM-as-judge.
+  Test: `mcp_eval_harness_test.dart` (14).
 - Triase wiring tool parity Hermes: 12 kelas tool yang sebelumnya hanya ada
   kelas+test tanpa registrasi kini ter-wiring di runtime via
   `createExternalParityTools` (gating env/platform teruji deterministik):

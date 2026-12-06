@@ -207,6 +207,8 @@ class McpAgent {
             'capabilities': {
               'tools': {'listChanged': false},
               if (prompts.isNotEmpty) 'prompts': {'listChanged': false},
+              'completions': {},
+              'logging': {},
             },
             'serverInfo': {
               'name': serverName,
@@ -254,6 +256,20 @@ class McpAgent {
         };
       case 'prompts/get':
         return {'jsonrpc': '2.0', 'id': id, ..._promptGet(params)};
+      case 'completion/complete': {
+        final payload = _completionComplete(params);
+        if (payload.containsKey('error')) {
+          return {'jsonrpc': '2.0', 'id': id, 'error': payload['error']};
+        }
+        return {'jsonrpc': '2.0', 'id': id, 'result': payload};
+      }
+      case 'logging/setLevel': {
+        final payload = _loggingSetLevel(params);
+        if (payload.containsKey('error')) {
+          return {'jsonrpc': '2.0', 'id': id, 'error': payload['error']};
+        }
+        return {'jsonrpc': '2.0', 'id': id, 'result': payload['result']};
+      }
       default:
         return _error(id, -32601, 'Method not found: $method');
     }
@@ -426,6 +442,111 @@ class McpAgent {
         'isError': isError,
         if (structured != null) 'structuredContent': structured,
       };
+
+  /// Level logging yang sah (spec MCP — logging capability).
+  static const _logLevels = {
+    'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert',
+    'emergency',
+  };
+  String _currentLogLevel = 'info';
+
+  /// Level logging aktif (terakhir diset client; default `info`).
+  String get logLevel => _currentLogLevel;
+
+  /// `logging/setLevel` (docs/35 §4): client set level logging minimum.
+  /// Level divalidasi fail-closed; level tersimpan untuk kepatuhan status
+  /// (server ini tidak memancarkan notifications/message — di luar scope).
+  Map<String, dynamic> _loggingSetLevel(dynamic params) {
+    final map = params is Map<String, dynamic> ? params : const {};
+    final level = map['level']?.toString();
+    if (level == null || !_logLevels.contains(level)) {
+      return {
+        'error': {
+          'code': -32602,
+          'message':
+              'Invalid params: level harus salah satu dari $_logLevels',
+        },
+      };
+    }
+    _currentLogLevel = level;
+    return {'result': <String, dynamic>{}};
+  }
+
+  /// `completion/complete` (docs/35 §4): pelengkapan argumen deterministik
+  /// tanpa LLM — untuk ref tool/prompt, kandidat = nama; untuk argumen tool
+  /// dengan schema `enum`, kandidat = nilai enum. Prefix case-insensitive,
+  /// maks 100 nilai (spec), `hasMore` jujur.
+  Map<String, dynamic> _completionComplete(dynamic params) {
+    final map = params is Map<String, dynamic> ? params : const {};
+    final ref = map['ref'];
+    final argument = map['argument'];
+    if (ref is! Map<String, dynamic> || argument is! Map<String, dynamic>) {
+      return {
+        'error': {
+          'code': -32602,
+          'message': 'Invalid params: ref dan argument (object) wajib diisi',
+        },
+      };
+    }
+    final refType = ref['type']?.toString();
+    final refName = ref['name']?.toString() ?? '';
+    final prefix = (argument['value']?.toString() ?? '').toLowerCase();
+
+    final candidates = <String>[];
+    if (refType == 'ref/tool') {
+      final tool = tools.where((t) => t.name == refName).toList();
+      if (tool.isEmpty) {
+        return {
+          'error': {'code': -32602, 'message': 'Invalid params: tool tidak dikenal'},
+        };
+      }
+      final schema = tool.first.inputSchema;
+      final argName = argument['name']?.toString() ?? '';
+      final props = schema['properties'];
+      final prop = props is Map<String, dynamic> ? props[argName] : null;
+      if (prop['enum'] is List) {
+        candidates.addAll(
+            [for (final v in prop['enum'] as List) v.toString()]);
+      }
+    } else if (refType == 'ref/prompt') {
+      final prompt = prompts.where((p) => p.name == refName).toList();
+      if (prompt.isEmpty) {
+        return {
+          'error': {
+            'code': -32602,
+            'message': 'Invalid params: prompt tidak dikenal',
+          },
+        };
+      }
+      final argsSchema = prompt.first.argumentsSchema;
+      final argName = argument['name']?.toString() ?? '';
+      final schema = argsSchema[argName];
+      if (schema is Map && schema['enum'] is List) {
+        candidates
+            .addAll([for (final v in schema['enum'] as List) v.toString()]);
+      }
+    } else {
+      return {
+        'error': {
+          'code': -32602,
+          'message': 'Invalid params: ref.type harus ref/tool atau ref/prompt',
+        },
+      };
+    }
+    final values = [
+      for (final c in candidates)
+        if (prefix.isEmpty || c.toLowerCase().startsWith(prefix)) c,
+    ];
+    const cap = 100;
+    final hasMore = values.length > cap;
+    return {
+      'completion': {
+        'values': values.take(cap).toList(),
+        'hasMore': hasMore,
+        'total': values.length,
+      },
+    };
+  }
 
   Map<String, dynamic> _error(dynamic id, int code, String message) => {
         'jsonrpc': '2.0',

@@ -29,6 +29,7 @@ class HttpMcpClient implements McpTransport, McpToolServer {
     this.maxObservedEvents = 100,
     this.oauth,
     this.roots = const [],
+    this.supportsSampling = false,
   }) {
     final endpoint = Uri.tryParse(baseUrl);
     if (endpoint == null ||
@@ -100,6 +101,11 @@ class HttpMcpClient implements McpTransport, McpToolServer {
   /// MCP roots: non-kosong → klien mendeklarasikan capability `roots` saat
   /// initialize dan menjawab `roots/list` dari server via POST response.
   final List<McpRoot> roots;
+
+  /// Capability sampling (SEP-1577) yang dideklarasikan ke server bila
+  /// transport terpasang handler `sampling/createMessage`. Default false —
+  /// tanpa handler, sampling tidak diiklankan (fail-closed).
+  final bool supportsSampling;
 
   /// Bounded retries for read-only JSON-RPC methods only. Tool calls and
   /// notifications are never retried because their effects may be repeated.
@@ -225,6 +231,7 @@ class HttpMcpClient implements McpTransport, McpToolServer {
         'tools': {},
         if (roots.isNotEmpty)
           'roots': {'listChanged': true},
+        if (supportsSampling) 'sampling': {'tools': {}},
       },
       'clientInfo': {'name': 'tiko', 'version': '0.1.0'},
     });

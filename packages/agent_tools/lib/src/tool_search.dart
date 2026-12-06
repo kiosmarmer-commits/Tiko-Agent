@@ -87,10 +87,65 @@ List<ToolSpec> rankToolSpecs(
   List<ToolSpec> specs,
   String query, {
   int k = 12,
-}) {
+}) => [for (final (spec, _) in _rankLexical(specs, query)) spec].take(k)
+      .toList();
+
+/// Skor gabungan hybrid (T1, docs/35 §3): lexical IDF + cosine vektor
+/// digabung Reciprocal Rank Fusion (RRF, k=60). Kembalikan pasangan
+/// (spec, skor RRF) terurut menurun.
+List<(ToolSpec, double)> _hybridScore(
+  List<ToolSpec> specs,
+  String query,
+  List<ToolSpec> lexOrder,
+  Map<String, List<double>> vectors,
+) {
+  const rrfK = 60.0;
+  final score = <String, double>{};
+  for (var i = 0; i < lexOrder.length; i++) {
+    score[lexOrder[i].name] =
+        (score[lexOrder[i].name] ?? 0) + 1 / (rrfK + i + 1);
+  }
+  final qVec = vectors['\u0000query'];
+  if (qVec != null) {
+    final vecScored = <(String, double)>[];
+    for (final spec in specs) {
+      final v = vectors[spec.name];
+      if (v == null || v.isEmpty || qVec.isEmpty) continue;
+      vecScored.add((spec.name, _cosine(qVec, v)));
+    }
+    vecScored.sort((a, b) => b.$2.compareTo(a.$2));
+    for (var i = 0; i < vecScored.length; i++) {
+      score[vecScored[i].$1] =
+          (score[vecScored[i].$1] ?? 0) + 1 / (rrfK + i + 1);
+    }
+  }
+  final byName = {for (final s in specs) s.name: s};
+  final ranked = score.entries.where((e) => byName.containsKey(e.key)).toList()
+    ..sort((a, b) {
+      final byScore = b.value.compareTo(a.value);
+      if (byScore != 0) return byScore;
+      return a.key.compareTo(b.key);
+    });
+  return [for (final e in ranked) (byName[e.key]!, e.value)];
+}
+
+/// Cosine similarity deterministik; vektor panjang beda → 0 (fail-closed).
+double _cosine(List<double> a, List<double> b) {
+  if (a.length != b.length) return 0;
+  var dot = 0.0, na = 0.0, nb = 0.0;
+  for (var i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  if (na == 0 || nb == 0) return 0;
+  return dot / (math.sqrt(na) * math.sqrt(nb));
+}
+
+List<(ToolSpec, double)> _rankLexical(List<ToolSpec> specs, String query) {
   final tokens = _tokenize(query);
   if (tokens.isEmpty) {
-    return specs.take(k).toList();
+    return [for (final s in specs) (s, 0.0)];
   }
 
   // Kandidat termasuk sinonimnya; bobot setengah dari token asli.
@@ -146,7 +201,7 @@ List<ToolSpec> rankToolSpecs(
     if (byScore != 0) return byScore;
     return a.$1.name.compareTo(b.$1.name);
   });
-  return [for (final (spec, _) in scored) spec].take(k).toList();
+  return scored;
 }
 
 /// T2: tokenizer unicode (konsisten dengan FTS agent_memory) — teks
@@ -163,9 +218,18 @@ Set<String> _tokenize(String query) {
 /// Meta-tool the model calls to discover tool schemas that were not included
 /// in its context. Read-only: it only exposes specs already registered.
 class ToolSearchTool implements Tool {
-  ToolSearchTool(this._specsProvider);
+  ToolSearchTool(this._specsProvider, {Future<List<double>> Function(String)? embedder})
+      : _embedder = embedder;
 
   final List<ToolSpec> Function() _specsProvider;
+
+  /// T1 (docs/35 §3): embedder opsional untuk reranking hybrid
+  /// (lexical IDF + cosine vektor via RRF). Null / gagal → murni lexical
+  /// (fail-closed). Cache embedding di memori, kunci `name|hash deskripsi`
+  /// agar schema berubah otomatis dihitung ulang.
+  final Future<List<double>> Function(String)? _embedder;
+  final Map<String, List<double>> _vectorCache = {};
+  String _embedKey(ToolSpec s) => '${s.name}|${s.description.hashCode}';
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -202,7 +266,8 @@ class ToolSearchTool implements Tool {
       );
     }
     final k = (args['k'] as num?)?.toInt() ?? 8;
-    final matches = rankToolSpecs(_specsProvider(), query, k: k.clamp(1, 32));
+    final specs = _specsProvider();
+    final matches = await _rank(specs, query, k: k.clamp(1, 32));
     final payload = [
       for (final m in matches)
         {
@@ -218,5 +283,45 @@ class ToolSearchTool implements Tool {
           ? 'Tidak ada tool yang cocok untuk "$query".'
           : jsonEncode(payload),
     );
+  }
+
+  /// Perankingan dengan reranker hybrid bila embedder tersedia; setiap
+  /// kegagalan embedding tidak pernah menggagalkan pencarian (lexical saja).
+  Future<List<ToolSpec>> _rank(
+    List<ToolSpec> specs,
+    String query, {
+    required int k,
+  }) async {
+    final embedder = _embedder;
+    if (embedder == null || specs.isEmpty) {
+      return rankToolSpecs(specs, query, k: k);
+    }
+    try {
+      final vectors = <String, List<double>>{};
+      final qVec = await embedder(query);
+      if (qVec.isEmpty) return rankToolSpecs(specs, query, k: k);
+      vectors['\u0000query'] = qVec;
+      for (final spec in specs) {
+        final key = _embedKey(spec);
+        var vec = _vectorCache[key];
+        if (vec == null) {
+          vec = await embedder('${spec.name} ${spec.description}');
+          if (vec.isEmpty) return rankToolSpecs(specs, query, k: k);
+          _vectorCache[key] = vec;
+          if (_vectorCache.length > 2048) _vectorCache.remove(_vectorCache.keys.first);
+        }
+        vectors[spec.name] = vec;
+      }
+      final lexOrder = [
+        for (final (spec, _) in _rankLexical(specs, query)) spec
+      ];
+      return [
+        for (final (spec, _) in _hybridScore(specs, query, lexOrder, vectors))
+          spec
+      ].take(k).toList();
+    } catch (_) {
+      // best-effort — embedding gagal (provider down, format aneh) → lexical.
+      return rankToolSpecs(specs, query, k: k);
+    }
   }
 }

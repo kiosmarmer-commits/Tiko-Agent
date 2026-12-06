@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'sampling_tools.dart';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
@@ -339,6 +341,12 @@ class McpServerRequestHandler {
     if (onSampling == null) {
       throw const McpSamplingUnsupportedException();
     }
+    // SEP-1577 (docs/35 §4): tools/toolChoice divalidasi sebelum diteruskan —
+    // malformed dari server ditolak fail-closed, bukan diteruskan ke provider.
+    final toolsError = SamplingToolsValidation.validate(params);
+    if (toolsError != null) {
+      throw FormatException('sampling tools invalid: $toolsError');
+    }
     final result = await onSampling!(params, requestId);
     if (result == null) {
       throw const McpSamplingUnsupportedException();
@@ -436,6 +444,7 @@ class EnhancedHttpMcpClient extends HttpMcpClient {
     super.maxEventChars = 262144,
     super.maxObservedEvents = 100,
     super.oauth,
+    super.supportsSampling = true,
     this.toolRegistry,
     this.onServerRequest,
     this.onSampling,

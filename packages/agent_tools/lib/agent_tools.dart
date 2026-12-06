@@ -67,6 +67,8 @@ export 'src/openai_api.dart';
 export 'src/acp_agent.dart';
 export 'src/mcp/agent_server.dart';
 export 'src/mcp/http_server.dart';
+export 'src/mcp/eval_harness.dart';
+export 'src/mcp/sampling_tools.dart';
 export 'src/mcp/trace_context.dart';
 export 'src/ide_integration.dart';
 export 'src/skills_hub.dart';
