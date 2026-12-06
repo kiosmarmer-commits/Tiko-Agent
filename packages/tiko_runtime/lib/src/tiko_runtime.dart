@@ -337,6 +337,14 @@ class TikoRuntime {
   int _guardBlockedTurns = 0;
   int _guardSanitizedTurns = 0;
 
+  /// Telemetri efektivitas lazy tool-schema (R5): jumlah turn ber-tool,
+  /// berapa yang memakai subset relevan, dan ukuran subset terakhir —
+  /// in-memory, bebas-konten, reset saat restart.
+  int _toolTurns = 0;
+  int _toolSubsetActiveTurns = 0;
+  int _toolSubsetLastSent = 0;
+  int _toolSubsetLastTotal = 0;
+
   void _rememberSessionSkills(String sessionId, List<String> slugs) {
     _sessionSkillsUsed[sessionId] = List.of(slugs);
     while (_sessionSkillsUsed.length > 500) {
@@ -805,6 +813,15 @@ class TikoRuntime {
         },
         'deliberation': {
           'enabled': config.agentDeliberation,
+        },
+        'tool_schema': {
+          'registered': registry.names.length,
+          'subset_threshold': config.toolSubsetThreshold,
+          'subset_k': config.toolSubsetK,
+          'tool_turns': _toolTurns,
+          'subset_active_turns': _toolSubsetActiveTurns,
+          'last_sent': _toolSubsetLastSent,
+          'last_total': _toolSubsetLastTotal,
         },
       };
 
@@ -4318,6 +4335,12 @@ class TikoRuntime {
           projectContextBlock: projCtx?.content,
           toolSubsetThreshold: config.toolSubsetThreshold,
           toolSubsetK: config.toolSubsetK,
+          onToolSubsetTelemetry: (subsetActive, sent, total) {
+            _toolTurns += 1;
+            if (subsetActive) _toolSubsetActiveTurns += 1;
+            _toolSubsetLastSent = sent;
+            _toolSubsetLastTotal = total;
+          },
           errorRecallBlock: errorRecallBlock,
           counterfactualHintBlock: counterfactualHintBlock,
           provenancePolicyBlock:

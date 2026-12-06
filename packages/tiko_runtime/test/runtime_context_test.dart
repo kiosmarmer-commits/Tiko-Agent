@@ -174,4 +174,42 @@ void main() {
     expect(ctx.systemPrompt, isNot(contains('Konteks relevan')));
     expect(ctx.systemPrompt, isNot(contains('Memori berlapis')));
   });
+
+  test('telemetri subset: di bawah threshold subset tidak aktif', () async {
+    final calls = <(bool, int, int)>[];
+    await RuntimeContext(
+      buildRegistry(),
+      memory: InMemoryStore(),
+      onToolSubsetTelemetry: (active, sent, total) => calls.add((active, sent, total)),
+    ).build(session, message, route);
+
+    expect(calls, hasLength(1));
+    expect(calls.single.$1, isFalse);
+    expect(calls.single.$2, 2);
+    expect(calls.single.$3, 2);
+  });
+
+  test('telemetri subset: di atas threshold subset aktif + tool_search prompt',
+      () async {
+    final registry = ToolRegistry();
+    registry.registerAll([
+      _FakeTool('tool_search'),
+      for (var i = 0; i < 30; i++) _FakeTool('bulk_tool_$i'),
+    ]);
+    final calls = <(bool, int, int)>[];
+    final ctx = await RuntimeContext(
+      registry,
+      memory: InMemoryStore(),
+      toolSubsetThreshold: 24,
+      toolSubsetK: 20,
+      onToolSubsetTelemetry: (active, sent, total) => calls.add((active, sent, total)),
+    ).build(session, message, route);
+
+    expect(calls, hasLength(1));
+    expect(calls.single.$1, isTrue);
+    expect(calls.single.$2, 20);
+    expect(calls.single.$3, 31);
+    expect(ctx.tools.map((t) => t.name), contains('tool_search'));
+    expect(ctx.systemPrompt, contains('subset paling relevan'));
+  });
 }

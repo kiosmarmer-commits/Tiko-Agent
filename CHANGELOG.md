@@ -13,6 +13,19 @@ wajib.
 
 ### Added
 
+- Telemetri efektivitas lazy tool-schema (R5) di `GET /v1/status`
+  (`agent_monitor.tool_schema`): jumlah tool terdaftar, threshold/K subset,
+  jumlah turn ber-tool, berapa yang memakai subset relevan, dan ukuran subset
+  terakhir — read-only, bebas-konten, in-memory.
+- Korpus eval seleksi tool BFCL-style (`ToolEvalCorpus.toolSelectionCases` di
+  agent_core) untuk `notebook_edit`, `doc_create`, `pkg_lookup` — kasus
+  `tool_precision`, `tool_irrelevance`, `tool_parallel`, `tool_multi_turn`,
+  runner-agnostic via `EvalHarness`.
+- Kontrak wiring tool (test `tool_wiring_contract_test.dart`): setiap kelas
+  publik `implements Tool` di agent_tools wajib ter-bukti dikonstruksi di
+  kode produksi; 23 kelas yang belum ter-wiring tercatat eksplisit di
+  allowlist beserta alasannya (backend browser alternatif, klien MCP khusus
+  layanan, observability eksternal).
 - Tiga tool baru di agent_tools (terdaftar di TikoRuntime): `notebook_edit`
   (edit struktural notebook Jupyter `.ipynb` nbformat 4 — read/insert/update/
   delete cell, tanpa eksekusi kernel; insert pada file baru membuat scaffold

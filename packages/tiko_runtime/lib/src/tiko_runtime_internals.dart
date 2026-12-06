@@ -293,6 +293,7 @@ class RuntimeContext extends ContextBuilder {
     this.calibrationBlock,
     this.voiBlock,
     this.onLayeredSurfaced,
+    this.onToolSubsetTelemetry,
     this.nudgeDirective,
     this.interruptNote,
     this.botPersona,
@@ -338,6 +339,12 @@ class RuntimeContext extends ContextBuilder {
   /// Fase 53 — S8 (docs/33 §5): callback id entri layered memory yang
   /// di-surface ke prompt turn ini (telemetri value-density); null = off.
   final void Function(List<String> entryIds)? onLayeredSurfaced;
+
+  /// Telemetri efektivitas lazy tool-schema (R5): dipanggil sekali per turn
+  /// ber-tool dengan (subset aktif?, jumlah specs terkirim, total specs
+  /// tersaring). Bebas-konten (hanya angka); null = off.
+  final void Function(bool subsetActive, int sent, int total)?
+      onToolSubsetTelemetry;
 
   /// Fase 50 — guideline aktif hasil evolusi prompt (GEPA-style) yang sudah
   /// terbukti lebih baik pada tugas golden; null bila belum ada.
@@ -388,6 +395,7 @@ class RuntimeContext extends ContextBuilder {
             ? registry.specs
             : registry.specs.where((s) => filter.contains(s.name)).toList());
     final (specs, subsetActive) = _applySubset(allSpecs, m.text);
+    onToolSubsetTelemetry?.call(subsetActive, specs.length, allSpecs.length);
     final persona = personaPrompt;
     var system = (persona == null || persona.isEmpty)
         ? ctx.systemPrompt
