@@ -10,13 +10,13 @@ echo '== resolve workspace dependencies =='
 dart pub get
 
 echo '== strict static analysis =='
-for dir in packages/* apps/agentd apps/tiko apps/agent_cli; do
+for dir in packages/* apps/agentd apps/tiko; do
   echo "== analyze: $dir =="
   (cd "$dir" && dart analyze --fatal-warnings)
 done
 
 echo '== package and executable tests =='
-for dir in packages/* apps/agentd apps/tiko apps/agent_cli; do
+for dir in packages/* apps/agentd apps/tiko; do
   if [[ -d "$dir/test" ]]; then
     echo "== $dir =="
     (cd "$dir" && dart test --reporter expanded)
@@ -45,7 +45,6 @@ echo '== compile entrypoints =='
 mkdir -p "$tmp/build"
 dart compile exe apps/tiko/bin/tiko.dart -o "$tmp/build/tiko"
 dart compile exe apps/agentd/bin/agentd.dart -o "$tmp/build/agentd"
-dart compile exe apps/agent_cli/bin/agent_cli.dart -o "$tmp/build/agent_cli"
 
 echo '== daemon lifecycle and HTTP API smoke =='
 bash scripts/smoke_agentd.sh

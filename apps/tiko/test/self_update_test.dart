@@ -244,8 +244,8 @@ void main() {
       expect(r.estopEngagedByUpdate, isTrue);
       expect(r.estopReleased, isTrue);
       expect(r.daemonRestarted, isTrue);
-      expect(r.installed.length, 3);
-      for (final name in ['tiko', 'agentd', 'agent_cli']) {
+      expect(r.installed.length, 2);
+      for (final name in ['tiko', 'agentd']) {
         expect(File('$prefix/$name').readAsStringSync(), startsWith('BINER-'));
       }
       expect(

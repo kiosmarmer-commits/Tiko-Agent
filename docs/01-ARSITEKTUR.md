@@ -7,7 +7,7 @@ Dokumen ini menjelaskan komposisi source saat ini. Diagram dan pseudocode adalah
 ## 1. Topologi
 
 ```text
-CLI (tiko / agent_cli)   Flutter UI   Web UI   20+ channel gateway
+CLI (tiko)   Flutter UI   Web UI   20+ channel gateway
           \                 |          |             /
            \----------------+----------+------------/
                             |
@@ -49,7 +49,7 @@ CLI (tiko / agent_cli)   Flutter UI   Web UI   20+ channel gateway
 | `apps/tiko` | CLI utama Tiko/Pasitiko: setup/interactive wizard, config, doctor --fix, skills, approvals, calc, daemon, batch, eval, training, team, surface, mcp, settings, fix, route, code-index |
 | `apps/agentd` | Host daemon, bootstrap gateway + IMAP poller, MCP startup, token/API, scheduler delivery sink, proactive check-ins |
 | `apps/simpul` | CLI vault/index terpisah dari agent runtime |
-| `apps/agent_cli` | CLI agent minimal/legacy |
+| `archive/agent_cli` | CLI agent legacy (diarsipkan; tidak bagian workspace aktif) |
 | `apps/agent_flutter` | Client Flutter Android/Web/desktop (35k LOC): chat, A2UI surfaces, Mission Control, Training, capabilitas |
 | `apps/tiko_widgets` | Paket widget bersama: renderer A2UI (media embed, chart, modal, approval sheet), StatusViews |
 | `editors/vscode-tiko` | Ekstensi VS Code (artefak terpisah, build manual npm/tsc) |

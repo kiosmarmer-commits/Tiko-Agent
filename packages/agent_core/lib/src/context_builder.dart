@@ -182,7 +182,7 @@ class ContextBuilder {
   }
 
   // Placeholder — JANGAN dipakai langsung untuk tool discovery produksi:
-  // RuntimeContext (tiko_runtime) dan CliContextBuilder (agent_cli)
+  // RuntimeContext (tiko_runtime) dan builder CLI tiko
   // meng-override build() dan mengganti tools dengan registry.specs yang
   // lengkap. Kelas dasar ini hanya memakai tool minimal di bawah.
   static final List<ToolSpec> _availableTools = [

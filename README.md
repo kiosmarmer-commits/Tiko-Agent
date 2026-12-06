@@ -15,7 +15,7 @@ tiko settings
 tiko chat
 ```
 
-`install.sh` memasang dependency Dart, mengompilasi `tiko`, `agentd`, serta `agent_cli` ke `~/.local/bin`, dan mendaftarkan prefix ke PATH shell rc (bila `tiko: command not found`, jalankan `source ~/.bashrc` atau buka terminal baru). `tiko settings`/`/settings` di chat membuka menu pengaturan interaktif di terminal. Instalasi ini tidak memasang Flutter, provider LLM, atau sandbox OS. Detail platform ada di [INSTALL.md](INSTALL.md).
+`install.sh` memasang dependency Dart, mengompilasi `tiko` serta `agentd` ke `~/.local/bin`, dan mendaftarkan prefix ke PATH shell rc (bila `tiko: command not found`, jalankan `source ~/.bashrc` atau buka terminal baru). `tiko settings`/`/settings` di chat membuka menu pengaturan interaktif di terminal. Instalasi ini tidak memasang Flutter, provider LLM, atau sandbox OS. Detail platform ada di [INSTALL.md](INSTALL.md).
 
 ## Peta repository
 
@@ -35,7 +35,6 @@ tiko chat
 | `packages/tiko_tui` | Komponen terminal UI | `lib/tiko_tui.dart` |
 | `apps/agentd` | Daemon gateway + HTTP/WebSocket API | `bin/agentd.dart` |
 | `apps/tiko` | CLI utama dan command lokal | `bin/tiko.dart` |
-| `apps/agent_cli` | CLI client untuk agentd | `bin/agent_cli.dart` |
 | `apps/agent_flutter` | Client Flutter untuk API agentd | `lib/main.dart` |
 | `apps/tiko_widgets` | Widget Flutter reusable dan GenUI renderer | `lib/tiko_widgets.dart` |
 | `apps/simpul` | CLI vault Simpul | `bin/simpul.dart` |

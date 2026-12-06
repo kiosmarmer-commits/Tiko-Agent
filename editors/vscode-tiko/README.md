@@ -4,7 +4,7 @@ Ekstensi editor untuk Tiko-Agent: chat panel di dalam VS Code yang
 terhubung ke daemon `agentd` via **SSE `/v1/messages`** (Hermes-P5).
 
 > Catatan: folder ini **bukan bagian CI Dart** (`ci.yml` hanya menganalisa
-> dan mengetes workspace member `packages/*` + `apps/{agentd,tiko,agent_cli,simpul}`).
+> dan mengetes workspace member `packages/*` + `apps/{agentd,tiko,simpul}`).
 > Build ekstensi dilakukan manual dengan Node/npm.
 
 ## Fitur
