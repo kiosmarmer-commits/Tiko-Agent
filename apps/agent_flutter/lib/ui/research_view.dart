@@ -249,9 +249,12 @@ class _ResearchRunCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          run.question,
-                          style: Theme.of(context).textTheme.titleMedium,
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            run.question,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -272,9 +275,12 @@ class _ResearchRunCard extends StatelessWidget {
                       color: color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(
-                      run.status,
-                      style: TextStyle(color: color, fontSize: 12),
+                    child: Semantics(
+                      label: 'status: ${run.status}',
+                      child: Text(
+                        run.status,
+                        style: TextStyle(color: color, fontSize: 12),
+                      ),
                     ),
                   ),
                 ],

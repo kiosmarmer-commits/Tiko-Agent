@@ -345,9 +345,12 @@ class _TeamCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        team.name,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          team.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
