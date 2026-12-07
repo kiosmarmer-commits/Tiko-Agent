@@ -451,7 +451,7 @@ void main() {
           required budget,
           required allowedTools,
         }) async {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 80));
           return SubagentResult(
             success: true,
             output: 'selesai: $goal',
@@ -477,10 +477,13 @@ void main() {
       expect(results.length, 2);
       expect(results.every((r) => !r.result.isError), isTrue);
       expect(results.every((r) => r.result.content.contains('sukses')), isTrue);
+      // Anti-flake CI berbeban tinggi: margin diperbesar — dua tugas 80 ms
+      // paralel harus selesai jauh di bawah total serial 160 ms; jitter
+      // penjadwal load CI tidak lagi menggagalkan asersi.
       expect(
         sw.elapsedMilliseconds,
-        lessThan(45),
-        reason: 'eksekusi paralel harus lebih cepat dari total serial 40ms',
+        lessThan(140),
+        reason: 'eksekusi paralel harus lebih cepat dari total serial 160ms',
       );
       expect(SpawnSubagentTool.activeSubagentCount(), 0);
     });
