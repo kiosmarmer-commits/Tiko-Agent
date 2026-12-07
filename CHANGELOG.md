@@ -19,6 +19,10 @@ wajib.
   allowlist pakai jalur loader yang sama). Output laporan JSON
   (`McpEvalSummary`), exit 1 bila ada kasus gagal — gerbang regresi.
   Test: `eval_mcp_cli_test.dart` (5).
+- **Golden test layar inti GUI** (`apps/agent_flutter/test/golden_screens_test.dart`):
+  4 baseline PNG (DesktopShell, Approvals, Sessions, More) dirender dengan tema
+  asli TikoTheme pada viewport 1400×900 @ dpr 1.0 — anti-regresi tema dan tata
+  letak; regenerasi via `flutter test --update-goldens`.
 - Penutupan sisa gap kompatibilitas MCP (docs/36 §5 kini kosong):
   **CIMD** (Client ID Metadata Documents, draft-ietf-oauth-client-id-
   metadata-document) — `client_id` grant `authorization_code` boleh berupa

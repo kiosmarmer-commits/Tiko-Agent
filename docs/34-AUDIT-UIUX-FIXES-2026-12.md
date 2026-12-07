@@ -51,6 +51,13 @@ Klaim "attachment tidak dikonsumsi runtime" sudah usang. Rantai lengkap:
   (`ui/pages/chat_page.dart`), dan halaman shell (`ui/pages/shell_pages.dart`)
   terekstrak dengan pola widget presentasional; state orkestrasi tetap di
   `_AgentAppState`.
+- **Golden test layar inti (anti-regresi visual):** tersedia di
+  `apps/agent_flutter/test/golden_screens_test.dart` untuk 4 layar —
+  `DesktopShell`, `ApprovalsPage`, `SessionsPage`, `MorePage` — dirender dengan
+  tema asli `TikoTheme` (mode gelap default) pada viewport 1400×900 @ dpr 1.0.
+  Regenerasi baseline: `flutter test --update-goldens test/golden_screens_test.dart`.
+  Versi Flutter CI di-pin (3.47.5) sehingga PNG golden reproducible lintas
+  mesin. Chat sengaja belum dibgolden — butuh `ChatController` penuh + daemon.
 - **Verifikasi screen-reader/perangkat runtime** tidak mungkin di sandbox
   (tanpa emulator/device). Setting kontras tinggi & text scale diverifikasi
   level widget-test, bukan perangkat nyata.
