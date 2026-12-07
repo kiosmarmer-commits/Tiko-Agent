@@ -1,15 +1,48 @@
 import 'dart:io';
 
+import 'package:agent_core/agent_core.dart' show Tool;
 import 'package:path/path.dart' as p;
 
 import '../registry.dart';
 import '../sandbox.dart';
+import 'device_code.dart';
+import 'extras_tools.dart';
 import 'http_client.dart';
 import 'http_server_handler.dart';
+import 'legacy_sse_client.dart';
 import 'mcp_guard.dart';
 import 'oauth.dart';
 import 'oauth_authcode.dart';
 import 'stdio_client.dart';
+
+/// Sinyal internal: konfigurasi MCP ditolak validasi (pesannya jadi status
+/// detail). Terpisah dari error transport agar fallback legacy tidak salah
+/// memicu.
+class _McpConfigInvalid implements Exception {
+  const _McpConfigInvalid(this.detail);
+  final String detail;
+
+  @override
+  String toString() => detail;
+}
+
+/// Hasil resolusi konfigurasi transport http: URL + headers tervalidasi +
+/// oauth. Dipakai bersama oleh [HttpMcpClient] dan fallback legacy SSE.
+class _ResolvedHttpConfig {
+  const _ResolvedHttpConfig({
+    required this.url,
+    required this.headers,
+    required this.protocolVersion,
+    required this.maxReadRetries,
+    required this.oauth,
+  });
+
+  final String url;
+  final Map<String, String> headers;
+  final String protocolVersion;
+  final int maxReadRetries;
+  final McpOAuthTokenSource? oauth;
+}
 
 /// Loads only explicitly allowlisted MCP tools. No configuration means no
 /// tools; an empty allowlist is never interpreted as allow-all.
@@ -117,14 +150,50 @@ class McpToolLoader {
       }
 
       final allow = rawAllow.cast<String>().toSet();
+      final exposePrompts = cfg['expose_prompts'] ?? true;
+      final exposeResources = cfg['expose_resources'] ?? true;
+      if (exposePrompts is! bool || exposeResources is! bool) {
+        _statuses.add({
+          'id': id,
+          'status': 'invalid',
+          'detail': 'expose_prompts/expose_resources must be booleans',
+        });
+        continue;
+      }
       final McpToolServer? client = type == 'http'
           ? _httpClient(id, cfg)
           : await _stdioClient(id, cfg);
       if (client == null) continue;
 
+      var activeClient = client;
+      var transport = type;
       try {
-        await client.start();
-        final tools = await client.listTools();
+        try {
+          await activeClient.start();
+        } catch (error) {
+          // Fallback transport legacy (spec 2024-11-05): endpoint yang
+          // menolak Streamable HTTP dicoba ulang lewat HTTP+SSE terpisah.
+          if (type == 'http' &&
+              activeClient is HttpMcpClient &&
+              HttpMcpClient.isLegacyRequired(error)) {
+            final fallback = _legacySseClient(id, cfg);
+            if (fallback == null) rethrow;
+            try {
+              await fallback.start();
+            } catch (_) {
+              await fallback.close();
+              rethrow;
+            }
+            try {
+              await activeClient.close();
+            } catch (_) {} // best-effort
+            activeClient = fallback;
+            transport = 'legacy-sse';
+          } else {
+            rethrow;
+          }
+        }
+        final tools = await activeClient.listTools();
         var selected = tools.where((tool) => allow.contains(tool.name)).toList();
         if (selected.isEmpty) {
           await client.close();
@@ -162,20 +231,30 @@ class McpToolLoader {
           });
           continue;
         }
-        if (client is StdioMcpClient) {
-          client.allowedTools = selected.map((tool) => tool.name).toSet();
+        if (activeClient is StdioMcpClient) {
+          activeClient.allowedTools = selected.map((tool) => tool.name).toSet();
         }
         final proxies = selected.map((tool) => McpProxyTool(
-          client: client,
+          client: activeClient,
           info: tool,
           serverId: id,
           risk: risk,
           lazySchema: lazySchemas,
           auditLog: _audit ??= McpAuditLog(auditLogPath),
         )).toList();
-        final proxyNames = proxies.map((tool) => tool.spec.name).toList();
-        if (proxyNames.toSet().length != proxyNames.length) {
-          await client.close();
+        final extras = await _extrasTools(
+          id: id,
+          client: activeClient,
+          allow: allow,
+          risk: risk,
+          exposePrompts: exposePrompts,
+          exposeResources: exposeResources,
+        );
+        final registered = [...proxies, ...extras];
+        final registeredNames =
+            registered.map((tool) => tool.spec.name).toList();
+        if (registeredNames.toSet().length != registeredNames.length) {
+          await activeClient.close();
           _statuses.add({
             'id': id,
             'status': 'failed',
@@ -184,35 +263,37 @@ class McpToolLoader {
           continue;
         }
         // Registry registration also preflights the whole batch atomically.
-        final collisions = proxies.where((tool) => registry.get(tool.spec.name) != null).toList();
+        final collisions =
+            registered.where((tool) => registry.get(tool.spec.name) != null).toList();
         if (collisions.isNotEmpty) {
-          await client.close();
+          await activeClient.close();
           _statuses.add({'id': id, 'status': 'failed', 'detail': 'tool name collision'});
           continue;
         }
-        registry.registerAll(proxies);
+        registry.registerAll(registered);
         (_audit ??= McpAuditLog(auditLogPath)).append({
           'event': 'tool_registration',
           'server': id,
-          'tools': proxyNames,
+          'tools': registeredNames,
           if (flagged.isNotEmpty) 'flagged': flagged.keys.toList(),
           if (changed.isNotEmpty) 'fingerprint_changed': changed,
         });
-        _clients.add(client);
-        count += proxies.length;
+        _clients.add(activeClient);
+        count += registered.length;
         if (store != null) store.commit(id, selected);
         _statuses.add({
           'id': id,
           'status': 'ready',
-          'transport': type,
+          'transport': transport,
           'tools': proxies.length,
+          if (extras.isNotEmpty) 'extras': extras.length,
           if (flagged.isNotEmpty)
             'screened': flagged.keys.toList(),
           if (changed.isNotEmpty)
             'fingerprint_changed': changed,
         });
       } catch (error) {
-        await client.close();
+        await activeClient.close();
         _statuses.add({'id': id, 'status': 'failed', 'detail': '$error'});
       }
     }
@@ -266,6 +347,45 @@ class McpToolLoader {
   /// http transport: remote Streamable HTTP endpoint. Requires a validated
   /// http(s) URL; optional headers are pre-resolved SecretRefs.
   McpToolServer? _httpClient(String id, Map<String, dynamic> cfg) {
+    final resolved = _resolveHttpConfig(id, cfg);
+    if (resolved == null) return null;
+    if (answerServerRequests) {
+      return EnhancedHttpMcpClient(
+        baseUrl: resolved.url,
+        headers: resolved.headers,
+        protocolVersion: resolved.protocolVersion,
+        maxReadRetries: resolved.maxReadRetries,
+        oauth: resolved.oauth,
+        toolRegistry: _serverRequestTools(),
+      );
+    }
+    return HttpMcpClient(
+      baseUrl: resolved.url,
+      headers: resolved.headers,
+      protocolVersion: resolved.protocolVersion,
+      maxReadRetries: resolved.maxReadRetries,
+      oauth: resolved.oauth,
+    );
+  }
+
+  /// Fallback transport legacy HTTP+SSE (spec 2024-11-05). Memakai resolusi
+  /// konfigurasi yang sama dengan [HttpMcpClient] sehingga validasi URL,
+  /// headers, dan oauth identik.
+  LegacySseMcpClient? _legacySseClient(String id, Map<String, dynamic> cfg) {
+    final resolved = _resolveHttpConfig(id, cfg);
+    if (resolved == null) return null;
+    return LegacySseMcpClient(
+      baseUrl: resolved.url,
+      headers: resolved.headers,
+      protocolVersion: resolved.protocolVersion,
+      oauth: resolved.oauth,
+    );
+  }
+
+  /// Validasi konfigurasi transport http (URL, headers, protocol_version,
+  /// max_read_retries, oauth). Konfigurasi tidak valid -> status 'invalid'
+  /// dan null; kegagalan jaringan BUKAN bagian dari metode ini.
+  _ResolvedHttpConfig? _resolveHttpConfig(String id, Map<String, dynamic> cfg) {
     final url = cfg['url'];
     if (url is! String || url.trim().isEmpty) {
       _statuses.add({'id': id, 'status': 'invalid', 'detail': 'url required for http MCP server'});
@@ -328,146 +448,224 @@ class McpToolLoader {
         _statuses.add({'id': id, 'status': 'invalid', 'detail': 'oauth must be a mapping'});
         return null;
       }
-      final grantType = rawOauth['grant_type'] ?? 'client_credentials';
-      if (grantType is! String ||
-          !const {'client_credentials', 'authorization_code'}.contains(grantType)) {
-        _statuses.add({
-          'id': id,
-          'status': 'invalid',
-          'detail': 'oauth.grant_type must be client_credentials or authorization_code',
-        });
-        return null;
-      }
-      final scopes = rawOauth['scopes'] ?? const <String>[];
-      if (scopes is! List || scopes.any((s) => s is! String)) {
-        _statuses.add({
-          'id': id,
-          'status': 'invalid',
-          'detail': 'oauth.scopes must be a list of strings',
-        });
-        return null;
-      }
       try {
-        if (grantType == 'client_credentials') {
-          final tokenUrl = rawOauth['token_url'];
-          final clientId = rawOauth['client_id'];
-          final clientSecret = rawOauth['client_secret'];
-          if (tokenUrl is! String ||
-              clientId is! String ||
-              clientSecret is! String) {
-            _statuses.add({
-              'id': id,
-              'status': 'invalid',
-              'detail': 'oauth (client_credentials) requires token_url, client_id, client_secret (resolved)',
-            });
-            return null;
-          }
-          oauth = McpOAuthClientCredentials(McpOAuthConfig(
-            tokenUrl: tokenUrl,
-            clientId: clientId,
-            clientSecret: clientSecret,
-            scopes: scopes.cast<String>(),
-          ));
-        } else {
-          // authorization_code: login browser + PKCE. client_id/secret
-          // opsional (public client + DCR). Secret tetap lewat SecretRef.
-          final serverUrl = rawOauth['server_url'] ?? url;
-          if (serverUrl is! String || serverUrl.isEmpty) {
-            _statuses.add({
-              'id': id,
-              'status': 'invalid',
-              'detail': 'oauth (authorization_code) requires server_url (default: server url)',
-            });
-            return null;
-          }
-          final clientId = rawOauth['client_id'] ?? '';
-          final clientSecret = rawOauth['client_secret'] ?? '';
-          if (clientId is! String || clientSecret is! String) {
-            _statuses.add({
-              'id': id,
-              'status': 'invalid',
-              'detail': 'oauth client_id/client_secret must be strings (resolved)',
-            });
-            return null;
-          }
-          final redirectPort = rawOauth['redirect_port'] ?? 0;
-          if (redirectPort is! int || redirectPort < 0 || redirectPort > 65535) {
-            _statuses.add({
-              'id': id,
-              'status': 'invalid',
-              'detail': 'oauth.redirect_port must be an integer 0-65535',
-            });
-            return null;
-          }
-          final authMethod = rawOauth['auth_method'] ?? 'auto';
-          if (authMethod is! String ||
-              !const {'auto', 'basic', 'post', 'none'}.contains(authMethod)) {
-            _statuses.add({
-              'id': id,
-              'status': 'invalid',
-              'detail': 'oauth.auth_method must be auto|basic|post|none',
-            });
-            return null;
-          }
-          final useDiscovery = rawOauth['use_discovery'] ?? true;
-          final usePkce = rawOauth['use_pkce'] ?? true;
-          if (useDiscovery is! bool || usePkce is! bool) {
-            _statuses.add({
-              'id': id,
-              'status': 'invalid',
-              'detail': 'oauth.use_discovery / use_pkce must be booleans',
-            });
-            return null;
-          }
-          final tokenStorePath = rawOauth['token_store'];
-          if (tokenStorePath != null && tokenStorePath is! String) {
-            _statuses.add({
-              'id': id,
-              'status': 'invalid',
-              'detail': 'oauth.token_store must be a file path string',
-            });
-            return null;
-          }
-          oauth = McpOAuthAuthorizationCode(
-            McpOAuthAuthorizationCodeConfig(
-              serverUrl: serverUrl,
-              authorizationUrl: rawOauth['authorization_url'] as String?,
-              tokenUrl: rawOauth['token_url'] as String?,
-              registrationUrl: rawOauth['registration_url'] as String?,
-              clientId: clientId,
-              clientSecret: clientSecret,
-              scopes: scopes.cast<String>(),
-              redirectPort: redirectPort,
-              authMethod: authMethod,
-              useDiscovery: useDiscovery,
-              usePkce: usePkce,
-              tokenStorePath: tokenStorePath as String?,
-            ),
-          );
-        }
+        oauth = _oauthFromCfg(
+          Map<String, dynamic>.from(rawOauth),
+          id,
+          url,
+        );
+      } on _McpConfigInvalid catch (error) {
+        _statuses.add({'id': id, 'status': 'invalid', 'detail': error.detail});
+        return null;
       } catch (error) {
         _statuses.add({'id': id, 'status': 'invalid', 'detail': 'oauth config invalid: $error'});
         return null;
       }
     }
-    if (answerServerRequests) {
-      return EnhancedHttpMcpClient(
-        baseUrl: url,
-        headers: Map<String, String>.from(rawHeaders),
-        protocolVersion: protocolVersion,
-        maxReadRetries: maxReadRetries,
-        oauth: oauth,
-        toolRegistry: _serverRequestTools(),
-      );
-    }
-    return HttpMcpClient(
-      baseUrl: url,
+    return _ResolvedHttpConfig(
+      url: url,
       headers: Map<String, String>.from(rawHeaders),
       protocolVersion: protocolVersion,
       maxReadRetries: maxReadRetries,
       oauth: oauth,
     );
   }
+
+  /// Membangun sumber token OAuth dari cfg['oauth']. Mendukung tiga grant:
+  /// client_credentials, authorization_code (PKCE + DCR), dan device_code
+  /// (RFC 8628, host headless). Konfigurasi salah -> [_McpConfigInvalid].
+  McpOAuthTokenSource? _oauthFromCfg(
+    Map<String, dynamic> rawOauth,
+    String id,
+    String url,
+  ) {
+    final grantType = rawOauth['grant_type'] ?? 'client_credentials';
+    if (grantType is! String ||
+        !const {
+          'client_credentials',
+          'authorization_code',
+          'device_code',
+        }.contains(grantType)) {
+      throw const _McpConfigInvalid(
+        'oauth.grant_type must be client_credentials, authorization_code, or device_code',
+      );
+    }
+    final scopes = rawOauth['scopes'] ?? const <String>[];
+    if (scopes is! List || scopes.any((s) => s is! String)) {
+      throw const _McpConfigInvalid('oauth.scopes must be a list of strings');
+    }
+    if (grantType == 'client_credentials') {
+      final tokenUrl = rawOauth['token_url'];
+      final clientId = rawOauth['client_id'];
+      final clientSecret = rawOauth['client_secret'];
+      if (tokenUrl is! String ||
+          clientId is! String ||
+          clientSecret is! String) {
+        throw const _McpConfigInvalid(
+          'oauth (client_credentials) requires token_url, client_id, client_secret (resolved)',
+        );
+      }
+      return McpOAuthClientCredentials(McpOAuthConfig(
+        tokenUrl: tokenUrl,
+        clientId: clientId,
+        clientSecret: clientSecret,
+        scopes: scopes.cast<String>(),
+      ));
+    }
+    if (grantType == 'device_code') {
+      // RFC 8628: klien meminta device_code dari device endpoint lalu poll
+      // token endpoint sampai operator menyetujui user_code. Secret tetap
+      // opsional (confidential client boleh, public client tanpa secret).
+      final deviceAuthUrl = rawOauth['device_auth_url'];
+      final tokenUrl = rawOauth['token_url'];
+      final clientId = rawOauth['client_id'];
+      if (deviceAuthUrl is! String || deviceAuthUrl.isEmpty) {
+        throw const _McpConfigInvalid(
+          'oauth (device_code) requires device_auth_url',
+        );
+      }
+      if (tokenUrl is! String || tokenUrl.isEmpty) {
+        throw const _McpConfigInvalid('oauth (device_code) requires token_url');
+      }
+      if (clientId is! String || clientId.isEmpty) {
+        throw const _McpConfigInvalid('oauth (device_code) requires client_id');
+      }
+      final clientSecret = rawOauth['client_secret'] ?? '';
+      if (clientSecret is! String) {
+        throw const _McpConfigInvalid(
+          'oauth client_secret must be a string (resolved)',
+        );
+      }
+      return McpOAuthDeviceCode(McpOAuthDeviceCodeConfig(
+        deviceAuthUrl: deviceAuthUrl,
+        tokenUrl: tokenUrl,
+        clientId: clientId,
+        clientSecret: clientSecret,
+        scopes: scopes.cast<String>(),
+      ));
+    }
+    // authorization_code: login browser + PKCE. client_id/secret
+    // opsional (public client + DCR). Secret tetap lewat SecretRef.
+    final serverUrl = rawOauth['server_url'] ?? url;
+    if (serverUrl is! String || serverUrl.isEmpty) {
+      throw const _McpConfigInvalid(
+        'oauth (authorization_code) requires server_url (default: server url)',
+      );
+    }
+    final clientId = rawOauth['client_id'] ?? '';
+    final clientSecret = rawOauth['client_secret'] ?? '';
+    if (clientId is! String || clientSecret is! String) {
+      throw const _McpConfigInvalid(
+        'oauth client_id/client_secret must be strings (resolved)',
+      );
+    }
+    final redirectPort = rawOauth['redirect_port'] ?? 0;
+    if (redirectPort is! int || redirectPort < 0 || redirectPort > 65535) {
+      throw const _McpConfigInvalid(
+        'oauth.redirect_port must be an integer 0-65535',
+      );
+    }
+    final authMethod = rawOauth['auth_method'] ?? 'auto';
+    if (authMethod is! String ||
+        !const {'auto', 'basic', 'post', 'none'}.contains(authMethod)) {
+      throw const _McpConfigInvalid(
+        'oauth.auth_method must be auto|basic|post|none',
+      );
+    }
+    final useDiscovery = rawOauth['use_discovery'] ?? true;
+    final usePkce = rawOauth['use_pkce'] ?? true;
+    if (useDiscovery is! bool || usePkce is! bool) {
+      throw const _McpConfigInvalid(
+        'oauth.use_discovery / use_pkce must be booleans',
+      );
+    }
+    final tokenStorePath = rawOauth['token_store'];
+    if (tokenStorePath != null && tokenStorePath is! String) {
+      throw const _McpConfigInvalid(
+        'oauth.token_store must be a file path string',
+      );
+    }
+    return McpOAuthAuthorizationCode(
+      McpOAuthAuthorizationCodeConfig(
+        serverUrl: serverUrl,
+        authorizationUrl: rawOauth['authorization_url'] as String?,
+        tokenUrl: rawOauth['token_url'] as String?,
+        registrationUrl: rawOauth['registration_url'] as String?,
+        clientId: clientId,
+        clientSecret: clientSecret,
+        scopes: scopes.cast<String>(),
+        redirectPort: redirectPort,
+        authMethod: authMethod,
+        useDiscovery: useDiscovery,
+        usePkce: usePkce,
+        tokenStorePath: tokenStorePath as String?,
+      ),
+    );
+  }
+
+  /// Kapabilitas prompts/resources sebagai tool agent. Fail-closed tiga
+  /// lapis: (1) flag expose (default true), (2) nama derived wajib ada di
+  /// allowlist operator, (3) probe kapabilitas saat load — null berarti
+  /// server tidak mendukung dan tidak ada tool hantu yang teregistrasi.
+  Future<List<Tool>> _extrasTools({
+    required String id,
+    required McpToolServer client,
+    required Set<String> allow,
+    required String risk,
+    required bool exposePrompts,
+    required bool exposeResources,
+  }) async {
+    final extras = <Tool>[];
+    final capability =
+        client is McpCapabilityServer ? client : null;
+    final promptsNameList = 'mcp_${id}_prompts_list';
+    final promptsNameGet = 'mcp_${id}_prompt_get';
+    final resourcesNameList = 'mcp_${id}_resources_list';
+    final resourcesNameRead = 'mcp_${id}_resource_read';
+    if (exposePrompts &&
+        (allow.contains(promptsNameList) || allow.contains(promptsNameGet))) {
+      final promptsAvailable = await capability?.listPromptsSafe() != null;
+      if (promptsAvailable) {
+        if (allow.contains(promptsNameList)) {
+          extras.add(McpPromptsListTool(
+            client: capability!,
+            serverId: id,
+            risk: risk,
+          ));
+        }
+        if (allow.contains(promptsNameGet)) {
+          extras.add(McpPromptGetTool(
+            client: capability!,
+            serverId: id,
+            risk: risk,
+          ));
+        }
+      }
+    }
+    if (exposeResources &&
+        (allow.contains(resourcesNameList) ||
+            allow.contains(resourcesNameRead))) {
+      final resourcesAvailable = await capability?.listResourcesSafe() != null;
+      if (resourcesAvailable) {
+        if (allow.contains(resourcesNameList)) {
+          extras.add(McpResourcesListTool(
+            client: capability!,
+            serverId: id,
+            risk: risk,
+          ));
+        }
+        if (allow.contains(resourcesNameRead)) {
+          extras.add(McpResourceReadTool(
+            client: capability!,
+            serverId: id,
+            risk: risk,
+          ));
+        }
+      }
+    }
+    return extras;
+  }
+
 
   Future<String?> _privateWorkspace(String id) async {
     try {

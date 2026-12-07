@@ -4,9 +4,20 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'legacy_sse_client.dart';
 import 'oauth.dart';
 import 'transport.dart';
-import 'stdio_client.dart' show McpCallResult, McpRoot, McpToolInfo, McpToolServer;
+import 'stdio_client.dart'
+    show
+        McpCallResult,
+        McpCapabilityParser,
+        McpCapabilityServer,
+        McpPromptInfo,
+        McpPromptResult,
+        McpResourceInfo,
+        McpResourceReadResult,
+        McpRoot,
+        McpToolInfo;
 
 /// MCP client over Streamable HTTP (JSON-RPC POST, optional SSE responses).
 ///
@@ -16,7 +27,7 @@ import 'stdio_client.dart' show McpCallResult, McpRoot, McpToolInfo, McpToolServ
 /// - accepts single JSON, JSON batch, and text/event-stream responses;
 /// - collects server notifications that arrive alongside responses;
 /// - terminates the session with a best-effort DELETE on close.
-class HttpMcpClient implements McpTransport, McpToolServer {
+class HttpMcpClient implements McpTransport, McpCapabilityServer {
   HttpMcpClient({
     required this.baseUrl,
     this.headers = const {},
@@ -123,6 +134,8 @@ class HttpMcpClient implements McpTransport, McpToolServer {
   bool _protocolNegotiated = false;
   bool _recovering = false;
   bool _oauthRefreshing = false;
+  bool _stepUpInProgress = false;
+  final _stepUpGrantedScopes = <String>{};
   String? _authToken;
   int _eventStreamReconnectAttempts = 0;
   static const int _maxEventStreamReconnects = 3;
@@ -166,6 +179,30 @@ class HttpMcpClient implements McpTransport, McpToolServer {
   /// Live stream of notifications received from POST responses or GET SSE.
   Stream<Map<String, dynamic>> get serverEvents => _serverEventController.stream;
 
+  /// Indikator bahwa endpoint menolak Streamable HTTP (POST initialize
+  /// 404/405 tanpa session) — dipakai loader untuk mencoba fallback transport
+  /// legacy HTTP+SSE (spec 2024-11-05).
+  var _transportMismatch = false;
+
+  /// True bila [error] berasal dari deteksi endpoint legacy HTTP+SSE.
+  static bool isLegacyRequired(Object error) => error is McpLegacySseRequired;
+
+  /// Mengambil nilai parameter `scope` dari header `WWW-Authenticate`
+  /// (contoh: `Bearer error="insufficient_scope", scope="repo read:user"`).
+  /// Mengembalikan daftar kosong bila header tidak mengandung scope.
+  static List<String> parseWwwAuthenticateScopes(String? header) {
+    if (header == null || header.isEmpty) return const [];
+    final match = RegExp('scope\\s*=\\s*"([^"]*)"').firstMatch(header);
+    final raw = match?.group(1) ??
+        RegExp('scope\\s*=\\s*([^,"]+)').firstMatch(header)?.group(1);
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(RegExp(r'\s+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
   @override
   Future<void> start() async {
     if (_closed) throw StateError('MCP HTTP client is closed');
@@ -180,6 +217,7 @@ class HttpMcpClient implements McpTransport, McpToolServer {
   }
 
   Future<void> _start() async {
+    _transportMismatch = false;
     try {
       Map<String, dynamic> init;
       try {
@@ -187,8 +225,18 @@ class HttpMcpClient implements McpTransport, McpToolServer {
       } catch (_) {
         if (preferredModernProtocolVersion == protocolVersion) rethrow;
         _sessionId = null;
-        init = await _initializeHandshake(protocolVersion);
+        try {
+          init = await _initializeHandshake(protocolVersion);
+        } catch (_) {
+          if (_transportMismatch) {
+            throw const McpLegacySseRequired(
+              'endpoint rejected Streamable HTTP initialize (HTTP 404/405)',
+            );
+          }
+          rethrow;
+        }
       }
+      _transportMismatch = false;
       final selectedVersion = init['protocolVersion'];
       if (selectedVersion != null) {
         if (selectedVersion is! String ||
@@ -588,6 +636,83 @@ class HttpMcpClient implements McpTransport, McpToolServer {
     }
   }
 
+  /// Kapabilitas prompts (fase prompts/resources): validasi identik dengan
+  /// StdioMcpClient lewat parser bersama.
+  Future<List<McpPromptInfo>> listPrompts() async {
+    return McpCapabilityParser.parsePromptsList(await _send('prompts/list'));
+  }
+
+  Future<McpPromptResult> getPrompt(
+    String name, {
+    Map<String, String>? arguments,
+  }) async {
+    if (name.isEmpty || name.length > 96) {
+      throw ArgumentError('invalid MCP prompt name');
+    }
+    return McpCapabilityParser.parsePromptGet(
+      await _send('prompts/get', {
+        'name': name,
+        if (arguments != null && arguments.isNotEmpty) 'arguments': arguments,
+      }),
+    );
+  }
+
+  /// Kapabilitas resources: daftar + baca konten teks (cap parser bersama).
+  Future<List<McpResourceInfo>> listResources() async {
+    return McpCapabilityParser.parseResourcesList(
+      await _send('resources/list'),
+    );
+  }
+
+  Future<McpResourceReadResult> readResource(String uri) async {
+    if (uri.isEmpty || uri.length > 2048) {
+      throw ArgumentError('invalid MCP resource uri');
+    }
+    return McpCapabilityParser.parseResourceRead(
+      await _send('resources/read', {'uri': uri}),
+      uri,
+    );
+  }
+
+  @override
+  Future<List<McpPromptInfo>?> listPromptsSafe() async {
+    try {
+      return await listPrompts();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<McpPromptResult?> getPromptSafe(
+    String name,
+    Map<String, String> arguments,
+  ) async {
+    try {
+      return await getPrompt(name, arguments: arguments);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<McpResourceInfo>?> listResourcesSafe() async {
+    try {
+      return await listResources();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<McpResourceReadResult?> readResourceSafe(String uri) async {
+    try {
+      return await readResource(uri);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>> _send(
     String method, [
     Map<String, dynamic>? params,
@@ -729,7 +854,44 @@ class HttpMcpClient implements McpTransport, McpToolServer {
         _oauthRefreshing = false;
       }
     }
+    if (response.statusCode == 403 &&
+        oauth != null &&
+        !_stepUpInProgress &&
+        !_closed) {
+      // RFC 9728 §7.5: token sah tetapi scope kurang. Minta sumber token
+      // menaikkan scope lalu replay sekali; guard + set scope yang sudah
+      // dikabulkan mencegah loop tanpa batas.
+      final required = parseWwwAuthenticateScopes(
+        response.headers['www-authenticate'],
+      );
+      final fresh =
+          required.where((s) => !_stepUpGrantedScopes.contains(s)).toList();
+      if (fresh.isNotEmpty && oauth!.supportsStepUp) {
+        _stepUpInProgress = true;
+        try {
+          final ok = await oauth!.stepUpScopes(fresh);
+          if (ok) {
+            _stepUpGrantedScopes.addAll(fresh);
+            _authToken = await oauth!.token();
+            _retainObserved(transportErrors, {
+              'error': 'MCP HTTP 403; OAuth scope dinaikkan (step-up)',
+              'at': DateTime.now().toUtc().toIso8601String(),
+            });
+            return await _post(body, retryable: retryable);
+          }
+        } finally {
+          _stepUpInProgress = false;
+        }
+      }
+    }
     if (response.statusCode >= 400) {
+      if ((response.statusCode == 404 || response.statusCode == 405) &&
+          _sessionId == null &&
+          body['method'] == 'initialize') {
+        // Endpoint tidak mengenali POST JSON-RPC — kandidat kuat server
+        // legacy HTTP+SSE; _start mengubahnya menjadi McpLegacySseRequired.
+        _transportMismatch = true;
+      }
       final detail = response.body.length > 1000
           ? response.body.substring(0, 1000)
           : response.body;

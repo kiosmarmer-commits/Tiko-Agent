@@ -245,6 +245,127 @@ mcp:
       expect(server.oauthUsePkce, isFalse);
     });
 
+    test('mcp oauth authorization_code: client_id URL CIMD diterima, mentah >128 ditolak', () {
+      final (cfg, issues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: acme
+      type: http
+      url: https://mcp.acme.example/mcp
+      allow: [search]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        client_id: https://mcp.acme.example/.well-known/oauth-client
+''');
+      expect(issues.where((issue) => issue.fatal), isEmpty, reason: '$issues');
+      expect(cfg.mcpServers.single.oauthClientId,
+          'https://mcp.acme.example/.well-known/oauth-client');
+
+      final (_, badLen) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: acme
+      type: http
+      url: https://mcp.acme.example/mcp
+      allow: [search]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        client_id: ${'a' * 129}
+''');
+      expect(
+          badLen.any((i) =>
+              i.fatal && i.path == 'mcp.servers[0].oauth.client_id'),
+          isTrue,
+          reason: '$badLen');
+
+      final (_, badUrl) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: acme
+      type: http
+      url: https://mcp.acme.example/mcp
+      allow: [search]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        client_id: https://user@acme.example/client#frag
+''');
+      expect(
+          badUrl.any((i) =>
+              i.fatal && i.path == 'mcp.servers[0].oauth.client_id'),
+          isTrue,
+          reason: '$badUrl');
+    });
+
+    test('mcp oauth device_code: device_auth_url + token_url + client_id, '
+        'secret opsional', () {
+      final (cfg, issues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: ghdev
+      type: http
+      url: https://mcp.githubcopilot.example.test/mcp
+      allow: [list_prs]
+      risk: high
+      expose_prompts: false
+      oauth:
+        grant_type: device_code
+        device_auth_url: https://github.com/login/device/code
+        token_url: https://github.com/login/oauth/access_token
+        client_id: tiko-cli
+        scopes: [repo]
+''');
+      expect(issues.where((issue) => issue.fatal), isEmpty, reason: '$issues');
+      final server = cfg.mcpServers.single;
+      expect(server.oauthGrantType, 'device_code');
+      expect(server.hasOauth, isTrue);
+      expect(
+          server.oauthDeviceAuthUrl, 'https://github.com/login/device/code');
+      expect(
+          server.oauthTokenUrl, 'https://github.com/login/oauth/access_token');
+      expect(server.oauthClientId, 'tiko-cli');
+      expect(server.oauthClientSecretRef, isNull);
+      expect(server.oauthScopes, ['repo']);
+      expect(server.exposePrompts, isFalse);
+      expect(server.exposeResources, isTrue);
+    });
+
+    test('mcp oauth device_code: tanpa device_auth_url ditolak; expose flag '
+        'non-bool ditolak', () {
+      final (badDevice, deviceIssues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: srv
+      type: http
+      url: https://mcp.example.com/mcp
+      allow: [t]
+      oauth:
+        grant_type: device_code
+        token_url: https://example.com/token
+        client_id: tiko-cli
+''');
+      expect(
+          deviceIssues.map((i) => i.path),
+          contains('mcp.servers[0].oauth.device_auth_url'));
+      expect(badDevice.mcpServers, isEmpty);
+
+      final (badFlag, flagIssues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: srv
+      type: http
+      url: https://mcp.example.com/mcp
+      allow: [t]
+      expose_resources: "yes"
+''');
+      expect(
+          flagIssues.map((i) => i.path),
+          contains('mcp.servers[0].expose_resources'));
+      expect(badFlag.mcpServers, isEmpty);
+    });
+
     test('mcp oauth: grant_type/redirect_port/auth_method tidak valid ditolak', () {
       final (badGrant, grantIssues) = TikoConfig.parse('''
 mcp:

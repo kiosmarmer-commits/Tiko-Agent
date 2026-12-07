@@ -51,7 +51,22 @@ class McpOAuthAuthorizationCodeConfig {
     if (authorizationUrl != null) _validateUrl(authorizationUrl!, 'authorizationUrl');
     if (tokenUrl != null) _validateUrl(tokenUrl!, 'tokenUrl');
     if (registrationUrl != null) _validateUrl(registrationUrl!, 'registrationUrl');
-    if (clientId.length > 128) {
+    if (clientId.startsWith('https://')) {
+      // CIMD (draft-ietf-oauth-client-id-metadata-document): client_id adalah
+      // URL dokumen metadata klien — wajib HTTPS murni, maksimal 2048.
+      if (clientId.length > 2048) {
+        throw ArgumentError.value(clientId, 'clientId', 'Expected ≤2048 chars');
+      }
+      final uri = Uri.tryParse(clientId);
+      if (uri == null ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasFragment ||
+          RegExp(r'[\x00-\x20\x7F]').hasMatch(clientId)) {
+        throw ArgumentError.value(
+            clientId, 'clientId', 'Expected a safe HTTPS URL');
+      }
+    } else if (clientId.length > 128) {
       throw ArgumentError.value(clientId, 'clientId', 'Expected 0-128 chars');
     }
     if (clientSecret.length > 2048) {
@@ -182,6 +197,16 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   DateTime _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _loaded = false;
 
+  /// Scope efektif: konfigurasi + hasil step-up (RFC 9728 §7.5). Null =
+  /// belum ada kenaikan scope.
+  List<String>? _stepUpScopes;
+
+  List<String> get _effectiveScopes => _stepUpScopes ?? config.scopes;
+
+  /// Hasil CIMD (draft-ietf-oauth-client-id-metadata-document) bila
+  /// `client_id` adalah URL HTTPS — diambil sekali dan divalidasi fail-closed.
+  Map<String, dynamic>? clientMetadata;
+
   /// Hasil DCR (RFC 7591) bila registrasi dinamis dilakukan.
   Map<String, dynamic>? registration;
 
@@ -255,6 +280,25 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     // pengguna tidak hilang setelah satu 401.
     _cachedToken = null;
     _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  @override
+  bool get supportsStepUp => true;
+
+  @override
+  Future<bool> stepUpScopes(List<String> additionalScopes) async {
+    final fresh = additionalScopes
+        .where((s) => !_effectiveScopes.contains(s))
+        .toList(growable: false);
+    if (fresh.isEmpty) return true;
+    final merged = [..._effectiveScopes, ...fresh];
+    if (merged.length > 32 ||
+        merged.any((s) => s.trim().isEmpty || s.length > 128)) {
+      return false;
+    }
+    _stepUpScopes = merged;
+    invalidate();
+    return true;
   }
 
   /// Menyuntikkan redirect otorisasi dari luar (dipakai test atau host yang
@@ -423,6 +467,93 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   }
 
   // ---------------------------------------------------------------------------
+  // Client ID Metadata Document (CIMD)
+  // ---------------------------------------------------------------------------
+
+  /// Bila `client_id` adalah URL HTTPS, dokumen metadata klien diambil
+  /// sekali dan divalidasi fail-closed: `client_id` di dokumen harus cocok
+  /// dengan URL, `redirect_uris` (bila ada) harus memuat loopback, dan
+  /// ukuran dokumen dibatasi. Gagal -> alur berhenti dengan pesan jelas.
+  Future<void> _ensureClientMetadata() async {
+    final id = config.clientId;
+    if (!id.startsWith('https://') || clientMetadata != null) return;
+    fetchCount += 1;
+    final http.Response res;
+    try {
+      res = await _client
+          .get(Uri.parse(id), headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 10));
+    } catch (error) {
+      throw McpOAuthFlowException(
+        'Client ID Metadata Document tidak dapat diambil: $error',
+        code: 'cimd_failed',
+      );
+    }
+    if (res.statusCode != 200) {
+      throw McpOAuthFlowException(
+        'Client ID Metadata Document HTTP ${res.statusCode}',
+        code: 'cimd_failed',
+      );
+    }
+    final body = utf8.decode(res.bodyBytes, allowMalformed: true);
+    if (body.length > 131072) {
+      throw const McpOAuthFlowException(
+        'Client ID Metadata Document melebihi 128 KiB',
+        code: 'cimd_failed',
+      );
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const McpOAuthFlowException(
+        'Client ID Metadata Document bukan objek JSON',
+        code: 'cimd_failed',
+      );
+    }
+    if (decoded['client_id'] != id) {
+      throw const McpOAuthFlowException(
+        'client_id di Metadata Document tidak cocok dengan URL client_id',
+        code: 'cimd_failed',
+      );
+    }
+    final redirectUris = decoded['redirect_uris'];
+    if (redirectUris != null) {
+      if (redirectUris is! List || redirectUris.any((u) => u is! String)) {
+        throw const McpOAuthFlowException(
+          'redirect_uris di Metadata Document tidak valid',
+          code: 'cimd_failed',
+        );
+      }
+      final hasLoopback = redirectUris.whereType<String>().any((u) {
+        final parsed = Uri.tryParse(u);
+        return parsed != null &&
+            parsed.scheme == 'http' &&
+            const {'127.0.0.1', 'localhost'}.contains(parsed.host);
+      });
+      if (!hasLoopback) {
+        throw const McpOAuthFlowException(
+          'redirect_uris di Metadata Document tidak memuat loopback — '
+          'redirect loopback Tiko akan ditolak authorization server',
+          code: 'cimd_failed',
+        );
+      }
+    }
+    clientMetadata = decoded;
+  }
+
+  /// Metode autentikasi klien efektif: `auto` memperhitungkan
+  /// `token_endpoint_auth_method` dari Metadata Document (CIMD).
+  String get _resolvedAuthMethod {
+    if (config.authMethod != 'auto') return config.authMethod;
+    final docMethod = clientMetadata?['token_endpoint_auth_method'];
+    if (docMethod == 'client_secret_post') return 'post';
+    if (docMethod == 'client_secret_basic') {
+      return config.clientSecret.isNotEmpty ? 'basic' : 'none';
+    }
+    if (docMethod == 'none') return 'none';
+    return config.clientSecret.isNotEmpty ? 'basic' : 'none';
+  }
+
+  // ---------------------------------------------------------------------------
   // Dynamic Client Registration (RFC 7591)
   // ---------------------------------------------------------------------------
 
@@ -441,7 +572,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
             'grant_types': ['authorization_code', 'refresh_token'],
             'response_types': ['code'],
             'token_endpoint_auth_method': 'none',
-            if (config.scopes.isNotEmpty) 'scope': config.scopes.join(' '),
+            if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
           }),
         )
         .timeout(const Duration(seconds: 15));
@@ -492,6 +623,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
       );
     }
     _tokenEndpoint = tokenEndpoint;
+    await _ensureClientMetadata();
 
     // 2. Redirect loopback. Mode injected (host/test menyuntik redirect lewat
     // [completeCallback]) dipakai bila callback otorisasi disediakan atau
@@ -559,7 +691,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
         'client_id': clientId,
         'redirect_uri': redirectUri,
         'state': state,
-        if (config.scopes.isNotEmpty) 'scope': config.scopes.join(' '),
+        if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
         'resource': config.serverUrl,
         if (useS256 && verifier != null)
           'code_challenge': pkceChallenge(verifier),
@@ -641,10 +773,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     required String clientId,
     required String clientSecret,
   }) {
-    var method = config.authMethod;
-    if (method == 'auto') {
-      method = clientSecret.isNotEmpty ? 'basic' : 'none';
-    }
+    final method = _resolvedAuthMethod;
     switch (method) {
       case 'basic':
         final basic =
@@ -661,10 +790,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     required String clientId,
     required String clientSecret,
   }) {
-    var method = config.authMethod;
-    if (method == 'auto') {
-      method = clientSecret.isNotEmpty ? 'basic' : 'none';
-    }
+    final method = _resolvedAuthMethod;
     switch (method) {
       case 'post':
         return {'client_id': clientId, 'client_secret': clientSecret};
@@ -720,7 +846,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     final form = <String, String>{
       'grant_type': 'refresh_token',
       'refresh_token': _refreshToken!,
-      if (config.scopes.isNotEmpty) 'scope': config.scopes.join(' '),
+      if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
       ..._clientAuthBody(clientId: clientId, clientSecret: clientSecret),
     };
     final res = await _client

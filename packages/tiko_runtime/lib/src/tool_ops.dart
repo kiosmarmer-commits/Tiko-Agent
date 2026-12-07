@@ -220,6 +220,35 @@ class ToolOps {
       }
       Map<String, dynamic>? resolvedOauth;
       if (server.hasOauth &&
+          server.oauthGrantType == 'device_code') {
+        // RFC 8628: device_auth_url + token_url + client_id wajib; secret
+        // opsional (public client). Polling ditangani McpOAuthDeviceCode.
+        String? resolvedSecret;
+        if (server.oauthClientSecretRef != null) {
+          resolvedSecret = TikoConfig.resolveSecretRef(
+            server.oauthClientSecretRef!,
+            env: _rt.mcpEnvironment,
+          );
+          if (resolvedSecret == null) missingSecret = true;
+        }
+        final deviceAuthUrl = server.oauthDeviceAuthUrl;
+        final tokenUrl = server.oauthTokenUrl;
+        final clientId = server.oauthClientId;
+        if (deviceAuthUrl == null ||
+            tokenUrl == null ||
+            clientId == null) {
+          missingSecret = true;
+        } else {
+          resolvedOauth = {
+            'grant_type': 'device_code',
+            'device_auth_url': deviceAuthUrl,
+            'token_url': tokenUrl,
+            'client_id': clientId,
+            if (resolvedSecret != null) 'client_secret': resolvedSecret,
+            if (server.oauthScopes.isNotEmpty) 'scopes': server.oauthScopes,
+          };
+        }
+      } else if (server.hasOauth &&
           server.oauthGrantType == 'authorization_code') {
         // Public client + DCR: secret opsional; bila diisi wajib resolvable.
         String? resolvedSecret;
@@ -287,6 +316,8 @@ class ToolOps {
         if (missingSecret) 'disabled_reason': 'one or more MCP SecretRefs are unset',
         'environment': resolvedEnvironment,
         'headers': resolvedHeaders,
+        'expose_prompts': server.exposePrompts,
+        'expose_resources': server.exposeResources,
         if (resolvedOauth != null) 'oauth': resolvedOauth,
       });
     }

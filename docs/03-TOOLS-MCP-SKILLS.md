@@ -126,12 +126,52 @@ Setiap proxy diberi nama `mcp_<serverId>_<originalToolName>`. Built-in tidak dap
    (`McpOAuthAuthorizationCode`). Kompatibel dengan server ber-OAuth seperti
    Google Workspace/Gmail (yang tidak menyediakan DCR — pakai client_id
    statis) dan Notion/Slack. Lihat docs/36 untuk panduan per server.
-4. **GET SSE resume** — client menyimpan `Last-Event-ID` dan mengirimkannya
+4. **OAuth device_code (RFC 8628)** (host headless tanpa browser) —
+   `oauth.grant_type: device_code`; butuh `device_auth_url` + `token_url` +
+   `client_id` (secret opsional). Klien mem-poll token endpoint sampai
+   operator menyetujui `user_code` di `verification_uri` dari perangkat lain
+   (`McpOAuthDeviceCode`; `slow_down` dihormati +5 detik, `expired_token`/
+   `access_denied` gagal permanen). Cocok untuk server CLI seperti GitHub
+   Copilot MCP atau server OAuth lama tanpa DCR.
+5. **GET SSE resume** — client menyimpan `Last-Event-ID` dan mengirimkannya
    pada (re)connect sehingga server dapat me-resume stream notifikasi.
+6. **CIMD (Client ID Metadata Documents)** — pada grant `authorization_code`,
+   `client_id` boleh berupa URL HTTPS (≤2048 karakter). Dokumen metadata
+   klien diambil sekali di awal alur interaktif dan divalidasi fail-closed:
+   HTTP 200, ≤128 KiB, objek JSON, `client_id` di dokumen harus cocok dengan
+   URL, dan `redirect_uris` (bila ada) harus memuat loopback
+   `http://127.0.0.1|localhost`. `token_endpoint_auth_method` di dokumen
+   menentukan metode autentikasi klien efektif bila `auth_method: auto`
+   (`none`, `client_secret_post`, `client_secret_basic`). Ini membuka
+   kompatibilitas dengan server yang *hanya* menerima registrasi CIMD
+   (direkomendasikan spec 2025-11-25) tanpa DCR maupun client_id statis.
+7. **Step-up authorization (RFC 9728 §7.5)** — bila server menjawab 403
+   `insufficient_scope` (header `WWW-Authenticate: Bearer ... scope="..."`),
+   `HttpMcpClient` meminta sumber token (client_credentials,
+   authorization_code, maupun device_code) menaikkan scope: scope lama dan
+   baru digabung (maks 32), token lama dibuang, lalu request direplay sekali
+   dengan token baru. Guard + set scope yang sudah dikabulkan mencegah loop
+   tanpa batas bila server tetap menolak.
 
-**Belum didukung:** Client ID Metadata Documents (CIMD, metode registrasi
- yang disarankan spec 2025-11-25; DCR masih jalur fallback valid per spec),
- OAuth device-code grant, step-up authorization. Retry `tools/call` sengaja
+**Transport legacy HTTP+SSE (spec 2024-11-05):** bila endpoint menolak
+ Streamable HTTP (POST `initialize` 404/405), `HttpMcpClient` melempar
+ `McpLegacySseRequired` dan `McpToolLoader` otomatis mencoba fallback
+ `LegacySseMcpClient` (GET stream SSE → `event: endpoint` → POST JSON-RPC ke
+ endpoint yang diumumkan server, respons dikirim lewat stream SSE yang sama).
+ Status server menandai `'transport': 'legacy-sse'`. Endpoint POST wajib
+ same-origin dengan baseUrl (anti exfiltration) dan output tetap dibungkus
+ envelope `untrusted_data`.
+
+**Kapabilitas prompts/resources sebagai tool agent:** server yang
+ mengekspos kapabilitas `prompts`/`resources` mendapat tool tambahan
+ `mcp_<id>_prompts_list`, `mcp_<id>_prompt_get`, `mcp_<id>_resources_list`,
+ `mcp_<id>_resource_read` — didaftarkan hanya bila nama derived ada di
+ allowlist operator DAN probe kapabilitas saat load berhasil; flag
+ `expose_prompts`/`expose_resources` (default `true`) mematikan semuanya
+ sekaligus. Output dibungkus envelope `untrusted_data` (parser bersama
+ `McpCapabilityParser` untuk kedua transport; cap 100k karakter).
+
+**Belum didukung:** Retry `tools/call` sengaja
  tidak transparan karena operasi bisa non-idempotent. URL HTTP
  admin-configured menolak user-info/fragment/control chars, tetapi loader
  tidak menerapkan `SsrfGuard`; hanya operator tepercaya boleh mengubah URL

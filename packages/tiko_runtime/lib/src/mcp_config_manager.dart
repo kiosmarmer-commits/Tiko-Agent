@@ -62,12 +62,15 @@ class McpConfigManager {
   ///   protocol_version?, oauth_grant_type?, oauth_token_url?,
   ///   oauth_client_id?, oauth_client_secret?, oauth_scopes?,
   ///   oauth_server_url?, oauth_authorization_url?, oauth_registration_url?,
-  ///   oauth_redirect_port?, oauth_auth_method?, oauth_use_discovery?,
-  ///   oauth_use_pkce?}`.
+  ///   oauth_device_auth_url?, oauth_redirect_port?, oauth_auth_method?,
+  ///   oauth_use_discovery?, oauth_use_pkce?, expose_prompts?,
+  ///   expose_resources?}`.
   ///
   /// Grant `client_credentials` (default) butuh token_url + client_id;
   /// grant `authorization_code` (login browser + PKCE + DCR) membolehkan
-  /// keduanya kosong (discovery RFC 9728 + registrasi dinamis RFC 7591).
+  /// keduanya kosong (discovery RFC 9728 + registrasi dinamis RFC 7591);
+  /// grant `device_code` (RFC 8628) butuh device_auth_url + token_url +
+  /// client_id (secret opsional).
   ///
   /// Nilai header/env/secret plaintext otomatis dipindah ke env file 0600
   /// dan config hanya menyimpan SecretRef `env:VAR`.
@@ -200,13 +203,23 @@ class McpConfigManager {
 
     final oauthGrantType =
         (body['oauth_grant_type'] as String?)?.trim() ?? 'client_credentials';
-    if (!const {'client_credentials', 'authorization_code'}
+    if (!const {'client_credentials', 'authorization_code', 'device_code'}
         .contains(oauthGrantType)) {
       throw ArgumentError(
-        "oauth_grant_type harus 'client_credentials' atau 'authorization_code'",
+        "oauth_grant_type harus 'client_credentials', 'authorization_code', "
+        "atau 'device_code'",
       );
     }
     final isAuthCode = oauthGrantType == 'authorization_code';
+    final isDeviceCode = oauthGrantType == 'device_code';
+    final oauthDeviceAuthUrl =
+        (body['oauth_device_auth_url'] as String?)?.trim() ?? '';
+    final exposePrompts = body['expose_prompts'] is bool
+        ? body['expose_prompts'] as bool
+        : true;
+    final exposeResources = body['expose_resources'] is bool
+        ? body['expose_resources'] as bool
+        : true;
     final oauthTokenUrl = (body['oauth_token_url'] as String?)?.trim() ?? '';
     final oauthClientId = (body['oauth_client_id'] as String?)?.trim() ?? '';
     var oauthSecretRef = (body['oauth_client_secret_ref'] as String?)?.trim() ?? '';
@@ -240,10 +253,21 @@ class McpConfigManager {
       throw ArgumentError('oauth_redirect_port harus bilangan bulat 0-65535');
     }
     final hasOauthInput = isAuthCode ||
+        isDeviceCode ||
         oauthTokenUrl.isNotEmpty ||
         oauthClientId.isNotEmpty ||
         oauthScopes.isNotEmpty;
+    if (isDeviceCode &&
+        (oauthDeviceAuthUrl.isEmpty ||
+            oauthTokenUrl.isEmpty ||
+            oauthClientId.isEmpty)) {
+      throw ArgumentError(
+        'OAuth device_code butuh oauth_device_auth_url, oauth_token_url, '
+        'dan oauth_client_id sekaligus',
+      );
+    }
     if (!isAuthCode &&
+        !isDeviceCode &&
         hasOauthInput &&
         (oauthTokenUrl.isEmpty || oauthClientId.isEmpty)) {
       throw ArgumentError(
@@ -272,6 +296,7 @@ class McpConfigManager {
     }
     validateOptionalUrl(oauthAuthorizationUrl, 'oauth_authorization_url');
     validateOptionalUrl(oauthRegistrationUrl, 'oauth_registration_url');
+    validateOptionalUrl(oauthDeviceAuthUrl, 'oauth_device_auth_url');
     if (oauthTokenUrl.isNotEmpty) {
       final uri = Uri.tryParse(oauthTokenUrl);
       if (uri == null ||
@@ -286,8 +311,27 @@ class McpConfigManager {
         );
       }
     }
-    if (oauthClientId.length > 128) {
-      throw ArgumentError('oauth_client_id maksimal 128 karakter');
+    final cimdClientId = isAuthCode && oauthClientId.startsWith('https://');
+    if (oauthClientId.length > (cimdClientId ? 2048 : 128)) {
+      throw ArgumentError(
+        cimdClientId
+            ? 'oauth_client_id URL CIMD maksimal 2048 karakter'
+            : 'oauth_client_id maksimal 128 karakter',
+      );
+    }
+    if (cimdClientId) {
+      final parsed = Uri.tryParse(oauthClientId);
+      if (parsed == null ||
+          parsed.scheme != 'https' ||
+          parsed.host.isEmpty ||
+          parsed.userInfo.isNotEmpty ||
+          parsed.hasFragment ||
+          RegExp(r'[\x00-\x20\x7F]').hasMatch(oauthClientId)) {
+        throw ArgumentError(
+          'oauth_client_id CIMD harus URL HTTPS tanpa user-info, fragment, '
+          'atau karakter kontrol',
+        );
+      }
     }
     if (oauthScopes.length > 32 || oauthScopes.any((s) => s.length > 128)) {
       throw ArgumentError(
@@ -321,12 +365,15 @@ class McpConfigManager {
       if (type == 'http' && hasOauthInput)
         'oauth': {
           if (isAuthCode) 'grant_type': 'authorization_code',
+          if (isDeviceCode) 'grant_type': 'device_code',
           if (isAuthCode && oauthServerUrl.isNotEmpty)
             'server_url': oauthServerUrl,
           if (isAuthCode && oauthAuthorizationUrl.isNotEmpty)
             'authorization_url': oauthAuthorizationUrl,
           if (isAuthCode && oauthRegistrationUrl.isNotEmpty)
             'registration_url': oauthRegistrationUrl,
+          if (isDeviceCode && oauthDeviceAuthUrl.isNotEmpty)
+            'device_auth_url': oauthDeviceAuthUrl,
           if (oauthTokenUrl.isNotEmpty) 'token_url': oauthTokenUrl,
           if (oauthClientId.isNotEmpty) 'client_id': oauthClientId,
           if (oauthSecretRef.isNotEmpty) 'client_secret': oauthSecretRef,
@@ -336,6 +383,8 @@ class McpConfigManager {
           if (isAuthCode && !oauthUseDiscovery) 'use_discovery': false,
           if (isAuthCode && !oauthUsePkce) 'use_pkce': false,
         },
+      'expose_prompts': exposePrompts,
+      'expose_resources': exposeResources,
     };
 
     final servers = _readServers();

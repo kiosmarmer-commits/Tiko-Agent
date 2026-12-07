@@ -276,6 +276,9 @@ class McpServerConfig {
     this.oauthUseDiscovery = true,
     this.oauthUsePkce = true,
     this.oauthTokenStore,
+    this.oauthDeviceAuthUrl,
+    this.exposePrompts = true,
+    this.exposeResources = true,
   });
 
   final String id;
@@ -348,8 +351,20 @@ class McpServerConfig {
   /// runtime memakai path default di dataDir.
   final String? oauthTokenStore;
 
+  /// Endpoint device authorization (RFC 8628) untuk grant `device_code`.
+  final String? oauthDeviceAuthUrl;
+
+  /// Ekspos kapabilitas prompts server sebagai tool agent (masih digate
+  /// allowlist). Default true.
+  final bool exposePrompts;
+
+  /// Ekspos kapabilitas resources server sebagai tool agent (masih digate
+  /// allowlist). Default true.
+  final bool exposeResources;
+
   bool get hasOauth =>
       oauthGrantType == 'authorization_code' ||
+      oauthGrantType == 'device_code' ||
       (oauthTokenUrl != null &&
           oauthClientId != null &&
           oauthClientSecretRef != null);
@@ -2487,6 +2502,9 @@ class TikoConfig {
         var oauthUseDiscovery = true;
         var oauthUsePkce = true;
         String? oauthTokenStore;
+        String? oauthDeviceAuthUrl;
+        var exposePrompts = true;
+        var exposeResources = true;
         final oauthScopes = <String>[];
         final oauthValue = entry['oauth'];
         if (oauthValue != null) {
@@ -2499,10 +2517,14 @@ class TikoConfig {
           } else {
             final grantValue = oauthValue['grant_type'] ?? 'client_credentials';
             if (grantValue is! String ||
-                !const {'client_credentials', 'authorization_code'}.contains(grantValue)) {
+                !const {
+                  'client_credentials',
+                  'authorization_code',
+                  'device_code',
+                }.contains(grantValue)) {
               issues.add(ConfigIssue(
                 '$path.oauth.grant_type',
-                "harus 'client_credentials' atau 'authorization_code'",
+                "harus 'client_credentials', 'authorization_code', atau 'device_code'",
               ));
               valid = false;
             } else {
@@ -2571,8 +2593,25 @@ class TikoConfig {
               }
               final clientIdValue = oauthValue['client_id'];
               if (clientIdValue != null) {
-                if (clientIdValue is! String || clientIdValue.length > 128) {
-                  issues.add(ConfigIssue('$path.oauth.client_id', 'harus berupa string 0-128 karakter'));
+                final cimd = clientIdValue is String && clientIdValue.startsWith('https://');
+                var ok = clientIdValue is String &&
+                    clientIdValue.length <= (cimd ? 2048 : 128);
+                if (ok && cimd) {
+                  final parsed = Uri.tryParse(clientIdValue);
+                  ok = parsed != null &&
+                      parsed.scheme == 'https' &&
+                      parsed.host.isNotEmpty &&
+                      parsed.userInfo.isEmpty &&
+                      !parsed.hasFragment &&
+                      !RegExp(r'[\x00-\x20\x7F]').hasMatch(clientIdValue);
+                }
+                if (!ok) {
+                  issues.add(ConfigIssue(
+                    '$path.oauth.client_id',
+                    cimd
+                        ? 'URL client_id CIMD maksimal 2048 karakter HTTPS tanpa user-info, fragment, atau karakter kontrol'
+                        : 'harus berupa string 0-128 karakter',
+                  ));
                   valid = false;
                 } else {
                   oauthClientId = clientIdValue;
@@ -2636,6 +2675,71 @@ class TikoConfig {
                   oauthTokenStore = tokenStoreValue;
                 }
               }
+            } else if (grantValue == 'device_code') {
+              // RFC 8628: device_auth_url + token_url + client_id wajib;
+              // secret opsional (confidential client boleh, public tanpa).
+              final deviceAuthUrlValue = oauthValue['device_auth_url'];
+              if (deviceAuthUrlValue is! String || deviceAuthUrlValue.trim().isEmpty) {
+                issues.add(ConfigIssue('$path.oauth.device_auth_url', 'wajib berupa URL device authorization endpoint'));
+                valid = false;
+              } else {
+                final parsed = Uri.tryParse(deviceAuthUrlValue);
+                if (parsed == null ||
+                    !const {'http', 'https'}.contains(parsed.scheme) ||
+                    parsed.host.isEmpty ||
+                    parsed.userInfo.isNotEmpty ||
+                    parsed.hasFragment ||
+                    RegExp(r'[\x00-\x20\x7F]').hasMatch(deviceAuthUrlValue)) {
+                  issues.add(ConfigIssue(
+                    '$path.oauth.device_auth_url',
+                    'harus berupa URL HTTP/HTTPS tanpa user-info, fragment, atau karakter kontrol',
+                  ));
+                  valid = false;
+                } else {
+                  oauthDeviceAuthUrl = deviceAuthUrlValue;
+                }
+              }
+              final tokenUrlValue = oauthValue['token_url'];
+              if (tokenUrlValue is! String || tokenUrlValue.trim().isEmpty) {
+                issues.add(ConfigIssue('$path.oauth.token_url', 'wajib berupa URL token endpoint'));
+                valid = false;
+              } else {
+                final uri = Uri.tryParse(tokenUrlValue);
+                if (uri == null ||
+                    !const {'http', 'https'}.contains(uri.scheme) ||
+                    uri.host.isEmpty ||
+                    uri.userInfo.isNotEmpty ||
+                    uri.hasFragment ||
+                    RegExp(r'[\x00-\x20\x7F]').hasMatch(tokenUrlValue)) {
+                  issues.add(ConfigIssue(
+                    '$path.oauth.token_url',
+                    'harus berupa URL HTTP/HTTPS tanpa user-info, fragment, atau karakter kontrol',
+                  ));
+                  valid = false;
+                } else {
+                  oauthTokenUrl = tokenUrlValue;
+                }
+              }
+              final clientIdValue = oauthValue['client_id'];
+              if (clientIdValue is! String || clientIdValue.trim().isEmpty || clientIdValue.length > 128) {
+                issues.add(ConfigIssue('$path.oauth.client_id', 'wajib berupa string 1-128 karakter'));
+                valid = false;
+              } else {
+                oauthClientId = clientIdValue;
+              }
+              final clientSecretValue = oauthValue['client_secret'];
+              if (clientSecretValue != null) {
+                if (clientSecretValue is! String ||
+                    !RegExp(r'^env:[A-Z_][A-Z0-9_]{0,127}$').hasMatch(clientSecretValue)) {
+                  issues.add(ConfigIssue(
+                    '$path.oauth.client_secret',
+                    "gunakan SecretRef 'env:NAMA_VAR', jangan menulis secret di file",
+                  ));
+                  valid = false;
+                } else {
+                  oauthClientSecretRef = clientSecretValue;
+                }
+              }
             } else {
               final tokenUrlValue = oauthValue['token_url'];
               final clientIdValue = oauthValue['client_id'];
@@ -2690,6 +2794,21 @@ class TikoConfig {
             }
           }
         }
+        // Kapabilitas prompts/resources: flag level server (bukan bagian
+        // oauth); registrasi tetap digate allowlist nama derived.
+        for (final pair in const [('expose_prompts', 'exposePrompts'), ('expose_resources', 'exposeResources')]) {
+          final flagValue = entry[pair.$1];
+          if (flagValue != null && flagValue is! bool) {
+            issues.add(ConfigIssue('$path.${pair.$1}', 'harus boolean'));
+            valid = false;
+          } else if (flagValue is bool) {
+            if (pair.$1 == 'expose_prompts') {
+              exposePrompts = flagValue;
+            } else {
+              exposeResources = flagValue;
+            }
+          }
+        }
         if (valid) {
           mcpServers.add(McpServerConfig(
             id: idValue as String,
@@ -2717,6 +2836,9 @@ class TikoConfig {
             oauthUseDiscovery: oauthUseDiscovery,
             oauthUsePkce: oauthUsePkce,
             oauthTokenStore: oauthTokenStore,
+            oauthDeviceAuthUrl: oauthDeviceAuthUrl,
+            exposePrompts: exposePrompts,
+            exposeResources: exposeResources,
           ));
         }
       }
