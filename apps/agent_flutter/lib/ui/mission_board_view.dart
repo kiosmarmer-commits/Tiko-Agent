@@ -188,8 +188,11 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                  locOf(context).retentionPolicyTitle),
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                    locOf(context).retentionPolicyTitle),
+                              ),
                             ),
                             if (widget.onRetentionReset != null &&
                                 retentionEntries.isNotEmpty)
