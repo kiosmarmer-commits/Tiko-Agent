@@ -15,6 +15,15 @@ abstract class McpOAuthTokenSource {
 
   /// Drops the cached token so the next [token] call refreshes it.
   void invalidate();
+
+  /// Step-up authorization (RFC 9728 §7.5): true bila sumber token sanggup
+  /// meminta ulang token dengan scope tambahan. Default false (fail-closed).
+  bool get supportsStepUp => false;
+
+  /// Minta token berikutnya dengan [additionalScopes] digabung ke scope
+  /// konfigurasi. Return true bila permintaan diterima (token lama
+  /// di-invalidasi); false bila tidak didukung/permintaan tidak valid.
+  Future<bool> stepUpScopes(List<String> additionalScopes) async => false;
 }
 
 /// OAuth 2.0 client-credentials configuration for an MCP HTTP server.
@@ -84,8 +93,10 @@ class McpOAuthClientCredentials implements McpOAuthTokenSource {
     this.config, {
     http.Client? client,
     DateTime Function()? clock,
-  }) : _ownedClient = client,
-       _clock = clock ?? DateTime.now;
+  })  : _ownedClient = client,
+        _clock = clock ?? DateTime.now {
+    _effectiveScopes = List.of(config.scopes);
+  }
 
   final McpOAuthConfig config;
   final http.Client? _ownedClient;
@@ -94,6 +105,9 @@ class McpOAuthClientCredentials implements McpOAuthTokenSource {
   String? _cachedToken;
   DateTime _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
   Future<String>? _fetchingToken;
+
+  /// Scope efektif: konfigurasi + hasil step-up (RFC 9728 §7.5).
+  List<String> _effectiveScopes = const [];
 
   /// Diagnostics: how many token endpoint fetches were performed.
   int fetchCount = 0;
@@ -119,7 +133,7 @@ class McpOAuthClientCredentials implements McpOAuthTokenSource {
     fetchCount += 1;
     final form = <String, String>{
       'grant_type': 'client_credentials',
-      if (config.scopes.isNotEmpty) 'scope': config.scopes.join(' '),
+      if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
     };
     final basic = base64Encode(
       utf8.encode('${config.clientId}:${config.clientSecret}'),
@@ -162,5 +176,24 @@ class McpOAuthClientCredentials implements McpOAuthTokenSource {
   void invalidate() {
     _cachedToken = null;
     _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  @override
+  bool get supportsStepUp => true;
+
+  @override
+  Future<bool> stepUpScopes(List<String> additionalScopes) async {
+    final fresh = additionalScopes
+        .where((s) => !_effectiveScopes.contains(s))
+        .toList(growable: false);
+    if (fresh.isEmpty) return true;
+    final merged = [..._effectiveScopes, ...fresh];
+    if (merged.length > 32 ||
+        merged.any((s) => s.trim().isEmpty || s.length > 128)) {
+      return false;
+    }
+    _effectiveScopes = merged;
+    invalidate();
+    return true;
   }
 }

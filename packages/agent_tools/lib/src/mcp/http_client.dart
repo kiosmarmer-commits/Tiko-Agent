@@ -134,6 +134,8 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
   bool _protocolNegotiated = false;
   bool _recovering = false;
   bool _oauthRefreshing = false;
+  bool _stepUpInProgress = false;
+  final _stepUpGrantedScopes = <String>{};
   String? _authToken;
   int _eventStreamReconnectAttempts = 0;
   static const int _maxEventStreamReconnects = 3;
@@ -184,6 +186,22 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
 
   /// True bila [error] berasal dari deteksi endpoint legacy HTTP+SSE.
   static bool isLegacyRequired(Object error) => error is McpLegacySseRequired;
+
+  /// Mengambil nilai parameter `scope` dari header `WWW-Authenticate`
+  /// (contoh: `Bearer error="insufficient_scope", scope="repo read:user"`).
+  /// Mengembalikan daftar kosong bila header tidak mengandung scope.
+  static List<String> parseWwwAuthenticateScopes(String? header) {
+    if (header == null || header.isEmpty) return const [];
+    final match = RegExp('scope\\s*=\\s*"([^"]*)"').firstMatch(header);
+    final raw = match?.group(1) ??
+        RegExp('scope\\s*=\\s*([^,"]+)').firstMatch(header)?.group(1);
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(RegExp(r'\s+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
 
   @override
   Future<void> start() async {
@@ -834,6 +852,36 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
         return await _post(body, retryable: retryable);
       } finally {
         _oauthRefreshing = false;
+      }
+    }
+    if (response.statusCode == 403 &&
+        oauth != null &&
+        !_stepUpInProgress &&
+        !_closed) {
+      // RFC 9728 §7.5: token sah tetapi scope kurang. Minta sumber token
+      // menaikkan scope lalu replay sekali; guard + set scope yang sudah
+      // dikabulkan mencegah loop tanpa batas.
+      final required = parseWwwAuthenticateScopes(
+        response.headers['www-authenticate'],
+      );
+      final fresh =
+          required.where((s) => !_stepUpGrantedScopes.contains(s)).toList();
+      if (fresh.isNotEmpty && oauth!.supportsStepUp) {
+        _stepUpInProgress = true;
+        try {
+          final ok = await oauth!.stepUpScopes(fresh);
+          if (ok) {
+            _stepUpGrantedScopes.addAll(fresh);
+            _authToken = await oauth!.token();
+            _retainObserved(transportErrors, {
+              'error': 'MCP HTTP 403; OAuth scope dinaikkan (step-up)',
+              'at': DateTime.now().toUtc().toIso8601String(),
+            });
+            return await _post(body, retryable: retryable);
+          }
+        } finally {
+          _stepUpInProgress = false;
+        }
       }
     }
     if (response.statusCode >= 400) {

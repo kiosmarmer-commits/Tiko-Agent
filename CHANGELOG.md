@@ -13,6 +13,18 @@ wajib.
 
 ### Added
 
+- Penutupan sisa gap kompatibilitas MCP (docs/36 §5 kini kosong):
+  **CIMD** (Client ID Metadata Documents, draft-ietf-oauth-client-id-
+  metadata-document) — `client_id` grant `authorization_code` boleh berupa
+  URL HTTPS ≤2048; dokumen metadata di-fetch sekali dan divalidasi
+  fail-closed (HTTP 200, ≤128 KiB, `client_id` cocok, `redirect_uris`
+  memuat loopback; `token_endpoint_auth_method` dokumen menentukan metode
+  auth efektif bila `auto`), dan **step-up authorization** RFC 9728 §7.5 —
+  403 `insufficient_scope` memicu penggabungan scope (maks 32) di semua
+  sumber token (client_credentials/authorization_code/device_code) lalu
+  replay sekali dengan guard anti-loop. Test: `mcp_oauth_cimd_test.dart`
+  (8), `mcp_oauth_stepup_test.dart` (8), plus paritas config
+  (`tiko_config_test.dart`, `mcp_config_manager_test.dart`).
 - Kompatibilitas MCP eksternal penuh (docs/03, docs/36): grant OAuth
   **device_code** RFC 8628 (`McpOAuthDeviceCode`, config `oauth.grant_type:
   device_code` + `device_auth_url`; poll sesuai spec, `slow_down` +5 detik,

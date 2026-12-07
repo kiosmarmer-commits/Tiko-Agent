@@ -2593,8 +2593,25 @@ class TikoConfig {
               }
               final clientIdValue = oauthValue['client_id'];
               if (clientIdValue != null) {
-                if (clientIdValue is! String || clientIdValue.length > 128) {
-                  issues.add(ConfigIssue('$path.oauth.client_id', 'harus berupa string 0-128 karakter'));
+                final cimd = clientIdValue is String && clientIdValue.startsWith('https://');
+                var ok = clientIdValue is String &&
+                    clientIdValue.length <= (cimd ? 2048 : 128);
+                if (ok && cimd) {
+                  final parsed = Uri.tryParse(clientIdValue);
+                  ok = parsed != null &&
+                      parsed.scheme == 'https' &&
+                      parsed.host.isNotEmpty &&
+                      parsed.userInfo.isEmpty &&
+                      !parsed.hasFragment &&
+                      !RegExp(r'[\x00-\x20\x7F]').hasMatch(clientIdValue);
+                }
+                if (!ok) {
+                  issues.add(ConfigIssue(
+                    '$path.oauth.client_id',
+                    cimd
+                        ? 'URL client_id CIMD maksimal 2048 karakter HTTPS tanpa user-info, fragment, atau karakter kontrol'
+                        : 'harus berupa string 0-128 karakter',
+                  ));
                   valid = false;
                 } else {
                   oauthClientId = clientIdValue;

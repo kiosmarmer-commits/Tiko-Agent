@@ -245,6 +245,60 @@ mcp:
       expect(server.oauthUsePkce, isFalse);
     });
 
+    test('mcp oauth authorization_code: client_id URL CIMD diterima, mentah >128 ditolak', () {
+      final (cfg, issues) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: acme
+      type: http
+      url: https://mcp.acme.example/mcp
+      allow: [search]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        client_id: https://mcp.acme.example/.well-known/oauth-client
+''');
+      expect(issues.where((issue) => issue.fatal), isEmpty, reason: '$issues');
+      expect(cfg.mcpServers.single.oauthClientId,
+          'https://mcp.acme.example/.well-known/oauth-client');
+
+      final (_, badLen) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: acme
+      type: http
+      url: https://mcp.acme.example/mcp
+      allow: [search]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        client_id: ${'a' * 129}
+''');
+      expect(
+          badLen.any((i) =>
+              i.fatal && i.path == 'mcp.servers[0].oauth.client_id'),
+          isTrue,
+          reason: '$badLen');
+
+      final (_, badUrl) = TikoConfig.parse('''
+mcp:
+  servers:
+    - id: acme
+      type: http
+      url: https://mcp.acme.example/mcp
+      allow: [search]
+      risk: high
+      oauth:
+        grant_type: authorization_code
+        client_id: https://user@acme.example/client#frag
+''');
+      expect(
+          badUrl.any((i) =>
+              i.fatal && i.path == 'mcp.servers[0].oauth.client_id'),
+          isTrue,
+          reason: '$badUrl');
+    });
+
     test('mcp oauth device_code: device_auth_url + token_url + client_id, '
         'secret opsional', () {
       final (cfg, issues) = TikoConfig.parse('''

@@ -135,6 +135,23 @@ Setiap proxy diberi nama `mcp_<serverId>_<originalToolName>`. Built-in tidak dap
    Copilot MCP atau server OAuth lama tanpa DCR.
 5. **GET SSE resume** — client menyimpan `Last-Event-ID` dan mengirimkannya
    pada (re)connect sehingga server dapat me-resume stream notifikasi.
+6. **CIMD (Client ID Metadata Documents)** — pada grant `authorization_code`,
+   `client_id` boleh berupa URL HTTPS (≤2048 karakter). Dokumen metadata
+   klien diambil sekali di awal alur interaktif dan divalidasi fail-closed:
+   HTTP 200, ≤128 KiB, objek JSON, `client_id` di dokumen harus cocok dengan
+   URL, dan `redirect_uris` (bila ada) harus memuat loopback
+   `http://127.0.0.1|localhost`. `token_endpoint_auth_method` di dokumen
+   menentukan metode autentikasi klien efektif bila `auth_method: auto`
+   (`none`, `client_secret_post`, `client_secret_basic`). Ini membuka
+   kompatibilitas dengan server yang *hanya* menerima registrasi CIMD
+   (direkomendasikan spec 2025-11-25) tanpa DCR maupun client_id statis.
+7. **Step-up authorization (RFC 9728 §7.5)** — bila server menjawab 403
+   `insufficient_scope` (header `WWW-Authenticate: Bearer ... scope="..."`),
+   `HttpMcpClient` meminta sumber token (client_credentials,
+   authorization_code, maupun device_code) menaikkan scope: scope lama dan
+   baru digabung (maks 32), token lama dibuang, lalu request direplay sekali
+   dengan token baru. Guard + set scope yang sudah dikabulkan mencegah loop
+   tanpa batas bila server tetap menolak.
 
 **Transport legacy HTTP+SSE (spec 2024-11-05):** bila endpoint menolak
  Streamable HTTP (POST `initialize` 404/405), `HttpMcpClient` melempar
@@ -154,9 +171,7 @@ Setiap proxy diberi nama `mcp_<serverId>_<originalToolName>`. Built-in tidak dap
  sekaligus. Output dibungkus envelope `untrusted_data` (parser bersama
  `McpCapabilityParser` untuk kedua transport; cap 100k karakter).
 
-**Belum didukung:** Client ID Metadata Documents (CIMD, metode registrasi
- yang disarankan spec 2025-11-25; DCR masih jalur fallback valid per spec),
- step-up authorization. Retry `tools/call` sengaja
+**Belum didukung:** Retry `tools/call` sengaja
  tidak transparan karena operasi bisa non-idempotent. URL HTTP
  admin-configured menolak user-info/fragment/control chars, tetapi loader
  tidak menerapkan `SsrfGuard`; hanya operator tepercaya boleh mengubah URL

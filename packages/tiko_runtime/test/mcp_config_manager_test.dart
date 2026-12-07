@@ -132,6 +132,40 @@ security:
     expect((entry['oauth'] as Map)['grant_type'], 'authorization_code');
   });
 
+  test('upsert http oauth authorization_code: client_id URL CIMD diterima + paritas parser',
+      () async {
+    final result = await manager.upsert({
+      'id': 'acme',
+      'type': 'http',
+      'url': 'https://mcp.acme.example/mcp',
+      'allow': ['search'],
+      'risk': 'high',
+      'oauth_grant_type': 'authorization_code',
+      'oauth_client_id': 'https://mcp.acme.example/.well-known/oauth-client',
+    });
+    expect(result['ok'], isTrue);
+
+    final (cfg, issues) = TikoConfig.load(configPath);
+    expect(issues.where((i) => i.fatal), isEmpty, reason: '$issues');
+    final server =
+        cfg.mcpServers.firstWhere((s) => s.id == 'acme');
+    expect(server.oauthClientId,
+        'https://mcp.acme.example/.well-known/oauth-client');
+
+    expect(
+      () => manager.upsert({
+        'id': 'acme2',
+        'type': 'http',
+        'url': 'https://mcp.acme.example/mcp',
+        'allow': ['search'],
+        'risk': 'high',
+        'oauth_grant_type': 'authorization_code',
+        'oauth_client_id': 'a' * 129,
+      }),
+      throwsArgumentError,
+    );
+  });
+
   test('upsert http oauth device_code: wajib device_auth_url + paritas parser',
       () async {
     final result = await manager.upsert({

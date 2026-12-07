@@ -311,8 +311,27 @@ class McpConfigManager {
         );
       }
     }
-    if (oauthClientId.length > 128) {
-      throw ArgumentError('oauth_client_id maksimal 128 karakter');
+    final cimdClientId = isAuthCode && oauthClientId.startsWith('https://');
+    if (oauthClientId.length > (cimdClientId ? 2048 : 128)) {
+      throw ArgumentError(
+        cimdClientId
+            ? 'oauth_client_id URL CIMD maksimal 2048 karakter'
+            : 'oauth_client_id maksimal 128 karakter',
+      );
+    }
+    if (cimdClientId) {
+      final parsed = Uri.tryParse(oauthClientId);
+      if (parsed == null ||
+          parsed.scheme != 'https' ||
+          parsed.host.isEmpty ||
+          parsed.userInfo.isNotEmpty ||
+          parsed.hasFragment ||
+          RegExp(r'[\x00-\x20\x7F]').hasMatch(oauthClientId)) {
+        throw ArgumentError(
+          'oauth_client_id CIMD harus URL HTTPS tanpa user-info, fragment, '
+          'atau karakter kontrol',
+        );
+      }
     }
     if (oauthScopes.length > 32 || oauthScopes.any((s) => s.length > 128)) {
       throw ArgumentError(

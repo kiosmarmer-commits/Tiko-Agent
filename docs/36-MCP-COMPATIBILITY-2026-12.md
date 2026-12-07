@@ -55,7 +55,7 @@ refresh token → token store JSON mode 0600. Implementasi:
 | Slack | http | OAuth per-user | ✅ Siap (§3) | client_id + secret statis dari app Slack |
 | Server legacy HTTP+SSE (spec 2024-11-05) | http (legacy) | per server | ✅ Siap (§3.6) | Fallback otomatis saat POST `initialize` ditolak 404/405 |
 | Server OAuth device-code (RFC 8628) | http | device code | ✅ Siap (§3.7) | Host headless tanpa browser |
-| Server OAuth CIMD-only | http | CIMD | ❌ Belum | Lihat §5 |
+| Server OAuth CIMD-only | http | CIMD | ✅ Siap (§3.8) | `client_id` = URL dokumen metadata klien (HTTPS ≤2048) |
 
 Catatan umum: maksimal 8 server per runtime, allowlist tool eksplisit
 wajib, risk minimal `medium`, screening tool poisoning aktif
@@ -211,6 +211,47 @@ endpoint. Operator membuka `verification_uri` dari perangkat lain
 detik), `expired_token`/`access_denied` gagal permanen dengan pesan jelas.
 `client_secret` tetap opsional (confidential client) via SecretRef.
 
+### 3.8 http + OAuth CIMD (Client ID Metadata Documents)
+
+Untuk server yang *hanya* menerima registrasi CIMD (metode yang
+direkomendasikan spec 2025-11-25): `client_id` ditulis sebagai **URL
+HTTPS** dokumen metadata klien (maksimal 2048 karakter):
+
+```yaml
+mcp:
+  servers:
+    - id: acme
+      type: http
+      url: https://mcp.acme.example/mcp
+      oauth:
+        grant_type: authorization_code
+        client_id: https://mcp.acme.example/.well-known/oauth-client
+        scopes: [read]
+      allow: [search]
+      risk: high
+```
+
+Di awal alur interaktif Tiko mengambil dokumen dari URL tersebut dan
+memvalidasinya fail-closed: HTTP 200, ≤128 KiB, objek JSON, `client_id` di
+dokumen harus cocok dengan URL, dan `redirect_uris` (bila ada) harus
+memuat loopback `http://127.0.0.1|localhost` (syarat redirect Tiko).
+`token_endpoint_auth_method` di dokumen menentukan metode autentikasi
+efektif bila `auth_method: auto` (`none`, `client_secret_post`,
+`client_secret_basic`). DCR dan client_id statis tetap didukung sebagai
+jalur fallback yang valid per spec.
+
+### 3.9 http + step-up authorization (RFC 9728 §7.5)
+
+Bila server menjawab **403 `insufficient_scope`** (header
+`WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`),
+`HttpMcpClient` otomatis: mem-parse scope yang diminta, meminta sumber
+token (client_credentials / authorization_code / device_code) menggabungkan
+scope lama + baru (maksimal 32, masing-masing ≤128 karakter), membuang
+token lama, lalu me-replay request sekali dengan token baru. Guard
+`_stepUpInProgress` + set scope yang sudah dikabulkan mencegah loop tanpa
+batas bila server tetap menolak — request berikutnya gagal dengan 403
+yang diteruskan apa adanya. Tidak perlu konfigurasi tambahan.
+
 ## 4. Verifikasi
 
 - Parser config: `packages/tiko_runtime/test/tiko_config_test.dart`
@@ -220,18 +261,24 @@ detik), `expired_token`/`access_denied` gagal permanen dengan pesan jelas.
 - Engine OAuth: `packages/agent_tools/test/mcp_oauth_test.dart`,
   `mcp_oauth_authcode_test.dart`, `mcp_oauth_device_test.dart`,
   `oauth_connection_test.dart`.
+- CIMD + step-up: `mcp_oauth_cimd_test.dart` (TLS loopback self-signed),
+  `mcp_oauth_stepup_test.dart` (client_credentials, authorization_code
+  via refresh, parser header, e2e 403 → step-up → replay).
 - Transport legacy + fallback loader: `mcp_legacy_sse_test.dart`.
 - Tool prompts/resources: `mcp_extras_tools_test.dart`.
 
 ## 5. Belum didukung (jujur)
 
-1. **Client ID Metadata Documents (CIMD)** — spec 2025-11-25 menempatkan
-   CIMD sebagai metode registrasi yang disarankan (SHOULD) dan menurunkan
-   DCR ke MAY. Tiko memakai jalur DCR + kredensial statis, yang tetap
-   valid, tetapi server yang *hanya* menerima CIMD belum bisa dihubungi.
-2. **Step-up authorization** (RFC 9728 §7.5 + OAuth 2.1 §5, diformalkan di
-   2025-11-25) — 403 `insufficient_scope` tidak memicu re-authorization
-   otomatis; operator perlu memperbarui scope dan mengulang login.
+Tidak ada gap kompatibilitas MCP terdokumentasi yang tersisa — semua
+kategori dari matriks §2 berstatus ✅ Siap. Catatan keterbatasan yang
+tidak menghalangi kompatibilitas:
+
+- Retry `tools/call` sengaja tidak transparan (operasi bisa
+  non-idempotent); request yang gagal 403 setelah step-up diteruskan apa
+  adanya alih-alih diulang tanpa batas.
+- CIMD diuji terhadap draft
+  (draft-ietf-oauth-client-id-metadata-document); penomoran RFC final
+  bisa berubah bila spec diumumkan resmi.
 
 ## 6. Referensi
 
@@ -240,6 +287,7 @@ detik), `expired_token`/`access_denied` gagal permanen dengan pesan jelas.
 - RFC 9728 (Protected Resource Metadata), RFC 8414 (Authorization Server
   Metadata), RFC 7591 (Dynamic Client Registration), RFC 7636 (PKCE),
   RFC 8707 (Resource Indicators), RFC 8628 (Device Authorization Grant).
+- CIMD: <https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/>
 - GitHub MCP server: <https://github.com/github/github-mcp-server>
 - Context7 remote MCP: <https://github.com/upstash/context7>
 - Gmail / Google Workspace MCP: Google Cloud console OAuth client setup

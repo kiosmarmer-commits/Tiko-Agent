@@ -93,7 +93,9 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
     Future<void> Function(Duration delay)? delayOverride,
   })  : _ownedClient = client,
         _clock = clock ?? DateTime.now,
-        _delay = delayOverride ?? ((d) => Future<void>.delayed(d));
+        _delay = delayOverride ?? ((d) => Future<void>.delayed(d)) {
+    _effectiveScopes = List.of(config.scopes);
+  }
 
   final McpOAuthDeviceCodeConfig config;
   final http.Client? _ownedClient;
@@ -103,6 +105,7 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
   String? _cachedToken;
   DateTime _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
   Future<String>? _fetchingToken;
+  List<String> _effectiveScopes = const [];
 
   /// Diagnostik: instruksi otorisasi dari device endpoint terakhir.
   String? verificationUri;
@@ -132,6 +135,23 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
   void invalidate() {
     _cachedToken = null;
     _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  @override
+  bool get supportsStepUp => true;
+
+  @override
+  Future<bool> stepUpScopes(List<String> additionalScopes) async {
+    final fresh = additionalScopes
+        .where((s) => s.trim().isNotEmpty && s.length <= 128)
+        .where((s) => !_effectiveScopes.contains(s))
+        .toList(growable: false);
+    if (fresh.isEmpty) return true;
+    final merged = [..._effectiveScopes, ...fresh];
+    if (merged.length > 32) return false;
+    _effectiveScopes = merged;
+    invalidate();
+    return true;
   }
 
   Future<String> _fetchToken() async {
@@ -183,7 +203,7 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
           headers: {'content-type': 'application/x-www-form-urlencoded'},
           body: _form({
             'client_id': config.clientId,
-            if (config.scopes.isNotEmpty) 'scope': config.scopes.join(' '),
+            if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
           }),
         )
         .timeout(const Duration(seconds: 30));
