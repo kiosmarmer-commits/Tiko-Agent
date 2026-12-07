@@ -1,6 +1,6 @@
 name: tiko
 description: Pasitiko (Tiko) - single entry point CLI for the local-first agent.
-version: 0.2.0
+version: 0.3.0
 publish_to: none
 resolution: workspace
 

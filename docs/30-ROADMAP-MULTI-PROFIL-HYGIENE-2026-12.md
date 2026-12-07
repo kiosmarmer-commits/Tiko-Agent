@@ -176,7 +176,7 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 | Fase | Judul | Status | Ringkasan |
 |---|---|---|---|
 | H1 | `CHANGELOG.md` + backfill | ✅ selesai | Keep-a-Changelog, bahasa Indonesia, backfill dari git log PR #199–#319 — lihat §4.1 |
-| H2 | Kebijakan versi | ✅ selesai (kebijakan) | Semver, bump di PR user-visible, sinkron kedua app — aturan tertulis di header CHANGELOG; keputusan tagging rilis tetap ditunda — lihat §4.2 |
+| H2 | Kebijakan versi | ✅ selesai (kebijakan) | Semver, bump di PR user-visible, sinkron kedua app — aturan tertulis di header CHANGELOG; consolidasi `Unreleased` → `[0.3.0]` 2026-12-08; pembuatan tag git/GitHub Release tetap ditunda keputusan pemilik repo — lihat §4.2 |
 | H3 | Audit paritas docs | ✅ selesai | Script `scripts/audit_docs_index.py` di CI (menemukan & menutup 2 dokumen yatim: docs/13, docs/26) — lihat §4.3 |
 
 ### 4.1 H1 — CHANGELOG (selesai)
@@ -192,8 +192,11 @@ tiko profile delete NAME [--purge]   # default: unregister saja; --purge hapus h
 
 ### 4.2 H2 — Kebijakan versi
 
-- Saat ini: `apps/tiko` 0.2.0, `apps/agent_flutter` 0.1.0 (pra-1.0, minor =
-  fitur, patch = fix).
+- Saat ini (setelah konsolidasi 2026-12-08): `apps/tiko` 0.3.0,
+  `apps/agent_flutter` 0.2.0 (pra-1.0, minor =
+  fitur, patch = fix); konstanta `tikoVersion` di tiko_runtime disinkronkan.
+  Seluruh isi `Unreleased` sejak backfill 2026-12-05 dikonsolidasikan menjadi
+  entri `[0.3.0] - 2026-12-08` di CHANGELOG.
 - Aturan: bump versi di PR yang memuat perubahan user-visible; dua pubspec
   boleh beda ritme (CLI vs GUI rilis terpisah) tapi keduanya dicatat di
   CHANGELOG dengan nama paket.
