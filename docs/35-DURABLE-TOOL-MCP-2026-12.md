@@ -94,11 +94,14 @@ Jurnal append-only bebas-konten untuk tool-call, pola *durable execution*
   parse korpus + default aman, loadCorpus file nyata, end-to-end fake server
   (2 lulus 1 gagal → ringkasan benar), tool exception, start gagal, korpus
   file end-to-end.
-- **Cara pakai**: buat korpus JSON seperti di atas, konstruksi
-  `McpEvalHarness(server: <McpToolServer dari config mcp.servers>)`, panggil
-  `evaluate`, inspeksi `McpEvalSummary.toJson()`. CLI `tiko eval mcp`
-  (pemuatan korpus + server dari config) dicatat sebagai follow-up — harness
-  sudah bisa dipakai dari test dan tooling Dart.
+- **Cara pakai**: buat korpus JSON seperti di atas, lalu jalankan
+  `tiko eval mcp <corpus.json> [--server ID]` — CLI memakai klien MCP
+  produksi yang sudah dimuat loader (oauth, fallback legacy, dan allowlist
+  ditangani `McpToolLoader`; akses via `clientById`), menjalankan harness,
+  dan mencetak `McpEvalSummary.toJson()` + id server. Exit 0 bila semua
+  kasus lulus, 1 bila ada yang gagal (gerbang regresi). Programatik:
+  konstruksi `McpEvalHarness(server: ...)` + `evaluate` tetap tersedia
+  untuk test dan tooling Dart.
 
 ## 5. Status wiring
 

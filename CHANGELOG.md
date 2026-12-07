@@ -13,6 +13,12 @@ wajib.
 
 ### Added
 
+- CLI **`tiko eval mcp <corpus.json> [--server ID]`** (docs/35 §4, M2):
+  korpus eval MCP terprogram di atas klien MCP produksi yang sudah dimuat
+  `McpToolLoader` (akses via `clientById` baru; oauth, fallback legacy, dan
+  allowlist pakai jalur loader yang sama). Output laporan JSON
+  (`McpEvalSummary`), exit 1 bila ada kasus gagal — gerbang regresi.
+  Test: `eval_mcp_cli_test.dart` (5).
 - Penutupan sisa gap kompatibilitas MCP (docs/36 §5 kini kosong):
   **CIMD** (Client ID Metadata Documents, draft-ietf-oauth-client-id-
   metadata-document) — `client_id` grant `authorization_code` boleh berupa
