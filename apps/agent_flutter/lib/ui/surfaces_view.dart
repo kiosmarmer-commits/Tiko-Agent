@@ -50,24 +50,26 @@ class SurfacesPage extends StatelessWidget {
               ? null
               : IconButton(
                   tooltip: loc.reloadTooltip,
-                  onPressed: onRefresh, icon: const Icon(Icons.refresh)),
+                  onPressed: onRefresh,
+                  icon: const Icon(Icons.refresh),
+                ),
         ),
         if (catalogs != null && catalogs!.isNotEmpty)
           _CatalogSection(catalogs: catalogs!),
         if (loading) StatusViews.loadingBanner(context),
         if (error != null)
-            StatusViews.errorBanner(context, error!, onRetry: onRefresh),
+          StatusViews.errorBanner(context, error!, onRetry: onRefresh),
         Expanded(
           child: list == null
               ? StatusViews.empty(context, message: locOf(context).noSnapshot)
               : list.isEmpty
-                  ? StatusViews.empty(context, message: locOf(context).noSurfaces)
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      children: [
-                        for (final s in list) _SurfaceTile(s: s, page: this),
-                      ],
-                    ),
+              ? StatusViews.empty(context, message: locOf(context).noSurfaces)
+              : ListView(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    for (final s in list) _SurfaceTile(s: s, page: this),
+                  ],
+                ),
         ),
       ],
     );
@@ -236,12 +238,14 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
     if (rec != null) {
       viewRecord = body is Map
           ? {
-              for (final entry in body.entries) entry.key.toString(): entry.value,
+              for (final entry in body.entries)
+                entry.key.toString(): entry.value,
               'sessionKey': rec['sessionKey'],
               'updatedAt': rec['updatedAt'],
             }
           : {
-              for (final entry in rec.entries) entry.key.toString(): entry.value,
+              for (final entry in rec.entries)
+                entry.key.toString(): entry.value,
             };
     }
     final catalogId = body is Map ? body['catalogId'] ?? '-' : '-';
@@ -255,7 +259,9 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
               child: Text(
                 loc.surfaceDetailTitle(widget.surfaceId),
                 style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w700),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             IconButton(
@@ -273,14 +279,15 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
         if (error != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(error!,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.error)),
+            child: Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           )
         else if (rec == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator()),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: StatusViews.skeletonList(context, rows: 4, rowHeight: 56),
           )
         else
           A2uiSurfaceRecordView(record: viewRecord),
@@ -291,7 +298,9 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
               'catalogId: $catalogId'
               ' · ${loc.componentCount(actions is List ? actions.length : 0)}',
               style: TextStyle(
-                  fontSize: 11, color: Theme.of(context).hintColor),
+                fontSize: 11,
+                color: Theme.of(context).hintColor,
+              ),
             ),
           ),
       ],

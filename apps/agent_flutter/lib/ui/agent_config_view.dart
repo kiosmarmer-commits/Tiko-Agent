@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/loc.dart';
@@ -30,7 +31,7 @@ class AgentConfigPage extends StatefulWidget {
 
   /// updates berupa dotted path → nilai; selesai bila patch sukses.
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> updates)?
-      onPatch;
+  onPatch;
 
   @override
   State<AgentConfigPage> createState() => _AgentConfigPageState();
@@ -65,7 +66,8 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
 
   String _dotted(String group, String key) => '$group.$key';
 
-  void _edit(String path, dynamic value) => setState(() => _edits[path] = value);
+  void _edit(String path, dynamic value) =>
+      setState(() => _edits[path] = value);
 
   void _discard() => setState(_edits.clear);
 
@@ -84,21 +86,31 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
       });
       final revision = (result['revision'] as num?)?.toInt() ?? _revision;
       final live = result['applied'] == 'live';
-      messenger.showSnackBar(SnackBar(
-        key: Key(
-            live ? 'agent-config-saved-live-snackbar' : 'agent-config-saved-snackbar'),
-        backgroundColor: context.simpulSuccess,
-        content: Text(
-            live ? loc.agentConfigSavedLive(revision) : loc.agentConfigSaved(revision)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          key: Key(
+            live
+                ? 'agent-config-saved-live-snackbar'
+                : 'agent-config-saved-snackbar',
+          ),
+          backgroundColor: context.simpulSuccess,
+          content: Text(
+            live
+                ? loc.agentConfigSavedLive(revision)
+                : loc.agentConfigSaved(revision),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      messenger.showSnackBar(SnackBar(
-        key: const Key('agent-config-error-snackbar'),
-        backgroundColor: context.simpulDanger,
-        content: Text(loc.agentConfigSaveError('$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          key: const Key('agent-config-error-snackbar'),
+          backgroundColor: context.simpulDanger,
+          content: Text(loc.agentConfigSaveError('$e')),
+        ),
+      );
     }
   }
 
@@ -134,9 +146,9 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
             ),
           )
         else if (widget.loading && snapshot == null)
-          const Padding(
-            padding: EdgeInsets.all(SimpulTheme.xl),
-            child: Center(child: CircularProgressIndicator()),
+          Padding(
+            padding: const EdgeInsets.all(SimpulTheme.l),
+            child: StatusViews.skeletonList(context, rows: 6, rowHeight: 56),
           )
         else if (snapshot == null || _groups.isEmpty)
           Padding(
@@ -210,10 +222,7 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
     final value = _edits.containsKey(path) ? _edits[path] : current;
     final subtitle = Text(
       path,
-      style: TextStyle(
-        fontSize: 11,
-        color: SimpulTheme.mutedText(brightness),
-      ),
+      style: TextStyle(fontSize: 11, color: SimpulTheme.mutedText(brightness)),
     );
     if (current is bool || value is bool) {
       final boolVal = value is bool ? value : (current is bool && current);
@@ -273,12 +282,7 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
     );
   }
 
-  Widget _enumRow(
-    String path,
-    String key,
-    Widget subtitle,
-    dynamic value,
-  ) {
+  Widget _enumRow(String path, String key, Widget subtitle, dynamic value) {
     final options = key == 'mode'
         ? const ['deterministic', 'llm']
         : const ['auto', 'round_robin'];
