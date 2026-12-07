@@ -1,8 +1,8 @@
 # Changelog
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan
-[SemVer](https://semver.org/lang/id/). `apps/tiko` (CLI, saat ini 0.2.0) dan
-`apps/agent_flutter` (GUI, saat ini 0.1.0) dicatat dengan nama paket bila
+[SemVer](https://semver.org/lang/id/). `apps/tiko` (CLI, saat ini 0.3.0) dan
+`apps/agent_flutter` (GUI, saat ini 0.2.0) dicatat dengan nama paket bila
 ritme rilisnya berbeda.
 
 Aturan berjalan (docs/30 §4): setiap PR yang mengubah perilaku user-visible
@@ -10,6 +10,14 @@ wajib menambah entri di bagian `Unreleased`; PR internal (docs/test/CI) tidak
 wajib.
 
 ## [Unreleased]
+
+Belum ada entri.
+
+## [0.3.0] - 2026-12-08
+
+Rilis pertama yang ditagih sejak backfill: `apps/tiko` 0.2.0 → **0.3.0** (CLI)
+dan `apps/agent_flutter` 0.1.0 → **0.2.0** (GUI). Seluruh isi di bawah ini
+sebelumnya terakumulasi di bagian `Unreleased` sejak backfill 2026-12-05.
 
 ### Added
 

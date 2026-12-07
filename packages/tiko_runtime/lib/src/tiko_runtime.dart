@@ -125,7 +125,7 @@ part 'memory_explorer.dart';
 part 'learning_loop.dart';
 part 'tool_ops.dart';
 
-const tikoVersion = '0.2.0';
+const tikoVersion = '0.3.0';
 
 /// Single composition root shared by CLI, daemon/API, Flutter and gateways
 /// (PRD P0 #1). Everything stateful (sessions, memory, audit) lives here so
