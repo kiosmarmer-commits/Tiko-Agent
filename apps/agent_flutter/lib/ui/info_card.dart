@@ -25,7 +25,10 @@ class InfoCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: SimpulTheme.sectionTitle),
+              Semantics(
+                header: true,
+                child: Text(title, style: SimpulTheme.sectionTitle),
+              ),
               const SizedBox(height: 8),
               child,
             ],

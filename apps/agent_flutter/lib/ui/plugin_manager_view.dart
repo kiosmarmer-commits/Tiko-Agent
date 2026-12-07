@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -97,18 +96,24 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       final result = await upsert(body);
       await _reloadMcpConfig();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulSuccess,
-        content: Text(loc.mcpConfigSaved(
-          '${result['id'] ?? body['id'] ?? ''}',
-          result['revision'] is int ? result['revision'] as int : 0,
-        )),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulSuccess,
+          content: Text(
+            loc.mcpConfigSaved(
+              '${result['id'] ?? body['id'] ?? ''}',
+              result['revision'] is int ? result['revision'] as int : 0,
+            ),
+          ),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulDanger,
-        content: Text(loc.mcpConfigSaveFailed(e.toString())),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulDanger,
+          content: Text(loc.mcpConfigSaveFailed(e.toString())),
+        ),
+      );
     }
   }
 
@@ -143,15 +148,19 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       await del(server.id);
       await _reloadMcpConfig();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulSuccess,
-        content: Text(loc.mcpConfigDeleted(server.id)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulSuccess,
+          content: Text(loc.mcpConfigDeleted(server.id)),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulDanger,
-        content: Text(loc.mcpConfigSaveFailed(e.toString())),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulDanger,
+          content: Text(loc.mcpConfigSaveFailed(e.toString())),
+        ),
+      );
     }
   }
 
@@ -164,18 +173,24 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       await toggle(server.id, enabled);
       await _reloadMcpConfig();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulSuccess,
-        content: Text(loc.mcpConfigToggled(
-          server.id,
-          enabled ? loc.stateOn : loc.stateOff,
-        )),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulSuccess,
+          content: Text(
+            loc.mcpConfigToggled(
+              server.id,
+              enabled ? loc.stateOn : loc.stateOff,
+            ),
+          ),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulDanger,
-        content: Text(loc.mcpConfigSaveFailed(e.toString())),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulDanger,
+          content: Text(loc.mcpConfigSaveFailed(e.toString())),
+        ),
+      );
       if (mounted) setState(() {});
     }
   }
@@ -188,18 +203,21 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     try {
       await toggle(tool.name, enabled);
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulSuccess,
-        content: Text(loc.toolToggled(
-          tool.name,
-          enabled ? loc.stateOn : loc.stateOff,
-        )),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulSuccess,
+          content: Text(
+            loc.toolToggled(tool.name, enabled ? loc.stateOn : loc.stateOff),
+          ),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: context.simpulDanger,
-        content: Text(loc.toolToggleFailed(e.toString())),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: context.simpulDanger,
+          content: Text(loc.toolToggleFailed(e.toString())),
+        ),
+      );
     }
   }
 
@@ -207,8 +225,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
   Widget build(BuildContext context) {
     final loc = locOf(context);
     final snapshot = widget.snapshot;
-    final pendingCount =
-        snapshot?.plugins.where((p) => p.pending).length ?? 0;
+    final pendingCount = snapshot?.plugins.where((p) => p.pending).length ?? 0;
     return Column(
       children: [
         PageHeader(
@@ -236,11 +253,11 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
         ),
         if (widget.loading) StatusViews.loadingBanner(context),
         if (widget.error != null)
-            StatusViews.errorBanner(
-              context,
-              widget.error!,
-              onRetry: widget.onRefresh,
-            ),
+          StatusViews.errorBanner(
+            context,
+            widget.error!,
+            onRetry: widget.onRefresh,
+          ),
         Expanded(
           child: snapshot == null
               ? StatusViews.empty(context, message: loc.noPluginData)
@@ -248,7 +265,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     ...snapshot.plugins.map(
-                        (p) => _PluginCard(plugin: p, onConsent: widget.onConsent)),
+                      (p) =>
+                          _PluginCard(plugin: p, onConsent: widget.onConsent),
+                    ),
                     _SectionCard(
                       title: loc.toolsRegisteredTitle(snapshot.tools.length),
                       trailing: widget.onSetToolEnabled == null
@@ -256,13 +275,17 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                           : Text(
                               loc.toolsToggleHint,
                               style: TextStyle(
-                                  color: context.simpulMuted, fontSize: 11),
+                                color: context.simpulMuted,
+                                fontSize: 11,
+                              ),
                             ),
                       child: snapshot.tools.isEmpty
                           ? Text(
                               loc.emptyToolRegistry,
                               style: TextStyle(
-                                  color: context.simpulMuted, fontSize: 12),
+                                color: context.simpulMuted,
+                                fontSize: 12,
+                              ),
                             )
                           : Column(
                               children: [
@@ -273,18 +296,21 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                     title: Row(
                                       children: [
                                         Expanded(
-                                          child: Text(t.name,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: t.disabled
-                                                      ? context.simpulMuted
-                                                      : null,
-                                                  decoration: t.disabled
-                                                      ? TextDecoration.lineThrough
-                                                      : null)),
+                                          child: Text(
+                                            t.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                              color: t.disabled
+                                                  ? context.simpulMuted
+                                                  : null,
+                                              decoration: t.disabled
+                                                  ? TextDecoration.lineThrough
+                                                  : null,
+                                            ),
+                                          ),
                                         ),
                                         _RiskBadge(risk: t.risk),
                                       ],
@@ -293,12 +319,15 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                       t.description.isEmpty
                                           ? loc.toolTimeoutSuffix(t.timeoutSec)
                                           : loc.toolDescriptionWithTimeout(
-                                              t.description, t.timeoutSec),
+                                              t.description,
+                                              t.timeoutSec,
+                                            ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                          color: context.simpulMuted,
-                                          fontSize: 11),
+                                        color: context.simpulMuted,
+                                        fontSize: 11,
+                                      ),
                                     ),
                                     trailing: widget.onSetToolEnabled == null
                                         ? null
@@ -314,8 +343,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                     if (widget.loadMcpConfig != null) ...[
                       _SectionCard(
                         title: loc.mcpConfigTitle(
-                            _mcpConfig?.servers.length ?? 0,
-                            _mcpConfig?.maxServers ?? 8),
+                          _mcpConfig?.servers.length ?? 0,
+                          _mcpConfig?.maxServers ?? 8,
+                        ),
                         trailing: _mcpConfigLoading || _mcpConfigUnavailable
                             ? null
                             : FilledButton.tonalIcon(
@@ -328,7 +358,9 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                             ? Text(
                                 loc.mcpConfigLoadFailed,
                                 style: TextStyle(
-                                    color: context.simpulMuted, fontSize: 12),
+                                  color: context.simpulMuted,
+                                  fontSize: 12,
+                                ),
                               )
                             : _mcpConfig == null
                             ? const Padding(
@@ -336,46 +368,57 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                 child: LinearProgressIndicator(minHeight: 2),
                               )
                             : (_mcpConfig!.servers.isEmpty
-                                ? Text(
-                                    loc.mcpConfigEmpty,
-                                    style: TextStyle(
+                                  ? Text(
+                                      loc.mcpConfigEmpty,
+                                      style: TextStyle(
                                         color: context.simpulMuted,
-                                        fontSize: 12),
-                                  )
-                                : Column(
-                                    children: [
-                                      for (final server in _mcpConfig!.servers)
-                                        _McpConfigTile(
-                                          server: server,
-                                          loaderStatus: snapshot.mcp?.loader
-                                              .where((s) =>
-                                                  '${s['id']}' == server.id)
-                                              .toList()
-                                              .firstOrNull,
-                                          onEdit: () =>
-                                              _openMcpWizard(existing: server),
-                                          onDelete: () =>
-                                              _deleteMcpServer(server),
-                                          onToggle: (v) =>
-                                              _toggleMcpServer(server, v),
-                                        ),
-                                    ],
-                                  )),
+                                        fontSize: 12,
+                                      ),
+                                    )
+                                  : Column(
+                                      children: [
+                                        for (final server
+                                            in _mcpConfig!.servers)
+                                          _McpConfigTile(
+                                            server: server,
+                                            loaderStatus: snapshot.mcp?.loader
+                                                .where(
+                                                  (s) =>
+                                                      '${s['id']}' == server.id,
+                                                )
+                                                .toList()
+                                                .firstOrNull,
+                                            onEdit: () => _openMcpWizard(
+                                              existing: server,
+                                            ),
+                                            onDelete: () =>
+                                                _deleteMcpServer(server),
+                                            onToggle: (v) =>
+                                                _toggleMcpServer(server, v),
+                                          ),
+                                      ],
+                                    )),
                       ),
                     ] else
                       _SectionCard(
                         title: loc.mcpServersTitle(
-                            snapshot.mcp?.configured.length ?? 0),
+                          snapshot.mcp?.configured.length ?? 0,
+                        ),
                         child: (snapshot.mcp?.configured.isEmpty ?? true)
                             ? Text(
                                 loc.noMcpServers,
                                 style: TextStyle(
-                                    color: context.simpulMuted, fontSize: 12),
+                                  color: context.simpulMuted,
+                                  fontSize: 12,
+                                ),
                               )
                             : Column(
                                 children: [
                                   for (final server in snapshot.mcp!.configured)
-                                    _McpTile(server: server, mcp: snapshot.mcp!),
+                                    _McpTile(
+                                      server: server,
+                                      mcp: snapshot.mcp!,
+                                    ),
                                 ],
                               ),
                       ),
@@ -393,20 +436,26 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                   style: const TextStyle(fontSize: 12),
                                 ),
                                 subtitle: e.error != null
-                                    ? Text(e.error!,
+                                    ? Text(
+                                        e.error!,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                            color: context.simpulDanger,
-                                            fontSize: 11))
+                                          color: context.simpulDanger,
+                                          fontSize: 11,
+                                        ),
+                                      )
                                     : (e.detail == null
-                                        ? null
-                                        : Text(e.detail!,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
+                                          ? null
+                                          : Text(
+                                              e.detail!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
                                                 color: context.simpulMuted,
-                                                fontSize: 11))),
+                                                fontSize: 11,
+                                              ),
+                                            )),
                               ),
                           ],
                         ),
@@ -434,16 +483,16 @@ class _PluginCard extends StatelessWidget {
     final failColor = context.simpulDanger;
     try {
       final message = await callback(plugin.id, action);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(message),
-      ));
+      messenger.showSnackBar(
+        SnackBar(backgroundColor: okColor, content: Text(message)),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(
-            loc.consentFailed(action, plugin.id, e.toString())),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.consentFailed(action, plugin.id, e.toString())),
+        ),
+      );
     }
   }
 
@@ -466,12 +515,17 @@ class _PluginCard extends StatelessWidget {
               const Icon(Icons.extension_outlined, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  plugin.id,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    plugin.id,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
               _StatusBadge(plugin: plugin),
@@ -486,27 +540,37 @@ class _PluginCard extends StatelessWidget {
                 for (final p in plugin.granted)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 2),
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: context.simpulSuccess.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(loc.grantedBadge(p),
-                        style: TextStyle(
-                            color: context.simpulSuccess, fontSize: 11)),
+                    child: Text(
+                      loc.grantedBadge(p),
+                      style: TextStyle(
+                        color: context.simpulSuccess,
+                        fontSize: 11,
+                      ),
+                    ),
                   ),
-                for (final p in plugin.requested.where((p) =>
-                    !plugin.granted.contains(p)))
+                for (final p in plugin.requested.where(
+                  (p) => !plugin.granted.contains(p),
+                ))
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 2),
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: context.simpulWarn.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(loc.requestedBadge(p),
-                        style: TextStyle(
-                            color: context.simpulWarn, fontSize: 11)),
+                    child: Text(
+                      loc.requestedBadge(p),
+                      style: TextStyle(color: context.simpulWarn, fontSize: 11),
+                    ),
                   ),
               ],
             ),
@@ -545,19 +609,26 @@ class _StatusBadge extends StatelessWidget {
     final loc = locOf(context);
     final (label, color) = plugin.pending
         ? (loc.pluginStatusPending, context.simpulWarn)
-        : (plugin.registered
-            ? loc.pluginStatusRegistered
-            : loc.pluginStatusInactive,
-            plugin.registered ? context.simpulSuccess : context.simpulMuted);
+        : (
+            plugin.registered
+                ? loc.pluginStatusRegistered
+                : loc.pluginStatusInactive,
+            plugin.registered ? context.simpulSuccess : context.simpulMuted,
+          );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 11, fontWeight: FontWeight.w600)),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -580,8 +651,7 @@ class _RiskBadge extends StatelessWidget {
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(risk,
-          style: TextStyle(color: color, fontSize: 10)),
+      child: Text(risk, style: TextStyle(color: color, fontSize: 10)),
     );
   }
 }
@@ -598,7 +668,8 @@ class _McpTile extends StatelessWidget {
         .where((s) => '${s['id']}' == server.id)
         .toList()
         .firstOrNull;
-    final statusLabel = '${status?['status'] ?? (server.enabled ? 'unknown' : 'disabled')}';
+    final statusLabel =
+        '${status?['status'] ?? (server.enabled ? 'unknown' : 'disabled')}';
     final statusColor = switch (statusLabel) {
       'ready' => context.simpulSuccess,
       'failed' || 'invalid' => context.simpulDanger,
@@ -617,8 +688,7 @@ class _McpTile extends StatelessWidget {
               '${server.id} (${server.type})',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ),
           Container(
@@ -627,8 +697,10 @@ class _McpTile extends StatelessWidget {
               color: statusColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(999),
             ),
-            child: Text(statusLabel,
-                style: TextStyle(color: statusColor, fontSize: 10)),
+            child: Text(
+              statusLabel,
+              style: TextStyle(color: statusColor, fontSize: 10),
+            ),
           ),
         ],
       ),
@@ -685,8 +757,7 @@ class _McpConfigTile extends StatelessWidget {
               '${server.id} (${server.type})',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w500),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ),
           _RiskBadge(risk: server.risk),
@@ -697,8 +768,10 @@ class _McpConfigTile extends StatelessWidget {
               color: statusColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(999),
             ),
-            child: Text(statusLabel,
-                style: TextStyle(color: statusColor, fontSize: 10)),
+            child: Text(
+              statusLabel,
+              style: TextStyle(color: statusColor, fontSize: 10),
+            ),
           ),
         ],
       ),
@@ -732,8 +805,11 @@ class _McpConfigTile extends StatelessWidget {
             key: Key('mcp-config-delete-${server.id}'),
             tooltip: loc.mcpConfigDeleteAction,
             onPressed: onDelete,
-            icon: Icon(Icons.delete_outline,
-                size: 18, color: context.simpulDanger),
+            icon: Icon(
+              Icons.delete_outline,
+              size: 18,
+              color: context.simpulDanger,
+            ),
           ),
         ],
       ),
@@ -764,9 +840,16 @@ class _SectionCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(title,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13)),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
               ),
               if (trailing != null) trailing!,
             ],

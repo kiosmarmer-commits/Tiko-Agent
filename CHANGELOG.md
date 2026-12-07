@@ -11,7 +11,18 @@ wajib.
 
 ## [Unreleased]
 
-Belum ada entri.
+### Added
+
+- Aksesibilitas & polish GUI menyeluruh: Semantics `header` pada judul kartu
+  (dashboard via `InfoCard`, bot, hook, plugin, provider, channel, job
+  otomasi, run misi, section channel/plugin/provider) — screen reader kini
+  bisa melompat antar-section di halaman-halaman utama; transisi antarhalaman
+  Material 3 (`FadeForwardsPageTransitionsBuilder` di semua platform, bagian
+  tema resmi `TikoTheme`); golden test GUI diperluas dari 4 ke 10 baseline —
+  setiap layar inti (DesktopShell, Approvals, Sessions, More, Teams) kini
+  dirender pada tema gelap **dan** terang sehingga regresi kontras light
+  mode terdeteksi CI; test aksesibilitas `card_header_semantics_test.dart`
+  diperluas (judul `InfoCard` ikut diverifikasi header).
 
 ## [0.3.0] - 2026-12-08
 

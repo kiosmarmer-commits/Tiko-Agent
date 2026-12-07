@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -44,16 +43,16 @@ class ProviderManagerPage extends StatefulWidget {
   /// [sessionId] + argumen provider (id atau `default`). False bila provider
   /// tidak dikenal.
   final Future<bool> Function(String sessionId, String providerArg)?
-      onSetSessionProvider;
+  onSetSessionProvider;
 
   /// Provider config wizard (GUI-P0). Null → section config disembunyikan.
   final Future<ProviderConfigSnapshot?> Function()? loadProviderConfig;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      onUpsertProviderConfig;
+  onUpsertProviderConfig;
   final Future<Map<String, dynamic>> Function(String id)?
-      onDeleteProviderConfig;
+  onDeleteProviderConfig;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      onTestProvider;
+  onTestProvider;
 
   /// Hot-reload provider config (GUI-P3): apply tanpa restart. Null →
   /// perubahan tetap butuh restart daemon.
@@ -122,19 +121,24 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
       final result = await upsert(body);
       await _reloadConfig();
       final id = '${result['id'] ?? body['id']}';
-      final revision = result['revision'] is int ? result['revision'] as int : 0;
+      final revision = result['revision'] is int
+          ? result['revision'] as int
+          : 0;
       final hotApplied = await _tryHotReload();
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: hotApplied ? okColor : null,
-        content: Text(hotApplied
-            ? loc.providerConfigSavedHot(id)
-            : loc.providerConfigSaved(id, revision)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: hotApplied ? okColor : null,
+          content: Text(
+            hotApplied
+                ? loc.providerConfigSavedHot(id)
+                : loc.providerConfigSaved(id, revision),
+          ),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text('$e'),
-      ));
+      messenger.showSnackBar(
+        SnackBar(backgroundColor: failColor, content: Text('$e')),
+      );
     }
   }
 
@@ -166,15 +170,19 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
           ? (result['providers'] as List).length
           : 0;
       await _reloadConfig();
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.providerReloaded(count)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: okColor,
+          content: Text(loc.providerReloaded(count)),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.providerReloadFailed('$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.providerReloadFailed('$e')),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _configLoading = false);
     }
@@ -211,17 +219,20 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
       await _reloadConfig();
       final id = '${result['id'] ?? entry.id}';
       final hotApplied = await _tryHotReload();
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: hotApplied ? okColor : null,
-        content: Text(hotApplied
-            ? loc.providerConfigDeletedHot(id)
-            : loc.providerConfigDeleted(id)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: hotApplied ? okColor : null,
+          content: Text(
+            hotApplied
+                ? loc.providerConfigDeletedHot(id)
+                : loc.providerConfigDeleted(id),
+          ),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text('$e'),
-      ));
+      messenger.showSnackBar(
+        SnackBar(backgroundColor: failColor, content: Text('$e')),
+      );
     }
   }
 
@@ -264,79 +275,83 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
               ],
             ),
       child: config == null
-          ? Text(loc.loadingLabel,
-              style: TextStyle(color: context.simpulMuted, fontSize: 12))
+          ? Text(
+              loc.loadingLabel,
+              style: TextStyle(color: context.simpulMuted, fontSize: 12),
+            )
           : config.providers.isEmpty
-              ? Text(loc.providerConfigEmpty,
-                  style: TextStyle(color: context.simpulMuted, fontSize: 12))
-              : Column(
-                  children: [
-                    for (final entry in config.providers)
-                      ListTile(
-                        key: Key('provider-config-${entry.id}'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          entry.enabled
-                              ? Icons.check_circle
-                              : Icons.pause_circle,
-                          size: 18,
-                          color: entry.enabled
-                              ? context.simpulSuccess
-                              : context.simpulMuted,
-                        ),
-                        title: Text(
-                          entry.id,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        subtitle: Text(
-                          [
-                            entry.type,
-                            if (entry.model != null) entry.model!,
-                            entry.secretPresent
-                                ? loc.providerConfigKeyOk
-                                : loc.providerConfigKeyMissing,
-                          ].join(' · '),
-                          style: TextStyle(
-                              color: context.simpulMuted, fontSize: 11),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (entry.id == config.defaultId)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: context.simpulAccent
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  loc.providerConfigDefaultChip,
-                                  style: TextStyle(
-                                    color: context.simpulAccentText,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            IconButton(
-                              tooltip: loc.providerConfigEditTooltip,
-                              onPressed: () => _openWizard(existing: entry),
-                              icon: const Icon(Icons.edit, size: 18),
-                            ),
-                            if (entry.id != config.defaultId)
-                              IconButton(
-                                tooltip: loc.providerConfigDeleteTooltip,
-                                onPressed: () => _deleteProvider(entry),
-                                icon: const Icon(Icons.delete_outline, size: 18),
-                              ),
-                          ],
-                        ),
+          ? Text(
+              loc.providerConfigEmpty,
+              style: TextStyle(color: context.simpulMuted, fontSize: 12),
+            )
+          : Column(
+              children: [
+                for (final entry in config.providers)
+                  ListTile(
+                    key: Key('provider-config-${entry.id}'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      entry.enabled ? Icons.check_circle : Icons.pause_circle,
+                      size: 18,
+                      color: entry.enabled
+                          ? context.simpulSuccess
+                          : context.simpulMuted,
+                    ),
+                    title: Text(entry.id, style: const TextStyle(fontSize: 13)),
+                    subtitle: Text(
+                      [
+                        entry.type,
+                        if (entry.model != null) entry.model!,
+                        entry.secretPresent
+                            ? loc.providerConfigKeyOk
+                            : loc.providerConfigKeyMissing,
+                      ].join(' · '),
+                      style: TextStyle(
+                        color: context.simpulMuted,
+                        fontSize: 11,
                       ),
-                  ],
-                ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (entry.id == config.defaultId)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.simpulAccent.withValues(
+                                alpha: 0.15,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              loc.providerConfigDefaultChip,
+                              style: TextStyle(
+                                color: context.simpulAccentText,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        IconButton(
+                          tooltip: loc.providerConfigEditTooltip,
+                          onPressed: () => _openWizard(existing: entry),
+                          icon: const Icon(Icons.edit, size: 18),
+                        ),
+                        if (entry.id != config.defaultId)
+                          IconButton(
+                            tooltip: loc.providerConfigDeleteTooltip,
+                            onPressed: () => _deleteProvider(entry),
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 
@@ -376,11 +391,11 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
         ),
         if (widget.loading) StatusViews.loadingBanner(context),
         if (widget.error != null)
-            StatusViews.errorBanner(
-              context,
-              widget.error!,
-              onRetry: widget.onRefresh,
-            ),
+          StatusViews.errorBanner(
+            context,
+            widget.error!,
+            onRetry: widget.onRefresh,
+          ),
         Expanded(
           child: snapshot == null
               ? StatusViews.empty(context, message: loc.noProviderData)
@@ -389,7 +404,11 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                   children: [
                     _buildConfigSection(loc),
                     ...snapshot.providers.map(
-                        (p) => _ProviderCard(provider: p, isDefault: p.id == snapshot.defaultId)),
+                      (p) => _ProviderCard(
+                        provider: p,
+                        isDefault: p.id == snapshot.defaultId,
+                      ),
+                    ),
                     if (snapshot.tiers.isNotEmpty)
                       _SectionCard(
                         title: loc.tierRoutingTitle,
@@ -398,21 +417,27 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                           runSpacing: 4,
                           children: [
                             for (final e in snapshot.tiers.entries)
-                              Text(loc.tierRoute(e.key, e.value),
-                                  style: TextStyle(
-                                      color: context.simpulMuted,
-                                      fontSize: 12)),
+                              Text(
+                                loc.tierRoute(e.key, e.value),
+                                style: TextStyle(
+                                  color: context.simpulMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
                           ],
                         ),
                       ),
                     _SectionCard(
                       title: loc.sessionOverridesTitle(
-                          snapshot.sessionOverrides.length),
+                        snapshot.sessionOverrides.length,
+                      ),
                       child: snapshot.sessionOverrides.isEmpty
                           ? Text(
                               loc.noOverrides,
                               style: TextStyle(
-                                  color: context.simpulMuted, fontSize: 12),
+                                color: context.simpulMuted,
+                                fontSize: 12,
+                              ),
                             )
                           : Column(
                               children: [
@@ -421,11 +446,14 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                                   ListTile(
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(Icons.model_training,
-                                        size: 18),
+                                    leading: const Icon(
+                                      Icons.model_training,
+                                      size: 18,
+                                    ),
                                     title: Text(e.key),
                                     subtitle: Text(loc.overrideSuffix(e.value)),
-                                    trailing: widget.onSetSessionProvider == null
+                                    trailing:
+                                        widget.onSetSessionProvider == null
                                         ? null
                                         : TextButton(
                                             onPressed: () =>
@@ -443,14 +471,20 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                           spacing: 8,
                           children: [
                             for (final session in widget.availableSessions)
-                              if (!snapshot.sessionOverrides
-                                  .containsKey(session))
+                              if (!snapshot.sessionOverrides.containsKey(
+                                session,
+                              ))
                                 ActionChip(
-                                  label: Text(session, style: const TextStyle(fontSize: 12)),
+                                  label: Text(
+                                    session,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
                                   onPressed: widget.onSetSessionProvider == null
                                       ? null
-                                      : () => _openOverrideDialog(context,
-                                          initialSession: session),
+                                      : () => _openOverrideDialog(
+                                          context,
+                                          initialSession: session,
+                                        ),
                                 ),
                           ],
                         ),
@@ -462,8 +496,10 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     );
   }
 
-  Future<void> _openOverrideDialog(BuildContext context,
-      {String? initialSession}) async {
+  Future<void> _openOverrideDialog(
+    BuildContext context, {
+    String? initialSession,
+  }) async {
     final loc = locOf(context);
     final snapshot = widget.snapshot;
     if (snapshot == null) return;
@@ -474,8 +510,12 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final failColor = context.simpulDanger;
 
     final sessionController = TextEditingController(
-        text: initialSession ??
-            (widget.availableSessions.isEmpty ? '' : widget.availableSessions.first));
+      text:
+          initialSession ??
+          (widget.availableSessions.isEmpty
+              ? ''
+              : widget.availableSessions.first),
+    );
     String providerArg = snapshot.defaultId ?? 'default';
     final result = await showDialog<(String, String)?>(
       context: context,
@@ -502,15 +542,20 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                 items: [
                   if (snapshot.defaultId != null)
                     DropdownMenuItem(
-                        value: 'default',
-                        child: Text(locOf(context)
-                            .providerDefaultItem(snapshot.defaultId!))),
+                      value: 'default',
+                      child: Text(
+                        locOf(context).providerDefaultItem(snapshot.defaultId!),
+                      ),
+                    ),
                   for (final p in snapshot.providers)
                     DropdownMenuItem(
-                        value: p.id,
-                        child: Text(p.id == snapshot.defaultId
+                      value: p.id,
+                      child: Text(
+                        p.id == snapshot.defaultId
                             ? locOf(context).providerDefaultSuffix(p.id)
-                            : p.id)),
+                            : p.id,
+                      ),
+                    ),
                 ],
                 onChanged: (v) {
                   if (v != null) setDialogState(() => providerArg = v);
@@ -539,19 +584,25 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final (session, arg) = result;
     try {
       final ok = await setter(session, arg);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: ok ? okColor : failColor,
-        content: Text(ok
-            ? (arg == 'default'
-                ? loc.sessionResetToast(session)
-                : loc.sessionProviderToast(session, arg))
-            : loc.unknownProviderToast(arg)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: ok ? okColor : failColor,
+          content: Text(
+            ok
+                ? (arg == 'default'
+                      ? loc.sessionResetToast(session)
+                      : loc.sessionProviderToast(session, arg))
+                : loc.unknownProviderToast(arg),
+          ),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.setProviderFailed(session, e.toString())),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.setProviderFailed(session, e.toString())),
+        ),
+      );
     }
   }
 
@@ -564,17 +615,23 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final failColor = context.simpulDanger;
     try {
       final ok = await setter(sessionId, arg);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: ok ? okColor : failColor,
-        content: Text(ok
-            ? loc.sessionResetToast(sessionId)
-            : loc.resetFailedToast(sessionId)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: ok ? okColor : failColor,
+          content: Text(
+            ok
+                ? loc.sessionResetToast(sessionId)
+                : loc.resetFailedToast(sessionId),
+          ),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.resetProviderFailed(sessionId, e.toString())),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.resetProviderFailed(sessionId, e.toString())),
+        ),
+      );
     }
   }
 }
@@ -608,41 +665,53 @@ class _ProviderCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  provider.id,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    provider.id,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
               if (isDefault)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: phaseColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text(locOf(context).providerDefaultTag,
-                      style: TextStyle(
-                          color: context.simpulAccentText,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600)),
+                  child: Text(
+                    locOf(context).providerDefaultTag,
+                    style: TextStyle(
+                      color: context.simpulAccentText,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: phaseColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(health?.phase ?? 'unknown',
-                    style: TextStyle(
-                        color: phaseColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  health?.phase ?? 'unknown',
+                  style: TextStyle(
+                    color: phaseColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
@@ -652,8 +721,7 @@ class _ProviderCard extends StatelessWidget {
               'tools ${provider.toolCalling ? '\u2713' : '\u2717'}',
               'vision ${provider.vision ? '\u2713' : '\u2717'}',
               'streaming ${provider.streaming ? '\u2713' : '\u2717'}',
-              if (provider.maxContext > 0)
-                'context ${provider.maxContext}',
+              if (provider.maxContext > 0) 'context ${provider.maxContext}',
             ].join(' \u00b7 '),
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           ),
@@ -675,9 +743,7 @@ class _ProviderCard extends StatelessWidget {
                   health.lastError!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: context.simpulDanger,
-                      fontSize: 12),
+                  style: TextStyle(color: context.simpulDanger, fontSize: 12),
                 ),
               ),
           ],
@@ -710,9 +776,16 @@ class _SectionCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(title,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13)),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
               ),
               if (trailing != null) trailing!,
             ],
