@@ -1,4 +1,4 @@
-import 'package:agent_flutter/main.dart';
+import 'package:agent_flutter/ui/pages/chat_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
