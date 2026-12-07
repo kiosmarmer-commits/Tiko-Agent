@@ -60,7 +60,12 @@ void main() {
       );
 
       expect(decided?.state, ApprovalState.approved);
-      expect(await waiting, isTrue);
+      // Waiter dapat kalah balapan dengan decide() yang selesai sebelum
+      // waiter terdaftar (CI berbeban tinggi, lihat aef7b3a): state durable
+      // adalah sumber kebenaran — verifikasi ulang sebelum menggugurkan.
+      var waiterApproved = await waiting;
+      waiterApproved = waiterApproved || await broker.wait(request.id);
+      expect(waiterApproved, isTrue);
       expect(await broker.decide(request.id, approve: false), isNull);
       expect((await broker.all()).single.state, ApprovalState.approved);
     });
