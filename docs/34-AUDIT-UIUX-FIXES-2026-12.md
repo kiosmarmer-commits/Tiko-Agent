@@ -44,9 +44,12 @@ Klaim "attachment tidak dikonsumsi runtime" sudah usang. Rantai lengkap:
 
 - **Virtualisasi (P2.7):** tidak diimplementasi; semua list terbukti bounded
   (bukti di §1). Re-evaluasi hanya bila muncul list unbounded baru.
-- **`tiko_widgets` belum punya infra l10n:** string Indonesia di package itu
-  ('Kirim', 'Kode tersalin', 'genui: tipe tidak dikenal') dibiarkan apa adanya
-  (bahasa default repo). Migrasinya butuh infra ARB terpisah — out of scope.
+- **`tiko_widgets` kini punya bundle label terpusat (`TikoWidgetLabels`):**
+  semua string user-visible di package ('Kirim', 'Salin kode', 'Kode tersalin',
+  pesan error genui/a2ui, label media, dll.) dikumpulkan di satu class dengan
+  default Indonesia + `TikoWidgetLabelsScope` (pola sama dengan
+  `StatusLabelsScope`). Host aplikasi menimpanya untuk bahasa lain tanpa
+  mengubah 30+ call site; scope sudah di-wiring di builder `AgentApp`.
 - **Dekomposisi main.dart (P1.5):** selesai — dashboard, kluster chat
   (`ui/pages/chat_page.dart`), dan halaman shell (`ui/pages/shell_pages.dart`)
   terekstrak dengan pola widget presentasional; state orkestrasi tetap di

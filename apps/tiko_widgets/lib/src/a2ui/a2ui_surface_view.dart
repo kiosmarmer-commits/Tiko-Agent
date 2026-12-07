@@ -4,6 +4,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:flutter/material.dart';
 
 import 'media_embed.dart';
+import '../tiko_widget_labels.dart';
 
 /// Merender hasil apply sejumlah pesan A2UI menjadi satu tampilan surface
 /// (pola yang dipakai chat inline: pesan tool diubah fence, host mengekstrak
@@ -123,7 +124,11 @@ class A2uiSurfaceView extends StatelessWidget {
   Widget build(BuildContext context) {
     final root = surface.components['root'];
     if (root == null) {
-      return const _ErrorCard(message: 'surface tanpa komponen root');
+      return _ErrorCard(
+        message: TikoWidgetLabels.of(context).a2uiError(
+          'surface tanpa komponen root',
+        ),
+      );
     }
     return Container(
       padding: const EdgeInsets.all(12),
@@ -172,7 +177,9 @@ class A2uiSurfaceView extends StatelessWidget {
         );
       case 'Modal':
         return _A2uiModal(
-          title: _resolve(p['title'])?.toString() ?? 'Detail',
+          title:
+              _resolve(p['title'])?.toString() ??
+              TikoWidgetLabels.of(context).modalDefaultTitle,
           children: _buildChildren(context, pool, node),
         );
       case 'Card':
@@ -211,7 +218,8 @@ class A2uiSurfaceView extends StatelessWidget {
       case 'Button':
         final action = node.action;
         final label =
-            _resolve(p['label'])?.toString() ?? (action?.name ?? 'Aksi');
+            _resolve(p['label'])?.toString() ??
+            (action?.name ?? TikoWidgetLabels.of(context).buttonDefaultLabel);
         final variant = p['variant']?.toString() ?? 'primary';
         final danger = variant == 'danger';
         final button = danger
@@ -289,12 +297,14 @@ class A2uiSurfaceView extends StatelessWidget {
         return _buildChart(context, p);
       case 'Video':
         return a2uiMediaEmbed(
+          context,
           kind: 'video',
           src: p['src']?.toString() ?? '',
           poster: p['poster']?.toString(),
         );
       case 'AudioPlayer':
         return a2uiMediaEmbed(
+          context,
           kind: 'audio',
           src: p['src']?.toString() ?? '',
           loop: p['loop'] == true,
@@ -304,7 +314,11 @@ class A2uiSurfaceView extends StatelessWidget {
       case 'ApprovalSheet':
         return _buildApprovalSheet(context, p);
       default:
-        return _ErrorCard(message: 'komponen tidak didukung (${node.type})');
+        return _ErrorCard(
+          message: TikoWidgetLabels.of(
+            context,
+          ).unsupportedA2uiComponent(node.type),
+        );
     }
   }
 
@@ -950,8 +964,14 @@ class _A2uiDateTimeInputState extends State<_A2uiDateTimeInput> {
       child: ListTile(
         dense: true,
         leading: const Icon(Icons.event_outlined),
-        title: Text(widget.label.isEmpty ? 'Waktu' : widget.label),
-        subtitle: Text(_value == null ? 'belum diatur' : _value!),
+        title: Text(
+          widget.label.isEmpty
+              ? TikoWidgetLabels.of(context).dateDefaultLabel
+              : widget.label,
+        ),
+        subtitle: Text(
+          _value == null ? TikoWidgetLabels.of(context).dateNotSet : _value!,
+        ),
         onTap: widget.onCommit == null ? null : _pick,
       ),
     );

@@ -2,6 +2,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:flutter/material.dart';
 
 import '../gen_ui_view.dart';
+import '../tiko_widget_labels.dart';
 import '../markdown_view.dart';
 import 'a2ui_surface_view.dart';
 
@@ -97,7 +98,9 @@ class TikoSurfaceOrMessageView extends StatelessWidget {
         } on FormatException catch (e) {
           widgets.add(
             Text(
-              'a2ui: surface tidak dapat dirender (${e.message})',
+              TikoWidgetLabels.of(
+                context,
+              ).a2uiRenderFailedMessage(e.message),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           );
@@ -145,7 +148,7 @@ class _A2uiStreamingSkeleton extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Text(
-            'Surface sedang dibuat... (A2UI)',
+            TikoWidgetLabels.of(context).a2uiBuilding,
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
         ],

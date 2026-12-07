@@ -10,18 +10,26 @@ import 'media_placeholder.dart';
 ///   (pemutaran nyata, kontrol bawaan browser).
 /// - Non-web (desktop/mobile): kartu placeholder yang jujur — runtime Tiko
 ///   tidak menautkan codec native; sumber media tetap ditampilkan.
-Widget a2uiMediaEmbed({
+Widget a2uiMediaEmbed(
+  BuildContext context, {
   required String kind,
   required String src,
   String? poster,
   bool loop = false,
 }) =>
-    impl.buildMediaEmbed(kind: kind, src: src, poster: poster, loop: loop);
+    impl.buildMediaEmbed(
+      context,
+      kind: kind,
+      src: src,
+      poster: poster,
+      loop: loop,
+    );
 
 /// Dipakai versi web bila sumber gagal dibangun (defensive) — tetap jujur.
-Widget fallbackMediaEmbed({
+Widget fallbackMediaEmbed(
+  BuildContext context, {
   required String kind,
   required String src,
   String? poster,
 }) =>
-    buildMediaPlaceholder(kind: kind, src: src, poster: poster);
+    buildMediaPlaceholder(context, kind: kind, src: src, poster: poster);
