@@ -104,10 +104,10 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: TikoWidgetLabelsScope(
-            labels: const TikoWidgetLabels(sendButton: 'Submit'),
-            child: const Scaffold(body: SizedBox()),
+            labels: TikoWidgetLabels(sendButton: 'Submit'),
+            child: Scaffold(body: SizedBox()),
           ),
         ),
       );
