@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -104,6 +105,7 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   late final ScrollController _scrollController;
   bool _filesOpen = false;
+
   /// Pencarian dalam sesi chat (Chat-UX P1): bar filter di bawah header;
   /// daftar pesan disaring ke pesan cocok saat query non-kosong.
   bool _searchOpen = false;
@@ -111,7 +113,6 @@ class _ChatPageState extends State<ChatPage> {
 
   /// UX-polish: tombol lompat ke bawah muncul saat user scroll jauh ke atas.
   bool _showJumpToBottom = false;
-
 
   /// P0 fix atribusi feedback: 👍/👎 hanya untuk turn terakhir dan sekali
   /// per turn — direset saat turn baru mulai (busy).
@@ -219,9 +220,7 @@ class _ChatPageState extends State<ChatPage> {
   /// R1 (UX agent, Amershi et al. CHI 2019 — easy undo): kirim chat command
   /// `/undo` runtime untuk memulihkan checkpoint batch terakhir sesi ini.
   void _onUndoTurn() {
-    unawaited(
-      widget.chat.send('/undo', sessionKey: widget.sessionKey),
-    );
+    unawaited(widget.chat.send('/undo', sessionKey: widget.sessionKey));
   }
 
   /// C1 UX: tombol "Salin" per pesan assistant — salin teks mentah
@@ -314,8 +313,7 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _editAndResend(int index, String text) async {
     final edited = await showDialog<String>(
       context: context,
-      builder: (dialogContext) =>
-          _EditPromptDialog(initialText: text),
+      builder: (dialogContext) => _EditPromptDialog(initialText: text),
     );
     final value = edited?.trim() ?? '';
     if (value.isEmpty || value == text.trim()) return;
@@ -353,9 +351,7 @@ class _ChatPageState extends State<ChatPage> {
     unawaited(
       voice.speak(text).catchError((Object error) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(locOf(context).ttsUnavailable('$error'))),
         );
       }),
@@ -451,14 +447,9 @@ class _ChatPageState extends State<ChatPage> {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    attachment.name.isEmpty
-                        ? attachment.mime
-                        : attachment.name,
+                    attachment.name.isEmpty ? attachment.mime : attachment.name,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.simpulMuted,
-                    ),
+                    style: TextStyle(fontSize: 12, color: context.simpulMuted),
                   ),
                 ),
               ],
@@ -705,11 +696,8 @@ class _ChatPageState extends State<ChatPage> {
                       controller: _scrollController,
                       padding: const EdgeInsets.all(16),
                       itemCount: _searchMatches.length,
-                      itemBuilder: (context, i) => _buildMessageItem(
-                        context,
-                        chat,
-                        _searchMatches[i],
-                      ),
+                      itemBuilder: (context, i) =>
+                          _buildMessageItem(context, chat, _searchMatches[i]),
                     ),
                     if (_showJumpToBottom)
                       Positioned(
@@ -821,7 +809,11 @@ class _ChatPageState extends State<ChatPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 44, color: context.simpulMuted),
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 44,
+              color: context.simpulMuted,
+            ),
             const SizedBox(height: 14),
             Text(
               loc.daemonUnreachable,
@@ -886,23 +878,11 @@ class _ChatPageState extends State<ChatPage> {
                 runSpacing: 8,
                 children: [
                   _starterPrompt(context, loc.starterSummarizeWorkspace),
-                  _starterPrompt(
-                    context,
-                    loc.starterUnderstandProject,
-                  ),
+                  _starterPrompt(context, loc.starterUnderstandProject),
                   _starterPrompt(context, loc.starterAgentStatus),
-                  _starterPrompt(
-                    context,
-                    loc.starterSecurityAudit,
-                  ),
-                  _starterPrompt(
-                    context,
-                    loc.starterRecentChanges,
-                  ),
-                  _starterPrompt(
-                    context,
-                    loc.starterDailyTasks,
-                  ),
+                  _starterPrompt(context, loc.starterSecurityAudit),
+                  _starterPrompt(context, loc.starterRecentChanges),
+                  _starterPrompt(context, loc.starterDailyTasks),
                 ],
               ),
             ],
@@ -973,9 +953,7 @@ class _ChatPageState extends State<ChatPage> {
           color: context.simpulMuted,
           onPressed: chat.retryText == null
               ? null
-              : () => unawaited(
-                  chat.retryLast(sessionKey: widget.sessionKey),
-                ),
+              : () => unawaited(chat.retryLast(sessionKey: widget.sessionKey)),
           icon: const Icon(Icons.refresh),
         ),
       if (isAssistant &&
@@ -990,9 +968,8 @@ class _ChatPageState extends State<ChatPage> {
           visualDensity: SimpulTheme.denseControls,
           iconSize: 16,
           color: context.simpulMuted,
-          onPressed: () => unawaited(
-            chat.regenerateLast(sessionKey: widget.sessionKey),
-          ),
+          onPressed: () =>
+              unawaited(chat.regenerateLast(sessionKey: widget.sessionKey)),
           icon: const Icon(Icons.replay_rounded),
         ),
       if (isAssistant && !isPlaceholder && messageText.isNotEmpty)
@@ -1031,15 +1008,68 @@ class _ChatPageState extends State<ChatPage> {
         ),
       ],
     ];
-    return Align(
-      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment: user
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
+    final Widget bubbleChild = isAssistant
+        ? (isPlaceholder
+              ? const _TypingIndicator()
+              : TikoSurfaceOrMessageView(
+                  text: messageText,
+                  highlightQuery: _searchActive ? _searchQuery : null,
+                  onAction: (actionId, values) {
+                    unawaited(
+                      chat.sendUiAction(
+                        actionId,
+                        values,
+                        sessionKey: widget.sessionKey,
+                      ),
+                    );
+                  },
+                  onSurfaceAction: (surfaceId, actionName, payload) {
+                    unawaited(
+                      chat.sendUiAction(
+                        actionName,
+                        payload,
+                        sessionKey: widget.sessionKey,
+                        surfaceId: surfaceId,
+                      ),
+                    );
+                  },
+                ))
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: user
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: [
+              ..._attachmentVisuals(message, i),
+              if (_searchActive)
+                SelectableText.rich(
+                  TextSpan(
+                    children: ChatSearchBar.highlightSpans(
+                      messageText,
+                      _searchQuery,
+                      SimpulTheme.body,
+                      SimpulTheme.body.copyWith(
+                        backgroundColor: context.simpulSurfaceSelected
+                            .withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SelectableText(messageText, style: SimpulTheme.body),
+            ],
+          );
+
+    return _MessageEntrance(
+      child: Align(
+        alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+        child: Column(
+          crossAxisAlignment: user
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(14),
               constraints: const BoxConstraints(maxWidth: 760),
@@ -1058,172 +1088,123 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 ),
               ),
-              child: isAssistant
-                  ? TikoSurfaceOrMessageView(
-                      text: messageText,
-                      highlightQuery: _searchActive ? _searchQuery : null,
-                      onAction: (actionId, values) {
-                        unawaited(
-                          chat.sendUiAction(
-                            actionId,
-                            values,
-                            sessionKey: widget.sessionKey,
-                          ),
-                        );
-                      },
-                      onSurfaceAction: (surfaceId, actionName, payload) {
-                        unawaited(
-                          chat.sendUiAction(
-                            actionName,
-                            payload,
-                            sessionKey: widget.sessionKey,
-                            surfaceId: surfaceId,
-                          ),
-                        );
-                      },
-                    )
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: user
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.start,
-                      children: [
-                        ..._attachmentVisuals(message, i),
-                        if (_searchActive)
-                          SelectableText.rich(
-                            TextSpan(
-                              children: ChatSearchBar.highlightSpans(
-                                messageText,
-                                _searchQuery,
-                                SimpulTheme.body,
-                                SimpulTheme.body.copyWith(
-                                  backgroundColor:
-                                      context.simpulSurfaceSelected.withValues(
-                                    alpha: 0.7,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          )
-                        else
-                          SelectableText(messageText, style: SimpulTheme.body),
-                      ],
-                    ),
-          ),
-          if (!user && (message['interrupted'] ?? '').isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.front_hand_outlined,
-                    size: 13,
-                    color: context.simpulWarn,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    loc.stoppedByUser,
-                    style: TextStyle(fontSize: 11, color: context.simpulWarn),
-                  ),
-                ],
-              ),
+              child: bubbleChild,
             ),
-          ..._fileCards(message, i),
-          for (var j = 0; j < fileRefs.length; j++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ActionChip(
-                key: Key('chip-file-ref-$i-$j'),
-                visualDensity: SimpulTheme.denseControls,
-                label: Text(
-                  '@file:${fileRefs[j]}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-                onPressed: () => widget.onOpenArtifactFile!(fileRefs[j]),
-              ),
-            ),
-          if (ts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(
-                _formatTs(ts),
-                style: TextStyle(fontSize: 11, color: context.simpulMuted),
-              ),
-            ),
-          if (actions.isNotEmpty)
-            Wrap(spacing: 0, runSpacing: 0, children: actions),
-          if (isAssistant &&
-              isLastAssistant &&
-              !isPlaceholder &&
-              chat.lastTurnUsage != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(
-                _formatUsage(loc, chat.lastTurnUsage!),
-                key: const Key('text-turn-usage'),
-                style: TextStyle(fontSize: 11, color: context.simpulMuted),
-              ),
-            ),
-          if (isAssistant &&
-              isLastAssistant &&
-              !isPlaceholder &&
-              !chat.busy &&
-              hasPromptBefore &&
-              _variantsOf(chat.messages[i - 1]).length > 1)
-            Builder(
-              builder: (context) {
-                final variants = _variantsOf(chat.messages[i - 1]);
-                final index = _variantIndexOf(chat.messages[i], variants);
-                return Row(
+            if (!user && (message['interrupted'] ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      key: const Key('btn-variant-prev'),
-                      tooltip: loc.variantPrev,
-                      visualDensity: SimpulTheme.denseControls,
-                      iconSize: 14,
-                      color: context.simpulMuted,
-                      onPressed: index <= 0
-                          ? null
-                          : () => _cycleVariant(i, -1),
-                      icon: const Icon(Icons.chevron_left),
+                    Icon(
+                      Icons.front_hand_outlined,
+                      size: 13,
+                      color: context.simpulWarn,
                     ),
+                    const SizedBox(width: 4),
                     Text(
-                      '${index + 1}/${variants.length}',
-                      key: const Key('text-variant-pos'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.simpulMuted,
-                      ),
-                    ),
-                    IconButton(
-                      key: const Key('btn-variant-next'),
-                      tooltip: loc.variantNext,
-                      visualDensity: SimpulTheme.denseControls,
-                      iconSize: 14,
-                      color: context.simpulMuted,
-                      onPressed: index >= variants.length - 1
-                          ? null
-                          : () => _cycleVariant(i, 1),
-                      icon: const Icon(Icons.chevron_right),
+                      loc.stoppedByUser,
+                      style: TextStyle(fontSize: 11, color: context.simpulWarn),
                     ),
                   ],
-                );
-              },
-            ),
-          if (_feedbackSent != null &&
-              isAssistant &&
-              isLastAssistant &&
-              !chat.busy)
-            Text(
-              _feedbackSent! ? loc.feedbackSentGood : loc.feedbackSentBad,
-              style: TextStyle(fontSize: 11, color: context.simpulMuted),
-            ),
-        ],
+                ),
+              ),
+            ..._fileCards(message, i),
+            for (var j = 0; j < fileRefs.length; j++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ActionChip(
+                  key: Key('chip-file-ref-$i-$j'),
+                  visualDensity: SimpulTheme.denseControls,
+                  label: Text(
+                    '@file:${fileRefs[j]}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  onPressed: () => widget.onOpenArtifactFile!(fileRefs[j]),
+                ),
+              ),
+            if (ts.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  _formatTs(ts),
+                  style: TextStyle(fontSize: 11, color: context.simpulMuted),
+                ),
+              ),
+            if (actions.isNotEmpty)
+              Wrap(spacing: 0, runSpacing: 0, children: actions),
+            if (isAssistant &&
+                isLastAssistant &&
+                !isPlaceholder &&
+                chat.lastTurnUsage != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  _formatUsage(loc, chat.lastTurnUsage!),
+                  key: const Key('text-turn-usage'),
+                  style: TextStyle(fontSize: 11, color: context.simpulMuted),
+                ),
+              ),
+            if (isAssistant &&
+                isLastAssistant &&
+                !isPlaceholder &&
+                !chat.busy &&
+                hasPromptBefore &&
+                _variantsOf(chat.messages[i - 1]).length > 1)
+              Builder(
+                builder: (context) {
+                  final variants = _variantsOf(chat.messages[i - 1]);
+                  final index = _variantIndexOf(chat.messages[i], variants);
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: const Key('btn-variant-prev'),
+                        tooltip: loc.variantPrev,
+                        visualDensity: SimpulTheme.denseControls,
+                        iconSize: 14,
+                        color: context.simpulMuted,
+                        onPressed: index <= 0
+                            ? null
+                            : () => _cycleVariant(i, -1),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Text(
+                        '${index + 1}/${variants.length}',
+                        key: const Key('text-variant-pos'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.simpulMuted,
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('btn-variant-next'),
+                        tooltip: loc.variantNext,
+                        visualDensity: SimpulTheme.denseControls,
+                        iconSize: 14,
+                        color: context.simpulMuted,
+                        onPressed: index >= variants.length - 1
+                            ? null
+                            : () => _cycleVariant(i, 1),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            if (_feedbackSent != null &&
+                isAssistant &&
+                isLastAssistant &&
+                !chat.busy)
+              Text(
+                _feedbackSent! ? loc.feedbackSentGood : loc.feedbackSentBad,
+                style: TextStyle(fontSize: 11, color: context.simpulMuted),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1632,9 +1613,7 @@ class _ComposerState extends State<_Composer> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(locOf(context).voiceUnavailable('$error'))),
         );
       }
@@ -1666,9 +1645,7 @@ class _ComposerState extends State<_Composer> {
       setState(attachments.clear);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(locOf(context).sendMessageFailed('$error'))),
         );
       }
@@ -1796,8 +1773,8 @@ class _ComposerState extends State<_Composer> {
                                 LogicalKeyboardKey.enter,
                                 shift: true,
                               ): _insertNewline,
-                              SingleActivator(LogicalKeyboardKey.enter):
-                                  () => _submit(c.text),
+                              SingleActivator(LogicalKeyboardKey.enter): () =>
+                                  _submit(c.text),
                               SingleActivator(
                                 LogicalKeyboardKey.enter,
                                 control: true,
@@ -1835,15 +1812,24 @@ class _ComposerState extends State<_Composer> {
                         IconButton.filled(
                           tooltip: loc.sendMessage,
                           onPressed: busy ? null : () => _submit(c.text),
-                          icon: busy
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                          icon: AnimatedSwitcher(
+                            duration: prefersReducedMotion(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 150),
+                            child: busy
+                                ? const SizedBox(
+                                    key: ValueKey('composer-busy'),
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.send,
+                                    key: ValueKey('composer-send'),
                                   ),
-                                )
-                              : const Icon(Icons.send),
+                          ),
                         ),
                       ],
                     ),
@@ -1872,8 +1858,10 @@ Future<void> showSlashCommandHelp(BuildContext context) async {
     ('/fast [provider]', loc.slashHelpFast),
     ('/reasoning <mode>', loc.slashHelpReasoning),
     ('/feedback \ud83d\udc4d/\ud83d\udc4e', loc.slashHelpFeedback),
-    ('/plan-execute <tujuan>',
-        'Susun + eksekusi rencana langkah-per-langkah (opt-in: agent.plan_execute).'),
+    (
+      '/plan-execute <tujuan>',
+      'Susun + eksekusi rencana langkah-per-langkah (opt-in: agent.plan_execute).',
+    ),
   ];
   await showDialog<void>(
     context: context,
@@ -1886,10 +1874,7 @@ Future<void> showSlashCommandHelp(BuildContext context) async {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                loc.slashHelpIntro,
-                style: const TextStyle(height: 1.4),
-              ),
+              Text(loc.slashHelpIntro, style: const TextStyle(height: 1.4)),
               const SizedBox(height: 10),
               for (final (cmd, desc) in commands)
                 Padding(
@@ -1924,3 +1909,122 @@ Future<void> showSlashCommandHelp(BuildContext context) async {
   );
 }
 
+/// Micro-interaction: pesan baru fade + slide kecil sekali saat pertama
+/// muncul di daftar. Reduce motion -> langsung tampil tanpa animasi.
+class _MessageEntrance extends StatefulWidget {
+  const _MessageEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_MessageEntrance> createState() => _MessageEntranceState();
+}
+
+class _MessageEntranceState extends State<_MessageEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 160),
+  );
+
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (prefersReducedMotion(context)) {
+      _controller.value = 1;
+      return widget.child;
+    }
+    if (_controller.status != AnimationStatus.completed) {
+      _controller.forward();
+    }
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.08),
+          end: Offset.zero,
+        ).animate(_fade),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Micro-interaction: indikator mengetik — tiga titik berdenyut bergelombang
+/// selama jawaban asisten belum mengalir (placeholder `pending`). Reduce
+/// motion -> titik statis penuh tanpa denyut.
+class _TypingIndicator extends StatefulWidget {
+  const _TypingIndicator();
+
+  @override
+  State<_TypingIndicator> createState() => _TypingIndicatorState();
+}
+
+class _TypingIndicatorState extends State<_TypingIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double _wave(double t, int phase) {
+    final raw = 0.5 + 0.5 * math.sin(2 * math.pi * (t - phase * 0.18));
+    return 0.35 + 0.65 * raw;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget dots(List<double> opacities) => Row(
+      key: const Key('chat-typing-indicator'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final opacity in opacities)
+          Opacity(
+            opacity: opacity,
+            child: Container(
+              width: 7,
+              height: 7,
+              margin: const EdgeInsets.only(right: 4),
+              decoration: BoxDecoration(
+                color: context.simpulMuted,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+      ],
+    );
+
+    if (prefersReducedMotion(context)) {
+      return dots(const [1, 1, 1]);
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value;
+        return dots([_wave(t, 0), _wave(t, 1), _wave(t, 2)]);
+      },
+    );
+  }
+}

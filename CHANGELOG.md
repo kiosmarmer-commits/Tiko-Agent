@@ -13,6 +13,10 @@ wajib.
 
 ### Added
 
+- **Micro-interaction chat**: indikator mengetik tiga titik berdenyut pada
+  placeholder jawaban asisten (reduce motion → titik statis), animasi masuk
+  fade+slide 160 ms untuk pesan baru di daftar chat, dan transisi halus
+  spinner↔ikon kirim di composer — semuanya hormat `disableAnimations`.
 - **Bundle label terpusat `tiko_widgets`** (`TikoWidgetLabels` +
   `TikoWidgetLabelsScope`): semua string user-visible di pustaka (tooltip
   kirim, salin kode, pesan error genui/a2ui, label media, validasi form)
