@@ -97,6 +97,7 @@ abstract final class TikoTheme {
   static const botBubbleLight = Color(0xFFECEEF1);
   static const borderLight = Color(0xFFD8DCE2);
   static const mutedLight = Color(0xFF5F6672);
+
   /// WCAG 1.4.3 AA di light bg: 5.02:1 (vs `#9C6F08` lama yang hanya 4.14:1).
   static const warnLight = Color(0xFF8A6306);
   static const dangerLight = Color(0xFFB23A24);
@@ -140,17 +141,17 @@ abstract final class TikoTheme {
   /// non-text); dark `#646B78` = 3.52:1, light `#6B7280` = 4.47:1.
   static Color outline(Brightness brightness, {bool highContrast = false}) =>
       highContrast
-          ? (brightness == Brightness.dark
-              ? const Color(0xFF646B78)
-              : const Color(0xFF6B7280))
-          : (brightness == Brightness.dark ? border : borderLight);
+      ? (brightness == Brightness.dark
+            ? const Color(0xFF646B78)
+            : const Color(0xFF6B7280))
+      : (brightness == Brightness.dark ? border : borderLight);
 
   static Color mutedText(Brightness brightness, {bool highContrast = false}) =>
       highContrast
-          ? (brightness == Brightness.dark
-              ? const Color(0xFFC9CED6)
-              : const Color(0xFF3E444E))
-          : (brightness == Brightness.dark ? muted : mutedLight);
+      ? (brightness == Brightness.dark
+            ? const Color(0xFFC9CED6)
+            : const Color(0xFF3E444E))
+      : (brightness == Brightness.dark ? muted : mutedLight);
 
   static Color bubble(Brightness brightness, {required bool user}) =>
       brightness == Brightness.dark
@@ -220,8 +221,7 @@ abstract final class TikoTheme {
           onPrimary: onAccent,
           surface: surface(brightness),
           outline: outline(brightness, highContrast: highContrast),
-          outlineVariant:
-              outline(brightness, highContrast: highContrast),
+          outlineVariant: outline(brightness, highContrast: highContrast),
           onSurface: bodyText(brightness),
           onSurfaceVariant: mutedText(brightness),
         );
@@ -236,9 +236,19 @@ abstract final class TikoTheme {
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
       useMaterial3: true,
       splashFactory: InkSparkle.splashFactory,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
       textTheme: textTheme(brightness),
       iconTheme: IconThemeData(
-          color: mutedText(brightness, highContrast: highContrast)),
+        color: mutedText(brightness, highContrast: highContrast),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: background(brightness),
         elevation: 0,
@@ -324,7 +334,11 @@ abstract final class TikoTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: xl, vertical: l),
         border: _inputBorder(brightness),
         enabledBorder: _inputBorder(brightness),
-        focusedBorder: _inputBorder(brightness, color: accentForeground, width: 1.5),
+        focusedBorder: _inputBorder(
+          brightness,
+          color: accentForeground,
+          width: 1.5,
+        ),
         errorBorder: _inputBorder(brightness, color: dangerColor(brightness)),
         focusedErrorBorder: _inputBorder(
           brightness,
@@ -480,21 +494,21 @@ extension SimpulThemeContext on BuildContext {
   /// surface tema (WCAG 1.4.3). Untuk area besar/ikon tetap pakai
   /// [simpulAccent] (ambang non-teks 3:1).
   Color get simpulAccentText => _accessibleAccentForeground(
-        Theme.of(this).brightness,
-        Theme.of(this).colorScheme.primary,
-      );
+    Theme.of(this).brightness,
+    Theme.of(this).colorScheme.primary,
+  );
   Color get simpulUserBubble =>
       SimpulTheme.bubble(Theme.of(this).brightness, user: true);
   Color get simpulBotBubble =>
       SimpulTheme.bubble(Theme.of(this).brightness, user: false);
   Color get simpulBorder => SimpulTheme.outline(
-        Theme.of(this).brightness,
-        highContrast: MediaQuery.highContrastOf(this),
-      );
+    Theme.of(this).brightness,
+    highContrast: MediaQuery.highContrastOf(this),
+  );
   Color get simpulMuted => SimpulTheme.mutedText(
-        Theme.of(this).brightness,
-        highContrast: MediaQuery.highContrastOf(this),
-      );
+    Theme.of(this).brightness,
+    highContrast: MediaQuery.highContrastOf(this),
+  );
   Color get simpulWarn => SimpulTheme.warning(Theme.of(this).brightness);
   Color get simpulDanger => SimpulTheme.dangerColor(Theme.of(this).brightness);
   Color get simpulSurfaceRaised =>

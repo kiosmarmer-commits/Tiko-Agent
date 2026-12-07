@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -60,7 +59,10 @@ class AutomationPage extends StatefulWidget {
 class _AutomationPageState extends State<AutomationPage> {
   String? _busyId;
 
-  Future<void> _runAction(Future<void> Function() action, String failureLabel) async {
+  Future<void> _runAction(
+    Future<void> Function() action,
+    String failureLabel,
+  ) async {
     try {
       await action();
     } catch (error) {
@@ -102,79 +104,79 @@ class _AutomationPageState extends State<AutomationPage> {
               if (widget.onRefresh != null)
                 IconButton(
                   tooltip: loc.reloadTooltip,
-                  onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
+                  onPressed: widget.onRefresh,
+                  icon: const Icon(Icons.refresh),
+                ),
             ],
           ),
         ),
         if (widget.surfaceSection != null) widget.surfaceSection!,
         if (widget.loading) StatusViews.loadingBanner(context),
         if (widget.error != null)
-            StatusViews.errorBanner(
-              context,
-              widget.error!,
-              onRetry: widget.onRefresh,
-            ),
+          StatusViews.errorBanner(
+            context,
+            widget.error!,
+            onRetry: widget.onRefresh,
+          ),
         Expanded(
           child: snapshot == null
               ? StatusViews.empty(context, message: loc.noJobsData)
               : snapshot.jobs.isEmpty
-                  ? ListView(
-                      children: [
-                        _GuideCard(
-                          child: Text(
-                            loc.jobsEmptyGuide,
-                            style: TextStyle(
-                                color: context.simpulMuted, fontSize: 12),
-                          ),
+              ? ListView(
+                  children: [
+                    _GuideCard(
+                      child: Text(
+                        loc.jobsEmptyGuide,
+                        style: TextStyle(
+                          color: context.simpulMuted,
+                          fontSize: 12,
                         ),
-                      ],
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      children: [
-                        _GuideCard(
-                          child: Text(
-                            loc.jobsGuide,
-                            style: TextStyle(
-                                color: context.simpulMuted, fontSize: 12),
-                          ),
-                        ),
-                        ...snapshot.jobs.map(
-                          (j) => _JobCard(
-                            job: j,
-                            busy: _busyId == j.id,
-                            onToggle: widget.onUpdate == null
-                                ? null
-                                : (enabled) => _runAction(
-                                      () async {
-                                        setState(() => _busyId = j.id);
-                                        await widget.onUpdate!(
-                                            j.id, {'enabled': enabled});
-                                        await widget.onRefresh?.call();
-                                      },
-                                      loc.jobToggleFailed,
-                                    ),
-                            onDelete: widget.onDelete == null
-                                ? null
-                                : () => _confirmDelete(context, j),
-                            onRunNow: widget.onRunNow == null
-                                ? null
-                                : () => _runAction(
-                                      () async {
-                                        setState(() => _busyId = j.id);
-                                        final result = await widget.onRunNow!(j.id);
-                                        if (result == null) {
-                                          throw StateError(
-                                              loc.jobNotFoundPending);
-                                        }
-                                        await widget.onRefresh?.call();
-                                      },
-                                      loc.jobTriggerFailed,
-                                    ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                  ],
+                )
+              : ListView(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    _GuideCard(
+                      child: Text(
+                        loc.jobsGuide,
+                        style: TextStyle(
+                          color: context.simpulMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    ...snapshot.jobs.map(
+                      (j) => _JobCard(
+                        job: j,
+                        busy: _busyId == j.id,
+                        onToggle: widget.onUpdate == null
+                            ? null
+                            : (enabled) => _runAction(() async {
+                                setState(() => _busyId = j.id);
+                                await widget.onUpdate!(j.id, {
+                                  'enabled': enabled,
+                                });
+                                await widget.onRefresh?.call();
+                              }, loc.jobToggleFailed),
+                        onDelete: widget.onDelete == null
+                            ? null
+                            : () => _confirmDelete(context, j),
+                        onRunNow: widget.onRunNow == null
+                            ? null
+                            : () => _runAction(() async {
+                                setState(() => _busyId = j.id);
+                                final result = await widget.onRunNow!(j.id);
+                                if (result == null) {
+                                  throw StateError(loc.jobNotFoundPending);
+                                }
+                                await widget.onRefresh?.call();
+                              }, loc.jobTriggerFailed),
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ],
     );
@@ -204,10 +206,9 @@ class _AutomationPageState extends State<AutomationPage> {
                     labelText: loc.cronLabel,
                     hintText: '*/5 * * * *',
                   ),
-                  validator: (value) =>
-                      value == null || value.trim().length < 9
-                          ? loc.cronInvalid
-                          : null,
+                  validator: (value) => value == null || value.trim().length < 9
+                      ? loc.cronInvalid
+                      : null,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -218,21 +219,17 @@ class _AutomationPageState extends State<AutomationPage> {
                     labelText: loc.promptLabel,
                     hintText: loc.promptHint,
                   ),
-                  validator: (value) =>
-                      value == null || value.trim().isEmpty
-                          ? loc.promptRequired
-                          : null,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? loc.promptRequired
+                      : null,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: channelController,
-                  decoration: InputDecoration(
-                    labelText: loc.channelLabel,
-                  ),
-                  validator: (value) =>
-                      value == null || value.trim().isEmpty
-                          ? loc.channelRequired
-                          : null,
+                  decoration: InputDecoration(labelText: loc.channelLabel),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? loc.channelRequired
+                      : null,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -269,13 +266,10 @@ class _AutomationPageState extends State<AutomationPage> {
       ),
     );
     if (created == null || widget.onCreate == null) return;
-    await _runAction(
-      () async {
-        await widget.onCreate!(created);
-        await widget.onRefresh?.call();
-      },
-      loc.jobCreateFailed,
-    );
+    await _runAction(() async {
+      await widget.onCreate!(created);
+      await widget.onRefresh?.call();
+    }, loc.jobCreateFailed);
   }
 
   Future<void> _confirmDelete(BuildContext context, JobInfo job) async {
@@ -287,25 +281,24 @@ class _AutomationPageState extends State<AutomationPage> {
         content: Text(loc.deleteJobBody(job.id)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context, rootNavigator: true).pop(false),
+            onPressed: () =>
+                Navigator.of(context, rootNavigator: true).pop(false),
             child: Text(loc.cancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
+            onPressed: () =>
+                Navigator.of(context, rootNavigator: true).pop(true),
             child: Text(loc.delete),
           ),
         ],
       ),
     );
     if (confirmed != true || widget.onDelete == null) return;
-    await _runAction(
-      () async {
-        final ok = await widget.onDelete!(job.id);
-        if (!ok) throw StateError(loc.jobNotFound);
-        await widget.onRefresh?.call();
-      },
-      loc.jobDeleteFailed,
-    );
+    await _runAction(() async {
+      final ok = await widget.onDelete!(job.id);
+      if (!ok) throw StateError(loc.jobNotFound);
+      await widget.onRefresh?.call();
+    }, loc.jobDeleteFailed);
   }
 }
 
@@ -367,8 +360,9 @@ class _JobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
-    final enabledColor =
-        job.enabled ? context.simpulSuccess : context.simpulMuted;
+    final enabledColor = job.enabled
+        ? context.simpulSuccess
+        : context.simpulMuted;
     final deliveryColor = switch (job.deliveryState) {
       'delivered' => context.simpulSuccess,
       'pending' => context.simpulWarn,
@@ -391,19 +385,21 @@ class _JobCard extends StatelessWidget {
               const Icon(Icons.schedule_outlined, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  job.prompt,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    job.prompt,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
               if (onToggle != null)
-                Switch(
-                  value: job.enabled,
-                  onChanged: busy ? null : onToggle,
-                ),
+                Switch(value: job.enabled, onChanged: busy ? null : onToggle),
             ],
           ),
           const SizedBox(height: 6),
@@ -433,11 +429,14 @@ class _JobCard extends StatelessWidget {
                   color: enabledColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(job.enabled ? 'ON' : 'OFF',
-                    style: TextStyle(
-                        color: enabledColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  job.enabled ? 'ON' : 'OFF',
+                  style: TextStyle(
+                    color: enabledColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -445,11 +444,14 @@ class _JobCard extends StatelessWidget {
                   color: deliveryColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(locOf(context).deliveryStateLabel(job.deliveryState),
-                    style: TextStyle(
-                        color: deliveryColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  locOf(context).deliveryStateLabel(job.deliveryState),
+                  style: TextStyle(
+                    color: deliveryColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
@@ -466,10 +468,15 @@ class _JobCard extends StatelessWidget {
               if (onDelete != null)
                 TextButton.icon(
                   onPressed: busy ? null : onDelete,
-                  icon: Icon(Icons.delete_outline,
-                      size: 18, color: context.simpulDanger),
-                  label: Text(loc.delete,
-                      style: TextStyle(color: context.simpulDanger)),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: context.simpulDanger,
+                  ),
+                  label: Text(
+                    loc.delete,
+                    style: TextStyle(color: context.simpulDanger),
+                  ),
                 ),
             ],
           ),

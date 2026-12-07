@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -30,8 +29,10 @@ class ChannelsPage extends StatelessWidget {
 
   /// GUI-P2: simpan env var channel (null = sembunyikan tombol konfigurasi).
   final Future<Map<String, dynamic>> Function(
-          String channel, Map<String, String> values)?
-      onSetChannelEnv;
+    String channel,
+    Map<String, String> values,
+  )?
+  onSetChannelEnv;
 
   @override
   Widget build(BuildContext context) {
@@ -51,14 +52,16 @@ class ChannelsPage extends StatelessWidget {
             children: [
               if (onRefresh != null)
                 IconButton(
-                    tooltip: loc.reloadTooltip,
-                    onPressed: onRefresh, icon: const Icon(Icons.refresh)),
+                  tooltip: loc.reloadTooltip,
+                  onPressed: onRefresh,
+                  icon: const Icon(Icons.refresh),
+                ),
             ],
           ),
         ),
         if (loading) StatusViews.loadingBanner(context),
         if (error != null)
-            StatusViews.errorBanner(context, error!, onRetry: onRefresh),
+          StatusViews.errorBanner(context, error!, onRetry: onRefresh),
         Expanded(
           child: snapshot == null
               ? StatusViews.empty(context, message: loc.noChannelData)
@@ -72,7 +75,9 @@ class ChannelsPage extends StatelessWidget {
                             ? loc.channelsSetupBody
                             : loc.channelsSetupEditableBody,
                         style: TextStyle(
-                            color: context.simpulMuted, fontSize: 12),
+                          color: context.simpulMuted,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                     ...snapshot.channels.map(
@@ -80,8 +85,7 @@ class ChannelsPage extends StatelessWidget {
                         channel: c,
                         onSetEnv: onSetChannelEnv == null
                             ? null
-                            : (values) =>
-                                onSetChannelEnv!(c.channel, values),
+                            : (values) => onSetChannelEnv!(c.channel, values),
                       ),
                     ),
                   ],
@@ -97,14 +101,12 @@ class _ChannelCard extends StatelessWidget {
 
   final ChannelInfo channel;
   final Future<Map<String, dynamic>> Function(Map<String, String> values)?
-      onSetEnv;
+  onSetEnv;
 
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
-    final color = channel.active
-        ? context.simpulSuccess
-        : context.simpulMuted;
+    final color = channel.active ? context.simpulSuccess : context.simpulMuted;
     final setCount = channel.envSet.values.where((s) => s).length;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -122,29 +124,33 @@ class _ChannelCard extends StatelessWidget {
               Icon(_iconFor(channel.channel), size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  channel.channel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    channel.channel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                    channel.active
-                        ? loc.mcpActive
-                        : loc.mcpInactive,
-                    style: TextStyle(
-                        color: color,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
+                  channel.active ? loc.mcpActive : loc.mcpInactive,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               if (onSetEnv != null) ...[
                 const SizedBox(width: 8),
@@ -164,10 +170,7 @@ class _ChannelCard extends StatelessWidget {
               runSpacing: 4,
               children: [
                 for (final e in channel.env)
-                  _EnvChip(
-                    name: e,
-                    set: channel.envSet[e] ?? false,
-                  ),
+                  _EnvChip(name: e, set: channel.envSet[e] ?? false),
               ],
             ),
             if (onSetEnv != null)
@@ -193,24 +196,24 @@ class _ChannelCard extends StatelessWidget {
     if (result != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content:
-                Text(locOf(context).channelEnvSaved(channel.channel))),
+          content: Text(locOf(context).channelEnvSaved(channel.channel)),
+        ),
       );
     }
   }
 
   IconData _iconFor(String channel) => switch (channel) {
-        'telegram' => Icons.send_outlined,
-        'discord' => Icons.forum_outlined,
-        'email' || 'imap' => Icons.alternate_email,
-        'whatsapp' => Icons.chat_outlined,
-        'slack' => Icons.workspaces_outlined,
-        'signal' => Icons.wifi_tethering_outlined,
-        'matrix' => Icons.grid_view_outlined,
-        'openai' => Icons.api_outlined,
-        'http' => Icons.public_outlined,
-        _ => Icons.more_horiz,
-      };
+    'telegram' => Icons.send_outlined,
+    'discord' => Icons.forum_outlined,
+    'email' || 'imap' => Icons.alternate_email,
+    'whatsapp' => Icons.chat_outlined,
+    'slack' => Icons.workspaces_outlined,
+    'signal' => Icons.wifi_tethering_outlined,
+    'matrix' => Icons.grid_view_outlined,
+    'openai' => Icons.api_outlined,
+    'http' => Icons.public_outlined,
+    _ => Icons.more_horiz,
+  };
 }
 
 /// Chip status env var: nama + indikator sudah/belum diisi (tanpa nilai).
@@ -234,8 +237,11 @@ class _EnvChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(set ? Icons.check_circle : Icons.radio_button_unchecked,
-              size: 12, color: color),
+          Icon(
+            set ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 12,
+            color: color,
+          ),
           const SizedBox(width: 4),
           Text(
             set
@@ -256,12 +262,12 @@ Future<Map<String, dynamic>?> showChannelEnvDialog(
   BuildContext context, {
   required ChannelInfo channel,
   required Future<Map<String, dynamic>> Function(Map<String, String> values)
-      onSetEnv,
+  onSetEnv,
 }) {
   return showDialog<Map<String, dynamic>>(
     context: context,
-    builder: (dialogContext) => _ChannelEnvDialog(
-        channel: channel, onSetEnv: onSetEnv),
+    builder: (dialogContext) =>
+        _ChannelEnvDialog(channel: channel, onSetEnv: onSetEnv),
   );
 }
 
@@ -270,7 +276,7 @@ class _ChannelEnvDialog extends StatefulWidget {
 
   final ChannelInfo channel;
   final Future<Map<String, dynamic>> Function(Map<String, String> values)
-      onSetEnv;
+  onSetEnv;
 
   bool _isSecret(String name) {
     final upper = name.toUpperCase();
@@ -352,7 +358,8 @@ class _ChannelEnvDialogState extends State<_ChannelEnvDialog> {
                       TextFormField(
                         key: Key('channel-env-field-$name'),
                         controller: _controllers[name],
-                        obscureText: widget._isSecret(name) &&
+                        obscureText:
+                            widget._isSecret(name) &&
                             !(_visible[name] ?? false),
                         autocorrect: false,
                         enableSuggestions: false,
@@ -369,15 +376,18 @@ class _ChannelEnvDialogState extends State<_ChannelEnvDialog> {
                                         : Icons.visibility,
                                     size: 18,
                                   ),
-                                  onPressed: () => setState(() =>
-                                      _visible[name] =
-                                          !(_visible[name] ?? false)),
+                                  onPressed: () => setState(
+                                    () => _visible[name] =
+                                        !(_visible[name] ?? false),
+                                  ),
                                 )
                               : (widget.channel.envSet[name] ?? false)
-                                  ? Icon(Icons.check_circle,
-                                      size: 18,
-                                      color: context.simpulSuccess)
-                                  : null,
+                              ? Icon(
+                                  Icons.check_circle,
+                                  size: 18,
+                                  color: context.simpulSuccess,
+                                )
+                              : null,
                           helperText: (widget.channel.envSet[name] ?? false)
                               ? loc.channelEnvAlreadySet
                               : null,
@@ -393,8 +403,7 @@ class _ChannelEnvDialogState extends State<_ChannelEnvDialog> {
               const SizedBox(height: 8),
               Text(
                 loc.channelEnvSaveFailed(_error!),
-                style:
-                    TextStyle(color: context.simpulDanger, fontSize: 12),
+                style: TextStyle(color: context.simpulDanger, fontSize: 12),
               ),
             ],
           ],
@@ -413,7 +422,8 @@ class _ChannelEnvDialogState extends State<_ChannelEnvDialog> {
               ? const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : Text(loc.channelEnvSave),
         ),
       ],
@@ -440,9 +450,13 @@ class _SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w600, fontSize: 13)),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
           const SizedBox(height: 4),
           child,
         ],

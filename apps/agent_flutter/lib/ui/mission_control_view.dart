@@ -108,9 +108,9 @@ class _MissionControlViewState extends State<MissionControlView> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok
-            ? loc.stopSignalSent(runId)
-            : loc.missionRunNotFound(runId)),
+        content: Text(
+          ok ? loc.stopSignalSent(runId) : loc.missionRunNotFound(runId),
+        ),
       ),
     );
     unawaited(widget.onRefresh?.call());
@@ -121,8 +121,9 @@ class _MissionControlViewState extends State<MissionControlView> {
     final loc = locOf(context);
     final runs = widget.runs;
     final active = runs?.where(_isActiveRun).length ?? 0;
-    final title =
-        active > 0 ? loc.missionTitleActive(active) : loc.missionTitleIdle;
+    final title = active > 0
+        ? loc.missionTitleActive(active)
+        : loc.missionTitleIdle;
     return Column(
       children: [
         PageHeader(
@@ -158,10 +159,7 @@ class _MissionControlViewState extends State<MissionControlView> {
                     padding: const EdgeInsets.only(bottom: 16),
                     children: [
                       for (final run in runs!)
-                        _RunCard(
-                          run: run,
-                          onCancel: _cancel,
-                        ),
+                        _RunCard(run: run, onCancel: _cancel),
                     ],
                   ),
                 ),
@@ -176,8 +174,10 @@ class _MissionControlViewState extends State<MissionControlView> {
       return true;
     }
     final nodes = run['nodes'] as List<dynamic>? ?? const [];
-    return nodes.any((n) =>
-        n is Map && _activeNodeStates.contains(n['status'] as String? ?? ''));
+    return nodes.any(
+      (n) =>
+          n is Map && _activeNodeStates.contains(n['status'] as String? ?? ''),
+    );
   }
 }
 
@@ -189,7 +189,9 @@ class _RunCard extends StatelessWidget {
 
   bool get _runActive {
     final status = run['status'] as String? ?? '';
-    return status == 'running' || status == 'cancelling' || status == 'planning';
+    return status == 'running' ||
+        status == 'cancelling' ||
+        status == 'planning';
   }
 
   @override
@@ -218,9 +220,12 @@ class _RunCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        run['goal'] as String? ?? '(tanpa tujuan)',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          run['goal'] as String? ?? '(tanpa tujuan)',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -296,9 +301,9 @@ class _StatusChip extends StatelessWidget {
           Text(
             _statusLabel(context, status),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: _statusColor(context, status),
-                  fontWeight: FontWeight.w600,
-                ),
+              color: _statusColor(context, status),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -312,10 +317,8 @@ class _NodeTile extends StatelessWidget {
   final Map<String, dynamic> node;
 
   String _duration() {
-    final started = DateTime.tryParse(
-        node['started_at'] as String? ?? '');
-    final finished = DateTime.tryParse(
-        node['finished_at'] as String? ?? '');
+    final started = DateTime.tryParse(node['started_at'] as String? ?? '');
+    final finished = DateTime.tryParse(node['finished_at'] as String? ?? '');
     if (started == null || finished == null) return '';
     final ms = finished.difference(started).inMilliseconds;
     return ms >= 1000 ? ' ${(ms / 1000).toStringAsFixed(1)}s' : ' ${ms}ms';
@@ -356,10 +359,9 @@ class _NodeTile extends StatelessWidget {
                 if (error != null && error.isNotEmpty)
                   Text(
                     error,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: Theme.of(context).colorScheme.error),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 if (outputTail != null && outputTail.isNotEmpty)
                   Text(

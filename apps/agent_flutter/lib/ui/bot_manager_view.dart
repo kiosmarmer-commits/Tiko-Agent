@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -58,16 +57,17 @@ class _BotsPageState extends State<BotsPage> {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return widget.bots;
     return widget.bots
-        .where((b) =>
-            b.id.toLowerCase().contains(q) ||
-            b.name.toLowerCase().contains(q) ||
-            (b.model ?? '').toLowerCase().contains(q))
+        .where(
+          (b) =>
+              b.id.toLowerCase().contains(q) ||
+              b.name.toLowerCase().contains(q) ||
+              (b.model ?? '').toLowerCase().contains(q),
+        )
         .toList();
   }
 
-  int _boundCount(String botId) => widget.bindings.values
-      .where((bot) => bot == botId)
-      .length;
+  int _boundCount(String botId) =>
+      widget.bindings.values.where((bot) => bot == botId).length;
 
   @override
   Widget build(BuildContext context) {
@@ -100,11 +100,11 @@ class _BotsPageState extends State<BotsPage> {
         if (widget.surfaceSection != null) widget.surfaceSection!,
         if (widget.loading) StatusViews.loadingBanner(context),
         if (widget.error != null)
-            StatusViews.errorBanner(
-              context,
-              widget.error!,
-              onRetry: widget.onRefresh,
-            ),
+          StatusViews.errorBanner(
+            context,
+            widget.error!,
+            onRetry: widget.onRefresh,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
@@ -121,9 +121,7 @@ class _BotsPageState extends State<BotsPage> {
           child: bots.isEmpty
               ? StatusViews.empty(
                   context,
-                  message: _query.isEmpty
-                      ? loc.noBotsYet
-                      : loc.noBotsMatch,
+                  message: _query.isEmpty ? loc.noBotsYet : loc.noBotsMatch,
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 16),
@@ -139,7 +137,8 @@ class _BotsPageState extends State<BotsPage> {
                       onDelete: widget.onDelete == null
                           ? null
                           : () => _confirmDelete(context, bot),
-                      onBindings: widget.onBind == null || widget.onUnbind == null
+                      onBindings:
+                          widget.onBind == null || widget.onUnbind == null
                           ? null
                           : () => _openBindingsSheet(context, bot),
                     );
@@ -162,15 +161,19 @@ class _BotsPageState extends State<BotsPage> {
     if (created == null || widget.onCreate == null) return;
     try {
       await widget.onCreate!(created);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.botCreated(created['id'] as String)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: okColor,
+          content: Text(loc.botCreated(created['id'] as String)),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.botCreateFailed('$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.botCreateFailed('$e')),
+        ),
+      );
     }
   }
 
@@ -186,15 +189,19 @@ class _BotsPageState extends State<BotsPage> {
     if (updated == null || widget.onUpdate == null) return;
     try {
       await widget.onUpdate!(bot.id, updated);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.botUpdated(bot.id)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: okColor,
+          content: Text(loc.botUpdated(bot.id)),
+        ),
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.botUpdateFailed(bot.id, '$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.botUpdateFailed(bot.id, '$e')),
+        ),
+      );
     }
   }
 
@@ -223,21 +230,26 @@ class _BotsPageState extends State<BotsPage> {
     if (confirmed != true || widget.onDelete == null) return;
     try {
       final ok = await widget.onDelete!(bot.id);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: ok ? okColor : failColor,
-        content: Text(
-          ok ? loc.botDeleted(bot.id) : loc.botNotFound(bot.id),
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: ok ? okColor : failColor,
+          content: Text(ok ? loc.botDeleted(bot.id) : loc.botNotFound(bot.id)),
         ),
-      ));
+      );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.botDeleteFailed(bot.id, '$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.botDeleteFailed(bot.id, '$e')),
+        ),
+      );
     }
   }
 
-  Future<void> _openBindingsSheet(BuildContext context, BotProfileItem bot) async {
+  Future<void> _openBindingsSheet(
+    BuildContext context,
+    BotProfileItem bot,
+  ) async {
     final loc = locOf(context);
     await showModalBottomSheet<void>(
       context: context,
@@ -247,9 +259,7 @@ class _BotsPageState extends State<BotsPage> {
           shrinkWrap: true,
           children: [
             Text(
-              loc.bindingsSheetTitle(
-                bot.name.isEmpty ? bot.id : bot.name,
-              ),
+              loc.bindingsSheetTitle(bot.name.isEmpty ? bot.id : bot.name),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
@@ -263,21 +273,21 @@ class _BotsPageState extends State<BotsPage> {
                   boundToThis
                       ? Icons.link
                       : boundBot != null
-                          ? Icons.link_off
-                          : Icons.circle_outlined,
+                      ? Icons.link_off
+                      : Icons.circle_outlined,
                   color: boundToThis
                       ? context.simpulSuccess
                       : boundBot != null
-                          ? context.simpulMuted
-                          : context.simpulAccent,
+                      ? context.simpulMuted
+                      : context.simpulAccent,
                 ),
                 title: Text(session),
                 subtitle: Text(
                   boundToThis
                       ? loc.boundToThis
                       : boundBot != null
-                          ? loc.boundToBot(boundBot)
-                          : loc.notBound,
+                      ? loc.boundToBot(boundBot)
+                      : loc.notBound,
                 ),
                 trailing: boundToThis
                     ? TextButton(
@@ -291,17 +301,25 @@ class _BotsPageState extends State<BotsPage> {
                         child: Text(loc.unbindButton),
                       )
                     : (boundBot == null
-                        ? TextButton(
-                            onPressed: () async {
-                              final ok = await widget.onBind!(bot.id, session);
-                              if (sheetContext.mounted) {
-                                Navigator.of(sheetContext).pop();
-                              }
-                              _reportBinding(bot.id, session, bind: true, ok: ok);
-                            },
-                            child: Text(loc.bindButton),
-                          )
-                        : null),
+                          ? TextButton(
+                              onPressed: () async {
+                                final ok = await widget.onBind!(
+                                  bot.id,
+                                  session,
+                                );
+                                if (sheetContext.mounted) {
+                                  Navigator.of(sheetContext).pop();
+                                }
+                                _reportBinding(
+                                  bot.id,
+                                  session,
+                                  bind: true,
+                                  ok: ok,
+                                );
+                              },
+                              child: Text(loc.bindButton),
+                            )
+                          : null),
               );
             }),
             if (widget.availableSessions.isEmpty)
@@ -318,24 +336,30 @@ class _BotsPageState extends State<BotsPage> {
     );
   }
 
-  void _reportBinding(String botId, String session,
-      {required bool bind, required bool ok}) {
+  void _reportBinding(
+    String botId,
+    String session, {
+    required bool bind,
+    required bool ok,
+  }) {
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
     final failColor = context.simpulDanger;
     final loc = locOf(context);
-    messenger.showSnackBar(SnackBar(
-      backgroundColor: ok ? okColor : failColor,
-      content: Text(
-        ok
-            ? (bind
-                ? loc.boundReport(session, botId)
-                : loc.unboundReport(session, botId))
-            : (bind
-                ? loc.bindFailed(session, botId)
-                : loc.unbindFailed(session, botId)),
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: ok ? okColor : failColor,
+        content: Text(
+          ok
+              ? (bind
+                    ? loc.boundReport(session, botId)
+                    : loc.unboundReport(session, botId))
+              : (bind
+                    ? loc.bindFailed(session, botId)
+                    : loc.unbindFailed(session, botId)),
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -373,16 +397,23 @@ class _BotCard extends StatelessWidget {
               const Icon(Icons.smart_toy_outlined, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  bot.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    bot.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
-              Text(bot.id,
-                  style: TextStyle(color: context.simpulMuted, fontSize: 11)),
+              Text(
+                bot.id,
+                style: TextStyle(color: context.simpulMuted, fontSize: 11),
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -424,8 +455,11 @@ class _BotCard extends StatelessWidget {
               IconButton(
                 tooltip: loc.deleteBotTooltip,
                 onPressed: onDelete,
-                icon: Icon(Icons.delete_outline,
-                    size: 18, color: context.simpulDanger),
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 18,
+                  color: context.simpulDanger,
+                ),
               ),
             ],
           ),
@@ -448,18 +482,24 @@ class _BotDialog extends StatefulWidget {
 }
 
 class _BotDialogState extends State<_BotDialog> {
-  late final TextEditingController _id =
-      TextEditingController(text: widget.existing?.id ?? '');
-  late final TextEditingController _name =
-      TextEditingController(text: widget.existing?.name ?? '');
-  late final TextEditingController _model =
-      TextEditingController(text: widget.existing?.model ?? '');
-  late final TextEditingController _greeting =
-      TextEditingController(text: widget.existing?.greeting ?? '');
-  late final TextEditingController _persona =
-      TextEditingController(text: widget.existing?.persona ?? '');
+  late final TextEditingController _id = TextEditingController(
+    text: widget.existing?.id ?? '',
+  );
+  late final TextEditingController _name = TextEditingController(
+    text: widget.existing?.name ?? '',
+  );
+  late final TextEditingController _model = TextEditingController(
+    text: widget.existing?.model ?? '',
+  );
+  late final TextEditingController _greeting = TextEditingController(
+    text: widget.existing?.greeting ?? '',
+  );
+  late final TextEditingController _persona = TextEditingController(
+    text: widget.existing?.persona ?? '',
+  );
   late final TextEditingController _allowlist = TextEditingController(
-      text: widget.existing?.toolAllowlist.join(', ') ?? '');
+    text: widget.existing?.toolAllowlist.join(', ') ?? '',
+  );
 
   String? _idError;
 
@@ -529,8 +569,10 @@ class _BotDialogState extends State<_BotDialog> {
             else
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text('id: ${widget.existing!.id}',
-                    style: TextStyle(color: context.simpulMuted, fontSize: 12)),
+                child: Text(
+                  'id: ${widget.existing!.id}',
+                  style: TextStyle(color: context.simpulMuted, fontSize: 12),
+                ),
               ),
             const SizedBox(height: 12),
             TextField(

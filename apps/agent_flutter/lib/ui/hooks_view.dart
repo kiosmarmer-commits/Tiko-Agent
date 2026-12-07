@@ -63,18 +63,24 @@ class _HooksPageState extends State<HooksPage> {
           .map((r) => '${r['target']}: ${r['error']}')
           .toList();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failed.isEmpty ? okColor : failColor,
-        content: Text(failed.isEmpty
-            ? loc.hooksTestSuccess(index, results.length)
-            : loc.hooksTestFailed(index, failed.join('; '))),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failed.isEmpty ? okColor : failColor,
+          content: Text(
+            failed.isEmpty
+                ? loc.hooksTestSuccess(index, results.length)
+                : loc.hooksTestFailed(index, failed.join('; ')),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.hooksTestError(index, '$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.hooksTestError(index, '$e')),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _testingIndex = -1);
     }
@@ -108,16 +114,20 @@ class _HooksPageState extends State<HooksPage> {
     try {
       await callback(index);
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.hookDeleted(index)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: okColor,
+          content: Text(loc.hookDeleted(index)),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.hookDeleteFailed(index, '$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.hookDeleteFailed(index, '$e')),
+        ),
+      );
     }
   }
 
@@ -138,18 +148,22 @@ class _HooksPageState extends State<HooksPage> {
     try {
       await callback(rule.toPayload());
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(index == null
-            ? loc.hookAdded(rule.event)
-            : loc.hookUpdated(index)),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: okColor,
+          content: Text(
+            index == null ? loc.hookAdded(rule.event) : loc.hookUpdated(index),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.hookSaveFailed('$e')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: failColor,
+          content: Text(loc.hookSaveFailed('$e')),
+        ),
+      );
     }
   }
 
@@ -191,61 +205,68 @@ class _HooksPageState extends State<HooksPage> {
         ),
         if (widget.loading) StatusViews.loadingBanner(context),
         if (widget.error != null)
-            StatusViews.errorBanner(
-              context,
-              widget.error!,
-              onRetry: widget.onRefresh,
-            ),
+          StatusViews.errorBanner(
+            context,
+            widget.error!,
+            onRetry: widget.onRefresh,
+          ),
         Expanded(
           child: snapshot == null
               ? StatusViews.empty(context, message: loc.noHooksData)
               : snapshot.rules.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(SimpulTheme.xl),
-                          decoration: BoxDecoration(
-                            color: context.simpulPanel,
-                            borderRadius:
-                                BorderRadius.circular(SimpulTheme.radiusSmall),
-                            border: Border.all(color: context.simpulBorder),
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(Icons.bolt_outlined,
-                                  size: 32, color: context.simpulMuted),
-                              const SizedBox(height: SimpulTheme.m),
-                              Text(loc.noHooksInstalled,
-                                  style:
-                                      TextStyle(color: context.simpulMuted)),
-                              Text(
-                                loc.hooksEmptyHint,
-                                style: TextStyle(
-                                    color: context.simpulMuted, fontSize: 12),
-                              ),
-                            ],
-                          ),
+              ? ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(SimpulTheme.xl),
+                      decoration: BoxDecoration(
+                        color: context.simpulPanel,
+                        borderRadius: BorderRadius.circular(
+                          SimpulTheme.radiusSmall,
                         ),
-                      ],
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      children: [
-                        for (var i = 0; i < snapshot.rules.length; i++)
-                          _HookCard(
-                            key: Key('hook-card-$i'),
-                            index: i,
-                            rule: snapshot.rules[i],
-                            statWebhook: _statFor(snapshot, i, 'webhook'),
-                            statScript: _statFor(snapshot, i, 'script'),
-                            testing: _testingIndex == i,
-                            onEdit: () => _openForm(context, index: i),
-                            onDelete: () => _delete(context, i),
-                            onTest: () => _test(context, i),
+                        border: Border.all(color: context.simpulBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.bolt_outlined,
+                            size: 32,
+                            color: context.simpulMuted,
                           ),
-                      ],
+                          const SizedBox(height: SimpulTheme.m),
+                          Text(
+                            loc.noHooksInstalled,
+                            style: TextStyle(color: context.simpulMuted),
+                          ),
+                          Text(
+                            loc.hooksEmptyHint,
+                            style: TextStyle(
+                              color: context.simpulMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
+                )
+              : ListView(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    for (var i = 0; i < snapshot.rules.length; i++)
+                      _HookCard(
+                        key: Key('hook-card-$i'),
+                        index: i,
+                        rule: snapshot.rules[i],
+                        statWebhook: _statFor(snapshot, i, 'webhook'),
+                        statScript: _statFor(snapshot, i, 'script'),
+                        testing: _testingIndex == i,
+                        onEdit: () => _openForm(context, index: i),
+                        onDelete: () => _delete(context, i),
+                        onTest: () => _test(context, i),
+                      ),
+                  ],
+                ),
         ),
       ],
     );
@@ -277,9 +298,8 @@ class _HookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stat = statWebhook ?? statScript;
-    final hasFailures = (statWebhook?.failures ?? 0) +
-            (statScript?.failures ?? 0) >
-        0;
+    final hasFailures =
+        (statWebhook?.failures ?? 0) + (statScript?.failures ?? 0) > 0;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: const EdgeInsets.all(12),
@@ -296,12 +316,17 @@ class _HookCard extends StatelessWidget {
               const Icon(Icons.bolt_outlined, size: 18),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  rule.event,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    rule.event,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
               IconButton(
@@ -326,8 +351,11 @@ class _HookCard extends StatelessWidget {
                 key: Key('hook-delete-$index'),
                 tooltip: 'Hapus hook',
                 onPressed: onDelete,
-                icon: Icon(Icons.delete_outline,
-                    size: 18, color: context.simpulDanger),
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 18,
+                  color: context.simpulDanger,
+                ),
               ),
             ],
           ),
@@ -363,11 +391,9 @@ class _HookCard extends StatelessWidget {
               const SizedBox(width: 16),
               _StatText(
                 label: 'gagal',
-                value: (statWebhook?.failures ?? 0) +
-                    (statScript?.failures ?? 0),
-                color: hasFailures
-                    ? context.simpulDanger
-                    : context.simpulMuted,
+                value:
+                    (statWebhook?.failures ?? 0) + (statScript?.failures ?? 0),
+                color: hasFailures ? context.simpulDanger : context.simpulMuted,
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -375,8 +401,8 @@ class _HookCard extends StatelessWidget {
                   stat?.lastError != null
                       ? '${stat!.lastError} (${stat.lastAt ?? ''})'
                       : stat?.lastAt != null
-                          ? 'terakhir: ${stat!.lastAt}'
-                          : 'belum pernah fire',
+                      ? 'terakhir: ${stat!.lastAt}'
+                      : 'belum pernah fire',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -424,7 +450,11 @@ class _TargetChip extends StatelessWidget {
 }
 
 class _StatText extends StatelessWidget {
-  const _StatText({required this.label, required this.value, required this.color});
+  const _StatText({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   final String label;
   final int value;
@@ -432,10 +462,7 @@ class _StatText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      '$label: $value',
-      style: TextStyle(fontSize: 11, color: color),
-    );
+    return Text('$label: $value', style: TextStyle(fontSize: 11, color: color));
   }
 }
 
@@ -463,15 +490,18 @@ class _HookFormDialogState extends State<_HookFormDialog> {
     _event = TextEditingController(text: existing?.event ?? '');
     _webhook = existing == null || existing.webhookUrl != null;
     _target = TextEditingController(
-        text: existing == null
-            ? ''
-            : (_webhook ? existing.webhookUrl ?? '' : existing.script ?? ''));
+      text: existing == null
+          ? ''
+          : (_webhook ? existing.webhookUrl ?? '' : existing.script ?? ''),
+    );
     _timeout = TextEditingController(
-        text: existing == null ? '30' : '${existing.timeoutSec}');
+      text: existing == null ? '30' : '${existing.timeoutSec}',
+    );
     _env = TextEditingController(
-        text: existing == null
-            ? ''
-            : existing.env.entries.map((e) => '${e.key}=${e.value}').join('\n'));
+      text: existing == null
+          ? ''
+          : existing.env.entries.map((e) => '${e.key}=${e.value}').join('\n'),
+    );
   }
 
   @override
@@ -518,9 +548,11 @@ class _HookFormDialogState extends State<_HookFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.existing == null
-          ? 'Tambah hook'
-          : 'Ubah hook ${widget.existing!.event}'),
+      title: Text(
+        widget.existing == null
+            ? 'Tambah hook'
+            : 'Ubah hook ${widget.existing!.event}',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -539,9 +571,13 @@ class _HookFormDialogState extends State<_HookFormDialog> {
             SegmentedButton<bool>(
               segments: [
                 ButtonSegment(
-                    value: true, label: Text(locOf(context).hookTypeWebhook)),
+                  value: true,
+                  label: Text(locOf(context).hookTypeWebhook),
+                ),
                 ButtonSegment(
-                    value: false, label: Text(locOf(context).hookTypeScript)),
+                  value: false,
+                  label: Text(locOf(context).hookTypeScript),
+                ),
               ],
               selected: {_webhook},
               onSelectionChanged: (selection) =>
