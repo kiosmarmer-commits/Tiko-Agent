@@ -109,7 +109,14 @@ class McpToolLoader {
     }();
   }
   final List<McpToolServer> _clients = [];
+  final Map<String, McpToolServer> _clientsById = {};
   final List<Map<String, dynamic>> _statuses = [];
+
+  /// Klien aktif per server id (status `ready`) — dipakai tooling seperti
+  /// `tiko eval mcp` untuk menjalankan harness di atas klien produksi
+  /// (oauth, fallback legacy, dan validasi sudah ditangani loader).
+  /// Null bila server gagal dimuat, dinonaktifkan, atau belum dimuat.
+  McpToolServer? clientById(String id) => _clientsById[id];
 
   List<Map<String, dynamic>> get statuses => _statuses.map((status) => Map<String, dynamic>.unmodifiable(status)).toList();
 
@@ -279,6 +286,7 @@ class McpToolLoader {
           if (changed.isNotEmpty) 'fingerprint_changed': changed,
         });
         _clients.add(activeClient);
+        _clientsById[id] = activeClient;
         count += registered.length;
         if (store != null) store.commit(id, selected);
         _statuses.add({
@@ -699,6 +707,7 @@ class McpToolLoader {
   Future<void> closeAll() async {
     final clients = List<McpToolServer>.from(_clients);
     _clients.clear();
+    _clientsById.clear();
     for (final client in clients) {
       try {
         await client.close();

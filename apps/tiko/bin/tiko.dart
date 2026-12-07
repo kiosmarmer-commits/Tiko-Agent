@@ -12,6 +12,7 @@ import 'package:tiko/batch_cli.dart';
 import 'package:tiko/settings_menu.dart';
 import 'package:tiko/setup_wizard.dart';
 import 'package:tiko/credential_cli.dart';
+import 'package:tiko/eval_mcp_cli.dart';
 import 'package:tiko/profile_cli.dart';
 import 'package:tiko/tiko_cli.dart';
 import 'package:tiko/self_update.dart';
@@ -152,6 +153,9 @@ IDE / API:
 
 Evaluation:
   eval <cases.json> [--label L]   jalankan suite evaluasi, laporan JSON
+  eval mcp <corpus.json> [--server ID]
+                             M2: korpus eval MCP terprogram di atas klien
+                             produksi (verifikasi path JSON; exit 1 saat gagal)
   eval replay --dir data/trajectories [--overlay o.jsonl]
                [--baseline report.json] [--out report.json]
                [--require-tools]
@@ -1436,6 +1440,57 @@ Future<void> main(List<String> argv) async {
       // runtime and print the aggregate report.
       // R4: `eval replay` memutar trajektori batch jadi gerbang regresi.
       // S19-D: `eval harvest` menanen golden eval dari trajektori sukses.
+      // M2 (docs/35): `eval mcp` menjalankan korpus terprogram di atas
+      // klien MCP produksi yang sudah dimuat loader.
+      if (args.isNotEmpty && args.first == 'mcp') {
+        final mcpArgs = args.skip(1).toList();
+        final positional = <String>[];
+        String? evalServerId;
+        var mcpFlagError = false;
+        for (var i = 0; i < mcpArgs.length; i++) {
+          if (mcpArgs[i] == '--server') {
+            if (i + 1 >= mcpArgs.length) {
+              mcpFlagError = true;
+              break;
+            }
+            evalServerId = mcpArgs[++i];
+          } else if (mcpArgs[i].startsWith('--')) {
+            mcpFlagError = true;
+            break;
+          } else {
+            positional.add(mcpArgs[i]);
+          }
+        }
+        if (mcpFlagError || positional.length != 1) {
+          stderr.writeln(
+              'eval mcp membutuhkan <corpus.json> dan opsional --server <id>');
+          exitCode = 2;
+          return;
+        }
+        try {
+          final report = await runEvalMcp(
+            loader: rt.mcpLoader,
+            corpusPath: positional.single,
+            serverId: evalServerId,
+          );
+          emit(
+            report,
+            'eval mcp: ${report['passed']}/${report['total']} lulus '
+                '(server: ${report['server']})',
+          );
+          exitCode = (report['failed'] as int? ?? 0) > 0 ? 1 : 0;
+        } on ArgumentError catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        } on FormatException catch (error) {
+          stderr.writeln('korpus eval tidak valid: ${error.message}');
+          exitCode = 2;
+        } on FileSystemException catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        }
+        return;
+      }
       if (args.isNotEmpty && args.first == 'harvest') {
         final harvestArgs = args.skip(1).toList();
         final dir = optValue(harvestArgs, '--dir');
