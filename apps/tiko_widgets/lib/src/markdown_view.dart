@@ -15,6 +15,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+import 'tiko_widget_labels.dart';
 import 'package:flutter/services.dart';
 
 sealed class MarkdownBlock {
@@ -738,8 +740,8 @@ TextSpan buildInlineSpans(
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Text(
-                  alt.isEmpty ? '[gambar gagal dimuat]' : '[gambar: $alt]',
+                errorBuilder: (context, __, ___) => Text(
+                  TikoWidgetLabels.of(context).imagePlaceholder(alt),
                   style: base.copyWith(fontStyle: FontStyle.italic),
                 ),
               ),
@@ -1189,7 +1191,7 @@ class _MdCodeBlock extends StatelessWidget {
                 ),
                 IconButton(
                   key: const Key('md-code-copy'),
-                  tooltip: 'Salin kode',
+                  tooltip: TikoWidgetLabels.of(context).codeCopyTooltip,
                   icon: Icon(
                     Icons.copy_rounded,
                     size: 14,
@@ -1242,9 +1244,9 @@ class _MdCodeBlock extends StatelessWidget {
   void _copy(BuildContext context) {
     unawaited(Clipboard.setData(ClipboardData(text: code)));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Kode tersalin'),
-        duration: Duration(seconds: 1),
+      SnackBar(
+        content: Text(TikoWidgetLabels.of(context).codeCopied),
+        duration: const Duration(seconds: 1),
       ),
     );
   }

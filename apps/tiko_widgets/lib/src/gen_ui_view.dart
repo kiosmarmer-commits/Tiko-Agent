@@ -1,6 +1,8 @@
 import 'package:agent_core/agent_core.dart';
 import 'package:flutter/material.dart';
 
+import 'tiko_widget_labels.dart';
+
 import 'markdown_view.dart';
 
 /// D1 GenUI — merender pesan asisten yang memuat blok ```genui menjadi
@@ -59,12 +61,12 @@ class _GenUiViewState extends State<GenUiView> {
       // Fail-closed: kerusakan tak terduga dirender sebagai pesan, bukan UI
       // setengah jadi.
       return Text(
-        'genui: spesifikasi tidak dapat dirender (${e.message})',
+        TikoWidgetLabels.of(context).genUiRenderFailedMessage(e.message),
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       );
     } catch (_) {
       return Text(
-        'genui: spesifikasi tidak dapat dirender',
+        TikoWidgetLabels.of(context).genUiRenderFailedMessage(),
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       );
     }
@@ -171,7 +173,7 @@ class _GenUiViewState extends State<GenUiView> {
         return const Divider();
       default:
         // Parser menjamin tipe dikenal; jalur ini hanya pertahanan ekstra.
-        return Text('genui: tipe tidak dikenal (${node.type})');
+        return Text(TikoWidgetLabels.of(context).unknownGenUiType(node.type));
     }
   }
 
@@ -287,7 +289,7 @@ class _GenUiFormState extends State<_GenUiForm> {
                 widget.onSubmit(Map<String, String>.from(_values));
               }
             },
-            child: const Text('Kirim'),
+            child: Text(TikoWidgetLabels.of(context).sendButton),
           ),
         ],
       ),
@@ -310,7 +312,9 @@ class _GenUiFormState extends State<_GenUiForm> {
           ],
           onChanged: (v) => setState(() => _values[name] = v ?? ''),
           validator: (v) =>
-              (v == null || v.isEmpty) ? '$label wajib dipilih' : null,
+              (v == null || v.isEmpty)
+                  ? TikoWidgetLabels.of(context).choiceRequired(label)
+                  : null,
         );
       case 'number':
         return TextFormField(
@@ -319,8 +323,12 @@ class _GenUiFormState extends State<_GenUiForm> {
           keyboardType: TextInputType.number,
           onChanged: (v) => _values[name] = v,
           validator: (v) {
-            if (v == null || v.trim().isEmpty) return '$label wajib diisi';
-            if (num.tryParse(v.trim()) == null) return '$label harus angka';
+            if (v == null || v.trim().isEmpty) {
+              return TikoWidgetLabels.of(context).fieldRequired(label);
+            }
+            if (num.tryParse(v.trim()) == null) {
+              return TikoWidgetLabels.of(context).mustBeNumber(label);
+            }
             return null;
           },
         );

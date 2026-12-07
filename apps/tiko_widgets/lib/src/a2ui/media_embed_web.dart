@@ -8,7 +8,8 @@ import 'media_embed.dart';
 
 /// Flutter Web: elemen `<video>`/`<audio>` asli browser. Satu viewType unik
 /// per elemen — setiap pemanggilan mendaftarkan view factory-nya sendiri.
-Widget buildMediaEmbed({
+Widget buildMediaEmbed(
+  BuildContext context, {
   required String kind,
   required String src,
   String? poster,
@@ -31,7 +32,7 @@ Widget buildMediaEmbed({
   try {
     element.src = src;
   } catch (_) {
-    return fallbackMediaEmbed(kind: kind, src: src, poster: poster);
+    return fallbackMediaEmbed(context, kind: kind, src: src, poster: poster);
   }
   final viewType =
       'tiko-a2ui-media-$kind-${DateTime.now().microsecondsSinceEpoch}';

@@ -1443,16 +1443,19 @@ class _AgentAppState extends State<AgentApp> {
             retry: loc.retryLabel,
             errorPrefix: loc.errorPrefix,
           ),
-          child: MarkdownLinkScope(
-            onOpenLink: (uri) => unawaited(
-              openExternalLink(context, uri),
-            ),
-            child: MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(settings.textScale),
-                highContrast: settings.highContrast,
+          child: TikoWidgetLabelsScope(
+            labels: TikoWidgetLabels(sendButton: loc.sendButton),
+              child: MarkdownLinkScope(
+              onOpenLink: (uri) => unawaited(
+                openExternalLink(context, uri),
               ),
-              child: child ?? const SizedBox.shrink(),
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(settings.textScale),
+                  highContrast: settings.highContrast,
+                ),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

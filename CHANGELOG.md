@@ -13,6 +13,11 @@ wajib.
 
 ### Added
 
+- **Bundle label terpusat `tiko_widgets`** (`TikoWidgetLabels` +
+  `TikoWidgetLabelsScope`): semua string user-visible di pustaka (tooltip
+  kirim, salin kode, pesan error genui/a2ui, label media, validasi form)
+  jadi overridable oleh host — infra l10n package tanpa ARB terpisah;
+  default Indonesia tetap. Scope di-wiring di builder `AgentApp`.
 - CLI **`tiko eval mcp <corpus.json> [--server ID]`** (docs/35 §4, M2):
   korpus eval MCP terprogram di atas klien MCP produksi yang sudah dimuat
   `McpToolLoader` (akses via `clientById` baru; oauth, fallback legacy, dan

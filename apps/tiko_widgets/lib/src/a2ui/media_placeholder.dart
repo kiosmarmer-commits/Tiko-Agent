@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../tiko_widget_labels.dart';
+
 /// Placeholder non-web: kontrak jujur (tanpa klaim pemutaran).
-Widget buildMediaPlaceholder({
+Widget buildMediaPlaceholder(
+  BuildContext context, {
   required String kind,
   required String src,
   String? poster,
@@ -20,7 +23,9 @@ Widget buildMediaPlaceholder({
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  isVideo ? 'Video' : 'Audio',
+                  isVideo
+                      ? TikoWidgetLabels.of(context).videoLabel
+                      : TikoWidgetLabels.of(context).audioLabel,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -34,9 +39,9 @@ Widget buildMediaPlaceholder({
             style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Pemutaran media tersedia di GUI Flutter Web.',
-            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic),
+          Text(
+            TikoWidgetLabels.of(context).webPlaybackNotice,
+            style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic),
           ),
         ],
       ),

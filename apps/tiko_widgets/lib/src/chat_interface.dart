@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'a2ui/tiko_message_view.dart';
+import 'tiko_widget_labels.dart';
 
 /// E4 — antarmuka chat generik untuk agen Tiko.
 ///
@@ -75,6 +76,7 @@ class _TikoChatInterfaceState extends State<TikoChatInterface> {
 
   @override
   Widget build(BuildContext context) {
+    final labels = TikoWidgetLabels.of(context);
     return Padding(
       padding: widget.padding,
       child: Column(
@@ -149,7 +151,7 @@ class _TikoChatInterfaceState extends State<TikoChatInterface> {
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
-                    hintText: widget.busy ? 'Memproses…' : widget.hintText,
+                    hintText: widget.busy ? labels.busyHint : widget.hintText,
                     border: const OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -159,7 +161,7 @@ class _TikoChatInterfaceState extends State<TikoChatInterface> {
               IconButton.filled(
                 onPressed: widget.busy ? null : _send,
                 icon: const Icon(Icons.send),
-                tooltip: 'Kirim',
+                tooltip: labels.sendTooltip,
               ),
             ],
           ),
