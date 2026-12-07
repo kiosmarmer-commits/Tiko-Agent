@@ -16,7 +16,7 @@
 | P1.x | Warna status `tiko doctor` & error command tidak TTY-aware | `[OK]/[WARN]/[FAIL]` memakai `TuiTheme.terminalColorAllowed()`; `NO_COLOR` dan pipe menghasilkan output polos | Implemented |
 | P2.8 | `apps/agent_cli` legacy duplikatif dengan `tiko` daemon-mode | Diarsipkan ke `archive/agent_cli` (keluar dari workspace pub), dibersihkan dari `install.sh`, `scripts/validate.sh`, `scripts/compile_release.sh`, CI (analyze/test/build), release.yml (compile + attestation), self-update (`kUpdateBinaries`), dan seluruh docs | Implemented |
 | P2.9 | Output CLI simpul tidak konsisten: mayoritas command JSON-first, tapi `template list/create`, `search-save/list`, `export-html/graph` mencetak teks bebas | Konversi ke JSON (schema `saved`/`format`/`templates`/`searches` dengan `toJson()` bawaan model) | Implemented |
-| P1.5 | `main.dart` 4.892 baris sulit dirawat | Ekstraksi bertahap: `DashboardPage` → `lib/ui/dashboard_page.dart` (pola widget presentasional murni; state tetap di `_AgentAppState`) | Implemented (parsial by design) |
+| P1.5 | `main.dart` 4.892 baris sulit dirawat | Ekstraksi bertahap: `DashboardPage` → `lib/ui/dashboard_page.dart`; kluster chat (`ChatPage` + `_Composer` + `showSlashCommandHelp`) → `lib/ui/pages/chat_page.dart`; halaman shell (`ApprovalsPage`/`SessionsPage`/`DaemonStatusCard`/`MorePage`) → `lib/ui/pages/shell_pages.dart`. `main.dart` kini 2.311 baris; state tetap di `_AgentAppState` | Implemented |
 | P2.7 | ListView tanpa virtualisasi | **Diputuskan tidak diubah**: semua ListView non-builder terbukti bounded (model picker shrinkWrap, dashboard Wrap of InfoCards, approvals di-cap daemon `tiko_runtime.dart` `maxRuns.clamp(1, _maxRuns)`, settings menu). Virtualisasi = optimasi prematur | Docs (keputusan) |
 
 ## 2. Verifikasi
@@ -47,9 +47,10 @@ Klaim "attachment tidak dikonsumsi runtime" sudah usang. Rantai lengkap:
 - **`tiko_widgets` belum punya infra l10n:** string Indonesia di package itu
   ('Kirim', 'Kode tersalin', 'genui: tipe tidak dikenal') dibiarkan apa adanya
   (bahasa default repo). Migrasinya butuh infra ARB terpisah — out of scope.
-- **Dekomposisi main.dart (P1.5) parsial:** dashboard diekstrak sebagai pola;
-  halaman besar lain (_ChatPage ~1.200 baris, _Composer) menyusul dengan pola
-  sama; tidak dipaksakan sekali jalan demi risiko regresi.
+- **Dekomposisi main.dart (P1.5):** selesai — dashboard, kluster chat
+  (`ui/pages/chat_page.dart`), dan halaman shell (`ui/pages/shell_pages.dart`)
+  terekstrak dengan pola widget presentasional; state orkestrasi tetap di
+  `_AgentAppState`.
 - **Verifikasi screen-reader/perangkat runtime** tidak mungkin di sandbox
   (tanpa emulator/device). Setting kontras tinggi & text scale diverifikasi
   level widget-test, bukan perangkat nyata.

@@ -62,9 +62,9 @@ Semua literal warna/spacing/radius/typography di `apps/agent_flutter` wajib bera
 | Kartu / dashboard | `_Card` (main.dart) dst. | `surfaceRaised`, radius 16, border 1px, judul `sectionTitle` |
 | Form/input | tema global | `filled` dengan `surfaceHover`-lite, radius 12, fokus border aksen 1.5px, tanpa shadow |
 | Dialog/snackbar/tooltip | tema global | Radius 12–16, floating snackbar, tanpa elevation |
-| Chat | `_ChatPage` (main.dart) | Asisten full-width max 760 di `surfaceRaised`; user bubble aksen kanan; aksi suara sebagai caption button |
-| Composer | `_Composer` (main.dart) | Pil radius 24 di `panel`, field borderless, tombol kirim `IconButton.filled` aksen |
-| Header chat (GUI-P3) | `_ChatPage` (main.dart) | Tombol "chat baru" (`add_comment_outlined`) + chip pemilih provider pil `surfaceHover`/border 1px; menu popup popup-menu standar tema |
+| Chat | `ChatPage` (`lib/ui/pages/chat_page.dart`) | Asisten full-width max 760 di `surfaceRaised`; user bubble aksen kanan; aksi suara sebagai caption button |
+| Composer | `_Composer` (`lib/ui/pages/chat_page.dart`) | Pil radius 24 di `panel`, field borderless, tombol kirim `IconButton.filled` aksen |
+| Header chat (GUI-P3) | `ChatPage` (`lib/ui/pages/chat_page.dart`) | Tombol "chat baru" (`add_comment_outlined`) + chip pemilih provider pil `surfaceHover`/border 1px; menu popup popup-menu standar tema |
 
 ## 4. Platform paritas
 
