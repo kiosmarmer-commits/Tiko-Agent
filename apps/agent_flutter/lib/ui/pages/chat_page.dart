@@ -1072,27 +1072,46 @@ class _ChatPageState extends State<ChatPage> {
               : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(14),
-              constraints: const BoxConstraints(maxWidth: 760),
-              decoration: BoxDecoration(
-                color: user
-                    ? context.simpulUserBubble
-                    : context.simpulBotBubble,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(SimpulTheme.radiusLarge),
-                  topRight: const Radius.circular(SimpulTheme.radiusLarge),
-                  bottomLeft: Radius.circular(
-                    user ? SimpulTheme.radiusLarge : 4,
-                  ),
-                  bottomRight: Radius.circular(
-                    user ? 4 : SimpulTheme.radiusLarge,
+            // Laporan UI/UX (Grok, Des 2026): jawaban asisten tanpa kartu —
+            // nama "Tiko" lalu teks langsung di kanvas, lebar ~720.
+            // Pesan pengguna: pil kanan yang tenang.
+            if (user)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                constraints: const BoxConstraints(maxWidth: 720),
+                decoration: BoxDecoration(
+                  color: context.simpulUserBubble,
+                  borderRadius: BorderRadius.circular(
+                    SimpulTheme.radiusLarge,
                   ),
                 ),
+                child: bubbleChild,
+              )
+            else
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Tiko',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: context.simpulMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    bubbleChild,
+                  ],
+                ),
               ),
-              child: bubbleChild,
-            ),
             if (!user && (message['interrupted'] ?? '').isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
