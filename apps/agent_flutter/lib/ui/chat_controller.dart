@@ -109,7 +109,7 @@ class ChatController extends ChangeNotifier {
   ChatLabels labels = ChatLabels();
 
   final messages = <Map<String, String>>[];
-  bool busy = false;
+  bool busy = false; busySince = null; activeProgressDone = null; activeProgressTotal = null; _deltaFlushTimer?.cancel(); _deltaFlushTimer = null; _deltaBuffer.clear();
   AgentActivityPhase activityPhase = AgentActivityPhase.idle;
   bool online = false;
   String? statusLabel;
@@ -123,6 +123,16 @@ class ChatController extends ChangeNotifier {
   int _legacyToolCallId = 0;
   int get activeToolCount => _activeToolCalls.length;
   bool stopRequested = false;
+  
+    /// P2 (UX agent): waktu mulai turn aktif — sumber timer elapsed strip
+    /// (tunggu ter-ukur terasa lebih pendek; Myers, CHI 1985).
+    DateTime? busySince;
+  
+    /// P2 (UX agent): progres determinate opsional (k/N) dari frame
+    /// `chat.toolProgress`; null = tidak diketahui (indikator tetap
+    /// indeterminate — fail-open untuk daemon lama).
+    int? activeProgressDone;
+    int? activeProgressTotal;
   String? _activeSessionKey;
 
   /// LEARN-01: key sesi turn aktif (fallback ke [sessionKey]) — dipakai
@@ -132,6 +142,14 @@ class ChatController extends ChangeNotifier {
   /// C4 Chat-UX: trace tool turn terakhir (`chat.tool`) untuk ringkasan
   /// collapsible + kartu file otomatis; nama + durasi + status error.
   final List<Map<String, dynamic>> lastTurnTrace = [];
+  
+    /// P4 (UX agent): coalescing delta streaming — teks dibuffer lalu
+    /// di-flush maksimal sekali per [deltaFlushInterval] (atau saat frame
+    /// non-delta datang) supaya rebuild/re-parse markdown terjadi
+    /// per-frame, bukan per-token.
+    static const deltaFlushInterval = Duration(milliseconds: 50);
+    final StringBuffer _deltaBuffer = StringBuffer();
+    Timer? _deltaFlushTimer;
 
   /// Prompt terakhir yang gagal dikirim. UI menawarkan retry eksplisit;
   /// tidak ada replay otomatis karena request bisa saja sudah diterima daemon.
@@ -215,6 +233,33 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+    /// P4: antrikan teks delta; timer sekali-jalan di-flush saat frame
+    /// non-delta berikutnya atau saat [deltaFlushInterval] habis.
+    void _queueDelta(int aiIndex, String d) {
+      _deltaBuffer.write(d);
+      _deltaFlushTimer ??= Timer(deltaFlushInterval, () => _flushDelta(aiIndex));
+    }
+  
+    /// P4: gabungkan seluruh buffer delta ke pesan AI [aiIndex]. Aman
+    /// dipanggil kapan pun (no-op saat buffer kosong).
+    void _flushDelta(int aiIndex) {
+      _deltaFlushTimer?.cancel();
+      _deltaFlushTimer = null;
+      final d = _deltaBuffer.toString();
+      _deltaBuffer.clear();
+      if (d.isEmpty) return;
+      if (aiIndex < 0 || aiIndex >= messages.length) return;
+      final m = messages[aiIndex];
+      final placeholder = m['pending'] == '1';
+      final cur = m['text'] ?? '';
+      m
+        ..remove('pending')
+        ..remove('error');
+      m['text'] = placeholder ? d : '$cur$d';
+      if (!stopRequested) activityPhase = AgentActivityPhase.writing;
+      notifyListeners();
+    }
+  
   Future<void> send(
     String text, {
     String? sessionKey,
@@ -223,7 +268,7 @@ class ChatController extends ChangeNotifier {
     final sk = sessionKey ?? this.sessionKey;
     final t = text.trim();
     if (t.isEmpty || busy) return;
-    busy = true;
+    busy = true; busySince = DateTime.now();
     _activeSessionKey = sk;
     activityPhase = AgentActivityPhase.submitting;
     // C2 Chat-UX: teks pesan user tetap murni prompt — lampiran dirender
@@ -269,11 +314,13 @@ class ChatController extends ChangeNotifier {
         )) {
           final type = ev['type'] as String? ?? '';
           if (type == 'typing') {
+          _flushDelta(aiIndex);
             activityPhase = AgentActivityPhase.writing;
             messages[aiIndex]['text'] = labels.typing;
             messages[aiIndex]['pending'] = '1';
             notifyListeners();
           } else if (type == 'chat.status') {
+          _flushDelta(aiIndex);
             final state = ev['state'] as String? ?? '';
             if (state == 'running') {
               activityPhase = AgentActivityPhase.processing;
@@ -281,24 +328,23 @@ class ChatController extends ChangeNotifier {
               messages[aiIndex]['pending'] = '1';
               notifyListeners();
             }
-          } else if (type == 'chat.delta') {
+                    } else if (type == 'chat.delta') {
+            // P4 (UX agent): coalescing delta — lihat [_queueDelta].
             final d = ev['text'] as String? ?? '';
             if (d.isNotEmpty) {
               activityPhase = AgentActivityPhase.writing;
-              final cur = messages[aiIndex]['text'] ?? '';
-              final placeholder = messages[aiIndex]['pending'] == '1';
               messages[aiIndex]
-                  ..remove('pending')
-                  ..remove('error');
-              messages[aiIndex]['text'] = placeholder ? d : cur + d;
-              notifyListeners();
+                ..remove('pending')
+                ..remove('error');
+              _queueDelta(aiIndex, d);
             }
           } else if (type == 'chat.toolStart') {
+            _flushDelta(aiIndex);
             final toolName = ev['name'] as String? ?? '';
             final eventCallId = ev['call_id'] as String?;
             final callId = eventCallId == null || eventCallId.isEmpty
-                ? 'legacy:${_legacyToolCallId++}'
-                : eventCallId;
+              ? 'legacy:${_legacyToolCallId++}'
+              : eventCallId;
             _activeToolCalls[callId] = toolName;
             activeTool = toolName;
             activityPhase = AgentActivityPhase.tool;
@@ -308,9 +354,24 @@ class ChatController extends ChangeNotifier {
               'is_error': false,
               'duration_ms': 0,
               'status': 'running',
+              // P3 (UX agent): target opsional bila daemon mengirimnya (fail-open
+              // untuk daemon lama) — ditampilkan di chip proses.
+              if (ev['path'] != null) 'path': ev['path'],
             });
             notifyListeners();
+          } else if (type == 'chat.toolProgress') {
+            // P2 (UX agent): progres determinate opsional (k/N) — fail-open.
+            _flushDelta(aiIndex);
+            final pDone = (ev['done'] as num?)?.toInt();
+            final pTotal = (ev['total'] as num?)?.toInt();
+            if (pDone != null && pTotal != null && pTotal > 0) {
+              activeProgressDone = pDone.clamp(0, pTotal);
+              activeProgressTotal = pTotal;
+              notifyListeners();
+            }
+
           } else if (type == 'chat.tool') {
+          _flushDelta(aiIndex);
             final toolName = ev['name'] as String? ?? '';
             final callId = ev['call_id'] as String?;
             final runningIndex = callId != null && callId.isNotEmpty
@@ -349,6 +410,7 @@ class ChatController extends ChangeNotifier {
             }
             notifyListeners();
           } else if (type == 'text') {
+          _flushDelta(aiIndex);
             final t = ev['text'] as String? ?? '';
             if (t.isNotEmpty) {
               activityPhase = AgentActivityPhase.writing;
@@ -359,6 +421,7 @@ class ChatController extends ChangeNotifier {
             }
             notifyListeners();
           } else if (type == 'confirm') {
+          _flushDelta(aiIndex);
             final id = ev['id'] as String? ?? '';
             if (id.isNotEmpty) {
               activityPhase = AgentActivityPhase.approval;
@@ -397,6 +460,7 @@ class ChatController extends ChangeNotifier {
               }
             }
           } else if (type == 'chat.usage') {
+          _flushDelta(aiIndex);
             final tokens = (ev['tokens'] as num?)?.toInt() ?? 0;
             if (tokens > 0) {
               final prompt = (ev['prompt'] as num?)?.toInt() ?? 0;
@@ -409,6 +473,7 @@ class ChatController extends ChangeNotifier {
               notifyListeners();
             }
           } else if (type == 'error') {
+          _flushDelta(aiIndex);
             receivedTerminalFrame = true;
             failed = true;
             activityPhase = AgentActivityPhase.failed;
@@ -420,6 +485,7 @@ class ChatController extends ChangeNotifier {
               ..['error'] = '1';
             notifyListeners();
           } else if (type == 'done') {
+          _flushDelta(aiIndex);
             receivedTerminalFrame = true;
             activityPhase = failed
                 ? AgentActivityPhase.failed
@@ -497,7 +563,7 @@ class ChatController extends ChangeNotifier {
             ? AgentActivityPhase.failed
             : AgentActivityPhase.complete;
       }
-      busy = false;
+      busy = false; busySince = null; activeProgressDone = null; activeProgressTotal = null; _deltaFlushTimer?.cancel(); _deltaFlushTimer = null; _deltaBuffer.clear();
       _activeSessionKey = null;
       _activeToolCalls.clear();
       activeTool = null;
@@ -671,7 +737,7 @@ class ChatController extends ChangeNotifier {
     final sk = sessionKey ?? this.sessionKey;
     if (busy) return;
     final echo = values.isEmpty ? actionId : '$actionId ${jsonEncode(values)}';
-    busy = true;
+    busy = true; busySince = DateTime.now();
     activityPhase = AgentActivityPhase.submitting;
     messages.add({
       'role': 'user',
@@ -695,7 +761,7 @@ class ChatController extends ChangeNotifier {
       activityPhase = AgentActivityPhase.complete;
     } catch (e) {
       messages.removeRange(messages.length - 2, messages.length);
-      busy = false;
+      busy = false; busySince = null; activeProgressDone = null; activeProgressTotal = null; _deltaFlushTimer?.cancel(); _deltaFlushTimer = null; _deltaBuffer.clear();
       activityPhase = AgentActivityPhase.failed;
       notifyListeners();
       if (e is ApiError && e.statusCode == 501) {
@@ -709,7 +775,7 @@ class ChatController extends ChangeNotifier {
       }
       return;
     }
-    busy = false;
+    busy = false; busySince = null; activeProgressDone = null; activeProgressTotal = null; _deltaFlushTimer?.cancel(); _deltaFlushTimer = null; _deltaBuffer.clear();
     activityPhase = AgentActivityPhase.complete;
     notifyListeners();
   }
