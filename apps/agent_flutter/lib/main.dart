@@ -58,6 +58,7 @@ import 'ui/onboarding_wizard.dart';
 import 'ui/settings_store.dart';
 import 'ui/settings_view.dart';
 import 'ui/smart_home_view.dart';
+import 'ui/uiux_studio.dart';
 import 'ui/pages/chat_page.dart';
 import 'ui/pages/shell_pages.dart';
 

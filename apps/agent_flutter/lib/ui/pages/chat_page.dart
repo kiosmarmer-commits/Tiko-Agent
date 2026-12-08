@@ -22,6 +22,7 @@ import '../tiko_mark.dart';
 import '../context_ref_suggest.dart';
 import '../file_card.dart';
 import '../turn_progress_strip.dart';
+import '../uiux_studio.dart';
 import '../voice_service.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -59,6 +60,7 @@ class ChatPage extends StatefulWidget {
     this.onLoadArtifactImage,
     this.onDownloadArtifact,
     this.onPublishArtifact,
+    this.onOpenPalette,
   });
   final ChatController chat;
   final String sessionKey;
@@ -97,6 +99,11 @@ class ChatPage extends StatefulWidget {
   final Future<List<int>?> Function(String path)? onLoadArtifactImage;
   final void Function(String path)? onDownloadArtifact;
   final void Function(String path)? onPublishArtifact;
+
+  /// UIUX-41: buka command palette (Ctrl/Cmd+K) langsung dari header chat
+  /// agar palette lebih mudah ditemukan (discoverability). Null = tombol
+  /// tidak dirender.
+  final VoidCallback? onOpenPalette;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -612,6 +619,13 @@ class _ChatPageState extends State<ChatPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.onOpenPalette != null)
+                IconButton(
+                  key: const Key('btn-chat-palette'),
+                  tooltip: UiuxLabels.of(context).paletteHint,
+                  icon: const Icon(Icons.keyboard_command_key),
+                  onPressed: widget.onOpenPalette,
+                ),
               IconButton(
                 key: const Key('btn-chat-search'),
                 tooltip: loc.chatSearchTooltip,
@@ -692,6 +706,64 @@ class _ChatPageState extends State<ChatPage> {
               ? _buildEmptyChat(context, chat)
               : Stack(
                   children: [
+                    if (!chat.online)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        top: 8,
+                        child: Semantics(
+                          liveRegion: true,
+                          label: loc.daemonUnreachable,
+                          child: Container(
+                            key: const Key('banner-chat-offline'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.simpulPanel,
+                              borderRadius: BorderRadius.circular(
+                                SimpulTheme.radiusSmall,
+                              ),
+                              border: Border.all(color: context.simpulWarn),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.cloud_off_outlined,
+                                  size: 15,
+                                  color: context.simpulWarn,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    loc.daemonUnreachable,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                TextButton(
+                                  key: const Key('btn-banner-reconnect'),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: SimpulTheme.denseControls,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      unawaited(chat.checkOnline()),
+                                  child: Text(
+                                    loc.checkConnection,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.all(16),
