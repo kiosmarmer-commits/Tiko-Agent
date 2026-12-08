@@ -94,7 +94,11 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
       // Laporan Grok: proses = satu baris "Bekerja 6 dtk · 3 alat".
       // Tanpa angka (belum ada busySince), jatuh ke label fase.
       final hasSummary = elapsedSec != null;
-      final label = hasSummary
+      // Sourcery: fase approval/stopping tetap pakai label fase — jangan
+      // dilaporkan sebagai "Bekerja…" saat menunggu izin atau berhenti.
+      final label = hasSummary &&
+              chat.activityPhase != AgentActivityPhase.approval &&
+              chat.activityPhase != AgentActivityPhase.stopping
           ? loc.chatWorkingSummary(elapsedSec, toolCount)
           : switch (chat.activityPhase) {
               AgentActivityPhase.submitting => loc.sendingRequest,
@@ -173,7 +177,7 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                     if (hasSummary)
                       IconButton(
                         key: const Key('strip-detail-toggle'),
-                        tooltip: _detailOpen ? 'Tutup detail' : 'Detail',
+                        tooltip: _detailOpen ? loc.stripDetailHide : loc.stripDetailShow,
                         icon: AnimatedRotation(
                           turns: _detailOpen ? 0.5 : 0,
                           duration:
