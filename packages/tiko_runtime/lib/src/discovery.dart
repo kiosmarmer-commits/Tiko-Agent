@@ -25,7 +25,7 @@ class DiscoveryResponder {
   final int apiPort;
 
   RawDatagramSocket? _socket;
-  StreamSubscription<RawDatagramEvent>? _sub;
+  StreamSubscription<RawSocketEvent>? _sub;
 
   static const String magic = 'TIKO-DISCOVER-v1';
 

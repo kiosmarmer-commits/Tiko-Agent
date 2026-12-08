@@ -163,6 +163,7 @@ class TikoRuntime {
     required this.memory,
     required this.rateLimitTracker,
     this.semanticCodeIndex,
+    this.lspManager,
     required this.memoryBackend,
     required this.safety,
     required this.sandboxKind,
@@ -324,7 +325,7 @@ class TikoRuntime {
 
   /// G1 (docs/39) — manager LSP (null bila tidak ada config `lsp:`);
   /// ditutup di [close].
-  LspManager? lspManager;
+  final LspManager? lspManager;
   final AuditLog audit;
   final String workspace;
   final String dataDir;
@@ -1514,11 +1515,10 @@ class TikoRuntime {
       ..register(DbSearchTool(allowedPaths: cfg.agentDbSearchPaths))
       ..register(MemoryUpdateTool(memory))
       ..register(MemoryForgetTool(memory));
-    // G1 (docs/39): LSP tool hanya bila ada config `lsp:`; simpan manager
-    // agar ikut ditutup di [close].
+    // G1 (docs/39): LSP tool hanya bila ada config `lsp:`; manager diteruskan
+    // ke konstruktur agar ikut ditutup di [close].
     if (lspMgr != null) {
       registry.register(LspTool(lspMgr));
-      lspManager = lspMgr;
     }
     // S22 — tool `code_semantic` terdaftar bila `code.index.enabled` (default
     // true). Read-only; satu-satunya tulisan adalah file indeks sendiri.
@@ -1733,6 +1733,7 @@ class TikoRuntime {
       providers: providers,
       registry: registry,
       semanticCodeIndex: codeIndexer,
+      lspManager: lspMgr,
       sessions: sessionStore,
       memory: memory,
       rateLimitTracker: factory.rateLimitTracker,
