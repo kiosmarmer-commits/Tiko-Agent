@@ -1,0 +1,119 @@
+# Tiko Agent — GitHub Action (P6, docs/26 §P6): jalankan agent headless
+# satu-shot di atas issue/permintaan dan kirim balik hasilnya sebagai
+# komentar. Opt-in penuh: hanya berjalan via workflow_dispatch atau issue
+# berlabel `tiko-agent`, dan butuh secret `TIKO_AGENT_API_KEY` (provider
+# LLM) dikonfigurasi oleh pemilik repo lewat SecretRef di config provider
+# (mis. `api_key: "env:OPENAI_API_KEY"`) — secret env yang dipakai
+# menyesuaikan provider yang dikonfigurasi. Tanpa secret, job skip dengan
+# pesan jelas (bukan gagal merah).
+#
+# Catatan: secret diekspos di level JOB (bukan step) karena konteks `env`
+# pada `if:` step hanya melihat env workflow/job — env step sendiri belum
+# terisi saat kondisi dievaluasi.
+name: Tiko Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: 'Instruksi untuk agent Tiko'
+        required: true
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: tiko-agent-${{ github.event.issue.number || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  TIKO_AGENT_API_KEY: ${{ secrets.TIKO_AGENT_API_KEY }}
+
+jobs:
+  run-agent:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && github.event.label.name == 'tiko-agent')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Build tiko CLI
+        working-directory: apps/tiko
+        run: dart pub get && dart compile exe bin/tiko.dart -o /tmp/tiko
+
+      - name: Siapkan prompt dari issue/dispatch
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_PROMPT: ${{ github.event.inputs.prompt }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tiko-agent
+          # Input issue diteruskan via env (bukan interpolasi shell) agar
+          # judul/body berisi tanda kutip/backtick tidak dieksekusi shell.
+          python3 - > /tmp/tiko-agent/tasks.jsonl <<'PY'
+          import json, os
+          if os.environ['EVENT_NAME'] == 'workflow_dispatch':
+              prompt = os.environ['DISPATCH_PROMPT']
+          else:
+              prompt = (
+                  'Tinjau issue #{} "{}":\n\n{}'.format(
+                      os.environ.get('ISSUE_NUMBER', ''),
+                      os.environ.get('ISSUE_TITLE', ''),
+                      os.environ.get('ISSUE_BODY', ''),
+                  )
+              )
+          # Tulis tasks JSONL satu-shot: id + prompt (fail-closed parser).
+          print(json.dumps({'id': 'agent-run', 'prompt': prompt}))
+          PY
+
+      - name: Jalankan agent headless (batch satu-shot)
+        id: run
+        if: ${{ env.TIKO_AGENT_API_KEY != '' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set -euo pipefail
+          /tmp/tiko batch run --tasks /tmp/tiko-agent/tasks.jsonl \
+            --label "gh-${{ github.run_id }}" --concurrency 1 \
+            2>&1 | tee /tmp/tiko-agent/output.txt
+
+      - name: Komentar hasil ke issue
+        if: ${{ github.event_name == 'issues' && env.TIKO_AGENT_API_KEY != '' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let output = '';
+            try {
+              output = fs.readFileSync('/tmp/tiko-agent/output.txt', 'utf8');
+            } catch (e) {
+              output = '(output tidak tersedia)';
+            }
+            // Batas komentar GitHub 65.536 char — potong dengan penanda.
+            if (output.length > 60000) {
+              output = output.slice(0, 60000) + '\n\n…(terpotong)';
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `## Hasil Tiko Agent\n\n\`\`\`\n${output}\n\`\`\`\n`,
+            });
+
+      - name: Skip tanpa kredensial
+        if: ${{ env.TIKO_AGENT_API_KEY == '' }}
+        run: |
+          echo "::notice::TIKO_AGENT_API_KEY tidak dikonfigurasi — job dilewati."
+          echo "Set secret TIKO_AGENT_API_KEY + SecretRef provider di config untuk mengaktifkan."

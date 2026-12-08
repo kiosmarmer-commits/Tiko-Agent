@@ -13,6 +13,29 @@ wajib.
 
 ### Added
 
+- Paritas Claude Code (docs/26 §7): **(P1)** handler hook baru `prompt`
+  (teks di-inject sebagai blok `[HOOK PROMPT]` ke konteks turn berikutnya
+  sesi pemicu, antrian per sesi maks 10) dan `mcp_tool` (panggil tool
+  registry via `HookExecutor.toolRunner`, args statis; tanpa runner
+  tercatat sebagai error hook — fail-closed observability); **(P2)** plan
+  gate interaktif: tool `plan_submit`/`plan_status`/`plan_execute` + store
+  persist `<dataDir>/plans/` — approve/reject HANYA via permukaan user
+  (HTTP API baru `GET /v1/plans` dan `POST /v1/plans/{id}/approve|reject`),
+  agent tidak bisa menyetujui rencananya sendiri; **(P3)** metadata skill
+  ala Claude Code: frontmatter `context: fork` (tanda skill untuk konteks
+  terisolasi), `preload:` (rantai skill ikut dimuat di `spawn_subagent`
+  arg `skills`), `disable_model_invocation: true` (skill hanya dipicu
+  user, di-skip auto-invoke); **(P4)** pesan lintas sesi dua arah: tool
+  `send_session_message` + bus persist JSONL per sesi target, inbox
+  di-drain per turn sebagai blok `[PESAN ANTAR-SESI]` (anti-loop,
+  clamp 2000 char, antrian maks 20 drop-oldest, drain atomik); **(P6)**
+  tool `workflow_run` — DAG langkah dieksekusi subagent terisolasi per
+  level topologis (paralel), validasi ketat (nama unik, dependensi eksis,
+  deteksi siklus Kahn), langkah ber-dependensi gagal di-skip, opsional
+  `cross_check` verifikator per langkah, plus GitHub Action
+  `.github/workflows/tiko-agent.yml` (workflow_dispatch + issue berlabel
+  `tiko-agent` → agent headless via `tiko batch run`, hasil jadi komentar
+  issue; skip jelas tanpa secret `TIKO_AGENT_API_KEY`).
 - Dekomposisi lanjutan `main.dart` (2.314 → **168 baris**): state utama
   aplikasi `_AgentAppState` (shell, polling, aksi admin, dispatch route)
   dipindah ke `lib/app_state.dart` sebagai part library — pola part yang

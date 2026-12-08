@@ -145,3 +145,37 @@ Test: `packages/tiko_runtime/test/config_migrations_test.dart`.
 - `ModerationLedger.digest` time-dependent (CI flaky, pre-existing di
   HEAD): clock kini dapat di-inject; default perilaku produksi tetap
   `DateTime.now` (fix `d282581`).
+
+## §7 — Paritas Claude Code (P1–P6)
+
+Hasil analisis perbandingan Tiko Agent vs Claude Code (CLI 2026): enam gap
+prioritas. Status implementasi per bagian ini (branch paritas, Des 2026):
+
+| # | Fitur | Status | Artefak utama |
+|---|-------|--------|---------------|
+| P1 | Hook diperluas: handler `prompt` + `mcp_tool` (selain webhook/script) | ✅ selesai | `HookRuleConfig.prompt/mcpTool/args` (`tiko_config.dart`), `HookExecutor.toolRunner` + `drainPromptBlock` (`event_hooks.dart`), injeksi blok `[HOOK PROMPT]` via `RuntimeContext.hookPromptBlock` |
+| P2 | Plan mode interaktif — approve/reject per rencana oleh user | ✅ selesai | `PlanGateStore` + tool `plan_submit/plan_status/plan_execute` (`agent_tools/plan_gate.dart`), HTTP API `/v1/plans` (`agent_gateway/http_api.dart`), wiring `agentd.dart` |
+| P3 | Metadata skill: `context: fork`, `preload`, `disable_model_invocation` | ✅ selesai | `Skill` (`agent_core/skills.dart`), preload berantai di `spawn_subagent` arg `skills` (`agent_tools/subagent.dart`) |
+| P4 | Cross-session messaging dua arah | ✅ selesai | `SessionMessageBus` + tool `send_session_message` (`agent_tools/session_messages.dart`), blok `[PESAN ANTAR-SESI]` via `RuntimeContext.inboxBlock` |
+| P5 | SDK publik (Python/TypeScript) | ⏸ menunggu keputusan bahasa & distribusi | — |
+| P6 | Dynamic workflow DAG + GitHub Action headless | ✅ selesai | tool `workflow_run` (`agent_tools/workflow_run.dart`), workflow `.github/workflows/tiko-agent.yml` |
+
+Kontrak keamanan lintas fitur (fail-closed):
+
+- **P2**: satu-satunya jalur approve/reject adalah permukaan user
+  (`/v1/plans/{id}/approve|reject`, GUI, CLI) — tidak diekspos sebagai tool
+  agent; `plan_execute` menolak rencana `awaiting_approval`/`rejected` dan
+  rencana milik sesi lain.
+- **P1**: handler `mcp_tool` tanpa `toolRunner` host tercatat sebagai error
+  hook (`hook.executed` outcome=error), bukan keheningan; antrian prompt
+  per sesi dibatasi 10 entri (paling lama dibuang).
+- **P4**: sesi tidak bisa mengirim pesan ke dirinya sendiri (anti-loop);
+  pesan di-clamp 2000 char; antrian per sesi dibatasi 20 (drop-oldest);
+  drain atomik — pesan tidak pernah dobel.
+- **P6**: DAG divalidasi ketat sebelum eksekusi (nama unik, dependensi
+  eksis, tanpa siklus — deteksi Kahn); langkah dengan dependensi gagal
+  di-skip, bukan dieksekusi separuh.
+
+Test: `plan_gate_test.dart`, `workflow_run_test.dart`,
+`subagent_skill_preload_test.dart` (agent_tools), `skills_metadata_test.dart`
+(agent_core), `hook_prompt_queue_test.dart` (tiko_runtime).

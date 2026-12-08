@@ -66,6 +66,8 @@ class HttpApiServer {
     this.eventsProvider,
     this.listApprovals,
     this.decideApproval,
+    this.listPlans,
+    this.decidePlan,
     this.eventStream,
     this.onShutdown,
     this.webhookEndpoint,
@@ -289,6 +291,17 @@ class HttpApiServer {
   final Future<List<Map<String, dynamic>>> Function()? listApprovals;
   final Future<bool> Function(String id, bool approve, {String? actor})?
   decideApproval;
+
+  /// P2 plan gate (docs/26 §P2): daftar rencana + keputusan approve/reject
+  /// oleh user. Callback di-wire daemon ke [PlanGateStore] runtime.
+  final Future<List<Map<String, dynamic>>> Function(String? sessionId)?
+      listPlans;
+  final Future<Map<String, dynamic>?> Function(
+    String id,
+    bool approve, {
+    String? actor,
+    String? reason,
+  })? decidePlan;
   final Stream<Map<String, dynamic>>? eventStream;
   final Future<void> Function()? onShutdown;
 
@@ -2310,6 +2323,35 @@ class HttpApiServer {
             await (listApprovals?.call() ??
                 Future.value(<Map<String, dynamic>>[]));
         _json(req, {'approvals': list});
+      } else if (path == '/v1/plans' && req.method == 'GET') {
+        // P2 plan gate: daftar rencana (opsional filter ?session_id=).
+        final sessionId = req.uri.queryParameters['session_id'];
+        final list = await (listPlans?.call(sessionId) ??
+            Future.value(<Map<String, dynamic>>[]));
+        _json(req, {'plans': list});
+      } else if (path.startsWith('/v1/plans/') && req.method == 'POST') {
+        // P2 plan gate: satu-satunya jalur approve/reject oleh user.
+        final parts = path.substring('/v1/plans/'.length).split('/');
+        final id = parts.first;
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join())
+                as Map<String, dynamic>;
+        final allow = body['approve'] == true || path.endsWith('/approve');
+        final actor =
+            _sanitizeActor(body['actor'] as String?) ??
+            _sanitizeActor(req.headers.value('x-tiko-actor'));
+        final updated = await (decidePlan?.call(
+              id,
+              allow,
+              actor: actor,
+              reason: body['reason'] as String?,
+            ) ??
+            Future<Map<String, dynamic>?>.value(null));
+        if (updated == null) {
+          _error(req, 404, 'not_found', 'plan not found');
+        } else {
+          _json(req, updated);
+        }
       } else if (path.startsWith('/v1/approvals/') && req.method == 'POST') {
         final id = path.substring('/v1/approvals/'.length).split('/').first;
         final body =
