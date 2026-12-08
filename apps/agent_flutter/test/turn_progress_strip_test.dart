@@ -27,7 +27,33 @@ Widget _wrap(ChatController chat, {VoidCallback? onUndoTurn}) {
   );
 }
 
+ChatController _busyController({
+  AgentActivityPhase phase = AgentActivityPhase.processing,
+  String? activeTool,
+}) {
+  final chat = ChatController(HttpAgentRepository(AgentApiClient(
+    baseUrl: 'http://localhost:1',
+    token: 'test-token',
+  )));
+  chat.busy = true;
+  chat.busySince = DateTime.now();
+  chat.activityPhase = phase;
+  chat.activeTool = activeTool;
+  return chat;
+}
+
 void main() {
+  test('toolIconFor memetakan kategori tool ke ikon kontekstual', () {
+    expect(toolIconFor('read_file'), Icons.description_outlined);
+    expect(toolIconFor('write_file'), Icons.edit_note_rounded);
+    expect(toolIconFor('patch_file'), Icons.edit_note_rounded);
+    expect(toolIconFor('web_search'), Icons.travel_explore_outlined);
+    expect(toolIconFor('run_shell'), Icons.terminal_outlined);
+    expect(toolIconFor('memory_recall'), Icons.psychology_outlined);
+    expect(toolIconFor('mcp_github_list'), Icons.extension_outlined);
+    expect(toolIconFor('custom_tool'), Icons.build_outlined);
+  });
+
   testWidgets('turn dengan write_file menampilkan tombol undo yang memanggil callback',
       (tester) async {
     var undone = false;
@@ -106,5 +132,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('btn-turn-undo')), findsNothing);
+  });
+
+  testWidgets('strip busy menampilkan progres determinate 2/5 dari toolProgress',
+      (tester) async {
+    final chat = _busyController(phase: AgentActivityPhase.tool, activeTool: 'read_file');
+    chat.activeProgressDone = 2;
+    chat.activeProgressTotal = 5;
+    await tester.pumpWidget(_wrap(chat));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('2/5 langkah'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('strip busy menampilkan chip timer elapsed', (tester) async {
+    final chat = _busyController();
+    await tester.pumpWidget(_wrap(chat));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('dtk'), findsOneWidget);
+  });
+
+  testWidgets('strip processing tanpa trace menampilkan indikator berpikir',
+      (tester) async {
+    final chat = _busyController();
+    await tester.pumpWidget(_wrap(chat));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Sedang berpikir…'), findsOneWidget);
+  });
+
+  testWidgets('strip busy menampilkan garis langkah dari trace', (tester) async {
+    final chat = _busyController(phase: AgentActivityPhase.tool, activeTool: 'read_file');
+    chat.lastTurnTrace.addAll([
+      {'name': 'read_file', 'call_id': 'c1', 'is_error': false, 'status': 'complete', 'duration_ms': 4},
+      {'name': 'web_search', 'call_id': 'c2', 'is_error': false, 'status': 'running', 'duration_ms': 0},
+    ]);
+    await tester.pumpWidget(_wrap(chat));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('1 file dibaca'), findsOneWidget);
+    expect(find.textContaining('1 pencarian web'), findsOneWidget);
   });
 }
