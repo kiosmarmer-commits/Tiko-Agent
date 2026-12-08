@@ -2440,6 +2440,8 @@
       "@railWork": {},
       "railMemory": "Memori",
       "@railMemory": {},
+      "railNoResults": "Tidak ada utas yang cocok",
+      "@railNoResults": {},
         "stripDetailShow": "Detail",
         "@stripDetailShow": {},
         "stripDetailHide": "Tutup detail",
