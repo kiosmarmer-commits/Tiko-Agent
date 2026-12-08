@@ -33,6 +33,7 @@ export 'src/resource_monitor.dart';
 export 'src/remote_client.dart';
 export 'src/api_token_store.dart';
 export 'src/portal_token_store.dart';
+export 'src/discovery.dart';
 export 'src/ab_skill_trial.dart';
 export 'src/self_learning_engine.dart';
 export 'src/self_evolution.dart';

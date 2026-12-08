@@ -118,6 +118,26 @@ Future<void> main(List<String> args) async {
     exit(1);
   }
 
+  // G4 (docs/39) — discovery UDP opt-in: jawab probe `tiko discover` agar
+  // klien lain bisa menemukan daemon ini di jaringan lokal. Default mati;
+  // hanya aktif bila `api.discovery: true` di config.
+  DiscoveryResponder? discoveryResponder;
+  if (rt.config.apiDiscovery) {
+    final responder = DiscoveryResponder(
+      port: rt.config.discoveryPort,
+      instanceName: 'tiko-agent',
+      version: tikoVersion,
+      apiPort: port,
+    );
+    try {
+      await responder.start();
+      discoveryResponder = responder;
+      stdout.writeln('discovery aktif di UDP :${rt.config.discoveryPort}');
+    } catch (error) {
+      stderr.writeln('discovery gagal dimulai (abaikan): $error');
+    }
+  }
+
   // ACP agent side over stdio: IDEs that speak ACP (Zed, VS Code extensions)
   // drive the same TikoRuntime through JSON-RPC 2.0, with session/load
   // replaying stored conversation history.
@@ -142,6 +162,9 @@ Future<void> main(List<String> args) async {
       ProcessSignal.sigterm.watch().listen((_) => acp.stop());
     } catch (_) {} // best-effort
     await acpServe;
+    try {
+      await discoveryResponder?.stop();
+    } catch (_) {} // best-effort
     await rt.close();
     await lock.release();
     return;
@@ -2531,6 +2554,9 @@ Future<void> main(List<String> args) async {
     await email?.close();
     await api?.stop();
     await openAiServer?.stop();
+    try {
+      await discoveryResponder?.stop();
+    } catch (_) {} // best-effort
   }
 
   // Bounded shutdown: a hung close() must never leave a zombie daemon that

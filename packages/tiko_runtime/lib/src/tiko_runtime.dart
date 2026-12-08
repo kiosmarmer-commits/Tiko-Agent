@@ -321,6 +321,10 @@ class TikoRuntime {
   /// [close] can tear down a persistent docker container (P1-5).
   final SandboxRunner? _sandbox;
   final SmartHomeTool? smartHomeTool;
+
+  /// G1 (docs/39) — manager LSP (null bila tidak ada config `lsp:`);
+  /// ditutup di [close].
+  LspManager? lspManager;
   final AuditLog audit;
   final String workspace;
   final String dataDir;
@@ -1270,10 +1274,32 @@ class TikoRuntime {
       }
     }
 
+    // G1/G2/G3 (docs/39) — code intelligence: LSP client, formatter
+    // engine, dan todo store per-sesi. Semua fail-open/fail-closed jelas;
+    // tanpa config `lsp:`/`formatter:` perilaku lama 100% terjaga.
+    final lspMgr = cfg.lspServers.isEmpty
+        ? null
+        : LspManager(
+            servers: [
+              for (final s in cfg.lspServers)
+                LspServerConfig(
+                  id: s.id,
+                  command: s.command,
+                  extensions: s.extensions,
+                ),
+            ],
+          );
+    final fmtEngine = cfg.formatterRules.isEmpty
+        ? null
+        : FormatterEngine(cfg.formatterRules);
+    final afterEdit = makeAfterEditHook(lsp: lspMgr, formatter: fmtEngine);
+    final todoStore = TodoStore();
+
     final registry = ToolRegistry()
       ..registerAll(createBuiltinTools(
         workspaceRoot: workspace,
         searxngBaseUrl: cfg.searxngBaseUrl,
+        afterEdit: afterEdit,
         nousPortalApiKey:
             nousPortalKey.isEmpty ? null : nousPortalKey,
         tavilyApiKey: TikoConfig.resolveSecretRef(cfg.tavilyApiKeyRef, env: effectiveEnv),
@@ -1304,7 +1330,14 @@ class TikoRuntime {
           baseUrl: cfg.nousPortalBaseUrl,
         ),
       )
-      ..register(PatchFileTool(workspaceRoot: workspace, checkpointer: checkpointer))
+      ..register(PatchFileTool(
+        workspaceRoot: workspace,
+        checkpointer: checkpointer,
+        afterEdit: afterEdit,
+      ))
+      // G3 (docs/39): todo per-sesi ala OpenCode.
+      ..register(TodoWriteTool(todoStore))
+      ..register(TodoReadTool(todoStore))
       ..register(RollbackTool(checkpointer: checkpointer))
       ..register(ListCheckpointsTool(checkpointer: checkpointer))
       ..register(CdpBrowserTool(
@@ -1481,6 +1514,12 @@ class TikoRuntime {
       ..register(DbSearchTool(allowedPaths: cfg.agentDbSearchPaths))
       ..register(MemoryUpdateTool(memory))
       ..register(MemoryForgetTool(memory));
+    // G1 (docs/39): LSP tool hanya bila ada config `lsp:`; simpan manager
+    // agar ikut ditutup di [close].
+    if (lspMgr != null) {
+      registry.register(LspTool(lspMgr));
+      lspManager = lspMgr;
+    }
     // S22 — tool `code_semantic` terdaftar bila `code.index.enabled` (default
     // true). Read-only; satu-satunya tulisan adalah file indeks sendiri.
     if (codeIndexer != null) {
@@ -7765,6 +7804,9 @@ class TikoRuntime {
     } catch (_) {} // best-effort
     try {
       await idleCompaction?.close();
+    } catch (_) {} // best-effort
+    try {
+      await lspManager?.close();
     } catch (_) {} // best-effort
     try {
       await _sandbox?.dispose();
