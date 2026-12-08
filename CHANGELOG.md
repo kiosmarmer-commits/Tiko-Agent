@@ -13,6 +13,18 @@ wajib.
 
 ### Added
 
+- Paritas OpenCode (docs/39): **(G1)** LSP client + diagnostics loop —
+  config operator `lsp:` (argv tanpa shell), tool `lsp`
+  (diagnostics/hover/servers) fail-closed, hook pasca-edit otomatis
+  melaporkan diagnostics setelah `write_file`/`patch_file`; **(G2)**
+  formatter engine — rule argv per ekstensi dengan placeholder `{file}`
+  (config `formatter:`), auto-jalan setelah edit sukses (fail-open);
+  **(G3)** todo tool per-sesi ala OpenCode — `todo_write`/`todo_read`
+  (write-replaces, maks 64 item, status pending|in_progress|completed|
+  cancelled); **(G4)** discovery UDP opt-in — `api.discovery: true` +
+  `api.discovery_port` di agentd, CLI `tiko discover [--port N]`, dan
+  installer binary `scripts/install.sh` (unduh release + verifikasi
+  SHA256SUMS).
 - Paritas Hermes lanjutan (docs/38): **(G1)** kompatibilitas penuh format
   skill standar agentskills.io — `SkillParser` kini memparse frontmatter
   dengan YAML sungguhan (block list, deskripsi ber-`:`, map `metadata`;

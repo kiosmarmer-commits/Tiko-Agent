@@ -133,3 +133,5 @@ export 'src/alibaba_observability_tool.dart';
 export 'src/hermes_cloud_tool.dart';
 export 'src/github_tools.dart';
 export 'src/feed_watcher.dart';
+export 'src/code_intelligence.dart';
+export 'src/todo_tool.dart';

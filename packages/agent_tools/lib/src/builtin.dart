@@ -31,6 +31,10 @@ import 'ide_integration.dart';
 List<Tool> createBuiltinTools({
   String? workspaceRoot,
   SsrfGuard? ssrf,
+
+  /// G1/G2 (docs/39) — hook pasca-tulis untuk `write_file` (formatter +
+  /// diagnostics LSP, dibuat runtime via `makeAfterEditHook`).
+  Future<String?> Function(String absPath)? afterEdit,
   String searxngBaseUrl = 'http://127.0.0.1:8080',
   String? tavilyApiKey,
   bool enableWebSearch = true,
@@ -109,7 +113,7 @@ List<Tool> createBuiltinTools({
     GrepTool(workspaceRoot: root),
     ProbeTool(workspaceRoot: root),
     ReadFileTool(workspaceRoot: root),
-    WriteFileTool(workspaceRoot: root),
+    WriteFileTool(workspaceRoot: root, afterEdit: afterEdit),
     UnzipArchiveTool(workspaceRoot: root),
     VerifyProjectTool(workspaceRoot: root, sandbox: sandbox),
     ShellTool(
@@ -541,8 +545,13 @@ class ReadFileTool implements Tool {
 }
 
 class WriteFileTool implements Tool {
-  WriteFileTool({required this.workspaceRoot});
+  WriteFileTool({required this.workspaceRoot, this.afterEdit});
   final String workspaceRoot;
+
+  /// G1/G2 (docs/39) — hook opsional pasca-tulis (formatter + diagnostics
+  /// LSP via `makeAfterEditHook`). Hasil non-null di-append ke konten
+  /// hasil; kegagalan hook tidak pernah menggagalkan edit (fail-open).
+  final Future<String?> Function(String absPath)? afterEdit;
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -606,9 +615,19 @@ class WriteFileTool implements Tool {
       );
     }
     await file.writeAsString(content);
+    var extra = '';
+    final hook = afterEdit;
+    if (hook != null) {
+      try {
+        final note = await hook(file.absolute.path);
+        if (note != null && note.isNotEmpty) extra = '\n$note';
+      } catch (_) {
+        // best-effort — hook pasca-edit tidak boleh menggagalkan edit.
+      }
+    }
     return ToolResult(
       callId: '',
-      content: 'OK wrote ${content.length} chars → $rel',
+      content: 'OK wrote ${content.length} chars → $rel$extra',
     );
   }
 }

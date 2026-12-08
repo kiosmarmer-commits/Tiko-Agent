@@ -33,6 +33,9 @@ Perintah utama:
   daemon start|stop|restart|status
   ui                         cetak URL UI
   doctor [--probe] [--fix [--bin A,B | --preset core|all]]
+  discover [--port N]         cari instance agentd di jaringan lokal via UDP
+                              broadcast (responder aktif bila daemon
+                              menjalankan api.discovery: true)
   update [--prefix DIR] [--no-restart] [--dry-run]
                              self-update: git pull --ff-only → pub get →
                              compile → install atomik → smoke → restart
@@ -736,6 +739,41 @@ Future<void> main(List<String> argv) async {
                   '`nous_portal.api_key` sebagai SecretRef env:).',
         );
       }
+      return;
+
+    case 'discover':
+      // G4 (docs/39) — temukan instance agentd di jaringan lokal via UDP
+      // broadcast; responder aktif hanya bila `api.discovery: true` di daemon.
+      var discoverPort = rt.config.discoveryPort;
+      for (var i = 0; i < args.length; i++) {
+        if (args[i] == '--port' && i + 1 < args.length) {
+          final parsed = int.tryParse(args[i + 1]);
+          if (parsed == null || parsed < 1024 || parsed > 65535) {
+            stderr.writeln('--port harus angka 1024-65535');
+            exitCode = 2;
+            return;
+          }
+          discoverPort = parsed;
+        }
+      }
+      final found = await DiscoveryClient(port: discoverPort).find();
+      emit(
+        {
+          'instances': found
+              .map(
+                (e) => {
+                  'host': e.host,
+                  'name': e.name,
+                  'version': e.version,
+                  'api_port': e.apiPort,
+                },
+              )
+              .toList(),
+        },
+        found.isEmpty
+            ? '(tidak ada instance ditemukan di UDP :$discoverPort)'
+            : found.map((e) => e.toString()).join('\n'),
+      );
       return;
 
     case 'doctor':

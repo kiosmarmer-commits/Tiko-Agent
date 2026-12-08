@@ -199,6 +199,22 @@ class CodeIndexConfig {
   final int maxChunks;
 }
 
+/// G1 (docs/39) — satu server LSP dari config `lsp:<id>` ala OpenCode:
+/// `command` argv array (tanpa shell), `extensions` daftar ekstensi file
+/// (mis. ['.dart']). Operator-controlled; runtime fail-closed bila binary
+/// tidak ditemukan.
+class LspConfigEntry {
+  const LspConfigEntry({
+    required this.id,
+    required this.command,
+    required this.extensions,
+  });
+
+  final String id;
+  final List<String> command;
+  final List<String> extensions;
+}
+
 /// Administrator-declared external memory provider (Hermes-style memory
 /// providers). Credentials are references to env vars; raw secrets are
 /// never accepted in the YAML configuration.
@@ -1317,6 +1333,10 @@ class TikoConfig {
     this.nousPortalDeviceAuthUrl = '',
     this.nousPortalTokenUrl = '',
     this.nousPortalScopes = const [],
+    this.lspServers = const [],
+    this.formatterRules = const {},
+    this.apiDiscovery = false,
+    this.discoveryPort = 47819,
     this.a2uiOpenUrlAllow = const [],
     this.mcpServers = const [],
     this.oauthConnections = const {},
@@ -1514,6 +1534,22 @@ class TikoConfig {
 
   /// Scope OAuth yang diminta saat login portal.
   final List<String> nousPortalScopes;
+
+  /// G1 (docs/39) — LSP server per bahasa (`lsp:<id>`); kosong = fitur
+  /// nonaktif (default ala OpenCode: off sampai dikonfigurasi).
+  final List<LspConfigEntry> lspServers;
+
+  /// G2 (docs/39) — rule formatter per ekstensi ('.dart' -> argv dengan
+  /// placeholder {file}); kosong = tidak ada auto-format.
+  final Map<String, List<String>> formatterRules;
+
+  /// G4 (docs/39) — responder discovery UDP (opt-in, default off): agentd
+  /// menjawab probe `TIKO-DISCOVER` agar `tiko discover` menemukannya di
+  /// jaringan lokal tanpa tahu port/hostname.
+  final bool apiDiscovery;
+
+  /// Port UDP discovery (default 47819).
+  final int discoveryPort;
 
   /// Allowlist URL untuk aksi `open_url` pada surface A2UI (E5); entri
   /// `host`, `https://host/path`, atau wildcard `*.host`. Kosong = semua URL
@@ -2065,6 +2101,91 @@ class TikoConfig {
       issues.add(
         const ConfigIssue('tools.disabled', 'harus berupa daftar nama tool'),
       );
+    }
+
+    // ---- G1/G2/G4 (docs/39): lsp, formatter, api.discovery ----
+    final lspSec = sec('lsp');
+    final lspServers = <LspConfigEntry>[];
+    if (lspSec.isNotEmpty) {
+      lspSec.forEach((key, value) {
+        if (value is! YamlMap) {
+          issues.add(ConfigIssue(
+            'lsp.$key',
+            'harus berupa map {command: [...], extensions: [...]}',
+          ));
+          return;
+        }
+        final cmd = value['command'];
+        final exts = value['extensions'];
+        final command = cmd is YamlList
+            ? cmd.map((e) => '$e').toList()
+            : <String>[];
+        final extensions = exts is YamlList
+            ? exts.map((e) => '$e').toList()
+            : <String>[];
+        if (command.isEmpty || command.any((c) => c.trim().isEmpty)) {
+          issues.add(ConfigIssue(
+            'lsp.$key.command',
+            'wajib argv array tidak kosong (tanpa shell)',
+          ));
+        }
+        if (extensions.isEmpty ||
+            extensions.any((e) => !e.startsWith('.'))) {
+          issues.add(ConfigIssue(
+            'lsp.$key.extensions',
+            "wajib daftar ekstensi berawalan '.' (mis. ['.dart'])",
+          ));
+        }
+        lspServers.add(LspConfigEntry(
+          id: '$key',
+          command: command,
+          extensions: extensions,
+        ));
+      });
+    }
+    final formatterSec = sec('formatter');
+    final formatterRules = <String, List<String>>{};
+    formatterSec.forEach((key, value) {
+      // Placeholder `{file}` tanpa kutip dalam YAML flow-list diparse sebagai
+      // flow-map `{file: null}` — normalisasi kembali menjadi string
+      // `{file}` agar contoh config tanpa kutip tetap valid.
+      String normalize(Object? e) {
+        if (e is YamlMap &&
+            e.length == 1 &&
+            e.values.first == null) {
+          return '{${e.keys.first}}';
+        }
+        return '$e';
+      }
+
+      final argv =
+          value is YamlList ? value.map(normalize).toList() : null;
+      if (argv == null ||
+          argv.isEmpty ||
+          !argv.contains('{file}') ||
+          argv.any((a) => a.trim().isEmpty)) {
+        issues.add(ConfigIssue(
+          'formatter.$key',
+          "wajib argv array yang memuat placeholder {file} (mis. "
+          "['dart', 'format', '{file}'])",
+        ));
+        return;
+      }
+      formatterRules['$key'] = argv;
+    });
+    final rawDiscovery = api['discovery'];
+    if (rawDiscovery != null && rawDiscovery is! bool) {
+      issues.add(const ConfigIssue('api.discovery', 'harus berupa boolean'));
+    }
+    final rawDiscoveryPort = api['discovery_port'];
+    if (rawDiscoveryPort != null &&
+        (rawDiscoveryPort is! int ||
+            rawDiscoveryPort < 1024 ||
+            rawDiscoveryPort > 65535)) {
+      issues.add(const ConfigIssue(
+        'api.discovery_port',
+        'harus integer 1024..65535',
+      ));
     }
 
     // ---- decision (Jev/Laya systemone) ----
@@ -3237,6 +3358,13 @@ class TikoConfig {
       apiPort: configuredPort is int && configuredPort >= 1 && configuredPort <= 65535
           ? configuredPort
           : 8787,
+      lspServers: lspServers,
+      formatterRules: Map.unmodifiable(formatterRules),
+      apiDiscovery: rawDiscovery == true,
+      discoveryPort:
+          rawDiscoveryPort is int && rawDiscoveryPort >= 1024 && rawDiscoveryPort <= 65535
+              ? rawDiscoveryPort
+              : 47819,
       enableImageGeneration: imageGenValue == true,
       enableVideoGeneration: videoGenValue == true,
       enableVision: visionValue == true,

@@ -13,9 +13,14 @@ import 'checkpoint.dart';
 /// the rollback tool. The checkpoint is best-effort: a failing snapshot
 /// does not block the (still safety-checked) edit.
 class PatchFileTool implements Tool {
-  PatchFileTool({required this.workspaceRoot, this.checkpointer});
+  PatchFileTool({required this.workspaceRoot, this.checkpointer, this.afterEdit});
   final String workspaceRoot;
   final WorkspaceCheckpointer? checkpointer;
+
+  /// G1/G2 (docs/39) — hook opsional pasca-patch (formatter + diagnostics
+  /// LSP via `makeAfterEditHook`). Hasil non-null di-append ke konten
+  /// hasil; kegagalan hook tidak pernah menggagalkan patch (fail-open).
+  final Future<String?> Function(String absPath)? afterEdit;
 
   @override
   ToolSpec get spec => const ToolSpec(
@@ -139,9 +144,19 @@ class PatchFileTool implements Tool {
     final header = checkpointId == null
         ? summary
         : '$summary (checkpoint: $checkpointId)';
+    var extra = '';
+    final hook = afterEdit;
+    if (hook != null) {
+      try {
+        final note = await hook(file.absolute.path);
+        if (note != null && note.isNotEmpty) extra = '\n$note';
+      } catch (_) {
+        // best-effort — hook pasca-edit tidak boleh menggagalkan patch.
+      }
+    }
     return ToolResult(
       callId: '',
-      content: '$header\n- ${_preview(old)}\n+ ${_preview(neu)}',
+      content: '$header\n- ${_preview(old)}\n+ ${_preview(neu)}$extra',
     );
   }
 
