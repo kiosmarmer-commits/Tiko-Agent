@@ -109,7 +109,7 @@ class ChatController extends ChangeNotifier {
   ChatLabels labels = ChatLabels();
 
   final messages = <Map<String, String>>[];
-  bool busy = false; busySince = null; activeProgressDone = null; activeProgressTotal = null; _deltaFlushTimer?.cancel(); _deltaFlushTimer = null; _deltaBuffer.clear();
+  bool busy = false;
   AgentActivityPhase activityPhase = AgentActivityPhase.idle;
   bool online = false;
   String? statusLabel;
