@@ -31,6 +31,7 @@ import 'counterfactual_hints.dart';
 import 'deliberation_policy.dart';
 import 'domain_calibration.dart';
 import 'handoff_note.dart';
+import 'portal_token_store.dart';
 import 'self_gate_binding.dart';
 import 'value_density.dart';
 import 'voice_binding.dart';
@@ -1254,10 +1255,27 @@ class TikoRuntime {
     );
     final smartHomeTool = SmartHomeTool.fromEnvironment(effectiveEnv);
 
+    // G2 (docs/38) — bundling Nous Portal: kredensial diambil dari
+    // SecretRef `nous_portal.api_key`, lalu fallback ke token hasil
+    // `tiko portal login` (device-code RFC 8628) bila portal diaktifkan.
+    var nousPortalKey =
+        TikoConfig.resolveSecretRef(cfg.nousPortalApiKeyRef, env: effectiveEnv)
+                ?.trim() ??
+            '';
+    if (nousPortalKey.isEmpty && cfg.nousPortalEnabled) {
+      try {
+        nousPortalKey = (await PortalTokenStore.read(dataDir))?.trim() ?? '';
+      } catch (_) {
+        // best-effort — token korup/terlarang sama saja dengan tidak ada.
+      }
+    }
+
     final registry = ToolRegistry()
       ..registerAll(createBuiltinTools(
         workspaceRoot: workspace,
         searxngBaseUrl: cfg.searxngBaseUrl,
+        nousPortalApiKey:
+            nousPortalKey.isEmpty ? null : nousPortalKey,
         tavilyApiKey: TikoConfig.resolveSecretRef(cfg.tavilyApiKeyRef, env: effectiveEnv),
         brightdataApiKey:
             TikoConfig.resolveSecretRef(cfg.brightdataApiKeyRef, env: effectiveEnv),
@@ -1277,6 +1295,15 @@ class TikoRuntime {
       ..register(MemorySearchTool(memory))
       ..register(MemoryAddTool(memory))
       ..register(HttpRequestTool(domainAllowlist: cfg.httpDomainAllowlist))
+      // G2 (docs/38): browser cloud portal dengan kredensial bundling;
+      // bila tidak ada kredensial, parity wiring di bawah mendaftarkan
+      // instans fail-closed default.
+      ..register(
+        NousPortalBrowserTool(
+          apiKey: nousPortalKey.isEmpty ? null : nousPortalKey,
+          baseUrl: cfg.nousPortalBaseUrl,
+        ),
+      )
       ..register(PatchFileTool(workspaceRoot: workspace, checkpointer: checkpointer))
       ..register(RollbackTool(checkpointer: checkpointer))
       ..register(ListCheckpointsTool(checkpointer: checkpointer))

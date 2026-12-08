@@ -667,6 +667,77 @@ Future<void> main(List<String> argv) async {
       emit(expl, const JsonEncoder.withIndent('  ').convert(expl));
       return;
 
+    case 'portal':
+      // G2 (docs/38) — bundling Nous Portal ala `hermes setup --portal`:
+      // login device-code RFC 8628 sekali, token dipakai bersama oleh
+      // provider model, WebSearchTool backend `nous_portal`, dan browser
+      // cloud portal.
+      final portalSub = args.isEmpty ? 'status' : args.first;
+      if (portalSub == 'login') {
+        final portal = rt.config;
+        final base = portal.nousPortalBaseUrl.trim();
+        final deviceUrl = portal.nousPortalDeviceAuthUrl.trim().isNotEmpty
+            ? portal.nousPortalDeviceAuthUrl.trim()
+            : '$base/oauth/device/code';
+        final tokenUrl = portal.nousPortalTokenUrl.trim().isNotEmpty
+            ? portal.nousPortalTokenUrl.trim()
+            : '$base/oauth/device/token';
+        try {
+          final flow = McpOAuthDeviceCode(
+            McpOAuthDeviceCodeConfig(
+              deviceAuthUrl: deviceUrl,
+              tokenUrl: tokenUrl,
+              clientId: portal.nousPortalClientId,
+              scopes: portal.nousPortalScopes,
+            ),
+          );
+          flow.onAuthorizationRequired = (uri, code) {
+            stdout.writeln('Buka $uri di browser lain.');
+            stdout.writeln('Lalu masukkan kode: $code');
+            stdout.writeln('Menunggu otorisasi ...');
+          };
+          final token = await flow.token();
+          await PortalTokenStore.write(rt.dataDir, token);
+          emit(
+            {
+              'status': 'ok',
+              'token_path': PortalTokenStore.pathFor(rt.dataDir),
+            },
+            'Login portal berhasil. Token tersimpan di '
+                '${PortalTokenStore.pathFor(rt.dataDir)} (permission 0600).',
+          );
+        } on McpOAuthFlowException catch (e) {
+          stderr.writeln('Login portal gagal: $e');
+          exitCode = 1;
+        } on ArgumentError catch (e) {
+          stderr.writeln('Konfigurasi portal tidak valid: ${e.message}');
+          exitCode = 1;
+        }
+      } else if (portalSub == 'logout') {
+        await PortalTokenStore.delete(rt.dataDir);
+        emit({'status': 'ok'}, 'Token portal dihapus.');
+      } else {
+        final token = await PortalTokenStore.read(rt.dataDir);
+        final envKey = TikoConfig.resolveSecretRef(
+          rt.config.nousPortalApiKeyRef,
+        );
+        final aktif = (envKey?.trim().isNotEmpty ?? false) ||
+            ((token?.trim().isNotEmpty ?? false));
+        emit(
+          {
+            'enabled': rt.config.nousPortalEnabled,
+            'credential': aktif,
+            'base_url': rt.config.nousPortalBaseUrl,
+          },
+          aktif
+              ? 'Portal ${rt.config.nousPortalBaseUrl}: kredensial tersedia.'
+              : 'Portal ${rt.config.nousPortalBaseUrl}: belum ada kredensial '
+                  '(jalankan `tiko portal login` atau atur '
+                  '`nous_portal.api_key` sebagai SecretRef env:).',
+        );
+      }
+      return;
+
     case 'doctor':
       final lockInfo = await daemon.lock.read();
       final ownLock = lockInfo != null && RuntimeLock.isAlive(lockInfo.pid)
@@ -1229,6 +1300,36 @@ Future<void> main(List<String> argv) async {
         );
         rt.skills.register(skill);
         stdout.writeln('skill standar diimpor sebagai trial: ${skill.slug}');
+      } else if (args.first == 'export' && args.length > 1) {
+        // G1 (docs/38) — ekspor skill Tiko ke format standar agentskills.io
+        // (SKILL.md) agar portable ke Hermes/agent lain. Default tujuan:
+        // <cwd>/<slug>/SKILL.md; ubah dengan --out <dir>.
+        final slug = args[1];
+        Skill? target;
+        for (final s in rt.skills.all) {
+          if (s.slug == slug) {
+            target = s;
+            break;
+          }
+        }
+        if (target == null) {
+          stderr.writeln('skill "$slug" tidak ditemukan di registry');
+          exitCode = 1;
+          return;
+        }
+        var outDir = Directory.current.path;
+        for (var i = 2; i + 1 < args.length; i++) {
+          if (args[i] == '--out') outDir = args[i + 1];
+        }
+        final md = const AgentSkillConverter().toSkillMarkdown(target);
+        final dir = Directory(p.join(outDir, slug));
+        await dir.create(recursive: true);
+        final file = File(p.join(dir.path, 'SKILL.md'));
+        await file.writeAsString(md, flush: true);
+        emit(
+          {'slug': slug, 'path': file.path, 'bytes': md.length},
+          'SKILL.md diekspor: ${file.path}',
+        );
       } else if (args.first == 'install' && args.length > 1) {
         // E3: install skill dari sumber lokal (paket JSON / SKILL.md /
         // direktori) dengan verifikasi SHA-256 opsional. Tanpa registry.

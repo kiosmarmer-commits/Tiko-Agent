@@ -1310,6 +1310,13 @@ class TikoConfig {
     this.browserReadUrl = true,
     this.browserExecuteUrl = true,
     this.browserDownloadUrl = true,
+    this.nousPortalEnabled = false,
+    this.nousPortalBaseUrl = 'https://api.nousresearch.com',
+    this.nousPortalApiKeyRef,
+    this.nousPortalClientId = 'tiko-agent',
+    this.nousPortalDeviceAuthUrl = '',
+    this.nousPortalTokenUrl = '',
+    this.nousPortalScopes = const [],
     this.a2uiOpenUrlAllow = const [],
     this.mcpServers = const [],
     this.oauthConnections = const {},
@@ -1481,6 +1488,32 @@ class TikoConfig {
 
   /// Lihat [browserReadUrl].
   final bool browserDownloadUrl;
+
+  /// G2 (docs/38) — bundling Nous Portal: bila aktif, runtime menautkan
+  /// WebSearchTool backend `nous_portal` dan tool browser cloud portal
+  /// dengan kredensial yang di-resolve dari SecretRef [nousPortalApiKeyRef]
+  /// atau token hasil `tiko portal login` (device-code RFC 8628).
+  final bool nousPortalEnabled;
+
+  /// Base URL Nous Portal (Tool Gateway + serving model).
+  final String nousPortalBaseUrl;
+
+  /// SecretRef `env:NOUS_PORTAL_API_KEY`; null/kosong berarti fallback ke
+  /// token device-code di [PortalTokenStore].
+  final String? nousPortalApiKeyRef;
+
+  /// OAuth client_id untuk grant device-code.
+  final String nousPortalClientId;
+
+  /// Endpoint OAuth device (RFC 8628). Kosong = diturunkan dari
+  /// [nousPortalBaseUrl] (`<base>/oauth/device/code` dan `/token`).
+  final String nousPortalDeviceAuthUrl;
+
+  /// Lihat [nousPortalDeviceAuthUrl].
+  final String nousPortalTokenUrl;
+
+  /// Scope OAuth yang diminta saat login portal.
+  final List<String> nousPortalScopes;
 
   /// Allowlist URL untuk aksi `open_url` pada surface A2UI (E5); entri
   /// `host`, `https://host/path`, atau wildcard `*.host`. Kosong = semua URL
@@ -1988,6 +2021,27 @@ class TikoConfig {
     final storage = sec('storage');
     final http = sec('http');
     final a2ui = sec('a2ui');
+    final portalSec = sec('nous_portal');
+    final portalBaseUrl = portalSec['base_url'];
+    if (portalBaseUrl != null && portalBaseUrl is! String) {
+      issues.add(const ConfigIssue('nous_portal.base_url', 'harus berupa string'));
+    }
+    final portalDeviceUrl = portalSec['device_auth_url'];
+    if (portalDeviceUrl != null && portalDeviceUrl is! String) {
+      issues.add(
+        const ConfigIssue('nous_portal.device_auth_url', 'harus berupa string'),
+      );
+    }
+    final portalTokenUrlValue = portalSec['token_url'];
+    if (portalTokenUrlValue != null && portalTokenUrlValue is! String) {
+      issues.add(const ConfigIssue('nous_portal.token_url', 'harus berupa string'));
+    }
+    final portalScopes = strList(portalSec['scopes'], const []);
+    if (portalSec['scopes'] != null && portalSec['scopes'] is! YamlList) {
+      issues.add(
+        const ConfigIssue('nous_portal.scopes', 'harus berupa daftar string'),
+      );
+    }
     final browserPerms =
         (sec('browser')['permissions'] as Map?)?.cast<String, dynamic>() ??
             const {};
@@ -3090,6 +3144,25 @@ class TikoConfig {
       browserDownloadUrl: browserPerms['download_url'] is bool
           ? browserPerms['download_url'] as bool
           : true,
+      nousPortalEnabled: portalSec['enabled'] is bool
+          ? portalSec['enabled'] as bool
+          : false,
+      nousPortalBaseUrl:
+          portalBaseUrl is String && portalBaseUrl.trim().isNotEmpty
+              ? portalBaseUrl.trim()
+              : 'https://api.nousresearch.com',
+      nousPortalApiKeyRef:
+          searchEnvRef(portalSec['api_key'], 'nous_portal.api_key'),
+      nousPortalClientId:
+          portalSec['client_id'] is String &&
+              (portalSec['client_id'] as String).trim().isNotEmpty
+          ? (portalSec['client_id'] as String).trim()
+          : 'tiko-agent',
+      nousPortalDeviceAuthUrl:
+          portalDeviceUrl is String ? portalDeviceUrl.trim() : '',
+      nousPortalTokenUrl:
+          portalTokenUrlValue is String ? portalTokenUrlValue.trim() : '',
+      nousPortalScopes: portalScopes,
       a2uiOpenUrlAllow: strList(a2ui['open_url_allow'], const []),
       mcpServers: mcpServers,
       mcpAnswerServerRequests: mcpAnswerServerRequests,

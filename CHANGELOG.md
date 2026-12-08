@@ -13,6 +13,20 @@ wajib.
 
 ### Added
 
+- Paritas Hermes lanjutan (docs/38): **(G1)** kompatibilitas penuh format
+  skill standar agentskills.io — `SkillParser` kini memparse frontmatter
+  dengan YAML sungguhan (block list, deskripsi ber-`:`, map `metadata`;
+  fallback parser baris untuk frontmatter lama), kunci standar
+  `allowed-tools` dan `metadata.triggers` dipetakan ke tools/triggers Tiko,
+  serta `tiko skills export <slug> [--out <dir>]` menulis `SKILL.md` standar
+  via `AgentSkillConverter`; **(G2)** bundling Nous Portal ala
+  `hermes setup --portal` — config `nous_portal:` (`enabled`, `base_url`,
+  `client_id`, SecretRef `api_key`, endpoint device/token opsional, scopes)
+  dengan satu alur kredensial (SecretRef → token `tiko portal login`
+  device-code RFC 8628 di `<dataDir>/portal.token` 0600) yang otomatis
+  mengaktifkan backend pencarian `nous_portal` pada `WebSearchTool` dan
+  browser cloud portal, plus perintah `tiko portal login|status|logout` dan
+  callback `onAuthorizationRequired` pada `McpOAuthDeviceCode`.
 - Paritas Codex (docs/37): **(F1)** lifecycle hook deny/rewrite ala Claude
   Code — kontrak stdout JSON pada tool hook fase `pre`
   (`{"decision":"deny","reason":...}` menolak dengan alasan,
