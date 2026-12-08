@@ -66,6 +66,8 @@ class HttpApiServer {
     this.eventsProvider,
     this.listApprovals,
     this.decideApproval,
+    this.listPlans,
+    this.decidePlan,
     this.eventStream,
     this.onShutdown,
     this.webhookEndpoint,

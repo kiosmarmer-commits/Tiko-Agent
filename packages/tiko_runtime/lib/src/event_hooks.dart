@@ -168,7 +168,7 @@ class HookExecutor {
       if (rule.script != null)
         'hooks[$index]:script': () => _runScript(rule, ev),
       if (rule.prompt != null)
-        'hooks[$index]:prompt': () => _queuePrompt(rule, ev),
+        'hooks[$index]:prompt': () async => _queuePrompt(rule, ev),
       if (rule.mcpTool != null)
         'hooks[$index]:tool': () => _runTool(rule),
     };

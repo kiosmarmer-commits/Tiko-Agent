@@ -146,9 +146,9 @@ class WorkflowRunTool implements Tool {
                 ),
                 allowedTools: const {},
               );
-              results[step.name]['cross_check'] = _clip(check.output);
+              results[step.name]!['cross_check'] = _clip(check.output);
             } catch (e) {
-              results[step.name]['cross_check'] = 'gagal: $e';
+              results[step.name]!['cross_check'] = 'gagal: $e';
             }
           }
         }());

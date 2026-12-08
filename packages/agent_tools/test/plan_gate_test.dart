@@ -39,11 +39,11 @@ void main() {
       throwsStateError,
     );
 
-    final viaTool = PlanExecuteTool(store).run(
+    final viaTool = await PlanExecuteTool(store).run(
       {'plan_id': record.id},
       ctx('s-1'),
     );
-    expect(viaTool, completion(isError.isTrue));
+    expect(viaTool.isError, isTrue);
   });
 
   test('approve \u2192 beginExecution ok \u2192 markDone', () {

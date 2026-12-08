@@ -19,7 +19,7 @@ void main() {
 
   test('DAG 4 langkah dieksekusi per level topologis (b-c paralel)', () async {
     final calls = <String>[];
-    final tool = WorkflowRunTool(runner: fakeRunner(calls.add));
+    final tool = WorkflowRunTool(runner: fakeRunner((goal, _) => calls.add(goal)));
     final res = await tool.run(
       {
         'steps': [
