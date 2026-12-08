@@ -748,7 +748,10 @@ class _ChatPageState extends State<ChatPage> {
         ),
       ],
     );
-    if (!_filesOpen || widget.onOpenArtifactFile == null) return chatColumn;
+    // Laporan Grok: kanvas kanan tertutup sampai giliran punya berkas —
+    // terbuka otomatis saat ada preview file (kartu file / @file / agent).
+    final filesOpen = _filesOpen || widget.previewContent != null;
+    if (!filesOpen || widget.onOpenArtifactFile == null) return chatColumn;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= TikoTheme.desktopBreakpoint;

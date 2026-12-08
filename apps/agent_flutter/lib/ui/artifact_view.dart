@@ -402,7 +402,9 @@ class _PreviewCard extends StatelessWidget {
                   onPressed: onAskAgent,
                   icon: const Icon(Icons.smart_toy_outlined, size: 18),
                 ),
-              if (content.bakExists && diff != null)
+              // Laporan Grok: tab Pratinjau/Kode selalu tersedia;
+              // Diff hanya aktif bila ada diff (dijaga di onModeChanged).
+              if (!content.binary)
                 ToggleButtons(
                   isSelected: [
                     mode == 'preview',
