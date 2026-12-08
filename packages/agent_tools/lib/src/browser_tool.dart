@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+import 'browser_permissions.dart';
 import 'cdp_browser.dart';
 import 'sandbox.dart';
 
@@ -26,6 +27,7 @@ class BrowserTool implements Tool {
     this.timeout = const Duration(seconds: 30),
     this.maxResultBytes = 64 * 1024,
     this.allowPrivateUrls = false,
+    this.permissions = BrowserPermissions.allowAll,
   });
 
   final SandboxRunner? sandbox;
@@ -34,6 +36,9 @@ class BrowserTool implements Tool {
   final Duration timeout;
   final int maxResultBytes;
   final bool allowPrivateUrls;
+
+  /// Preset izin granular (read_url/execute_url/download_url) — fail-closed.
+  final BrowserPermissions permissions;
 
   CdpSession? _session;
   bool _isInitialized = false;
@@ -46,96 +51,121 @@ class BrowserTool implements Tool {
 
   @override
   ToolSpec get spec => ToolSpec(
-        name: name,
-        description: description,
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'action': {
-              'type': 'string',
-              'enum': [
-                'navigate',
-                'evaluate',
-                'read_text',
-                'click',
-                'type',
-                'fill_form',
-                'submit_form',
-                'extract_element',
-                'extract_elements',
-                'screenshot',
-                'pdf',
-                'wait_for_selector',
-                'wait_for_navigation',
-                'go_back',
-                'go_forward',
-                'reload',
-                'get_title',
-                'get_url',
-                'get_cookies',
-                'set_cookie',
-                'delete_cookie',
-                'close',
-              ],
-              'description': 'The browser action to perform',
-            },
-            'url': {
-              'type': 'string',
-              'description': 'URL to navigate to (for navigate action)',
-            },
-            'expression': {
-              'type': 'string',
-              'description': 'JavaScript expression to evaluate (for evaluate action)',
-            },
-            'selector': {
-              'type': 'string',
-              'description': 'CSS selector for element actions',
-            },
-            'text': {
-              'type': 'string',
-              'description': 'Text to type or fill (for type, fill_form actions)',
-            },
-            'form_data': {
-              'type': 'object',
-              'description': 'Form data as key-value pairs (for fill_form action)',
-              'additionalProperties': {'type': 'string'},
-            },
-            'wait_timeout': {
-              'type': 'integer',
-              'description': 'Timeout in seconds for wait actions',
-              'minimum': 1,
-              'maximum': 60,
-            },
-            'screenshot_path': {
-              'type': 'string',
-              'description': 'Path to save screenshot (for screenshot action)',
-            },
-            'pdf_path': {
-              'type': 'string',
-              'description': 'Path to save PDF (for pdf action)',
-            },
-            'viewport_width': {
-              'type': 'integer',
-              'description': 'Viewport width for screenshot/PDF',
-              'minimum': 100,
-              'maximum': 10000,
-            },
-            'viewport_height': {
-              'type': 'integer',
-              'description': 'Viewport height for screenshot/PDF',
-              'minimum': 100,
-              'maximum': 10000,
-            },
-          },
-          'required': ['action'],
+    name: name,
+    description: description,
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'action': {
+          'type': 'string',
+          'enum': [
+            'navigate',
+            'evaluate',
+            'read_text',
+            'click',
+            'type',
+            'fill_form',
+            'submit_form',
+            'extract_element',
+            'extract_elements',
+            'screenshot',
+            'pdf',
+            'record',
+            'wait_for_selector',
+            'wait_for_navigation',
+            'go_back',
+            'go_forward',
+            'reload',
+            'get_title',
+            'get_url',
+            'get_cookies',
+            'set_cookie',
+            'delete_cookie',
+            'close',
+          ],
+          'description': 'The browser action to perform',
         },
-        parallelSafe: false, // Browser operations are not thread-safe
-      );
+        'url': {
+          'type': 'string',
+          'description': 'URL to navigate to (for navigate action)',
+        },
+        'expression': {
+          'type': 'string',
+          'description':
+              'JavaScript expression to evaluate (for evaluate action)',
+        },
+        'selector': {
+          'type': 'string',
+          'description': 'CSS selector for element actions',
+        },
+        'text': {
+          'type': 'string',
+          'description': 'Text to type or fill (for type, fill_form actions)',
+        },
+        'form_data': {
+          'type': 'object',
+          'description': 'Form data as key-value pairs (for fill_form action)',
+          'additionalProperties': {'type': 'string'},
+        },
+        'wait_timeout': {
+          'type': 'integer',
+          'description': 'Timeout in seconds for wait actions',
+          'minimum': 1,
+          'maximum': 60,
+        },
+        'screenshot_path': {
+          'type': 'string',
+          'description':
+              'Path to save screenshot (for screenshot action). '
+              'When omitted, saved as a browser artifact under '
+              '.tiko/browser/ in the workspace.',
+        },
+        'duration_ms': {
+          'type': 'integer',
+          'description':
+              'Recording duration in ms for the record action '
+              '(default 3000, cap 30000).',
+          'minimum': 200,
+          'maximum': 30000,
+        },
+        'pdf_path': {
+          'type': 'string',
+          'description': 'Path to save PDF (for pdf action)',
+        },
+        'viewport_width': {
+          'type': 'integer',
+          'description': 'Viewport width for screenshot/PDF',
+          'minimum': 100,
+          'maximum': 10000,
+        },
+        'viewport_height': {
+          'type': 'integer',
+          'description': 'Viewport height for screenshot/PDF',
+          'minimum': 100,
+          'maximum': 10000,
+        },
+      },
+      'required': ['action'],
+    },
+    parallelSafe: false, // Browser operations are not thread-safe
+  );
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
     final sw = Stopwatch()..start();
-    final content = await execute(args);
+    final action = args['action'] as String? ?? '';
+    final writesFile =
+        action == 'screenshot' || action == 'pdf' || action == 'record';
+    final denial = permissions.denialFor(action, writesFile: writesFile);
+    if (denial != null) {
+      return ToolResult(
+        callId: '',
+        content: jsonEncode({'success': false, 'error': denial}),
+        isError: true,
+        durationMs: sw.elapsedMilliseconds,
+      );
+    }
+    final content = await execute(args, workspacePath: ctx.workspacePath);
     return ToolResult(
       callId: '',
       content: content,
@@ -143,37 +173,31 @@ class BrowserTool implements Tool {
     );
   }
 
-  Future<String> execute(Map<String, dynamic> arguments) async {
+  Future<String> execute(
+    Map<String, dynamic> arguments, {
+    String? workspacePath,
+  }) async {
     try {
       final action = arguments['action'] as String?;
-      
+
       if (action == null) {
-        return jsonEncode({
-          'success': false,
-          'error': 'action is required',
-        });
+        return jsonEncode({'success': false, 'error': 'action is required'});
       }
 
       // Initialize session if needed
       await _ensureSession();
 
-      final result = await _executeAction(action, arguments);
-      
-      return jsonEncode({
-        'success': true,
-        'result': result,
-      });
+      final result = await _executeAction(action, arguments, workspacePath);
+
+      return jsonEncode({'success': true, 'result': result});
     } catch (e) {
-      return jsonEncode({
-        'success': false,
-        'error': e.toString(),
-      });
+      return jsonEncode({'success': false, 'error': e.toString()});
     }
   }
 
   Future<void> _ensureSession() async {
     if (_isInitialized && _session != null) return;
-    
+
     _session = CdpSession(
       chromePath: chromePath,
       headless: headless,
@@ -181,7 +205,7 @@ class BrowserTool implements Tool {
       allowPrivateUrls: allowPrivateUrls,
       maxResultBytes: maxResultBytes,
     );
-    
+
     await _session!.open();
     _isInitialized = true;
   }
@@ -189,6 +213,7 @@ class BrowserTool implements Tool {
   Future<String> _executeAction(
     String action,
     Map<String, dynamic> arguments,
+    String? workspacePath,
   ) async {
     final session = _session!;
 
@@ -200,7 +225,9 @@ class BrowserTool implements Tool {
 
       case 'evaluate':
         final expression = arguments['expression'] as String?;
-        if (expression == null) throw ArgumentError('expression is required for evaluate');
+        if (expression == null) {
+          throw ArgumentError('expression is required for evaluate');
+        }
         return await session.evaluate(expression);
 
       case 'read_text':
@@ -208,19 +235,25 @@ class BrowserTool implements Tool {
 
       case 'click':
         final selector = arguments['selector'] as String?;
-        if (selector == null) throw ArgumentError('selector is required for click');
+        if (selector == null) {
+          throw ArgumentError('selector is required for click');
+        }
         return await _clickElement(selector);
 
       case 'type':
         final selector = arguments['selector'] as String?;
         final text = arguments['text'] as String?;
-        if (selector == null) throw ArgumentError('selector is required for type');
+        if (selector == null) {
+          throw ArgumentError('selector is required for type');
+        }
         if (text == null) throw ArgumentError('text is required for type');
         return await _typeText(selector, text);
 
       case 'fill_form':
         final formData = arguments['form_data'] as Map<String, dynamic>?;
-        if (formData == null) throw ArgumentError('form_data is required for fill_form');
+        if (formData == null) {
+          throw ArgumentError('form_data is required for fill_form');
+        }
         return await _fillForm(formData);
 
       case 'submit_form':
@@ -229,19 +262,42 @@ class BrowserTool implements Tool {
 
       case 'extract_element':
         final selector = arguments['selector'] as String?;
-        if (selector == null) throw ArgumentError('selector is required for extract_element');
+        if (selector == null) {
+          throw ArgumentError('selector is required for extract_element');
+        }
         return await _extractElement(selector);
 
       case 'extract_elements':
         final selector = arguments['selector'] as String?;
-        if (selector == null) throw ArgumentError('selector is required for extract_elements');
+        if (selector == null) {
+          throw ArgumentError('selector is required for extract_elements');
+        }
         return await _extractElements(selector);
 
       case 'screenshot':
         final path = arguments['screenshot_path'] as String?;
         final width = arguments['viewport_width'] as int?;
         final height = arguments['viewport_height'] as int?;
-        return await _takeScreenshot(path, width, height);
+        return await _takeScreenshot(
+          path,
+          width,
+          height,
+          workspacePath: workspacePath,
+        );
+
+      case 'record':
+        final recordUrl = arguments['url'] as String?;
+        if (recordUrl != null && recordUrl.isNotEmpty) {
+          await session.navigate(recordUrl);
+        }
+        final durationMs = (arguments['duration_ms'] as int? ?? 3000).clamp(
+          200,
+          30000,
+        );
+        return await _recordScreencast(
+          workspacePath: workspacePath,
+          durationMs: durationMs,
+        );
 
       case 'pdf':
         final path = arguments['pdf_path'] as String?;
@@ -252,7 +308,9 @@ class BrowserTool implements Tool {
       case 'wait_for_selector':
         final selector = arguments['selector'] as String?;
         final timeout = arguments['wait_timeout'] as int? ?? 10;
-        if (selector == null) throw ArgumentError('selector is required for wait_for_selector');
+        if (selector == null) {
+          throw ArgumentError('selector is required for wait_for_selector');
+        }
         return await _waitForSelector(selector, Duration(seconds: timeout));
 
       case 'wait_for_navigation':
@@ -289,7 +347,9 @@ class BrowserTool implements Tool {
       case 'delete_cookie':
         final name = arguments['name'] as String?;
         final url = arguments['url'] as String?;
-        if (name == null) throw ArgumentError('name is required for delete_cookie');
+        if (name == null) {
+          throw ArgumentError('name is required for delete_cookie');
+        }
         return await _deleteCookie(name, url);
 
       case 'close':
@@ -302,7 +362,8 @@ class BrowserTool implements Tool {
   }
 
   Future<String> _clickElement(String selector) async {
-    final js = '''
+    final js =
+        '''
       const element = document.querySelector('$selector');
       if (!element) {
         throw new Error('Element not found: $selector');
@@ -314,7 +375,8 @@ class BrowserTool implements Tool {
   }
 
   Future<String> _typeText(String selector, String text) async {
-    final js = '''
+    final js =
+        '''
       const element = document.querySelector('$selector');
       if (!element) {
         throw new Error('Element not found: $selector');
@@ -329,11 +391,15 @@ class BrowserTool implements Tool {
   }
 
   Future<String> _fillForm(Map<String, dynamic> formData) async {
-    final jsEntries = formData.entries.map((e) =>
-        "'{${e.key}}': '{${e.value.toString().replaceAll("'", "\\'")}}'"
-    ).join(', ');
-    
-    final js = '''
+    final jsEntries = formData.entries
+        .map(
+          (e) =>
+              "'{${e.key}}': '{${e.value.toString().replaceAll("'", "\\'")}}'",
+        )
+        .join(', ');
+
+    final js =
+        '''
       const data = { $jsEntries };
       let filledCount = 0;
       for (const [name, value] of Object.entries(data)) {
@@ -372,7 +438,8 @@ class BrowserTool implements Tool {
   }
 
   Future<String> _extractElement(String selector) async {
-    final js = '''
+    final js =
+        '''
       const element = document.querySelector('$selector');
       if (!element) {
         throw new Error('Element not found: $selector');
@@ -390,7 +457,8 @@ class BrowserTool implements Tool {
   }
 
   Future<String> _extractElements(String selector) async {
-    final js = '''
+    final js =
+        '''
       const elements = document.querySelectorAll('$selector');
       return Array.from(elements).map((el, index) => ({
         index: index,
@@ -405,28 +473,24 @@ class BrowserTool implements Tool {
   Future<String> _takeScreenshot(
     String? path,
     int? width,
-    int? height,
-  ) async {
+    int? height, {
+    String? workspacePath,
+  }) async {
     // Set viewport size if specified
     if (width != null && height != null) {
-      await _session!.send(
-        'Emulation.setDeviceMetricsOverride',
-        {
-          'width': width,
-          'height': height,
-          'deviceScaleFactor': 1.0,
-          'mobile': false,
-        },
-        sessionId: _session!.sessionId,
-      );
+      await _session!.send('Emulation.setDeviceMetricsOverride', {
+        'width': width,
+        'height': height,
+        'deviceScaleFactor': 1.0,
+        'mobile': false,
+      }, sessionId: _session!.sessionId);
     }
 
     // Capture screenshot
-    final result = await _session!.send(
-      'Page.captureScreenshot',
-      {'format': 'png', 'quality': 90},
-      sessionId: _session!.sessionId,
-    );
+    final result = await _session!.send('Page.captureScreenshot', {
+      'format': 'png',
+      'quality': 90,
+    }, sessionId: _session!.sessionId);
 
     final data = result['result']?['data'] as String?;
     if (data == null) {
@@ -442,36 +506,55 @@ class BrowserTool implements Tool {
       return 'Screenshot saved to $path (${bytes.length} bytes)';
     }
 
+    // Tanpa path eksplisit: simpan sebagai artifact default di workspace
+    // (.tiko/browser/) agar muncul otomatis di daftar artifact GUI.
+    final ws = workspacePath?.trim() ?? '';
+    if (ws.isNotEmpty) {
+      final rel =
+          '.tiko/browser/screenshot-${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File('$ws/$rel');
+      await file.create(recursive: true);
+      await file.writeAsBytes(bytes);
+      return 'Screenshot artifact: $rel (${bytes.length} bytes)';
+    }
+
     // Return base64 encoded data
     return 'data:image/png;base64,$data';
+  }
+
+  Future<String> _recordScreencast({
+    required String? workspacePath,
+    required int durationMs,
+  }) async {
+    final ws = workspacePath?.trim() ?? '';
+    if (ws.isEmpty) {
+      throw ArgumentError('workspace wajib untuk rekaman browser');
+    }
+    final summary = await _session!.recordScreencast(
+      workspace: ws,
+      durationMs: durationMs,
+    );
+    return jsonEncode(summary);
   }
 
   Future<String> _generatePdf(String? path, int? width, int? height) async {
     // Set viewport size if specified
     if (width != null && height != null) {
-      await _session!.send(
-        'Emulation.setDeviceMetricsOverride',
-        {
-          'width': width,
-          'height': height,
-          'deviceScaleFactor': 1.0,
-          'mobile': false,
-        },
-        sessionId: _session!.sessionId,
-      );
+      await _session!.send('Emulation.setDeviceMetricsOverride', {
+        'width': width,
+        'height': height,
+        'deviceScaleFactor': 1.0,
+        'mobile': false,
+      }, sessionId: _session!.sessionId);
     }
 
     // Generate PDF
-    final result = await _session!.send(
-      'Page.printToPDF',
-      {
-        'landscape': false,
-        'displayHeaderFooter': false,
-        'printBackground': true,
-        'preferCSSPageSize': true,
-      },
-      sessionId: _session!.sessionId,
-    );
+    final result = await _session!.send('Page.printToPDF', {
+      'landscape': false,
+      'displayHeaderFooter': false,
+      'printBackground': true,
+      'preferCSSPageSize': true,
+    }, sessionId: _session!.sessionId);
 
     final data = result['result']?['data'] as String?;
     if (data == null) {
@@ -493,10 +576,11 @@ class BrowserTool implements Tool {
 
   Future<String> _waitForSelector(String selector, Duration timeout) async {
     final start = DateTime.now();
-    
+
     while (DateTime.now().difference(start) < timeout) {
       try {
-        final js = '''
+        final js =
+            '''
           const element = document.querySelector('$selector');
           return element ? 'found' : 'not found';
         ''';
@@ -507,53 +591,47 @@ class BrowserTool implements Tool {
       } catch (e) {
         // Element not found yet
       }
-      
+
       await Future.delayed(const Duration(milliseconds: 500));
     }
-    
+
     throw TimeoutException('Timed out waiting for selector: $selector');
   }
 
   Future<String> _waitForNavigation(Duration timeout) async {
     final start = DateTime.now();
     final initialUrl = await _getUrl();
-    
+
     while (DateTime.now().difference(start) < timeout) {
       final currentUrl = await _getUrl();
       if (currentUrl != initialUrl) {
         return 'Navigated to $currentUrl';
       }
-      
+
       await Future.delayed(const Duration(milliseconds: 500));
     }
-    
+
     throw TimeoutException('Timed out waiting for navigation');
   }
 
   Future<String> _goBack() async {
-    await _session!.send(
-      'Page.navigateToHistoryEntry',
-      {'delta': -1},
-      sessionId: _session!.sessionId,
-    );
+    await _session!.send('Page.navigateToHistoryEntry', {
+      'delta': -1,
+    }, sessionId: _session!.sessionId);
     return 'Navigated back in history';
   }
 
   Future<String> _goForward() async {
-    await _session!.send(
-      'Page.navigateToHistoryEntry',
-      {'delta': 1},
-      sessionId: _session!.sessionId,
-    );
+    await _session!.send('Page.navigateToHistoryEntry', {
+      'delta': 1,
+    }, sessionId: _session!.sessionId);
     return 'Navigated forward in history';
   }
 
   Future<String> _reload() async {
-    await _session!.send(
-      'Page.reload',
-      {'ignoreCache': true},
-      sessionId: _session!.sessionId,
-    );
+    await _session!.send('Page.reload', {
+      'ignoreCache': true,
+    }, sessionId: _session!.sessionId);
     return 'Page reloaded';
   }
 
@@ -571,43 +649,39 @@ class BrowserTool implements Tool {
       {},
       sessionId: _session!.sessionId,
     );
-    
+
     final cookies = result['result']?['cookies'] as List<dynamic>? ?? [];
     return jsonEncode({
-      'cookies': cookies.map((c) => {
-        'name': c['name'],
-        'value': c['value'],
-        'domain': c['domain'],
-        'path': c['path'],
-        'expires': c['expires'],
-        'secure': c['secure'],
-        'httpOnly': c['httpOnly'],
-      }).toList(),
+      'cookies': cookies
+          .map(
+            (c) => {
+              'name': c['name'],
+              'value': c['value'],
+              'domain': c['domain'],
+              'path': c['path'],
+              'expires': c['expires'],
+              'secure': c['secure'],
+              'httpOnly': c['httpOnly'],
+            },
+          )
+          .toList(),
     });
   }
 
   Future<String> _setCookie(String name, String value, String? url) async {
-    await _session!.send(
-      'Network.setCookie',
-      {
-        'name': name,
-        'value': value,
-        if (url != null) 'url': url,
-      },
-      sessionId: _session!.sessionId,
-    );
+    await _session!.send('Network.setCookie', {
+      'name': name,
+      'value': value,
+      if (url != null) 'url': url,
+    }, sessionId: _session!.sessionId);
     return 'Cookie set: $name=$value';
   }
 
   Future<String> _deleteCookie(String name, String? url) async {
-    await _session!.send(
-      'Network.deleteCookies',
-      {
-        'name': name,
-        if (url != null) 'url': url,
-      },
-      sessionId: _session!.sessionId,
-    );
+    await _session!.send('Network.deleteCookies', {
+      'name': name,
+      if (url != null) 'url': url,
+    }, sessionId: _session!.sessionId);
     return 'Cookie deleted: $name';
   }
 

@@ -66,6 +66,8 @@ export 'src/computer_use_tool.dart';
 export 'src/git_tools.dart';
 export 'src/checkpoint.dart';
 export 'src/cdp_browser.dart';
+export 'src/browser_permissions.dart';
+export 'src/browser_recording.dart';
 export 'src/openai_api.dart';
 export 'src/acp_agent.dart';
 export 'src/mcp/agent_server.dart';

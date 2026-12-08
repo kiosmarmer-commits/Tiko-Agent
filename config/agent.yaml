@@ -81,6 +81,15 @@ features:
 http:
   domain_allowlist: ["example.com", "api.github.com"]
 
+# Preset izin browser ala Antigravity (docs/03 §Browser).
+# read_url = navigasi/baca/screenshot/PDF/record; execute_url = klik/ketik/
+# form/JS/cookie; download_url = tulis file ke disk. Default semua true.
+# browser:
+#   permissions:
+#     read_url: true
+#     execute_url: false
+#     download_url: false
+
 storage:
   data_dir: "data"
   db_path: "data/agent.db"

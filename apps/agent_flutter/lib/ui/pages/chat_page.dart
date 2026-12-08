@@ -779,6 +779,13 @@ class _ChatPageState extends State<ChatPage> {
           onLoadImage: widget.onLoadArtifactImage,
           onDownload: widget.onDownloadArtifact,
           onPublish: widget.onPublishArtifact,
+          onAskAgent: (path) => unawaited(
+            _onSend(
+              'Tinjau artifact "$path": analisis isinya, temukan masalah, '
+              'lalu sampaikan ringkasan dan rekomendasi perbaikan.',
+              const [],
+            ),
+          ),
         );
         if (wide) {
           return Row(

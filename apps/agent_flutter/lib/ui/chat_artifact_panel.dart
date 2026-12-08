@@ -93,6 +93,7 @@ class ChatArtifactPanel extends StatefulWidget {
     this.onLoadImage,
     this.onDownload,
     this.onPublish,
+    this.onAskAgent,
   });
 
   final bool online;
@@ -127,6 +128,9 @@ class ChatArtifactPanel extends StatefulWidget {
 
   /// Hermes S7: publish/share artifact ke `.tiko/published/`.
   final void Function(String path)? onPublish;
+
+  /// Minta agent menganalisis artifact (tombol "Tanya agent").
+  final void Function(String path)? onAskAgent;
 
   @override
   State<ChatArtifactPanel> createState() => _ChatArtifactPanelState();
@@ -353,6 +357,9 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
                 onPublish: widget.onPublish == null
                     ? null
                     : () => widget.onPublish!(preview.path),
+                onAskAgent: widget.onAskAgent == null
+                    ? null
+                    : () => widget.onAskAgent!(preview.path),
               ),
           ],
         ),
