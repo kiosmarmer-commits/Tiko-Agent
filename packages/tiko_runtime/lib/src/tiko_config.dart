@@ -2606,7 +2606,11 @@ class TikoConfig {
     // C4 (docs/40) — lazy start server MCP (turn-granularity).
     final rawLazyStart = mcp['lazy_start'];
     if (rawLazyStart != null && rawLazyStart is! bool) {
-      issues.add(const ConfigIssue('mcp.lazy_start', 'harus boolean'));
+      issues.add(const ConfigIssue(
+        'mcp.lazy_start',
+        'harus boolean',
+        fatal: false,
+      ));
     }
     final mcpLazyStart = rawLazyStart is bool ? rawLazyStart : false;
 
@@ -4934,7 +4938,11 @@ memory:
     if (raw == null) return '';
     if (raw is! String || raw.trim().isEmpty) {
       issues.add(
-        const ConfigIssue('sandbox.network_proxy', 'harus string URL proxy'),
+        const ConfigIssue(
+          'sandbox.network_proxy',
+          'harus string URL proxy',
+          fatal: false,
+        ),
       );
       return '';
     }
@@ -4946,6 +4954,7 @@ memory:
           ConfigIssue(
             'sandbox.network_proxy',
             'env ref "$proxy" tidak ter-set di environment — proxy diabaikan',
+            fatal: false,
           ),
         );
         return '';
@@ -4959,6 +4968,7 @@ memory:
         const ConfigIssue(
           'sandbox.network_proxy',
           'harus http://, https://, atau socks5://',
+          fatal: false,
         ),
       );
       return '';

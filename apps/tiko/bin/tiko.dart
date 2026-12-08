@@ -3544,7 +3544,6 @@ Future<void> main(List<String> argv) async {
       await Completer<void>().future;
       return;
 
-    case 'chat':
     case 'review':
       // C3 (docs/40) — ala `codex review`: agent mereview diff git
       // (uncommitted default, `--staged`, atau vs `--base BRANCH`) dan
@@ -3646,6 +3645,7 @@ Future<void> main(List<String> argv) async {
       exitCode = review.contains('VERDICT: request_changes') ? 1 : 0;
       return;
 
+    case 'chat':
     case 'run':
       // C1 (docs/40) — `--output-schema <file>` (ala `codex exec
       // --output-schema`): jawaban akhir wajib JSON valid sesuai schema;
