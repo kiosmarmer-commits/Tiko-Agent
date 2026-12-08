@@ -149,6 +149,18 @@ class DiscoveryClient {
     } finally {
       socket.close();
     }
-    return found.values.toList();
+    // Probe dikirim ke loopback + broadcast: satu responder fisik menjawab
+    // dua kali (127.0.0.1 dan alamat LAN). Buang duplikat loopback bila
+    // instance yang sama (nama+port) juga terlihat via alamat non-loopback.
+    final all = found.values.toList();
+    return all
+        .where((e) => !_isLoopback(e.host) ||
+            !all.any((o) =>
+                o.name == e.name &&
+                o.apiPort == e.apiPort &&
+                !_isLoopback(o.host)))
+        .toList();
   }
+
+  static bool _isLoopback(String host) => host.startsWith('127.');
 }
