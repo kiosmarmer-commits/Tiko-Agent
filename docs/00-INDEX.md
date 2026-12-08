@@ -173,3 +173,14 @@ Validasi lokal pada snapshot ini:
 - **Partial** — jalur utama tersedia, tetapi ada bagian penting yang belum terpenuhi.
 - **Not implemented** — belum ada bukti source/test yang memadai.
 - **Historical** — catatan lama; tidak merepresentasikan HEAD sekarang.
+
+
+## Status fitur UI — rel percakapan (Desember 2026)
+
+| Fitur | Status | Bukti |
+|---|---|---|
+| Rel percakapan desktop (utas Hari ini/Kemarin/Lebih lama, cari lokal, antrian Kerja, Memori, Sistem dilipat) | Implemented pada PR #368 (branch `vibe/ui-conversation-c24478`), belum di main | `apps/agent_flutter/lib/shell/desktop_shell.dart`, `apps/agent_flutter/test/app_shell_test.dart` |
+| Chat tanpa kartu + pil pengguna + strip proses satu baris "Bekerja Ns · N alat" | Implemented pada PR #368, belum di main | `apps/agent_flutter/lib/ui/pages/chat_page.dart`, `turn_progress_strip.dart`, `test/turn_progress_strip_test.dart` |
+| Kanvas artefak tertutup-sampai-ada-berkas + tab Pratinjau/Kode/Diff | Implemented pada PR #368, belum di main | `apps/agent_flutter/lib/ui/pages/chat_page.dart`, `artifact_view.dart` |
+| Palet hangat-hijau + body 16 + stack font (Newsreader/Outfit/IBM Plex Mono) | Token implemented; font BELUM dibundel di pubspec (string fontFamily fallback) | `apps/agent_flutter/lib/ui/theme.dart` |
+| Golden layar | Diregenerasi otomatis untuk palet & rel baru (commit "test(golden): regenerasi golden layar") | `apps/agent_flutter/test/goldens/` |
