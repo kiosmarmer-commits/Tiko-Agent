@@ -33,6 +33,10 @@ Perintah utama:
   daemon start|stop|restart|status
   ui                         cetak URL UI
   doctor [--probe] [--fix [--bin A,B | --preset core|all]]
+  review [--base BRANCH] [--staged]
+                             review diff git oleh agent (default uncommitted;
+                             --staged hanya perubahan ter-staged; --base vs
+                             branch lain) — keluaran + VERDICT approve|request_changes
   discover [--port N]         cari instance agentd di jaringan lokal via UDP
                               broadcast (responder aktif bila daemon
                               menjalankan api.discovery: true)
@@ -95,6 +99,9 @@ Config:
   config agent set <path> <value>
                               set path whitelist (mis. agent.deliberation
                               true); validasi tipe+rentang, revisi atomik
+  --use-preset NAMA          pilih preset config (section presets:) — overlay
+                             default_chat + security_profile (C7, ala Codex
+                             profile); dipakai bersama perintah lain
 
 Profile (multi-home, docs/30):
   profile list [--json]      daftar profil + penanda aktif
@@ -498,6 +505,8 @@ Future<void> main(List<String> argv) async {
       // Doctor and config commands must remain available to repair a bad file.
       allowInvalidConfig: cmd == 'doctor' || cmd == 'config' ||
           cmd == 'settings',
+      // C7 (docs/40) — preset config ala Codex profile (section presets:).
+      preset: parsed.usePreset,
     );
   } on ConfigValidationException catch (error) {
     stderr.writeln(error);
@@ -3535,9 +3544,122 @@ Future<void> main(List<String> argv) async {
       await Completer<void>().future;
       return;
 
+    case 'review':
+      // C3 (docs/40) — ala `codex review`: agent mereview diff git
+      // (uncommitted default, `--staged`, atau vs `--base BRANCH`) dan
+      // melaporkan temuan terstruktur. Review chat-based: memakai tool
+      // baca/workspace yang sudah ada.
+      String? reviewBase;
+      var reviewStaged = false;
+      final reviewFlags = <String>[];
+      for (var i = 0; i < args.length; i++) {
+        if (args[i] == '--base' && i + 1 < args.length) {
+          reviewBase = args[++i];
+        } else if (args[i] == '--staged') {
+          reviewStaged = true;
+        } else {
+          reviewFlags.add(args[i]);
+        }
+      }
+      if (reviewFlags.isNotEmpty) {
+        stderr.writeln(
+          'pemakaian: tiko review [--base BRANCH] [--staged]');
+        exitCode = 2;
+        return;
+      }
+      Future<List<String>> gitOut(List<String> gitArgs) async {
+        final r = await Process.run(
+          'git',
+          gitArgs,
+          stdoutEncoding: utf8,
+          stderrEncoding: utf8,
+        );
+        return [r.exitCode == 0 ? '' : (r.stderr as String).trim(), r.stdout as String];
+      }
+      final diffArgs = <String>[
+        'diff',
+        if (reviewStaged) '--staged',
+        if (reviewBase != null && !reviewStaged) reviewBase,
+      ];
+      final diffRes = await gitOut(diffArgs);
+      if (diffRes[0].isNotEmpty) {
+        stderr.writeln('git diff gagal: ${diffRes[0]}');
+        exitCode = 2;
+        return;
+      }
+      var diff = diffRes[1];
+      if (diff.trim().isEmpty) {
+        emit(
+          {'review': null, 'note': 'tidak ada perubahan untuk direview'},
+          'Tidak ada perubahan untuk direview.',
+        );
+        return;
+      }
+      const maxDiffChars = 80000;
+      if (diff.length > maxDiffChars) {
+        diff = '${diff.substring(0, maxDiffChars)}\n... [diff dipotong '
+            '${diff.length - maxDiffChars} karakter]';
+      }
+      final statRes = await gitOut([
+        'diff',
+        '--stat',
+        if (reviewStaged) '--staged',
+        if (reviewBase != null && !reviewStaged) reviewBase,
+      ]);
+      final scope = reviewStaged
+          ? 'perubahan STAGED'
+          : reviewBase != null
+              ? 'perubahan vs base $reviewBase'
+              : 'perubahan UNCOMMITTED (vs HEAD)';
+      final reviewPrompt = 'Tugas: REVIEW kode. Fokus: $scope.\n\n'
+          'Statistik perubahan:\n${statRes[1].trim()}\n\n'
+          'Instruksi:\n'
+          '1. Temukan bug, kebocoran sumber daya, masalah keamanan '
+          '(secret, injeksi, path traversal), dan regresi perilaku.\n'
+          '2. Untuk tiap temuan: severity (critical|high|medium|low|nit), '
+          'lokasi file:baris, penjelasan singkat, saran perbaikan konkret.\n'
+          '3. Jangan memuji kode; jika bersih, jawab "BERSIH" + satu '
+          'kalimat alasan.\n'
+          '4. Akhiri dengan baris: VERDICT: approve|request_changes.\n\n'
+          'DIFF:\n```diff\n$diff\n```';
+      if (!jsonOut) {
+        stdout.writeln('Review $scope (${diff.length} char diff) ...');
+      }
+      final review = await rt.chat(
+        reviewPrompt,
+        sessionId: 'cli:review',
+        channel: 'cli',
+      );
+      emit(
+        {
+          'scope': scope,
+          'review': review,
+          'verdict': review.contains('VERDICT: approve')
+              ? 'approve'
+              : review.contains('VERDICT: request_changes')
+                  ? 'request_changes'
+                  : null,
+        },
+        review,
+      );
+      exitCode = review.contains('VERDICT: request_changes') ? 1 : 0;
+      return;
+
     case 'chat':
     case 'run':
-      final prompt = args.join(' ').trim();
+      // C1 (docs/40) — `--output-schema <file>` (ala `codex exec
+      // --output-schema`): jawaban akhir wajib JSON valid sesuai schema;
+      // gagal validasi -> exit 3 (fail-closed, tidak di-emit sebagai sukses).
+      String? runSchemaPath;
+      final runArgs = <String>[];
+      for (var i = 0; i < args.length; i++) {
+        if (args[i] == '--output-schema' && i + 1 < args.length) {
+          runSchemaPath = args[++i];
+        } else {
+          runArgs.add(args[i]);
+        }
+      }
+      final prompt = runArgs.join(' ').trim();
       if (cmd == 'run' && prompt.isEmpty) {
         stderr.writeln('run membutuhkan prompt');
         exitCode = 2;
@@ -3660,6 +3782,33 @@ Future<void> main(List<String> argv) async {
       }
       if (prompt.isNotEmpty) {
         final answer = await rt.chat(prompt, confirm: askUser);
+        // C1 (docs/40) — validasi output schema sebelum emit.
+        if (runSchemaPath != null) {
+          final schemaText = File(runSchemaPath).readAsStringSync();
+          final schema = jsonDecode(schemaText);
+          Object? value;
+          String? error;
+          try {
+            value = jsonDecode(answer);
+          } on FormatException catch (e) {
+            error = 'jawaban bukan JSON valid: ${e.message}';
+          }
+          error ??= validateAgainstSchema(value, schema);
+          if (error != null) {
+            stderr.writeln('output-schema GAGAL: $error');
+            stderr.writeln('--- jawaban mentah ---');
+            stderr.writeln(answer);
+            exitCode = 3;
+            return;
+          }
+          if (jsonOut) {
+            stdout.writeln(const JsonEncoder.withIndent('  ').convert(value));
+          } else {
+            stdout.writeln(answer);
+          }
+          bus.emit('chat', {'prompt': prompt});
+          return;
+        }
         stdout.writeln(answer);
         bus.emit('chat', {'prompt': prompt});
         return;

@@ -65,6 +65,14 @@ void main() {
       expect(a.preset, isNull);
     });
 
+    test('--use-preset terbaca terpisah dari --preset doctor (C7)', () {
+      final a = parseTikoArgs(['run', '--use-preset', 'fast', 'buat laporan']);
+      expect(a.usePreset, 'fast');
+      expect(a.preset, isNull);
+      expect(a.rest, ['run', 'buat laporan']);
+      expect(parseTikoArgs([]).usePreset, isNull);
+    });
+
     test('--preset terbaca dan --bin kosong tidak menyisakan entry', () {
       final a = parseTikoArgs(['doctor', '--fix', '--preset', 'core']);
       expect(a.preset, 'core');

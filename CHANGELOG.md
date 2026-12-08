@@ -13,6 +13,20 @@ wajib.
 
 ### Added
 
+- Paritas Codex lanjutan (docs/40): **(C1)** `tiko run <prompt>
+  --output-schema <file>` — jawaban akhir wajib JSON valid sesuai JSON
+  Schema subset (validator baru `schema_lite`: type/required/properties/
+  items/enum/min/max) dengan fail-closed exit 3 bila tidak valid; **(C2)**
+  `tiko review [--base BRANCH] [--staged]` — agent mereview diff git
+  (cap 80k char) dengan temuan ber-severity + verdict
+  `approve|request_changes` (exit 1 bila request_changes); **(C7)** preset
+  config ala Codex profile — section `presets.<nama>` (`provider`,
+  `security_profile`) + flag global `--use-preset NAMA`; **(C4)** MCP lazy
+  start — `mcp.lazy_start: true` men-start server MCP saat interaksi
+  pertama (turn-granularity, best-effort) alih-alih saat boot; **(C2)**
+  sandbox network proxy — `sandbox.network_proxy` (URL atau `env:REF`)
+  untuk backend docker (`--network bridge` + env key-only
+  HTTP_PROXY/HTTPS_PROXY/NO_PROXY; bubblewrap tetap tanpa jaringan).
 - Paritas OpenCode (docs/39): **(G1)** LSP client + diagnostics loop —
   config operator `lsp:` (argv tanpa shell), tool `lsp`
   (diagnostics/hover/servers) fail-closed, hook pasca-edit otomatis

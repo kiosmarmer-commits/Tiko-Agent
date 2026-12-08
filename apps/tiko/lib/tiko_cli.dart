@@ -14,6 +14,7 @@ class TikoArgs {
     this.help = false,
     this.rest = const [],
     this.profile,
+    this.usePreset,
   });
 
   final String configPath;
@@ -39,6 +40,12 @@ class TikoArgs {
   /// M2 (docs/30) — `--profile NAME`: jalankan perintah dalam home profil
   /// terdaftar (menimpa `TIKO_HOME`/`TIKO_CONFIG` bila disetel bersamaan).
   final String? profile;
+
+  /// C7 (docs/40) — `--use-preset NAME`: pilih preset config ala Codex
+  /// profile (section `presets.<nama>` di agent.yaml) untuk overlay
+  /// `default_chat` dan security profile. Terpisah dari [preset] (doctor
+  /// toolchain) dan [profile] (home profil).
+  final String? usePreset;
 }
 
 /// Parse opsi global CLI tiko. Opsi `--mode`/`--config` tanpa nilai jatuh ke
@@ -54,6 +61,7 @@ TikoArgs parseTikoArgs(List<String> argv) {
   String? profile;
   final binList = <String>[];
   String? preset;
+  String? usePreset;
   final rest = <String>[];
   for (var i = 0; i < argv.length; i++) {
     final a = argv[i];
@@ -77,6 +85,8 @@ TikoArgs parseTikoArgs(List<String> argv) {
       mode = argv[++i];
     } else if (a == '--profile' && i + 1 < argv.length) {
       profile = argv[++i];
+    } else if (a == '--use-preset' && i + 1 < argv.length) {
+      usePreset = argv[++i].trim();
     } else if (a == '-h' || a == '--help') {
       help = true;
     } else {
@@ -94,6 +104,7 @@ TikoArgs parseTikoArgs(List<String> argv) {
     mode: mode,
     help: help,
     profile: profile,
+    usePreset: usePreset,
     rest: rest,
   );
 }
