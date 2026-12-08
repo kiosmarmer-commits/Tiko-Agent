@@ -1287,8 +1287,10 @@ Future<void> main(List<String> args) async {
           return ok;
         },
         deleteSessions: (ids) => rt.sessions.deleteMany(ids),
-        duplicateSession: (id) async =>
-            (await rt.sessions.duplicate(id))?.toJson(),
+        // F5 (docs/36): fork sesi lewat runtime — opsional membuat worktree
+        // git tertaut (config `agent.session_fork_worktree`) + event
+        // `session.forked`. Return null bila sesi sumber tidak ada.
+        duplicateSession: (id) async => await rt.forkSession(id),
         exportSession: (id, format) async {
           final session = await rt.sessions.get(id);
           if (session == null) return null;

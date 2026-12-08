@@ -321,6 +321,14 @@ class ToolOps {
         if (resolvedOauth != null) 'oauth': resolvedOauth,
       });
     }
+    // F4 (docs/36): referensi MCP dari plugin bundle digabung di sini —
+    // dedup by id (config menang), hanya id yang belum ada di config.
+    final knownIds = <dynamic>{for (final s in servers) s['id']};
+    for (final bundleServer in _rt.pluginBundleMcpServers) {
+      if (knownIds.contains(bundleServer['id'])) continue;
+      knownIds.add(bundleServer['id']);
+      servers.add(bundleServer);
+    }
     return _rt.mcpLoader.loadServers(servers);
   }
 }

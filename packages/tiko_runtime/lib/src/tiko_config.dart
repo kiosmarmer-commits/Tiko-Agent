@@ -1364,6 +1364,7 @@ class TikoConfig {
     this.agentProvenanceTrust = true,
     this.agentCounterfactualHints = true,
     this.agentHandoffNote = true,
+    this.agentSessionForkWorktree = false,
     this.agentValueDensity = true,
     this.agentTurnJournal = true,
     this.agentContradictionReconcile = true,
@@ -1679,6 +1680,12 @@ class TikoConfig {
   /// Fase 52 — S7 (docs/33 §4): handoff note 4 field antar-sesi (tool
   /// `handoff_note` + inject di awal sesi lanjutan).
   final bool agentHandoffNote;
+
+  /// F5 (docs/36 — paritas Codex fork↔worktree): fork/duplicate sesi via
+  /// `forkSession` otomatis membuat worktree git `fork-<ts>` dan menyimpan
+  /// pemetaan sesi→worktree. Default OFF (fork murni sesi); aktifkan via
+  /// `agent.session_fork_worktree: true`.
+  final bool agentSessionForkWorktree;
 
   /// Fase 53 — S8 (docs/33 §5): telemetri value-density + eviksi memori
   /// berbasis usefulness terbukti (konservatif: min sampel + cap per pass).
@@ -3213,6 +3220,8 @@ class TikoConfig {
       agentHandoffNote: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['handoff_note'] != false
           : true,
+      agentSessionForkWorktree: root['agent'] is YamlMap &&
+          (root['agent'] as YamlMap)['session_fork_worktree'] == true,
       agentValueDensity: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['value_density'] != false
           : true,

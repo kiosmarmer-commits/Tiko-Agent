@@ -13,6 +13,7 @@ import 'package:agent_tools/agent_tools.dart';
 import 'external_tool_wiring.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 import 'provider_factory.dart';
 import 'run_inspection.dart';
@@ -124,6 +125,7 @@ part 'scheduler_job_runner.dart';
 part 'memory_explorer.dart';
 part 'learning_loop.dart';
 part 'tool_ops.dart';
+part 'env_manifest.dart';
 
 const tikoVersion = '0.3.0';
 
@@ -920,6 +922,16 @@ class TikoRuntime {
 
   /// Hook lifecycle Hermes-parity (P1); null bila tanpa aturan `hooks:`.
   HookExecutor? hookExecutor;
+
+  /// F1 (docs/36): sesi non-internal yang sudah melewati gate
+  /// `session_start` — turn pertama sesi memicu gate tersebut sekali.
+  final Set<String> _sessionStartSeen = <String>{};
+
+  /// F4 (docs/36): referensi server MCP dari plugin bundle
+  /// (`.tiko/plugins/*/.tiko-plugin.yaml`) — digabung ke [startMcp]
+  /// (dedup by id, config menang).
+  final List<Map<String, dynamic>> pluginBundleMcpServers =
+      <Map<String, dynamic>>[];
 
   /// Executor tool hook bersama (R3/GUI-PH): dibuat sekali di bootstrap dan
   /// dipakai ulang oleh chatWithStatus + execute_code sehingga CRUD
@@ -1952,15 +1964,57 @@ class TikoRuntime {
       }
     }
 
+    // F4 — plugin bundle (`.tiko/plugins/<nama>/.tiko-plugin.yaml`, paritas
+    // Codex plugin pack): skill dimuat dari subdirektori bundle, aturan hook
+    // divalidasi lalu digabung ke HookExecutor, referensi MCP digabung ke
+    // startMcp. Bundle invalid tidak pernah menggagalkan startup (fail-open
+    // + event `plugin_bundle.*`).
+    final bundleHooks = <HookRuleConfig>[];
+    final bundleDirPath = p.join(workspace, '.tiko', 'plugins');
+    if (Directory(bundleDirPath).existsSync()) {
+      for (final entity in Directory(bundleDirPath).listSync()) {
+        if (entity is! Directory) continue;
+        try {
+          final bundle = PluginBundle.load(entity.path);
+          if (bundle == null) continue;
+          for (final skillPath in bundle.skills) {
+            final absSkill = p.normalize(p.join(entity.path, skillPath));
+            if (!p.isWithin(entity.path, absSkill)) continue;
+            if (Directory(absSkill).existsSync()) {
+              await skillRegistry.loadFromDirectory(absSkill);
+            }
+          }
+          for (final hookJson in bundle.hooks) {
+            if (HookRuleConfig.validateJson(hookJson).isEmpty) {
+              bundleHooks.add(HookRuleConfig.fromJson(hookJson));
+            } else {
+              rt.events.emit('plugin_bundle.hook_invalid', {
+                'bundle': bundle.name,
+                'event': hookJson['event'],
+              });
+            }
+          }
+          if (bundle.mcp.isNotEmpty) {
+            rt.pluginBundleMcpServers.addAll(bundle.mcp);
+          }
+        } catch (error) {
+          rt.events.emit('plugin_bundle.error', {
+            'dir': entity.path,
+            'error': '$error',
+          });
+        }
+      }
+    }
     // Event hooks (Hermes-parity P1): hanya dipasang bila ada aturan
-    // `hooks:` di config; hasil diobservasi lewat event `hook.executed`.
+    // `hooks:` di config (atau aturan dari plugin bundle F4); hasil
+    // diobservasi lewat event `hook.executed`.
     // P1 (docs/26): handler `mcp_tool` dijembatani ke registry via
     // [HookToolRunner]; handler `prompt` mengantre blok per turn.
-    if (cfg.hooks.isNotEmpty) {
+    if (cfg.hooks.isNotEmpty || bundleHooks.isNotEmpty) {
       final hookRegistry = rt.registry;
       rt.hookExecutor = HookExecutor(
         events: rt.events,
-        rules: cfg.hooks,
+        rules: [...cfg.hooks, ...bundleHooks],
         workspace: workspace,
         toolRunner: (tool, args) async {
           final result = await RegistryToolExecutor(hookRegistry).run(
@@ -4228,6 +4282,35 @@ class TikoRuntime {
       // P1 (docs/26 §P1): drain prompt hook + P4: drain inbox lintas sesi
       // untuk turn ini (atomik sekali-baca, fail-open bila executor absen).
       final hookPromptBlock = hookExecutor?.drainPromptBlock(session.id);
+      // F1 (docs/36) — gate lifecycle (paritas Claude Code
+      // UserPromptSubmit/SessionStart): hook dapat MENOLAK prompt
+      // (decision block) atau menyuntik konteks; fail-open — kegagalan
+      // script tidak pernah menggagalkan turn.
+      final gateResult = !internalCommand
+          ? await _runPromptGates(
+              sessionId: session.id,
+              prompt: effectiveText,
+              sessionStart: !internalCommand &&
+                  _sessionStartSeen.add(session.id),
+            )
+          : const HookGateResult();
+      if (gateResult.blocked) {
+        events.emit('user_prompt.blocked', {
+          'session': session.id,
+          'reason': gateResult.reason ?? 'ditolak oleh hook',
+        });
+        return ChatRunResult(
+          text: '⛔ Prompt ditolak oleh hook: '
+              '${gateResult.reason ?? "alasan tidak diberikan"}',
+          success: false,
+        );
+      }
+      final gateBlock = gateResult.additionalContext;
+      final mergedHookBlock = gateBlock == null
+          ? hookPromptBlock
+          : (hookPromptBlock == null
+              ? gateBlock
+              : '$hookPromptBlock\n$gateBlock');
       final inboxBlock = sessionMessages.inboxBlock(session.id);
       final replies = <String>[];
       final defaultConfig = AgentConfig(
@@ -4467,7 +4550,7 @@ class TikoRuntime {
           provenancePolicyBlock:
               config.agentProvenanceTrust ? ProvenanceTrust.policyPromptBlock : null,
           handoffNoteBlock: handoffNoteBlock,
-          hookPromptBlock: hookPromptBlock,
+          hookPromptBlock: mergedHookBlock,
           inboxBlock: inboxBlock,
           // Fase 53 — S10/S11: blok advisory kalibrasi domain + VOI.
           calibrationBlock: config.agentDomainCalibration
@@ -5146,6 +5229,87 @@ class TikoRuntime {
       rules: const [],
       workspace: workspace,
     )..start();
+  }
+
+  /// F1 (docs/36) — gate lifecycle prompt: `user_prompt_submit` (tiap turn
+  /// user) dan `session_start` (turn pertama sesi non-internal). Return
+  /// gabungan: blocked → prompt ditolak; additionalContext → blok konteks
+  /// yang digabung ke `hookPromptBlock` turn ini.
+  Future<HookGateResult> _runPromptGates({
+    required String sessionId,
+    required String prompt,
+    required bool sessionStart,
+  }) async {
+    final exec = hookExecutor;
+    if (exec == null) return const HookGateResult();
+    var result = await exec.runGate('user_prompt_submit', {
+      'session': sessionId,
+      'prompt': prompt,
+    });
+    if (result.blocked || !sessionStart) return result;
+    final start = await exec.runGate('session_start', {
+      'session': sessionId,
+    });
+    if (start.blocked) return start;
+    if (start.additionalContext == null) return result;
+    final combined = result.additionalContext == null
+        ? start.additionalContext!
+        : '${result.additionalContext}\n${start.additionalContext}';
+    return HookGateResult(additionalContext: combined);
+  }
+
+  /// F5 (docs/36) — fork sesi ↔ worktree (paritas Codex `codex fork` + git
+  /// worktree): duplikasi sesi lalu, bila diminta (argumen atau config
+  /// `agent.session_fork_worktree`), buat worktree git `fork-<ts>` dan
+  /// simpan pemetaan sesi→worktree di `<dataDir>/session_worktrees.json`.
+  /// Kegagalan worktree TIDAK menggagalkan fork (best-effort; error
+  /// diobservasi via event `session.forked`).
+  Future<Map<String, dynamic>?> forkSession(
+    String sessionId, {
+    String? newId,
+    bool? withWorktree,
+    String? baseBranch,
+  }) async {
+    final dup = await sessions.duplicate(sessionId, newId: newId);
+    if (dup == null) return null;
+    final wantWorktree = withWorktree ?? config.agentSessionForkWorktree;
+    String? worktreePath;
+    String? worktreeError;
+    if (wantWorktree) {
+      final taskId =
+          'fork-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
+      try {
+        worktreePath = await WorktreeManager(repoRoot: workspace)
+            .create(taskId, baseBranch: baseBranch);
+        await _rememberSessionWorktree(dup.id, worktreePath);
+      } catch (error) {
+        // Fork tetap sukses tanpa worktree — kegagalan git diobservasi.
+        worktreeError = '$error';
+      }
+    }
+    events.emit('session.forked', {
+      'source': sessionId,
+      'session': dup.id,
+      if (worktreePath != null) 'worktree': worktreePath,
+      if (worktreeError != null) 'worktree_error': worktreeError,
+    });
+    return dup.toJson();
+  }
+
+  /// Simpan pemetaan sesi→worktree (best-effort, fail-open).
+  Future<void> _rememberSessionWorktree(String sessionId, String path) async {
+    final file = File(p.join(dataDir, 'session_worktrees.json'));
+    final map = <String, dynamic>{};
+    if (file.existsSync()) {
+      try {
+        final decoded = jsonDecode(file.readAsStringSync());
+        if (decoded is Map) map.addAll(Map<String, dynamic>.from(decoded));
+      } catch (_) {
+        // best-effort: file korup → mulai pemetaan baru.
+      }
+    }
+    map[sessionId] = path;
+    await file.writeAsString(jsonEncode(map), flush: true);
   }
 
   /// Simpan daftar aturan ke config `hooks:` (Hermes-parity P1) lewat
@@ -6811,6 +6975,13 @@ class TikoRuntime {
       channel: channel,
       userKey: userKey,
     );
+    // F1 (docs/36 — paritas Claude Code PreCompact): hook dapat mengobservasi
+    // awal kompresi via aturan `hooks:` event `context.pre_compact` (pasangan
+    // `context.compacted` yang sudah ada sebagai post).
+    events.emit('context.pre_compact', {
+      'session': sessionId,
+      'messages': history.length,
+    });
     final compactor = config.contextCompaction
         ? Compactor(
             thresholdRatio: config.compactorThresholdRatio,

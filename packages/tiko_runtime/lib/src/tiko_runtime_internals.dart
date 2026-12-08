@@ -130,6 +130,42 @@ extension TikoRuntimeDoctor on TikoRuntime {
           : sandboxKind.name,
     ));
 
+    // F3 (docs/36) — manifest environment opsional (`tiko.env.yaml` di root
+    // workspace): biner, variabel env, dan file yang dibutuhkan workspace.
+    final envManifest = EnvManifest.load(workspace);
+    if (envManifest.manifest == null && envManifest.error == null) {
+      out.add(const DoctorCheck(
+        'env_manifest',
+        CheckStatus.ok,
+        'tidak ada tiko.env.yaml (opsional)',
+      ));
+    } else if (envManifest.error != null) {
+      out.add(DoctorCheck('env_manifest', CheckStatus.warn, envManifest.error!));
+    } else {
+      final manifest = envManifest.manifest!;
+      if (manifest.isEmpty) {
+        out.add(const DoctorCheck(
+          'env_manifest',
+          CheckStatus.ok,
+          'tiko.env.yaml kosong',
+        ));
+      } else {
+        final checks = [
+          ...await manifest.verify(),
+          ...await manifest.verifyFiles(workspace: workspace),
+        ];
+        final missing = checks.where((c) => !c.ok).toList();
+        out.add(DoctorCheck(
+          'env_manifest',
+          missing.isEmpty ? CheckStatus.ok : CheckStatus.warn,
+          missing.isEmpty
+              ? '${checks.length} syarat terpenuhi'
+              : 'belum terpenuhi: '
+                  '${[for (final m in missing) "${m.kind}:${m.name}"].join(", ")}',
+        ));
+      }
+    }
+
     if (lock != null) {
       out.add(DoctorCheck(
         'daemon',
