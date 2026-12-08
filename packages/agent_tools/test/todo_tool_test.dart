@@ -61,7 +61,7 @@ void main() {
       ctx('s1'),
     );
     expect(r.isError, isTrue);
-    expect(r.content, contains('selesai'));
+    expect(r.content, contains('status todo harus salah satu dari'));
     expect(r.content, contains('pending, in_progress, completed, cancelled'));
   });
 
