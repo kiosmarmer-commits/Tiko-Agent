@@ -28,8 +28,9 @@ void main() {
     await PortalTokenStore.write(temp.path, 'portal-token-abc');
     if (Platform.isWindows) return;
     final stat = await File(PortalTokenStore.pathFor(temp.path)).stat();
-    // Hanya owner read/write (0o600) — tidak ada bit lain.
-    expect(stat.mode & 0o777, 0o600);
+    // Hanya owner read/write (600 desimal = 0600 oktal) — tanpa bit lain
+    // (511 = mask 0777 oktal).
+    expect(stat.mode & 511, 384);
   });
 
   test('token kosong ditolak', () async {
