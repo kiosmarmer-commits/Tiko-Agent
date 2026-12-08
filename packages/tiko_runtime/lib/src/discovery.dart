@@ -97,7 +97,7 @@ class DiscoveredInstance {
   String toString() => '$host:$apiPort\t$name\t${version.isEmpty ? "-" : version}';
 }
 
-/// Klien probe: broadcast ke <broadcast>:<port> + loopback, kumpulkan
+/// Klien probe: broadcast ke `<broadcast>:<port>` + loopback, kumpulkan
 /// jawaban unik selama [timeout].
 class DiscoveryClient {
   DiscoveryClient({this.port = 47819, this.timeout = const Duration(seconds: 2)});

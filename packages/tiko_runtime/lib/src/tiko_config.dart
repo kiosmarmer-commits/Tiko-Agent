@@ -2146,7 +2146,20 @@ class TikoConfig {
     final formatterSec = sec('formatter');
     final formatterRules = <String, List<String>>{};
     formatterSec.forEach((key, value) {
-      final argv = value is YamlList ? value.map((e) => '$e').toList() : null;
+      // Placeholder `{file}` tanpa kutip dalam YAML flow-list diparse sebagai
+      // flow-map `{file: null}` — normalisasi kembali menjadi string
+      // `{file}` agar contoh config tanpa kutip tetap valid.
+      String normalize(Object? e) {
+        if (e is YamlMap &&
+            e.length == 1 &&
+            e.values.first == null) {
+          return '{${e.keys.first}}';
+        }
+        return '$e';
+      }
+
+      final argv =
+          value is YamlList ? value.map(normalize).toList() : null;
       if (argv == null ||
           argv.isEmpty ||
           !argv.contains('{file}') ||

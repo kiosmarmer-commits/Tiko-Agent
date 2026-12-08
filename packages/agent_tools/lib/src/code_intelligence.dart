@@ -501,7 +501,7 @@ class LspTool implements Tool {
         }
         final cfg = _manager.configForPath(resolved);
         if (cfg == null) {
-          return ToolResult(
+          return const ToolResult(
             callId: '',
             content: 'Tidak ada LSP server untuk ekstensi file ini.',
           );
