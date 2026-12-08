@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../../app/app_routes.dart';
@@ -9,11 +12,16 @@ import '../../l10n/loc.dart';
 import '../page_header.dart';
 import '../session_history_view.dart';
 import '../theme.dart';
+import '../uiux_studio.dart';
 
 // ——— Halaman shell (approvals, sessions, more) ———
 
 // ——— Approvals ———
-class ApprovalsPage extends StatelessWidget {
+/// UIUX-41: halaman approval kini stateful — mendukung shortcut keyboard
+/// (Y/N untuk approval teratas), long-press kartu untuk "selalu izinkan
+/// tool ini di sesi ini" (auto-approve request berikutnya tool yang sama,
+/// scope sesi aplikasi), dan tooltip terlokalisasi.
+class ApprovalsPage extends StatefulWidget {
   const ApprovalsPage({
     super.key,
     required this.approvals,
@@ -30,100 +38,212 @@ class ApprovalsPage extends StatelessWidget {
   final Future<void> Function(String id, bool approve) onDecide;
 
   @override
+  State<ApprovalsPage> createState() => _ApprovalsPageState();
+}
+
+class _ApprovalsPageState extends State<ApprovalsPage> {
+  /// UIUX-41: tool yang diizinkan otomatis untuk sesi ini + id request yang
+  /// sudah diputuskan secara otomatis (guard anti dobel-decide).
+  final Set<String> _sessionAllowedTools = {};
+  final Set<String> _autoDecided = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _autoDecideAllowed();
+  }
+
+  @override
+  void didUpdateWidget(covariant ApprovalsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _autoDecideAllowed();
+  }
+
+  /// Approve otomatis semua pending request yang tool-nya ada di izin sesi.
+  void _autoDecideAllowed() {
+    for (final a in widget.approvals) {
+      if (!a.isPending) continue;
+      if (!_sessionAllowedTools.contains(a.tool)) continue;
+      if (!_autoDecided.add(a.id)) continue;
+      scheduleMicrotask(() => unawaited(widget.onDecide(a.id, true)));
+    }
+  }
+
+  void _allowToolForSession(ApprovalSummary a) {
+    final labels = UiuxLabels.of(context);
+    setState(() => _sessionAllowedTools.add(a.tool));
+    if (_autoDecided.add(a.id)) {
+      scheduleMicrotask(() => unawaited(widget.onDecide(a.id, true)));
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(labels.sessionAllowApplied(a.tool)),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Shortcut keyboard: putuskan approval pending TERATAS.
+  void _decideFirstPending(bool approve) {
+    for (final a in widget.approvals) {
+      if (a.isPending) {
+        unawaited(widget.onDecide(a.id, approve));
+        return;
+      }
+    }
+  }
+
+  /// Long-press kartu: aksi per-request, termasuk izin per tool untuk
+  /// sesi ini (pola "don't ask again" produk chat AI modern).
+  Future<void> _showSessionActions(ApprovalSummary a) async {
+    final labels = UiuxLabels.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(
+                a.tool,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ),
+            ListTile(
+              key: const Key('opt-approval-always-allow'),
+              leading: const Icon(Icons.verified_user_outlined),
+              title: Text(labels.alwaysAllowSession(a.tool)),
+              subtitle: Text(
+                labels.approvalKeysHint,
+                style: const TextStyle(fontSize: 11),
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _allowToolForSession(a);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
-    final pending = approvals.where((a) => a.isPending).toList();
-    final rest = approvals.where((a) => !a.isPending).toList();
+    final pending = widget.approvals.where((a) => a.isPending).toList();
+    final rest = widget.approvals.where((a) => !a.isPending).toList();
     return Column(
       children: [
         PageHeader(
           title: loc.approvalsCard,
           subtitle: loc.pendingCountSubtitle(pending.length),
-          online: online,
+          online: widget.online,
           trailing: IconButton(
             tooltip: loc.reloadTooltip,
-            onPressed: onRefresh,
+            onPressed: widget.onRefresh,
             icon: const Icon(Icons.refresh),
           ),
         ),
         Expanded(
-          child: loading
+          child: widget.loading
               ? StatusViews.skeletonList(context, rows: 6, rowHeight: 60)
-              : ListView(
-                  padding: const EdgeInsets.all(12),
-                  children: [
-                    if (pending.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    loc.noApprovalRequests,
-                    style: TextStyle(color: context.simpulMuted),
-                  ),
-                ),
-              ...pending.map(
-                (a) => Card(
-                  color: context.simpulPanel,
-                  child: ListTile(
-                    title: Text(
-                      '${a.tool} · ${a.risk}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '${a.id}\n${a.args}\n${a.createdAt}',
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    isThreeLine: true,
-                    trailing: Wrap(
-                      spacing: 2,
+              : CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.keyY): () =>
+                        _decideFirstPending(true),
+                    const SingleActivator(LogicalKeyboardKey.keyN): () =>
+                        _decideFirstPending(false),
+                  },
+                  child: Focus(
+                    autofocus: true,
+                    child: ListView(
+                      padding: const EdgeInsets.all(12),
                       children: [
-                        IconButton(
-                          tooltip: 'Approve',
-                          onPressed: () => onDecide(a.id, true),
-                          icon: Icon(
-                            Icons.check_circle,
-                            color: context.simpulAccent,
+                        if (pending.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              loc.noApprovalRequests,
+                              style: TextStyle(color: context.simpulMuted),
+                            ),
+                          ),
+                        ...pending.map(
+                          (a) => Card(
+                            color: context.simpulPanel,
+                            child: ListTile(
+                              title: Text(
+                                '${a.tool} · ${a.risk}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '${a.id}\n${a.args}\n${a.createdAt}',
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              isThreeLine: true,
+                              onLongPress: () => unawaited(_showSessionActions(a)),
+                              trailing: Wrap(
+                                spacing: 2,
+                                children: [
+                                  IconButton(
+                                    tooltip: loc.allow,
+                                    onPressed: () => widget.onDecide(a.id, true),
+                                    icon: Icon(
+                                      Icons.check_circle,
+                                      color: context.simpulAccent,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: loc.deny,
+                                    onPressed: () => widget.onDecide(a.id, false),
+                                    icon: Icon(
+                                      Icons.cancel,
+                                      color: context.simpulDanger,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Deny',
-                          onPressed: () => onDecide(a.id, false),
-                          icon: Icon(Icons.cancel, color: context.simpulDanger),
-                        ),
+                        if (rest.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+                            child: Text(
+                              loc.historySection,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          ...rest
+                              .take(30)
+                              .map(
+                                (a) => ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    '${a.state} · ${a.tool}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    '${a.id} · ${a.actor}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                        ],
                       ],
                     ),
                   ),
                 ),
-              ),
-              if (rest.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-                  child: Text(
-                    loc.historySection,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                ...rest
-                    .take(30)
-                    .map(
-                      (a) => ListTile(
-                        dense: true,
-                        title: Text(
-                          '${a.state} · ${a.tool}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '${a.id} · ${a.actor}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-              ],
-            ],
-          ),
         ),
       ],
     );
@@ -433,5 +553,3 @@ class _MorePageState extends State<MorePage> {
     );
   }
 }
-
-

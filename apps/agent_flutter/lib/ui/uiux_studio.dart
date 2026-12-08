@@ -17,10 +17,7 @@ class UiuxLabels {
 
   String _pick(String id, String en) => isEnglish ? en : id;
 
-  String get paletteHint => _pick(
-        'Command palette (Ctrl+K / Cmd+K)',
-        'Command palette (Ctrl+K / Cmd+K)',
-      );
+  String get paletteHint => 'Command palette (Ctrl+K / Cmd+K)';
   String get studioOpen => _pick('Buka Studio UI', 'Open UI Studio');
   String get studioTitle => _pick('Studio UI', 'UI Studio');
   String get studioSubtitle => _pick(
@@ -153,12 +150,15 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(labels.densityTitle,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  labels.densityTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 4),
-                Text(labels.densityHint,
-                    style: TextStyle(
-                        fontSize: 12, color: context.simpulMuted)),
+                Text(
+                  labels.densityHint,
+                  style: TextStyle(fontSize: 12, color: context.simpulMuted),
+                ),
                 const SizedBox(height: 8),
                 SegmentedButton<TikoUiDensity>(
                   selected: {widget.density},
@@ -185,7 +185,11 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
               _swatch(context, 'accent', SimpulTheme.accent),
               _swatch(context, 'panel', context.simpulPanel),
               _swatch(context, 'surfaceHover', context.simpulSurfaceHover),
-              _swatch(context, 'surfaceSelected', context.simpulSurfaceSelected),
+              _swatch(
+                context,
+                'surfaceSelected',
+                context.simpulSurfaceSelected,
+              ),
               _swatch(context, 'border', context.simpulBorder),
               _swatch(context, 'muted', context.simpulMuted),
               _swatch(context, 'userBubble', context.simpulUserBubble),
@@ -195,9 +199,15 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
             ],
           ),
           _sectionTitle(context, labels.sectionTypography),
-          const Text('Display 28', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600)),
-          const Text('Page title 20', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-          SimpulTheme.body(const Text('Body — teks utama antarmuka')),
+          const Text(
+            'Display 28',
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
+          ),
+          const Text(
+            'Page title 20',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          ),
+          const Text('Body — teks utama antarmuka', style: SimpulTheme.body),
           Text(
             'Label 12 · muted',
             style: TextStyle(fontSize: 12, color: context.simpulMuted),
@@ -222,16 +232,16 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
                 avatar: Icon(Icons.auto_awesome_outlined, size: 15),
                 label: Text('ActionChip'),
               ),
-              InputChip(
-                label: const Text('InputChip'),
-                onDeleted: () {},
-              ),
+              InputChip(label: const Text('InputChip'), onDeleted: () {}),
               Badge(
                 isLabelVisible: true,
                 label: const Text('3'),
                 child: const Icon(Icons.verified_user_outlined),
               ),
-              Switch(value: _demoSwitch, onChanged: (v) => setState(() => _demoSwitch = v)),
+              Switch(
+                value: _demoSwitch,
+                onChanged: (v) => setState(() => _demoSwitch = v),
+              ),
             ],
           ),
           const SizedBox(height: 12),
