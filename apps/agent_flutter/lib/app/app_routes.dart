@@ -82,7 +82,9 @@ const List<AppRouteInfo> kAppRoutes = [
     AppRoute.approvals,
     'Approvals',
     Icons.verified_user_outlined,
-    primaryOnMobile: false,
+    // Laporan Grok §6: izin adalah bagian antrian Kerja harian — tab
+    // primer di mobile dengan badge, bukan menumpang di More.
+    primaryOnMobile: true,
     section: 'Agents',
   ),
   AppRouteInfo(
