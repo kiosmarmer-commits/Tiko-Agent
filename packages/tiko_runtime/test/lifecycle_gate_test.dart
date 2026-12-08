@@ -62,7 +62,7 @@ void main() {
       );
       final exec = HookExecutor(
         events: events,
-        rules: [rule('spec.sh')],
+        rules: [rule('spec.sh', event: 'session_start')],
         workspace: temp.path,
       );
       final res = await exec.runGate('session_start', {'session': 's1'});
