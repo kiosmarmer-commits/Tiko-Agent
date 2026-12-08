@@ -169,8 +169,10 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
                     ),
                     ButtonSegment(
                       value: TikoUiDensity.compact,
-                      key: const Key('gallery-density-compact'),
-                      label: Text(labels.densityCompact),
+                      label: Text(
+                        labels.densityCompact,
+                        key: const Key('gallery-density-compact'),
+                      ),
                     ),
                   ],
                   onSelectionChanged: (selection) =>
