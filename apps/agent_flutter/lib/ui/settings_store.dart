@@ -3,6 +3,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme.dart';
 
+/// UIUX-41 (docs/41): pilihan kepadatan tampilan. `compact` memperkecil
+/// visual density dan tinggi target sentuh lewat ThemeData di builder
+/// aplikasi — untuk power-user desktop dengan workspace rapat.
+enum TikoUiDensity { comfortable, compact }
+
 /// User preferences persisted locally (UI-SET): theme mode, accent colour,
 /// and daemon/connection behaviour. Shared by the desktop, web and Android
 /// shells so every platform renders identically.
@@ -21,6 +26,7 @@ class AppSettings {
     this.onboardingDone = false,
     this.textScale = 1.0,
     this.highContrast = false,
+    this.uiDensity = TikoUiDensity.comfortable,
     this.activeProfile = '',
     this.rememberToken = false,
   });
@@ -79,6 +85,11 @@ class AppSettings {
   /// pada preferensi berarti mengikuti setting sistem.
   final bool highContrast;
 
+  /// UIUX-41: kepadatan tampilan (comfortable = default lama; compact =
+  /// visualDensity compact + tap target shrinkWrap, diterapkan global di
+  /// builder MaterialApp). Diubah dari Studio UI / command palette.
+  final TikoUiDensity uiDensity;
+
   static const _kThemeMode = 'ui.themeMode';
   static const _kAccent = 'ui.accent';
   static const _kOllamaHost = 'ui.ollamaHost';
@@ -92,6 +103,7 @@ class AppSettings {
   static const _kOnboardingDone = 'ui.onboardingDone';
   static const _kTextScale = 'ui.textScale';
   static const _kHighContrast = 'ui.highContrast';
+  static const _kDensity = 'ui.density';
   static const _kActiveProfile = 'ui.activeProfile';
   // Nama key sengaja tanpa substring 'token'/'secret' agar guard
   // GUI-P0-05 (tidak ada secret-like key di preferences) tetap ketat.
@@ -128,6 +140,7 @@ class AppSettings {
     bool? onboardingDone,
     double? textScale,
     bool? highContrast,
+    TikoUiDensity? uiDensity,
     String? activeProfile,
     bool? rememberToken,
   }) {
@@ -146,6 +159,7 @@ class AppSettings {
       textScale:
           textScale == null ? this.textScale : _clampTextScale(textScale),
       highContrast: highContrast ?? this.highContrast,
+      uiDensity: uiDensity ?? this.uiDensity,
       activeProfile: activeProfile ?? this.activeProfile,
     rememberToken: rememberToken ?? this.rememberToken,
     );
@@ -180,6 +194,9 @@ class AppSettings {
       onboardingDone: prefs.getBool(_kOnboardingDone) ?? false,
       textScale: _clampTextScale(prefs.getDouble(_kTextScale) ?? 1.0),
       highContrast: prefs.getBool(_kHighContrast) ?? false,
+      uiDensity: prefs.getString(_kDensity) == 'compact'
+          ? TikoUiDensity.compact
+          : TikoUiDensity.comfortable,
       activeProfile: prefs.getString(_kActiveProfile) ?? '',
     rememberToken: prefs.getBool(_kRememberToken) ?? false,
     );
@@ -200,6 +217,7 @@ class AppSettings {
     await prefs.setBool(_kOnboardingDone, onboardingDone);
     await prefs.setDouble(_kTextScale, _clampTextScale(textScale));
     await prefs.setBool(_kHighContrast, highContrast);
+    await prefs.setString(_kDensity, uiDensity.name);
     await prefs.setString(_kActiveProfile, activeProfile);
     await prefs.setBool(_kRememberToken, rememberToken);
   }
