@@ -4586,6 +4586,18 @@ abstract class AppLocalizations {
   /// **'Memory'**
   String get railMemory;
 
+  /// No description provided for @stripDetailShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get stripDetailShow;
+
+  /// No description provided for @stripDetailHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get stripDetailHide;
+
   /// No description provided for @chatComposing.
   ///
   /// In id, this message translates to:
