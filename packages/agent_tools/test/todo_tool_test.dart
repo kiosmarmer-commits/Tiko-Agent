@@ -47,7 +47,7 @@ void main() {
       ctx('a'),
     );
     final other = await read.run({}, ctx('b'));
-    expect(other.content, contains('tidak ada'));
+    expect(other.content, contains('belum ada'));
   });
 
   test('status tidak valid -> error per-item yang jelas', () async {
@@ -62,7 +62,7 @@ void main() {
     );
     expect(r.isError, isTrue);
     expect(r.content, contains('selesai'));
-    expect(r.content, contains('pending|in_progress|completed|cancelled'));
+    expect(r.content, contains('pending, in_progress, completed, cancelled'));
   });
 
   test('content kosong / >500 karakter ditolak', () async {
@@ -123,6 +123,6 @@ void main() {
   test('read tanpa todo -> pesan kosong yang ramah', () async {
     final r = await TodoReadTool(TodoStore()).run({}, ctx('kosong'));
     expect(r.isError, isFalse);
-    expect(r.content, contains('tidak ada'));
+    expect(r.content, contains('belum ada'));
   });
 }

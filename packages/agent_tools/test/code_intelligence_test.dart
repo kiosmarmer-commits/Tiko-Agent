@@ -44,32 +44,34 @@ class FakeChannel implements LspChannel {
       final uri =
           ((((json['params'] as Map?)?['textDocument']) as Map?)?['uri'])
               ?.toString();
-      // Jeda kecil agar subscriber `diagnostics()` sempat terpasang sebelum
-      // notifikasi didorong (broadcast stream tanpa buffer).
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      _controller.add({
-        'jsonrpc': '2.0',
-        'method': 'textDocument/publishDiagnostics',
-        'params': {
-          'uri': uri,
-          'diagnostics': [
-            {
-              'range': {
-                'start': {'line': 2, 'character': 4},
+      // Push TANPA menunggu: send() segera selesai supaya subscriber
+      // `diagnostics()` sempat terpasang sebelum notifikasi tiba
+      // (broadcast stream tanpa buffer).
+      Future<void>.delayed(const Duration(milliseconds: 20)).then((_) {
+        _controller.add({
+          'jsonrpc': '2.0',
+          'method': 'textDocument/publishDiagnostics',
+          'params': {
+            'uri': uri,
+            'diagnostics': [
+              {
+                'range': {
+                  'start': {'line': 2, 'character': 4},
+                },
+                'severity': 1,
+                'message': 'Undefined name foo',
+                'source': 'fake-lsp',
               },
-              'severity': 1,
-              'message': 'Undefined name foo',
-              'source': 'fake-lsp',
-            },
-            {
-              'range': {
-                'start': {'line': 5, 'character': 0},
+              {
+                'range': {
+                  'start': {'line': 5, 'character': 0},
+                },
+                'severity': 2,
+                'message': 'unused import',
               },
-              'severity': 2,
-              'message': 'unused import',
-            },
-          ],
-        },
+            ],
+          },
+        });
       });
     }
   }

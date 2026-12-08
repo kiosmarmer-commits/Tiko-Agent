@@ -562,9 +562,23 @@ class LspTool implements Tool {
 
 /// G2 — formatter engine: rule argv per ekstensi, placeholder `{file}`.
 class FormatterEngine {
-  FormatterEngine(this.rules)
-      : assert(rules.values.every((argv) => argv.contains('{file}')),
-            'setiap rule formatter wajib memuat placeholder {file}');
+  /// Rule argv wajib memuat placeholder `{file}` — divalidasi dengan throw
+  /// eksplisit (bukan assert) agar gagal di semua mode kompilasi.
+  FormatterEngine(Map<String, List<String>> rules)
+      : rules = _validated(rules);
+
+  static Map<String, List<String>> _validated(
+    Map<String, List<String>> rules,
+  ) {
+    for (final entry in rules.entries) {
+      if (!entry.value.contains('{file}')) {
+        throw ArgumentError(
+          'rule formatter "${entry.key}" wajib memuat placeholder {file}',
+        );
+      }
+    }
+    return Map.unmodifiable(rules);
+  }
 
   /// Ekstensi (lowercase, berawalan '.') -> argv template dengan `{file}`.
   final Map<String, List<String>> rules;
