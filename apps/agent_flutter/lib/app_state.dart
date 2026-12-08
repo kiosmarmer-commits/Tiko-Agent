@@ -1261,9 +1261,45 @@ class _AgentAppState extends State<AgentApp> {
         () => refreshAdmin(force: true),
         hint: _locOf(context).reloadAdminHint,
       ),
+      // UIUX-41: Studio UI (galeri token & komponen) + toggle density
+      // agar power-user bisa mengubah kepadatan tampilan tanpa keluar
+      // dari keyboard (Ctrl/Cmd+K).
+      PaletteAction(
+        UiuxLabels.of(context).studioOpen,
+        _openStudio,
+        hint: UiuxLabels.of(context).studioSubtitle,
+      ),
+      PaletteAction(
+        '${UiuxLabels.of(context).densityTitle}: '
+            '${settings.uiDensity == TikoUiDensity.compact ? UiuxLabels.of(context).densityCompact : UiuxLabels.of(context).densityComfortable}',
+        () => unawaited(
+          _applySettings(
+            settings.copyWith(
+              uiDensity: settings.uiDensity == TikoUiDensity.compact
+                  ? TikoUiDensity.comfortable
+                  : TikoUiDensity.compact,
+            ),
+          ),
+        ),
+      ),
     ];
     if (!mounted) return;
     showCommandPalette(context, actions);
+  }
+
+  /// UIUX-41: buka Studio UI — galeri token tema & komponen + pengaturan
+  /// kepadatan tampilan (density) yang langsung tersimpan via settings.
+  void _openStudio() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ComponentGalleryPage(
+          density: settings.uiDensity,
+          onDensityChanged: (d) => unawaited(
+            _applySettings(settings.copyWith(uiDensity: d)),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1302,12 +1338,26 @@ class _AgentAppState extends State<AgentApp> {
             labels: TikoWidgetLabels(sendButton: loc.sendButton),
             child: MarkdownLinkScope(
               onOpenLink: (uri) => unawaited(openExternalLink(context, uri)),
-              child: MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(settings.textScale),
-                  highContrast: settings.highContrast,
+              // UIUX-41: density compact memperkecil visualDensity + tap
+              // target secara global (comfortable = default, render lama).
+              child: Theme(
+                data: Theme.of(context).copyWith(
+                  visualDensity:
+                      settings.uiDensity == TikoUiDensity.compact
+                          ? VisualDensity.compact
+                          : VisualDensity.standard,
+                  materialTapTargetSize:
+                      settings.uiDensity == TikoUiDensity.compact
+                          ? MaterialTapTargetSize.shrinkWrap
+                          : MaterialTapTargetSize.padded,
                 ),
-                child: child ?? const SizedBox.shrink(),
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(settings.textScale),
+                    highContrast: settings.highContrast,
+                  ),
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),
@@ -1488,6 +1538,7 @@ class _AgentAppState extends State<AgentApp> {
           onLoadArtifactImage: _loadArtifactImage,
           onDownloadArtifact: (path) => unawaited(_downloadArtifact(path)),
           onPublishArtifact: (path) => unawaited(_publishArtifact(path)),
+          onOpenPalette: _openCommandPalette,
         );
         // GUI-P2-03: multi-pane di layar lebar — sesi kiri, inspector kanan.
         if (!settings.multiPane ||
