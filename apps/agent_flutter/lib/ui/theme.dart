@@ -1,8 +1,4 @@
-import 'package:flutter/material.dart';
-
-/// Shared motion preference for Flutter surfaces. Covers Android/web's
-/// disableAnimations and platform Reduce Motion (including iOS/macOS).
-bool prefersReducedMotion(BuildContext context) {
+{
   final media = MediaQuery.of(context);
   return media.disableAnimations ||
       WidgetsBinding
@@ -511,6 +507,10 @@ abstract final class TikoTheme {
     height: 1.3,
     fontFamily: fontUi,
   );
+  /// Nama brand asisten — dipakai label pesan di halaman chat.
+  /// Sengaja bukan kunci l10n: nama merek tidak diterjemahkan.
+  static const String brandName = 'Tiko';
+
   static const TextStyle mono = TextStyle(
     fontSize: 13,
     height: 1.45,
