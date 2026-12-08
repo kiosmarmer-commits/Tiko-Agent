@@ -1,29 +1,86 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'chat_controller.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'theme.dart';
 
-/// C4 Chat-UX: strip proses turn — spinner + tool aktif ("Menjalankan X…")
-/// atau "Menyusun…" saat busy, dengan tombol Stop (pembatalan kooperatif
-/// via cancel token runtime — tidak ada jaminan langsung). Setelah turn,
-/// jadi ringkasan collapsible: jumlah tool + durasi total + status error.
-class TurnProgressStrip extends StatelessWidget {
+/// C4 Chat-UX + UI-UX-M1 (review GUI, P1-P4): strip proses turn — fase
+/// aktivitas + tool aktif, timer elapsed (P2: tunggu ter-ukur terasa lebih
+/// pendek, Myers CHI 1985), progres determinate k/N opsional dari frame
+/// \`chat.toolProgress\` (P2), garis langkah turn dari trace (P1: proses
+/// agent tidak lagi kotak hitam), ikon kontekstual per kategori tool (P3),
+/// tombol Stop, dan ringkasan collapsible pasca-turn dengan undo. Durasi
+/// memakai token [TikoMotion]; animasi diam saat reduce-motion (WCAG 2.3.3).
+class TurnProgressStrip extends StatefulWidget {
   const TurnProgressStrip({super.key, required this.chat, this.onUndoTurn});
 
   final ChatController chat;
 
-  /// R1 (UX agent, Amershi CHI 2019 — easy undo): callback `/undo` GUI.
+  /// R1 (UX agent, Amershi CHI 2019 — easy undo): callback /undo GUI.
   /// Null = tombol undo disembunyikan (mis. saat agent busy).
   final VoidCallback? onUndoTurn;
 
-  bool get _turnTouchedFiles => chat.lastTurnTrace.any(
+  @override
+  State<TurnProgressStrip> createState() => _TurnProgressStripState();
+}
+
+class _TurnProgressStripState extends State<TurnProgressStrip> {
+  Timer? _elapsedTick;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.chat.addListener(_onChatChanged);
+    _syncElapsedTick();
+  }
+
+  @override
+  void didUpdateWidget(covariant TurnProgressStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.chat != widget.chat) {
+      oldWidget.chat.removeListener(_onChatChanged);
+      widget.chat.addListener(_onChatChanged);
+    }
+    _syncElapsedTick();
+  }
+
+  @override
+  void dispose() {
+    widget.chat.removeListener(_onChatChanged);
+    _elapsedTick?.cancel();
+    super.dispose();
+  }
+
+  void _onChatChanged() {
+    if (!mounted) return;
+    _syncElapsedTick();
+    setState(() {});
+  }
+
+  /// P2 (UX agent): timer 1 detik hanya saat turn berjalan supaya chip
+  /// elapsed hidup tanpa rebuild saat idle.
+  void _syncElapsedTick() {
+    final needTick = widget.chat.busy && widget.chat.busySince != null;
+    if (needTick && _elapsedTick == null) {
+      _elapsedTick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!needTick && _elapsedTick != null) {
+      _elapsedTick!.cancel();
+      _elapsedTick = null;
+    }
+  }
+
+  bool get _turnTouchedFiles => widget.chat.lastTurnTrace.any(
         (t) => t['name'] == 'write_file' || t['name'] == 'patch_file',
       );
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
+    final chat = widget.chat;
     final reduceMotion = prefersReducedMotion(context);
     if (chat.busy) {
       final tool = chat.activeTool;
@@ -42,7 +99,8 @@ class TurnProgressStrip extends StatelessWidget {
         AgentActivityPhase.submitting => Icons.outbound_rounded,
         AgentActivityPhase.processing => Icons.psychology_alt_outlined,
         AgentActivityPhase.writing => Icons.edit_note_rounded,
-        AgentActivityPhase.tool => Icons.build_outlined,
+        // P3: ikon tool mengikuti kategori tool aktif, bukan ikon generik.
+        AgentActivityPhase.tool => toolIconFor(tool),
         AgentActivityPhase.approval => Icons.shield_outlined,
         AgentActivityPhase.stopping => Icons.hourglass_top,
         _ => Icons.auto_awesome_outlined,
@@ -51,10 +109,8 @@ class TurnProgressStrip extends StatelessWidget {
         liveRegion: true,
         label: loc.agentStatus(label),
         child: AnimatedSize(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
+          duration: reduceMotion ? Duration.zero : TikoMotion.durationMd,
+          curve: TikoMotion.easeOut,
           alignment: Alignment.topCenter,
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
@@ -74,9 +130,8 @@ class TurnProgressStrip extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     AnimatedSwitcher(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
+                      duration:
+                          reduceMotion ? Duration.zero : TikoMotion.durationSm,
                       transitionBuilder: (child, animation) => FadeTransition(
                         opacity: animation,
                         child: ScaleTransition(scale: animation, child: child),
@@ -93,11 +148,10 @@ class TurnProgressStrip extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: AnimatedSwitcher(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 160),
-                        switchInCurve: Curves.easeOut,
-                        switchOutCurve: Curves.easeIn,
+                        duration:
+                            reduceMotion ? Duration.zero : TikoMotion.durationSm,
+                        switchInCurve: TikoMotion.easeOut,
+                        switchOutCurve: TikoMotion.easeIn,
                         layoutBuilder: (current, previous) => Stack(
                           alignment: Alignment.centerLeft,
                           children: [...previous, if (current != null) current],
@@ -114,6 +168,21 @@ class TurnProgressStrip extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // P2 (UX agent): chip elapsed — feedback waktu berjalan.
+                    if (chat.busySince != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        loc.chatElapsed(
+                          DateTime.now()
+                              .difference(chat.busySince!)
+                              .inSeconds,
+                        ),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.simpulMuted,
+                        ),
+                      ),
+                    ],
                     IconButton(
                       key: const Key('btn-chat-stop'),
                       tooltip: chat.stopRequested
@@ -128,6 +197,8 @@ class TurnProgressStrip extends StatelessWidget {
                     ),
                   ],
                 ),
+                _buildProgressAugmentation(context, loc, chat, reduceMotion),
+                _buildStepLine(context, loc, chat),
                 if (chat.lastTurnTrace.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(
@@ -168,6 +239,26 @@ class TurnProgressStrip extends StatelessWidget {
                                     color: context.simpulMuted,
                                   ),
                                 ),
+                                // P3: potongan path target bila daemon
+                                // mengirimkannya (fail-open).
+                                if ('${step['path'] ?? ''}'.isNotEmpty) ...[
+                                  const SizedBox(width: 4),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 140,
+                                    ),
+                                    child: Text(
+                                      _clipPath('${step['path']}'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontFamily: 'monospace',
+                                        color: context.simpulMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                         ],
@@ -208,14 +299,14 @@ class TurnProgressStrip extends StatelessWidget {
           style: TextStyle(fontSize: 12, color: context.simpulMuted),
         ),
         children: [
-          if (_turnTouchedFiles && onUndoTurn != null)
+          if (_turnTouchedFiles && widget.onUndoTurn != null)
             Align(
               alignment: Alignment.centerRight,
               child: IconButton(
                 key: const Key('btn-turn-undo'),
                 tooltip: loc.undoTurnTooltip,
                 icon: Icon(Icons.undo, size: 18, color: context.simpulMuted),
-                onPressed: onUndoTurn,
+                onPressed: widget.onUndoTurn,
               ),
             ),
           for (final t in chat.lastTurnTrace)
@@ -237,6 +328,13 @@ class TurnProgressStrip extends StatelessWidget {
                         : context.simpulMuted,
                   ),
                   const SizedBox(width: 8),
+                  // P3: ikon kategori tool pada ringkasan juga.
+                  Icon(
+                    toolIconFor('${t['name']}'),
+                    size: 12,
+                    color: context.simpulMuted,
+                  ),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -274,6 +372,124 @@ class TurnProgressStrip extends StatelessWidget {
       ),
     );
   }
+
+  /// P2 (UX agent): progres determinate k/N bila daemon mengirim frame
+  /// \`chat.toolProgress\`; selain itu augmentasi sorotan bergerak pelan
+  /// (Harrison CHI 2010) agar tunggu pasif terasa lebih pendek — tanpa
+  /// mengklaim progres palsu, dan tanpa animasi saat reduce-motion.
+  Widget _buildProgressAugmentation(
+    BuildContext context,
+    AppLocalizations loc,
+    ChatController chat,
+    bool reduceMotion,
+  ) {
+    final done = chat.activeProgressDone;
+    final total = chat.activeProgressTotal ?? 0;
+    if (done != null && total > 0) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 26, right: 8, top: 4, bottom: 2),
+        child: Row(
+          children: [
+            Expanded(
+              child: LinearProgressIndicator(
+                value: (done / total).clamp(0.0, 1.0),
+                minHeight: 2,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              loc.chatProgressRatio(done, total),
+              style: TextStyle(fontSize: 10, color: context.simpulMuted),
+            ),
+          ],
+        ),
+      );
+    }
+    if (reduceMotion || chat.stopRequested) return const SizedBox.shrink();
+    return const Padding(
+      padding: EdgeInsets.only(left: 26, right: 8, top: 4),
+      child: _SweepAugmentation(),
+    );
+  }
+
+  /// P1 (UX agent): garis langkah turn — narasi ringkas apa yang sudah
+  /// dikerjakan agent sehingga proses tidak terasa kotak hitam.
+  Widget _buildStepLine(
+    BuildContext context,
+    AppLocalizations loc,
+    ChatController chat,
+  ) {
+    final segments = turnStepSegments(chat.lastTurnTrace, loc);
+    final line = segments.isEmpty
+        ? (chat.activityPhase == AgentActivityPhase.processing
+            ? loc.chatStepThinking
+            : '')
+        : segments.take(3).join(' · ');
+    if (line.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: 26, right: 8, top: 2, bottom: 2),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          line,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 10, color: context.simpulMuted),
+        ),
+      ),
+    );
+  }
+}
+
+/// P2 (UX agent): augmentasi progress indeterminate ala Harrison CHI 2010 —
+/// sorotan lembut menyapu dengan easing decelerate di atas strip agar
+/// tunggu pasif terasa lebih pendek tanpa mengklaim progres palsu.
+class _SweepAugmentation extends StatefulWidget {
+  const _SweepAugmentation();
+
+  @override
+  State<_SweepAugmentation> createState() => _SweepAugmentationState();
+}
+
+class _SweepAugmentationState extends State<_SweepAugmentation>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: TikoMotion.durationSweep,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.simpulAccent.withValues(alpha: 0.28);
+    return SizedBox(
+      height: 2,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final eased = TikoMotion.easeOut.transform(_controller.value);
+          return Align(
+            alignment: Alignment(-1 + 2 * eased, 0),
+            child: FractionallySizedBox(
+              widthFactor: 0.45,
+              child: Container(height: 2, color: color),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 String _friendlyToolName(String? raw) {
@@ -286,4 +502,63 @@ String _friendlyToolName(String? raw) {
       .where((part) => part.isNotEmpty)
       .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
       .join(' ');
+}
+
+// --- P3: kategori tool -> ikon kontekstual ---
+
+bool _isWriteTool(String name) =>
+    name.contains('write') || name.contains('patch') || name.contains('edit');
+bool _isFileTool(String name) =>
+    name.contains('file') || name.contains('read') || name.contains('list');
+bool _isWebTool(String name) =>
+    name.contains('web') || name.contains('search') || name.contains('fetch');
+bool _isShellTool(String name) =>
+    name.contains('shell') || name.contains('bash') || name.contains('run');
+bool _isMemoryTool(String name) => name.contains('memory');
+bool _isMcpTool(String name) => name.contains('mcp');
+
+/// P3 (UX agent): pemetaan kategori tool -> ikon kontekstual supaya chip
+/// proses terbaca sekilas (recognition over recall, Nielsen).
+IconData toolIconFor(String? raw) {
+  final name = (raw ?? '').toLowerCase();
+  if (_isWriteTool(name)) return Icons.edit_note_rounded;
+  // MCP dicek sebelum file: nama seperti 'mcp_github_list' mengandung
+  // 'list' sehingga kalau dicek belakangan tertangkap _isFileTool.
+  if (_isMcpTool(name)) return Icons.extension_outlined;
+  if (_isFileTool(name)) return Icons.description_outlined;
+  if (_isWebTool(name)) return Icons.travel_explore_outlined;
+  if (_isShellTool(name)) return Icons.terminal_outlined;
+  if (_isMemoryTool(name)) return Icons.psychology_outlined;
+  return Icons.build_outlined;
+}
+
+/// P2/P3: potong path panjang ke segmen terakhir agar chip tetap ramping.
+String _clipPath(String path) {
+  final value = path.trim();
+  if (value.length <= 24) return value;
+  final segments = value.split('/');
+  return segments.length > 1 ? '…/${segments.last}' : '…$value';
+}
+
+/// P1 (UX agent): ubah trace turn menjadi segmen narasi berhitung, mis.
+/// "2 file dibaca · 1 pencarian web" — progres agent jadi terbaca.
+List<String> turnStepSegments(
+  List<Map<String, dynamic>> trace,
+  AppLocalizations loc,
+) {
+  int count(bool Function(String name) match) => trace
+      .where((t) => t['is_error'] != true && match('${t['name']}'.toLowerCase()))
+      .length;
+  final segments = <String>[];
+  void add(int n, String Function(int) fmt) {
+    if (n > 0) segments.add(fmt(n));
+  }
+
+  add(count(_isFileTool), loc.chatStepReadFiles);
+  add(count(_isWriteTool), loc.chatStepWriteFiles);
+  add(count(_isWebTool), loc.chatStepWebSearch);
+  add(count(_isShellTool), loc.chatStepShell);
+  add(count(_isMemoryTool), loc.chatStepMemory);
+  add(count(_isMcpTool), loc.chatStepMcp);
+  return segments;
 }

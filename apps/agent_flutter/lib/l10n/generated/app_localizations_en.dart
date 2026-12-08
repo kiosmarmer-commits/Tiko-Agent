@@ -2654,6 +2654,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatTyping => 'Writing…';
 
   @override
+  String chatElapsed(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get chatStepThinking => 'Thinking…';
+
+  @override
+  String chatStepReadFiles(int count) {
+    return '$count file(s) read';
+  }
+
+  @override
+  String chatStepWriteFiles(int count) {
+    return '$count file(s) written';
+  }
+
+  @override
+  String chatStepWebSearch(int count) {
+    return '$count web search(es)';
+  }
+
+  @override
+  String chatStepShell(int count) {
+    return '$count command(s) run';
+  }
+
+  @override
+  String chatStepMemory(int count) {
+    return '$count memory access(es)';
+  }
+
+  @override
+  String chatStepMcp(int count) {
+    return '$count MCP call(s)';
+  }
+
+  @override
+  String chatProgressRatio(int done, int total) {
+    return '$done/$total steps';
+  }
+
+  @override
   String get chatComposing => 'Composing…';
 
   @override

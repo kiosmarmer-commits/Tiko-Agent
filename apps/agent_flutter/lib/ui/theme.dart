@@ -12,6 +12,22 @@ bool prefersReducedMotion(BuildContext context) {
           .reduceMotion;
 }
 
+/// UI-UX-M1 (P4): token gerak terpusat — satu sumber durasi/curve untuk
+/// seluruh animasi chat agar ritme transisi konsisten dan mudah
+/// di-tuning (120-300 ms = responsif, tidak dramatis; 900/1400 ms khusus
+/// animasi ambience berulang). Lihat Nielsen Norman, "Animation for
+/// Attention and Comprehension".
+abstract final class TikoMotion {
+  static const durationXs = Duration(milliseconds: 120);
+  static const durationSm = Duration(milliseconds: 160);
+  static const durationMd = Duration(milliseconds: 200);
+  static const durationLg = Duration(milliseconds: 300);
+  static const durationTypingWave = Duration(milliseconds: 900);
+  static const durationSweep = Duration(milliseconds: 1400);
+  static const Curve easeOut = Curves.easeOutCubic;
+  static const Curve easeIn = Curves.easeIn;
+}
+
 double _contrastRatio(Color first, Color second) {
   final firstLuminance = first.computeLuminance();
   final secondLuminance = second.computeLuminance();
