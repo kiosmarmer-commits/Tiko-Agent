@@ -103,21 +103,22 @@ void main() {
         },
       )..start();
 
+      // Subscribe SEBELUM emit — broadcast stream tanpa replay.
+      final seen = <String>[];
+      final sub = events.stream.listen((ev) {
+        if (ev.type == 'hook.executed') seen.add('${ev.data['outcome']}');
+      });
+
       events.emit('approval.denied', {'session': 's-1'});
       await _pump();
+      await sub.cancel();
 
       expect(calls, hasLength(1));
       expect(calls.single['tool'], 'audit_log');
       expect(calls.single['channel'], '#ops');
 
       // Outcome hook tercatat ok di event bus.
-      final seen = <String>[];
-      final sub = events.stream.listen((ev) {
-        if (ev.type == 'hook.executed') seen.add('${ev.data['outcome']}');
-      });
-      await _pump();
-      await sub.cancel();
-      expect(seen, isNotEmpty);
+      expect(seen, ['ok']);
       await executor.dispose();
     });
 
