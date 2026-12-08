@@ -200,14 +200,24 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                     ),
                   ],
                 ),
-                AnimatedCrossFade(
+                // Detail dilipat: AnimatedSwitcher hanya membangun anak aktif.
+                // (AnimatedCrossFade mempertahankan kedua anak di tree sehingga
+                // chip tool "Read File" tetap ditemukan finder meski terlipat.)
+                AnimatedSwitcher(
                   duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
-                  sizeCurve: TikoMotion.easeOut,
-                  crossFadeState: _detailOpen
-                      ? CrossFadeState.showFirst
-                      : CrossFadeState.showSecond,
-                  firstChild: _buildDetail(context, loc, chat, reduceMotion),
-                  secondChild: const SizedBox(width: double.infinity),
+                  switchInCurve: TikoMotion.easeOut,
+                  switchOutCurve: TikoMotion.easeOut,
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: _detailOpen
+                      ? KeyedSubtree(
+                          key: const ValueKey('strip-detail-open'),
+                          child: _buildDetail(context, loc, chat, reduceMotion),
+                        )
+                      : const SizedBox(
+                          width: double.infinity,
+                          key: ValueKey('strip-detail-closed'),
+                        ),
                 ),
               ],
             ),

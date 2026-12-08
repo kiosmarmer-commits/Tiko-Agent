@@ -259,49 +259,29 @@ class _SidebarState extends State<_Sidebar> {
                           setState(() => toolsExpanded = !toolsExpanded),
                     ),
                   ),
+                  // Sistem dilipat: setiap section hanya memuat route dengan
+                  // AppRouteInfo.section yang cocok (GUI-P2-01) — sebelumnya
+                  // semua section memakai filter yang sama sehingga setiap
+                  // route sistem dirender enam kali (widget duplikat).
                   if (toolsExpanded) ...[
-                    _section(
-                      context,
-                      loc,
+                    for (final section in const [
                       'Workspace',
-                      widget.entries,
-                      filter: (e) => !workRoutes.contains(e.route),
-                    ),
-                    _section(
-                      context,
-                      loc,
                       'Agents',
-                      widget.entries,
-                      filter: (e) => !workRoutes.contains(e.route),
-                    ),
-                    _section(
-                      context,
-                      loc,
                       'Knowledge',
-                      widget.entries,
-                      filter: (e) => !workRoutes.contains(e.route),
-                    ),
-                    _section(
-                      context,
-                      loc,
                       'Connections',
-                      widget.entries,
-                      filter: (e) => !workRoutes.contains(e.route),
-                    ),
-                    _section(
-                      context,
-                      loc,
                       'Control',
-                      widget.entries,
-                      filter: (e) => !workRoutes.contains(e.route),
-                    ),
-                    _section(
-                      context,
-                      loc,
                       'Settings',
-                      widget.entries,
-                      filter: (e) => !workRoutes.contains(e.route),
-                    ),
+                    ])
+                      _section(
+                        context,
+                        loc,
+                        section,
+                        widget.entries,
+                        filter: (e) =>
+                            e.section == section &&
+                            !workRoutes.contains(e.route) &&
+                            !memoryRoutes.contains(e.route),
+                      ),
                   ],
                 ],
               ),
