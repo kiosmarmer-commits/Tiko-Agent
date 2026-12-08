@@ -290,6 +290,8 @@ class RuntimeContext extends ContextBuilder {
     this.selfModelBlock,
     this.provenancePolicyBlock,
     this.handoffNoteBlock,
+    this.hookPromptBlock,
+    this.inboxBlock,
     this.calibrationBlock,
     this.voiBlock,
     this.onLayeredSurfaced,
@@ -327,6 +329,14 @@ class RuntimeContext extends ContextBuilder {
   /// Fase 52 — S7 (docs/33 §4): handoff note sesi sebelumnya untuk sesi
   /// lanjutan; null bila belum ada note (sesi baru).
   final String? handoffNoteBlock;
+
+  /// P1 hooks (docs/26 §P1): blok `[HOOK PROMPT]` hasil drain antrean
+  /// handler `prompt` HookExecutor untuk sesi ini; null bila kosong.
+  final String? hookPromptBlock;
+
+  /// P4 cross-session messaging (docs/26 §P4): blok `[PESAN ANTAR-SESI]`
+  /// hasil drain inbox sesi ini; null bila kosong.
+  final String? inboxBlock;
 
   /// Fase 53 — S10 (docs/33 §5): blok advisory domain bermasalah (kalibrasi
   /// keandalan terukur); null bila tidak ada domain yang memicu.
@@ -434,6 +444,16 @@ class RuntimeContext extends ContextBuilder {
     final handoff = handoffNoteBlock;
     if (handoff != null && handoff.isNotEmpty) {
       system = '$system\n\n$handoff';
+    }
+    final hookPrompt = hookPromptBlock;
+    if (hookPrompt != null && hookPrompt.isNotEmpty) {
+      system = '$system\n\n$hookPrompt';
+    }
+    final inbox = inboxBlock;
+    if (inbox != null && inbox.isNotEmpty) {
+      // Pesan antar-sesi sebagai message system (bukan system prompt) agar
+      // terlihat sebagai peristiwa turn ini, bukan kebijakan permanen.
+      ctx.messages.add(ChatMessage(role: 'system', content: inbox));
     }
     final calibration = calibrationBlock;
     if (calibration != null && calibration.isNotEmpty) {

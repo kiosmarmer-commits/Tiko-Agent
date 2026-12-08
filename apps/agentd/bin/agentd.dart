@@ -1344,6 +1344,25 @@ Future<void> main(List<String> args) async {
           );
           return r != null;
         },
+        // P2 plan gate (docs/26 §P2): daftar + keputusan rencana oleh user.
+        listPlans: (sessionId) async => [
+          for (final plan in rt.planGate.list(sessionId: sessionId))
+            plan.toJson(),
+        ],
+        decidePlan: (id, allow, {actor, reason}) async {
+          final r = rt.planGate.decide(
+            id,
+            approve: allow,
+            actor: actor ?? 'api',
+            reason: reason,
+          );
+          return r == null
+              ? null
+              : {
+                  ...r.toJson(),
+                  'decision_reason': r.decisionReason,
+                };
+        },
         onShutdown: () async {
           if (!shutdownSignal.isCompleted) shutdownSignal.complete();
         },

@@ -20,6 +20,14 @@ import 'tiko_config.dart';
 /// - Timeout 1..120 detik per rule; kegagalan tidak pernah menggagalkan
 ///   turn chat (fire-and-forget).
 /// - Event `hook.*` hasil sendiri tidak pernah memicu hook (anti-loop).
+/// Signature runner tool untuk handler hook tipe `mcp_tool`: host memasang
+/// jembatan ke registry (RegistryToolExecutor) sehingga hook dapat memanggil
+/// tool MCP/registry tanpa dependensi langsung ke registry di sini.
+typedef HookToolRunner = Future<Map<String, dynamic>> Function(
+  String tool,
+  Map<String, dynamic> args,
+);
+
 class HookExecutor {
 
   final EventBus events;
@@ -30,10 +38,19 @@ class HookExecutor {
   StreamSubscription<TikoEvent>? _sub;
   final Map<String, Map<String, dynamic>> _stats = {};
 
+  /// Handler tipe `mcp_tool` (P1, docs/26): null = handler tool dilewati
+  /// dengan observasi `hook.executed` outcome=skipped (tanpa crash).
+  final HookToolRunner? toolRunner;
+
+  /// Antrean prompt hasil handler `prompt` per sesi (P1): di-drain runtime
+  /// per turn dan di-inject sebagai blok `[HOOK PROMPT]` ke system prompt.
+  final Map<String, List<String>> _prompts = {};
+
   HookExecutor({
     required this.events,
     required List<HookRuleConfig> rules,
     required this.workspace,
+    this.toolRunner,
   }) : _rules = List.unmodifiable(rules);
 
   /// Aturan aktif saat ini (snapshot read-only).
@@ -103,6 +120,22 @@ class HookExecutor {
         results.add({'target': 'script', 'ok': false, 'error': message});
       }
     }
+    if (rule.prompt != null) {
+      _queuePrompt(rule, ev);
+      _record('hooks[$index]:prompt', ok: true);
+      results.add({'target': 'prompt', 'ok': true, 'queued': true});
+    }
+    if (rule.mcpTool != null) {
+      try {
+        await _runTool(rule);
+        _record('hooks[$index]:tool', ok: true);
+        results.add({'target': 'tool', 'ok': true});
+      } catch (error) {
+        final message = '$error';
+        _record('hooks[$index]:tool', ok: false, error: message);
+        results.add({'target': 'tool', 'ok': false, 'error': message});
+      }
+    }
     return {'index': index, 'results': results};
   }
 
@@ -115,12 +148,29 @@ class HookExecutor {
     }
   }
 
+  /// Ambil dan hapus antrean prompt hook untuk [sessionId]; return blok
+  /// siap-inject atau null bila kosong. Dipanggil runtime sekali per turn.
+  String? drainPromptBlock(String sessionId) {
+    final queue = _prompts.remove(sessionId);
+    if (queue == null || queue.isEmpty) return null;
+    final buf = StringBuffer('[HOOK PROMPT] Instruksi dari hook runtime:')
+      ..writeln();
+    for (final p in queue) {
+      buf.writeln('- $p');
+    }
+    return buf.toString().trim();
+  }
+
   Future<void> _fire(int index, HookRuleConfig rule, TikoEvent ev) async {
     final targets = <String, Future<void> Function()>{
       if (rule.webhookUrl != null)
         'hooks[$index]:webhook': () => _callWebhook(rule, ev),
       if (rule.script != null)
         'hooks[$index]:script': () => _runScript(rule, ev),
+      if (rule.prompt != null)
+        'hooks[$index]:prompt': () => _queuePrompt(rule, ev),
+      if (rule.mcpTool != null)
+        'hooks[$index]:tool': () => _runTool(rule),
     };
     for (final entry in targets.entries) {
       try {
@@ -144,6 +194,37 @@ class HookExecutor {
         });
       }
     }
+  }
+
+  /// Handler `prompt`: antrekan teks untuk sesi pemicu (key `session` atau
+  /// `session_id` di data event; fallback `_global` berlaku untuk semua).
+  void _queuePrompt(HookRuleConfig rule, TikoEvent ev) {
+    final data = ev.data;
+    final sessionKey = (data['session'] ?? data['session_id'] ?? '_global')
+        .toString();
+    final text = (rule.prompt ?? '').trim();
+    if (text.isEmpty) return;
+    final clamped = text.length > 4000
+        ? '${text.substring(0, 4000)}…'
+        : text;
+    _prompts.putIfAbsent(sessionKey, () => []).add(clamped);
+    // Cap antrian per sesi — paling lama dibuang, hook prompt tidak boleh
+    // menumbuhkan memori tanpa batas.
+    final queue = _prompts[sessionKey]!;
+    while (queue.length > 10) {
+      queue.removeAt(0);
+    }
+  }
+
+  /// Handler `mcp_tool`: panggil tool registry via [toolRunner]. Bila
+  /// runner tidak terpasang, lempar supaya tercatat sebagai error hook
+  /// (fail-closed observability, bukan keheningan).
+  Future<void> _runTool(HookRuleConfig rule) async {
+    final runner = toolRunner;
+    if (runner == null) {
+      throw StateError('handler mcp_tool dipakai tanpa toolRunner host');
+    }
+    await runner(rule.mcpTool!, Map<String, dynamic>.from(rule.args));
   }
 
   void _record(String key, {required bool ok, String? error}) {

@@ -711,6 +711,17 @@ class TikoRuntime {
   late final HandoffNoteStore handoffNotes =
       HandoffNoteStore(persistDir: p.join(dataDir, 'handoff'));
 
+  /// P4 (docs/26 §P4): bus pesan lintas sesi — persist JSONL per sesi
+  /// target di dataDir; di-drain per turn menjadi blok inbox.
+  late final SessionMessageBus sessionMessages =
+      SessionMessageBus(dir: p.join(dataDir, 'session_messages'));
+
+  /// P2 (docs/26 §P2): store rencana ber-gate approval user.
+  late final PlanGateStore planGate = PlanGateStore(
+    dir: p.join(dataDir, 'plans'),
+    onEvent: (type, data) => events.emit(type, data),
+  );
+
   /// Fase 53 — S8 (docs/33 §5): telemetri + eviksi value-density.
   final ValueDensityLedger valueDensity = ValueDensityLedger();
 
@@ -1943,11 +1954,31 @@ class TikoRuntime {
 
     // Event hooks (Hermes-parity P1): hanya dipasang bila ada aturan
     // `hooks:` di config; hasil diobservasi lewat event `hook.executed`.
+    // P1 (docs/26): handler `mcp_tool` dijembatani ke registry via
+    // [HookToolRunner]; handler `prompt` mengantre blok per turn.
     if (cfg.hooks.isNotEmpty) {
+      final hookRegistry = rt.registry;
       rt.hookExecutor = HookExecutor(
         events: rt.events,
         rules: cfg.hooks,
         workspace: workspace,
+        toolRunner: (tool, args) async {
+          final result = await RegistryToolExecutor(hookRegistry).run(
+            ToolCall(id: 'hook-${DateTime.now().microsecondsSinceEpoch}', name: tool, args: args),
+            ToolContext(
+              session: Session(
+                id: 'hook:${DateTime.now().millisecondsSinceEpoch}',
+                channel: 'hook',
+                userKey: 'hook',
+              ),
+              workspacePath: workspace,
+            ),
+          );
+          return {
+            'ok': !result.isError,
+            'content': result.content,
+          };
+        },
       )..start();
     }
     // Webhook outbound (Hermes-parity): POST event runtime ke endpoint
@@ -2036,6 +2067,42 @@ class TikoRuntime {
         maxSubagents: 4,
         defaultBudget: const SubagentBudget(),
         defaultAllowedTools: const <String>{},
+        // P3 (docs/26 §P3): registry skill untuk preload argumen `skills`.
+        skillRegistry: skillRegistry,
+      ));
+    }
+    // P4 (docs/26 §P4): kirim pesan ke sesi lain yang masih berjalan;
+    // inbox sesi di-drain per turn (blok [PESAN ANTAR-SESI]).
+    if (rt.registry.get('send_session_message') == null) {
+      rt.registry.register(SendSessionMessageTool(rt.sessionMessages));
+    }
+    // P2 (docs/26 §P2): plan gate — submit/status oleh agent; approve/
+    // reject HANYA via permukaan user (HTTP API /v1/plans, GUI, CLI).
+    if (rt.registry.get('plan_submit') == null) {
+      rt.registry
+        ..register(PlanSubmitTool(rt.planGate))
+        ..register(PlanStatusTool(rt.planGate))
+        ..register(PlanExecuteTool(rt.planGate));
+    }
+    // P6 (docs/26 §P6): dynamic workflow — DAG langkah dieksekusi subagent
+    // terisolasi; level topologis berjalan paralel; opsional cross-check.
+    if (rt.registry.get('workflow_run') == null) {
+      rt.registry.register(WorkflowRunTool(
+        runner: ({
+          required String goal,
+          required String context,
+          required Session parent,
+          required int depth,
+          required SubagentBudget budget,
+          required Set<String> allowedTools,
+        }) => rt._runSubagent(
+          goal: goal,
+          context: context,
+          parent: parent,
+          depth: depth,
+          budget: budget,
+          allowedTools: allowedTools,
+        ),
       ));
     }
     // Background subagents (pola 2026): spawn tanpa memblokir turn, hasil
@@ -4158,6 +4225,10 @@ class TikoRuntime {
       final handoffNoteBlock = config.agentHandoffNote
           ? (await handoffNotes.load(session.id))?.promptBlock()
           : null;
+      // P1 (docs/26 §P1): drain prompt hook + P4: drain inbox lintas sesi
+      // untuk turn ini (atomik sekali-baca, fail-open bila executor absen).
+      final hookPromptBlock = hookExecutor?.drainPromptBlock(session.id);
+      final inboxBlock = sessionMessages.inboxBlock(session.id);
       final replies = <String>[];
       final defaultConfig = AgentConfig(
           maxIterations: resourceProfile == 'eco' ? 6 : config.maxIterations,
@@ -4396,6 +4467,8 @@ class TikoRuntime {
           provenancePolicyBlock:
               config.agentProvenanceTrust ? ProvenanceTrust.policyPromptBlock : null,
           handoffNoteBlock: handoffNoteBlock,
+          hookPromptBlock: hookPromptBlock,
+          inboxBlock: inboxBlock,
           // Fase 53 — S10/S11: blok advisory kalibrasi domain + VOI.
           calibrationBlock: config.agentDomainCalibration
               ? domainCalibration.advisoryBlock()

@@ -24,6 +24,9 @@ class Skill {
     this.goldenScore = 0,
     this.goldenTotal = 0,
     this.approvedBy,
+    this.contextFork = false,
+    this.preload = const [],
+    this.disableModelInvocation = false,
   });
 
   final String slug;
@@ -42,10 +45,24 @@ class Skill {
   double goldenTotal;
   String? approvedBy;
 
+  /// Metadata invokasi ala Claude Code (docs/26 §P3):
+  /// - [contextFork] (`context: fork`): skill dirancang berjalan dalam
+  ///   konteks terisolasi — model sebaiknya memuatnya via spawn_subagent/
+  ///   workflow_run, bukan inline di sesi utama.
+  /// - [preload]: slug skill lain yang ikut dimuat saat skill ini dipakai
+  ///   subagent (spawn_subagent arg `skills`).
+  /// - [disableModelInvocation] (`disable_model_invocation: true`): skill
+  ///   hanya bisa dipicu user (tidak auto-invoke, deskripsi disembunyikan
+  ///   dari model untuk hemat konteks).
+  final bool contextFork;
+  final List<String> preload;
+  final bool disableModelInvocation;
+
   double get successRate => uses == 0 ? 0 : successes / uses;
 
   String get promptDescription =>
-      '$name: $description (status=${status.name}, triggers=${triggers.join(", ")})';
+      '$name: $description (status=${status.name}, triggers=${triggers.join(", ")}'
+      '${contextFork ? ", context=fork" : ""})';
 
   Map<String, dynamic> toJson() => {
     'slug': slug,
@@ -60,6 +77,9 @@ class Skill {
     'golden_score': goldenScore,
     'golden_total': goldenTotal,
     'approved_by': approvedBy,
+    if (contextFork) 'context': 'fork',
+    if (preload.isNotEmpty) 'preload': preload,
+    if (disableModelInvocation) 'disable_model_invocation': true,
   };
 }
 
@@ -122,6 +142,10 @@ class SkillParser {
       version: int.tryParse(meta['version'] ?? '1') ?? 1,
       status: status,
       path: path,
+      contextFork: (meta['context'] ?? '').trim() == 'fork',
+      preload: parseList(meta['preload']),
+      disableModelInvocation:
+          (meta['disable_model_invocation'] ?? '').trim() == 'true',
     );
   }
 }
@@ -229,9 +253,12 @@ class SkillRegistry {
   }
 
   /// Skills whose triggers match [text] (substring, case-insensitive).
+  /// Skill dengan `disable_model_invocation: true` tidak pernah auto-match
+  /// (hanya bisa dipicu eksplisit user — hemat konteks, hindari efek samping).
   List<Skill> match(String text) {
     final lower = text.toLowerCase();
     return active.where((s) {
+      if (s.disableModelInvocation) return false;
       if (s.triggers.isEmpty) return false;
       return s.triggers.any((t) => lower.contains(t.toLowerCase()));
     }).toList();

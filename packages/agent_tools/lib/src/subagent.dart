@@ -87,6 +87,7 @@ class SpawnSubagentTool implements Tool {
     this.maxSubagents = 4,
     this.defaultBudget = const SubagentBudget(),
     this.defaultAllowedTools = const {},
+    this.skillRegistry,
   });
 
   final int maxDepth;
@@ -94,6 +95,11 @@ class SpawnSubagentTool implements Tool {
   final int maxSubagents;
   final SubagentBudget defaultBudget;
   final Set<String> defaultAllowedTools;
+
+  /// P3 metadata skill (docs/26): registry opsional untuk preload skill
+  /// ke konteks subagent via argumen `skills` (slug + rantai preload
+  /// metadata `preload:` di frontmatter SKILL.md).
+  final SkillRegistry? skillRegistry;
 
   static final _depth = <String, int>{};
   static final _activeSubagents = <String, DateTime>{};
@@ -137,6 +143,13 @@ class SpawnSubagentTool implements Tool {
           'type': 'array',
           'items': {'type': 'string'},
         },
+        'skills': {
+          'type': 'array',
+          'items': {'type': 'string'},
+          'description':
+              'Slug skill yang dimuat penuh ke konteks subagent (ikut '
+              'rantai preload skill-nya).',
+        },
       },
       'required': ['goal'],
     },
@@ -170,9 +183,18 @@ class SpawnSubagentTool implements Tool {
       );
     }
 
-    final context = args['context'] as String? ?? '';
+    var context = args['context'] as String? ?? '';
     final budget = _parseBudget(args['budget'] as Map<String, dynamic>?);
     final allowedTools = _parseAllowedTools(args['allowed_tools']);
+    final skillError = _resolveSkillContext(
+      requested: [
+        for (final s in (args['skills'] as List? ?? const [])) '$s',
+      ],
+      apply: (extra) => context = '$context$extra',
+    );
+    if (skillError != null) {
+      return ToolResult(callId: '', content: skillError, isError: true);
+    }
 
     if (runner != null) {
       final subagentId = '${ctx.session.id}/sub/${depth + 1}/${DateTime.now().microsecondsSinceEpoch}';
@@ -266,6 +288,51 @@ class SpawnSubagentTool implements Tool {
           'SUBAGENT_REQUEST depth=${depth + 1}\ngoal: $goal\ncontext: $context\n'
           '(Host belum memasang runner subagent.)',
     );
+  }
+
+  /// P3: resolusi preload skill — untuk tiap slug yang diminta, muat body
+  /// penuh + rantai `preload:` (dengan guard siklus dan kedalaman). Slug
+  /// tidak dikenal gagal fail-closed (pesan eksplisit, bukan diam-diam).
+  String? _resolveSkillContext({
+    required List<String> requested,
+    required void Function(String extra) apply,
+  }) {
+    final registry = skillRegistry;
+    if (requested.isEmpty) return null;
+    if (registry == null) {
+      return 'skill registry tidak tersedia — argumen skills tidak dapat '
+          'diproses';
+    }
+    final buf = StringBuffer();
+    final loaded = <String>{};
+    String? load(String slug, int depth) {
+      if (loaded.contains(slug)) return null;
+      loaded.add(slug);
+      if (depth > 4) {
+        return 'rantai preload skill terlalu dalam (>4) di "$slug"';
+      }
+      final skill = registry.get(slug);
+      if (skill == null) {
+        return 'skill tidak dikenal: "$slug"';
+      }
+      for (final dep in skill.preload) {
+        final err = load(dep, depth + 1);
+        if (err != null) return err;
+      }
+      buf
+        ..writeln()
+        ..writeln('[Skill:$slug]')
+        ..writeln(skill.body);
+      registry.recordUse(slug, success: true);
+      return null;
+    }
+
+    for (final slug in requested) {
+      final err = load(slug.trim(), 0);
+      if (err != null) return err;
+    }
+    if (buf.length > 1) apply(buf.toString());
+    return null;
   }
 
   SubagentBudget _parseBudget(Map<String, dynamic>? input) {

@@ -435,6 +435,9 @@ class HookRuleConfig {
     required this.event,
     this.webhookUrl,
     this.script,
+    this.prompt,
+    this.mcpTool,
+    this.args = const {},
     this.timeoutSec = 30,
     this.env = const {},
   });
@@ -444,13 +447,26 @@ class HookRuleConfig {
   final String event;
 
   /// URL webhook HTTP(S) — POST JSON `{event, at, data}`. Salah satu dari
-  /// [webhookUrl]/[script] wajib ada (divalidasi di parser).
+  /// [webhookUrl]/[script]/[prompt]/[mcpTool] wajib ada (divalidasi parser).
   final String? webhookUrl;
 
   /// Path script relatif di dalam workspace (tanpa `..`, tanpa absolut) —
   /// dijalankan via `sh` dengan env minimal `TIKO_EVENT` +
   /// `TIKO_EVENT_DATA_JSON`.
   final String? script;
+
+  /// Handler tipe prompt (paritas Claude Code, docs/26 §P1): teks ini
+  /// di-antrekan untuk di-inject ke konteks turn BERIKUTNYA sesi pemicu
+  /// (blok `[HOOK PROMPT]`). Maks 4000 karakter — di-clamp, bukan gagal.
+  final String? prompt;
+
+  /// Handler tipe MCP tool (paritas Claude Code): nama tool pada registry
+  /// (mis. `mcp_server_tool`) yang dipanggil saat hook fire. Hanya berjalan
+  /// bila host memasang [HookExecutor.toolRunner]; fire-and-forget.
+  final String? mcpTool;
+
+  /// Argumen statis untuk handler [mcpTool] (mapping JSON/YAML sederhana).
+  final Map<String, dynamic> args;
 
   /// Batas waktu 1..120 detik (divalidasi di parser).
   final int timeoutSec;
@@ -462,6 +478,9 @@ class HookRuleConfig {
         'event': event,
         if (webhookUrl != null) 'webhook': webhookUrl,
         if (script != null) 'script': script,
+        if (prompt != null) 'prompt': prompt,
+        if (mcpTool != null) 'mcp_tool': mcpTool,
+        if (args.isNotEmpty) 'args': args,
         'timeout_sec': timeoutSec,
         'env': env,
       };
@@ -471,6 +490,9 @@ class HookRuleConfig {
         'event': event,
         if (webhookUrl != null) 'webhook': webhookUrl,
         if (script != null) 'script': script,
+        if (prompt != null) 'prompt': prompt,
+        if (mcpTool != null) 'mcp_tool': mcpTool,
+        if (args.isNotEmpty) 'args': args,
         'timeout_sec': timeoutSec,
         if (env.isNotEmpty) 'env': env,
       };
@@ -502,9 +524,25 @@ class HookRuleConfig {
             scriptPath.split('/').contains('..'))) {
       errors.add('script harus path relatif dalam workspace (tanpa .. atau absolut)');
     }
-    if ((webhook == null || (webhook as String?)!.trim().isEmpty) &&
-        (scriptPath == null || scriptPath.isEmpty)) {
-      errors.add('butuh salah satu webhook atau script');
+    final prompt = raw['prompt'];
+    if (prompt != null && prompt is! String) {
+      errors.add('prompt harus berupa string');
+    }
+    final mcpTool = raw['mcp_tool'];
+    if (mcpTool != null && (mcpTool is! String || mcpTool.trim().isEmpty)) {
+      errors.add('mcp_tool harus nama tool registry non-kosong');
+    }
+    final argsRaw = raw['args'];
+    if (argsRaw != null && argsRaw is! Map) {
+      errors.add('args harus mapping');
+    }
+    final hasTarget =
+        (webhook is String && webhook.trim().isNotEmpty) ||
+            (scriptPath != null && scriptPath.isNotEmpty) ||
+            (prompt is String && prompt.trim().isNotEmpty) ||
+            (mcpTool is String && mcpTool.trim().isNotEmpty);
+    if (!hasTarget) {
+      errors.add('butuh salah satu webhook, script, prompt, atau mcp_tool');
     }
     final timeout = raw['timeout_sec'];
     if (timeout != null &&
@@ -529,12 +567,20 @@ class HookRuleConfig {
     final event = (raw['event'] as String).trim();
     final webhook = (raw['webhook'] as String?)?.trim();
     final script = (raw['script'] as String?)?.trim();
+    final prompt = (raw['prompt'] as String?)?.trim();
+    final mcpTool = (raw['mcp_tool'] as String?)?.trim();
     final timeout = raw['timeout_sec'];
     final envRaw = raw['env'];
+    final argsRaw = raw['args'];
     return HookRuleConfig(
       event: event,
       webhookUrl: (webhook == null || webhook.isEmpty) ? null : webhook,
       script: (script == null || script.isEmpty) ? null : script,
+      prompt: (prompt == null || prompt.isEmpty) ? null : prompt,
+      mcpTool: (mcpTool == null || mcpTool.isEmpty) ? null : mcpTool,
+      args: argsRaw is Map
+          ? Map<String, dynamic>.from(argsRaw)
+          : const {},
       timeoutSec: timeout is int ? timeout : 30,
       env: envRaw is Map
           ? {
@@ -3686,11 +3732,33 @@ class TikoConfig {
         ));
         continue;
       }
-      if ((webhook == null || (webhook as String).trim().isEmpty) &&
-          (scriptPath == null || scriptPath.isEmpty)) {
+      final prompt = entry['prompt'];
+      if (prompt != null && prompt is! String) {
+        issues.add(ConfigIssue(fatal: false, 'hooks[$i].prompt', 'harus berupa string'));
+        continue;
+      }
+      final mcpTool = entry['mcp_tool'];
+      if (mcpTool != null && (mcpTool is! String || mcpTool.trim().isEmpty)) {
+        issues.add(ConfigIssue(fatal: false,
+          'hooks[$i].mcp_tool',
+          'harus nama tool registry non-kosong',
+        ));
+        continue;
+      }
+      final argsRawHook = entry['args'];
+      if (argsRawHook != null && argsRawHook is! YamlMap) {
+        issues.add(ConfigIssue(fatal: false, 'hooks[$i].args', 'harus berupa mapping'));
+        continue;
+      }
+      final hasTarget =
+          (webhook is String && webhook.trim().isNotEmpty) ||
+              (scriptPath != null && scriptPath.isNotEmpty) ||
+              (prompt is String && prompt.trim().isNotEmpty) ||
+              (mcpTool is String && mcpTool.trim().isNotEmpty);
+      if (!hasTarget) {
         issues.add(ConfigIssue(fatal: false,
           'hooks[$i]',
-          'butuh salah satu webhook atau script',
+          'butuh salah satu webhook, script, prompt, atau mcp_tool',
         ));
         continue;
       }
@@ -3723,6 +3791,11 @@ class TikoConfig {
         event: event.trim(),
         webhookUrl: (webhook as String?)?.trim(),
         script: scriptPath == null || scriptPath.isEmpty ? null : scriptPath,
+        prompt: prompt is String && prompt.trim().isEmpty ? null : prompt as String?,
+        mcpTool: mcpTool is String ? mcpTool.trim() : null,
+        args: argsRawHook is YamlMap
+            ? Map<String, dynamic>.from(argsRawHook)
+            : const {},
         timeoutSec: timeoutSec,
         env: env,
       ));
