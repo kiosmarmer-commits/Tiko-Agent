@@ -1,4 +1,4 @@
-import 'dart:async';
+successfully downloaded text file (SHA: 24f4d0b10be651afc82cad1ec2561351efffd199)import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -549,11 +549,13 @@ bool _isMcpTool(String name) => name.contains('mcp');
 IconData toolIconFor(String? raw) {
   final name = (raw ?? '').toLowerCase();
   if (_isWriteTool(name)) return Icons.edit_note_rounded;
+  // MCP dicek sebelum file: nama seperti 'mcp_github_list' mengandung
+  // 'list' sehingga kalau dicek belakangan tertangkap _isFileTool.
+  if (_isMcpTool(name)) return Icons.extension_outlined;
   if (_isFileTool(name)) return Icons.description_outlined;
   if (_isWebTool(name)) return Icons.travel_explore_outlined;
   if (_isShellTool(name)) return Icons.terminal_outlined;
   if (_isMemoryTool(name)) return Icons.psychology_outlined;
-  if (_isMcpTool(name)) return Icons.extension_outlined;
   return Icons.build_outlined;
 }
 

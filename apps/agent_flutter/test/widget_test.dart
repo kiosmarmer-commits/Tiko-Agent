@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+successfully downloaded text file (SHA: 5f29bc63f6a0c6c2eaec2a52692fb62ce4acdd24)import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:agent_flutter/main.dart';
@@ -21,7 +21,8 @@ void main() {
     // Label domain sama dengan desktop (GUI-P0-01): satu route map.
     expect(find.text('Chat'), findsWidgets);
     expect(find.text('Workspace'), findsOneWidget);
-    expect(find.text('Approvals'), findsNothing);
+    // Approvals kini route primer mobile (laporan Grok §6).
+    expect(find.text('Approvals'), findsOneWidget);
     expect(find.text('Aktivitas'), findsOneWidget);
     expect(find.text('Riwayat chat'), findsNothing);
     expect(find.text('Lainnya'), findsOneWidget);
@@ -48,13 +49,12 @@ void main() {
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.text('Workspace'), findsOneWidget);
     expect(find.text('Jelajahi'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Jelajahi'),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
+    // Rel percakapan menambah Scrollable di sidebar; ensureVisible memakai
+    // scrollable milik tile, bukan Scrollable pertama aplikasi.
+    await tester.ensureVisible(find.text('Jelajahi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Jelajahi'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Pengaturan'), findsOneWidget);
   });
 }

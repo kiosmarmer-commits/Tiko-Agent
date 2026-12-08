@@ -1,0 +1,41 @@
+# Workflow SEMENTARA (dihapus otomatis setelah commit): regenerasi golden
+# layar untuk PR rel percakapan baru. Tidak berjalan di branch lain.
+name: golden-regen
+
+on:
+  push:
+    branches: [vibe/ui-conversation-c24478]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: golden-regen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regen:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: vibe/ui-conversation-c24478
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          cache: true
+      - name: Update goldens
+        working-directory: apps/agent_flutter
+        run: |
+          flutter pub get
+          flutter test --update-goldens test/golden_screens_test.dart
+      - name: Commit regenerated goldens and remove this workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/agent_flutter/test/goldens
+          git rm -f .github/workflows/golden-regen.yml
+          git commit -m "test(golden): regenerasi golden layar untuk rel percakapan baru" || echo "nothing to commit"
+          git push origin HEAD:vibe/ui-conversation-c24478

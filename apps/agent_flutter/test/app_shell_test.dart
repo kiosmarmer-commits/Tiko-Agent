@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+successfully downloaded text file (SHA: 61d49f36250bf52a7be9c8e8ac9b1e25b45f5c10)import 'dart:math' as math;
 
 import 'package:agent_flutter/app/app_routes.dart';
 import 'package:agent_flutter/app/route_labels.dart';
@@ -29,9 +29,10 @@ void main() {
 
     test('label domain sama lintas platform: route admin dikelompokkan di More', () {
       final primary = kMobilePrimaryRoutes;
-      expect(primary.length, 3);
+      expect(primary.length, 4);
       expect(primary.map((e) => e.route),
-          [AppRoute.chat, AppRoute.dashboard, AppRoute.runs]);
+          [AppRoute.chat, AppRoute.dashboard, AppRoute.approvals,
+              AppRoute.runs]);
       final grouped = kAppRoutes
           .where((e) => !e.primaryOnMobile)
           .map((e) => e.route)
@@ -48,13 +49,13 @@ void main() {
               AppRoute.events, AppRoute.logs, AppRoute.hooks,
               AppRoute.toolHooks, AppRoute.agentConfig,
               AppRoute.integrations,
-              AppRoute.settings, AppRoute.approvals, AppRoute.mission,
+              AppRoute.settings, AppRoute.mission,
               AppRoute.missionBoard});
     });
   });
 
   group('GUI-P0-01: DesktopShell dari route map', () {
-    testWidgets('sidebar menampilkan menu primer dan tools yang dapat dilipat',
+    testWidgets('sidebar menampilkan rel Kerja/Memori dan Sistem dilipat',
         (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -68,14 +69,18 @@ void main() {
       await tester.pump();
 
       expect(find.byType(NavigationRail), findsNothing);
-      expect(find.text('Jelajahi'), findsOneWidget);
-      for (final entry in kAppRoutes.where(
-          (entry) => const {'Workspace', 'Agents'}.contains(entry.section))) {
-        expect(find.text(_label(entry)), findsOneWidget);
+      // Rel percakapan (laporan Grok §1): antrian Kerja di depan.
+      expect(find.text(_idLoc.railWork), findsOneWidget);
+      for (final label in ['Chat', 'Workspace', 'Approvals', 'Tugas',
+          'Riset', 'Aktivitas', 'Run tim']) {
+        expect(find.text(label), findsOneWidget);
       }
+      // Route non-Kerja tersimpan di belakang 'Jelajahi'.
+      expect(find.text('Riwayat chat'), findsNothing);
       await tester.ensureVisible(find.text('Jelajahi'));
       await tester.tap(find.text('Jelajahi'));
       await tester.pump();
+      expect(find.text('Riwayat chat'), findsOneWidget);
       expect(find.text('Pengaturan'), findsOneWidget);
     });
 
@@ -153,10 +158,11 @@ void main() {
         expect(find.text(_label(entry)), findsOneWidget);
       }
       expect(find.text(_idLoc.navMore), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
-      expect(find.text('Approvals'), findsNothing);
-      expect(find.text('Memory'), findsNothing);
-      expect(find.text('Settings'), findsNothing);
+      // Approvals kini route primer (laporan Grok §6): 4 primer + More.
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(find.text('Approvals'), findsOneWidget);
+      expect(find.text('Memori'), findsNothing);
+      expect(find.text('Pengaturan'), findsNothing);
     });
 
     testWidgets('tap More mengirim null, tap Chat mengirim route',
@@ -268,11 +274,11 @@ void main() {
             ratio(0x8A6306, bgLight),
             greaterThanOrEqualTo(4.5),
           );
-          // 1.4.11 non-text: outline HC >= 3:1 — dark #646B78 = 3.52:1,
+          // 1.4.11 non-text: outline HC >= 3:1 — dark #787E70 = 4.95:1,
           // light #6B7280 = 4.47:1 (regresi: nilai lama 2.41:1/3.07:1).
           expect(
             SimpulTheme.outline(Brightness.dark, highContrast: true).toARGB32(),
-            0xFF646B78,
+            0xFF787E70,
           );
           expect(
             SimpulTheme.outline(Brightness.light, highContrast: true).toARGB32(),
@@ -308,7 +314,7 @@ void main() {
           expect(SimpulTheme.display.fontSize, 28);
           expect(SimpulTheme.pageTitle.fontSize, 22);
           expect(SimpulTheme.sectionTitle.fontSize, 16);
-          expect(SimpulTheme.body.fontSize, 14);
+          expect(SimpulTheme.body.fontSize, 16);
           expect(SimpulTheme.caption.fontSize, 12);
     });
   });

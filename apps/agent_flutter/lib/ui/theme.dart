@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+successfully downloaded text file (SHA: 192863b535b01eb0e1c5d00f8a4cb8c65e984f13)import 'package:flutter/material.dart';
 
 /// Shared motion preference for Flutter surfaces. Covers Android/web's
 /// disableAnimations and platform Reduce Motion (including iOS/macOS).
@@ -155,7 +155,7 @@ abstract final class TikoTheme {
 
   /// P0.2 aksesibilitas: mode kontras tinggi memperkuat border dan teks
   /// sekunder. Nilai diuji >= 3:1 terhadap latar dark/light (WCAG 1.4.11
-  /// non-text); dark `#646B78` = 3.52:1, light `#6B7280` = 4.47:1.
+  /// non-text); dark `#787E70` = 4.95:1, light `#6B7280` = 4.47:1.
   static Color outline(Brightness brightness, {bool highContrast = false}) =>
       highContrast
       ? (brightness == Brightness.dark

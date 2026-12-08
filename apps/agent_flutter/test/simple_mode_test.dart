@@ -1,4 +1,4 @@
-import 'package:agent_flutter/app/app_routes.dart';
+successfully downloaded text file (SHA: 94e837edc86f6f7085bda412c320a1a41aa8cebe)import 'package:agent_flutter/app/app_routes.dart';
 import 'package:agent_flutter/shell/desktop_shell.dart';
 import 'package:agent_flutter/shell/mobile_shell.dart';
 import 'package:agent_flutter/ui/settings_store.dart';
@@ -59,8 +59,9 @@ void main() {
         expect(find.text(label), findsOneWidget);
       }
       expect(find.text('Pengaturan'), findsNothing);
+      await tester.ensureVisible(find.text('Jelajahi'));
       await tester.tap(find.text('Jelajahi'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Pengaturan'), findsOneWidget);
       expect(find.text('Model & penyedia'), findsNothing);
       expect(find.text('Bot'), findsNothing);
@@ -87,7 +88,8 @@ void main() {
 
       expect(find.text('Lainnya'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      // Approvals kini route primer: 4 primer + More.
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
     },
   );
 }
