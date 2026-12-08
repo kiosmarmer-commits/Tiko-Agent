@@ -1,5 +1,7 @@
 // C7 + C4 + C2 (docs/40) — test config: presets (ala Codex profile),
 // mcp.lazy_start, dan sandbox.network_proxy.
+import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
