@@ -107,6 +107,14 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
         ),
         if (widget.loading || widget.contentLoading)
           StatusViews.loadingBanner(context),
+          // P4 (UX agent): skeleton list saat panel dimuat penuh — struktur
+          // konten terlihat sejak awal (persepsi tunggu lebih pendek);
+          // refresh parsial (contentLoading) tetap banner ringan.
+          if (widget.loading && !widget.contentLoading)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: StatusViews.skeletonList(context, rows: 5),
+            ),
         if (widget.error != null)
             StatusViews.errorBanner(
               context,

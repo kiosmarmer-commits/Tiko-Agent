@@ -166,7 +166,7 @@ class _ChatPageState extends State<ChatPage> {
     }
     _scrollController.animateTo(
       target,
-      duration: const Duration(milliseconds: 180),
+      duration: TikoMotion.durationMd,
       curve: Curves.easeOut,
     );
   }
@@ -194,7 +194,7 @@ class _ChatPageState extends State<ChatPage> {
       }
       _scrollController.animateTo(
         target,
-        duration: const Duration(milliseconds: 180),
+        duration: TikoMotion.durationMd,
         curve: Curves.easeOut,
       );
     });
@@ -714,9 +714,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
         ),
         AnimatedSize(
-          duration: prefersReducedMotion(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
+          duration: prefersReducedMotion(context) ? Duration.zero : TikoMotion.durationMd,
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: chat.pendingConfirm == null
@@ -730,9 +728,7 @@ class _ChatPageState extends State<ChatPage> {
         AnimatedBuilder(
           animation: chat,
           builder: (context, _) => AnimatedSwitcher(
-            duration: prefersReducedMotion(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+            duration: prefersReducedMotion(context) ? Duration.zero : TikoMotion.durationMd,
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             child: TurnProgressStrip(
@@ -1822,7 +1818,7 @@ class _ComposerState extends State<_Composer> {
                           icon: AnimatedSwitcher(
                             duration: prefersReducedMotion(context)
                                 ? Duration.zero
-                                : const Duration(milliseconds: 150),
+                                : TikoMotion.durationSm,
                             child: busy
                                 ? const SizedBox(
                                     key: ValueKey('composer-busy'),
@@ -1931,7 +1927,7 @@ class _MessageEntranceState extends State<_MessageEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 160),
+    duration: TikoMotion.durationSm,
   );
 
   late final Animation<double> _fade = CurvedAnimation(
@@ -1981,7 +1977,7 @@ class _TypingIndicatorState extends State<_TypingIndicator>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: TikoMotion.durationTypingWave,
   );
 
   @override
@@ -2023,15 +2019,20 @@ class _TypingIndicatorState extends State<_TypingIndicator>
       ],
     );
 
-    if (prefersReducedMotion(context)) {
-      return dots(const [1, 1, 1]);
-    }
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = _controller.value;
-        return dots([_wave(t, 0), _wave(t, 1), _wave(t, 2)]);
-      },
+        // P4 (UX agent): indikator mengetik diumumkan ke screen reader
+    // sebagai live region kecil — konsisten dengan strip proses turn.
+    return Semantics(
+      liveRegion: true,
+      label: AppLocalizations.of(context)!.chatTyping,
+      child: prefersReducedMotion(context)
+          ? dots(const [1, 1, 1])
+          : AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final t = _controller.value;
+                return dots([_wave(t, 0), _wave(t, 1), _wave(t, 2)]);
+              },
+            ),
     );
   }
 }
