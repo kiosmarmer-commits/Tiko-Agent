@@ -84,22 +84,23 @@ abstract final class TikoTheme {
   static const denseControls = VisualDensity.compact;
   static const multiPaneBreakpoint = 1360.0;
   static const wideGridBreakpoint = 720.0;
-  // Dark palette (default).
-  static const bg = Color(0xFF0F1115);
-  static const panel = Color(0xFF171A21);
-  static const accent = Color(0xFF2A9D8F);
-  static const userBubble = Color(0xFF1B3A4B);
-  static const botBubble = Color(0xFF1E2430);
-  static const border = Color(0xFF2A2F3A);
-  static const muted = Color(0xFF9AA0A6);
-  static const warn = Color(0xFFE9C46A);
-  static const danger = Color(0xFFE76F51);
+  // Dark palette (default) — suhu hangat-hijau sesuai laporan UI/UX
+  // Grok (Des 2026): hierarki lewat suhu warna, bukan elevation.
+  static const bg = Color(0xFF11130F);
+  static const panel = Color(0xFF181B15);
+  static const accent = Color(0xFF3DDC97);
+  static const userBubble = Color(0xFF243028);
+  static const botBubble = Color(0xFF22271E);
+  static const border = Color(0xFF343A2E);
+  static const muted = Color(0xFFA8A496);
+  static const warn = Color(0xFFE6B15A);
+  static const danger = Color(0xFFE07A5F);
 
   // Extended surface states (GUI-P0-01): raised cards, hover/selected rows
   // and the modal scrim.
-  static const surfaceRaised = Color(0xFF1C2028);
-  static const surfaceHover = Color(0xFF232833);
-  static const surfaceSelected = Color(0xFF2A3140);
+  static const surfaceRaised = Color(0xFF22271E);
+  static const surfaceHover = Color(0xFF2A3128);
+  static const surfaceSelected = Color(0xFF333B2F);
   static const surfaceOverlay = Color(0x99000000);
 
   // Status colours beyond warning/danger.
@@ -107,12 +108,12 @@ abstract final class TikoTheme {
   static const info = Color(0xFF5B9BD5);
 
   // Light palette.
-  static const bgLight = Color(0xFFF5F6F8);
-  static const panelLight = Color(0xFFFFFFFF);
-  static const userBubbleLight = Color(0xFFD7ECF5);
-  static const botBubbleLight = Color(0xFFECEEF1);
-  static const borderLight = Color(0xFFD8DCE2);
-  static const mutedLight = Color(0xFF5F6672);
+  static const bgLight = Color(0xFFF3EFE6);
+  static const panelLight = Color(0xFFFBF9F4);
+  static const userBubbleLight = Color(0xFFE4E8DC);
+  static const botBubbleLight = Color(0xFFEFEDE6);
+  static const borderLight = Color(0xFFD9D1C3);
+  static const mutedLight = Color(0xFF6E6A5E);
 
   /// WCAG 1.4.3 AA di light bg: 5.02:1 (vs `#9C6F08` lama yang hanya 4.14:1).
   static const warnLight = Color(0xFF8A6306);
@@ -120,8 +121,8 @@ abstract final class TikoTheme {
 
   // Extended surface states, light variant.
   static const surfaceRaisedLight = Color(0xFFFAFBFC);
-  static const surfaceHoverLight = Color(0xFFEDF0F3);
-  static const surfaceSelectedLight = Color(0xFFDCE7F0);
+  static const surfaceHoverLight = Color(0xFFEDE8DD);
+  static const surfaceSelectedLight = Color(0xFFDFE5D8);
   static const surfaceOverlayLight = Color(0x66000000);
 
   // Status colours, light variant.
@@ -143,8 +144,8 @@ abstract final class TikoTheme {
   static const radiusPill = 24.0;
 
   // High-contrast body text (flat design keeps hierarchy on surfaces).
-  static const textHigh = Color(0xFFE6E8EB);
-  static const textHighLight = Color(0xFF1A1D23);
+  static const textHigh = Color(0xFFEBE7DC);
+  static const textHighLight = Color(0xFF1A1814);
 
   static Color surface(Brightness brightness) =>
       brightness == Brightness.dark ? panel : panelLight;
@@ -158,15 +159,15 @@ abstract final class TikoTheme {
   static Color outline(Brightness brightness, {bool highContrast = false}) =>
       highContrast
       ? (brightness == Brightness.dark
-            ? const Color(0xFF646B78)
+            ? const Color(0xFF787E70)
             : const Color(0xFF6B7280))
       : (brightness == Brightness.dark ? border : borderLight);
 
   static Color mutedText(Brightness brightness, {bool highContrast = false}) =>
       highContrast
       ? (brightness == Brightness.dark
-            ? const Color(0xFFC9CED6)
-            : const Color(0xFF3E444E))
+            ? const Color(0xFFD6D2C6)
+            : const Color(0xFF44473C))
       : (brightness == Brightness.dark ? muted : mutedLight);
 
   static Color bubble(Brightness brightness, {required bool user}) =>
@@ -474,25 +475,47 @@ abstract final class TikoTheme {
     border: Border.all(color: outline(brightness)),
   );
 
-  // Typography scale (GUI-P0-01): colour inherits from the ambient
-  // DefaultTextStyle so light/dark stay consistent.
+  // Typography scale (GUI-P0-01) + suara font (laporan UI/UX Grok,
+  // Des 2026): Newsreader untuk display/sapaan, Outfit untuk UI,
+  // IBM Plex Mono untuk path/alat/diff. Font belum dibundel — string
+  // fontFamily berfungsi sebagai fallback aman dan aktif otomatis
+  // begitu aset font ditambahkan di pubspec.
+  static const fontDisplay = 'Newsreader';
+  static const fontUi = 'Outfit';
+  static const fontMono = 'IBM Plex Mono';
   static const TextStyle display = TextStyle(
     fontSize: 28,
     fontWeight: FontWeight.w600,
     height: 1.2,
+    fontFamily: fontDisplay,
   );
   static const TextStyle pageTitle = TextStyle(
     fontSize: 22,
     fontWeight: FontWeight.w600,
     height: 1.25,
+    fontFamily: fontDisplay,
   );
   static const TextStyle sectionTitle = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w600,
     height: 1.3,
+    fontFamily: fontUi,
   );
-  static const TextStyle body = TextStyle(fontSize: 14, height: 1.4);
-  static const TextStyle caption = TextStyle(fontSize: 12, height: 1.3);
+  static const TextStyle body = TextStyle(
+    fontSize: 16,
+    height: 1.5,
+    fontFamily: fontUi,
+  );
+  static const TextStyle caption = TextStyle(
+    fontSize: 12,
+    height: 1.3,
+    fontFamily: fontUi,
+  );
+  static const TextStyle mono = TextStyle(
+    fontSize: 13,
+    height: 1.45,
+    fontFamily: fontMono,
+  );
 }
 
 /// Compatibility alias for feature widgets that still use the historical
