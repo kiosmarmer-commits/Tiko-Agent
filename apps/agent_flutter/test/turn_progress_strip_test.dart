@@ -156,6 +156,8 @@ void main() {
     await tester.pumpWidget(_wrap(chat));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('Bekerja'), findsOneWidget);
+    expect(find.textContaining('0 dtk'), findsOneWidget);
+    expect(find.textContaining('1 alat'), findsOneWidget);
     // Detail (chip tool) dilipat — tidak terlihat sebelum toggle.
     expect(find.text('Read File'), findsNothing);
   });

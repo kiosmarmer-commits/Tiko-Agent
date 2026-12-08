@@ -267,7 +267,9 @@ void main() {
             return (l1 > l2 ? (l1 + 0.05) : (l2 + 0.05)) /
                 (l1 > l2 ? (l2 + 0.05) : (l1 + 0.05));
           }
-          const bgDark = 0xFF0F1115, bgLight = 0xFFF5F6F8;
+          // Sourcery: hitung dari token aktif, bukan warna hard-coded lama.
+          final bgDark = SimpulTheme.background(Brightness.dark).toARGB32();
+          final bgLight = SimpulTheme.background(Brightness.light).toARGB32();
           // 1.4.3 teks: >= 4.5:1 — warn light (#8A6306) = 5.02:1.
           expect(SimpulTheme.warning(Brightness.light).toARGB32(), 0xFF8A6306);
           expect(
@@ -285,11 +287,17 @@ void main() {
             0xFF6B7280,
           );
           expect(
-            ratio(0x646B78, bgDark),
+            ratio(
+              SimpulTheme.outline(Brightness.dark, highContrast: true).toARGB32(),
+              bgDark,
+            ),
             greaterThanOrEqualTo(3.0),
           );
           expect(
-            ratio(0x6B7280, bgLight),
+            ratio(
+              SimpulTheme.outline(Brightness.light, highContrast: true).toARGB32(),
+              bgLight,
+            ),
             greaterThanOrEqualTo(3.0),
           );
           // 1.4.3 aksen sebagai teks: simpulAccentText dijamin >= 4.5:1
