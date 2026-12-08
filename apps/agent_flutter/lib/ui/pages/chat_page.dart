@@ -622,7 +622,7 @@ class _ChatPageState extends State<ChatPage> {
               if (widget.onOpenPalette != null)
                 IconButton(
                   key: const Key('btn-chat-palette'),
-                  tooltip: UiuxLabels.of(context).paletteHint,
+                  tooltip: loc.uiuxPaletteHint,
                   icon: const Icon(Icons.keyboard_command_key),
                   onPressed: widget.onOpenPalette,
                 ),

@@ -1265,13 +1265,13 @@ class _AgentAppState extends State<AgentApp> {
       // agar power-user bisa mengubah kepadatan tampilan tanpa keluar
       // dari keyboard (Ctrl/Cmd+K).
       PaletteAction(
-        UiuxLabels.of(context).studioOpen,
+        _locOf(context).uiuxStudioOpen,
         _openStudio,
-        hint: UiuxLabels.of(context).studioSubtitle,
+        hint: _locOf(context).uiuxStudioSubtitle,
       ),
       PaletteAction(
-        '${UiuxLabels.of(context).densityTitle}: '
-            '${settings.uiDensity == TikoUiDensity.compact ? UiuxLabels.of(context).densityCompact : UiuxLabels.of(context).densityComfortable}',
+        '${_locOf(context).uiuxDensityTitle}: '
+            '${settings.uiDensity == TikoUiDensity.compact ? _locOf(context).uiuxDensityCompact : _locOf(context).uiuxDensityComfortable}',
         () => unawaited(
           _applySettings(
             settings.copyWith(
