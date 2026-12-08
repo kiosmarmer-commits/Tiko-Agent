@@ -1,4 +1,3 @@
-// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
 
@@ -2724,6 +2723,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get railMemory => 'Memory';
+
+  @override
+  String get railNoResults => 'No matching conversations';
 
   @override
   String get stripDetailShow => 'Details';

@@ -1271,6 +1271,8 @@
       "@railWork": {},
       "railMemory": "Memory",
       "@railMemory": {},
+      "railNoResults": "No matching conversations",
+      "@railNoResults": {},
         "stripDetailShow": "Details",
         "@stripDetailShow": {},
         "stripDetailHide": "Hide details",

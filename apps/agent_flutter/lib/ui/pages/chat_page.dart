@@ -1103,7 +1103,7 @@ class _ChatPageState extends State<ChatPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Tiko',
+                      TikoTheme.brandName,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

@@ -511,6 +511,10 @@ abstract final class TikoTheme {
     height: 1.3,
     fontFamily: fontUi,
   );
+  /// Nama brand asisten — dipakai label pesan di halaman chat.
+  /// Sengaja bukan kunci l10n: nama merek tidak diterjemahkan.
+  static const String brandName = 'Tiko';
+
   static const TextStyle mono = TextStyle(
     fontSize: 13,
     height: 1.45,

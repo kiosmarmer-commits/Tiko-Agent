@@ -309,22 +309,35 @@ class _SidebarState extends State<_Sidebar> {
         if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
         return b.updatedAt.compareTo(a.updatedAt);
       });
-    if (visible.isEmpty) return const SizedBox.shrink();
+    if (visible.isEmpty) {
+      // Celah UX: pencarian tanpa hasil kini memberi umpan balik, bukan
+      // menghilang diam-diam. Tanpa query, section tetap sembunyi (belum
+      // ada utas sama sekali — kondisi awal yang wajar).
+      if (query.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Text(
+          loc.railNoResults,
+          style: TextStyle(color: context.simpulMuted, fontSize: 12),
+        ),
+      );
+    }
+    // Bugfix: pembanding field (day - 1) meleset di tanggal 1 tiap bulan
+    // dan mencampur field kalender UTC dengan lokal — pakai batas tengah
+    // malam lokal (isBefore membandingkan instan, jadi aman lintas zona).
     final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final yesterdayStart = todayStart.subtract(const Duration(days: 1));
     final today = <SessionSummary>[];
     final yesterday = <SessionSummary>[];
     final older = <SessionSummary>[];
     for (final session in visible) {
-      final ts = DateTime.tryParse(session.updatedAt);
+      final ts = _parseTimestamp(session.updatedAt);
       if (ts == null) {
         older.add(session);
-      } else if (ts.year == now.year &&
-          ts.month == now.month &&
-          ts.day == now.day) {
+      } else if (!ts.isBefore(todayStart)) {
         today.add(session);
-      } else if (ts.year == now.year &&
-          ts.month == now.month &&
-          ts.day == now.day - 1) {
+      } else if (!ts.isBefore(yesterdayStart)) {
         yesterday.add(session);
       } else {
         older.add(session);
@@ -458,6 +471,21 @@ class _SidebarState extends State<_Sidebar> {
             !workRoutes.contains(entry.route) &&
             !memoryRoutes.contains(entry.route),
       );
+}
+
+/// Fail-open parser timestamp sesi: ISO dulu; kalau bukan ISO, angka
+/// murni dianggap epoch (>=12 digit = milidetik, selain itu detik). tanpa
+/// ini, format alternatif dari daemon membuat semua utas jatuh ke
+/// "Lebih lama" karena [DateTime.tryParse] mengembalikan null.
+DateTime? _parseTimestamp(String raw) {
+  final value = raw.trim();
+  if (value.isEmpty) return null;
+  final iso = DateTime.tryParse(value);
+  if (iso != null) return iso.toLocal();
+  final n = int.tryParse(value);
+  if (n == null) return null;
+  if (value.length >= 12) return DateTime.fromMillisecondsSinceEpoch(n);
+  return DateTime.fromMillisecondsSinceEpoch(n * 1000);
 }
 
 String _railLabel(AppLocalizations loc, String key) => switch (key) {

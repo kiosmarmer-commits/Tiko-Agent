@@ -4586,6 +4586,12 @@ abstract class AppLocalizations {
   /// **'Memory'**
   String get railMemory;
 
+  /// No description provided for @railNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching conversations'**
+  String get railNoResults;
+
   /// No description provided for @stripDetailShow.
   ///
   /// In en, this message translates to:
