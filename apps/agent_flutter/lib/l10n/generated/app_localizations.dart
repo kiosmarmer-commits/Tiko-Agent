@@ -4478,6 +4478,60 @@ abstract class AppLocalizations {
   /// **'Menulis…'**
   String get chatTyping;
 
+  /// No description provided for @chatElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String chatElapsed(int seconds);
+
+  /// No description provided for @chatStepThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get chatStepThinking;
+
+  /// No description provided for @chatStepReadFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} file(s) read'**
+  String chatStepReadFiles(int count);
+
+  /// No description provided for @chatStepWriteFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} file(s) written'**
+  String chatStepWriteFiles(int count);
+
+  /// No description provided for @chatStepWebSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} web search(es)'**
+  String chatStepWebSearch(int count);
+
+  /// No description provided for @chatStepShell.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} command(s) run'**
+  String chatStepShell(int count);
+
+  /// No description provided for @chatStepMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} memory access(es)'**
+  String chatStepMemory(int count);
+
+  /// No description provided for @chatStepMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} MCP call(s)'**
+  String chatStepMcp(int count);
+
+  /// No description provided for @chatProgressRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} steps'**
+  String chatProgressRatio(int done, int total);
+
   /// No description provided for @chatComposing.
   ///
   /// In id, this message translates to:

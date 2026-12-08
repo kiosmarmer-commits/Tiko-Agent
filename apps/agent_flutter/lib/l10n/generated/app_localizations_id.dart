@@ -2658,6 +2658,49 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatTyping => 'Menulis…';
 
   @override
+  String chatElapsed(int seconds) {
+    return '$seconds dtk';
+  }
+
+  @override
+  String get chatStepThinking => 'Sedang berpikir…';
+
+  @override
+  String chatStepReadFiles(int count) {
+    return '$count file dibaca';
+  }
+
+  @override
+  String chatStepWriteFiles(int count) {
+    return '$count file ditulis';
+  }
+
+  @override
+  String chatStepWebSearch(int count) {
+    return '$count pencarian web';
+  }
+
+  @override
+  String chatStepShell(int count) {
+    return '$count perintah dijalankan';
+  }
+
+  @override
+  String chatStepMemory(int count) {
+    return '$count akses memori';
+  }
+
+  @override
+  String chatStepMcp(int count) {
+    return '$count panggilan MCP';
+  }
+
+  @override
+  String chatProgressRatio(int done, int total) {
+    return '$done/$total langkah';
+  }
+
+  @override
   String get chatComposing => 'Menyusun…';
 
   @override
