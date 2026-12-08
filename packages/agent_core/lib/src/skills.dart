@@ -98,8 +98,11 @@ class SkillParser {
     // penuh format standar agentskills.io: block list, tanda kutip,
     // deskripsi dengan ':', dan map metadata). Bila YAML gagal (mis.
     // frontmatter lama dengan sintaks bebas), fallback ke parser baris.
-    var meta = _yamlFlatMeta(fm);
-    if (meta == null) {
+    final yamlMeta = _yamlFlatMeta(fm);
+    final Map<String, String> meta;
+    if (yamlMeta != null) {
+      meta = yamlMeta;
+    } else {
       meta = <String, String>{};
       for (final line in fm.split('\n')) {
         final idx = line.indexOf(':');
