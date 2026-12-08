@@ -2734,7 +2734,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get stripDetailHide => 'Tutup detail';
-  }
 
   @override
   String get chatComposing => 'Menyusun…';

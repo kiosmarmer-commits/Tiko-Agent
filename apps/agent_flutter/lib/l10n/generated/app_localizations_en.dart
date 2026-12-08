@@ -2730,7 +2730,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stripDetailHide => 'Hide details';
-  }
 
   @override
   String get chatComposing => 'Composing…';
