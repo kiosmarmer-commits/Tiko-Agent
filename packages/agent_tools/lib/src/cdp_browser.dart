@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+import 'browser_permissions.dart';
+import 'browser_recording.dart';
+
 /// FR-06 (CDP Browser Engine): drives a local headless Chromium/Chrome via
 /// the Chrome DevTools Protocol over WebSocket + JSON-RPC 2.0.
 ///
@@ -43,6 +46,7 @@ class CdpSession {
   WebSocket? _ws;
   int _nextId = 1;
   final _pending = <int, Completer<Map<String, dynamic>>>{};
+  final _eventListeners = <String, List<void Function(Map<String, dynamic>)>>{};
   String? _targetId;
   String? _sessionId;
   bool _opening = false;
@@ -81,8 +85,10 @@ class CdpSession {
   /// [profileDir] param, then env `TIKO_BROWSER_PROFILE_DIR`. Returns null
   /// (throwaway temp profile) when both are unset/empty. The directory is
   /// created on demand; errors propagate to the caller (fail-closed).
-  static Directory? resolveProfileDir(String? profileDir,
-      {Map<String, String>? env}) {
+  static Directory? resolveProfileDir(
+    String? profileDir, {
+    Map<String, String>? env,
+  }) {
     final e = env ?? Platform.environment;
     final candidate =
         (profileDir ?? e['TIKO_BROWSER_PROFILE_DIR'])?.trim() ?? '';
@@ -107,7 +113,8 @@ class CdpSession {
             'Chromium/Chrome tidak ditemukan. Set TIKO_CHROME_PATH.',
           );
         }
-        final userDataDir = resolveProfileDir(profileDir) ??
+        final userDataDir =
+            resolveProfileDir(profileDir) ??
             await Directory.systemTemp.createTemp('tiko-cdp-');
         final proc = await Process.start(executable, [
           if (headless) '--headless=new' else '--headless=old',
@@ -158,22 +165,27 @@ class CdpSession {
   Future<String> _awaitDevToolsUrl(Process proc) async {
     final completer = Completer<String>();
     late StreamSubscription sub;
-    sub = proc.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(
-      (line) {
-        if (!completer.isCompleted) {
-          final m = RegExp(r'(ws://\S+)').firstMatch(line);
-          if (m != null) {
-            // Restrict the endpoint to loopback (Chrome only binds locally).
-            completer.complete(m.group(1)!);
-          }
-        }
-      },
-      onDone: () {
-        if (!completer.isCompleted) {
-          completer.completeError(StateError('Chromium keluar tanpa endpoint CDP'));
-        }
-      },
-    );
+    sub = proc.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(
+          (line) {
+            if (!completer.isCompleted) {
+              final m = RegExp(r'(ws://\S+)').firstMatch(line);
+              if (m != null) {
+                // Restrict the endpoint to loopback (Chrome only binds locally).
+                completer.complete(m.group(1)!);
+              }
+            }
+          },
+          onDone: () {
+            if (!completer.isCompleted) {
+              completer.completeError(
+                StateError('Chromium keluar tanpa endpoint CDP'),
+              );
+            }
+          },
+        );
     try {
       return await completer.future;
     } finally {
@@ -192,8 +204,37 @@ class CdpSession {
     if (id is int) {
       final c = _pending.remove(id);
       if (c != null && !c.isCompleted) c.complete(msg);
+      return;
     }
-    // Notifications/events are ignored; this client is request/response.
+    // Event/notifications: diteruskan ke listener terdaftar (dipakai
+    // `Page.startScreencast` untuk rekaman browser); tanpa listener, diabaikan.
+    final method = msg['method'];
+    if (method is String) {
+      final listeners = _eventListeners[method];
+      if (listeners != null) {
+        final params = msg['params'] as Map<String, dynamic>? ?? const {};
+        for (final listener in List.of(listeners)) {
+          listener(params);
+        }
+      }
+    }
+  }
+
+  /// Mendaftarkan listener event CDP (mis. `Page.screencastFrame`).
+  /// Listener menerima `params` event; batalkan via [cancelEventListener].
+  void addEventListener(
+    String method,
+    void Function(Map<String, dynamic> params) handler,
+  ) {
+    _eventListeners.putIfAbsent(method, () => []).add(handler);
+  }
+
+  /// Membatalkan satu listener event (identitas fungsi dipakai sebagai kunci).
+  void cancelEventListener(
+    String method,
+    void Function(Map<String, dynamic> params) handler,
+  ) {
+    _eventListeners[method]?.remove(handler);
   }
 
   void _failPending(String reason) {
@@ -224,29 +265,32 @@ class CdpSession {
     final completer = Completer<Map<String, dynamic>>();
     _pending[id] = completer;
     ws.add(jsonEncode(req));
-    return completer.future.timeout(timeout, onTimeout: () {
-      _pending.remove(id);
-      throw TimeoutException('CDP $method timeout');
-    });
+    return completer.future.timeout(
+      timeout,
+      onTimeout: () {
+        _pending.remove(id);
+        throw TimeoutException('CDP $method timeout');
+      },
+    );
   }
 
   /// Navigates the target to [url] and waits for the load event.
   Future<String> navigate(String url) async {
     _guardUrl(url);
     await open();
-    final resp = await send('Page.navigate', {'url': url},
-        sessionId: _sessionId);
+    final resp = await send('Page.navigate', {
+      'url': url,
+    }, sessionId: _sessionId);
     final err = resp['result']?['errorText'];
     if (err != null && (err as String).isNotEmpty) {
       throw StateError('Navigasi gagal: $err');
     }
     // Give the renderer a moment; load is fire-and-forget here.
     final frameId = resp['result']?['frameId'];
-    await send(
-      'Runtime.evaluate',
-      {'expression': 'document.readyState', 'returnByValue': true},
-      sessionId: _sessionId,
-    );
+    await send('Runtime.evaluate', {
+      'expression': 'document.readyState',
+      'returnByValue': true,
+    }, sessionId: _sessionId);
     return 'Navigasi ke $url ok (frame: $frameId)';
   }
 
@@ -256,15 +300,11 @@ class CdpSession {
       throw ArgumentError('ekspresi terlalu besar (maks 16 KiB)');
     }
     await open();
-    final resp = await send(
-      'Runtime.evaluate',
-      {
-        'expression': expression,
-        'returnByValue': true,
-        'awaitPromise': true,
-      },
-      sessionId: _sessionId,
-    );
+    final resp = await send('Runtime.evaluate', {
+      'expression': expression,
+      'returnByValue': true,
+      'awaitPromise': true,
+    }, sessionId: _sessionId);
     if (resp['error'] != null) {
       throw StateError('CDP error: ${resp['error']}');
     }
@@ -281,13 +321,80 @@ class CdpSession {
     return out;
   }
 
+  /// Menyimpan screenshot halaman saat ini sebagai artifact browser di
+  /// `<workspace>/.tiko/browser/screenshot-<ts>.png`; mengembalikan path
+  /// relatif workspace (otomatis tampil di artifacts browser GUI).
+  Future<String> saveScreenshot({required String workspace}) async {
+    if (workspace.trim().isEmpty) {
+      throw ArgumentError('workspace wajib untuk artifact screenshot');
+    }
+    final resp = await send('Page.captureScreenshot', {
+      'format': 'png',
+    }, sessionId: _sessionId);
+    final data = resp['result']?['data'] as String?;
+    if (data == null) {
+      throw StateError('Page.captureScreenshot gagal: ${resp['error']}');
+    }
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final rel = '.tiko/browser/screenshot-$ts.png';
+    final file = File('$workspace/$rel');
+    file.createSync(recursive: true);
+    file.writeAsBytesSync(base64.decode(data));
+    return rel;
+  }
+
+  /// Merekam sesi halaman via `Page.startScreencast` selama [durationMs],
+  /// lalu menyimpan frame-frame sebagai artifact (lihat [saveBrowserRecording]).
+  Future<Map<String, dynamic>> recordScreencast({
+    required String workspace,
+    required int durationMs,
+  }) async {
+    final frames = <String>[];
+    void onFrame(Map<String, dynamic> params) {
+      final data = params['data'] as String?;
+      if (data == null || data.isEmpty) return;
+      frames.add(data);
+      // Ack supaya Chromium mengirim frame berikutnya (wajib per spec CDP).
+      final metadata = params['metadata'] as Map<String, dynamic>? ?? const {};
+      final sessionIdAck = metadata['sessionId'];
+      send('Page.screencastFrameAck', {
+        'sessionId': sessionIdAck,
+      }, sessionId: _sessionId).catchError((_) => <String, dynamic>{});
+    }
+
+    addEventListener('Page.screencastFrame', onFrame);
+    try {
+      await send('Page.startScreencast', {
+        'format': 'png',
+        'everyNthFrame': 1,
+      }, sessionId: _sessionId);
+      await Future<void>.delayed(Duration(milliseconds: durationMs));
+    } finally {
+      await send(
+        'Page.stopScreencast',
+        const {},
+        sessionId: _sessionId,
+      ).catchError((_) => <String, dynamic>{});
+      cancelEventListener('Page.screencastFrame', onFrame);
+    }
+    final url = await evaluate('location.href');
+    return saveBrowserRecording(
+      workspace: workspace,
+      framesBase64: frames,
+      url: url,
+      durationMs: durationMs,
+    );
+  }
+
   /// Extracts the visible text of the current page (best for scraping).
   Future<String> readText() =>
       evaluate('document.body ? document.body.innerText : ""');
 
-
   /// Executes a raw CDP command.
-  Future<Map<String, dynamic>> sendCommand(String method, [Map<String, dynamic>? params]) async {
+  Future<Map<String, dynamic>> sendCommand(
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
     return send(method, params ?? {});
   }
 
@@ -370,42 +477,67 @@ class CdpBrowserTool implements Tool {
   CdpBrowserTool({
     this.chromePath,
     this.allowPrivateUrls = false,
+    this.permissions = BrowserPermissions.allowAll,
   });
 
   final String? chromePath;
   final bool allowPrivateUrls;
+
+  /// Preset izin granular (read_url/execute_url/download_url) — fail-closed.
+  final BrowserPermissions permissions;
   CdpSession? _session;
 
-  CdpSession _ensureSession() =>
-      _session ??= CdpSession(
-        chromePath: chromePath,
-        allowPrivateUrls: allowPrivateUrls,
-      );
+  CdpSession _ensureSession() => _session ??= CdpSession(
+    chromePath: chromePath,
+    allowPrivateUrls: allowPrivateUrls,
+  );
 
   @override
   ToolSpec get spec => const ToolSpec(
-        name: 'cdp_browser',
-        description:
-            'Otomasi browser Chromium lokal via Chrome DevTools Protocol. '
-            'Aksi: navigate (url), evaluate (expression), read_text, close.',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'action': {
-              'type': 'string',
-              'enum': ['navigate', 'evaluate', 'read_text', 'close'],
-            },
-            'url': {'type': 'string'},
-            'expression': {'type': 'string'},
-          },
-          'required': ['action'],
+    name: 'cdp_browser',
+    description:
+        'Otomasi browser Chromium lokal via Chrome DevTools Protocol. '
+        'Aksi: navigate (url), evaluate (expression), read_text, '
+        'screenshot (simpan PNG artifact), record (screencast frame), '
+        'close.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'action': {
+          'type': 'string',
+          'enum': [
+            'navigate',
+            'evaluate',
+            'read_text',
+            'screenshot',
+            'record',
+            'close',
+          ],
         },
-        risk: 'medium',
-      );
+        'url': {'type': 'string'},
+        'expression': {'type': 'string'},
+        'duration_ms': {
+          'type': 'integer',
+          'description': 'Durasi rekaman screencast (default 3000, cap 30000).',
+          'minimum': 200,
+          'maximum': 30000,
+        },
+      },
+      'required': ['action'],
+    },
+    risk: 'medium',
+  );
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
     final action = (args['action'] as String?)?.trim() ?? '';
+    final denial = permissions.denialFor(
+      action,
+      writesFile: action == 'screenshot' || action == 'record',
+    );
+    if (denial != null) {
+      return ToolResult(callId: '', content: denial, isError: true);
+    }
     final session = _ensureSession();
     try {
       switch (action) {
@@ -432,6 +564,26 @@ class CdpBrowserTool implements Tool {
         case 'read_text':
           await session.open();
           return ToolResult(callId: '', content: await session.readText());
+        case 'screenshot':
+          await session.open();
+          final path = await session.saveScreenshot(
+            workspace: ctx.workspacePath,
+          );
+          return ToolResult(callId: '', content: 'Screenshot artifact: $path');
+        case 'record':
+          await session.open();
+          final durationMs = (args['duration_ms'] as int? ?? 3000).clamp(
+            200,
+            30000,
+          );
+          final summary = await session.recordScreencast(
+            workspace: ctx.workspacePath,
+            durationMs: durationMs,
+          );
+          return ToolResult(
+            callId: '',
+            content: const JsonEncoder.withIndent('  ').convert(summary),
+          );
         case 'close':
           await session.close();
           return const ToolResult(callId: '', content: 'Browser ditutup.');
@@ -443,11 +595,7 @@ class CdpBrowserTool implements Tool {
           );
       }
     } catch (e) {
-      return ToolResult(
-        callId: '',
-        content: '[cdp-error] $e',
-        isError: true,
-      );
+      return ToolResult(callId: '', content: '[cdp-error] $e', isError: true);
     }
   }
 

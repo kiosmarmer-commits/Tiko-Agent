@@ -1261,6 +1261,9 @@ class TikoConfig {
     this.securityProfile = 'strict',
     this.riskOverrides = const {},
     this.httpDomainAllowlist = const [],
+    this.browserReadUrl = true,
+    this.browserExecuteUrl = true,
+    this.browserDownloadUrl = true,
     this.a2uiOpenUrlAllow = const [],
     this.mcpServers = const [],
     this.oauthConnections = const {},
@@ -1419,6 +1422,18 @@ class TikoConfig {
   final Map<String, String> riskOverrides;
 
   final List<String> httpDomainAllowlist;
+
+  /// Preset izin browser ala Antigravity (`browser.permissions.*`).
+  /// `read_url` — navigasi/baca/screenshot/rekam; `execute_url` — evaluasi
+  /// JS, klik, ketik, form, cookie; `download_url` — tulis file ke disk.
+  /// Semua default `true` agar kompatibel dengan config lama.
+  final bool browserReadUrl;
+
+  /// Lihat [browserReadUrl].
+  final bool browserExecuteUrl;
+
+  /// Lihat [browserReadUrl].
+  final bool browserDownloadUrl;
 
   /// Allowlist URL untuk aksi `open_url` pada surface A2UI (E5); entri
   /// `host`, `https://host/path`, atau wildcard `*.host`. Kosong = semua URL
@@ -1920,6 +1935,9 @@ class TikoConfig {
     final storage = sec('storage');
     final http = sec('http');
     final a2ui = sec('a2ui');
+    final browserPerms =
+        (sec('browser')['permissions'] as Map?)?.cast<String, dynamic>() ??
+            const {};
     final search = sec('search');
     final api = sec('api');
     final mcp = sec('mcp');
@@ -3010,6 +3028,15 @@ class TikoConfig {
       securityProfile: secProfile,
       riskOverrides: Map.unmodifiable(riskOverrides),
       httpDomainAllowlist: strList(http['domain_allowlist'], const []),
+      browserReadUrl: browserPerms['read_url'] is bool
+          ? browserPerms['read_url'] as bool
+          : true,
+      browserExecuteUrl: browserPerms['execute_url'] is bool
+          ? browserPerms['execute_url'] as bool
+          : true,
+      browserDownloadUrl: browserPerms['download_url'] is bool
+          ? browserPerms['download_url'] as bool
+          : true,
       a2uiOpenUrlAllow: strList(a2ui['open_url_allow'], const []),
       mcpServers: mcpServers,
       mcpAnswerServerRequests: mcpAnswerServerRequests,

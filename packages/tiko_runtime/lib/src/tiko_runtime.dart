@@ -1257,7 +1257,13 @@ class TikoRuntime {
       ..register(PatchFileTool(workspaceRoot: workspace, checkpointer: checkpointer))
       ..register(RollbackTool(checkpointer: checkpointer))
       ..register(ListCheckpointsTool(checkpointer: checkpointer))
-      ..register(CdpBrowserTool())
+      ..register(CdpBrowserTool(
+        permissions: BrowserPermissions(
+          readUrl: cfg.browserReadUrl,
+          executeUrl: cfg.browserExecuteUrl,
+          downloadUrl: cfg.browserDownloadUrl,
+        ),
+      ))
       ..register(ScheduleJobTool(jobs))
       ..register(
         ScheduleDigestTool(

@@ -210,6 +210,7 @@ class ArtifactPreviewPanel extends StatefulWidget {
     this.onLoadImage,
     this.onDownload,
     this.onPublish,
+    this.onAskAgent,
   });
 
   final ArtifactContent content;
@@ -228,6 +229,9 @@ class ArtifactPreviewPanel extends StatefulWidget {
 
   /// Hermes S7: tombol publish/share (null → disembunyikan).
   final VoidCallback? onPublish;
+
+  /// Tombol "Tanya agent" (null → disembunyikan).
+  final VoidCallback? onAskAgent;
 
   @override
   State<ArtifactPreviewPanel> createState() => _ArtifactPreviewPanelState();
@@ -299,6 +303,7 @@ class _ArtifactPreviewPanelState extends State<ArtifactPreviewPanel> {
       onClose: widget.onClose,
       onDownload: widget.onDownload,
       onPublish: widget.onPublish,
+      onAskAgent: widget.onAskAgent,
     );
   }
 }
@@ -313,6 +318,7 @@ class _PreviewCard extends StatelessWidget {
     this.onClose,
     this.onDownload,
     this.onPublish,
+    this.onAskAgent,
   });
 
   final ArtifactContent content;
@@ -323,6 +329,7 @@ class _PreviewCard extends StatelessWidget {
   final VoidCallback? onClose;
   final VoidCallback? onDownload;
   final VoidCallback? onPublish;
+  final VoidCallback? onAskAgent;
 
   @override
   Widget build(BuildContext context) {
@@ -379,6 +386,13 @@ class _PreviewCard extends StatelessWidget {
                   tooltip: locOf(context).artifactPublishTooltip,
                   onPressed: onPublish,
                   icon: const Icon(Icons.share_outlined, size: 18),
+                ),
+              if (onAskAgent != null)
+                IconButton(
+                  key: const Key('btn-artifact-ask-agent'),
+                  tooltip: 'Tanya agent tentang artifact ini',
+                  onPressed: onAskAgent,
+                  icon: const Icon(Icons.smart_toy_outlined, size: 18),
                 ),
               if (content.bakExists && diff != null)
                 ToggleButtons(

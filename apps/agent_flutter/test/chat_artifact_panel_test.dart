@@ -349,4 +349,29 @@ void main() {
     expect(find.byKey(const Key('btn-artifact-download')), findsNothing);
     expect(find.byKey(const Key('btn-artifact-publish')), findsNothing);
   });
+
+  testWidgets('ChatArtifactPanel tombol tanya-agent memanggil callback dengan path artifact',
+      (tester) async {
+    final asked = <String>[];
+
+    await tester.pumpWidget(wrap(
+      ChatArtifactPanel(
+        online: true,
+        listing: seedListing(),
+        preview: seedContent(),
+        onAskAgent: (path) => asked.add(path),
+      ),
+    ));
+
+    await tester.tap(find.byKey(const Key('btn-artifact-ask-agent')));
+
+    expect(asked, ['halo.txt']);
+  });
+
+  testWidgets('ArtifactPreviewPanel tombol tanya-agent hilang bila callback null',
+      (tester) async {
+    await tester.pumpWidget(wrap(ArtifactPreviewPanel(content: seedContent())));
+
+    expect(find.byKey(const Key('btn-artifact-ask-agent')), findsNothing);
+  });
 }

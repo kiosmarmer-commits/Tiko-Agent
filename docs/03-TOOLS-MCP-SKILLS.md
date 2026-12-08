@@ -20,7 +20,7 @@ Semua tool diregistrasi sebagai `ToolSpec` dan dijalankan melalui `RegistryToolE
 | HTTP | `http_request` | Domain allowlist dan SSRF guard sesuai implementasi adapter |
 | Memory | `memory_search`, `memory_add` | Melalui `MemoryStore` runtime |
 | File recovery | `patch_file`, `rollback`, `list_checkpoints` | Checkpoint workspace dan rollback |
-| Browser | `cdp_browser` | Memerlukan endpoint/browser CDP yang tersedia; tidak otomatis terpasang pada host |
+| Browser | `cdp_browser` | Memerlukan endpoint/browser CDP yang tersedia; tidak otomatis terpasang pada host. Preset izin ala Antigravity `browser.permissions.{read_url,execute_url,download_url}` (semua default `true`, fail-closed bila dimatikan); `screenshot`/`pdf` tanpa path tersimpan otomatis sebagai artifact `.tiko/browser/`; aksi `record` merekam screencast CDP (`Page.startScreencast`) sebagai urutan frame PNG + manifest di `.tiko/browser/recording-<ts>/` |
 | IDE/ACP | `ide_integration` | Opt-in via config `agent.ide_integration` (default false); daftar tool ACP dibaca live dari registry (termasuk tool MCP/script yang dimuat belakangan); server ACP bind loopback, bearer-token opsional |
 | Scheduler | `schedule_job`, `list_jobs`, `cancel_job` | Menulis/membaca `JobStore` |
 | Error/coordination | `error_lookup`, `error_record`, `lease` | Penyimpanan error dan lease |
