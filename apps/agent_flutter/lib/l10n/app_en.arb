@@ -1253,6 +1253,8 @@
   "@chatStepMcp": {},
   "chatProgressRatio": "{done}/{total} steps",
   "@chatProgressRatio": {},
+    "chatWorkingSummary": "Working {seconds} s · {count} tool(s)",
+    "@chatWorkingSummary": {},
   "chatComposing": "Composing…",
   "chatTurnStopped": "(turn stopped)",
   "chatTurnDone": "(done)",

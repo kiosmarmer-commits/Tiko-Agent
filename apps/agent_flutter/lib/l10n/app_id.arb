@@ -2422,6 +2422,8 @@
   "@chatStepMcp": {},
   "chatProgressRatio": "{done}/{total} langkah",
   "@chatProgressRatio": {},
+    "chatWorkingSummary": "Bekerja {seconds} dtk · {count} alat",
+    "@chatWorkingSummary": {},
   "chatComposing": "Menyusun…",
   "chatTurnStopped": "(turn dihentikan)",
   "chatTurnDone": "(selesai)",
