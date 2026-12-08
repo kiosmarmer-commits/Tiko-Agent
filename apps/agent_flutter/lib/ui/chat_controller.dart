@@ -330,12 +330,12 @@ class ChatController extends ChangeNotifier {
             }
                     } else if (type == 'chat.delta') {
             // P4 (UX agent): coalescing delta — lihat [_queueDelta].
+            // 'pending' tidak dihapus di sini: [_flushDelta] yang melepas
+            // placeholder saat buffer di-flush, supaya teks buffer tidak
+            // menempel di belakang teks placeholder ('…'/'Menyusun…').
             final d = ev['text'] as String? ?? '';
             if (d.isNotEmpty) {
               activityPhase = AgentActivityPhase.writing;
-              messages[aiIndex]
-                ..remove('pending')
-                ..remove('error');
               _queueDelta(aiIndex, d);
             }
           } else if (type == 'chat.toolStart') {
