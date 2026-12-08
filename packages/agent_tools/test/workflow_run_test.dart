@@ -33,8 +33,8 @@ void main() {
     );
     expect(res.isError, isFalse);
     final decoded = jsonDecode(res.content) as Map<String, dynamic>;
-    expect(decoded['success'], isTrue);
-    expect(decoded['summary'], '4/4 langkah ok');
+    expect(decoded['success'], isTrue, reason: 'steps: ${res.content}');
+    expect(decoded['summary'], '4/4 langkah ok', reason: 'steps: ${res.content}');
     expect(calls[0], 'kerjakan A');
     // Langkah d harus setelah b dan c selesai (level terakhir).
     expect(calls.indexOf('kerjakan D') > calls.indexOf('kerjakan B'), isTrue);

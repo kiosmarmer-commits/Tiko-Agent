@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:agent_core/agent_core.dart';
 import 'package:agent_tools/src/subagent.dart';
 import 'package:test/test.dart';
@@ -152,7 +150,7 @@ void main() {
     );
     final res = await tool.run({'goal': 'tugas'}, ctx('skill-preload-5'));
     expect(res.isError, isFalse);
-    final decoded = jsonDecode(res.content) as Map<String, dynamic>;
-    expect(decoded['success'], isTrue);
+    // Content sukses spawn_subagent berupa teks ringkas, bukan JSON.
+    expect(res.content, contains('selesai'));
   });
 }

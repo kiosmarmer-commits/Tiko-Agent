@@ -24,7 +24,7 @@ void main() {
       );
 
   test('submit \u2192 execute ditolak saat masih awaiting_approval (fail-closed)',
-      () {
+      () async {
     final record = store.submit(
       sessionId: 's-1',
       title: 'Refactor modul auth',
