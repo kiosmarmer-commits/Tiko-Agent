@@ -141,8 +141,23 @@ void main() {
     chat.activeProgressTotal = 5;
     await tester.pumpWidget(_wrap(chat));
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('strip-detail-toggle')));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('2/5 langkah'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('strip busy menampilkan satu baris ringkas Bekerja Ns',
+      (tester) async {
+    final chat = _busyController(phase: AgentActivityPhase.tool, activeTool: 'read_file');
+    chat.lastTurnTrace.add({
+      'name': 'read_file', 'call_id': 'c1', 'is_error': false, 'status': 'running', 'duration_ms': 0,
+    });
+    await tester.pumpWidget(_wrap(chat));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('Bekerja'), findsOneWidget);
+    // Detail (chip tool) dilipat — tidak terlihat sebelum toggle.
+    expect(find.text('Read File'), findsNothing);
   });
 
   testWidgets('strip busy menampilkan chip timer elapsed', (tester) async {
@@ -157,6 +172,8 @@ void main() {
     final chat = _busyController();
     await tester.pumpWidget(_wrap(chat));
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('strip-detail-toggle')));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Sedang berpikir…'), findsOneWidget);
   });
 
@@ -168,6 +185,8 @@ void main() {
     ]);
     await tester.pumpWidget(_wrap(chat));
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('strip-detail-toggle')));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('1 file dibaca'), findsOneWidget);
     expect(find.textContaining('1 pencarian web'), findsOneWidget);
   });
