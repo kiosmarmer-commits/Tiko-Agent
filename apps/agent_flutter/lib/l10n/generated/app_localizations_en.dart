@@ -2697,6 +2697,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String chatWorkingSummary(int seconds, int count) {
+    return 'Working $seconds s · $count tool(s)';
+  }
+
+  @override
   String get chatComposing => 'Composing…';
 
   @override

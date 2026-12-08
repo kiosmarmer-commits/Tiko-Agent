@@ -2701,6 +2701,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String chatWorkingSummary(int seconds, int count) {
+    return 'Bekerja $seconds dtk · $count alat';
+  }
+
+  @override
   String get chatComposing => 'Menyusun…';
 
   @override
