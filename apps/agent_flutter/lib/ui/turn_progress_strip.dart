@@ -6,13 +6,13 @@ import 'chat_controller.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'theme.dart';
 
-/// C4 Chat-UX + UI-UX-M1 (review GUI, P1-P4): strip proses turn — fase
-/// aktivitas + tool aktif, timer elapsed (P2: tunggu ter-ukur terasa lebih
-/// pendek, Myers CHI 1985), progres determinate k/N opsional dari frame
-/// \`chat.toolProgress\` (P2), garis langkah turn dari trace (P1: proses
-/// agent tidak lagi kotak hitam), ikon kontekstual per kategori tool (P3),
-/// tombol Stop, dan ringkasan collapsible pasca-turn dengan undo. Durasi
-/// memakai token [TikoMotion]; animasi diam saat reduce-motion (WCAG 2.3.3).
+/// C4 Chat-UX + UI-UX-M1 + laporan UI/UX (Grok, Des 2026): strip proses
+/// turn kini SATU BARIS — "Bekerja 6 dtk · 3 alat" (elapsed + jumlah tool),
+/// detail (progres k/N, garis langkah, chip tool dengan path & durasi)
+/// dilipat di belakang toggle. Tetap ada tombol Stop, Semantics live region,
+/// ikon kontekstual per kategori tool (P3), dan ringkasan collapsible
+/// pasca-turn dengan undo. Durasi memakai token [TikoMotion]; animasi diam
+/// saat reduce-motion (WCAG 2.3.3).
 class TurnProgressStrip extends StatefulWidget {
   const TurnProgressStrip({super.key, required this.chat, this.onUndoTurn});
 
@@ -28,6 +28,7 @@ class TurnProgressStrip extends StatefulWidget {
 
 class _TurnProgressStripState extends State<TurnProgressStrip> {
   Timer? _elapsedTick;
+  bool _detailOpen = false;
 
   @override
   void initState() {
@@ -84,17 +85,32 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
     final reduceMotion = prefersReducedMotion(context);
     if (chat.busy) {
       final tool = chat.activeTool;
-      final label = switch (chat.activityPhase) {
-        AgentActivityPhase.submitting => loc.sendingRequest,
-        AgentActivityPhase.processing => loc.processingRequest,
-        AgentActivityPhase.writing => loc.writingAnswer,
-        AgentActivityPhase.tool => chat.activeToolCount > 1
-            ? loc.runningToolsParallel(chat.activeToolCount)
-            : loc.runningTool(_friendlyToolName(tool ?? '')),
-        AgentActivityPhase.approval => loc.waitingApproval,
-        AgentActivityPhase.stopping => loc.stopping,
-        _ => loc.processingRequest,
-      };
+      final toolCount = chat.activeToolCount > 0
+          ? chat.activeToolCount
+          : chat.lastTurnTrace.where((t) => t['status'] == 'running').length;
+      final elapsedSec = chat.busySince == null
+          ? null
+          : DateTime.now().difference(chat.busySince!).inSeconds;
+      // Laporan Grok: proses = satu baris "Bekerja 6 dtk · 3 alat".
+      // Tanpa angka (belum ada busySince), jatuh ke label fase.
+      final hasSummary = elapsedSec != null;
+      // Sourcery: fase approval/stopping tetap pakai label fase — jangan
+      // dilaporkan sebagai "Bekerja…" saat menunggu izin atau berhenti.
+      final label = hasSummary &&
+              chat.activityPhase != AgentActivityPhase.approval &&
+              chat.activityPhase != AgentActivityPhase.stopping
+          ? loc.chatWorkingSummary(elapsedSec, toolCount)
+          : switch (chat.activityPhase) {
+              AgentActivityPhase.submitting => loc.sendingRequest,
+              AgentActivityPhase.processing => loc.processingRequest,
+              AgentActivityPhase.writing => loc.writingAnswer,
+              AgentActivityPhase.tool => chat.activeToolCount > 1
+                  ? loc.runningToolsParallel(chat.activeToolCount)
+                  : loc.runningTool(_friendlyToolName(tool ?? '')),
+              AgentActivityPhase.approval => loc.waitingApproval,
+              AgentActivityPhase.stopping => loc.stopping,
+              _ => loc.processingRequest,
+            };
       final icon = switch (chat.activityPhase) {
         AgentActivityPhase.submitting => Icons.outbound_rounded,
         AgentActivityPhase.processing => Icons.psychology_alt_outlined,
@@ -147,42 +163,33 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: AnimatedSwitcher(
-                        duration:
-                            reduceMotion ? Duration.zero : TikoMotion.durationSm,
-                        switchInCurve: TikoMotion.easeOut,
-                        switchOutCurve: TikoMotion.easeIn,
-                        layoutBuilder: (current, previous) => Stack(
-                          alignment: Alignment.centerLeft,
-                          children: [...previous, if (current != null) current],
-                        ),
-                        child: Text(
-                          label,
-                          key: ValueKey(label),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.simpulMuted,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // P2 (UX agent): chip elapsed — feedback waktu berjalan.
-                    if (chat.busySince != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        loc.chatElapsed(
-                          DateTime.now()
-                              .difference(chat.busySince!)
-                              .inSeconds,
-                        ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: context.simpulMuted,
                         ),
                       ),
-                    ],
+                    ),
+                    // Laporan Grok: detail dilipat — satu toggle kecil.
+                    if (hasSummary)
+                      IconButton(
+                        key: const Key('strip-detail-toggle'),
+                        tooltip: _detailOpen ? loc.stripDetailHide : loc.stripDetailShow,
+                        icon: AnimatedRotation(
+                          turns: _detailOpen ? 0.5 : 0,
+                          duration:
+                              reduceMotion ? Duration.zero : TikoMotion.durationSm,
+                          child: Icon(
+                            Icons.expand_more_rounded,
+                            size: 18,
+                            color: context.simpulMuted,
+                          ),
+                        ),
+                        onPressed: () => setState(() => _detailOpen = !_detailOpen),
+                      ),
                     IconButton(
                       key: const Key('btn-chat-stop'),
                       tooltip: chat.stopRequested
@@ -197,74 +204,25 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                     ),
                   ],
                 ),
-                _buildProgressAugmentation(context, loc, chat, reduceMotion),
-                _buildStepLine(context, loc, chat),
-                if (chat.lastTurnTrace.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      left: 26,
-                      right: 8,
-                      bottom: 4,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 4,
-                        children: [
-                          for (final step in chat.lastTurnTrace.reversed.take(
-                            4,
-                          ))
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  step['status'] == 'running'
-                                      ? Icons.more_horiz_rounded
-                                      : step['is_error'] == true
-                                      ? Icons.error_outline
-                                      : Icons.check_circle_outline,
-                                  size: 13,
-                                  color: step['status'] == 'running'
-                                      ? context.simpulAccent
-                                      : step['is_error'] == true
-                                      ? context.simpulDanger
-                                      : context.simpulMuted,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _friendlyToolName('${step['name']}'),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: context.simpulMuted,
-                                  ),
-                                ),
-                                // P3: potongan path target bila daemon
-                                // mengirimkannya (fail-open).
-                                if ('${step['path'] ?? ''}'.isNotEmpty) ...[
-                                  const SizedBox(width: 4),
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 140,
-                                    ),
-                                    child: Text(
-                                      _clipPath('${step['path']}'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontFamily: 'monospace',
-                                        color: context.simpulMuted,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                // Detail dilipat: AnimatedSwitcher hanya membangun anak aktif.
+                // (AnimatedCrossFade mempertahankan kedua anak di tree sehingga
+                // chip tool "Read File" tetap ditemukan finder meski terlipat.)
+                AnimatedSwitcher(
+                  duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
+                  switchInCurve: TikoMotion.easeOut,
+                  switchOutCurve: TikoMotion.easeOut,
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: _detailOpen
+                      ? KeyedSubtree(
+                          key: const ValueKey('strip-detail-open'),
+                          child: _buildDetail(context, loc, chat, reduceMotion),
+                        )
+                      : const SizedBox(
+                          width: double.infinity,
+                          key: ValueKey('strip-detail-closed'),
+                        ),
+                ),
               ],
             ),
           ),
@@ -342,9 +300,9 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                       children: [
                         Text(
                           '${t['name']}',
-                          style: const TextStyle(
+                          style: TikoTheme.mono.copyWith(
                             fontSize: 11,
-                            fontFamily: 'monospace',
+                            color: context.simpulMuted,
                           ),
                         ),
                         if ('${t['path'] ?? ''}'.isNotEmpty)
@@ -352,9 +310,8 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                             '${t['path'] ?? ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: TikoTheme.mono.copyWith(
                               fontSize: 10,
-                              fontFamily: 'monospace',
                               color: context.simpulMuted,
                             ),
                           ),
@@ -373,10 +330,94 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
     );
   }
 
+  /// Detail yang dilipat: progres determinate k/N (atau sweep), garis
+  /// langkah, dan chip tool dengan path + durasi (P1-P3 + rekomendasi
+  /// durasi per tool).
+  Widget _buildDetail(
+    BuildContext context,
+    AppLocalizations loc,
+    ChatController chat,
+    bool reduceMotion,
+  ) {
+    final detail = <Widget>[
+      _buildProgressAugmentation(context, loc, chat, reduceMotion),
+      _buildStepLine(context, loc, chat),
+    ];
+    if (chat.lastTurnTrace.isNotEmpty) {
+      detail.add(
+        Padding(
+          padding: const EdgeInsets.only(left: 26, right: 8, bottom: 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                for (final step in chat.lastTurnTrace.reversed.take(4))
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        step['status'] == 'running'
+                            ? Icons.more_horiz_rounded
+                            : step['is_error'] == true
+                            ? Icons.error_outline
+                            : Icons.check_circle_outline,
+                        size: 13,
+                        color: step['status'] == 'running'
+                            ? context.simpulAccent
+                            : step['is_error'] == true
+                            ? context.simpulDanger
+                            : context.simpulMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _friendlyToolName('${step['name']}'),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: context.simpulMuted,
+                        ),
+                      ),
+                      // Rekomendasi: durasi per tool di detail.
+                      if (((step['duration_ms'] as num?)?.toInt() ?? 0) > 0)
+                        Text(
+                          ' ${step['duration_ms']} ms',
+                          style: TextStyle(
+                            fontSize: 9,
+                            color: context.simpulMuted,
+                          ),
+                        ),
+                      // P3: potongan path target bila daemon mengirimkannya.
+                      if ('${step['path'] ?? ''}'.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 140),
+                          child: Text(
+                            _clipPath('${step['path']}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TikoTheme.mono.copyWith(
+                              fontSize: 9,
+                              color: context.simpulMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: detail);
+  }
+
   /// P2 (UX agent): progres determinate k/N bila daemon mengirim frame
   /// \`chat.toolProgress\`; selain itu augmentasi sorotan bergerak pelan
-  /// (Harrison CHI 2010) agar tunggu pasif terasa lebih pendek — tanpa
-  /// mengklaim progres palsu, dan tanpa animasi saat reduce-motion.
+  /// (Harrison CHI 2010) — tanpa klaim progres palsu, tanpa animasi saat
+  /// reduce-motion.
   Widget _buildProgressAugmentation(
     BuildContext context,
     AppLocalizations loc,
@@ -442,8 +483,8 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
 }
 
 /// P2 (UX agent): augmentasi progress indeterminate ala Harrison CHI 2010 —
-/// sorotan lembut menyapu dengan easing decelerate di atas strip agar
-/// tunggu pasif terasa lebih pendek tanpa mengklaim progres palsu.
+/// sorotan lembut menyapu dengan easing decelerate agar tunggu pasif terasa
+/// lebih pendek tanpa mengklaim progres palsu.
 class _SweepAugmentation extends StatefulWidget {
   const _SweepAugmentation();
 

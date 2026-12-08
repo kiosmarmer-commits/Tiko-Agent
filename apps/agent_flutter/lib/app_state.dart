@@ -1099,6 +1099,9 @@ class _AgentAppState extends State<AgentApp> {
   }
 
   void _openSessionFromPane(String id) {
+    // Sourcery: tolak pemilihan sebelum mengubah sessionKey saat turn
+    // aktif, dan cegah fetch sesi yang tumpang-tindih.
+    if (chat.busy || id == sessionKey) return;
     setState(() {
       sessionKey = id;
       adminError = null;
@@ -1110,6 +1113,9 @@ class _AgentAppState extends State<AgentApp> {
   /// Sesi chat baru (GUI-P3): sesi dibuat implisit saat pesan pertama
   /// dikirim dengan id baru, meniru pola "New chat" pada agen AI umum.
   void _newChatSession() {
+    // Sourcery: jangan clearChat saat turn masih streaming — aiIndex di
+    // ChatController akan menunjuk pesan yang sudah terhapus.
+    if (chat.busy) return;
     final id =
         'flutter:chat-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
     setState(() {
@@ -1322,6 +1328,11 @@ class _AgentAppState extends State<AgentApp> {
                   onSelect: _selectRoute,
                   pendingApprovals: _pendingApprovals,
                   entries: routes,
+                  // Laporan Grok §1: rel kiri menampilkan utas.
+                  sessions: sessions,
+                  currentSession: sessionKey,
+                  onNewChat: _newChatSession,
+                  onSelectSession: _openSessionFromPane,
                   child: AnimatedBuilder(
                     animation: chat,
                     builder: (context, _) => _body(wide: true),

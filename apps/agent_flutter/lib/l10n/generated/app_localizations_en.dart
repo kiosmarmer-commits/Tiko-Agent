@@ -2697,6 +2697,41 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String chatWorkingSummary(int seconds, int count) {
+    return 'Working $seconds s · $count tool(s)';
+  }
+
+  @override
+  String get railConversations => 'Conversations';
+
+  @override
+  String get railNewChat => 'New chat';
+
+  @override
+  String get railSearchHint => 'Search conversations';
+
+  @override
+  String get railToday => 'Today';
+
+  @override
+  String get railYesterday => 'Yesterday';
+
+  @override
+  String get railOlder => 'Older';
+
+  @override
+  String get railWork => 'Work';
+
+  @override
+  String get railMemory => 'Memory';
+
+  @override
+  String get stripDetailShow => 'Details';
+
+  @override
+  String get stripDetailHide => 'Hide details';
+
+  @override
   String get chatComposing => 'Composing…';
 
   @override

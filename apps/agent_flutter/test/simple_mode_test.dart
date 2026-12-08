@@ -59,8 +59,9 @@ void main() {
         expect(find.text(label), findsOneWidget);
       }
       expect(find.text('Pengaturan'), findsNothing);
+      await tester.ensureVisible(find.text('Jelajahi'));
       await tester.tap(find.text('Jelajahi'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Pengaturan'), findsOneWidget);
       expect(find.text('Model & penyedia'), findsNothing);
       expect(find.text('Bot'), findsNothing);
@@ -87,7 +88,8 @@ void main() {
 
       expect(find.text('Lainnya'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      // Approvals kini route primer: 4 primer + More.
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
     },
   );
 }

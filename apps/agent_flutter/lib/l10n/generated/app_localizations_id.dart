@@ -2701,6 +2701,41 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String chatWorkingSummary(int seconds, int count) {
+    return 'Bekerja $seconds dtk · $count alat';
+  }
+
+  @override
+  String get railConversations => 'Percakapan';
+
+  @override
+  String get railNewChat => 'Percakapan baru';
+
+  @override
+  String get railSearchHint => 'Cari percakapan';
+
+  @override
+  String get railToday => 'Hari ini';
+
+  @override
+  String get railYesterday => 'Kemarin';
+
+  @override
+  String get railOlder => 'Lebih lama';
+
+  @override
+  String get railWork => 'Kerja';
+
+  @override
+  String get railMemory => 'Memori';
+
+  @override
+  String get stripDetailShow => 'Detail';
+
+  @override
+  String get stripDetailHide => 'Tutup detail';
+
+  @override
   String get chatComposing => 'Menyusun…';
 
   @override
