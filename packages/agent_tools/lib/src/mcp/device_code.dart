@@ -112,6 +112,13 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
   String? userCode;
   int fetchCount = 0;
 
+  /// Callback opsional yang dipanggil tepat setelah device code diterima
+  /// dan sebelum polling token dimulai — host CLI menampilkan instruksi
+  /// otorisasi (buka verification_uri, masukkan user_code) di titik ini.
+  /// Dipanggil paling banyak sekali per pemanggilan [token].
+  void Function(String verificationUri, String userCode)?
+      onAuthorizationRequired;
+
   http.Client get _client => _ownedClient ?? http.Client();
 
   bool get _hasFreshToken =>
@@ -160,6 +167,12 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
     verificationUri = device['verification_uri'] as String?;
     userCode = device['user_code'] as String?;
     final deviceCode = device['device_code'] as String;
+    final onAuth = onAuthorizationRequired;
+    final uri = verificationUri;
+    final code = userCode;
+    if (onAuth != null && uri != null && uri.isNotEmpty && code != null) {
+      onAuth(uri, code);
+    }
 
     var interval = const Duration(seconds: 5);
     final rawInterval = device['interval'];

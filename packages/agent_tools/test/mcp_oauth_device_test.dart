@@ -107,6 +107,32 @@ void main() {
     expect(source.fetchCount, 1);
   });
 
+  test('device code: onAuthorizationRequired dipanggil dengan uri + kode',
+      () async {
+    final fixture = _DeviceFixture();
+    await fixture.start();
+    addTearDown(fixture.close);
+
+    final instructions = <String>[];
+    final source = _source(fixture)
+      ..onAuthorizationRequired = (uri, code) {
+        instructions.add('$uri $code');
+      };
+    expect(await source.token(), 'dev-tok-1');
+    expect(instructions, hasLength(1));
+    expect(instructions.single, endsWith('WDVX-MRKT'));
+    expect(instructions.single, contains('/activate'));
+  });
+
+  test('device code: tanpa callback tetap sukses (kompatibel)', () async {
+    final fixture = _DeviceFixture();
+    await fixture.start();
+    addTearDown(fixture.close);
+
+    final source = _source(fixture);
+    expect(await source.token(), 'dev-tok-1');
+  });
+
   test('device code: slow_down diteruskan lalu granted', () async {
     final fixture = _DeviceFixture()..queue.addAll(['slow_down', 'pending']);
     await fixture.start();

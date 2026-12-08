@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 /// Skill lifecycle (AGD-06 SL-01/02).
 enum SkillStatus { draft, trial, approved, retired }
@@ -93,17 +94,27 @@ class SkillParser {
     final fm = trimmed.substring(3, end).trim();
     final body = trimmed.substring(end + 4).trim();
 
-    final meta = <String, String>{};
-    for (final line in fm.split('\n')) {
-      final idx = line.indexOf(':');
-      if (idx <= 0) continue;
-      final k = line.substring(0, idx).trim();
-      final v = line.substring(idx + 1).trim();
-      if ((v.startsWith('[') && v.endsWith(']')) ||
-          (v.startsWith('"') && v.endsWith('"'))) {
-        // keep as-is for list/string
+    // Frontmatter diparse dengan YAML sungguhan lebih dulu (kompatibel
+    // penuh format standar agentskills.io: block list, tanda kutip,
+    // deskripsi dengan ':', dan map metadata). Bila YAML gagal (mis.
+    // frontmatter lama dengan sintaks bebas), fallback ke parser baris.
+    final yamlMeta = _yamlFlatMeta(fm);
+    final Map<String, String> meta;
+    if (yamlMeta != null) {
+      meta = yamlMeta;
+    } else {
+      meta = <String, String>{};
+      for (final line in fm.split('\n')) {
+        final idx = line.indexOf(':');
+        if (idx <= 0) continue;
+        final k = line.substring(0, idx).trim();
+        final v = line.substring(idx + 1).trim();
+        if ((v.startsWith('[') && v.endsWith(']')) ||
+            (v.startsWith('"') && v.endsWith('"'))) {
+          // keep as-is for list/string
+        }
+        meta[k] = v;
       }
-      meta[k] = v;
     }
 
     List<String> parseList(String? raw) {
@@ -132,13 +143,15 @@ class SkillParser {
       orElse: () => SkillStatus.draft,
     );
 
+    // Kunci standar agentskills.io: `allowed-tools` (block/inline list)
+    // dan `metadata.triggers` dipetakan ke tools/triggers Tiko.
     return Skill(
       slug: derivedSlug,
       name: name,
       description: meta['description'] ?? '',
       body: body,
-      triggers: parseList(meta['triggers']),
-      tools: parseList(meta['tools']),
+      triggers: parseList(meta['triggers'] ?? meta['metadata.triggers']),
+      tools: parseList(meta['tools'] ?? meta['allowed-tools']),
       version: int.tryParse(meta['version'] ?? '1') ?? 1,
       status: status,
       path: path,
@@ -147,6 +160,35 @@ class SkillParser {
       disableModelInvocation:
           (meta['disable_model_invocation'] ?? '').trim() == 'true',
     );
+  }
+
+  /// Parse frontmatter dengan `loadYaml` dan ratakan jadi map
+  /// `String -> String` (YamlList jadi '[a, b]', YamlMap bersarang jadi
+  /// kunci 'metadata.key'). Mengembalikan null bila YAML tidak valid.
+  static Map<String, String>? _yamlFlatMeta(String fm) {
+    dynamic doc;
+    try {
+      doc = loadYaml(fm);
+    } catch (_) {
+      return null;
+    }
+    if (doc is! YamlMap) return null;
+    final meta = <String, String>{};
+    void flatten(String prefix, YamlMap node) {
+      node.forEach((key, value) {
+        final k = prefix.isEmpty ? key.toString() : '$prefix.$key';
+        if (value is YamlList) {
+          meta[k] = '[${value.map((e) => e.toString()).join(', ')}]';
+        } else if (value is YamlMap) {
+          flatten(k, value);
+        } else {
+          meta[k] = value.toString();
+        }
+      });
+    }
+
+    flatten('', doc);
+    return meta;
   }
 }
 

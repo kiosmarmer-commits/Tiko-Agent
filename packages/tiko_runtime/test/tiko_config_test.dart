@@ -1312,5 +1312,63 @@ prompt_evolution:
       expect(clamped.promptEvolution.repeats, 2);
       expect(clamped.promptEvolution.minImprovement, 0.05);
     });
+
+    test('nous_portal section parses bundling defaults dan SecretRef', () {
+      final (cfg, issues) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+nous_portal:
+  enabled: true
+  base_url: "http://127.0.0.1:9/v1"
+  client_id: tiko-test
+  api_key: "env:NOUS_PORTAL_API_KEY"
+  scopes:
+    - models.read
+    - tools.gateway
+''');
+      expect(issues, isEmpty);
+      expect(cfg.nousPortalEnabled, isTrue);
+      expect(cfg.nousPortalBaseUrl, 'http://127.0.0.1:9/v1');
+      expect(cfg.nousPortalClientId, 'tiko-test');
+      expect(cfg.nousPortalApiKeyRef, 'env:NOUS_PORTAL_API_KEY');
+      expect(cfg.nousPortalScopes, ['models.read', 'tools.gateway']);
+      // Endpoint device/token kosong -> diturunkan dari base_url saat login.
+      expect(cfg.nousPortalDeviceAuthUrl, isEmpty);
+      expect(cfg.nousPortalTokenUrl, isEmpty);
+    });
+
+    test('nous_portal default nonaktif dan api_key non-SecretRef ditolak', () {
+      final (cfg, issues) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+''');
+      expect(issues, isEmpty);
+      expect(cfg.nousPortalEnabled, isFalse);
+      expect(cfg.nousPortalBaseUrl, 'https://api.nousresearch.com');
+      expect(cfg.nousPortalClientId, 'tiko-agent');
+      expect(cfg.nousPortalApiKeyRef, isNull);
+
+      final (bad, badIssues) = TikoConfig.parse('''
+providers:
+  default_chat: m
+  chat:
+    m:
+      type: mock
+nous_portal:
+  api_key: "sk-rahasia-ditulis-langsung"
+''');
+      expect(bad.nousPortalApiKeyRef, isNull);
+      expect(
+        badIssues.any((i) => i.path == 'nous_portal.api_key'),
+        isTrue,
+        reason: 'secret mentah harus ditolak, wajib SecretRef env:',
+      );
+    });
   });
 }
