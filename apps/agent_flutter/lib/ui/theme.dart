@@ -1,4 +1,8 @@
-{
+import 'package:flutter/material.dart';
+
+/// Shared motion preference for Flutter surfaces. Covers Android/web's
+/// disableAnimations and platform Reduce Motion (including iOS/macOS).
+bool prefersReducedMotion(BuildContext context) {
   final media = MediaQuery.of(context);
   return media.disableAnimations ||
       WidgetsBinding
