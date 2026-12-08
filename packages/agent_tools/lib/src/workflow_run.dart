@@ -244,7 +244,10 @@ class WorkflowRunTool implements Tool {
   }
 
   /// Level topologis: level i berisi langkah yang semua dependensinya ada
-  /// di level < i — dijalankan paralel.
+  /// di level < i — dijalankan paralel. PENTING: `levelOf` diisi HANYA
+  /// setelah satu level lengkap dikumpulkan — kalau diisi di tengah pass,
+  /// langkah berikutnya mengira dependensi sesama level sudah selesai
+  /// (bug paritas DAG: semua langkah jatuh ke level 0).
   List<List<_WorkflowStep>> _topologicalLevels(List<_WorkflowStep> steps) {
     final byName = {for (final s in steps) s.name: s};
     final levelOf = <String, int>{};
@@ -256,11 +259,13 @@ class WorkflowRunTool implements Tool {
         final ready =
             s.dependsOn.every((d) => levelOf.containsKey(d));
         if (ready) {
-          levelOf[s.name] = levels.length;
           level.add(s);
         }
       }
       if (level.isEmpty) break; // siklus — sudah divalidasi sebelumnya
+      for (final s in level) {
+        levelOf[s.name] = levels.length;
+      }
       levels.add(level);
       remaining = [
         for (final s in remaining) if (!level.contains(s)) s,

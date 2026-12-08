@@ -138,7 +138,7 @@ void main() {
     expect(res.isError, isFalse);
     final decoded = jsonDecode(res.content) as Map<String, dynamic>;
     expect(decoded['success'], isTrue);
-    expect(decoded['status'], 'awaiting_approval');
+    expect(decoded['status'], PlanStatus.awaitingApproval.name);
 
     final listed = store.list(sessionId: 's-9');
     expect(listed, hasLength(1));
@@ -158,7 +158,7 @@ void main() {
     );
     expect(own.isError, isFalse);
     final decoded = jsonDecode(own.content) as Map<String, dynamic>;
-    expect(decoded['status'], 'awaiting_approval');
+    expect(decoded['status'], PlanStatus.awaitingApproval.name);
   });
 
   test('submit divalidasi: judul kosong dan langkah kosong ditolak', () {
