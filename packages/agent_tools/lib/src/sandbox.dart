@@ -41,6 +41,9 @@ List<String> dockerRunPersistentArgv({
   required String container,
   required String root,
   required String image,
+
+  /// C2 (docs/40) — URL proxy opsional; kosong = `--network none` (lama).
+  String networkProxy = '',
 }) =>
     [
       'run',
@@ -49,8 +52,20 @@ List<String> dockerRunPersistentArgv({
       '--name',
       container,
       '--init',
+      // C2: proxy aktif -> bridge agar trafik bisa keluar via proxy;
+      // tanpa proxy tetap none (hardened default).
       '--network',
-      'none',
+      networkProxy.isEmpty ? 'none' : 'bridge',
+      // Nilai proxy di-resolve dari environment proses docker CLI (key-only,
+      // pola sama dengan envKeys) supaya secret tidak muncul di argv/ps.
+      if (networkProxy.isNotEmpty) ...[
+        '-e',
+        'HTTP_PROXY',
+        '-e',
+        'HTTPS_PROXY',
+        '-e',
+        'NO_PROXY',
+      ],
       '--read-only',
       '--cap-drop=ALL',
       '--security-opt=no-new-privileges',
@@ -90,6 +105,7 @@ class SandboxRunner {
     this.httpClient,
     this.modalBin = 'modal',
     this.containerPersistent = false,
+    this.networkProxy = '',
   })  : assert(maxOutputBytes > 0),
         assert(kind != SandboxKind.ssh || (sshHost ?? '').isNotEmpty,
             'ssh sandbox requires an sshHost (user@host)'),
@@ -166,6 +182,11 @@ class SandboxRunner {
   /// changes, installed packages, and files written under /work carry over
   /// between tool calls. The container is removed by [dispose].
   final bool containerPersistent;
+
+  /// C2 (docs/40) — URL proxy opsional untuk backend docker (`bridge` +
+  /// env HTTP_PROXY/HTTPS_PROXY/NO_PROXY); kosong = `--network none`.
+  /// Backend bubblewrap tetap `--unshare-net` (proxy tidak berlaku).
+  final String networkProxy;
 
   String? _persistentContainer;
   Future<void>? _ensureContainer;
@@ -436,11 +457,21 @@ class SandboxRunner {
         ? 'tiko-sbx-$pid-${DateTime.now().microsecondsSinceEpoch}'
         : null;
     final command = _sandboxCommand(parts, root, cwd, extraEnv, containerName);
+    // C2 (docs/40) — proxy docker non-persistent: nilai proxy di-inject ke
+    // environment proses docker CLI (key-only `--env` di argv membaca dari
+    // sini), pola sama dengan envKeys.
     final process = await Process.start(
       command.executable,
       command.arguments,
       workingDirectory: kind == SandboxKind.docker ? root : null,
-      environment: env,
+      environment: {
+        ...env,
+        if (kind == SandboxKind.docker && networkProxy.isNotEmpty) ...{
+          'HTTP_PROXY': networkProxy,
+          'HTTPS_PROXY': networkProxy,
+          'NO_PROXY': 'localhost,127.0.0.1',
+        },
+      },
       includeParentEnvironment: false,
       runInShell: false,
     );
@@ -473,7 +504,17 @@ class SandboxRunner {
         parts: parts,
       ),
       workingDirectory: root,
-      environment: extraEnv,
+      // C2 (docs/40) — bila proxy aktif, nilai HTTP_PROXY/HTTPS_PROXY/
+      // NO_PROXY ikut di-set di environment proses docker CLI supaya flag
+      // key-only `-e HTTP_PROXY` di atas terisi.
+      environment: networkProxy.isEmpty
+          ? extraEnv
+          : {
+              ...extraEnv,
+              'HTTP_PROXY': networkProxy,
+              'HTTPS_PROXY': networkProxy,
+              'NO_PROXY': 'localhost,127.0.0.1',
+            },
       includeParentEnvironment: true,
       runInShell: false,
     );
@@ -488,7 +529,17 @@ class SandboxRunner {
           container: name,
           root: root,
           image: dockerImage,
+          networkProxy: networkProxy,
         ),
+        // C2 (docs/40) — environment docker CLI memuat nilai proxy yang
+        // dibaca flag key-only `-e HTTP_PROXY/HTTPS_PROXY/NO_PROXY`.
+        environment: networkProxy.isEmpty
+            ? null
+            : {
+                'HTTP_PROXY': networkProxy,
+                'HTTPS_PROXY': networkProxy,
+                'NO_PROXY': 'localhost,127.0.0.1',
+              },
       ).timeout(
         const Duration(seconds: 30),
       );
@@ -847,7 +898,19 @@ class SandboxRunner {
           if (containerName != null) ...['--name', containerName],
           '-i',
           '--init',
-          '--network', 'none',
+          // C2 (docs/40) — proxy aktif -> bridge; tanpa proxy tetap none.
+          '--network',
+          networkProxy.isEmpty ? 'none' : 'bridge',
+          if (networkProxy.isNotEmpty) ...[
+            // Nilai proxy dibaca dari environment proses docker CLI
+            // (key-only, secret tidak muncul di argv/ps).
+            '--env',
+            'HTTP_PROXY',
+            '--env',
+            'HTTPS_PROXY',
+            '--env',
+            'NO_PROXY',
+          ],
           '--read-only',
           '--cap-drop=ALL',
           '--security-opt=no-new-privileges',

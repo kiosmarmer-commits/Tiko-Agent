@@ -1343,6 +1343,7 @@ class TikoConfig {
     this.mcpAnswerServerRequests = false,
     this.mcpLazySchemas = false,
     this.mcpAllowFlaggedTools = false,
+    this.mcpLazyStart = false,
     this.toolsDisabled = const [],
     this.decision = const DecisionConfig(),
     this.memoryEmbed = const MemoryEmbedConfig(),
@@ -1375,6 +1376,7 @@ class TikoConfig {
     this.enableVideoGeneration = false,
     this.enableVision = false,
     this.sandboxDockerPersistent = false,
+    this.sandboxNetworkProxy = '',
     this.sandboxAllowHostExec = false,
     this.agentEditLoopVerify = false,
     this.agentIdeIntegration = false,
@@ -1572,6 +1574,11 @@ class TikoConfig {
   /// Bila true, tool MCP terindikasi poisoning oleh screening tetap dimuat
   /// (operator menanggung risiko). Default false = fail-closed.
   final bool mcpAllowFlaggedTools;
+
+  /// C4 (docs/40) — `mcp.lazy_start`: start server MCP stdio saat interaksi
+  /// pertama (turn-granularity ala Codex), bukan saat boot; daemon idle
+  /// tidak menahan child MCP. Default false = start saat boot (lama).
+  final bool mcpLazyStart;
 
   /// Opt-in (D3): loop koreksi-diri script (`script_selfheal`) — saat script
   /// gagal, error dikirim ke LLM auxiliar untuk patch, retry ≤3. Default
@@ -1800,6 +1807,13 @@ class TikoConfig {
   /// packages, /work files) carries between tool calls. Off by default.
   final bool sandboxDockerPersistent;
 
+  /// C2 (docs/40) — `sandbox.network_proxy`: URL proxy HTTP/SOCKS5 (atau
+  /// `env:VAR`) untuk backend docker; container memakai `--network bridge`
+  /// dan env HTTP_PROXY/HTTPS_PROXY/NO_PROXY di-resolve dari environment
+  /// proses docker CLI. Kosong (default) = `--network none` (lama).
+  /// Backend bubblewrap TETAP ter-isolasi jaringan (proxy tidak berlaku).
+  final String sandboxNetworkProxy;
+
   /// Fase F1 — opt-in eksplisit operator (`sandbox.allow_host_exec`, default
   /// false): bila tidak ada sandbox OS tersedia, tool `shell` boleh menjalankan
   /// argv TANPA interpreter shell di host (pola `verify_project`).
@@ -1956,7 +1970,7 @@ class TikoConfig {
 
   /// Parses YAML text with a real YAML parser (duplicate keys are an error).
   /// Returns the config plus validation issues; never throws on bad content.
-  static (TikoConfig, List<ConfigIssue>) parse(String text) {
+  static (TikoConfig, List<ConfigIssue>) parse(String text, {String? preset}) {
     final issues = <ConfigIssue>[];
     var root = YamlMap();
     try {
@@ -1973,6 +1987,27 @@ class TikoConfig {
       }
     } on YamlException catch (e) {
       return (TikoConfig(), [ConfigIssue('/', 'YAML tidak valid: ${e.message}')]);
+    }
+
+    // C7 (docs/40) — presets ala Codex profile: section `presets.<nama>`
+    // berisi overlay {provider, security_profile}. Kata kunci lain diabaikan.
+    Map<dynamic, dynamic>? presetMap;
+    if (preset != null) {
+      final presets = root['presets'];
+      if (presets is YamlMap && presets[preset] is YamlMap) {
+        presetMap = presets[preset] as YamlMap;
+        issues.add(ConfigIssue(
+          'presets.$preset',
+          "preset '$preset' diterapkan",
+          fatal: false,
+        ));
+      } else {
+        issues.add(ConfigIssue(
+          'presets.$preset',
+          "preset '$preset' tidak ditemukan — config dipakai apa adanya",
+          fatal: false,
+        ));
+      }
     }
 
     for (final section in [
@@ -2568,6 +2603,13 @@ class TikoConfig {
     final mcpAllowFlaggedTools =
         rawAllowFlagged is bool ? rawAllowFlagged : false;
 
+    // C4 (docs/40) — lazy start server MCP (turn-granularity).
+    final rawLazyStart = mcp['lazy_start'];
+    if (rawLazyStart != null && rawLazyStart is! bool) {
+      issues.add(const ConfigIssue('mcp.lazy_start', 'harus boolean'));
+    }
+    final mcpLazyStart = rawLazyStart is bool ? rawLazyStart : false;
+
     final rawScriptSelfRepair = scriptSec['self_repair'];
     if (rawScriptSelfRepair != null && rawScriptSelfRepair is! bool) {
       issues.add(const ConfigIssue(
@@ -3090,7 +3132,11 @@ class TikoConfig {
       }
     }
 
-    final defaultProvider = str(providersSec['default_chat'], 'mock');
+    var defaultProvider = str(providersSec['default_chat'], 'mock');
+    final presetProvider = presetMap?['provider'];
+    if (presetProvider is String && presetProvider.trim().isNotEmpty) {
+      defaultProvider = presetProvider.trim();
+    }
     if (!providers.containsKey(defaultProvider)) {
       issues.add(ConfigIssue(
         'providers.default_chat',
@@ -3169,6 +3215,10 @@ class TikoConfig {
     // (mode, shell_allowlist, require_confirm, risk_overrides) selalu
     // menang atas preset; preset hanya mengisi celah.
     var secProfile = str(security['profile'], 'strict');
+    final presetSecProfile = presetMap?['security_profile'];
+    if (presetSecProfile is String && presetSecProfile.trim().isNotEmpty) {
+      secProfile = presetSecProfile.trim();
+    }
     if (!const {'strict', 'standard', 'trusted_workspace'}
         .contains(secProfile)) {
       issues.add(ConfigIssue(
@@ -3289,6 +3339,7 @@ class TikoConfig {
       mcpAnswerServerRequests: mcpAnswerServerRequests,
       mcpLazySchemas: mcpLazySchemas,
       mcpAllowFlaggedTools: mcpAllowFlaggedTools,
+      mcpLazyStart: mcpLazyStart,
       scriptSelfRepair: scriptSelfRepair,
       tokenAnomaly: tokenAnomalyCfg,
       idleConsolidation: idleConsolidationCfg,
@@ -3374,6 +3425,7 @@ class TikoConfig {
       sandboxAllowHostExec:
           root['sandbox'] is YamlMap &&
               (root['sandbox'] as YamlMap)['allow_host_exec'] == true,
+      sandboxNetworkProxy: _parseSandboxNetworkProxy(root, issues),
       agentEditLoopVerify:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['edit_loop_verify'] == true,
@@ -4834,7 +4886,7 @@ memory:
 '''.trimLeft();
   }
 
-  static (TikoConfig, List<ConfigIssue>) load(String path) {
+  static (TikoConfig, List<ConfigIssue>) load(String path, {String? preset}) {
     final f = File(path);
     if (!f.existsSync()) {
       final (defaults, _) = parse('');
@@ -4853,14 +4905,14 @@ memory:
           for (final m in applied)
             ConfigIssue(path, 'migrasi skema diterapkan: $m', fatal: false),
         ];
-        final (cfg, parsed) = parse(f.readAsStringSync());
+        final (cfg, parsed) = parse(f.readAsStringSync(), preset: preset);
         return (cfg, [...issues, ...parsed]);
       }
     } on StateError catch (e) {
       final (defaults, _) = parse('');
       return (defaults, [ConfigIssue(path, e.message, fatal: true)]);
     }
-    return parse(f.readAsStringSync());
+    return parse(f.readAsStringSync(), preset: preset);
   }
 
   /// Resolves `env:NAME` to the environment value; returns null when unset.
@@ -4868,5 +4920,49 @@ memory:
     if (ref == null || !ref.startsWith('env:')) return null;
     final v = (env ?? Platform.environment)[ref.substring(4)];
     return (v == null || v.isEmpty) ? null : v;
+  }
+
+  /// C2 (docs/40) — parse `sandbox.network_proxy` (URL proxy atau `env:REF`);
+  /// kosong = perilaku lama (`--network none`). Prefix wajib http://,
+  /// https://, atau socks5:// (issue non-fatal bila tidak valid).
+  static String _parseSandboxNetworkProxy(
+    YamlMap root,
+    List<ConfigIssue> issues,
+  ) {
+    if (root['sandbox'] is! YamlMap) return '';
+    final raw = (root['sandbox'] as YamlMap)['network_proxy'];
+    if (raw == null) return '';
+    if (raw is! String || raw.trim().isEmpty) {
+      issues.add(
+        const ConfigIssue('sandbox.network_proxy', 'harus string URL proxy'),
+      );
+      return '';
+    }
+    var proxy = raw.trim();
+    if (proxy.startsWith('env:')) {
+      final resolved = resolveSecretRef(proxy);
+      if (resolved == null) {
+        issues.add(
+          ConfigIssue(
+            'sandbox.network_proxy',
+            'env ref "$proxy" tidak ter-set di environment — proxy diabaikan',
+          ),
+        );
+        return '';
+      }
+      proxy = resolved;
+    }
+    if (!proxy.startsWith('http://') &&
+        !proxy.startsWith('https://') &&
+        !proxy.startsWith('socks5://')) {
+      issues.add(
+        const ConfigIssue(
+          'sandbox.network_proxy',
+          'harus http://, https://, atau socks5://',
+        ),
+      );
+      return '';
+    }
+    return proxy;
   }
 }

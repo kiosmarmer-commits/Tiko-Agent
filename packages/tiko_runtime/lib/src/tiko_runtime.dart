@@ -972,8 +972,12 @@ class TikoRuntime {
     Map<String, String>? env,
     SkillRegistry? skills,
     SelfLearningEngine? selfLearningEngine,
+
+    /// C7 (docs/40) — nama preset config (section `presets.<nama>`) untuk
+    /// overlay `default_chat` dan security profile, ala Codex profile.
+    String? preset,
   }) async {
-    final (cfg, issues) = TikoConfig.load(configPath);
+    final (cfg, issues) = TikoConfig.load(configPath, preset: preset);
     final fatalIssues = issues.where((issue) => issue.fatal).toList();
     if (fatalIssues.isNotEmpty && !allowInvalidConfig) {
       throw ConfigValidationException(fatalIssues);
@@ -1045,6 +1049,8 @@ class TikoRuntime {
       kind: sandboxKind,
       workspacePath: workspace,
       containerPersistent: cfg.sandboxDockerPersistent,
+      // C2 (docs/40) — proxy jaringan sandbox docker (kosong = none).
+      networkProxy: cfg.sandboxNetworkProxy,
     );
     if (sandboxKind == SandboxKind.none) {
       final cloud = await SandboxRunner.cloudFromEnv(workspacePath: workspace);
@@ -3684,6 +3690,15 @@ class TikoRuntime {
     String? personaPrompt,
     List<Attachment> attachments = const [],
   }) async {
+    // C4 (docs/40) — mcp.lazy_start: server MCP di-start saat interaksi
+    // pertama, bukan saat boot (turn-granularity ala Codex); daemon idle
+    // tidak mem-spawn child MCP. Idempoten via _mcpStarted; kegagalan
+    // start MCP tidak menggagalkan turn.
+    if (config.mcpLazyStart) {
+      try {
+        await toolOps.startMcp();
+      } catch (_) {} // best-effort
+    }
     // Hermes `/btw` (side question): berjalan TANPA lock sesi supaya bisa
     // dijawab sementara turn utama masih aktif — konkurensi dijaga lease
     // terpisah, bukan SessionLock yang tidak re-entrant.
