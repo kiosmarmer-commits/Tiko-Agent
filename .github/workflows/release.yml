@@ -9,14 +9,10 @@ permissions:
   contents: write
 
 jobs:
-  binaries:
-    name: Build release binaries and APK
+  linux:
+    name: Build linux binaries and Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@v5
       - uses: dart-lang/setup-dart@v1
@@ -42,7 +38,7 @@ jobs:
           mkdir -p dist
           dart compile exe apps/tiko/bin/tiko.dart -o dist/tiko-linux-x64
           dart compile exe apps/agentd/bin/agentd.dart -o dist/agentd-linux-x64
-                  dart compile exe apps/simpul/bin/simpul.dart -o dist/simpul-linux-x64
+          dart compile exe apps/simpul/bin/simpul.dart -o dist/simpul-linux-x64
 
       - name: Build Android release APK
         working-directory: apps/agent_flutter
@@ -53,6 +49,90 @@ jobs:
           flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk ../../dist/tiko-agent-android.apk
 
+      - name: Upload dist (linux)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: Build macos binaries (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.13.4
+
+      - name: Resolve workspace dependencies
+        run: dart pub get
+
+      # Nama artifact mengikuti pola scripts/install.sh: <app>-darwin-<arch>.
+      # dart compile exe menarget arsitektur runner; runner macOS saat ini
+      # arm64, jadi hanya tiko-darwin-arm64 yang diproduksi (x64 butuh
+      # runner Intel yang sudah tidak tersedia di GitHub-hosted).
+      - name: Compile release binaries
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          dart compile exe apps/tiko/bin/tiko.dart -o dist/tiko-darwin-arm64
+          dart compile exe apps/agentd/bin/agentd.dart -o dist/agentd-darwin-arm64
+          dart compile exe apps/simpul/bin/simpul.dart -o dist/simpul-darwin-arm64
+
+      - name: Upload dist (macos)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Build windows binaries (x64)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.13.4
+
+      - name: Resolve workspace dependencies
+        run: dart pub get
+
+      - name: Compile release binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          dart compile exe apps/tiko/bin/tiko.dart -o dist/tiko-windows-x64.exe
+          dart compile exe apps/agentd/bin/agentd.dart -o dist/agentd-windows-x64.exe
+          dart compile exe apps/simpul/bin/simpul.dart -o dist/simpul-windows-x64.exe
+
+      - name: Upload dist (windows)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Create GitHub release
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Collect build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Generate build provenance attestations (SLSA)
         uses: actions/attest-build-provenance@v2
         with:
@@ -60,6 +140,12 @@ jobs:
             dist/tiko-linux-x64
             dist/agentd-linux-x64
             dist/simpul-linux-x64
+            dist/tiko-darwin-arm64
+            dist/agentd-darwin-arm64
+            dist/simpul-darwin-arm64
+            dist/tiko-windows-x64.exe
+            dist/agentd-windows-x64.exe
+            dist/simpul-windows-x64.exe
             dist/tiko-agent-android.apk
 
       - name: Create GitHub release
