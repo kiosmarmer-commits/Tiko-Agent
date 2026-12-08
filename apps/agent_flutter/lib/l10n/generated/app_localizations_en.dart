@@ -2724,6 +2724,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get railMemory => 'Memory';
+
+  @override
+  String get stripDetailShow => 'Details';
+
+  @override
+  String get stripDetailHide => 'Hide details';
   }
 
   @override

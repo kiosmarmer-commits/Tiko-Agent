@@ -2728,6 +2728,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get railMemory => 'Memori';
+
+  @override
+  String get stripDetailShow => 'Detail';
+
+  @override
+  String get stripDetailHide => 'Tutup detail';
   }
 
   @override
