@@ -13,6 +13,14 @@ wajib.
 
 ### Added
 
+- Dekomposisi lanjutan `main.dart` (2.314 → **168 baris**): state utama
+  aplikasi `_AgentAppState` (shell, polling, aksi admin, dispatch route)
+  dipindah ke `lib/app_state.dart` sebagai part library — pola part yang
+  sama dengan `tiko_runtime`; entry point kini hanya `main()` + widget
+  `AgentApp`. Skeleton loading bersama `StatusViews.skeletonList` kini
+  dipakai di 6 titik loading halaman (logs list+detail, surfaces detail,
+  agent config) menggantikan spinner `Center` — kontur tata letak terlihat
+  sebelum data siap, konsisten dengan logs/tasks/shell yang sudah skeleton.
 - Aksesibilitas & polish GUI menyeluruh: Semantics `header` pada judul kartu
   (dashboard via `InfoCard`, bot, hook, plugin, provider, channel, job
   otomasi, run misi, section channel/plugin/provider) — screen reader kini

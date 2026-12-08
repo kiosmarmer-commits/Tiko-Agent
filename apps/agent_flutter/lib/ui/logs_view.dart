@@ -45,7 +45,8 @@ class _LogsPageState extends State<LogsPage> {
   @override
   void initState() {
     super.initState();
-    selected = widget.initialName ??
+    selected =
+        widget.initialName ??
         (widget.logs.isNotEmpty ? widget.logs.first.name : null);
     if (selected != null) unawaitedLoad(selected!);
   }
@@ -121,11 +122,11 @@ class _LogsPageState extends State<LogsPage> {
           ),
         ),
         if (widget.error != null)
-            StatusViews.errorBanner(
-              context,
-              widget.error!,
-              onRetry: widget.onRefresh,
-            ),
+          StatusViews.errorBanner(
+            context,
+            widget.error!,
+            onRetry: widget.onRefresh,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: TextField(
@@ -146,81 +147,95 @@ class _LogsPageState extends State<LogsPage> {
               ? StatusViews.skeletonList(context, rows: 8, rowHeight: 44)
               : Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: ListView.builder(
-                  itemCount: files.length,
-                  itemBuilder: (context, i) {
-                    final file = files[i];
-                    return ListTile(
-                      dense: true,
-                      selected: file.name == selected,
-                      leading: const Icon(Icons.article_outlined),
-                      title: Text(file.name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${file.bytes} B',
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onTap: () => select(file.name),
-                    );
-                  },
-                ),
-              ),
-              VerticalDivider(width: 1, color: context.simpulBorder),
-              Expanded(
-                child: loadingContent
-                    ? const Center(child: CircularProgressIndicator())
-                    : contentError != null
-                        ? Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(contentError!,
-                                style:
-                                    TextStyle(color: context.simpulDanger)),
-                          )
-                        : content == null
-                            ? StatusViews.empty(context, message: loc.logsPickFile)
-                            : Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  if (content!.truncated)
-                                    Padding(
-                                      padding: const EdgeInsets.all(8),
-                                      child: Text(
-                                        loc.logsTruncated(content!.bytes),
-                                        style: TextStyle(
-                                            color: context.simpulWarn,
-                                            fontSize: 12),
-                                      ),
-                                    ),
-                                  Expanded(
-                                    child: SingleChildScrollView(
-                                      padding: const EdgeInsets.all(12),
-                                      scrollDirection: Axis.vertical,
-                                      child: SelectionArea(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            for (final line in lines)
-                                              Text(
-                                                line,
-                                                style: const TextStyle(
-                                                  fontFamily: 'monospace',
-                                                  fontSize: 12,
-                                                  height: 1.35,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: ListView.builder(
+                        itemCount: files.length,
+                        itemBuilder: (context, i) {
+                          final file = files[i];
+                          return ListTile(
+                            dense: true,
+                            selected: file.name == selected,
+                            leading: const Icon(Icons.article_outlined),
+                            title: Text(
+                              file.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              '${file.bytes} B',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () => select(file.name),
+                          );
+                        },
+                      ),
+                    ),
+                    VerticalDivider(width: 1, color: context.simpulBorder),
+                    Expanded(
+                      child: loadingContent
+                          ? StatusViews.skeletonList(
+                              context,
+                              rows: 6,
+                              rowHeight: 56,
+                            )
+                          : contentError != null
+                          ? Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Text(
+                                contentError!,
+                                style: TextStyle(color: context.simpulDanger),
+                              ),
+                            )
+                          : content == null
+                          ? StatusViews.empty(
+                              context,
+                              message: loc.logsPickFile,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (content!.truncated)
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Text(
+                                      loc.logsTruncated(content!.bytes),
+                                      style: TextStyle(
+                                        color: context.simpulWarn,
+                                        fontSize: 12,
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-              ),
-            ],
-          ),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.all(12),
+                                    scrollDirection: Axis.vertical,
+                                    child: SelectionArea(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          for (final line in lines)
+                                            Text(
+                                              line,
+                                              style: const TextStyle(
+                                                fontFamily: 'monospace',
+                                                fontSize: 12,
+                                                height: 1.35,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
         ),
       ],
     );
