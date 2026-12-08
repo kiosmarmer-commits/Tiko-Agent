@@ -1322,6 +1322,11 @@ class _AgentAppState extends State<AgentApp> {
                   onSelect: _selectRoute,
                   pendingApprovals: _pendingApprovals,
                   entries: routes,
+                  // Laporan Grok §1: rel kiri menampilkan utas.
+                  sessions: sessions,
+                  currentSession: sessionKey,
+                  onNewChat: _newChatSession,
+                  onSelectSession: _openSessionFromPane,
                   child: AnimatedBuilder(
                     animation: chat,
                     builder: (context, _) => _body(wide: true),
