@@ -310,7 +310,12 @@ class _SidebarState extends State<_Sidebar> {
         return b.updatedAt.compareTo(a.updatedAt);
       });
     if (visible.isEmpty) return const SizedBox.shrink();
+    // Bugfix: pembanding field (day - 1) meleset di tanggal 1 tiap bulan
+    // dan mencampur field kalender UTC dengan lokal — pakai batas tengah
+    // malam lokal (isBefore membandingkan instan, jadi aman lintas zona).
     final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final yesterdayStart = todayStart.subtract(const Duration(days: 1));
     final today = <SessionSummary>[];
     final yesterday = <SessionSummary>[];
     final older = <SessionSummary>[];
@@ -318,13 +323,9 @@ class _SidebarState extends State<_Sidebar> {
       final ts = DateTime.tryParse(session.updatedAt);
       if (ts == null) {
         older.add(session);
-      } else if (ts.year == now.year &&
-          ts.month == now.month &&
-          ts.day == now.day) {
+      } else if (!ts.isBefore(todayStart)) {
         today.add(session);
-      } else if (ts.year == now.year &&
-          ts.month == now.month &&
-          ts.day == now.day - 1) {
+      } else if (!ts.isBefore(yesterdayStart)) {
         yesterday.add(session);
       } else {
         older.add(session);
