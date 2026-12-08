@@ -44,4 +44,39 @@ void main() {
       'sandbox',
     ]));
   });
+
+  test('doctor melaporkan env_manifest yang belum terpenuhi (F3)', () async {
+    final temp = await Directory.systemTemp.createTemp('tiko_doctor_env_');
+    addTearDown(() => temp.delete(recursive: true));
+    final config = File('${temp.path}/broken.yaml');
+    // workspace: . → root workspace = direktori config (temp).
+    await config.writeAsString('workspace: .\nstorage: [this is not valid: yaml');
+    await File('${temp.path}/tiko.env.yaml').writeAsString(
+      'binaries:\n  - biner-tidak-ada-doctor-xyz\n',
+    );
+
+    final runtime = await TikoRuntime.create(configPath: config.path, allowInvalidConfig: true);
+    addTearDown(runtime.approvals.close);
+    addTearDown(runtime.events.close);
+
+    final checks = await runtime.doctor();
+    final env = checks.firstWhere((check) => check.name == 'env_manifest');
+    expect(env.status, CheckStatus.warn);
+    expect(env.detail, contains('biner-tidak-ada-doctor-xyz'));
+  });
+
+  test('doctor: tanpa tiko.env.yaml → env_manifest ok (opsional)', () async {
+    final temp = await Directory.systemTemp.createTemp('tiko_doctor_env2_');
+    addTearDown(() => temp.delete(recursive: true));
+    final config = File('${temp.path}/broken.yaml');
+    await config.writeAsString('workspace: .\nstorage: [this is not valid: yaml');
+
+    final runtime = await TikoRuntime.create(configPath: config.path, allowInvalidConfig: true);
+    addTearDown(runtime.approvals.close);
+    addTearDown(runtime.events.close);
+
+    final checks = await runtime.doctor();
+    final env = checks.firstWhere((check) => check.name == 'env_manifest');
+    expect(env.status, CheckStatus.ok);
+  });
 }

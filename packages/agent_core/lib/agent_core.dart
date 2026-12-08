@@ -44,6 +44,7 @@ export 'src/bot_mode_gate.dart';
 export 'src/plugin_system.dart';
 export 'src/plugin_consent.dart';
 export 'src/plugin_process.dart';
+export 'src/plugin_bundle.dart';
 export 'src/compactor.dart';
 export 'src/token_baseline.dart';
 export 'src/router.dart';

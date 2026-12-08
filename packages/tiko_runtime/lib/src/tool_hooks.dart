@@ -96,7 +96,8 @@ class HookedToolExecutor implements ToolExecutor {
     return result;
   }
 
-  /// Null = lanjutkan; non-null = tolak (hanya fase pre, exit 2).
+  /// Null = lanjutkan; non-null = tolak (fase pre: kontrak stdout JSON
+  /// F1/docs/36, atau legacy exit 2).
   Future<ToolResult?> _runHook(
     ToolHookRuleConfig rule,
     ToolCall call, {
@@ -105,19 +106,37 @@ class HookedToolExecutor implements ToolExecutor {
     int? durationMs,
   }) async {
     try {
-      final code = await _runScript(
+      final (code, stdout) = await _runScript(
         rule,
         call,
         phase: phase,
         ok: ok,
         durationMs: durationMs,
       );
-      if (phase == 'pre' && code == 2) {
-        return ToolResult(
-          callId: call.id,
-          content: 'Tool call ditolak oleh tool hook (exit 2): ${rule.script}',
-          isError: true,
-        );
+      if (phase == 'pre') {
+        // F1 (docs/36) — kontrak stdout JSON (paritas Claude Code):
+        // `{"decision":"deny","reason":...}` menolak dengan alasan;
+        // `{"decision":"allow"}` mengizinkan eksplisit. Tanpa JSON,
+        // perilaku legacy exit 2 tetap berlaku.
+        final decision = parseHookDecision(stdout);
+        if (decision != null) {
+          if (decision.deny) {
+            return ToolResult(
+              callId: call.id,
+              content: 'Tool call ditolak oleh tool hook (${rule.script}): '
+                  '${decision.reason ?? "alasan tidak diberikan"}',
+              isError: true,
+            );
+          }
+          return null;
+        }
+        if (code == 2) {
+          return ToolResult(
+            callId: call.id,
+            content: 'Tool call ditolak oleh tool hook (exit 2): ${rule.script}',
+            isError: true,
+          );
+        }
       }
     } catch (error) {
       events.emit('tool.hook_error', {
@@ -129,7 +148,9 @@ class HookedToolExecutor implements ToolExecutor {
     return null;
   }
 
-  Future<int> _runScript(
+  /// Return `(exitCode, stdout)` — stdout fase pre dipakai untuk kontrak
+  /// keputusan JSON (paritas Claude Code); fase post tetap mengabaikannya.
+  Future<(int, String)> _runScript(
     ToolHookRuleConfig rule,
     ToolCall call, {
     required String phase,
@@ -162,13 +183,60 @@ class HookedToolExecutor implements ToolExecutor {
         ...rule.env,
       },
     );
-    unawaited(proc.stdout.drain<void>());
     unawaited(proc.stderr.drain<void>());
+    final stdoutFuture = proc.stdout.transform(utf8.decoder).join();
     try {
-      return await proc.exitCode.timeout(Duration(seconds: rule.timeoutSec));
+      final code =
+          await proc.exitCode.timeout(Duration(seconds: rule.timeoutSec));
+      final stdout = await stdoutFuture;
+      return (code, stdout);
     } on TimeoutException {
       proc.kill();
+      await stdoutFuture.catchError((Object _) => '');
       throw StateError('tool hook melebihi timeout ${rule.timeoutSec}s');
     }
+  }
+}
+
+/// Keputusan hook fase pre dari stdout JSON (F1, docs/36).
+class HookDecision {
+  const HookDecision({required this.deny, this.reason});
+
+  /// True = tolak tool call; false = izinkan eksplisit.
+  final bool deny;
+
+  /// Alasan penolakan (dari field `reason`/`message`).
+  final String? reason;
+}
+
+/// Parse stdout hook fase pre sebagai kontrak keputusan (paritas Claude
+/// Code PreToolUse): `{"decision":"deny"|"block","reason":...}` menolak,
+/// `{"decision":"allow"|"approve"}` mengizinkan eksplisit. Return null bila
+/// stdout kosong, bukan JSON object, atau `decision` tidak dikenal —
+/// pemanggil kemudian memakai perilaku legacy exit-code.
+HookDecision? parseHookDecision(String stdout) {
+  final trimmed = stdout.trim();
+  if (trimmed.isEmpty || !trimmed.startsWith('{')) return null;
+  try {
+    final decoded = jsonDecode(trimmed);
+    if (decoded is! Map) return null;
+    final decision = decoded['decision'];
+    if (decision is! String) return null;
+    switch (decision) {
+      case 'deny':
+      case 'block':
+        return HookDecision(
+          deny: true,
+          reason: (decoded['reason'] ?? decoded['message'])?.toString(),
+        );
+      case 'allow':
+      case 'approve':
+        return const HookDecision(deny: false);
+      default:
+        return null;
+    }
+  } catch (_) {
+    // stdout bukan JSON valid — fallback ke perilaku legacy exit-code.
+    return null; // best-effort
   }
 }

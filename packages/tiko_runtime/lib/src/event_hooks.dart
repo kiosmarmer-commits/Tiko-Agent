@@ -28,6 +28,27 @@ typedef HookToolRunner = Future<Map<String, dynamic>> Function(
   Map<String, dynamic> args,
 );
 
+/// Hasil gate lifecycle (F1, docs/36 — paritas Claude Code
+/// UserPromptSubmit/SessionStart): [blocked] menolak aksi dengan alasan;
+/// [additionalContext] di-inject sebagai blok konteks turn.
+class HookGateResult {
+  const HookGateResult({
+    this.blocked = false,
+    this.reason,
+    this.additionalContext,
+  });
+
+  /// True = tolak aksi (prompt/user prompt) dengan [reason].
+  final bool blocked;
+
+  /// Alasan penolakan dari field `reason`/`message` stdout JSON.
+  final String? reason;
+
+  /// Konteks tambahan dari `hookSpecificOutput.additionalContext`,
+  /// `additional_context`, atau stdout plain non-kosong (maks 4000 char).
+  final String? additionalContext;
+}
+
 class HookExecutor {
 
   final EventBus events;
@@ -81,6 +102,55 @@ class HookExecutor {
       'rules': <Map<String, dynamic>>[for (final r in rules) r.toJson()],
       'stats': stats,
     };
+  }
+
+  /// Gate lifecycle sinkron (F1, docs/36): jalankan aturan script yang cocok
+  /// dengan [event] secara berurutan; stdout script diparse sebagai kontrak
+  /// gate — `{"decision":"block","reason":...}` = tolak (langsung return,
+  /// aturan berikutnya tidak dijalankan), `hookSpecificOutput.additionalContext`
+  /// / `additional_context` / stdout plain non-kosong = konteks tambahan.
+  /// Fail-open: script gagal (exit non-0, timeout, hilang) TIDAK pernah
+  /// menolak — diobservasi via stat + event `hook.gate_error`. Aturan tanpa
+  /// target script (webhook/prompt/mcp_tool) dilewati gate.
+  Future<HookGateResult> runGate(String event, Map<String, dynamic> data) async {
+    final matching = <int, HookRuleConfig>{
+      for (var i = 0; i < _rules.length; i++)
+        if (_rules[i].event == '*' || _rules[i].event == event) i: _rules[i],
+    };
+    if (matching.isEmpty) return const HookGateResult();
+    final contexts = <String>[];
+    for (final entry in matching.entries) {
+      final rule = entry.value;
+      if (rule.script == null || rule.script!.trim().isEmpty) continue;
+      final statKey = 'gate[$event]:${entry.key}';
+      try {
+        final (code, stdout) = await _runScript(rule, TikoEvent(event, data));
+        if (code != 0) {
+          _record(statKey, ok: false, error: 'exit $code');
+          events.emit('hook.gate_error', {
+            'event': event,
+            'rule': entry.key,
+            'error': 'exit $code',
+          });
+          continue;
+        }
+        _record(statKey, ok: true);
+        final parsed = parseGateOutput(stdout);
+        if (parsed.blocked) return parsed;
+        if (parsed.additionalContext != null) {
+          contexts.add(parsed.additionalContext!);
+        }
+      } catch (error) {
+        _record(statKey, ok: false, error: '$error');
+        events.emit('hook.gate_error', {
+          'event': event,
+          'rule': entry.key,
+          'error': '$error',
+        });
+      }
+    }
+    if (contexts.isEmpty) return const HookGateResult();
+    return HookGateResult(additionalContext: contexts.join('\n'));
   }
 
   /// Uji satu aturan dengan event sintetis `hook.test` (GUI SETTINGS-HOOKS):
@@ -264,7 +334,9 @@ class HookExecutor {
     }
   }
 
-  Future<void> _runScript(HookRuleConfig rule, TikoEvent ev) async {
+  /// Return `(exitCode, stdout)` — stdout dipakai kontrak gate (F1) dan
+  /// tetap diabaikan untuk handler hook fire-and-forget biasa.
+  Future<(int, String)> _runScript(HookRuleConfig rule, TikoEvent ev) async {
     final scriptPath = rule.script!;
     final workspaceAbs = p.normalize(p.absolute(workspace));
     final abs = p.normalize(p.join(workspaceAbs, scriptPath));
@@ -288,17 +360,57 @@ class HookExecutor {
         ...rule.env,
       },
     );
-    unawaited(proc.stdout.drain<void>());
     unawaited(proc.stderr.drain<void>());
+    final stdoutFuture = proc.stdout.transform(utf8.decoder).join();
     int code;
     try {
       code = await proc.exitCode.timeout(Duration(seconds: rule.timeoutSec));
     } on TimeoutException {
       proc.kill();
+      await stdoutFuture.catchError((Object _) => '');
       throw StateError('hook melebihi timeout ${rule.timeoutSec}s');
     }
+    final stdout = await stdoutFuture;
     if (code != 0) {
       throw StateError('script hook exit code $code');
     }
+    return (code, stdout);
   }
+}
+
+/// Parse stdout gate lifecycle (F1, docs/36) menjadi [HookGateResult]:
+/// JSON `decision` block/deny = tolak; JSON `hookSpecificOutput.additionalContext`
+/// atau `additional_context` = konteks; stdout plain non-kosong = konteks
+/// (paritas Claude Code UserPromptSubmit, di-clamp 4000 char).
+HookGateResult parseGateOutput(String stdout) {
+  final trimmed = stdout.trim();
+  if (trimmed.isEmpty) return const HookGateResult();
+  if (trimmed.startsWith('{')) {
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map) {
+        final decision = decoded['decision'];
+        if (decision == 'block' || decision == 'deny') {
+          return HookGateResult(
+            blocked: true,
+            reason: (decoded['reason'] ?? decoded['message'])?.toString(),
+          );
+        }
+        final spec = decoded['hookSpecificOutput'];
+        final ctx = spec is Map
+            ? spec['additionalContext']
+            : decoded['additional_context'];
+        if (ctx is String && ctx.trim().isNotEmpty) {
+          return HookGateResult(additionalContext: ctx.trim());
+        }
+        return const HookGateResult();
+      }
+    } catch (_) {
+      // bukan JSON valid — jatuh ke perlakuan plain-text di bawah.
+    }
+  }
+  final clamped = trimmed.length > 4000
+      ? '${trimmed.substring(0, 4000)}…'
+      : trimmed;
+  return HookGateResult(additionalContext: clamped);
 }

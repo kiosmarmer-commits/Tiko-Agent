@@ -13,6 +13,24 @@ wajib.
 
 ### Added
 
+- Paritas Codex (docs/37): **(F1)** lifecycle hook deny/rewrite ala Claude
+  Code — kontrak stdout JSON pada tool hook fase `pre`
+  (`{"decision":"deny","reason":...}` menolak dengan alasan,
+  `{"decision":"allow"}` mengizinkan eksplisit; legacy exit 2 tetap jalan),
+  gate lifecycle sinkron `HookExecutor.runGate` untuk event
+  `user_prompt_submit` (tiap turn user; blocked → prompt ditolak dengan
+  alasan + event `user_prompt.blocked`) dan `session_start` (turn pertama
+  sesi), konteks tambahan (`additionalContext` / stdout plain) digabung ke
+  blok `[HOOK PROMPT]` turn yang sama, plus event `context.pre_compact`
+  sebelum kompaksi manual; **(F3)** manifest environment opsional
+  `tiko.env.yaml` di workspace (binaries/env/files) divalidasi `tiko doctor`
+  (check `env_manifest`, fail-open); **(F4)** plugin bundle
+  `.tiko/plugins/<nama>/.tiko-plugin.yaml` (skill + hook + referensi MCP,
+  validasi kontrak sama dengan config, fail-open per bundle, MCP digabung
+  dedup by id); **(F5)** `forkSession` — fork/duplicate sesi opsional
+  membuat worktree git tertaut (`agent.session_fork_worktree`, default
+  OFF) dengan pemetaan durabel `session_worktrees.json` + event
+  `session.forked`.
 - Paritas Claude Code (docs/26 §7): **(P1)** handler hook baru `prompt`
   (teks di-inject sebagai blok `[HOOK PROMPT]` ke konteks turn berikutnya
   sesi pemicu, antrian per sesi maks 10) dan `mcp_tool` (panggil tool
