@@ -4538,6 +4538,54 @@ abstract class AppLocalizations {
   /// **'Working {seconds} s · {count} tool(s)'**
   String chatWorkingSummary(int seconds, int count);
 
+  /// No description provided for @railConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get railConversations;
+
+  /// No description provided for @railNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get railNewChat;
+
+  /// No description provided for @railSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search conversations'**
+  String get railSearchHint;
+
+  /// No description provided for @railToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get railToday;
+
+  /// No description provided for @railYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get railYesterday;
+
+  /// No description provided for @railOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Older'**
+  String get railOlder;
+
+  /// No description provided for @railWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get railWork;
+
+  /// No description provided for @railMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get railMemory;
+
   /// No description provided for @chatComposing.
   ///
   /// In id, this message translates to:
