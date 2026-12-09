@@ -69,6 +69,58 @@ Stream<Map<String, dynamic>> decodeBedrockEventStream(
   }
 }
 
+/// Encoder satu frame eventstream AWS (kebalikan decoder di atas) untuk
+/// `invoke-with-response-stream` (uji) dan `invoke-with-bidirectional-stream`
+/// (klien kirim event). Header didukung: bool (tipe 0/1), int (tipe 4,
+/// Int32 BE), dan selain itu dikirim sebagai string (tipe 7, len u16 BE).
+/// Payload di-encode JSON UTF-8; bila [payload] null frame tanpa payload.
+/// Struktur frame identik dengan yang diverifikasi decoder: prelude CRC atas
+/// 8 byte pertama, message CRC atas seluruh frame minus 4 byte terakhir.
+List<int> encodeBedrockEventStreamFrame({
+  Map<String, Object?> headers = const {},
+  Object? payload,
+}) {
+  final headerBytes = <int>[];
+  for (final e in headers.entries) {
+    final name = utf8.encode(e.key);
+    headerBytes.add(name.length);
+    headerBytes.addAll(name);
+    final value = e.value;
+    switch (value) {
+      case true:
+        headerBytes.add(0);
+      case false:
+        headerBytes.add(1);
+      case final int v:
+        headerBytes.add(4);
+        final bd = ByteData(4)..setInt32(0, v);
+        headerBytes.addAll(bd.buffer.asUint8List());
+      default:
+        final raw = utf8.encode(value.toString());
+        headerBytes.add(7);
+        headerBytes.add((raw.length >> 8) & 0xFF);
+        headerBytes.add(raw.length & 0xFF);
+        headerBytes.addAll(raw);
+    }
+  }
+  final payloadBytes = payload == null
+      ? const <int>[]
+      : utf8.encode(payload is String ? payload : jsonEncode(payload));
+  final totalLen = 12 + headerBytes.length + payloadBytes.length + 4;
+  final prelude = ByteData(12)
+    ..setUint32(0, totalLen)
+    ..setUint32(4, headerBytes.length);
+  prelude.setUint32(8, crc32(prelude.buffer.asUint8List().sublist(0, 8)));
+  final frame = <int>[
+    ...prelude.buffer.asUint8List(),
+    ...headerBytes,
+    ...payloadBytes,
+  ];
+  final crc = ByteData(4)..setUint32(0, crc32(frame));
+  frame.addAll(crc.buffer.asUint8List());
+  return frame;
+}
+
 /// Header eventstream: name_len:u8 + name + value_type:u8 + value.
 /// Tipe yang dipakai Bedrock: 0 true, 1 false, 2 byte, 3 short, 4 int,
 /// 5 long, 6 bytearray (len:u16), 7 string (len:u16), 8 timestamp (i64).

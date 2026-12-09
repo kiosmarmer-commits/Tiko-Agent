@@ -45,6 +45,86 @@ class TikoRemoteClient {
   final String baseUrl;
   final String token;
 
+  /// Helper HTTP JSON bersama (remote cloud agent, docs/49): HttpClient baru
+  /// per panggilan, Bearer token, force close di finally — pola sama dengan
+  /// metode-metode di atas. Return null bila [allowNotFound] dan 404.
+  Future<Map<String, dynamic>?> _requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Duration timeout = const Duration(seconds: 8),
+    bool allowNotFound = false,
+  }) async {
+    final client = HttpClient();
+    try {
+      final request = method == 'POST'
+          ? await client.postUrl(Uri.parse('$baseUrl$path'))
+          : await client.getUrl(Uri.parse('$baseUrl$path'));
+      request.headers.set('Authorization', 'Bearer $token');
+      if (body != null) {
+        request.headers.contentType = ContentType.json;
+        request.write(jsonEncode(body));
+      }
+      final res = await request.close().timeout(timeout);
+      final text = await res.transform(utf8.decoder).join();
+      if (res.statusCode == 404 && allowNotFound) return null;
+      if (res.statusCode >= 400) {
+        throw HttpException('HTTP ${res.statusCode}: $text');
+      }
+      return Map<String, dynamic>.from(jsonDecode(text) as Map);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _requestList(
+    String path, {
+    String key = 'items',
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    final json = await _requestJson('GET', path, timeout: timeout);
+    final items = (json?[key] as List<dynamic>? ?? const [])
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+    return items;
+  }
+
+  /// Remote cloud agent (docs/49): status daemon `GET /v1/status`.
+  /// Null bila 404 / daemon tidak melaporkan status.
+  Future<Map<String, dynamic>?> status() =>
+      _requestJson('GET', '/v1/status', allowNotFound: true);
+
+  /// Daftar sesi `GET /v1/sessions`.
+  Future<List<Map<String, dynamic>>> sessions() =>
+      _requestList('/v1/sessions', key: 'sessions');
+
+  /// Snapshot swarm `GET /v1/swarm/snapshot`; null bila belum ada run.
+  Future<Map<String, dynamic>?> swarmSnapshot() =>
+      _requestJson('GET', '/v1/swarm/snapshot', allowNotFound: true);
+
+  /// Daftar bot team `GET /v1/teams`.
+  Future<List<Map<String, dynamic>>> teams() =>
+      _requestList('/v1/teams', key: 'teams');
+
+  /// Mulai run team `POST /v1/teams/run` (body: goal, team?, max_concurrency?).
+  Future<Map<String, dynamic>> teamRun(Map<String, dynamic> body) async {
+    final json = await _requestJson('POST', '/v1/teams/run', body: body);
+    return json ?? const <String, dynamic>{};
+  }
+
+  /// Batalkan run team `POST /v1/teams/runs/cancel` (body: run_id).
+  Future<Map<String, dynamic>> cancelTeamRun(Map<String, dynamic> body) async {
+    final json =
+        await _requestJson('POST', '/v1/teams/runs/cancel', body: body);
+    return json ?? const <String, dynamic>{};
+  }
+
+  /// Log/event terbaru `GET /v1/events?limit=N`.
+  Future<List<Map<String, dynamic>>> events({int? limit}) async {
+    final q = limit == null ? '' : '?limit=$limit';
+    return _requestList('/v1/events$q', key: 'events');
+  }
+
   Future<bool> health() async {
     final client = HttpClient();
     try {
