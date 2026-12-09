@@ -103,7 +103,7 @@ class A2aExtension {
 /// - Body dibatasi [maxBodyBytes]; payload non-JSON → `-32700`; method tak
 ///   dikenal → `-32601`; handler gagal → task state `failed` (bukan crash).
 
-typedef A2aProgressEmit = Future<void> Function(Map<String, dynamic> data);
+typedef A2aProgressEmit = void Function(Map<String, dynamic> data);
 
 /// Sink progres fine-grained untuk satu task A2A.
 ///
@@ -111,8 +111,8 @@ typedef A2aProgressEmit = Future<void> Function(Map<String, dynamic> data);
 /// selama turn berjalan; server memancarkan event SSE `status-update` state
 /// `working` dengan message parts `kind: data`. Delta teks di-buffer (≥120
 /// karakter atau saat flush) supaya kecil kemungkinan membanjiri klien;
-/// event tool/fase dikirim seketika. Semua pengiriman fire-and-forget —
-/// kegagalan jaringan tidak pernah menggagalkan handler.
+/// event tool/fase dikirim seketika. Tulis bersifat sinkron FIFO tanpa
+/// await flush — kegagalan jaringan tidak pernah menggagalkan handler.
 class A2aProgressSink {
   A2aProgressSink({required A2aProgressEmit emit}) : _emit = emit;
 
@@ -121,10 +121,10 @@ class A2aProgressSink {
   int _buffered = 0;
   static const int _flushThreshold = 120;
 
-  void toolStart(String toolName) => _fire({'progress': 'tool_start',
-      'tool': toolName});
+  void toolStart(String toolName) =>
+      _emit({'progress': 'tool_start', 'tool': toolName});
 
-  void phase(String label) => _fire({'progress': 'phase', 'label': label});
+  void phase(String label) => _emit({'progress': 'phase', 'label': label});
 
   void textDelta(String delta) {
     _textBuffer.write(delta);
@@ -139,11 +139,7 @@ class A2aProgressSink {
     final text = _textBuffer.toString();
     _textBuffer.clear();
     _buffered = 0;
-    _fire({'progress': 'text', 'text': text});
-  }
-
-  void _fire(Map<String, dynamic> data) {
-    unawaited(_emit(data));
+    _emit({'progress': 'text', 'text': text});
   }
 }
 
@@ -596,10 +592,11 @@ class A2aHttpServer {
         await response.flush();
       }
 
-      // Progres fine-grained: fire-and-forget dengan flush async; urutan
-      // tulis tetap FIFO karena response.write sinkron dieksekusi saat
-      // pemanggilan. Kegagalan flush (klien putus) tidak menggagalkan task.
-      Future<void> emitProgress(Map<String, dynamic> data) async {
+      // Progres fine-grained: tulis sinkron FIFO TANPA await flush sendiri
+      // (flush konkuren pada HttpResponse yang sama bisa menggantung; yang
+      // men-flag data keluar adalah `await emit(...)` alur utama, dan
+      // bufferOutput=false langsung mengalirkan tiap tulisan).
+      void emitProgress(Map<String, dynamic> data) {
         if (events.isClosed) return;
         final result = {
           'taskId': taskId,
@@ -625,7 +622,6 @@ class A2aHttpServer {
             : result;
         try {
           response.write('data: ${jsonEncode(payload)}\n\n');
-          await response.flush();
         } catch (_) {
           // best-effort: klien bisa saja sudah putus
         }

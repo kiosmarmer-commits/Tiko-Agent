@@ -18,9 +18,11 @@ docs/46 menutup kedua gap ini.
   - `textDelta(String delta)` — delta teks (di-buffer ≥120 karakter, atau
     terkirim saat `flush()` sebelum event terminal/artifact).
   - `phase(String label)` — penanda fase bebas (mis. "menganalisa").
-  Semua pengiriman fire-and-forget; kegagalan jaringan tidak pernah
-  menggagalkan handler (best-effort, `response.write` sinkron menjaga urutan
-  FIFO, `flush()` async ditangkap).
+  Penulisan ke response bersifat sinkron FIFO tanpa `await flush()` sendiri
+  (flush konkuren pada HttpResponse yang sama bisa menggantung; data
+  didorong keluar oleh `await emit(...)` alur utama, dan `bufferOutput =
+  false` langsung mengalirkan tiap tulisan) — kegagalan jaringan tidak
+  pernah menggagalkan handler.
 - `A2aHttpServer.fineGrainedHandler` (opsional, additive) — bila diisi,
   menggantikan `handler` dan menerima `A2aProgressSink? progress`. Path
   non-streaming (`message/send`) memberi sink null.

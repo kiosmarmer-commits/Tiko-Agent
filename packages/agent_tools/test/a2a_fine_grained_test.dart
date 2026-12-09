@@ -162,6 +162,9 @@ void main() {
   });
 
   test('A2aHttpServer tanpa handler mana pun gagal assert', () {
-    expect(() => A2aHttpServer(port: 0), throwsArgumentError);
+    expect(
+      () => A2aHttpServer(port: 0),
+      throwsA(isA<AssertionError>()),
+    );
   });
 }
