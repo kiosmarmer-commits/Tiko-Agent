@@ -50,7 +50,8 @@ void main() {
               AppRoute.toolHooks, AppRoute.agentConfig,
               AppRoute.integrations,
               AppRoute.settings, AppRoute.mission,
-              AppRoute.missionBoard});
+              AppRoute.missionBoard, AppRoute.swarm,
+              AppRoute.mcpMarketplace});
     });
   });
 

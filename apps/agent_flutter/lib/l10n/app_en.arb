@@ -1235,7 +1235,7 @@
   "noArtifactListing": "No artifacts listing yet.",
   "upOneLevel": ".. (up)",
   "chatTyping": "Writing…",
-    "chatElapsed": "{seconds} s",
+  "chatElapsed": "{seconds} s",
   "@chatElapsed": {},
   "chatStepThinking": "Thinking…",
   "@chatStepThinking": {},
@@ -1253,30 +1253,30 @@
   "@chatStepMcp": {},
   "chatProgressRatio": "{done}/{total} steps",
   "@chatProgressRatio": {},
-    "chatWorkingSummary": "Working {seconds} s · {count} tool(s)",
-    "@chatWorkingSummary": {},
-      "railConversations": "Conversations",
-      "@railConversations": {},
-      "railNewChat": "New chat",
-      "@railNewChat": {},
-      "railSearchHint": "Search conversations",
-      "@railSearchHint": {},
-      "railToday": "Today",
-      "@railToday": {},
-      "railYesterday": "Yesterday",
-      "@railYesterday": {},
-      "railOlder": "Older",
-      "@railOlder": {},
-      "railWork": "Work",
-      "@railWork": {},
-      "railMemory": "Memory",
-      "@railMemory": {},
-      "railNoResults": "No matching conversations",
-      "@railNoResults": {},
-        "stripDetailShow": "Details",
-        "@stripDetailShow": {},
-        "stripDetailHide": "Hide details",
-        "@stripDetailHide": {},
+  "chatWorkingSummary": "Working {seconds} s · {count} tool(s)",
+  "@chatWorkingSummary": {},
+  "railConversations": "Conversations",
+  "@railConversations": {},
+  "railNewChat": "New chat",
+  "@railNewChat": {},
+  "railSearchHint": "Search conversations",
+  "@railSearchHint": {},
+  "railToday": "Today",
+  "@railToday": {},
+  "railYesterday": "Yesterday",
+  "@railYesterday": {},
+  "railOlder": "Older",
+  "@railOlder": {},
+  "railWork": "Work",
+  "@railWork": {},
+  "railMemory": "Memory",
+  "@railMemory": {},
+  "railNoResults": "No matching conversations",
+  "@railNoResults": {},
+  "stripDetailShow": "Details",
+  "@stripDetailShow": {},
+  "stripDetailHide": "Hide details",
+  "@stripDetailHide": {},
   "chatComposing": "Composing…",
   "chatTurnStopped": "(turn stopped)",
   "chatTurnDone": "(done)",
@@ -2420,5 +2420,81 @@
   "uiuxSectionBehavior": "Behavior",
   "uiuxAlwaysAllowSession": "Always allow \"{tool}\" this session",
   "uiuxSessionAllowApplied": "\"{tool}\" will be auto-approved this session",
-  "uiuxApprovalKeysHint": "Keyboard: Y approve · N deny (top request)"
+  "uiuxApprovalKeysHint": "Keyboard: Y approve · N deny (top request)",
+  "swarmBoardTitle": "Swarm board",
+  "swarmBoardSubtitle": "{count} runs recorded",
+  "@swarmBoardSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swarmBoardEmpty": "No swarm runs yet. Run a bot team to get started.",
+  "swarmBoardEmptyLoading": "Loading swarm board…",
+  "swarmBoardNodeCount": "{count} nodes",
+  "@swarmBoardNodeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpMarketTitle": "MCP Marketplace",
+  "mcpMarketSubtitle": "Search and install MCP servers from the official registry",
+  "mcpMarketSearchLabel": "Search keyword",
+  "mcpMarketSearchButton": "Search",
+  "mcpMarketEmpty": "Search for MCP servers to get started.",
+  "mcpMarketNoResult": "No matching MCP servers.",
+  "mcpMarketPreviewShort": "Preview",
+  "mcpMarketPreviewTitle": "Preview {name}",
+  "@mcpMarketPreviewTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketAllowLabel": "Tool allowlist (comma-separated, required)",
+  "mcpMarketRiskLabel": "Risk level",
+  "mcpMarketPreviewButton": "Preview config",
+  "mcpMarketAllowRequired": "Tool allowlist is required.",
+  "mcpMarketPreviewFailed": "Preview failed: {error}",
+  "@mcpMarketPreviewFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketInstallTitle": "Install {id}",
+  "@mcpMarketInstallTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketInstallButton": "Install",
+  "mcpMarketInstalled": "Server {id} installed.",
+  "@mcpMarketInstalled": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketInstallFailed": "Failed to install {id}: {error}",
+  "@mcpMarketInstallFailed": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "navRouteSwarm": "Swarm board",
+  "navRouteMcpMarketplace": "MCP Marketplace"
 }

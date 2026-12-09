@@ -49,6 +49,8 @@ import 'ui/mission_board_view.dart';
 import 'ui/mission_control_view.dart';
 import 'ui/research_view.dart';
 import 'ui/teams_view.dart';
+import 'ui/swarm_board_view.dart';
+import 'ui/mcp_marketplace_view.dart';
 import 'ui/runs_page.dart';
 import 'ui/surfaces_view.dart';
 import 'ui/security_view.dart';

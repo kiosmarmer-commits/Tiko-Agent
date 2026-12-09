@@ -103,6 +103,8 @@ class HttpApiServer {
     this.providersProvider,
     this.providerModels,
     this.sessionProviderSetter,
+    this.voiceTtsProvider,
+    this.voiceTtsProvidersProvider,
     this.providerConfigProvider,
     this.providerConfigWriter,
     this.providerConfigDeleter,
@@ -112,6 +114,8 @@ class HttpApiServer {
     this.mcpConfigProvider,
     this.mcpConfigWriter,
     this.mcpConfigDeleter,
+    this.mcpRegistrySearchHandler,
+    this.mcpRegistryPreviewHandler,
     this.mcpEnabledSetter,
     this.toolEnabledSetter,
     this.agentConfigProvider,
@@ -1356,6 +1360,24 @@ class HttpApiServer {
   /// [model] null/'' berarti pakai model default provider.
   final Future<bool> Function(String sessionId, String providerArg,
       String? model)? sessionProviderSetter;
+
+  /// Voice callbacks (fase 55 — katalog TTS + sintesis). Null → endpoint
+  /// terkait merespons 501 not_implemented (voice off = permukaan nol).
+  final Future<List<int>> Function(String text, String? voice, String? model)?
+      voiceTtsProvider;
+
+  final Future<List<Map<String, dynamic>>> Function()?
+      voiceTtsProvidersProvider;
+
+  /// MCP Registry marketplace callbacks (GUI): pencarian read-only + preview
+  /// snippet. Instalasi tetap lewat [mcpConfigWriter] (`POST /v1/mcp/config`)
+  /// — anti rug-pull: GUI mengotomatiskan copy-paste, bukan menulis config
+  /// di luar jalur yang diaudit. Null → 501.
+  final Future<Map<String, dynamic>> Function(String query, int limit,
+      String? name)? mcpRegistrySearchHandler;
+
+  final Future<Map<String, dynamic>> Function(String name, List<String> allow,
+      String risk, bool enabled)? mcpRegistryPreviewHandler;
 
   /// Provider config manager callbacks (GUI-P0 wizard): snapshot config
   /// `providers.chat`, upsert/hapus entry (atomic + revisi), probe koneksi,
@@ -3217,6 +3239,57 @@ class HttpApiServer {
               'model': model.trim(),
           });
         }
+        // Voice (fase 55 — docs/23 §5b.6): katalog provider TTS + sintesis.
+        // Callback null (voice off) → 501 not_implemented (fail-closed).
+      } else if (path == '/v1/voice/tts/providers' && req.method == 'GET') {
+        if (voiceTtsProvidersProvider == null) {
+          _error(req, 501, 'not_implemented', 'voice tidak dikonfigurasi');
+          return;
+        }
+        _json(req, {'providers': await voiceTtsProvidersProvider!()});
+      } else if (path == '/v1/voice/tts' && req.method == 'POST') {
+        if (voiceTtsProvider == null) {
+          _error(req, 501, 'not_implemented', 'voice tidak dikonfigurasi');
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final text = body['text'];
+        final voice = body['voice'];
+        final model = body['model'];
+        if (text is! String || text.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'text wajib diisi');
+          return;
+        }
+        if (text.length > 4096) {
+          _error(req, 400, 'invalid_request', 'text maks 4096 karakter');
+          return;
+        }
+        if (voice != null && voice is! String) {
+          _error(req, 400, 'invalid_request', 'voice harus berupa string');
+          return;
+        }
+        if (model != null && model is! String) {
+          _error(req, 400, 'invalid_request', 'model harus berupa string');
+          return;
+        }
+        try {
+          final audio = await voiceTtsProvider!(
+            text,
+            voice is String && voice.trim().isNotEmpty ? voice.trim() : null,
+            model is String && model.trim().isNotEmpty ? model.trim() : null,
+          );
+          _json(req, {
+            'ok': true,
+            'audio_base64': base64Encode(audio),
+            'bytes': audio.length,
+            'format': 'mp3',
+          });
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } catch (e) {
+          _error(req, 502, 'upstream_error', 'TTS gagal: $e');
+        }
         // Provider config wizard endpoints (GUI-P0): CRUD `providers.chat`
         // + probe koneksi + katalog preset. Callback null → 501.
       } else if (path == '/v1/providers/config' && req.method == 'GET') {
@@ -3330,6 +3403,60 @@ class HttpApiServer {
                   'mcp config manager not configured',
                 )));
         _json(req, snapshot);
+      } else if (path == '/v1/mcp/registry/search' &&
+          req.method == 'GET') {
+        if (mcpRegistrySearchHandler == null) {
+          _error(req, 501, 'not_implemented',
+              'mcp registry marketplace not configured');
+          return;
+        }
+        final q = req.uri.queryParameters['q']?.trim() ?? '';
+        final name = req.uri.queryParameters['name']?.trim();
+        if (q.isEmpty && (name == null || name.isEmpty)) {
+          _error(req, 400, 'invalid_request', 'q atau name wajib diisi');
+          return;
+        }
+        final limit =
+            int.tryParse(req.uri.queryParameters['limit'] ?? '') ?? 10;
+        _json(
+          req,
+          await mcpRegistrySearchHandler!(
+            q,
+            limit.clamp(1, 25),
+            (name == null || name.isEmpty) ? null : name,
+          ),
+        );
+      } else if (path == '/v1/mcp/registry/preview' &&
+          req.method == 'POST') {
+        if (mcpRegistryPreviewHandler == null) {
+          _error(req, 501, 'not_implemented',
+              'mcp registry marketplace not configured');
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+        final name = body['name'];
+        final allow = body['allow'];
+        if (name is! String || name.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'name wajib diisi');
+          return;
+        }
+        if (allow is! List || allow.isEmpty) {
+          _error(req, 400, 'invalid_request',
+              'allow wajib non-empty (allowlist nama tool)');
+          return;
+        }
+        _json(
+          req,
+          await mcpRegistryPreviewHandler!(
+            name.trim(),
+            [for (final a in allow) a.toString()],
+            (body['risk'] as String?)?.trim().isEmpty ?? true
+                ? 'medium'
+                : (body['risk'] as String).trim(),
+            body['enabled'] != false,
+          ),
+        );
       } else if (path == '/v1/mcp/config' && req.method == 'POST') {
         if (mcpConfigWriter == null) {
           _error(

@@ -5,12 +5,15 @@ import 'package:agent_core/agent_core.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 
+import 'bedrock_eventstream.dart';
+
 /// AWS Bedrock Converse adapter (Hermes-parity `bedrock` provider).
 ///
 /// Requests are signed with AWS Signature V4 (pure Dart via package:crypto)
 /// against `https://bedrock-runtime.{region}.amazonaws.com/model/{modelId}/
-/// converse`. Streaming is intentionally unsupported (non-streaming only —
-/// eventstream binary yang belum di-parse); tool calling uses the Converse
+/// converse`. Streaming (`converse-stream`) mem-parse framing eventstream
+/// biner AWS (prelude+headers+payload+crc32, lihat `bedrock_eventstream.dart`);
+/// tool calling uses the Converse
 /// `toolUse`/`toolResult` content blocks; reasoning (Claude thinking)
 /// dikirim via `additionalModelRequestFields.thinking` + temperature 1
 /// + max_tokens >= budget + 4096 (pola resmi Converse untuk parameter
@@ -30,7 +33,7 @@ class BedrockProvider implements LlmProvider {
   }) : capabilities = capabilities ??
             const Capabilities(
               toolCalling: true,
-              streaming: false,
+              streaming: true,
               maxContext: 200000,
             );
 
@@ -61,9 +64,19 @@ class BedrockProvider implements LlmProvider {
     return Uri.parse('https://$host/model/$encoded/converse');
   }
 
+  Uri get converseStreamUri {
+    final host = endpoint ?? 'bedrock-runtime.$region.amazonaws.com';
+    final encoded = Uri.encodeComponent(model);
+    return Uri.parse('https://$host/model/$encoded/converse-stream');
+  }
+
   @override
   Stream<LlmEvent> chat(ChatRequest req) async* {
     final body = _buildBody(req);
+    if (req.stream && capabilities.streaming) {
+      yield* _chatStream(body);
+      return;
+    }
     final client = httpClient ?? http.Client();
     try {
       final response = await client
@@ -86,6 +99,120 @@ class BedrockProvider implements LlmProvider {
     } finally {
       if (httpClient == null) client.close();
     }
+  }
+
+  /// Streaming via `converse-stream`: respons eventstream biner di-decode
+  /// frame-per-frame (crc32 diverifikasi). Delta teks diteruskan langsung;
+  /// toolUse di-buffer per contentBlockIndex (input JSON datang fragmen) dan
+  /// dipancarkan sebagai `LlmToolCall` saat contentBlockStop/messageStop.
+  Stream<LlmEvent> _chatStream(Map<String, dynamic> body) async* {
+    final client = httpClient ?? http.Client();
+    try {
+      final request = http.Request('POST', converseStreamUri)
+        ..headers.addAll(_signedHeaders(body, uri: converseStreamUri))
+        ..body = jsonEncode(body);
+      final response = await client
+          .send(request)
+          .timeout(requestTimeout ?? const Duration(hours: 1));
+      if (response.statusCode >= 400) {
+        final errBody = await response.stream.bytesToString();
+        yield LlmError(
+          'HTTP ${response.statusCode}: $errBody',
+          code: '${response.statusCode}',
+        );
+        return;
+      }
+      yield* _consumeEventStream(response.stream);
+    } catch (e) {
+      yield LlmError(e.toString());
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
+
+  Stream<LlmEvent> _consumeEventStream(Stream<List<int>> bytes) async* {
+    String? stopReason;
+    TokenUsage? usage;
+    final tools = <int, ({String id, String name, StringBuffer json})>{};
+    await for (final ev in decodeBedrockEventStream(bytes)) {
+      final error = ev['error'] as String?;
+      if (error != null) {
+        yield LlmError(error);
+        return;
+      }
+      if (ev[':message-type'] == 'exception') {
+        final type = ev[':exception-type'] as String? ?? ev[':event-type'];
+        final payload = ev['payload'] as Map<String, dynamic>;
+        yield LlmError(
+          'Bedrock exception $type: ${payload['message'] ?? payload}',
+        );
+        return;
+      }
+      final type = ev[':event-type'] as String?;
+      final payload = ev['payload'] as Map<String, dynamic>;
+      switch (type) {
+        case 'contentBlockStart':
+          final index = (payload['contentBlockIndex'] as num?)?.toInt() ?? 0;
+          final toolUse =
+              (payload['start'] as Map<String, dynamic>?)?['toolUse']
+                  as Map<String, dynamic>?;
+          if (toolUse != null) {
+            tools[index] = (
+              id: toolUse['toolUseId'] as String? ?? '',
+              name: toolUse['name'] as String? ?? '',
+              json: StringBuffer(),
+            );
+          }
+        case 'contentBlockDelta':
+          final index = (payload['contentBlockIndex'] as num?)?.toInt() ?? 0;
+          final delta = payload['delta'] as Map<String, dynamic>?;
+          final text = delta?['text'] as String?;
+          if (text != null && text.isNotEmpty) yield LlmTextDelta(text);
+          final input = delta?['toolUse']?['input'];
+          if (input is String) {
+            tools[index]?.json.write(input);
+          }
+        case 'messageDelta':
+          final delta = payload['delta'] as Map<String, dynamic>?;
+          final reason = delta?['stopReason'] as String?;
+          if (reason != null) stopReason = reason;
+          final u = payload['usage'] as Map<String, dynamic>?;
+          if (u != null) {
+            usage = TokenUsage(
+              prompt: (u['inputTokens'] as num?)?.toInt() ?? 0,
+              completion: (u['outputTokens'] as num?)?.toInt() ?? 0,
+              total: (u['totalTokens'] as num?)?.toInt() ?? 0,
+            );
+          }
+        case 'messageStop':
+          for (final t in tools.values) {
+            Map<String, dynamic> args;
+            try {
+              final decoded =
+                  t.json.isEmpty ? <String, dynamic>{} : jsonDecode(t.json.toString());
+              args = decoded is Map<String, dynamic>
+                  ? decoded
+                  : <String, dynamic>{};
+            } catch (e) {
+              yield LlmError(
+                'eventstream: argumen tool "${t.name}" JSON tidak valid: $e',
+              );
+              return;
+            }
+            yield LlmToolCall(ToolCall(id: t.id, name: t.name, args: args));
+          }
+          if (usage != null) yield LlmUsage(usage);
+          yield LlmDone(
+            finishReason: stopReason ??
+                (payload['reason'] as String?) ??
+                'stop',
+          );
+          return;
+      }
+    }
+    // messageStop tidak pernah datang (stream putus) — jujur sebagai error,
+    // jangan deadlock turn.
+    yield LlmError('eventstream: messageStop tidak diterima (stream putus)');
   }
 
   Map<String, dynamic> _buildBody(ChatRequest req) {
@@ -228,14 +355,15 @@ class BedrockProvider implements LlmProvider {
     yield LlmDone(finishReason: json['stopReason'] as String? ?? 'stop');
   }
 
-  Map<String, String> _signedHeaders(Map<String, dynamic> body) {
+  Map<String, String> _signedHeaders(Map<String, dynamic> body,
+      {Uri? uri}) {
     final now = DateTime.now().toUtc();
     final amzDate =
         '${now.year}${_pad(now.month)}${_pad(now.day)}T'
         '${_pad(now.hour)}${_pad(now.minute)}${_pad(now.second)}Z';
     return awsSigV4Headers(
       method: 'POST',
-      uri: converseUri,
+      uri: uri ?? converseUri,
       payload: jsonEncode(body),
       contentType: 'application/json',
       accessKeyId: accessKeyId,

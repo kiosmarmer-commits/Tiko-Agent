@@ -89,6 +89,12 @@ class TikoClient {
   /// Provider model: daftar, preset, uji, konfigurasi.
   late final TikoProviders providers = TikoProviders(this);
 
+  /// Voice (TTS).
+  late final TikoVoice voice = TikoVoice(this);
+
+  /// MCP config + marketplace registry.
+  late final TikoMcp mcp = TikoMcp(this);
+
   /// Bot/connector terdaftar.
   late final TikoBots bots = TikoBots(this);
 

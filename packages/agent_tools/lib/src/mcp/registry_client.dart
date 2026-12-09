@@ -448,6 +448,18 @@ class McpRegistryPreviewTool implements Tool {
       'description': server.description,
       'version': server.version,
       'config_id': id,
+      // Entry config terstruktur (GUI marketplace memakai ini untuk
+      // POST /v1/mcp/config — tanpa parsing YAML).
+      'entry': entry['__id__'] == null
+          ? null
+          : {
+              'type': entry['type'],
+              if (entry['type'] == 'stdio') ...{
+                'command': entry['command'],
+                'args': [entry['args']],
+              } else
+                'url': entry['url'],
+            },
       'snippet': yaml,
       'catatan': [
         'Review & pasang manual — Tiko tidak menulis config otomatis.',

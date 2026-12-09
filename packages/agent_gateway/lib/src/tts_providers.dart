@@ -337,6 +337,14 @@ class TtsProviderFactory {
             defaultVoice: defaultVoice ?? 'Kore',
           ),
         );
+      case 'deepinfra':
+        return OpenAiTtsProvider(
+          apiKey: apiKey ?? '',
+          id: id,
+          baseUrl: baseUrl ?? 'https://api.deepinfra.com/v1/openai',
+          defaultVoice: defaultVoice ?? 'inflect_hexant',
+          defaultModel: defaultModel ?? 'hexant/inflect-2',
+        );
       case 'neutts':
       case 'kittentts':
         return HttpTtsProvider(

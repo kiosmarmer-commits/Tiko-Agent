@@ -77,6 +77,19 @@ abstract class AgentRepository {
   Future<Map<String, dynamic>> setMcpServerEnabled(String id, bool enabled);
   Future<Map<String, dynamic>> setToolEnabled(String tool, bool enabled);
   Future<PluginsToolsSnapshot> pluginsTools();
+
+  /// Papan swarm (lintas proses): snapshot run orkestra tim dari daemon
+  /// terpisah. Null bila belum ada snapshot (404).
+  Future<Map<String, dynamic>?> fetchSwarmSnapshot();
+
+  /// MCP marketplace: pencarian registry resmi (read-only) + preview
+  /// snippet config untuk satu server.
+  Future<Map<String, dynamic>> searchMcpRegistry(
+    String query, {
+    int limit,
+    String? name,
+  });
+  Future<Map<String, dynamic>> previewMcpRegistry(Map<String, dynamic> body);
   Future<String> setPluginConsent(String plugin, String action);
   Future<Map<String, dynamic>> integrations();
   Future<List<Map<String, dynamic>>> feeds();
@@ -572,6 +585,22 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<Map<String, dynamic>> setToolEnabled(String tool, bool enabled) =>
       _guard(() => _client.setToolEnabled(tool, enabled));
+
+  @override
+  Future<Map<String, dynamic>?> fetchSwarmSnapshot() =>
+      _guard(_client.fetchSwarmSnapshot);
+
+  @override
+  Future<Map<String, dynamic>> searchMcpRegistry(
+    String query, {
+    int limit = 10,
+    String? name,
+  }) =>
+      _guard(() => _client.searchMcpRegistry(query, limit: limit, name: name));
+
+  @override
+  Future<Map<String, dynamic>> previewMcpRegistry(Map<String, dynamic> body) =>
+      _guard(() => _client.previewMcpRegistry(body));
 
   @override
   Future<PluginsToolsSnapshot> pluginsTools() async =>

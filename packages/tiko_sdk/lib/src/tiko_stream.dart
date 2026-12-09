@@ -20,16 +20,40 @@ class TikoStream {
 
   final WebSocket _socket;
 
-  /// Single-listener (buffering): event yang tiba sebelum listener
-  /// terpasang tidak hilang, jadi tidak ada race saat connect.
-  final _events = StreamController<Map<String, dynamic>>();
-  final _errors = StreamController<Object>();
+  /// Multi-listener (broadcast + replay): setiap listener mendapat seluruh
+  /// event yang tiba sejak koneksi dibuka (di-buffer, dibatasi
+  /// [_replayLimit] terakhir), lalu event live. Listener kedua tidak lagi
+  /// melempar "Stream has already been listened to".
+  final _events = StreamController<Map<String, dynamic>>.broadcast();
+  final _errors = StreamController<Object>.broadcast();
+  final _replay = <Map<String, dynamic>>[];
+  static const int _replayLimit = 1000;
 
-  /// Event JSON dari agentd. Satu listener per koneksi (event yang
-  /// tiba sebelum listener terpasang di-buffer, tidak hilang).
-  Stream<Map<String, dynamic>> get events => _events.stream;
+  /// Event JSON dari agentd. Multi-listener (event sejak connect di-replay
+  /// per listener, dibatasi [_replayLimit] terakhir).
+  Stream<Map<String, dynamic>> get events {
+    late StreamController<Map<String, dynamic>> local;
+    late StreamSubscription<Map<String, dynamic>> sub;
+    local = StreamController<Map<String, dynamic>>(
+      onListen: () {
+        for (final e in List.of(_replay)) {
+          local.add(e);
+        }
+        sub = _events.stream.listen(
+          local.add,
+          onError: local.addError,
+          onDone: local.close,
+          cancelOnError: false,
+        );
+      },
+      onPause: () => sub.pause(),
+      onResume: () => sub.resume(),
+      onCancel: () => sub.cancel(),
+    );
+    return local.stream;
+  }
 
-  /// Kesalahan protokol/frame yang tidak bisa didekode.
+  /// Kesalahan protokol/frame yang tidak bisa didekode (multi-listener).
   Stream<Object> get errors => _errors.stream;
 
   /// Buka stream: tukar Bearer dengan tiket, lalu upgrade WS.
@@ -89,7 +113,10 @@ class TikoStream {
         try {
           final decoded = jsonDecode(data);
           if (decoded is Map) {
-            _events.add(Map<String, dynamic>.from(decoded));
+            final event = Map<String, dynamic>.from(decoded);
+            _replay.add(event);
+            if (_replay.length > _replayLimit) _replay.removeAt(0);
+            _events.add(event);
           }
         } on FormatException catch (e) {
           _errors.add(e);
