@@ -824,6 +824,17 @@ extension BotTeamWiring on TikoRuntime {
           preferredTier: modelTierToRouterTier(agent.modelTier),
         ),
         personaPrompt: agent.systemPrompt.isEmpty ? null : agent.systemPrompt,
+        // Progres fine-grained (docs/48): tool live per-node → snapshot
+        // papan swarm + event bus (Mission Control/SDK TikoStream).
+        onToolStart: (toolName) {
+          swarmControl.nodeProgress(runId, slot, tool: toolName);
+          events.emit('team.node_progress', {
+            'run_id': runId,
+            'node': slot,
+            'agent': agent.id,
+            'tool': toolName,
+          });
+        },
       );
     }
 

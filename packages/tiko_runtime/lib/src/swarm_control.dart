@@ -98,6 +98,23 @@ class SwarmControl {
     _persist();
   }
 
+  /// Progres fine-grained per-node (docs/48): fase/tool live dari turn
+  /// anggota (mis. `team.node_progress`). Best-effort — node tak dikenal
+  /// diabaikan, snapshot langsung dipersist untuk papan lintas proses.
+  void nodeProgress(
+    String runId,
+    String nodeId, {
+    String? tool,
+    String? phase,
+  }) {
+    final node = _node(runId, nodeId);
+    if (node == null) return;
+    if (tool != null) node.currentTool = tool;
+    if (phase != null) node.currentPhase = phase;
+    node.lastEventAt = DateTime.now().toUtc();
+    _persist();
+  }
+
   void nodeFinished(
     String runId,
     String nodeId, {
@@ -110,6 +127,8 @@ class SwarmControl {
     node
       ..status = ok ? 'ok' : 'failed'
       ..finishedAt = DateTime.now().toUtc()
+      ..currentTool = null
+      ..currentPhase = null
       ..error = error == null || error.isEmpty ? null : error
       ..outputTail = (output == null || output.isEmpty)
           ? null
@@ -229,12 +248,21 @@ class TeamNodeLive {
   String? error;
   String? outputTail;
 
+  /// Progres fine-grained live (docs/48): tool/fase yang sedang dijalankan
+  /// node + waktu event terakhir. Null saat node idle/terminal.
+  String? currentTool;
+  String? currentPhase;
+  DateTime? lastEventAt;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'agent': agentId ?? '',
         'status': status,
         if (startedAt != null) 'started_at': startedAt!.toIso8601String(),
         if (finishedAt != null) 'finished_at': finishedAt!.toIso8601String(),
+        if (currentTool != null) 'current_tool': currentTool,
+        if (currentPhase != null) 'current_phase': currentPhase,
+        if (lastEventAt != null) 'last_event_at': lastEventAt!.toIso8601String(),
         if (error != null) 'error': error,
         if (outputTail != null) 'output_tail': outputTail,
       };

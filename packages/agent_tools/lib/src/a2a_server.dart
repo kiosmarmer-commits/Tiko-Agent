@@ -44,8 +44,9 @@ class A2aExtension {
 /// - `POST /` JSON-RPC `message/stream` — versi streaming `message/send`
 ///   via Server-Sent Events: wajib header `Accept: text/event-stream`
 ///   (fail-closed), memancarkan event berurutan `submitted` → `working` →
-///   `artifact-update` (hasil final) → `completed`/`failed`. Catatan jujur:
-///   granularitas kasar (satu turn utuh, bukan token-demi-token).
+///   [`status-update` progres fine-grained bila [A2aHttpServer
+///   .fineGrainedHandler] dipakai] → `artifact-update` (hasil final) →
+///   `completed`/`failed`.
 /// - Push notifications: bila params membawa `configuration.pushNotification`
 ///   (fallback `metadata.pushNotificationConfig`, bentuk `{url, token?}`),
 ///   server POST JSON `{taskId, state, text}` ke callback URL tersebut
@@ -101,9 +102,55 @@ class A2aExtension {
 ///   `Authorization: Bearer <token>` (401 lainnya).
 /// - Body dibatasi [maxBodyBytes]; payload non-JSON → `-32700`; method tak
 ///   dikenal → `-32601`; handler gagal → task state `failed` (bukan crash).
+
+typedef A2aProgressEmit = Future<void> Function(Map<String, dynamic> data);
+
+/// Sink progres fine-grained untuk satu task A2A.
+///
+/// Handler fine-grained memanggil [toolStart]/[textDelta]/[phase] kapan pun
+/// selama turn berjalan; server memancarkan event SSE `status-update` state
+/// `working` dengan message parts `kind: data`. Delta teks di-buffer (≥120
+/// karakter atau saat flush) supaya kecil kemungkinan membanjiri klien;
+/// event tool/fase dikirim seketika. Semua pengiriman fire-and-forget —
+/// kegagalan jaringan tidak pernah menggagalkan handler.
+class A2aProgressSink {
+  A2aProgressSink({required A2aProgressEmit emit}) : _emit = emit;
+
+  final A2aProgressEmit _emit;
+  final StringBuffer _textBuffer = StringBuffer();
+  int _buffered = 0;
+  static const int _flushThreshold = 120;
+
+  void toolStart(String toolName) => _fire({'progress': 'tool_start',
+      'tool': toolName});
+
+  void phase(String label) => _fire({'progress': 'phase', 'label': label});
+
+  void textDelta(String delta) {
+    _textBuffer.write(delta);
+    _buffered += delta.length;
+    if (_buffered >= _flushThreshold) flush();
+  }
+
+  /// Kirim sisa delta teks yang belum melewati ambang buffer. Dipanggil
+  /// server sebelum event terminal/artifact supaya teks tidak hilang.
+  void flush() {
+    if (_buffered == 0) return;
+    final text = _textBuffer.toString();
+    _textBuffer.clear();
+    _buffered = 0;
+    _fire({'progress': 'text', 'text': text});
+  }
+
+  void _fire(Map<String, dynamic> data) {
+    unawaited(_emit(data));
+  }
+}
+
 class A2aHttpServer {
   A2aHttpServer({
-    required this.handler,
+    this.handler,
+    this.fineGrainedHandler,
     this.agentName = 'tiko-agent',
     this.agentDescription = 'Tiko-Agent — autonomous agent (A2A-compatible)',
     this.host = '127.0.0.1',
@@ -116,11 +163,29 @@ class A2aHttpServer {
     this.supportedExtensions = const <A2aExtension>[],
     SsrfGuard? ssrf,
     http.Client? pushClient,
-  })  : _ssrf = ssrf ?? SsrfGuard(),
+  })  : assert(
+          handler != null || fineGrainedHandler != null,
+          'handler atau fineGrainedHandler wajib diisi',
+        ),
+        _ssrf = ssrf ?? SsrfGuard(),
         _pushClient = pushClient ?? io.IOClient();
 
   /// Menjalankan satu task: teks masuk → jawaban teks final.
-  final Future<String> Function(String text, {String? taskId}) handler;
+  ///
+  /// Bila [fineGrainedHandler] diisi, field ini diabaikan.
+  final Future<String> Function(String text, {String? taskId})? handler;
+
+  /// Handler fine-grained (opsional): menerima [A2aProgressSink] untuk
+  /// memancarkan progres real-time selama turn berjalan (tool start, delta
+  /// teks, fase). Event dikirim via SSE `message/stream` sebagai
+  /// `status-update` state `working` dengan message parts `kind: data`, dan
+  /// terekam di replay `tasks/resubscribe`. Path non-streaming menerima
+  /// sink null → handler wajib toleran terhadap progres yang tak terkirim.
+  final Future<String> Function(
+    String text, {
+    String? taskId,
+    A2aProgressSink? progress,
+  })? fineGrainedHandler;
 
   final String agentName;
   final String agentDescription;
@@ -454,11 +519,11 @@ class A2aHttpServer {
 
   /// `message/stream` — versi streaming `message/send` via SSE (A2A v1.0).
   ///
-  /// Keterbukaan: granularitas kasar — handler Tiko berjalan satu turn utuh,
-  /// jadi event yang dikirim adalah status submitted → working → artifact
-  /// (hasil final) → completed/failed, bukan token-demi-token. Framing
-  /// protokolnya benar (JSON-RPC response per event `data:`); wajib header
-  /// `Accept: text/event-stream` (fail-closed, sesuai spec).
+  /// Granularitas: event status submitted → working → (progres fine-grained
+  /// dari [A2aProgressSink] bila [fineGrainedHandler] dipakai: tool_start,
+  /// delta teks ter-buffer, fase) → artifact (hasil final) → completed/
+  /// failed. Framing protokol benar (JSON-RPC response per event `data:`);
+  /// wajib header `Accept: text/event-stream` (fail-closed, sesuai spec).
   Future<void> _messageStream(
     HttpRequest request,
     Object? id,
@@ -531,6 +596,43 @@ class A2aHttpServer {
         await response.flush();
       }
 
+      // Progres fine-grained: fire-and-forget dengan flush async; urutan
+      // tulis tetap FIFO karena response.write sinkron dieksekusi saat
+      // pemanggilan. Kegagalan flush (klien putus) tidak menggagalkan task.
+      Future<void> emitProgress(Map<String, dynamic> data) async {
+        if (events.isClosed) return;
+        final result = {
+          'taskId': taskId,
+          'kind': 'status-update',
+          'status': {
+            'state': 'working',
+            'timestamp': DateTime.now().toUtc().toIso8601String(),
+            'message': {
+              'role': 'agent',
+              'parts': [
+                {'kind': 'data', 'data': data},
+              ],
+            },
+          },
+        };
+        if (!events.isClosed) events.add(result);
+        final payload = jsonRpc
+            ? {
+                'jsonrpc': '2.0',
+                if (id != null) 'id': id,
+                'result': result,
+              }
+            : result;
+        try {
+          response.write('data: ${jsonEncode(payload)}\n\n');
+          await response.flush();
+        } catch (_) {
+          // best-effort: klien bisa saja sudah putus
+        }
+      }
+
+      final progress = A2aProgressSink(emit: emitProgress);
+
       await emit({
         'taskId': taskId,
         'kind': 'status-update',
@@ -546,7 +648,8 @@ class A2aHttpServer {
       var failed = false;
       var canceled = false;
       try {
-        final result = await _runWithCancel(text, taskId, cancel);
+        final result = await _runWithCancel(text, taskId, cancel,
+            progress: progress);
         if (result == null) {
           canceled = true;
           output = 'dibatalkan via tasks/cancel';
@@ -560,6 +663,8 @@ class A2aHttpServer {
         failed = true;
         output = 'handler gagal: $e';
       }
+
+      progress.flush();
 
       if (!failed && !canceled) {
         await emit({
@@ -706,11 +811,17 @@ class A2aHttpServer {
   Future<String?> _runWithCancel(
     String text,
     String taskId,
-    Completer<void> cancel,
-  ) async {
+    Completer<void> cancel, {
+    A2aProgressSink? progress,
+  }) async {
+    final fine = fineGrainedHandler;
     final work = () async {
       try {
-        return await handler(text, taskId: taskId).timeout(requestTimeout);
+        if (fine != null) {
+          return await fine(text, taskId: taskId, progress: progress)
+              .timeout(requestTimeout);
+        }
+        return await handler!(text, taskId: taskId).timeout(requestTimeout);
       } finally {
         _activeCancels.remove(taskId);
       }
