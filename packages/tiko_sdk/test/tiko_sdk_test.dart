@@ -23,14 +23,27 @@ void main() {
         req.uri.queryParameters['ticket'] == 'tiket-123') {
       print('WS-SERVER: permintaan upgrade diterima');
       final ws = await WebSocketTransformer.upgrade(req);
-      print('WS-SERVER: upgrade selesai, tunggu frame klien');
+      print('WS-SERVER: upgrade selesai');
+      // Listener tetap terpasang seperti agentd asli (ws.listen) — tanpa
+      // ini, close handshake dari klien tidak pernah selesai.
+      final gotPing = Completer<void>();
+      ws.listen(
+        (_) {
+          if (!gotPing.isCompleted) gotPing.complete();
+        },
+        onDone: () {
+          if (!gotPing.isCompleted) gotPing.complete();
+        },
+        cancelOnError: false,
+      );
       // Pola terbukti (http_api_ws_progress_test): klien mengirim duluan,
       // server merespons — hindari race frame-before-handshake.
       try {
-        await ws.first.timeout(const Duration(seconds: 5));
+        await gotPing.future.timeout(const Duration(seconds: 5));
       } catch (_) {
         // best-effort: frame klien tidak datang, tetap balas hello.
       }
+      print('WS-SERVER: kirim hello');
       ws.add(jsonEncode({'type': 'hello', 'session': 's1'}));
       return;
     }
@@ -169,6 +182,7 @@ void main() {
         );
     print('WS-TEST: connectStream selesai');
     stream.send({'ping': 1});
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     final event = await stream.events.first.timeout(
       const Duration(seconds: 5),
       onTimeout: () => throw TimeoutException('WS-DIAG: events.first hang — hello tidak diterima'),
