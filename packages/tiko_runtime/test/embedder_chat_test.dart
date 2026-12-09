@@ -2,7 +2,7 @@ import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
 void main() {
-  test('memory.embed.provider=chat: buildEmbedder memakai chatEmbed', () {
+  test('memory.embed.provider=chat: buildEmbedder memakai chatEmbed', () async {
     final (cfg, issues) = TikoConfig.parse('''
 profile: default
 memory:

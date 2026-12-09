@@ -2,15 +2,14 @@ import 'package:agent_core/agent_core.dart';
 import 'package:test/test.dart';
 
 class _FixedProvider extends LlmProvider {
-  _FixedProvider(this.pid, {this.vision = false});
+  _FixedProvider(this.pid, {this.hasVision = false});
   final String pid;
-  @override
-  final bool vision;
+  final bool hasVision;
   @override
   String get id => pid;
   @override
   Capabilities get capabilities =>
-      Capabilities(toolCalling: false, streaming: false, vision: vision);
+      Capabilities(toolCalling: false, streaming: false, vision: hasVision);
   @override
   Stream<LlmEvent> chat(ChatRequest req) => const Stream.empty();
 }
@@ -24,7 +23,7 @@ void main() {
     final router = Router(
       providers: {
         'text-only': _FixedProvider('text-only'),
-        'vision-pro': _FixedProvider('vision-pro', vision: true),
+        'vision-pro': _FixedProvider('vision-pro', hasVision: true),
       },
       defaultProviderId: 'text-only',
     );
@@ -54,7 +53,7 @@ void main() {
     final router = Router(
       providers: {
         'text-only': _FixedProvider('text-only'),
-        'vision-pro': _FixedProvider('vision-pro', vision: true),
+        'vision-pro': _FixedProvider('vision-pro', hasVision: true),
       },
       defaultProviderId: 'text-only',
     );

@@ -28,6 +28,7 @@ class _SpyRouter extends Router {
     Session session, {
     int? preferredTier,
     String? preferredProviderId,
+    bool needsVision = false,
   }) {
     lastPreferredTier = preferredTier;
     return super.route(
@@ -35,6 +36,7 @@ class _SpyRouter extends Router {
       session,
       preferredTier: preferredTier,
       preferredProviderId: preferredProviderId,
+      needsVision: needsVision,
     );
   }
 
