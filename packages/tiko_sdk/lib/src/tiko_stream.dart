@@ -107,8 +107,15 @@ class TikoStream {
   }
 
   /// Tutup koneksi stream dengan kode normal.
+  ///
+  /// Close handshake dibatasi 5 detik; bila peer tidak menjawab,
+  /// socket dihancurkan paksa (fail-closed, tidak menggantung pemanggil).
   Future<void> close() async {
-    await _socket.close();
+    try {
+      await _socket.close().timeout(const Duration(seconds: 5));
+    } on TimeoutException {
+      _socket.destroy(); // best-effort: peer tidak menjawab close handshake
+    }
     if (!_events.isClosed) await _events.close();
     if (!_errors.isClosed) await _errors.close();
   }

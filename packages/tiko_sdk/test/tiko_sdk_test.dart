@@ -20,7 +20,9 @@ void main() {
     // upgrade WebSocket butuh stream request yang belum dikonsumsi.
     if (path == '/v1/stream' &&
         req.uri.queryParameters['ticket'] == 'tiket-123') {
+      print('WS-SERVER: permintaan upgrade diterima');
       final ws = await WebSocketTransformer.upgrade(req);
+      print('WS-SERVER: upgrade selesai, kirim hello');
       ws.add(jsonEncode({'type': 'hello', 'session': 's1'}));
       return;
     }
@@ -152,13 +154,19 @@ void main() {
 
   test('connectStream menukar Bearer dengan tiket dan menerima event',
       () async {
-    final stream = await client.connectStream();
+    print('WS-TEST: sebelum connectStream');
+    final stream = await client
+        .connectStream()
+        .timeout(const Duration(seconds: 8));
+    print('WS-TEST: connectStream selesai');
     final event = await stream.events.first.timeout(const Duration(seconds: 5));
+    print('WS-TEST: event diterima: ${event.keys.toList()}');
     expect(event['type'], 'hello');
     final ticketReq = received.first;
     expect(ticketReq.path, '/v1/auth/ticket');
     expect(ticketReq.authorization, 'Bearer kunci-rahasia');
-    await stream.close();
+    await stream.close().timeout(const Duration(seconds: 5));
+    print('WS-TEST: close selesai');
   });
 
   test('chat.completions meneruskan body OpenAI apa adanya', () async {
