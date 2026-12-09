@@ -5,6 +5,8 @@ import 'dart:io';
 import 'bedrock_eventstream.dart';
 import 'bedrock_provider.dart' show awsSigV4PresignedQuery;
 
+export 'bedrock_provider.dart' show awsSigV4PresignedQuery;
+
 /// Satu event dari stream bidirectional Bedrock (dua arah, framing AWS
 /// eventstream yang sama). [error] tidak null bila frame korup / exception
 /// — sesi lalu ditutup (fail-closed).
@@ -173,7 +175,3 @@ class BedrockBidirectionalSession {
     await _socket?.close();
   }
 }
-
-/// Helper presigned query (dipakai [buildBidirectionalUri]) — di-re-export
-/// dari `bedrock_provider.dart` agar tidak dobel definisi.
-export 'bedrock_provider.dart' show awsSigV4PresignedQuery;
