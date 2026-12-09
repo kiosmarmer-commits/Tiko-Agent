@@ -260,17 +260,6 @@ class TikoTeams {
   /// `GET /v1/teams/runs/live` — run yang sedang berjalan.
   Future<Map<String, dynamic>> runsLive() => _c.get('/v1/teams/runs/live');
 
-  /// `GET /v1/swarm/snapshot` — snapshot live run orkestra swarm
-  /// (Mission Control lintas proses). Null bila belum ada snapshot.
-  Future<Map<String, dynamic>?> swarmSnapshot() async {
-    try {
-      return await _c.get('/v1/swarm/snapshot');
-    } on ApiException catch (e) {
-      if (e.statusCode == 404) return null;
-      rethrow;
-    }
-  }
-
   /// `POST /v1/teams/runs/cancel` — batalkan run.
   Future<Map<String, dynamic>> cancel(Map<String, dynamic> body) =>
       _c.post('/v1/teams/runs/cancel', body);

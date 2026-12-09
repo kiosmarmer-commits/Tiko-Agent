@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:agent_providers/src/bedrock_eventstream.dart';
 import 'package:agent_providers/src/bedrock_provider.dart';
@@ -13,7 +14,6 @@ List<int> _frame({
   required Map<String, dynamic> payload,
 }) {
   final headerBytes = <int>[];
-  void addStr(String s) => headerBytes.addAll(utf8.encode(s));
   for (final e in headers.entries) {
     final name = utf8.encode(e.key);
     final value = utf8.encode(e.value);
@@ -44,15 +44,14 @@ List<int> _frame({
 }
 
 class _StreamFakeClient extends http.BaseClient {
-  _StreamFakeClient(this.chunks, {this.statusCode = 200});
+  _StreamFakeClient(this.chunks);
   final List<int> chunks;
-  final int statusCode;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     return http.StreamedResponse(
       Stream.value(chunks),
-      statusCode,
+      200,
       headers: {'content-type': 'application/vnd.amazon.eventstream'},
     );
   }

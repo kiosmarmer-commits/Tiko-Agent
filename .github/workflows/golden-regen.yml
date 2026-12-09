@@ -1,25 +1,46 @@
-# Workflow SEMENTARA: DINONAKTIFKAN.
-# Regenerasi golden sudah selesai (commit "test(golden): regenerasi golden
-# layar untuk rel percakapan baru"). Push bot dari workflow ini memicu run
-# CI yang butuh approval manual, jadi job dinonaktifkan. Hapus file ini
-# saat merapikan branch.
-name: golden-regen-disabled
+# Workflow manual (workflow_dispatch): regenerasi golden layar GUI untuk
+# satu branch PR. Dipakai saat perubahan navigasi (route/label) mengubah
+# tata letak More page — PNG golden diregenerasi dengan --update-goldens
+# lalu di-commit ke branch tujuan. GITHUB_TOKEN push tidak memicu CI baru;
+# pemicu CI dilakukan dengan commit lanjutan dari penanggung jawab PR.
+name: golden-regen
 
 on:
-  push:
-    branches: [vibe/ui-conversation-c24478]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch tujuan regenerasi golden'
+        required: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: golden-regen-${{ github.ref }}
+  group: golden-regen-${{ github.event.inputs.branch }}
   cancel-in-progress: true
 
 jobs:
   regen:
-    if: false
     runs-on: ubuntu-latest
-    timeout-minutes: 1
+    timeout-minutes: 20
     steps:
-      - run: echo "golden-regen dinonaktifkan — golden sudah diregenerasi."
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.branch }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Regenerate goldens
+        working-directory: apps/agent_flutter
+        run: flutter test --update-goldens test/golden_screens_test.dart
+      - name: Commit regenerated goldens
+        run: |
+          if git -C apps/agent_flutter diff --quiet -- test/goldens; then
+            echo "Tidak ada perubahan golden."
+            exit 0
+          fi
+          git config user.name "tiko-ci-bot"
+          git config user.email "ci@tiko-agent.local"
+          git add apps/agent_flutter/test/goldens
+          git commit -m "test(golden): regenerasi golden layar untuk perubahan navigasi"
+          git push origin "${{ github.event.inputs.branch }}"

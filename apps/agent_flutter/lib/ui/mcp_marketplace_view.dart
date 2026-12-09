@@ -24,8 +24,7 @@ class McpMarketplaceView extends StatefulWidget {
   final Future<Map<String, dynamic>> Function(
           String name, List<String> allow, String risk, bool enabled)?
       onPreview;
-  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      onInstall;
+  final Future<void> Function(Map<String, dynamic> body)? onInstall;
 
   @override
   State<McpMarketplaceView> createState() => _McpMarketplaceViewState();
@@ -70,15 +69,6 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
     } finally {
       if (mounted) setState(() => _searching = false);
     }
-  }
-
-  String _configIdFromName(String name) {
-    final last = name.split('/').last;
-    final cleaned =
-        last.replaceAll(RegExp(r'[^a-z0-9_-]'), '-').toLowerCase();
-    final trimmed = cleaned.replaceFirst(RegExp(r'^[-_]+'), '');
-    final id = trimmed.isEmpty ? 'mcp-server' : trimmed;
-    return id.length > 32 ? id.substring(0, 32) : id;
   }
 
   Future<void> _openPreview(Map<String, dynamic> server) async {

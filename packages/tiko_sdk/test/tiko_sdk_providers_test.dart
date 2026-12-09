@@ -154,7 +154,6 @@ void main() {
     expect(preview['snippet'], contains('io_github_demo_pkg'));
 
     final snap = await client.teams.swarmSnapshot();
-    expect(snap, isNotNull);
-    expect(snap?['run_id'], 'run-1');
+    expect(snap['run_id'], 'run-1');
   });
 }

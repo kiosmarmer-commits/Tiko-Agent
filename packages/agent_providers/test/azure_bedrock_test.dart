@@ -178,7 +178,7 @@ void main() {
       expect(call.args['expression'], '2+2');
       expect(events.whereType<LlmUsage>().first.usage.total, 15);
       expect(events.whereType<LlmDone>().first.finishReason, 'tool_use');
-      expect(provider.capabilities.streaming, isFalse);
+      expect(provider.capabilities.streaming, isTrue);
     });
 
     test('mapping: system/tool result jadi blok Converse yang benar', () async {

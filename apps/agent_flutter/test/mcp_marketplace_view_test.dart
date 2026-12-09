@@ -21,6 +21,15 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> search(WidgetTester tester, String query) async {
+    await tester.enterText(
+      find.byKey(const Key('mcp-market-search-field')),
+      query,
+    );
+    await tester.tap(find.byKey(const Key('mcp-market-search-btn')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('empty state sebelum pencarian', (tester) async {
     await pump(
       tester,
@@ -41,18 +50,43 @@ void main() {
         },
       ),
     );
-    await tester.enterText(
-      find.byKey(const Key('mcp-market-search-field')),
-      'filesystem',
-    );
-    await tester.tap(find.byKey(const Key('mcp-market-search-btn')));
-    await tester.pumpAndSettle();
+    await search(tester, 'filesystem');
     expect(queried, 'filesystem');
     expect(find.text('io.github.example/filesystem'), findsOneWidget);
     expect(find.textContaining('@example/filesystem'), findsOneWidget);
   });
 
-  testWidgets('preview butuh allowlist lalu pasang via upsert', (tester) async {
+  testWidgets('preview tanpa allowlist: snackbar, tanpa dialog instal',
+      (tester) async {
+    var previews = 0;
+    await pump(
+      tester,
+      McpMarketplaceView(
+        online: true,
+        onSearch: (q) async => {'count': servers.length, 'servers': servers},
+        onPreview: (name, allow, risk, enabled) async {
+          previews++;
+          return {'snippet': 'x'};
+        },
+      ),
+    );
+    await search(tester, 'filesystem');
+    await tester.tap(
+      find.byKey(const Key('mcp-market-open-io.github.example/filesystem')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('mcp-market-preview-btn')));
+    await tester.pumpAndSettle();
+    expect(previews, 0);
+    expect(find.textContaining('Allowlist tool wajib'), findsOneWidget);
+    expect(find.byKey(const Key('mcp-market-install-btn')), findsNothing);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('preview + pasang via upsert (jalur audit)', (tester) async {
     final installed = <Map<String, dynamic>>[];
     await pump(
       tester,
@@ -75,23 +109,14 @@ void main() {
         },
         onInstall: (body) async {
           installed.add(body);
-          return {'ok': true};
         },
       ),
     );
-    await tester.enterText(
-      find.byKey(const Key('mcp-market-search-field')),
-      'filesystem',
+    await search(tester, 'filesystem');
+    await tester.tap(
+      find.byKey(const Key('mcp-market-open-io.github.example/filesystem')),
     );
-    await tester.tap(find.byKey(const Key('mcp-market-search-btn')));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('mcp-market-open-io.github.example/filesystem')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('mcp-market-preview-btn')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Allowlist tool wajib'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('mcp-market-allow-field')),
@@ -100,6 +125,7 @@ void main() {
     await tester.tap(find.byKey(const Key('mcp-market-preview-btn')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('mcp-market-install-btn')), findsOneWidget);
+    expect(find.textContaining('npx'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('mcp-market-install-btn')));
     await tester.pumpAndSettle();
