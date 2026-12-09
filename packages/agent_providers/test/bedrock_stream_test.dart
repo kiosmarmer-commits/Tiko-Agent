@@ -30,13 +30,14 @@ List<int> _frame({
   final prelude = ByteData(12)
     ..setUint32(0, totalLen)
     ..setUint32(4, headerBytes.length);
-  final frame = <int>[...prelude.buffer.asUint8List()];
-  final preludeCrc = crc32(frame.sublist(0, 8));
-  final pc = ByteData(4)..setUint32(0, preludeCrc);
-  frame
-    ..addAll(pc.buffer.asUint8List())
-    ..addAll(headerBytes)
-    ..addAll(payloadBytes);
+  final preludeCrc =
+      crc32(prelude.buffer.asUint8List().sublist(0, 8));
+  prelude.setUint32(8, preludeCrc);
+  final frame = <int>[
+    ...prelude.buffer.asUint8List(),
+    ...headerBytes,
+    ...payloadBytes,
+  ];
   final messageCrc = crc32(frame);
   final crc = ByteData(4)..setUint32(0, messageCrc);
   frame.addAll(crc.buffer.asUint8List());
@@ -68,26 +69,6 @@ void main() {
   group('Bedrock eventstream', () {
     test('crc32 standalone vektor dikenal', () {
       expect(crc32(utf8.encode('123456789')), 0xCBF43926);
-    });
-
-    test('DIAG: frame langsung encoder->decoder tanpa HTTP', () async {
-      final f = _frame(
-        headers: {
-          ':message-type': 'exception',
-          ':exception-type': 'throttlingException',
-        },
-        payload: {'message': 'Rate exceeded'},
-      );
-      // ignore: avoid_print
-      print('DIAG frameLen=${f.length} '
-          'preludeCrc=0x${crc32(f.sublist(0, 8)).toRadixString(16)} '
-          'bytes8to11=${f.sublist(8, 12).map((b) => b.toRadixString(16).padLeft(2, '0')).join()} '
-          'declaredTotalLen=${ByteData.sublistView(Uint8List.fromList(f)).getUint32(0)}');
-      final evs =
-          await decodeBedrockEventStream(Stream<List<int>>.value(f)).toList();
-      // ignore: avoid_print
-      print('DIAG decoded=$evs');
-      expect(evs, isNotEmpty);
     });
 
     test('stream teks: delta diteruskan, usage + stop reason dipetakan',

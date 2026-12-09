@@ -31,28 +31,14 @@ Stream<Map<String, dynamic>> decodeBedrockEventStream(
       // Spesifikasi AWS eventstream: prelude CRC dihitung atas 8 byte
       // pertama prelude (total_len + headers_len), tidak termasuk field
       // prelude_crc itu sendiri.
-      final preludeCalc = crc32(frame.sublist(0, 8));
-      if (preludeCalc != preludeCrc) {
-        yield {
-          'error': 'eventstream: prelude crc mismatch '
-              'calc=0x${preludeCalc.toRadixString(16)} '
-              'stored=0x${preludeCrc.toRadixString(16)} '
-              'totalLen=$totalLen headersLen=$headersLen '
-              'first12=${frame.sublist(0, 12).map((b) => b.toRadixString(16).padLeft(2, '0')).join()} '
-              'len=${frame.length}',
-        };
+      if (crc32(frame.sublist(0, 8)) != preludeCrc) {
+        yield {'error': 'eventstream: prelude crc mismatch'};
         continue;
       }
       final messageCrc =
           ByteData.sublistView(frame).getUint32(totalLen - 4);
-      final messageCalc = crc32(frame.sublist(0, totalLen - 4));
-      if (messageCalc != messageCrc) {
-        yield {
-          'error': 'eventstream: message crc mismatch '
-              'calc=0x${messageCalc.toRadixString(16)} '
-              'stored=0x${messageCrc.toRadixString(16)} '
-              'totalLen=$totalLen len=${frame.length}',
-        };
+      if (crc32(frame.sublist(0, totalLen - 4)) != messageCrc) {
+        yield {'error': 'eventstream: message crc mismatch'};
         continue;
       }
 
