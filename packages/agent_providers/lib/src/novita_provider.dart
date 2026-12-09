@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// NovitaAI provider adapter.
 /// Supports Novita's API for various open-source models
 ///
 /// API Documentation: https://novita.ai/api
-class NovitaProvider implements LlmProvider {
+class NovitaProvider implements LlmProvider, ModelDiscovery {
   NovitaProvider({
     required this.apiKey,
     this.model = 'novita-llama-3.2-1B',

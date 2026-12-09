@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// DeepSeek provider adapter.
 /// Supports DeepSeek's API for coding and reasoning models
 ///
 /// API Documentation: https://api.deepseek.com/docs
-class DeepSeekProvider implements LlmProvider {
+class DeepSeekProvider implements LlmProvider, ModelDiscovery {
   DeepSeekProvider({
     required this.apiKey,
     this.model = 'deepseek-chat',

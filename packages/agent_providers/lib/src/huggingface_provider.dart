@@ -5,13 +5,15 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// HuggingFace provider adapter (plugin Hermes-parity).
 ///
 /// OpenAI-compat via HuggingFace Router (`https://router.huggingface.co/v1`):
 /// chat/completions streaming SSE + list models, Bearer token HF. Token dari
 /// param [apiKey] atau env `HF_TOKEN` — fail-closed bila kosong (chat
 /// menghasilkan [LlmError]).
-class HuggingFaceProvider implements LlmProvider {
+class HuggingFaceProvider implements LlmProvider, ModelDiscovery {
   HuggingFaceProvider({
     String? apiKey,
     this.model = 'meta-llama/Llama-3.1-8B-Instruct',

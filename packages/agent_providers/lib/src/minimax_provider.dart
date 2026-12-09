@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// MiniMax AI provider adapter.
 /// Supports MiniMax's API-compatible endpoints
 ///
 /// API Documentation: https://api.minimax.chat/docs
-class MiniMaxProvider implements LlmProvider {
+class MiniMaxProvider implements LlmProvider, ModelDiscovery {
   MiniMaxProvider({
     required this.apiKey,
     this.model = 'abab6-chat',

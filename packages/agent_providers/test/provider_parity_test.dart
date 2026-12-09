@@ -550,6 +550,67 @@ void main() {
     });
   });
 
+  group('ModelDiscovery adapter native', () {
+    test('anthropic discoverModels: data[].id; fail-open saat 500', () async {
+      var status = 200;
+      final client = MockClient((req) async {
+        expect(req.url.path, '/v1/models');
+        expect(req.headers['x-api-key'], 'k');
+        if (status >= 400) return http.Response('boom', status);
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 'claude-a'},
+              {'id': 'claude-b'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final p = AnthropicProvider(apiKey: 'k', httpClient: client);
+      expect(await p.discoverModels(), ['claude-a', 'claude-b']);
+      status = 500;
+      expect(await p.discoverModels(), isEmpty);
+    });
+
+    test('gemini discoverModels: models[].name tanpa prefiks; fail-open',
+        () async {
+      var status = 200;
+      final client = MockClient((req) async {
+        expect(req.url.path, '/v1beta/models');
+        expect(req.url.queryParameters['key'], 'k');
+        if (status >= 400) return http.Response('boom', status);
+        return http.Response(
+          jsonEncode({
+            'models': [
+              {'name': 'models/gemini-2.0-flash'},
+              {'name': 'models/gemini-1.5-pro'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final p = GeminiProvider(apiKey: 'k', httpClient: client);
+      expect(await p.discoverModels(),
+          ['gemini-2.0-flash', 'gemini-1.5-pro']);
+      status = 403;
+      expect(await p.discoverModels(), isEmpty);
+    });
+
+    test('provider native dengan listModels mengimplement ModelDiscovery',
+        () {
+      expect(DeepSeekProvider(apiKey: 'k'), isA<ModelDiscovery>());
+      expect(MistralProvider(apiKey: 'k'), isA<ModelDiscovery>());
+      expect(OpenRouterProvider(apiKey: 'k'), isA<ModelDiscovery>());
+      expect(MiniMaxProvider(apiKey: 'k'), isA<ModelDiscovery>());
+      expect(FireworksProvider(apiKey: 'k'), isA<ModelDiscovery>());
+      expect(NovitaProvider(apiKey: 'k'), isA<ModelDiscovery>());
+      expect(NousPortalProvider(apiKey: 'k'), isA<ModelDiscovery>());
+    });
+  });
+
   group('preset provider tambahan (OpenAI-compatible)', () {
     test('cohere, perplexity, cerebras tersedia', () {
       expect(findProviderPreset('cohere')!.baseUrl,
