@@ -223,6 +223,7 @@ class ProviderFactory {
         return GeminiProvider(
           apiKey: key,
           model: model ?? 'gemini-2.0-flash',
+          baseUrl: baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta',
           rateLimitTracker: rateLimitTracker,
         );
       case 'mistral':

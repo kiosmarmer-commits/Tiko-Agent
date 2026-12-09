@@ -5,6 +5,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
 import 'bounded_error_body.dart';
+import 'model_discovery.dart';
 import 'prompt_cache.dart';
 
 /// Anthropic Messages API adapter (paritas Hermes `anthropic_adapter`).
@@ -14,7 +15,7 @@ import 'prompt_cache.dart';
 /// `tool_use`/`tool_result`), vision (blok image base64), prompt cache
 /// (`cache_control`), dan reasoning (`thinking.budget_tokens` dari
 /// effort request via [anthropicThinkingBudgetFor]).
-class AnthropicProvider implements LlmProvider {
+class AnthropicProvider implements LlmProvider, ModelDiscovery {
   AnthropicProvider({
     required this.apiKey,
     this.model = 'claude-sonnet-4-20250514',
@@ -368,6 +369,37 @@ class AnthropicProvider implements LlmProvider {
 
   @override
   Future<List<double>> embed(String text) async => const [];
+
+  /// Live model discovery via `GET /v1/models` (header `x-api-key`,
+  /// `anthropic-version`). Fail-open: HTTP >= 400 atau error lain →
+  /// daftar kosong, tidak pernah throw.
+  @override
+  Future<List<String>> discoverModels() async {
+    final client = httpClient ?? http.Client();
+    try {
+      final res = await client
+          .get(
+            Uri.parse('$baseUrl/v1/models'),
+            headers: {
+              'x-api-key': apiKey,
+              'anthropic-version': '2023-06-01',
+              'accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode >= 400) return const [];
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final data = json['data'] as List<dynamic>?;
+      return [
+        for (final e in data ?? const [])
+          if (e is Map && e['id'] is String) e['id'] as String,
+      ];
+    } catch (_) {
+      return const [];
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
 }
 
 class _AnthropicPartialToolCall {

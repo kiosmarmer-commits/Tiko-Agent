@@ -11,6 +11,7 @@ class _FakeOpenAI {
   final HttpServer _server;
 
   String? lastChatModel;
+  String? lastAnthropicModel;
   int modelsRequests = 0;
 
   static Future<_FakeOpenAI> start() async {
@@ -28,6 +29,35 @@ class _FakeOpenAI {
             {'id': 'fake-large'},
           ],
         }));
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '/v1/messages') {
+        final payload = jsonDecode(body) as Map<String, dynamic>;
+        api.lastAnthropicModel = payload['model'] as String?;
+        if (payload['stream'] == true) {
+          req.response.headers.contentType =
+              ContentType.parse('text/event-stream');
+          req.response.write(
+            'data: {"type": "message_start", "message": {"usage": '
+            '{"input_tokens": 1}}}\n\n'
+            'data: {"type": "content_block_delta", "index": 0, "delta": '
+            '{"type": "text_delta", "text": "dari anthropic palsu"}}\n\n'
+            'data: {"type": "message_delta", "delta": '
+            '{"stop_reason": "end_turn"}, "usage": '
+            '{"output_tokens": 1}}\n\n'
+            'data: {"type": "message_stop"}\n\n',
+          );
+        } else {
+          req.response.headers.contentType = ContentType.json;
+          req.response.write(jsonEncode({
+            'content': [
+              {'type': 'text', 'text': 'dari anthropic palsu'},
+            ],
+            'usage': {'input_tokens': 1, 'output_tokens': 1},
+            'stop_reason': 'end_turn',
+          }));
+        }
         await req.response.close();
         return;
       }
@@ -69,6 +99,7 @@ class _FakeOpenAI {
 Future<String> _prepare(Directory temp, String baseUrl) async {
   final configDir = await Directory(p.join(temp.path, 'config')).create();
   final config = File(p.join(configDir.path, 'agent.yaml'));
+  final root = baseUrl.replaceAll(RegExp(r'/v1$'), '');
   await config.writeAsString('''
 profile: default
 workspace: ${temp.path}
@@ -87,6 +118,11 @@ providers:
       type: ollama_native
       base_url: "$baseUrl"
       model: qwen2.5:3b
+    anthropic-cloud:
+      type: anthropic
+      base_url: "$root"
+      model: claude-fake
+      api_key: env:TIKO_TEST_KEY
 agent:
   max_iterations: 4
 ''');
@@ -110,7 +146,7 @@ void main() {
   });
 
   test('/model list menampilkan provider dan sesi aktif', () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
     final out = await rt.chat('/model');
     expect(out, contains('mock'));
@@ -120,7 +156,7 @@ void main() {
 
   test('/model <id> mengalihkan routing sesi; /model default mengembalikan',
       () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
 
     final before = await rt.chat('halo');
@@ -139,7 +175,7 @@ void main() {
   });
 
   test('/model <id> tidak dikenal ditolak dengan daftar', () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
     final out = await rt.chat('/model tidak-ada');
     expect(out, contains('tidak dikenal'));
@@ -147,7 +183,7 @@ void main() {
   });
 
   test('/tools menampilkan registry tool + risiko', () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
     final out = await rt.chat('/tools');
     expect(out, contains('tool terdaftar'));
@@ -155,7 +191,7 @@ void main() {
   });
 
   test('discoverProviderModels: live /models + cache 15 menit', () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
 
     final first = await rt.discoverProviderModels('fake');
@@ -172,7 +208,7 @@ void main() {
 
   test('discoverProviderModels: provider tidak dikenal → StateError, '
       'mock → discovered false', () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
 
     expect(
@@ -186,7 +222,7 @@ void main() {
   });
 
   test('discoverProviderModels: ollama_native via /api/tags', () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
 
     final out = await rt.discoverProviderModels('ollama-local');
@@ -201,7 +237,7 @@ void main() {
 
   test('setSessionModel memasang provider + model; chat memakai model itu',
       () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
 
     expect(rt.setSessionModel('cli:default', 'fake', 'fake-large'), isTrue);
@@ -223,10 +259,34 @@ void main() {
 
   test('override provider tanpa pilihan model memakai model config',
       () async {
-    final rt = await TikoRuntime.create(configPath: configPath);
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
     addTearDown(rt.close);
     expect(rt.setSessionModel('cli:default', 'fake', null), isTrue);
     await rt.chat('halo');
     expect(fake.lastChatModel, 'fake-1');
+  });
+
+  test('discoverProviderModels: anthropic native via /v1/models', () async {
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
+    addTearDown(rt.close);
+
+    final out = await rt.discoverProviderModels('anthropic-cloud');
+    expect(out['discovered'], isTrue);
+    expect(out['configured_model'], 'claude-fake');
+    expect(out['count'], 3);
+    expect(out['models'], containsAll(['fake-1', 'fake-large']));
+  });
+
+  test('pinning model anthropic: pilihan user diterapkan via withModel',
+      () async {
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
+    addTearDown(rt.close);
+
+    expect(
+      rt.setSessionModel('cli:default', 'anthropic-cloud', 'fake-large'),
+      isTrue,
+    );
+    await rt.chat('halo');
+    expect(fake.lastAnthropicModel, 'fake-large');
   });
 }

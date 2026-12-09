@@ -26,12 +26,22 @@ wajib.
   (Anthropic), `generationConfig.thinkingConfig.thinkingBudget` (Gemini), dan
   `additionalModelRequestFields.thinking` (Bedrock Converse).
 - Preset provider baru (OpenAI-compatible): `cohere`, `perplexity`, `cerebras`.
+- Discovery model universal: `AnthropicProvider` (`GET /v1/models`) dan
+  `GeminiProvider` (`GET /v1beta/models?key=`) kini mengimplement
+  `ModelDiscovery`, bersama 8 provider native yang sudah punya `listModels()`
+  (deepseek, fireworks, minimax, mistral, nous_portal, novita, openrouter,
+  huggingface) — API key yang dimasukkan user kini otomatis menghasilkan
+  daftar model yang bisa dipilih di GUI/CLI untuk semua keluarga adapter.
 
 ### Changed
 
 - `ChatRequest.stream` kini dihormati `AnthropicProvider` dan `GeminiProvider`
   (dulu selalu non-stream meski capability mengklaim streaming); tes vision
   disesuaikan ke `stream: false` untuk kasus wire-format.
+- Pinning model per-sesi kini diterapkan untuk semua adapter yang mendukung
+  `withModel()` (tambah Anthropic dan Gemini; sebelumnya hanya
+  OpenAI-compat dan Ollama native), dan `ProviderFactory` meneruskan
+  `base_url` config ke `GeminiProvider` direct.
 
 ### Added
 

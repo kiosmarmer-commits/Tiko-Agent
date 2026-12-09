@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// Gemini generateContent adapter (paritas Hermes `gemini_adapter`).
 ///
 /// Paritas penuh dengan transport lain: streaming SSE
@@ -12,7 +14,7 @@ import 'package:http/http.dart' as http;
 /// (`generationConfig.thinkingConfig.thinkingBudget` dari effort request),
 /// embeddings (`:embedContent`), dan model override per-request
 /// (`req.model`).
-class GeminiProvider implements LlmProvider {
+class GeminiProvider implements LlmProvider, ModelDiscovery {
   GeminiProvider({
     required this.apiKey,
     this.model = 'gemini-2.0-flash',
@@ -317,6 +319,37 @@ class GeminiProvider implements LlmProvider {
       final embedding = json['embedding'] as Map<String, dynamic>?;
       final values = embedding?['values'] as List<dynamic>?;
       return values?.map((e) => (e as num).toDouble()).toList() ?? const [];
+    } catch (_) {
+      return const [];
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
+
+  /// Live model discovery via `GET /v1beta/models?key=` (models.list
+  /// native Gemini). Nama `models/gemini-2.0-flash` dipangkas prefiksnya
+  /// agar konsisten dengan id model di wire `:generateContent`. Fail-open:
+  /// HTTP >= 400 atau error lain → daftar kosong, tidak pernah throw.
+  @override
+  Future<List<String>> discoverModels() async {
+    final client = httpClient ?? http.Client();
+    try {
+      final res = await client
+          .get(
+            Uri.parse(
+              '$baseUrl/models?pageSize=1000&key=$apiKey',
+            ),
+            headers: {'accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode >= 400) return const [];
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final models = json['models'] as List<dynamic>?;
+      return [
+        for (final e in models ?? const [])
+          if (e is Map && e['name'] is String)
+            (e['name'] as String).replaceFirst(RegExp('^models/'), ''),
+      ];
     } catch (_) {
       return const [];
     } finally {

@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// OpenRouter provider adapter.
 /// Supports OpenRouter's API-compatible endpoints for accessing 200+ LLMs
 ///
 /// API Documentation: https://openrouter.ai/docs
-class OpenRouterProvider implements LlmProvider {
+class OpenRouterProvider implements LlmProvider, ModelDiscovery {
   OpenRouterProvider({
     required this.apiKey,
     this.model = 'openai/gpt-4o-mini',
@@ -193,6 +195,11 @@ class OpenRouterProvider implements LlmProvider {
   }
 
   /// List available models from the API
+  /// Alias [listModels] untuk kontrak [ModelDiscovery]; fail-open ditangani
+  /// pemanggil runtime (discoverProviderModels) sesuai kontrak interface.
+  @override
+  Future<List<String>> discoverModels() => listModels();
+
   Future<List<String>> listModels() async {
     final client = httpClient ?? http.Client();
     try {

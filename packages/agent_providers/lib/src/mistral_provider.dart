@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// Mistral AI provider adapter.
 /// Supports Mistral's API-compatible endpoints (Mistral, Mistral Small, etc.)
 ///
 /// API Documentation: https://docs.mistral.ai/api/
-class MistralProvider implements LlmProvider {
+class MistralProvider implements LlmProvider, ModelDiscovery {
   MistralProvider({
     required this.apiKey,
     this.model = 'mistral-tiny',
@@ -188,6 +190,11 @@ class MistralProvider implements LlmProvider {
   }
 
   /// List available models from the API
+  /// Alias [listModels] untuk kontrak [ModelDiscovery]; fail-open ditangani
+  /// pemanggil runtime (discoverProviderModels) sesuai kontrak interface.
+  @override
+  Future<List<String>> discoverModels() => listModels();
+
   Future<List<String>> listModels() async {
     final client = httpClient ?? http.Client();
     try {

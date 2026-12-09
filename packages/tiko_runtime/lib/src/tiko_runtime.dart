@@ -3242,12 +3242,20 @@ class TikoRuntime {
     final configuredModel = switch (provider) {
       final OpenAiCompatProvider p => p.model,
       final OllamaNativeProvider p => p.model,
+      final AnthropicProvider p => p.model,
+      final GeminiProvider p => p.model,
       _ => null,
     };
     final cached = _modelCatalog[id];
     final now = DateTime.now();
     if (cached == null || now.difference(cached.$2) >= _modelCatalogTtl) {
-      final models = await provider.discoverModels();
+      // Fail-open: sebagian implementasi discovery melempar saat gagal
+      // (mis. listModels native tanpa token) — error tidak merambat ke
+      // pemanggil API, cukup daftar kosong.
+      var models = const <String>[];
+      try {
+        models = await provider.discoverModels();
+      } catch (_) {} // best-effort: fail-open sesuai kontrak ModelDiscovery
       _modelCatalog[id] = (models, now);
     }
     final fresh = _modelCatalog[id]!.$1;
@@ -4840,6 +4848,10 @@ class TikoRuntime {
         if (pinned is OpenAiCompatProvider) {
           preferredLlm = pinned.withModel(choice);
         } else if (pinned is OllamaNativeProvider) {
+          preferredLlm = pinned.withModel(choice);
+        } else if (pinned is AnthropicProvider) {
+          preferredLlm = pinned.withModel(choice);
+        } else if (pinned is GeminiProvider) {
           preferredLlm = pinned.withModel(choice);
         }
       }

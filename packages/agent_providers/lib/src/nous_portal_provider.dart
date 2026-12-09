@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// Nous Portal provider adapter.
 /// Supports Nous Research's tool gateway and model serving
 ///
 /// API Documentation: https://api.nousresearch.com
-class NousPortalProvider implements LlmProvider {
+class NousPortalProvider implements LlmProvider, ModelDiscovery {
   NousPortalProvider({
     required this.apiKey,
     this.model = 'nous-hermes-2-pro',
@@ -165,6 +167,11 @@ class NousPortalProvider implements LlmProvider {
   }
 
   /// List available models from the API
+  /// Alias [listModels] untuk kontrak [ModelDiscovery]; fail-open ditangani
+  /// pemanggil runtime (discoverProviderModels) sesuai kontrak interface.
+  @override
+  Future<List<String>> discoverModels() => listModels();
+
   Future<List<String>> listModels() async {
     final client = httpClient ?? http.Client();
     try {

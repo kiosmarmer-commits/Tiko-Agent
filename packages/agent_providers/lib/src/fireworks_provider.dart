@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'model_discovery.dart';
+
 /// Fireworks AI provider adapter.
 /// Supports Fireworks' API for various models
 ///
 /// API Documentation: https://fireworks.ai/api
-class FireworksProvider implements LlmProvider {
+class FireworksProvider implements LlmProvider, ModelDiscovery {
   FireworksProvider({
     required this.apiKey,
     this.model = 'accounts/fireworks/models/llama-v3p1-70b',
@@ -165,6 +167,11 @@ class FireworksProvider implements LlmProvider {
   }
 
   /// List available models from the API
+  /// Alias [listModels] untuk kontrak [ModelDiscovery]; fail-open ditangani
+  /// pemanggil runtime (discoverProviderModels) sesuai kontrak interface.
+  @override
+  Future<List<String>> discoverModels() => listModels();
+
   Future<List<String>> listModels() async {
     final client = httpClient ?? http.Client();
     try {
