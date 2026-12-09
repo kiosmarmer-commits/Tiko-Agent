@@ -83,7 +83,8 @@ void main() {
           'preludeCrc=0x${crc32(f.sublist(0, 8)).toRadixString(16)} '
           'bytes8to11=${f.sublist(8, 12).map((b) => b.toRadixString(16).padLeft(2, '0')).join()} '
           'declaredTotalLen=${ByteData.sublistView(Uint8List.fromList(f)).getUint32(0)}');
-      final evs = await decodeBedrockEventStream(Stream.value([f])).toList();
+      final evs =
+          await decodeBedrockEventStream(Stream<List<int>>.value([f])).toList();
       // ignore: avoid_print
       print('DIAG decoded=$evs');
       expect(evs, isNotEmpty);
