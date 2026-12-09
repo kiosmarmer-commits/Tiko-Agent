@@ -22,7 +22,10 @@ void main() {
         req.uri.queryParameters['ticket'] == 'tiket-123') {
       print('WS-SERVER: permintaan upgrade diterima');
       final ws = await WebSocketTransformer.upgrade(req);
-      print('WS-SERVER: upgrade selesai, kirim hello');
+      print('WS-SERVER: upgrade selesai, tunggu frame klien');
+      // Pola terbukti (http_api_ws_progress_test): klien mengirim duluan,
+      // server merespons — hindari race frame-before-handshake.
+      await ws.first.timeout(const Duration(seconds: 5));
       ws.add(jsonEncode({'type': 'hello', 'session': 's1'}));
       return;
     }
@@ -159,6 +162,7 @@ void main() {
         .connectStream()
         .timeout(const Duration(seconds: 8));
     print('WS-TEST: connectStream selesai');
+    stream.send({'ping': 1});
     final event = await stream.events.first.timeout(const Duration(seconds: 5));
     print('WS-TEST: event diterima: ${event.keys.toList()}');
     expect(event['type'], 'hello');
