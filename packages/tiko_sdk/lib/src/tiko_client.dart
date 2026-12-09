@@ -105,11 +105,11 @@ class TikoClient {
     String path, {
     Map<String, String>? query,
   }) async =>
-      _sendJson('GET', path, query: query) as Map<String, dynamic>;
+      await _sendJson('GET', path, query: query) as Map<String, dynamic>;
 
   /// Permintaan DELETE yang mengembalikan objek JSON.
   Future<Map<String, dynamic>> delete(String path) async =>
-      _sendJson('DELETE', path) as Map<String, dynamic>;
+      await _sendJson('DELETE', path) as Map<String, dynamic>;
 
   /// Permintaan PATCH yang mengembalikan objek JSON.
   Future<Map<String, dynamic>> patch(
@@ -117,7 +117,7 @@ class TikoClient {
     Map<String, dynamic> body, {
     String? idempotencyKey,
   }) async =>
-      _sendJson(
+      await _sendJson(
         'PATCH',
         path,
         body: body,
@@ -130,7 +130,7 @@ class TikoClient {
     Map<String, dynamic> body, {
     String? idempotencyKey,
   }) async =>
-      _sendJson(
+      await _sendJson(
         'POST',
         path,
         body: body,
@@ -144,8 +144,12 @@ class TikoClient {
     Object? body, {
     String? idempotencyKey,
   }) async =>
-      _sendJson('POST', path, rawBody: body, idempotencyKey: idempotencyKey)
-          as Map<String, dynamic>;
+      await _sendJson(
+        'POST',
+        path,
+        rawBody: body,
+        idempotencyKey: idempotencyKey,
+      ) as Map<String, dynamic>;
 
   /// Inti permintaan: kirim, terapkan retry, dan dekode JSON.
   ///
