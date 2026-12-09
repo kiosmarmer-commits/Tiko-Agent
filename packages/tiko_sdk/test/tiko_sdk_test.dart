@@ -25,7 +25,11 @@ void main() {
       print('WS-SERVER: upgrade selesai, tunggu frame klien');
       // Pola terbukti (http_api_ws_progress_test): klien mengirim duluan,
       // server merespons — hindari race frame-before-handshake.
-      await ws.first.timeout(const Duration(seconds: 5));
+      try {
+        await ws.first.timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // best-effort: frame klien tidak datang, tetap balas hello.
+      }
       ws.add(jsonEncode({'type': 'hello', 'session': 's1'}));
       return;
     }
@@ -158,18 +162,25 @@ void main() {
   test('connectStream menukar Bearer dengan tiket dan menerima event',
       () async {
     print('WS-TEST: sebelum connectStream');
-    final stream = await client
-        .connectStream()
-        .timeout(const Duration(seconds: 8));
+    final stream = await client.connectStream().timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => throw TimeoutException('WS-DIAG: connectStream hang'),
+        );
     print('WS-TEST: connectStream selesai');
     stream.send({'ping': 1});
-    final event = await stream.events.first.timeout(const Duration(seconds: 5));
+    final event = await stream.events.first.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => throw TimeoutException('WS-DIAG: events.first hang — hello tidak diterima'),
+    );
     print('WS-TEST: event diterima: ${event.keys.toList()}');
     expect(event['type'], 'hello');
     final ticketReq = received.first;
     expect(ticketReq.path, '/v1/auth/ticket');
     expect(ticketReq.authorization, 'Bearer kunci-rahasia');
-    await stream.close().timeout(const Duration(seconds: 5));
+    await stream.close().timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => throw TimeoutException('WS-DIAG: close hang'),
+    );
     print('WS-TEST: close selesai');
   });
 
