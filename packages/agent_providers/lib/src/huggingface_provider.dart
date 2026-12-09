@@ -166,6 +166,11 @@ class HuggingFaceProvider implements LlmProvider, ModelDiscovery {
   }
 
   /// Daftar model tersedia di router HF.
+  /// Alias [listModels] untuk kontrak [ModelDiscovery]; fail-open ditangani
+  /// pemanggil runtime (discoverProviderModels) sesuai kontrak interface.
+  @override
+  Future<List<String>> discoverModels() => listModels();
+
   Future<List<String>> listModels() async {
     if ((apiKey ?? '').trim().isEmpty) {
       throw StateError('HuggingFace: token tidak ada (set HF_TOKEN)');

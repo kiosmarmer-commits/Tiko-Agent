@@ -3252,12 +3252,10 @@ class TikoRuntime {
       // Fail-open: sebagian implementasi discovery melempar saat gagal
       // (mis. listModels native tanpa token) — error tidak merambat ke
       // pemanggil API, cukup daftar kosong.
-      final List<String> models;
+      var models = const <String>[];
       try {
         models = await provider.discoverModels();
-      } catch (_) {
-        models = const [];
-      }
+      } catch (_) {} // best-effort: fail-open sesuai kontrak ModelDiscovery
       _modelCatalog[id] = (models, now);
     }
     final fresh = _modelCatalog[id]!.$1;
