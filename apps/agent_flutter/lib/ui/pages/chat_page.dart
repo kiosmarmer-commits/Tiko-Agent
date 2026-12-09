@@ -22,7 +22,6 @@ import '../tiko_mark.dart';
 import '../context_ref_suggest.dart';
 import '../file_card.dart';
 import '../turn_progress_strip.dart';
-import '../uiux_studio.dart';
 import '../voice_service.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -622,7 +621,7 @@ class _ChatPageState extends State<ChatPage> {
               if (widget.onOpenPalette != null)
                 IconButton(
                   key: const Key('btn-chat-palette'),
-                  tooltip: UiuxLabels.of(context).paletteHint,
+                  tooltip: loc.uiuxPaletteHint,
                   icon: const Icon(Icons.keyboard_command_key),
                   onPressed: widget.onOpenPalette,
                 ),

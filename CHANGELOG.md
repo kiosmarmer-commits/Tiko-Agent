@@ -13,6 +13,14 @@ wajib.
 
 ### Added
 
+- Rilis multi-platform (release workflow): binary `tiko`/`agentd`/`simpul`
+  kini dibangun untuk **linux-x64**, **macOS arm64** (`*-darwin-arm64`, nama
+  sesuai `scripts/install.sh`), dan **Windows x64** (`*-windows-x64.exe`),
+  semuanya melewati attestation SLSA + SHA256SUMS di job `publish`;
+  installer shell tetap linux/macOS (Windows belum didukung installer).
+- L10n GUI (apps/agent_flutter 0.2.0): label Studio UI/density/approval
+  (`UiuxLabels`) dimigrasi penuh ke ARB id/en (key `uiux*`) — satu jalur
+  lokalisasi, lanjutan docs/34 P0.1.
 - Paritas Codex lanjutan (docs/40): **(C1)** `tiko run <prompt>
   --output-schema <file>` — jawaban akhir wajib JSON valid sesuai JSON
   Schema subset (validator baru `schema_lite`: type/required/properties/

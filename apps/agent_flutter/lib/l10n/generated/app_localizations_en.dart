@@ -4451,4 +4451,56 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get highContrastSubtitle =>
       'Strengthen borders and secondary text for readability';
+
+  @override
+  String get uiuxPaletteHint => 'Command palette (Ctrl+K / Cmd+K)';
+
+  @override
+  String get uiuxStudioOpen => 'Open UI Studio';
+
+  @override
+  String get uiuxStudioTitle => 'UI Studio';
+
+  @override
+  String get uiuxStudioSubtitle =>
+      'Theme token & component gallery, plus display density';
+
+  @override
+  String get uiuxDensityTitle => 'Display density';
+
+  @override
+  String get uiuxDensityComfortable => 'Comfortable';
+
+  @override
+  String get uiuxDensityCompact => 'Compact';
+
+  @override
+  String get uiuxDensityHint =>
+      'Compact shrinks controls for dense workspaces.';
+
+  @override
+  String get uiuxSectionTokens => 'Colors & tokens';
+
+  @override
+  String get uiuxSectionTypography => 'Typography';
+
+  @override
+  String get uiuxSectionComponents => 'Components';
+
+  @override
+  String get uiuxSectionBehavior => 'Behavior';
+
+  @override
+  String uiuxAlwaysAllowSession(String tool) {
+    return 'Always allow "$tool" this session';
+  }
+
+  @override
+  String uiuxSessionAllowApplied(String tool) {
+    return '"$tool" will be auto-approved this session';
+  }
+
+  @override
+  String get uiuxApprovalKeysHint =>
+      'Keyboard: Y approve · N deny (top request)';
 }

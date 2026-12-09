@@ -2,6 +2,10 @@ name: ci
 
 on:
   push:
+    # Push branch fitur divalidasi lewat event pull_request (menghindari
+    # run dobel push+PR untuk commit yang sama).
+    branches:
+      - main
   pull_request:
   schedule:
     # Weekly integration re-run (loopback e2e mocks: MCP, gateways, LLM API).

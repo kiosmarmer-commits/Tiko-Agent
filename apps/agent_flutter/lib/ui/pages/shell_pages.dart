@@ -12,7 +12,6 @@ import '../../l10n/loc.dart';
 import '../page_header.dart';
 import '../session_history_view.dart';
 import '../theme.dart';
-import '../uiux_studio.dart';
 
 // ——— Halaman shell (approvals, sessions, more) ———
 
@@ -70,14 +69,14 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
   }
 
   void _allowToolForSession(ApprovalSummary a) {
-    final labels = UiuxLabels.of(context);
+    final labels = locOf(context);
     setState(() => _sessionAllowedTools.add(a.tool));
     if (_autoDecided.add(a.id)) {
       scheduleMicrotask(() => unawaited(widget.onDecide(a.id, true)));
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(labels.sessionAllowApplied(a.tool)),
+        content: Text(labels.uiuxSessionAllowApplied(a.tool)),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -96,7 +95,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
   /// Long-press kartu: aksi per-request, termasuk izin per tool untuk
   /// sesi ini (pola "don't ask again" produk chat AI modern).
   Future<void> _showSessionActions(ApprovalSummary a) async {
-    final labels = UiuxLabels.of(context);
+    final labels = locOf(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -117,9 +116,9 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             ListTile(
               key: const Key('opt-approval-always-allow'),
               leading: const Icon(Icons.verified_user_outlined),
-              title: Text(labels.alwaysAllowSession(a.tool)),
+              title: Text(labels.uiuxAlwaysAllowSession(a.tool)),
               subtitle: Text(
-                labels.approvalKeysHint,
+                labels.uiuxApprovalKeysHint,
                 style: const TextStyle(fontSize: 11),
               ),
               onTap: () {

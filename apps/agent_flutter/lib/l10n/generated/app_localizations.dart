@@ -7445,6 +7445,96 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Perkuat border dan teks sekunder untuk keterbacaan'**
   String get highContrastSubtitle;
+
+  /// No description provided for @uiuxPaletteHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Command palette (Ctrl+K / Cmd+K)'**
+  String get uiuxPaletteHint;
+
+  /// No description provided for @uiuxStudioOpen.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka Studio UI'**
+  String get uiuxStudioOpen;
+
+  /// No description provided for @uiuxStudioTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Studio UI'**
+  String get uiuxStudioTitle;
+
+  /// No description provided for @uiuxStudioSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Galeri token tema & komponen, plus kepadatan tampilan'**
+  String get uiuxStudioSubtitle;
+
+  /// No description provided for @uiuxDensityTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kepadatan tampilan'**
+  String get uiuxDensityTitle;
+
+  /// No description provided for @uiuxDensityComfortable.
+  ///
+  /// In id, this message translates to:
+  /// **'Nyaman'**
+  String get uiuxDensityComfortable;
+
+  /// No description provided for @uiuxDensityCompact.
+  ///
+  /// In id, this message translates to:
+  /// **'Padat'**
+  String get uiuxDensityCompact;
+
+  /// No description provided for @uiuxDensityHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Padat memperkecil ukuran kontrol untuk workspace yang rapat.'**
+  String get uiuxDensityHint;
+
+  /// No description provided for @uiuxSectionTokens.
+  ///
+  /// In id, this message translates to:
+  /// **'Warna & token'**
+  String get uiuxSectionTokens;
+
+  /// No description provided for @uiuxSectionTypography.
+  ///
+  /// In id, this message translates to:
+  /// **'Tipografi'**
+  String get uiuxSectionTypography;
+
+  /// No description provided for @uiuxSectionComponents.
+  ///
+  /// In id, this message translates to:
+  /// **'Komponen'**
+  String get uiuxSectionComponents;
+
+  /// No description provided for @uiuxSectionBehavior.
+  ///
+  /// In id, this message translates to:
+  /// **'Perilaku'**
+  String get uiuxSectionBehavior;
+
+  /// No description provided for @uiuxAlwaysAllowSession.
+  ///
+  /// In id, this message translates to:
+  /// **'Selalu izinkan "{tool}" di sesi ini'**
+  String uiuxAlwaysAllowSession(String tool);
+
+  /// No description provided for @uiuxSessionAllowApplied.
+  ///
+  /// In id, this message translates to:
+  /// **'"{tool}" otomatis disetujui untuk sesi ini'**
+  String uiuxSessionAllowApplied(String tool);
+
+  /// No description provided for @uiuxApprovalKeysHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Keyboard: Y setujui · N tolak (request teratas)'**
+  String get uiuxApprovalKeysHint;
 }
 
 class _AppLocalizationsDelegate

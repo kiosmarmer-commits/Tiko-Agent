@@ -475,11 +475,11 @@ abstract final class TikoTheme {
     border: Border.all(color: outline(brightness)),
   );
 
-  // Typography scale (GUI-P0-01) + suara font (laporan UI/UX Grok,
-  // Des 2026): Newsreader untuk display/sapaan, Outfit untuk UI,
-  // IBM Plex Mono untuk path/alat/diff. Font belum dibundel — string
-  // fontFamily berfungsi sebagai fallback aman dan aktif otomatis
-  // begitu aset font ditambahkan di pubspec.
+  // Typography scale (GUI-P0-01). Keputusan terdokumentasi (Des 2026):
+  // font TTF TIDAK dibundel — fontFamily berfungsi sebagai nama preferred
+  // font dan jatuh ke fallback sistem bila tidak tersedia. Visual golden
+  // dan layout deterministik tanpa aset biner; kalau suatu saat dibundel,
+  // tambahkan blok `fonts:` di pubspec tanpa mengubah konstanta ini.
   static const fontDisplay = 'Newsreader';
   static const fontUi = 'Outfit';
   static const fontMono = 'IBM Plex Mono';

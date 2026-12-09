@@ -3913,5 +3913,36 @@
     }
   },
   "highContrastTitle": "Kontras tinggi",
-  "highContrastSubtitle": "Perkuat border dan teks sekunder untuk keterbacaan"
+  "highContrastSubtitle": "Perkuat border dan teks sekunder untuk keterbacaan",
+  "uiuxPaletteHint": "Command palette (Ctrl+K / Cmd+K)",
+  "uiuxStudioOpen": "Buka Studio UI",
+  "uiuxStudioTitle": "Studio UI",
+  "uiuxStudioSubtitle": "Galeri token tema & komponen, plus kepadatan tampilan",
+  "uiuxDensityTitle": "Kepadatan tampilan",
+  "uiuxDensityComfortable": "Nyaman",
+  "uiuxDensityCompact": "Padat",
+  "uiuxDensityHint": "Padat memperkecil ukuran kontrol untuk workspace yang rapat.",
+  "uiuxSectionTokens": "Warna & token",
+  "uiuxSectionTypography": "Tipografi",
+  "uiuxSectionComponents": "Komponen",
+  "uiuxSectionBehavior": "Perilaku",
+  "uiuxAlwaysAllowSession": "Selalu izinkan \"{tool}\" di sesi ini",
+  "@uiuxAlwaysAllowSession": {
+    "description": "UIUX-41: migrasi UiuxLabels ke ARB.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "uiuxSessionAllowApplied": "\"{tool}\" otomatis disetujui untuk sesi ini",
+  "@uiuxSessionAllowApplied": {
+    "description": "UIUX-41: migrasi UiuxLabels ke ARB.",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "uiuxApprovalKeysHint": "Keyboard: Y setujui · N tolak (request teratas)"
 }

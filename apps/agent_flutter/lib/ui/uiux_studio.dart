@@ -1,58 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/loc.dart';
 import 'settings_store.dart';
 import 'theme.dart';
 
-/// UIUX-41: label untuk permukaan UI/UX baru (Studio UI, density, approval
-/// session-allow). Sementara di luar ARB — migrate ke ARB (id+en) mengikuti
-/// alur docs/34 P0.1 pada pengerjaan l10n berikutnya; pilihan bahasa
-/// mengikuti locale aktif aplikasi sehingga perilakunya sama.
-class UiuxLabels {
-  const UiuxLabels._(this.isEnglish);
-
-  factory UiuxLabels.of(BuildContext context) =>
-      UiuxLabels._(Localizations.localeOf(context).languageCode == 'en');
-
-  final bool isEnglish;
-
-  String _pick(String id, String en) => isEnglish ? en : id;
-
-  String get paletteHint => 'Command palette (Ctrl+K / Cmd+K)';
-  String get studioOpen => _pick('Buka Studio UI', 'Open UI Studio');
-  String get studioTitle => _pick('Studio UI', 'UI Studio');
-  String get studioSubtitle => _pick(
-        'Galeri token tema & komponen, plus kepadatan tampilan',
-        'Theme token & component gallery, plus display density',
-      );
-  String get close => _pick('Tutup', 'Close');
-  String get densityTitle => _pick('Kepadatan tampilan', 'Display density');
-  String get densityComfortable => _pick('Nyaman', 'Comfortable');
-  String get densityCompact => _pick('Padat', 'Compact');
-  String get densityHint => _pick(
-        'Padat memperkecil ukuran kontrol untuk workspace yang rapat.',
-        'Compact shrinks controls for dense workspaces.',
-      );
-  String get sectionTokens => _pick('Warna & token', 'Colors & tokens');
-  String get sectionTypography => _pick('Tipografi', 'Typography');
-  String get sectionComponents => _pick('Komponen', 'Components');
-  String get sectionBehavior => _pick('Perilaku', 'Behavior');
-  String alwaysAllowSession(String tool) => _pick(
-        'Selalu izinkan "$tool" di sesi ini',
-        'Always allow "$tool" this session',
-      );
-  String sessionAllowApplied(String tool) => _pick(
-        '"$tool" otomatis disetujui untuk sesi ini',
-        '"$tool" will be auto-approved this session',
-      );
-  String get approvalKeysHint => _pick(
-        'Keyboard: Y setujui · N tolak (request teratas)',
-        'Keyboard: Y approve · N deny (top request)',
-      );
-}
-
 /// UIUX-41: galeri komponen & token tema ("Studio UI") — QA visual cepat
 /// tanpa menyusuri puluhan route, plus kontrol kepadatan tampilan.
-/// Dibuka dari command palette (Ctrl/Cmd+K) melalui [UiuxLabels.studioOpen].
+/// Dibuka dari command palette (Ctrl/Cmd+K) melalui
+/// `AppLocalizations.uiuxStudioOpen`.
 class ComponentGalleryPage extends StatefulWidget {
   const ComponentGalleryPage({
     super.key,
@@ -117,11 +72,11 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = UiuxLabels.of(context);
+    final labels = locOf(context);
     return Scaffold(
       backgroundColor: context.simpulPanel,
       appBar: AppBar(
-        title: Text(labels.studioTitle),
+        title: Text(labels.uiuxStudioTitle),
         actions: [
           TextButton(
             key: const Key('btn-gallery-close'),
@@ -135,10 +90,10 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
         children: [
           const SizedBox(height: 4),
           Text(
-            labels.studioSubtitle,
+            labels.uiuxStudioSubtitle,
             style: TextStyle(color: context.simpulMuted, height: 1.4),
           ),
-          _sectionTitle(context, labels.sectionBehavior),
+          _sectionTitle(context, labels.uiuxSectionBehavior),
           Container(
             key: const Key('gallery-density'),
             padding: const EdgeInsets.all(12),
@@ -151,12 +106,12 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  labels.densityTitle,
+                  labels.uiuxDensityTitle,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  labels.densityHint,
+                  labels.uiuxDensityHint,
                   style: TextStyle(fontSize: 12, color: context.simpulMuted),
                 ),
                 const SizedBox(height: 8),
@@ -165,12 +120,12 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
                   segments: [
                     ButtonSegment(
                       value: TikoUiDensity.comfortable,
-                      label: Text(labels.densityComfortable),
+                      label: Text(labels.uiuxDensityComfortable),
                     ),
                     ButtonSegment(
                       value: TikoUiDensity.compact,
                       label: Text(
-                        labels.densityCompact,
+                        labels.uiuxDensityCompact,
                         key: const Key('gallery-density-compact'),
                       ),
                     ),
@@ -181,7 +136,7 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
               ],
             ),
           ),
-          _sectionTitle(context, labels.sectionTokens),
+          _sectionTitle(context, labels.uiuxSectionTokens),
           Wrap(
             children: [
               _swatch(context, 'accent', SimpulTheme.accent),
@@ -200,7 +155,7 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
               _swatch(context, 'danger', context.simpulDanger),
             ],
           ),
-          _sectionTitle(context, labels.sectionTypography),
+          _sectionTitle(context, labels.uiuxSectionTypography),
           const Text(
             'Display 28',
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
@@ -214,7 +169,7 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
             'Label 12 · muted',
             style: TextStyle(fontSize: 12, color: context.simpulMuted),
           ),
-          _sectionTitle(context, labels.sectionComponents),
+          _sectionTitle(context, labels.uiuxSectionComponents),
           Wrap(
             spacing: 8,
             runSpacing: 8,

@@ -4457,4 +4457,56 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get highContrastSubtitle =>
       'Perkuat border dan teks sekunder untuk keterbacaan';
+
+  @override
+  String get uiuxPaletteHint => 'Command palette (Ctrl+K / Cmd+K)';
+
+  @override
+  String get uiuxStudioOpen => 'Buka Studio UI';
+
+  @override
+  String get uiuxStudioTitle => 'Studio UI';
+
+  @override
+  String get uiuxStudioSubtitle =>
+      'Galeri token tema & komponen, plus kepadatan tampilan';
+
+  @override
+  String get uiuxDensityTitle => 'Kepadatan tampilan';
+
+  @override
+  String get uiuxDensityComfortable => 'Nyaman';
+
+  @override
+  String get uiuxDensityCompact => 'Padat';
+
+  @override
+  String get uiuxDensityHint =>
+      'Padat memperkecil ukuran kontrol untuk workspace yang rapat.';
+
+  @override
+  String get uiuxSectionTokens => 'Warna & token';
+
+  @override
+  String get uiuxSectionTypography => 'Tipografi';
+
+  @override
+  String get uiuxSectionComponents => 'Komponen';
+
+  @override
+  String get uiuxSectionBehavior => 'Perilaku';
+
+  @override
+  String uiuxAlwaysAllowSession(String tool) {
+    return 'Selalu izinkan "$tool" di sesi ini';
+  }
+
+  @override
+  String uiuxSessionAllowApplied(String tool) {
+    return '"$tool" otomatis disetujui untuk sesi ini';
+  }
+
+  @override
+  String get uiuxApprovalKeysHint =>
+      'Keyboard: Y setujui · N tolak (request teratas)';
 }

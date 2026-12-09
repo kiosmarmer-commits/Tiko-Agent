@@ -26,10 +26,11 @@ Yang sengaja **tidak** diubah (keputusan terdokumentasi): virtualisasi list
 
 ## 2. Catatan implementasi
 
-- **Label `UiuxLabels`** (`lib/ui/uiux_studio.dart`) sengaja di luar ARB
-  untuk menjaga diff kecil; pilihan bahasa mengikuti locale aktif (id/en).
-  Migrasi ke ARB mengikuti alur docs/34 P0.1 pada pengerjaan l10n
-  berikutnya. Semua string lain tetap lewat `AppLocalizations`.
+- **Label `UiuxLabels`** telah dimigrasi penuh ke ARB (lanjutan docs/34
+  P0.1): class dihapus, semua label Studio UI/density/approval kini key
+  `uiux*` di `app_id.arb`/`app_en.arb` (generated localizations ikut
+  di-commit mengikuti pola repo). Halaman Studio UI memakai `locOf()`
+  sehingga tetap merender tanpa delegates di test.
 - **Golden test** tidak terpengaruh: layar ber-golden (DesktopShell,
   ApprovalsPage, SessionsPage, MorePage) tidak berubah visualnya —
   shortcut keyboard dan long-press tidak menggambar apa pun; tombol ⌘K

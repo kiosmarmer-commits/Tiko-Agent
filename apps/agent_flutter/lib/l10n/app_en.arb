@@ -2405,5 +2405,20 @@
     }
   },
   "highContrastTitle": "High contrast",
-  "highContrastSubtitle": "Strengthen borders and secondary text for readability"
+  "highContrastSubtitle": "Strengthen borders and secondary text for readability",
+  "uiuxPaletteHint": "Command palette (Ctrl+K / Cmd+K)",
+  "uiuxStudioOpen": "Open UI Studio",
+  "uiuxStudioTitle": "UI Studio",
+  "uiuxStudioSubtitle": "Theme token & component gallery, plus display density",
+  "uiuxDensityTitle": "Display density",
+  "uiuxDensityComfortable": "Comfortable",
+  "uiuxDensityCompact": "Compact",
+  "uiuxDensityHint": "Compact shrinks controls for dense workspaces.",
+  "uiuxSectionTokens": "Colors & tokens",
+  "uiuxSectionTypography": "Typography",
+  "uiuxSectionComponents": "Components",
+  "uiuxSectionBehavior": "Behavior",
+  "uiuxAlwaysAllowSession": "Always allow \"{tool}\" this session",
+  "uiuxSessionAllowApplied": "\"{tool}\" will be auto-approved this session",
+  "uiuxApprovalKeysHint": "Keyboard: Y approve · N deny (top request)"
 }
