@@ -28,7 +28,10 @@ Stream<Map<String, dynamic>> decodeBedrockEventStream(
       final frame = Uint8List.fromList(pending.sublist(0, totalLen));
       pending = pending.sublist(totalLen);
 
-      if (crc32(frame.sublist(0, 12)) != preludeCrc) {
+      // Spesifikasi AWS eventstream: prelude CRC dihitung atas 8 byte
+      // pertama prelude (total_len + headers_len), tidak termasuk field
+      // prelude_crc itu sendiri.
+      if (crc32(frame.sublist(0, 8)) != preludeCrc) {
         yield {'error': 'eventstream: prelude crc mismatch'};
         continue;
       }

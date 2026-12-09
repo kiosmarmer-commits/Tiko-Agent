@@ -217,7 +217,7 @@ providers:
         'AWS_SECRET_ACCESS_KEY': 'SECRET',
       }, 'aws');
       expect(p, isA<BedrockProvider>());
-      expect(p.capabilities.streaming, isFalse);
+      expect(p.capabilities.streaming, isTrue);
     });
 
     test('bedrock tanpa keys -> ArgumentError', () {

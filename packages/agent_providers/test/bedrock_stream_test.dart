@@ -31,7 +31,7 @@ List<int> _frame({
     ..setUint32(0, totalLen)
     ..setUint32(4, headerBytes.length);
   final frame = <int>[...prelude.buffer.asUint8List()];
-  final preludeCrc = crc32(frame);
+  final preludeCrc = crc32(frame.sublist(0, 8));
   final pc = ByteData(4)..setUint32(0, preludeCrc);
   frame
     ..addAll(pc.buffer.asUint8List())
