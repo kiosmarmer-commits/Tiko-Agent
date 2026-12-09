@@ -15,6 +15,16 @@ void main() {
 
   Future<void> handle(HttpRequest req) async {
     final path = req.uri.path;
+
+    // Route WS sebelum membaca body — sama seperti agentd asli, karena
+    // upgrade WebSocket butuh stream request yang belum dikonsumsi.
+    if (path == '/v1/stream' &&
+        req.uri.queryParameters['ticket'] == 'tiket-123') {
+      final ws = await WebSocketTransformer.upgrade(req);
+      ws.add(jsonEncode({'type': 'hello', 'session': 's1'}));
+      return;
+    }
+
     final body = await utf8.decoder.bind(req).join();
     received.add(
       RequestRecord(
@@ -61,10 +71,6 @@ void main() {
           {'message': {'role': 'assistant', 'content': body}},
         ],
       });
-    } else if (path == '/v1/stream' &&
-        req.uri.queryParameters['ticket'] == 'tiket-123') {
-      final ws = await WebSocketTransformer.upgrade(req);
-      ws.add(jsonEncode({'type': 'hello', 'session': 's1'}));
     } else {
       _json(req, {'error': {'code': 'not_found', 'message': 'no route'}},
           status: 404);
