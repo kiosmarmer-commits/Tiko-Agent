@@ -108,16 +108,17 @@ class TikoStream {
 
   /// Tutup koneksi stream dengan kode normal.
   ///
-  /// Close handshake dibatasi 5 detik; bila peer tidak menjawab,
-  /// socket dihancurkan paksa (fail-closed, tidak menggantung pemanggil).
+  /// Close handshake dibatasi 5 detik; bila peer tidak menjawab, lanjutkan
+  /// tanpa menunggu (fail-closed, tidak menggantung pemanggil). Controller
+  /// event ditutup tanpa meng-await done-future-nya: controller yang tidak
+  /// pernah punya listener tidak pernah menyelesaikannya.
   Future<void> close() async {
     try {
       await _socket.close().timeout(const Duration(seconds: 5));
     } on TimeoutException {
-      // best-effort: peer tidak menjawab close handshake — lanjutkan
-      // tanpa menunggu; socket akan ditutup OS saat proses berakhir.
+      // best-effort: peer tidak menjawab close handshake — lanjutkan.
     }
-    if (!_events.isClosed) await _events.close();
-    if (!_errors.isClosed) await _errors.close();
+    unawaited(_events.close());
+    unawaited(_errors.close());
   }
 }
