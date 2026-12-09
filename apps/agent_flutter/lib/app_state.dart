@@ -69,6 +69,7 @@ class _AgentAppState extends State<AgentApp> {
   bool missionLoading = false;
   String? missionError;
   Timer? _missionPoll;
+  Timer? _swarmPoll;
 
   // GUI-P4: paritas runtime di GUI — riset, tim bot, ESTOP, insights.
   List<ResearchRunInfo>? researchSnapshot;
@@ -911,6 +912,21 @@ class _AgentAppState extends State<AgentApp> {
     _missionPoll = null;
   }
 
+  /// Papan swarm live (docs/48): polling snapshot 3s saat route terbuka —
+  /// progres fine-grained per-node (`current_tool`) tampil tanpa refresh
+  /// manual. Konsisten pola polling Mission Control.
+  void _startSwarmPolling() {
+    _swarmPoll ??= Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => _loadSwarmSnapshot(),
+    );
+  }
+
+  void _stopSwarmPolling() {
+    _swarmPoll?.cancel();
+    _swarmPoll = null;
+  }
+
   /// Papan misi (F21): muat kartu, autopilot, retensi — autopilot/retensi
   /// best-effort (501 daemon lama dibiarkan null, tampil jujur di UI).
   Future<void> _loadMissionBoard() async {
@@ -1258,6 +1274,7 @@ class _AgentAppState extends State<AgentApp> {
   @override
   void dispose() {
     _stopMissionPolling();
+    _stopSwarmPolling();
     statusTimer?.cancel();
     eventFeed?.dispose();
     chat.dispose();
@@ -1482,8 +1499,13 @@ class _AgentAppState extends State<AgentApp> {
     if (next == AppRoute.teams && teamsSnapshot == null) {
       unawaited(_loadTeams());
     }
-    if (next == AppRoute.swarm && swarmSnapshot == null) {
-      unawaited(_loadSwarmSnapshot());
+    if (next == AppRoute.swarm) {
+      if (swarmSnapshot == null) {
+        unawaited(_loadSwarmSnapshot());
+      }
+      _startSwarmPolling();
+    } else {
+      _stopSwarmPolling();
     }
     if (next == AppRoute.dashboard && estopSnapshot == null) {
       unawaited(_loadEstop());

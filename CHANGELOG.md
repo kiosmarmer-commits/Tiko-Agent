@@ -13,6 +13,15 @@ wajib.
 
 ### Added
 
+- **A2A fine-grained streaming & progres swarm live** (docs/48):
+  `A2aHttpServer.fineGrainedHandler` + `A2aProgressSink` memancarkan progres
+  real-time (tool start, delta teks ter-buffer, fase) via SSE
+  `message/stream` dan replay `tasks/resubscribe`; `tiko a2a` meneruskan
+  `onTextDelta`/`onToolStart` dari turn agent. Papan Swarm/Mission Control
+  kini menampilkan tool live per-node (`SwarmControl.nodeProgress` →
+  `current_tool`/`current_phase` di snapshot, event `team.node_progress`,
+  chip progres di GUI + polling 3s). SDK: `TikoTeams.swarmRun(runId)`.
+
 - **Kebijakan egress jaringan per-tool** (`security.egress`, opt-in):
   operator kini dapat membatasi jaringan per-tool — allowlist host
   (`http_request`/`webhook_post`/`web_search`/`feed_check`/`a2a_send_task`),

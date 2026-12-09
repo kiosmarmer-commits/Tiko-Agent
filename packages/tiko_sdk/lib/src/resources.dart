@@ -266,6 +266,21 @@ class TikoTeams {
 
   /// `GET /v1/swarm/snapshot` — snapshot papan swarm.
   Future<Map<String, dynamic>> swarmSnapshot() => _c.get('/v1/swarm/snapshot');
+
+  /// Snapshot satu run swarm (filter klien-side); null bila tidak ada.
+  /// Progres live per-node (`current_tool`/`current_phase`, docs/48) ikut
+  /// tersedia di sini; event real-time `team.node_progress` mengalir lewat
+  /// [TikoStream.events].
+  Future<Map<String, dynamic>?> swarmRun(String runId) async {
+    final snapshot = await swarmSnapshot();
+    final runs = snapshot['runs'];
+    if (runs is List) {
+      for (final r in runs) {
+        if (r is Map<String, dynamic> && r['run_id'] == runId) return r;
+      }
+    }
+    return null;
+  }
 }
 
 /// Fasad misi/autopilot.

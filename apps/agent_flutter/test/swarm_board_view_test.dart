@@ -90,4 +90,47 @@ void main() {
     await tester.pump();
     expect(refreshes, 1);
   });
+  /// Progres fine-grained (docs/48): node `running` dengan `current_tool`
+  /// (kunci snapshot produksi `agent`) tampil live tanpa mengubah node lain.
+  testWidgets('progres live: current_tool chip + agent tampil di node running',
+      (tester) async {
+    final liveSnapshot = {
+      'updated_at': '2026-02-14T00:00:00Z',
+      'runs': [
+        {
+          'run_id': 'run-2',
+          'team_id': 'marketing',
+          'goal': 'Riset pasar',
+          'status': 'running',
+          'started_at': '2026-02-14T00:00:00Z',
+          'nodes': [
+            {
+              'id': 'research',
+              'status': 'running',
+              'agent': 'researcher',
+              'current_tool': 'web_search',
+              'current_phase': 'mengumpulkan sumber',
+            },
+            {
+              'id': 'write',
+              'status': 'pending',
+              'agent': '',
+            },
+          ],
+        },
+      ],
+    };
+    await pump(
+      tester,
+      SwarmBoardView(
+        snapshot: liveSnapshot,
+        online: true,
+        loading: false,
+        onRefresh: () async {},
+      ),
+    );
+    expect(find.text('\u2699 web_search'), findsOneWidget);
+    expect(find.text('mengumpulkan sumber'), findsOneWidget);
+    expect(find.textContaining('researcher'), findsOneWidget);
+  });
 }

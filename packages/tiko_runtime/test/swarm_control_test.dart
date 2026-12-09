@@ -40,6 +40,40 @@ void main() {
       expect(snap.first['status'], 'failed');
     });
 
+    test('nodeProgress: tool/fase live tercatat di snapshot, bersih saat finish', () {
+      final sc = SwarmControl();
+      sc.startRun(runId: 'r1', teamId: 't', goal: 'g');
+      sc.setPlanned(runId: 'r1', nodeIds: const ['n1']);
+      sc.nodeStarted('r1', 'n1', 'coder');
+
+      sc.nodeProgress('r1', 'n1', tool: 'http_request', phase: 'mengambil data');
+      final node = sc.get('r1')!.nodes.first;
+      expect(node.currentTool, 'http_request');
+      expect(node.currentPhase, 'mengambil data');
+      expect(node.lastEventAt, isNotNull);
+
+      final snap = sc.snapshot();
+      final nodeJson =
+          ((snap.first['nodes'] as List).first as Map<String, dynamic>);
+      expect(nodeJson['current_tool'], 'http_request');
+      expect(nodeJson['current_phase'], 'mengambil data');
+      expect(nodeJson['last_event_at'], isNotNull);
+
+      // Node tak dikenal diabaikan (never-raises).
+      sc.nodeProgress('r1', 'tak-ada', tool: 'x');
+      sc.nodeProgress('tak-ada', 'n1', tool: 'x');
+
+      sc.nodeFinished('r1', 'n1', ok: true, output: 'selesai');
+      final done = sc.get('r1')!.nodes.first;
+      expect(done.currentTool, isNull);
+      expect(done.currentPhase, isNull);
+      expect(
+        (sc.snapshot().first['nodes'].first
+            as Map<String, dynamic>)['current_tool'],
+        isNull,
+      );
+    });
+
     test('setPlanned menyusun ulang node sesuai urutan DAG planner', () {
       final sc = SwarmControl();
       sc.startRun(runId: 'r1', teamId: 't', goal: 'g');

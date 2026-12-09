@@ -214,6 +214,12 @@ class _SwarmNodeTile extends StatelessWidget {
     final status = '${node['status'] ?? 'pending'}';
     final error = node['error'];
     final outputTail = node['output_tail'];
+    // Snapshot produksi memakai kunci `agent`; terima `agent_id` juga
+    // (kompatibel fixture lama).
+    final agent = node['agent'] ?? node['agent_id'];
+    final currentTool = node['current_tool'];
+    final currentPhase = node['current_phase'];
+    final running = status == 'running';
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
@@ -231,9 +237,28 @@ class _SwarmNodeTile extends StatelessWidget {
               children: [
                 Text(
                   '${node['id'] ?? '-'}'
-                  '${node['agent_id'] != null ? ' · ${node['agent_id']}' : ''}',
+                  '${agent is String && agent.isNotEmpty ? ' · $agent' : ''}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                if (running &&
+                    currentTool is String &&
+                    currentTool.isNotEmpty)
+                  Text(
+                    '⚙ $currentTool',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                if (running &&
+                    currentPhase is String &&
+                    currentPhase.isNotEmpty)
+                  Text(
+                    currentPhase,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                  ),
                 if (error is String && error.isNotEmpty)
                   Text(
                     error,

@@ -3523,12 +3523,16 @@ Future<void> main(List<String> argv) async {
             : (a2aTokenFromEnv?.isNotEmpty ?? false)
                 ? a2aTokenFromEnv
                 : null,
-        handler: (text, {String? taskId}) async {
+        fineGrainedHandler: (text, {String? taskId, A2aProgressSink? progress}) async {
           final res = await rt.chatWithStatus(
             text,
             sessionId: 'a2a:${taskId ?? 'default'}',
             channel: 'a2a',
             userKey: 'a2a',
+            // Progres fine-grained (docs/48): delta teks + tool start
+            // dipancarkan live ke SSE message/stream & replay resubscribe.
+            onTextDelta: progress?.textDelta,
+            onToolStart: progress?.toolStart,
           );
           return res.text;
         },
