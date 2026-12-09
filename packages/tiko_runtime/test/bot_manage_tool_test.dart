@@ -114,6 +114,48 @@ void main() {
     expect(noId.content, contains('id wajib'));
   });
 
+  test('BOTMANAGE-8: model provider tidak dikenal ditolak fail-closed', () async {
+    final guarded = BotManageTool(
+      store: store,
+      hasTool: (name) => const {'web_search', 'calc'}.contains(name),
+      providerExists: (id) => id == 'p1',
+    );
+    Future<ToolResult> guardedRun(Map<String, dynamic> args) =>
+        guarded.run(args, _ctx());
+
+    final bad = await guardedRun({
+      'action': 'create',
+      'id': 'bot-model',
+      'name': 'Bot Model',
+      'model': 'gpt-4o',
+    });
+    expect(bad.isError, isTrue);
+    expect(bad.content, contains('provider tidak dikenal'));
+    expect(store.get('bot-model'), isNull);
+
+    await guardedRun({
+      'action': 'create',
+      'id': 'bot-model',
+      'name': 'Bot Model',
+      'model': 'p1',
+    });
+    final badUpdate = await guardedRun({
+      'action': 'update',
+      'id': 'bot-model',
+      'model': 'claude-sonnet-4',
+    });
+    expect(badUpdate.isError, isTrue);
+    expect(badUpdate.content, contains('provider tidak dikenal'));
+
+    final okUpdate = await guardedRun({
+      'action': 'update',
+      'id': 'bot-model',
+      'model': 'p1',
+    });
+    expect(okUpdate.isError, isFalse);
+    expect(store.get('bot-model')!.model, 'p1');
+  });
+
   test('BOTMANAGE-7: create tersimpan ke disk dan bisa dimuat ulang', () async {
     await run({
       'action': 'create',

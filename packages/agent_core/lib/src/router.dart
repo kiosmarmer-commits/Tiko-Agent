@@ -209,12 +209,16 @@ class Router {
 
   /// Routes one turn. When [preferredTier] is non-null it overrides the
   /// text-computed tier (per-call model tier from team/subagent specs) while
-  /// keeping the needTools/risk/complexity decision intact.
+  /// keeping the needTools/risk/complexity decision intact. When
+  /// [needsVision] is true (turn membawa attachment gambar), kandidat
+  /// ber-capability vision diprioritaskan; bila tidak ada provider vision
+  /// sehat, routing jatuh ke perilaku normal (fail-open) alih-alih gagal.
   Future<RouteDecision> route(
     String text,
     Session session, {
     int? preferredTier,
     String? preferredProviderId,
+    bool needsVision = false,
   }) async {
     final trimmed = text.trim();
     final explain = <String>[];
@@ -285,7 +289,14 @@ class Router {
     final prefer = preferredProviderId ??
         tierProviders[tier] ??
         defaultProviderId;
-    final id = _pickPrimary(prefer: prefer, tier: tier);
+    final id = _pickPrimary(prefer: prefer, tier: tier, needsVision: needsVision);
+    if (needsVision) {
+      explain.add(
+        providers[id]?.capabilities.vision == true
+            ? 'needs_vision=true → $id (vision)'
+            : 'needs_vision=true → $id (tanpa kandidat vision sehat; fail-open)',
+      );
+    }
     final score = _score(id, needTools: needTools);
     explain.add('selected $id score=${score.toStringAsFixed(2)}');
     final penalty = _costPenalty(id);
@@ -404,11 +415,33 @@ class Router {
   List<Map<String, dynamic>> fallbackEvents({int limit = 50}) =>
       _fallbackEvents.reversed.take(limit).map(Map<String, dynamic>.from).toList();
 
-  String _pickPrimary({String? prefer, required int tier}) {
+  String _pickPrimary({
+    String? prefer,
+    required int tier,
+    bool needsVision = false,
+  }) {
     if (prefer != null &&
         providers.containsKey(prefer) &&
+        (!needsVision || providers[prefer]?.capabilities.vision == true) &&
         _h(prefer).tryAcquire()) {
       return prefer;
+    }
+
+    // Pass 0 (vision): turn membawa gambar — pilih provider ber-capability
+    // vision yang sehat. Kosong → jatuh ke pass normal di bawah.
+    if (needsVision) {
+      String? bestVision;
+      var bestScore = -1.0;
+      for (final entry in providers.entries) {
+        if (!entry.value.capabilities.vision) continue;
+        if (isCoolingDown(entry.key)) continue;
+        final s = _score(entry.key, needTools: tier >= 2);
+        if (s > bestScore && _h(entry.key).selectable) {
+          bestScore = s;
+          bestVision = entry.key;
+        }
+      }
+      if (bestVision != null && _h(bestVision).tryAcquire()) return bestVision;
     }
 
     // Score only candidates that can atomically acquire the execution slot.

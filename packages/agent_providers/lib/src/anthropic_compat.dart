@@ -176,6 +176,9 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
     final effectiveMaxTokens = budget == null
         ? baseMaxTokens
         : (baseMaxTokens > budget + 4096 ? baseMaxTokens : budget + 4096);
+    final toolChoice = (req.toolChoice == null || req.tools.isEmpty)
+        ? null
+        : _anthropicToolChoice(req.toolChoice!);
     return {
       'model': req.model ?? model,
       'max_tokens': effectiveMaxTokens,
@@ -194,6 +197,7 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
               'input_schema': t.inputSchema,
             },
         ],
+      if (toolChoice != null) 'tool_choice': toolChoice,
       if (budget != null)
         'thinking': {'type': 'enabled', 'budget_tokens': budget},
       if (budget != null)
@@ -370,30 +374,51 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
   @override
   Future<List<double>> embed(String text) async => const [];
 
+  /// toolChoice gaya OpenAI (`auto|none|required|<nama tool>`) → bentuk
+  /// Anthropic (`auto`/`any`/`tool`). `none` tidak ada di Anthropic →
+  /// null (field off wire; tools tetap terkirim, model bebas memilih).
+  Object? _anthropicToolChoice(String choice) => switch (choice) {
+        'auto' => const {'type': 'auto'},
+        'required' => const {'type': 'any'},
+        'none' => null,
+        final name => {'type': 'tool', 'name': name},
+      };
+
   /// Live model discovery via `GET /v1/models` (header `x-api-key`,
-  /// `anthropic-version`). Fail-open: HTTP >= 400 atau error lain →
-  /// daftar kosong, tidak pernah throw.
+  /// `anthropic-version`) dengan pagination `next_page` (default endpoint
+  /// hanya ~20 model per halaman). Fail-open: HTTP >= 400 atau error lain
+  /// → daftar kosong, tidak pernah throw.
   @override
   Future<List<String>> discoverModels() async {
     final client = httpClient ?? http.Client();
     try {
-      final res = await client
-          .get(
-            Uri.parse('$baseUrl/v1/models'),
-            headers: {
-              'x-api-key': apiKey,
-              'anthropic-version': '2023-06-01',
-              'accept': 'application/json',
-            },
-          )
-          .timeout(const Duration(seconds: 15));
-      if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
-      final data = json['data'] as List<dynamic>?;
-      return [
-        for (final e in data ?? const [])
-          if (e is Map && e['id'] is String) e['id'] as String,
-      ];
+      final models = <String>[];
+      String? nextPage;
+      for (var page = 0; page < 20; page++) {
+        final res = await client
+            .get(
+              Uri.parse(
+                '$baseUrl/v1/models${nextPage == null ? '' : '?page=$nextPage'}',
+              ),
+              headers: {
+                'x-api-key': apiKey,
+                'anthropic-version': '2023-06-01',
+                'accept': 'application/json',
+              },
+            )
+            .timeout(const Duration(seconds: 15));
+        if (res.statusCode >= 400) return const [];
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final data = json['data'] as List<dynamic>?;
+        models.addAll([
+          for (final e in data ?? const [])
+            if (e is Map && e['id'] is String) e['id'] as String,
+        ]);
+        if (json['has_more'] != true) break;
+        nextPage = json['next_page'] as String?;
+        if (nextPage == null || nextPage.isEmpty) break;
+      }
+      return models;
     } catch (_) {
       return const [];
     } finally {

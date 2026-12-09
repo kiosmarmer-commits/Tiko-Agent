@@ -1146,27 +1146,32 @@ class _AgentAppState extends State<AgentApp> {
           context: context,
           showDragHandle: true,
           builder: (sheetContext) => SafeArea(
-            child: ListView(
+            // ListView.builder: daftar model bisa ratusan entri (discovery
+            // live) — hanya baris terlihat yang di-build.
+            child: ListView.builder(
               shrinkWrap: true,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Text(
-                    _locOf(context).modelAvailableTitle(providerId),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+              itemCount: models.length + 1,
+              itemBuilder: (sheetContext, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Text(
+                      _locOf(context).modelAvailableTitle(providerId),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ),
-                for (final m in models)
-                  ListTile(
-                    key: Key('opt-chat-model-$m'),
-                    dense: true,
-                    title: Text(m, style: const TextStyle(fontSize: 13)),
-                    onTap: () => Navigator.pop(sheetContext, m),
-                  ),
-              ],
+                  );
+                }
+                final m = models[index - 1];
+                return ListTile(
+                  key: Key('opt-chat-model-$m'),
+                  dense: true,
+                  title: Text(m, style: const TextStyle(fontSize: 13)),
+                  onTap: () => Navigator.pop(sheetContext, m),
+                );
+              },
             ),
           ),
         );

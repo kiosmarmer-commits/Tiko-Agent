@@ -18,12 +18,34 @@ import 'bot_mode.dart';
 /// Risk `high`: setiap aksi melewati konfirmasi approval sesuai profil
 /// security; jangan menurunkan risk-nya tanpa mengubah docs/07.
 class BotManageTool implements Tool {
-  BotManageTool({required BotStore store, required bool Function(String) hasTool})
-      : _store = store,
-        _hasTool = hasTool;
+  BotManageTool({
+    required BotStore store,
+    required bool Function(String) hasTool,
+    bool Function(String)? providerExists,
+  })  : _store = store,
+        _hasTool = hasTool,
+        _providerExists = providerExists;
 
   final BotStore _store;
   final bool Function(String) _hasTool;
+
+  /// Validasi id provider saat set `model` bot (fail-closed): tanpa ini,
+  /// nilai yang bukan id provider diabaikan diam-diam oleh router.
+  final bool Function(String)? _providerExists;
+
+  ToolResult? _validateModel(dynamic value) {
+    final model = _optionalString(value);
+    if (model == null) return null;
+    final exists = _providerExists;
+    if (exists == null || exists(model)) return null;
+    return ToolResult(
+      callId: '',
+      content: 'provider tidak dikenal: "$model" — model bot harus id '
+          'provider terkonfigurasi (bukan nama model LLM); lihat '
+          'GET /v1/providers untuk daftar yang valid.',
+      isError: true,
+    );
+  }
 
   static const int _maxAllowlist = 64;
   static const int _maxNameLength = 128;
@@ -54,7 +76,13 @@ class BotManageTool implements Tool {
             },
             'name': {'type': 'string'},
             'persona': {'type': 'string'},
-            'model': {'type': 'string'},
+            'model': {
+              'type': 'string',
+              'description':
+                  'Id provider terkonfigurasi (mis. "fake", "anthropic-cloud") '
+                  '— BUKAN nama model LLM. Divalidasi terhadap daftar provider '
+                  'runtime; provider tidak dikenal menolak aksi (fail-closed).',
+            },
             'greeting': {'type': 'string'},
             'owner': {'type': 'string'},
             'tool_allowlist': {
@@ -168,6 +196,8 @@ class BotManageTool implements Tool {
     if (allowlist.error != null) return allowlist.error!;
     final budget = _validateBudget(args);
     if (budget != null) return budget;
+    final modelError = _validateModel(args['model']);
+    if (modelError != null) return modelError;
     final profile = await _store.create(
       id: id,
       name: name,
@@ -213,6 +243,8 @@ class BotManageTool implements Tool {
     if (fields != null) return fields;
     final allowlist = _validateAllowlist(args);
     if (allowlist.error != null) return allowlist.error!;
+    final modelError = _validateModel(args['model']);
+    if (modelError != null) return modelError;
     final name = (args['name'] as String?)?.trim();
     if (name != null && (name.isEmpty || name.length > _maxNameLength)) {
       return const ToolResult(

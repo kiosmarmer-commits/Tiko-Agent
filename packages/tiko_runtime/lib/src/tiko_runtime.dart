@@ -1012,8 +1012,16 @@ class TikoRuntime {
       providers[cfg.defaultProvider],
     );
     // Memory embedding from `memory.embed`; null keeps the vector path
-    // dormant and BM25/FTS authoritative.
-    final embedder = factory.buildEmbedder(cfg);
+    // dormant and BM25/FTS authoritative. `provider: chat` memakai embed()
+    // provider chat pertama yang terkonfigurasi (mis. Gemini /
+    // OpenAI-compat `/v1/embeddings`). Provider chat tanpa dukungan
+    // embedding menghasilkan error jelas dari buildEmbedder (fail-closed).
+    final embedder = factory.buildEmbedder(
+      cfg,
+      chatEmbed: providers.isEmpty
+          ? null
+          : (text) => providers.values.first.embed(text),
+    );
 
     VectorIndex vectorIndex = BruteForceVectorIndex();
     MemoryStore memory;
@@ -2385,6 +2393,7 @@ class TikoRuntime {
       rt.registry.register(BotManageTool(
         store: rt.botStore,
         hasTool: (name) => rt.registry.get(name) != null,
+        providerExists: (id) => rt.providerIds().contains(id),
       ));
     }
     // F15 — diskusi antar-bot: tiap kontribusi dijalankan sebagai turn chat
@@ -2804,6 +2813,9 @@ class TikoRuntime {
       );
     };
 
+    // Pulihkan pin provider/model per-sesi dari restart sebelumnya (fail-open).
+    rt._loadSessionModels();
+
     // Start the self-learning engine for autonomous skill creation and improvement
     await rt.selfLearningEngine?.start();
     rt.selfEvolution?.start();
@@ -3188,6 +3200,7 @@ class TikoRuntime {
       'session': sessionId,
       'provider': providerId,
     });
+    _persistSessionModels();
     return true;
   }
 
@@ -3195,7 +3208,53 @@ class TikoRuntime {
   /// yang dilepas.
   bool clearSessionProvider(String sessionId) {
     _sessionModelChoice.remove(sessionId);
-    return _sessionModel.remove(sessionId) != null;
+    final removed = _sessionModel.remove(sessionId) != null;
+    if (removed) _persistSessionModels();
+    return removed;
+  }
+
+  /// Persistensi pilihan provider/model per-sesi (`<dataDir>/
+  /// session_models.json`) — override `/model` bertahan lintas restart
+  /// daemon. Fail-open: gagal I/O tidak mengganggu turn.
+  File get _sessionModelsFile => File(p.join(dataDir, 'session_models.json'));
+
+  void _persistSessionModels() {
+    try {
+      final dir = Directory(dataDir);
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      _sessionModelsFile.writeAsStringSync(jsonEncode({
+        for (final e in _sessionModel.entries)
+          e.key: {
+            'provider': e.value,
+            if (_sessionModelChoice[e.key] != null)
+              'model': _sessionModelChoice[e.key],
+          },
+      }));
+    } catch (_) {} // best-effort: persistensi pin tidak wajib
+  }
+
+  void _loadSessionModels() {
+    try {
+      final f = _sessionModelsFile;
+      if (!f.existsSync()) return;
+      final json = jsonDecode(f.readAsStringSync());
+      if (json is! Map) return;
+      for (final e in json.entries) {
+        if (e.value is! Map) continue;
+        final m = e.value as Map;
+        final provider = m['provider'];
+        if (provider is! String ||
+            provider.isEmpty ||
+            !_router.providers.containsKey(provider)) {
+          continue;
+        }
+        _sessionModel[e.key as String] = provider;
+        final model = m['model'];
+        if (model is String && model.isNotEmpty) {
+          _sessionModelChoice[e.key as String] = model;
+        }
+      }
+    } catch (_) {} // best-effort: state korup diabaikan
   }
 
   /// Model eksplisit terpasang untuk sesi ini (null bila ikut default).
@@ -3256,9 +3315,12 @@ class TikoRuntime {
       try {
         models = await provider.discoverModels();
       } catch (_) {} // best-effort: fail-open sesuai kontrak ModelDiscovery
-      _modelCatalog[id] = (models, now);
+      // Negative cache dihindari: hasil gagal/kosong tidak di-cache, agar
+      // kegagalan sementara (timeout/5xx) tidak menyembunyikan pilihan
+      // model selama TTL penuh.
+      if (models.isNotEmpty) _modelCatalog[id] = (models, now);
     }
-    final fresh = _modelCatalog[id]!.$1;
+    final fresh = _modelCatalog[id]?.$1 ?? const <String>[];
     return {
       'provider': id,
       'models': fresh,

@@ -13,6 +13,7 @@ class _FakeOpenAI {
   String? lastChatModel;
   String? lastAnthropicModel;
   int modelsRequests = 0;
+  bool failModels = false;
 
   static Future<_FakeOpenAI> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -21,6 +22,14 @@ class _FakeOpenAI {
       final body = await utf8.decoder.bind(req).join();
       if (req.uri.path == '/v1/models') {
         api.modelsRequests++;
+        if (api.failModels) {
+          req.response.headers.contentType = ContentType.json;
+          req.response.statusCode = 500;
+          req.response.write(
+              jsonEncode({'error': {'code': 'boom', 'message': 'rusak'}}));
+          await req.response.close();
+          return;
+        }
         req.response.headers.contentType = ContentType.json;
         req.response.write(jsonEncode({
           'data': [
@@ -264,6 +273,40 @@ void main() {
     expect(rt.setSessionModel('cli:default', 'fake', null), isTrue);
     await rt.chat('halo');
     expect(fake.lastChatModel, 'fake-1');
+  });
+
+  test('discoverProviderModels: gagal tidak di-cache negatif \u2014 retry sukses',
+      () async {
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
+    addTearDown(rt.close);
+
+    fake.failModels = true;
+    final failed = await rt.discoverProviderModels('fake');
+    expect(failed['models'], isEmpty);
+    expect(failed['count'], 0);
+    expect(fake.modelsRequests, 1);
+
+    fake.failModels = false;
+    final recovered = await rt.discoverProviderModels('fake');
+    expect(recovered['discovered'], isTrue);
+    expect(recovered['count'], 3);
+    expect(fake.modelsRequests, 2,
+        reason: 'kegagalan discovery tidak boleh masuk cache 15 menit');
+  });
+
+  test('pin sesi persisten lintas restart runtime', () async {
+    final rt = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
+    expect(rt.setSessionModel('cli:default', 'fake', 'fake-large'), isTrue);
+    expect(rt.sessionModelChoice('cli:default'), 'fake-large');
+    rt.close();
+
+    final rt2 = await TikoRuntime.create(configPath: configPath, env: {'TIKO_TEST_KEY': 'k'});
+    addTearDown(rt2.close);
+    expect(rt2.effectiveSessionProvider('cli:default'), 'fake');
+    expect(rt2.sessionModelChoice('cli:default'), 'fake-large');
+
+    rt2.clearSessionProvider('cli:default');
+    expect(rt2.sessionModelChoice('cli:default'), isNull);
   });
 
   test('discoverProviderModels: anthropic native via /v1/models', () async {

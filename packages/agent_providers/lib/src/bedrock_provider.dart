@@ -143,6 +143,9 @@ class BedrockProvider implements LlmProvider {
     final effectiveMaxTokens = budget == null
         ? baseMaxTokens
         : (baseMaxTokens > budget + 4096 ? baseMaxTokens : budget + 4096);
+    final toolChoice = (req.toolChoice == null || req.tools.isEmpty)
+        ? null
+        : _bedrockToolChoice(req.toolChoice!);
     return {
       if (system != null)
         'system': [
@@ -176,9 +179,20 @@ class BedrockProvider implements LlmProvider {
                 },
               },
           ],
+          if (toolChoice != null) 'toolChoice': toolChoice,
         },
     };
   }
+
+  /// toolChoice gaya OpenAI (`auto|none|required|<nama tool>`) → bentuk
+  /// Converse (`auto`/`any`/`tool`). `none` tidak ada di Bedrock →
+  /// null (field off wire; tools tetap terkirim, model bebas memilih).
+  Object? _bedrockToolChoice(String choice) => switch (choice) {
+        'auto' => const {'auto': {}},
+        'required' => const {'any': {}},
+        'none' => null,
+        final name => {'tool': {'name': name}},
+      };
 
   Stream<LlmEvent> _parseConverse(Map<String, dynamic> json) async* {
     final output = json['output'] as Map<String, dynamic>?;

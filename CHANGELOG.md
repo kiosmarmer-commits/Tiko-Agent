@@ -32,6 +32,26 @@ wajib.
   (deepseek, fireworks, minimax, mistral, nous_portal, novita, openrouter,
   huggingface) — API key yang dimasukkan user kini otomatis menghasilkan
   daftar model yang bisa dipilih di GUI/CLI untuk semua keluarga adapter.
+- `ChatRequest.toolChoice` kini dihormati adapter native: Anthropic
+  (`tool_choice` auto/any/tool), Gemini (`tool_config`
+  `function_calling_config` mode AUTO/NONE/ANY + `allowed_function_names`),
+  dan Bedrock Converse (`toolConfig.toolChoice` auto/any/tool) — paritas
+  dengan openai_compat/responses.
+- SDK publik: `TikoProviders.models(id)` (`GET /v1/providers/<id>/models`)
+  dan `TikoProviders.setSession(body)` (`POST /v1/providers/session`).
+- Sumber embedding memori fleksibel: `memory.embed.provider: chat` memakai
+  `embed()` provider chat terkonfigurasi (mis. Gemini / OpenAI-compat
+  `/v1/embeddings`) sebagai fallback saat Ollama tidak tersedia; fail-closed
+  (`StateError` jelas) saat provider chat tidak mendukung embedding.
+- Routing vision: turn dengan attachment gambar kini diarahkan ke provider
+  ber-capability vision (`Router.route(..., needsVision:)`, fail-open ke
+  provider normal bila tidak ada); capability per-provider dapat dipaksa via
+  config baru `providers.<id>.tool_calling` dan `providers.<id>.vision`
+  (null = auto).
+- Persistensi pin provider/model per-sesi: override `/model` kini bertahan
+  lintas restart daemon via `<dataDir>/session_models.json`.
+- Validasi `bot.model` fail-closed: `bot_manage` menolak nilai yang bukan id
+  provider terkonfigurasi (pesan error mengarah ke `GET /v1/providers`).
 
 ### Changed
 
@@ -42,6 +62,14 @@ wajib.
   `withModel()` (tambah Anthropic dan Gemini; sebelumnya hanya
   OpenAI-compat dan Ollama native), dan `ProviderFactory` meneruskan
   `base_url` config ke `GeminiProvider` direct.
+- Discovery Anthropic kini mengikuti pagination (`has_more`/`next_page`,
+  hingga 20 halaman); discovery Gemini menyaring entri non-`generateContent`
+  (fail-open bila `supportedGenerationMethods` absen); hasil discovery
+  gagal/kosong tidak lagi ter-cache 15 menit (negative cache dihapus).
+- `_capabilities()` factory kini jujur: `toolCalling: false` untuk llamacpp
+  kecuali dipaksa via config `providers.<id>.tool_calling`.
+- GUI: bottom-sheet pilih model kini memakai `ListView.builder`
+  (virtualized) — aman untuk daftar model panjang.
 
 ### Added
 
