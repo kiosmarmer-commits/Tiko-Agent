@@ -1,11 +1,18 @@
-# Workflow manual (workflow_dispatch): regenerasi golden layar GUI untuk
-# satu branch PR. Dipakai saat perubahan navigasi (route/label) mengubah
-# tata letak More page — PNG golden diregenerasi dengan --update-goldens
-# lalu di-commit ke branch tujuan. GITHUB_TOKEN push tidak memicu CI baru;
-# pemicu CI dilakukan dengan commit lanjutan dari penanggung jawab PR.
+# Workflow regenerasi golden layar GUI — terpicu oleh push ke branch PR
+# aktif (lihat branches di bawah). Dipakai saat perubahan navigasi
+# (route/label) mengubah tata letak More page: PNG golden diregenerasi
+# dengan --update-goldens lalu di-commit ke branch. Push hasil regenerasi
+# memakai GITHUB_TOKEN sehingga TIDAK memicu CI baru; pemicu CI lanjutan
+# adalah commit berikutnya dari penanggung jawab PR. Hapus/bersihkan
+# trigger ini saat merapikan branch.
 name: golden-regen
 
 on:
+  push:
+    branches:
+      - vibe/feature-batch-017917
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
     inputs:
       branch:
@@ -16,17 +23,18 @@ permissions:
   contents: write
 
 concurrency:
-  group: golden-regen-${{ github.event.inputs.branch }}
+  group: golden-regen-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   regen:
+    if: github.event_name == 'push' || github.event.inputs.branch != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.inputs.branch }}
+          ref: ${{ github.event_name == 'push' && github.ref || github.event.inputs.branch }}
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -43,4 +51,4 @@ jobs:
           git config user.email "ci@tiko-agent.local"
           git add apps/agent_flutter/test/goldens
           git commit -m "test(golden): regenerasi golden layar untuk perubahan navigasi"
-          git push origin "${{ github.event.inputs.branch }}"
+          git push origin "${GITHUB_REF_NAME}"
