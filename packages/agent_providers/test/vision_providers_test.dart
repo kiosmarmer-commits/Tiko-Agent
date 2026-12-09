@@ -104,7 +104,7 @@ void main() {
       });
       final p = AnthropicProvider(apiKey: 'k', httpClient: client);
       final events = await p
-          .chat(ChatRequest(messages: [imgMsg()]))
+          .chat(ChatRequest(messages: [imgMsg()], stream: false))
           .toList();
       final msg = (captured!['messages'] as List).single
           as Map<String, dynamic>;
@@ -132,6 +132,7 @@ void main() {
       await p
           .chat(const ChatRequest(
             messages: [ChatMessage(role: 'user', content: 'teks saja')],
+            stream: false,
           ))
           .toList();
       final msg = (captured!['messages'] as List).single
@@ -163,7 +164,7 @@ void main() {
       });
       final p = GeminiProvider(apiKey: 'k', httpClient: client);
       final events = await p
-          .chat(ChatRequest(messages: [imgMsg()]))
+          .chat(ChatRequest(messages: [imgMsg()], stream: false))
           .toList();
       final content = (captured!['contents'] as List).single
           as Map<String, dynamic>;
@@ -191,6 +192,7 @@ void main() {
       await p
           .chat(const ChatRequest(
             messages: [ChatMessage(role: 'user', content: 'teks saja')],
+            stream: false,
           ))
           .toList();
       final parts = ((captured!['contents'] as List).single

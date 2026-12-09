@@ -13,6 +13,28 @@ wajib.
 
 ### Added
 
+- Paritas penuh lintas transport provider AI: **Anthropic Messages** kini
+  mendukung tool calling (`tool_use`/`tool_result`) dan streaming SSE
+  (`/v1/messages`, capability sebelumnya diiklankan tapi belum diimplementasi);
+  **Gemini generateContent** kini mendukung tool calling
+  (`functionCall`/`functionResponse`), streaming SSE
+  (`:streamGenerateContent?alt=sse`), embeddings (`embedContent`), system
+  instruction resmi, dan perbaikan bug override model per-request.
+- Reasoning seragam di kelima transport: effort canonical (`none..ultra`)
+  dipetakan ke bentuk wire native masing-masing — `reasoning_effort`
+  (OpenAI-compat), `reasoning.effort` (Responses), `thinking.budget_tokens`
+  (Anthropic), `generationConfig.thinkingConfig.thinkingBudget` (Gemini), dan
+  `additionalModelRequestFields.thinking` (Bedrock Converse).
+- Preset provider baru (OpenAI-compatible): `cohere`, `perplexity`, `cerebras`.
+
+### Changed
+
+- `ChatRequest.stream` kini dihormati `AnthropicProvider` dan `GeminiProvider`
+  (dulu selalu non-stream meski capability mengklaim streaming); tes vision
+  disesuaikan ke `stream: false` untuk kasus wire-format.
+
+### Added
+
 - SDK publik (`packages/tiko_sdk`): klien HTTP + WebSocket murni Dart,
   **tanpa dependensi pihak ketiga** — fasad lengkap REST API agentd
   (`system`, `sessions`, `messages`, `chat` kompatibel OpenAI, `memories`,

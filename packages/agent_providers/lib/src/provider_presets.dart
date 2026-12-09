@@ -118,6 +118,25 @@ const Map<String, ProviderPreset> providerPresets = {
     defaultModel: 'llama-3.3-70b-versatile',
     contextLength: 131072,
   ),
+  'cohere': ProviderPreset(
+    id: 'cohere',
+    // Endpoint OpenAI-compat resmi Cohere (compatibility layer).
+    baseUrl: 'https://api.cohere.ai/compatibility/v1',
+    defaultModel: 'command-a-03-2025',
+    contextLength: 256000,
+  ),
+  'perplexity': ProviderPreset(
+    id: 'perplexity',
+    baseUrl: 'https://api.perplexity.ai',
+    defaultModel: 'sonar',
+    contextLength: 128000,
+  ),
+  'cerebras': ProviderPreset(
+    id: 'cerebras',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    defaultModel: 'llama-3.3-70b',
+    contextLength: 128000,
+  ),
   'mistral': ProviderPreset(
     id: 'mistral',
     baseUrl: 'https://api.mistral.ai',
