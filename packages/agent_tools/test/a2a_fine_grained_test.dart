@@ -86,23 +86,17 @@ void main() {
     expect(raw, contains('completed'));
 
     final payloads = progressPayloads(events);
+    // containsAll memakai deep equality (List.contains pada Map hanya
+    // identitas); buffer 160 karakter (>= 120) ter-flush otomatis, sisa 9
+    // karakter ter-flush sebelum artifact (tidak hilang).
     expect(
-      payloads.contains({'progress': 'phase', 'label': 'menganalisa'}),
-      isTrue,
-    );
-    expect(
-      payloads.contains({'progress': 'tool_start', 'tool': 'web_search'}),
-      isTrue,
-    );
-    // Buffer 160 karakter (>= 120) ter-flush otomatis; sisa 9 karakter
-    // ter-flush sebelum artifact (tidak hilang).
-    expect(
-      payloads.contains({'progress': 'text', 'text': 'ha' * 80}),
-      isTrue,
-    );
-    expect(
-      payloads.contains({'progress': 'text', 'text': 'selesai-'}),
-      isTrue,
+      payloads,
+      containsAll([
+        {'progress': 'phase', 'label': 'menganalisa'},
+        {'progress': 'tool_start', 'tool': 'web_search'},
+        {'progress': 'text', 'text': 'ha' * 80},
+        {'progress': 'text', 'text': 'selesai-'},
+      ]),
     );
 
     // Event terminal tetap benar.
