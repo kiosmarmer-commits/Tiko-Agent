@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'cancellation.dart';
+import 'egress_policy.dart';
 
 /// Disambiguates fallback tool-call ids created in the same millisecond.
 int _fallbackCallSeq = 0;
@@ -274,11 +275,17 @@ class ToolContext {
     required this.workspacePath,
     this.tainted = false,
     this.cancelToken,
+    this.egress,
   });
 
   final Session session;
   final String workspacePath;
   final bool tainted;
+
+  /// Kebijakan egress jaringan per-tool (null = tidak dibatasi). Tool
+  /// jaringan wajib memeriksa [EgressPolicy.check] sebelum request; hasil
+  /// non-null berarti ditolak (fail-closed).
+  final EgressPolicy? egress;
 
   /// Cooperative cancellation signal for the current turn. Long-running
   /// tools (shell, browser, cloud sandbox) should poll [CancellationToken

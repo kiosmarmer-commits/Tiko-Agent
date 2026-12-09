@@ -1,18 +1,11 @@
-# Workflow regenerasi golden layar GUI — terpicu oleh push ke branch PR
-# aktif (lihat branches di bawah). Dipakai saat perubahan navigasi
-# (route/label) mengubah tata letak More page: PNG golden diregenerasi
-# dengan --update-goldens lalu di-commit ke branch. Push hasil regenerasi
-# memakai GITHUB_TOKEN sehingga TIDAK memicu CI baru; pemicu CI lanjutan
-# adalah commit berikutnya dari penanggung jawab PR. Hapus/bersihkan
-# trigger ini saat merapikan branch.
+# Workflow regenerasi golden layar GUI — dipicu manual via workflow_dispatch
+# saat perubahan navigasi (route/label) mengubah tata letak More page: PNG
+# golden diregenerasi dengan --update-goldens lalu di-commit ke branch.
+# Push hasil regenerasi memakai GITHUB_TOKEN sehingga TIDAK memicu CI baru;
+# pemicu CI lanjutan adalah commit berikutnya dari penanggung jawab PR.
 name: golden-regen
 
 on:
-  push:
-    branches:
-      - vibe/feature-batch-017917
-    paths-ignore:
-      - '**.md'
   workflow_dispatch:
     inputs:
       branch:

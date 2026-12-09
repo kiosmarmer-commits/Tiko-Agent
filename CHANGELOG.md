@@ -13,6 +13,13 @@ wajib.
 
 ### Added
 
+- **Kebijakan egress jaringan per-tool** (`security.egress`, opt-in):
+  operator kini dapat membatasi jaringan per-tool — allowlist host
+  (`http_request`/`webhook_post`/`web_search`/`feed_check`/`a2a_send_task`),
+  blokir penuh satu tool (`block_all`), blokir global (`deny_hosts`), atau
+  `default: deny` untuk tool tanpa rule. Kebijakan diteruskan via
+  `ToolContext.egress` dan diperiksa fail-closed sebelum request keluar;
+  tanpa config, perilaku tidak berubah. Lihat docs/47.
 - Paritas penuh lintas transport provider AI: **Anthropic Messages** kini
   mendukung tool calling (`tool_use`/`tool_result`) dan streaming SSE
   (`/v1/messages`, capability sebelumnya diiklankan tapi belum diimplementasi);

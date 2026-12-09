@@ -6,6 +6,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart' as io;
 
+import 'egress.dart';
 import 'specter_lite.dart';
 import 'ssrf.dart';
 
@@ -379,6 +380,11 @@ class WebSearchTool implements Tool {
           final cached = _cache[url];
           if (cached != null && cached.exp.isAfter(DateTime.now().toUtc())) {
             pageBlocks.add('[${c['n']}] ${c['title']}\n${cached.text}');
+            continue;
+          }
+          final egressErr = egressCheck(this, ctx, url);
+          if (egressErr != null) {
+            pageBlocks.add('[${c['n']}] ${c['title']}\n($egressErr)');
             continue;
           }
           final err = await _ssrf.checkUrl(url);

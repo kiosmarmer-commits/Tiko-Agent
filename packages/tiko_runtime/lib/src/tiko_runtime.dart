@@ -4792,6 +4792,10 @@ class TikoRuntime {
         usageAnchorStore: usageAnchorStore,
         imageTokenCosts: imageTokenCosts,
         checkpointStore: checkpointStore,
+        // Kebijakan egress per-tool (security.egress): null saat kosong
+        // agar tidak ada perubahan perilaku (additive, fail-closed).
+        egressPolicy:
+            config.egressPolicy.isEmpty ? null : config.egressPolicy,
         fastMode: _fastModeFor(session.id),
         reasoningEffortOverride:
             _reasoningEfforts[session.id] ?? reasoningEffortOverride,

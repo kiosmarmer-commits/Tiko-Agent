@@ -5,6 +5,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart' as io;
 
+import 'egress.dart';
 import 'ssrf.dart';
 
 /// Klien minimal protokol A2A (Agent-to-Agent): mendelegasikan satu task
@@ -90,6 +91,10 @@ class A2aSendTaskTool implements Tool {
       seconds: timeoutSec < 1 ? 1 : (timeoutSec > 60 ? 60 : timeoutSec),
     );
 
+    final egressSendErr = egressCheck(this, ctx, url);
+    if (egressSendErr != null) {
+      return ToolResult(callId: '', content: egressSendErr, isError: true);
+    }
     final ssrfError = await ssrf.checkUrl(url);
     if (ssrfError != null) {
       return ToolResult(callId: '', content: ssrfError, isError: true);
@@ -98,6 +103,14 @@ class A2aSendTaskTool implements Tool {
     final pushUrl = (args['push_url'] as String?)?.trim() ?? '';
     final pushToken = (args['push_token'] as String?)?.trim() ?? '';
     if (pushUrl.isNotEmpty) {
+      final pushEgressErr = egressCheck(this, ctx, pushUrl);
+      if (pushEgressErr != null) {
+        return ToolResult(
+          callId: '',
+          content: 'push_url ditolak: $pushEgressErr',
+          isError: true,
+        );
+      }
       final pushSsrfError = await ssrf.checkUrl(pushUrl);
       if (pushSsrfError != null) {
         return ToolResult(
@@ -276,6 +289,10 @@ class A2aAgentCardTool implements Tool {
         content: 'url wajib http(s)',
         isError: true,
       );
+    }
+    final egressErr = egressCheck(this, ctx, url);
+    if (egressErr != null) {
+      return ToolResult(callId: '', content: egressErr, isError: true);
     }
     final timeoutSec = (args['timeout_sec'] as num?)?.toInt() ?? 15;
     final timeout = Duration(seconds: timeoutSec < 1 ? 1 : (timeoutSec > 30 ? 30 : timeoutSec));
