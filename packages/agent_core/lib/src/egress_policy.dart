@@ -6,8 +6,8 @@
 /// true dan TIDAK ada perubahan perilaku (kompatibel additive).
 ///
 /// Semantik pencocokan host (lowercase, port diabaikan):
-/// - `example.com`     → cocok persis `example.com`
-/// - `.example.com`    → cocok `example.com` dan semua subdomainnya
+/// - `example.com`     → cocok `example.com` dan semua subdomainnya
+/// - `.example.com`    → sama dengan `example.com` (apex + subdomain)
 /// - `*.example.com`   → hanya subdomain `example.com` (bukan apex)
 ///
 /// Urutan evaluasi: URL invalid / skema non-HTTP → tolak; host kena
@@ -104,6 +104,6 @@ class EgressPolicy {
       final base = pattern.substring(1);
       return host == base || host.endsWith('.$base');
     }
-    return host == pattern;
+    return host == pattern || host.endsWith('.$pattern');
   }
 }

@@ -29,7 +29,7 @@ void main() {
       const policy = EgressPolicy(rules: {
         'http_request': EgressToolRule(allowHosts: ['api.example.com']),
       });
-      final tool = HttpRequestTool(client: _FakeClient());
+      final tool = HttpRequestTool(client: _FakeClient(), ssrf: _NoopSsrf());
       final r = await tool.run(
         {'url': 'https://evil.example.net/x'},
         ctxWith(policy),
@@ -42,7 +42,7 @@ void main() {
       const policy = EgressPolicy(rules: {
         'http_request': EgressToolRule(allowHosts: ['api.example.com']),
       });
-      final tool = HttpRequestTool(client: _FakeClient());
+      final tool = HttpRequestTool(client: _FakeClient(), ssrf: _NoopSsrf());
       final r = await tool.run(
         {'url': 'https://api.example.com/v1/data'},
         ctxWith(policy),
@@ -51,7 +51,7 @@ void main() {
     });
 
     test('tanpa kebijakan (egress null) perilaku tidak berubah', () async {
-      final tool = HttpRequestTool(client: _FakeClient());
+      final tool = HttpRequestTool(client: _FakeClient(), ssrf: _NoopSsrf());
       final r = await tool.run(
         {'url': 'https://api.example.com/v1/data'},
         ctxWith(null),
@@ -63,7 +63,7 @@ void main() {
       const policy = EgressPolicy(rules: {
         'http_request': EgressToolRule(blockAll: true),
       });
-      final tool = HttpRequestTool(client: _FakeClient());
+      final tool = HttpRequestTool(client: _FakeClient(), ssrf: _NoopSsrf());
       final r = await tool.run(
         {'url': 'https://api.example.com/v1/data'},
         ctxWith(policy),
@@ -78,7 +78,7 @@ void main() {
       const policy = EgressPolicy(rules: {
         'webhook_post': EgressToolRule(allowHosts: ['hooks.example.com']),
       });
-      final tool = WebhookPostTool(client: _FakeClient());
+      final tool = WebhookPostTool(client: _FakeClient(), ssrf: _NoopSsrf());
       final ok = await tool.run(
         {
           'url': 'https://hooks.example.com/ingest',
@@ -101,7 +101,7 @@ void main() {
 
     test('default deny tanpa rule memblokir webhook', () async {
       const policy = EgressPolicy(defaultMode: EgressMode.deny);
-      final tool = WebhookPostTool(client: _FakeClient());
+      final tool = WebhookPostTool(client: _FakeClient(), ssrf: _NoopSsrf());
       final r = await tool.run(
         {
           'url': 'https://hooks.example.com/ingest',

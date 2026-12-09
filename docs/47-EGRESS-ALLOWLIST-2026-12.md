@@ -25,8 +25,9 @@ internal, atau memblokir seluruh jaringan untuk tool tertentu.
   penolakan (bahasa Indonesia). Urutan evaluasi: URL invalid/skema
   non-HTTP → tolak; host kena `globalDenyHosts` → tolak; rule tool;
   terakhir `defaultMode` (`deny` memblokir tool tanpa rule).
-- Pencocokan host (lowercase, port diabaikan): `example.com` persis;
-  `.example.com` apex + semua subdomain; `*.example.com` hanya subdomain.
+- Pencocokan host (lowercase, port diabaikan): `example.com` apex + semua
+  subdomain (fail-closed — deny list ikut memblokir subdomain);
+  `.example.com` sama dengan `example.com`; `*.example.com` hanya subdomain.
 - `isEmpty` true bila tidak ada konfigurasi → pemanggil melewati pemeriksaan
   (nol perubahan perilaku).
 

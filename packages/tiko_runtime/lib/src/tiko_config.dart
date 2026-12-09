@@ -3768,20 +3768,31 @@ class TikoConfig {
             continue;
           }
           final rawBlockAll = value['block_all'];
-          if (rawBlockAll != null && rawBlockAll is! bool) {
-            issues.add(ConfigIssue(
-              'security.egress.tools.$toolName.block_all',
-              'harus boolean',
-            ));
+          var blockAll = false;
+          if (rawBlockAll != null) {
+            if (rawBlockAll is bool) {
+              blockAll = rawBlockAll;
+            } else {
+              issues.add(ConfigIssue(
+                'security.egress.tools.$toolName.block_all',
+                'harus boolean',
+              ));
+            }
           }
-          rules[toolName] = EgressToolRule(
-            blockAll: rawBlockAll is bool ? rawBlockAll : false,
-            allowHosts: _parseHostList(
-              value['allow'],
-              'security.egress.tools.$toolName.allow',
-              issues,
-            ),
+          final allowHosts = _parseHostList(
+            value['allow'],
+            'security.egress.tools.$toolName.allow',
+            issues,
           );
+          // Rule tanpa efek (blockAll false + allowlist kosong, mis. hasil
+          // nilai invalid) tidak perlu didaftarkan — fallback tanpa
+          // pembatasan, konsisten dengan pola fail-closed config lain.
+          if (blockAll || allowHosts.isNotEmpty) {
+            rules[toolName] = EgressToolRule(
+              blockAll: blockAll,
+              allowHosts: allowHosts,
+            );
+          }
         }
       }
     }
