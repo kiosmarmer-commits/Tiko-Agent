@@ -114,7 +114,8 @@ class TikoStream {
     try {
       await _socket.close().timeout(const Duration(seconds: 5));
     } on TimeoutException {
-      _socket.destroy(); // best-effort: peer tidak menjawab close handshake
+      // best-effort: peer tidak menjawab close handshake — lanjutkan
+      // tanpa menunggu; socket akan ditutup OS saat proses berakhir.
     }
     if (!_events.isClosed) await _events.close();
     if (!_errors.isClosed) await _errors.close();
