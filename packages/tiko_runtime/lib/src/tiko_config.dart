@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:agent_core/agent_core.dart' show parseServiceTier;
+import 'package:agent_core/agent_core.dart'
+    show EgressMode, EgressPolicy, EgressToolRule, parseServiceTier;
 import 'package:agent_providers/agent_providers.dart' show findProviderPreset;
 import 'package:yaml/yaml.dart';
 
@@ -1439,6 +1440,7 @@ class TikoConfig {
     this.schedulerDuplicatePolicy = 'resend',
     this.scriptSelfRepair = false,
     this.tokenAnomaly = const TokenAnomalyConfig(),
+    this.egressPolicy = const EgressPolicy(),
     this.idleConsolidation = const IdleConsolidationCfg(),
     this.webhookOutbound = const [],
     this.review = const ReviewConfig(),
@@ -1605,6 +1607,10 @@ class TikoConfig {
 
   /// Opt-in (E1): deteksi anomali token per skill. Default false.
   final TokenAnomalyConfig tokenAnomaly;
+
+  /// Opt-in: kebijakan egress jaringan per-tool (`security.egress`).
+  /// Kosong (isEmpty) = tidak ada pembatasan (perilaku lama).
+  final EgressPolicy egressPolicy;
 
   /// Opt-in (E2): konsolidasi memori idle via LLM auxiliar. Default false.
   final IdleConsolidationCfg idleConsolidation;
@@ -2663,6 +2669,9 @@ class TikoConfig {
     final tokenAnomalyCfg = _parseTokenAnomaly(security['token_anomaly'],
         issues);
 
+    // Opt-in: security.egress (kebijakan egress per-tool)
+    final egressCfg = _parseEgress(security['egress'], issues);
+
     // E2 (opt-in): memory.idle_consolidation
     final idleConsolidationCfg =
         _parseIdleConsolidation(memorySec['idle_consolidation'], issues);
@@ -3380,6 +3389,7 @@ class TikoConfig {
       mcpLazyStart: mcpLazyStart,
       scriptSelfRepair: scriptSelfRepair,
       tokenAnomaly: tokenAnomalyCfg,
+      egressPolicy: egressCfg,
       idleConsolidation: idleConsolidationCfg,
       decision: decisionCfg,
       memoryEmbed: memoryEmbedCfg,
@@ -3695,6 +3705,127 @@ class TikoConfig {
       maxQuarantinesPerDay: intOf(
           raw['max_quarantines_per_day'], 3, 'max_quarantines_per_day', 0),
     );
+  }
+
+  /// Opt-in: parse blok `security.egress` — kebijakan egress jaringan
+  /// per-tool. Nilai tidak valid -> ConfigIssue + fallback default
+  /// (tanpa pembatasan), sesuai pola fail-closed config lain.
+  static EgressPolicy _parseEgress(
+    Object? raw,
+    List<ConfigIssue> issues,
+  ) {
+    if (raw == null) return const EgressPolicy();
+    if (raw is! YamlMap) {
+      issues.add(const ConfigIssue('security.egress', 'harus mapping'));
+      return const EgressPolicy();
+    }
+
+    EgressMode defaultMode = EgressMode.allow;
+    final rawDefault = raw['default'];
+    if (rawDefault != null) {
+      final s = '$rawDefault'.trim().toLowerCase();
+      if (s == 'allow') {
+        defaultMode = EgressMode.allow;
+      } else if (s == 'deny') {
+        defaultMode = EgressMode.deny;
+      } else {
+        issues.add(const ConfigIssue(
+          'security.egress.default',
+          'harus allow|deny',
+        ));
+      }
+    }
+
+    final globalDeny = _parseHostList(
+      raw['deny_hosts'],
+      'security.egress.deny_hosts',
+      issues,
+    );
+
+    final rules = <String, EgressToolRule>{};
+    final rawTools = raw['tools'];
+    if (rawTools != null) {
+      if (rawTools is! YamlMap) {
+        issues.add(const ConfigIssue(
+          'security.egress.tools',
+          'harus mapping nama tool',
+        ));
+      } else {
+        for (final entry in rawTools.entries) {
+          final toolName = '${entry.key}'.trim();
+          if (toolName.isEmpty) continue;
+          final value = entry.value;
+          if (value is bool) {
+            // Bentuk ringkas: tool: true berarti blockAll.
+            rules[toolName] = EgressToolRule(blockAll: value);
+            continue;
+          }
+          if (value is! YamlMap) {
+            issues.add(ConfigIssue(
+              'security.egress.tools.$toolName',
+              'harus boolean atau mapping',
+            ));
+            continue;
+          }
+          final rawBlockAll = value['block_all'];
+          if (rawBlockAll != null && rawBlockAll is! bool) {
+            issues.add(ConfigIssue(
+              'security.egress.tools.$toolName.block_all',
+              'harus boolean',
+            ));
+          }
+          rules[toolName] = EgressToolRule(
+            blockAll: rawBlockAll is bool ? rawBlockAll : false,
+            allowHosts: _parseHostList(
+              value['allow'],
+              'security.egress.tools.$toolName.allow',
+              issues,
+            ),
+          );
+        }
+      }
+    }
+
+    return EgressPolicy(
+      defaultMode: defaultMode,
+      rules: rules,
+      globalDenyHosts: globalDeny,
+    );
+  }
+
+  /// Parse daftar pola host: string lowercase, tanpa skema/port, boleh
+  /// diawali `*.` atau `.`. Pola tidak valid -> ConfigIssue dan di-skip.
+  static List<String> _parseHostList(
+    Object? raw,
+    String key,
+    List<ConfigIssue> issues,
+  ) {
+    if (raw == null) return const [];
+    if (raw is! YamlList) {
+      issues.add(ConfigIssue(key, 'harus berupa daftar string'));
+      return const [];
+    }
+    final out = <String>[];
+    for (final item in raw) {
+      final host = '$item'.trim().toLowerCase();
+      final valid = host.isNotEmpty &&
+          !host.contains('://') &&
+          !host.contains('/') &&
+          !host.contains(':') &&
+          (host == '*' ||
+              host.startsWith('*.') ||
+              host.startsWith('.') ||
+              !host.contains('*'));
+      if (!valid) {
+        issues.add(ConfigIssue(
+          key,
+          'pola host tidak valid: $host (pakai host atau awalan *. / .)',
+        ));
+        continue;
+      }
+      out.add(host);
+    }
+    return out;
   }
 
   /// ALG-05: parsing aman knob kompresi konteks. Nilai invalid kembali ke

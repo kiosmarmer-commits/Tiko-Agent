@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
+import 'egress.dart';
 import 'ssrf.dart';
 
 /// `webhook_post` — kirim payload JSON ke webhook layanan lain (outbound).
@@ -97,6 +98,10 @@ class WebhookPostTool implements Tool {
     }
     final body = jsonEncode(payloadRaw);
 
+    final egressErr = egressCheck(this, ctx, url);
+    if (egressErr != null) {
+      return ToolResult(callId: '', content: 'error: $egressErr', isError: true);
+    }
     final ssrfErr = await _ssrf.checkUrl(url);
     if (ssrfErr != null) {
       return ToolResult(

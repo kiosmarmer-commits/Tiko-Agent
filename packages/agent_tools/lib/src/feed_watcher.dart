@@ -11,6 +11,8 @@ import 'package:agent_core/agent_core.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
 
+import 'egress.dart';
+
 import 'ssrf.dart';
 
 /// HTTP GET ter-inject untuk test. Mengembalikan (status, body).
@@ -209,6 +211,14 @@ class FeedCheckTool implements Tool {
       return const ToolResult(
         callId: '',
         content: '{"error":"url harus http(s) dengan host"}',
+        isError: true,
+      );
+    }
+    final egressErr = egressCheck(this, ctx, urlRaw);
+    if (egressErr != null) {
+      return ToolResult(
+        callId: '',
+        content: '{"error":${jsonEncode(egressErr)}}',
         isError: true,
       );
     }

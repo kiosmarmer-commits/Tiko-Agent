@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:agent_core/agent_core.dart' show EgressMode;
 import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
@@ -660,6 +661,78 @@ mcp:
           'memory.idle_consolidation.enabled',
           'memory.idle_consolidation.idle_turns',
           'memory.idle_consolidation.max_retention',
+        ]),
+      );
+    });
+
+    test('security.egress: default tanpa pembatasan, mapping, dan invalid', () {
+      final (defaults, defaultIssues) = TikoConfig.parse('''
+mcp:
+  servers: []
+''');
+      expect(defaultIssues.where((issue) => issue.fatal), isEmpty);
+      expect(defaults.egressPolicy.isEmpty, isTrue);
+
+      // Mapping lengkap: default deny + rule allowlist + global deny.
+      final (cfg, issues) = TikoConfig.parse('''
+security:
+  egress:
+    default: deny
+    deny_hosts:
+      - "*.internal"
+    tools:
+      http_request:
+        allow:
+          - api.example.com
+          - "*.cdn.example.com"
+      web_search: true
+mcp:
+  servers: []
+''');
+      expect(issues.where((issue) => issue.fatal), isEmpty);
+      expect(cfg.egressPolicy.isEmpty, isFalse);
+      expect(cfg.egressPolicy.defaultMode, EgressMode.deny);
+      expect(
+        cfg.egressPolicy.check('http_request', 'https://api.example.com/v1'),
+        isNull,
+      );
+      expect(
+        cfg.egressPolicy.check('http_request', 'https://x.cdn.example.com/a'),
+        isNull,
+      );
+      expect(
+        cfg.egressPolicy.check('http_request', 'https://evil.com'),
+        isNotNull,
+      );
+      expect(
+        cfg.egressPolicy.check('web_search', 'https://anything.com'),
+        isNotNull,
+      );
+      expect(
+        cfg.egressPolicy.check('feed_check', 'https://x.internal/feed'),
+        isNotNull,
+      );
+
+      // Nilai tidak valid -> issue + fallback tanpa pembatasan.
+      final (bad, badIssues) = TikoConfig.parse('''
+security:
+  egress:
+    default: blokir
+    deny_hosts:
+      - "https://bukan-host"
+    tools:
+      http_request:
+        block_all: "ya"
+mcp:
+  servers: []
+''');
+      expect(bad.egressPolicy.isEmpty, isTrue);
+      expect(
+        badIssues.map((i) => i.path),
+        containsAll([
+          'security.egress.default',
+          'security.egress.deny_hosts',
+          'security.egress.tools.http_request.block_all',
         ]),
       );
     });

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'cancellation.dart';
 import 'compaction_events.dart';
+import 'egress_policy.dart';
 import 'empty_response_guard.dart';
 import 'repetition_guard.dart';
 import 'error_classifier.dart';
@@ -196,6 +197,7 @@ class AgentLoop {
     this.onTextDelta,
     this.onToolCallStart,
     this.onToolTrace,
+    this.egressPolicy,
   });
 
   final Router router;
@@ -222,6 +224,11 @@ class AgentLoop {
   /// args tersanitasi, status error, dan durasi. Kegagalan callback TIDAK
   /// diperbolehkan menghentikan turn (pemanggil wajib guard sendiri).
   final void Function(ToolCallTrace trace)? onToolTrace;
+
+  /// Kebijakan egress jaringan per-tool (null = tidak dibatasi). Diteruskan
+  /// ke ToolContext agar tool jaringan memverifikasi setiap URL sebelum
+  /// request (fail-closed, lihat `EgressPolicy`).
+  final EgressPolicy? egressPolicy;
 
   /// Hermes usage anchor (C5): persistence anchor per sesi (null = anchor
   /// hanya hidup dalam turn). Direkomendasikan di host per-turn — tanpa ini
@@ -979,6 +986,7 @@ class AgentLoop {
               session: session,
               workspacePath: workspacePath,
               cancelToken: cancel,
+              egress: egressPolicy,
             ),
             parallel: allowed.length > 1,
             isParallelSafe: isToolParallelSafe,

@@ -3,6 +3,7 @@ library;
 
 export 'src/interfaces.dart';
 export 'src/models.dart';
+export 'src/egress_policy.dart';
 export 'src/error_classifier.dart';
 export 'src/empty_response_guard.dart';
 export 'src/repetition_guard.dart';

@@ -2,6 +2,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
+import 'egress.dart';
 import 'ssrf.dart';
 
 /// http_request — high risk, domain allowlist + SSRF (AGD-03).
@@ -44,6 +45,10 @@ class HttpRequestTool implements Tool {
       return const ToolResult(callId: '', content: 'url wajib', isError: true);
     }
     final method = ((args['method'] as String?) ?? 'GET').toUpperCase();
+    final egressErr = egressCheck(this, ctx, url);
+    if (egressErr != null) {
+      return ToolResult(callId: '', content: egressErr, isError: true);
+    }
     final ssrfErr = await _ssrf.checkUrl(url);
     if (ssrfErr != null) {
       return ToolResult(
