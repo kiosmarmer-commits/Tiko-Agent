@@ -70,6 +70,25 @@ void main() {
       expect(crc32(utf8.encode('123456789')), 0xCBF43926);
     });
 
+    test('DIAG: frame langsung encoder->decoder tanpa HTTP', () async {
+      final f = _frame(
+        headers: {
+          ':message-type': 'exception',
+          ':exception-type': 'throttlingException',
+        },
+        payload: {'message': 'Rate exceeded'},
+      );
+      // ignore: avoid_print
+      print('DIAG frameLen=${f.length} '
+          'preludeCrc=0x${crc32(f.sublist(0, 8)).toRadixString(16)} '
+          'bytes8to11=${f.sublist(8, 12).map((b) => b.toRadixString(16).padLeft(2, '0')).join()} '
+          'declaredTotalLen=${ByteData.sublistView(Uint8List.fromList(f)).getUint32(0)}');
+      final evs = await decodeBedrockEventStream(Stream.value([f])).toList();
+      // ignore: avoid_print
+      print('DIAG decoded=$evs');
+      expect(evs, isNotEmpty);
+    });
+
     test('stream teks: delta diteruskan, usage + stop reason dipetakan',
         () async {
       final chunks = <int>[
