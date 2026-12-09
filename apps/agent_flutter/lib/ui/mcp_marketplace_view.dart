@@ -129,7 +129,19 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
             ),
             FilledButton(
               key: const Key('mcp-market-preview-btn'),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              onPressed: () {
+                final allowList = [
+                  for (final a in allowController.text.split(','))
+                    if (a.trim().isNotEmpty) a.trim(),
+                ];
+                if (allowList.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(loc.mcpMarketAllowRequired)),
+                  );
+                  return;
+                }
+                Navigator.of(dialogContext).pop(true);
+              },
               child: Text(loc.mcpMarketPreviewButton),
             ),
           ],
