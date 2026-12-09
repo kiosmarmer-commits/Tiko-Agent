@@ -34,6 +34,7 @@ import 'handoff_note.dart';
 import 'portal_token_store.dart';
 import 'self_gate_binding.dart';
 import 'value_density.dart';
+import 'tts_speak_tool.dart';
 import 'voice_binding.dart';
 import 'voi_gate.dart';
 import 'interoception.dart';
@@ -2027,6 +2028,12 @@ class TikoRuntime {
       ));
     if (rt.smartHomeTool != null && rt.registry.get('smart_home') == null) {
       rt.registry.register(rt.smartHomeTool!);
+    }
+    // Voice wiring fase 55 (docs/23 §5b.6): tool `tts_speak` hanya terdaftar
+    // bila provider TTS aktif (voice off → tool absen, bukan error runtime).
+    final tts = rt.voiceProvider;
+    if (tts != null && rt.registry.get('tts_speak') == null) {
+      rt.registry.register(TtsSpeakTool(tts));
     }
     // Plugin out-of-process dari config: di-spawn lalu tunduk pada consent
     // (gagal consent → antrean pending, bukan error startup).

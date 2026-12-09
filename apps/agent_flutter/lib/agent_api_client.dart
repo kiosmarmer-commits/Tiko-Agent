@@ -633,6 +633,47 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Papan swarm (Mission Control lintas proses): snapshot run orkestra
+  /// aktif. Null bila belum ada snapshot (404).
+  Future<Map<String, dynamic>?> fetchSwarmSnapshot() async {
+    final res = await _http
+        .get(_u('/v1/swarm/snapshot'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode == 404) return null;
+    _throwIf(res, 'swarm snapshot');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// MCP marketplace: cari server di registry resmi (read-only).
+  Future<Map<String, dynamic>> searchMcpRegistry(
+    String query, {
+    int limit = 10,
+    String? name,
+  }) async {
+    final qp = <String, String>{
+      'q': query,
+      'limit': '$limit',
+      if (name != null && name.isNotEmpty) 'name': name,
+    };
+    final res = await _http
+        .get(_u('/v1/mcp/registry/search?'
+            '${Uri(queryParameters: qp).query}'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'mcp registry search');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// MCP marketplace: preview snippet config untuk satu server registry.
+  /// Pemasangan tetap lewat [upsertMcpServer] setelah review operator.
+  Future<Map<String, dynamic>> previewMcpRegistry(Map<String, dynamic> body) async {
+    final res = await _http
+        .post(_u('/v1/mcp/registry/preview'),
+            headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'mcp registry preview');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> setToolEnabled(String tool, bool enabled) async {
     final res = await _http
         .post(_u('/v1/tools/enabled'),

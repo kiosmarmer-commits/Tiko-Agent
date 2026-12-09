@@ -48,6 +48,26 @@ wajib.
   provider normal bila tidak ada); capability per-provider dapat dipaksa via
   config baru `providers.<id>.tool_calling` dan `providers.<id>.vision`
   (null = auto).
+- Bedrock Converse streaming: decoder AWS eventstream biner (CRC-32
+  diverifikasi per frame) + `_chatStream` di `BedrockProvider` — delta teks,
+  tool call (fragmen JSON `toolUse.input` diakumulasi), usage, dan stop
+  reason kini mengalir seperti transport lain; capability streaming kini
+  `true` (sebelumnya "intentionally unsupported").
+- Tool `tts_speak` (runtime): sintesis teks → file `.mp3` di
+  `<workspace>/voice/` via provider TTS terkonfigurasi; fail-closed (hanya
+  terdaftar saat `voice.tts_provider` di-set), sanitasi filename
+  anti-traversal, cap 20 MiB.
+- Endpoint voice: `GET /v1/voice/tts/providers` (katalog + penanda aktif)
+  dan `POST /v1/voice/tts` (`audio_base64`) — 501 saat voice off.
+- MCP marketplace: endpoint `GET /v1/mcp/registry/search` dan
+  `POST /v1/mcp/registry/preview` (payload preview kini memuat `entry`
+  terstruktur), halaman GUI **MCP marketplace** (cari → preview → pasang
+  via `POST /v1/mcp/config` yang diaudit), dan SDK `TikoMcp`.
+- Papan Swarm GUI: halaman read-only render `GET /v1/swarm/snapshot`
+  (snapshot persist lintas proses) — status run/node, error, output tail.
+- SDK: `TikoStream` kini multi-listener (broadcast + replay 1000 event
+  terakhir per listener), resource baru `TikoVoice`, `TikoMcp`, dan
+  `TikoTeams.swarmSnapshot()`.
 - Persistensi pin provider/model per-sesi: override `/model` kini bertahan
   lintas restart daemon via `<dataDir>/session_models.json`.
 - Validasi `bot.model` fail-closed: `bot_manage` menolak nilai yang bukan id
@@ -475,6 +495,9 @@ sebelumnya terakumulasi di bagian `Unreleased` sejak backfill 2026-12-05.
 
 ### Fixed
 
+- Bug factory TTS: id katalog `deepinfra` ada di `TtsProviderCatalog` tetapi
+  `TtsProviderFactory` melempar — kini dipetakan ke `OpenAiTtsProvider`
+  (baseUrl `https://api.deepinfra.com/v1/openai`, model `hexant/inflect-2`).
 - Koreksi docs/03: klaim "resume/cursor GET SSE" dan "OAuth dynamic client
   registration belum didukung" sudah basi — GET SSE resume via
   `Last-Event-ID` dan engine authorization_code+PKCE+DCR sudah ada di

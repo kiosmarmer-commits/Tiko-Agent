@@ -7535,6 +7535,150 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Keyboard: Y setujui · N tolak (request teratas)'**
   String get uiuxApprovalKeysHint;
+
+  /// No description provided for @navRouteSwarm.
+  ///
+  /// In id, this message translates to:
+  /// **'Papan Swarm'**
+  String get navRouteSwarm;
+
+  /// No description provided for @navRouteMcpMarketplace.
+  ///
+  /// In id, this message translates to:
+  /// **'Marketplace MCP'**
+  String get navRouteMcpMarketplace;
+
+  /// No description provided for @swarmBoardTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Papan Swarm'**
+  String get swarmBoardTitle;
+
+  /// No description provided for @swarmBoardSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} run tercatat'**
+  String swarmBoardSubtitle(int count);
+
+  /// No description provided for @swarmBoardEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada run swarm. Jalankan tim bot untuk memulai.'**
+  String get swarmBoardEmpty;
+
+  /// No description provided for @swarmBoardEmptyLoading.
+  ///
+  /// In id, this message translates to:
+  /// **'Memuat papan swarm…'**
+  String get swarmBoardEmptyLoading;
+
+  /// No description provided for @swarmBoardNodeCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} node'**
+  String swarmBoardNodeCount(int count);
+
+  /// No description provided for @mcpMarketTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'MCP Marketplace'**
+  String get mcpMarketTitle;
+
+  /// No description provided for @mcpMarketSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari dan pasang server MCP dari registry resmi'**
+  String get mcpMarketSubtitle;
+
+  /// No description provided for @mcpMarketSearchLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kata kunci pencarian'**
+  String get mcpMarketSearchLabel;
+
+  /// No description provided for @mcpMarketSearchButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari'**
+  String get mcpMarketSearchButton;
+
+  /// No description provided for @mcpMarketEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari server MCP untuk memulai.'**
+  String get mcpMarketEmpty;
+
+  /// No description provided for @mcpMarketNoResult.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada server MCP yang cocok.'**
+  String get mcpMarketNoResult;
+
+  /// No description provided for @mcpMarketPreviewShort.
+  ///
+  /// In id, this message translates to:
+  /// **'Preview'**
+  String get mcpMarketPreviewShort;
+
+  /// No description provided for @mcpMarketPreviewTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Preview {name}'**
+  String mcpMarketPreviewTitle(String name);
+
+  /// No description provided for @mcpMarketAllowLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Allowlist tool (dipisah koma, wajib)'**
+  String get mcpMarketAllowLabel;
+
+  /// No description provided for @mcpMarketRiskLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Level risiko'**
+  String get mcpMarketRiskLabel;
+
+  /// No description provided for @mcpMarketPreviewButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Preview config'**
+  String get mcpMarketPreviewButton;
+
+  /// No description provided for @mcpMarketAllowRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Allowlist tool wajib diisi.'**
+  String get mcpMarketAllowRequired;
+
+  /// No description provided for @mcpMarketPreviewFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Preview gagal: {error}'**
+  String mcpMarketPreviewFailed(String error);
+
+  /// No description provided for @mcpMarketInstallTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pasang {id}'**
+  String mcpMarketInstallTitle(String id);
+
+  /// No description provided for @mcpMarketInstallButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Pasang'**
+  String get mcpMarketInstallButton;
+
+  /// No description provided for @mcpMarketInstalled.
+  ///
+  /// In id, this message translates to:
+  /// **'Server {id} dipasang.'**
+  String mcpMarketInstalled(String id);
+
+  /// No description provided for @mcpMarketInstallFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memasang {id}: {error}'**
+  String mcpMarketInstallFailed(String id, String error);
 }
 
 class _AppLocalizationsDelegate

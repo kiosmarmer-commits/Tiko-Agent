@@ -190,7 +190,7 @@ class ProviderFactory {
           secretAccessKey: secretKey,
           sessionToken: _secret(c.sessionTokenRef),
           requestTimeout: timeout,
-          capabilities: _capabilities(c, preset, streaming: false, effectiveType: 'bedrock'),
+          capabilities: _capabilities(c, preset, streaming: true, effectiveType: 'bedrock'),
         );
       case 'ollama_native':
         return OllamaNativeProvider(

@@ -260,6 +260,17 @@ class TikoTeams {
   /// `GET /v1/teams/runs/live` — run yang sedang berjalan.
   Future<Map<String, dynamic>> runsLive() => _c.get('/v1/teams/runs/live');
 
+  /// `GET /v1/swarm/snapshot` — snapshot live run orkestra swarm
+  /// (Mission Control lintas proses). Null bila belum ada snapshot.
+  Future<Map<String, dynamic>?> swarmSnapshot() async {
+    try {
+      return await _c.get('/v1/swarm/snapshot');
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   /// `POST /v1/teams/runs/cancel` — batalkan run.
   Future<Map<String, dynamic>> cancel(Map<String, dynamic> body) =>
       _c.post('/v1/teams/runs/cancel', body);
@@ -366,6 +377,72 @@ class TikoProviders {
   /// discovery) untuk satu sesi. Body: `session_id`, `provider`, `model?`.
   Future<Map<String, dynamic>> setSession(Map<String, dynamic> body) =>
       _c.post('/v1/providers/session', body);
+}
+
+/// Fasad MCP: config server lokal + marketplace registry (read-only).
+class TikoMcp {
+  TikoMcp(this._c);
+
+  final TikoClient _c;
+
+  /// `GET /v1/mcp/config` — snapshot config server MCP.
+  Future<Map<String, dynamic>> config() => _c.get('/v1/mcp/config');
+
+  /// `POST /v1/mcp/config` — pasang/update satu server MCP (jalur audit
+  /// resmi; marketplace GUI memakai endpoint ini setelah preview).
+  Future<Map<String, dynamic>> upsert(Map<String, dynamic> body) =>
+      _c.post('/v1/mcp/config', body);
+
+  /// `DELETE /v1/mcp/config/<id>` — hapus server MCP.
+  Future<Map<String, dynamic>> delete(String id) =>
+      _c.delete('/v1/mcp/config/${Uri.encodeComponent(id)}');
+
+  /// `GET /v1/mcp/registry/search?q=` — cari server di MCP Registry resmi
+  /// (read-only). `name` mengambil detail satu server.
+  Future<Map<String, dynamic>> registrySearch(
+    String query, {
+    int limit = 10,
+    String? name,
+  }) async {
+    final qp = <String, String>{
+      'q': query,
+      'limit': '$limit',
+      if (name != null) 'name': name,
+    };
+    return _c.get('/v1/mcp/registry/search?'
+        '${Uri(queryParameters: qp).query}');
+  }
+
+  /// `POST /v1/mcp/registry/preview` — snippet config siap-tempel untuk satu
+  /// server registry. Body: `name`, `allow` (non-empty), `risk?`, `enabled?`.
+  /// Pemasangan tetap lewat [upsert] setelah operator review.
+  Future<Map<String, dynamic>> registryPreview(Map<String, dynamic> body) =>
+      _c.post('/v1/mcp/registry/preview', body);
+}
+
+/// Fasad voice (fase 55 — TTS).
+class TikoVoice {
+  TikoVoice(this._c);
+
+  final TikoClient _c;
+
+  /// `GET /v1/voice/tts/providers` — katalog provider TTS + yang aktif.
+  Future<Map<String, dynamic>> ttsProviders() =>
+      _c.get('/v1/voice/tts/providers');
+
+  /// `POST /v1/voice/tts` — sintesis teks → audio base64.
+  /// Body: `text`, `voice?`, `model?`. Respons: `audio_base64`, `bytes`,
+  /// `format`. Voice off di daemon → `ApiException` 501.
+  Future<Map<String, dynamic>> tts(
+    String text, {
+    String? voice,
+    String? model,
+  }) =>
+      _c.post('/v1/voice/tts', {
+        'text': text,
+        if (voice != null) 'voice': voice,
+        if (model != null) 'model': model,
+      });
 }
 
 /// Fasad bot/connector.

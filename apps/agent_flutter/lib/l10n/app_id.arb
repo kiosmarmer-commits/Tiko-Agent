@@ -2404,7 +2404,7 @@
   "@noArtifactListing": {},
   "@upOneLevel": {},
   "chatTyping": "Menulis…",
-    "chatElapsed": "{seconds} dtk",
+  "chatElapsed": "{seconds} dtk",
   "@chatElapsed": {},
   "chatStepThinking": "Sedang berpikir…",
   "@chatStepThinking": {},
@@ -2422,30 +2422,30 @@
   "@chatStepMcp": {},
   "chatProgressRatio": "{done}/{total} langkah",
   "@chatProgressRatio": {},
-    "chatWorkingSummary": "Bekerja {seconds} dtk · {count} alat",
-    "@chatWorkingSummary": {},
-      "railConversations": "Percakapan",
-      "@railConversations": {},
-      "railNewChat": "Percakapan baru",
-      "@railNewChat": {},
-      "railSearchHint": "Cari percakapan",
-      "@railSearchHint": {},
-      "railToday": "Hari ini",
-      "@railToday": {},
-      "railYesterday": "Kemarin",
-      "@railYesterday": {},
-      "railOlder": "Lebih lama",
-      "@railOlder": {},
-      "railWork": "Kerja",
-      "@railWork": {},
-      "railMemory": "Memori",
-      "@railMemory": {},
-      "railNoResults": "Tidak ada utas yang cocok",
-      "@railNoResults": {},
-        "stripDetailShow": "Detail",
-        "@stripDetailShow": {},
-        "stripDetailHide": "Tutup detail",
-        "@stripDetailHide": {},
+  "chatWorkingSummary": "Bekerja {seconds} dtk · {count} alat",
+  "@chatWorkingSummary": {},
+  "railConversations": "Percakapan",
+  "@railConversations": {},
+  "railNewChat": "Percakapan baru",
+  "@railNewChat": {},
+  "railSearchHint": "Cari percakapan",
+  "@railSearchHint": {},
+  "railToday": "Hari ini",
+  "@railToday": {},
+  "railYesterday": "Kemarin",
+  "@railYesterday": {},
+  "railOlder": "Lebih lama",
+  "@railOlder": {},
+  "railWork": "Kerja",
+  "@railWork": {},
+  "railMemory": "Memori",
+  "@railMemory": {},
+  "railNoResults": "Tidak ada utas yang cocok",
+  "@railNoResults": {},
+  "stripDetailShow": "Detail",
+  "@stripDetailShow": {},
+  "stripDetailHide": "Tutup detail",
+  "@stripDetailHide": {},
   "chatComposing": "Menyusun…",
   "chatTurnStopped": "(turn dihentikan)",
   "chatTurnDone": "(selesai)",
@@ -3944,5 +3944,81 @@
       }
     }
   },
-  "uiuxApprovalKeysHint": "Keyboard: Y setujui · N tolak (request teratas)"
+  "uiuxApprovalKeysHint": "Keyboard: Y setujui · N tolak (request teratas)",
+  "swarmBoardTitle": "Papan Swarm",
+  "swarmBoardSubtitle": "{count} run tercatat",
+  "@swarmBoardSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "swarmBoardEmpty": "Belum ada run swarm. Jalankan tim bot untuk memulai.",
+  "swarmBoardEmptyLoading": "Memuat papan swarm…",
+  "swarmBoardNodeCount": "{count} node",
+  "@swarmBoardNodeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpMarketTitle": "MCP Marketplace",
+  "mcpMarketSubtitle": "Cari dan pasang server MCP dari registry resmi",
+  "mcpMarketSearchLabel": "Kata kunci pencarian",
+  "mcpMarketSearchButton": "Cari",
+  "mcpMarketEmpty": "Cari server MCP untuk memulai.",
+  "mcpMarketNoResult": "Tidak ada server MCP yang cocok.",
+  "mcpMarketPreviewShort": "Preview",
+  "mcpMarketPreviewTitle": "Preview {name}",
+  "@mcpMarketPreviewTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketAllowLabel": "Allowlist tool (dipisah koma, wajib)",
+  "mcpMarketRiskLabel": "Level risiko",
+  "mcpMarketPreviewButton": "Preview config",
+  "mcpMarketAllowRequired": "Allowlist tool wajib diisi.",
+  "mcpMarketPreviewFailed": "Preview gagal: {error}",
+  "@mcpMarketPreviewFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketInstallTitle": "Pasang {id}",
+  "@mcpMarketInstallTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketInstallButton": "Pasang",
+  "mcpMarketInstalled": "Server {id} dipasang.",
+  "@mcpMarketInstalled": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpMarketInstallFailed": "Gagal memasang {id}: {error}",
+  "@mcpMarketInstallFailed": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "navRouteSwarm": "Papan Swarm",
+  "navRouteMcpMarketplace": "Marketplace MCP"
 }

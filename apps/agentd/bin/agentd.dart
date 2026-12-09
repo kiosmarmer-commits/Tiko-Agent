@@ -1647,12 +1647,62 @@ Future<void> main(List<String> args) async {
           };
         },
         providerModels: (providerId) => rt.discoverProviderModels(providerId),
+        mcpRegistrySearchHandler: (query, limit, name) async {
+          final tool = McpRegistrySearchTool();
+          final r = await tool.run({
+            'query': query,
+            'limit': limit,
+            if (name != null) 'name': name,
+          }, ToolContext(
+            session: Session(id: 'mcp-registry', channel: 'gui', userKey: 'local'),
+            workspacePath: rt.workspace,
+          ));
+          return r.isError
+              ? throw ApiRequestException(502, 'upstream_error', r.content)
+              : jsonDecode(r.content) as Map<String, dynamic>;
+        },
+        mcpRegistryPreviewHandler: (name, allow, risk, enabled) async {
+          final tool = McpRegistryPreviewTool();
+          final r = await tool.run({
+            'name': name,
+            'allow': allow,
+            'risk': risk,
+            'enabled': enabled,
+          }, ToolContext(
+            session: Session(id: 'mcp-registry', channel: 'gui', userKey: 'local'),
+            workspacePath: rt.workspace,
+          ));
+          return r.isError
+              ? throw ApiRequestException(400, 'invalid_request', r.content)
+              : jsonDecode(r.content) as Map<String, dynamic>;
+        },
         sessionProviderSetter: (sessionId, arg, model) async {
           if (arg.toLowerCase() == 'default') {
             rt.clearSessionProvider(sessionId);
             return true;
           }
           return rt.setSessionModel(sessionId, arg.toLowerCase(), model);
+        },
+        voiceTtsProvidersProvider: () async => [
+          for (final info in TtsProviderCatalog.providers)
+            {
+              'id': info.id,
+              'label': info.label,
+              'kind': info.kind,
+              'requires_api_key': info.requiresApiKey,
+              if (rt.voiceProvider?.id == info.id) 'active': true,
+            },
+        ],
+        voiceTtsProvider: (text, voice, model) async {
+          final tts = rt.voiceProvider;
+          if (tts == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'voice tidak dikonfigurasi (voice.tts_provider kosong)',
+            );
+          }
+          return tts.synthesize(text, voice: voice, model: model);
         },
         providerConfigProvider: () async =>
             rt.providerConfigManager?.snapshot() ??

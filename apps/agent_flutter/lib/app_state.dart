@@ -77,6 +77,9 @@ class _AgentAppState extends State<AgentApp> {
   List<TeamDoc>? teamsSnapshot;
   bool teamsLoading = false;
   String? teamsError;
+  Map<String, dynamic>? swarmSnapshot;
+  bool swarmLoading = false;
+  String? swarmError;
   EstopSnapshot? estopSnapshot;
   bool estopLoading = false;
   String? estopError;
@@ -721,6 +724,26 @@ class _AgentAppState extends State<AgentApp> {
     } finally {
       if (mounted) setState(() => teamsLoading = false);
     }
+  }
+
+  Future<void> _loadSwarmSnapshot() async {
+    setState(() {
+      swarmLoading = true;
+      swarmError = null;
+    });
+    try {
+      final snapshot = await repo.fetchSwarmSnapshot();
+      if (!mounted) return;
+      setState(() => swarmSnapshot = snapshot);
+    } catch (e) {
+      if (mounted) setState(() => swarmError = e.toString());
+    } finally {
+      if (mounted) setState(() => swarmLoading = false);
+    }
+  }
+
+  Future<void> _installMcpFromMarketplace(Map<String, dynamic> body) async {
+    await repo.upsertMcpServer(body);
   }
 
   Future<void> _createTeam(Map<String, dynamic> body) async {
@@ -1459,6 +1482,9 @@ class _AgentAppState extends State<AgentApp> {
     if (next == AppRoute.teams && teamsSnapshot == null) {
       unawaited(_loadTeams());
     }
+    if (next == AppRoute.swarm && swarmSnapshot == null) {
+      unawaited(_loadSwarmSnapshot());
+    }
     if (next == AppRoute.dashboard && estopSnapshot == null) {
       unawaited(_loadEstop());
       unawaited(_loadInsights());
@@ -2054,6 +2080,27 @@ class _AgentAppState extends State<AgentApp> {
           onUpdate: _updateTeam,
           onDelete: _deleteTeam,
           onRun: _startTeamRun,
+        );
+      case AppRoute.swarm:
+        return SwarmBoardView(
+          snapshot: swarmSnapshot,
+          online: chat.online,
+          loading: swarmLoading,
+          error: swarmError,
+          onRefresh: _loadSwarmSnapshot,
+        );
+      case AppRoute.mcpMarketplace:
+        return McpMarketplaceView(
+          online: chat.online,
+          onSearch: (query) => repo.searchMcpRegistry(query),
+          onPreview: (name, allow, risk, enabled) =>
+              repo.previewMcpRegistry({
+            'name': name,
+            'allow': allow,
+            'risk': risk,
+            'enabled': enabled,
+          }),
+          onInstall: _installMcpFromMarketplace,
         );
       case AppRoute.missionBoard:
         return MissionBoardView(

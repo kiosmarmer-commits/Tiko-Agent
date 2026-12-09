@@ -4507,6 +4507,91 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  @override
+  String get navRouteSwarm => 'Papan Swarm';
+
+  @override
+  String get navRouteMcpMarketplace => 'Marketplace MCP';
+
   String get uiuxApprovalKeysHint =>
       'Keyboard: Y setujui · N tolak (request teratas)';
+  @override
+  String get swarmBoardTitle => 'Papan Swarm';
+
+  @override
+  String swarmBoardSubtitle(int count) {
+    return '$count run tercatat';
+  }
+
+  @override
+  String get swarmBoardEmpty => 'Belum ada run swarm. Jalankan tim bot untuk memulai.';
+
+  @override
+  String get swarmBoardEmptyLoading => 'Memuat papan swarm…';
+
+  @override
+  String swarmBoardNodeCount(int count) {
+    return '$count node';
+  }
+
+  @override
+  String get mcpMarketTitle => 'MCP Marketplace';
+
+  @override
+  String get mcpMarketSubtitle => 'Cari dan pasang server MCP dari registry resmi';
+
+  @override
+  String get mcpMarketSearchLabel => 'Kata kunci pencarian';
+
+  @override
+  String get mcpMarketSearchButton => 'Cari';
+
+  @override
+  String get mcpMarketEmpty => 'Cari server MCP untuk memulai.';
+
+  @override
+  String get mcpMarketNoResult => 'Tidak ada server MCP yang cocok.';
+
+  @override
+  String get mcpMarketPreviewShort => 'Preview';
+
+  @override
+  String mcpMarketPreviewTitle(String name) {
+    return 'Preview $name';
+  }
+
+  @override
+  String get mcpMarketAllowLabel => 'Allowlist tool (dipisah koma, wajib)';
+
+  @override
+  String get mcpMarketRiskLabel => 'Level risiko';
+
+  @override
+  String get mcpMarketPreviewButton => 'Preview config';
+
+  @override
+  String get mcpMarketAllowRequired => 'Allowlist tool wajib diisi.';
+
+  @override
+  String mcpMarketPreviewFailed(String error) {
+    return 'Preview gagal: $error';
+  }
+
+  @override
+  String mcpMarketInstallTitle(String id) {
+    return 'Pasang $id';
+  }
+
+  @override
+  String get mcpMarketInstallButton => 'Pasang';
+
+  @override
+  String mcpMarketInstalled(String id) {
+    return 'Server $id dipasang.';
+  }
+
+  @override
+  String mcpMarketInstallFailed(String id, String error) {
+    return 'Gagal memasang $id: $error';
+  }
 }
