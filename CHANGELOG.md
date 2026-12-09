@@ -13,6 +13,16 @@ wajib.
 
 ### Added
 
+- SDK publik (`packages/tiko_sdk`): klien HTTP + WebSocket murni Dart,
+  **tanpa dependensi pihak ketiga** — fasad lengkap REST API agentd
+  (`system`, `sessions`, `messages`, `chat` kompatibel OpenAI, `memories`,
+  `skills`, `approvals`, `plans`, `teams`, `mission`, `logs`, `surfaces`,
+  `providers`, `bots`) + `connectStream()` dengan tiket WS satu-pakai
+  otomatis. Fail-closed (`ApiException`), retry aman hanya untuk metode
+  idempoten/berkunci `Idempotency-Key` pada 429/5xx, batas `maxOutputBytes`.
+  Dirancang bebas konflik lintas bahasa: interop Rust/Python/Go/Node cukup
+  HTTP/JSON yang sama (panduan + contoh di docs/42, spesifikasi OpenAPI 3.1
+  di `docs/sdk/openapi.yaml` untuk codegen seperti typify/openapi-generator).
 - Rilis multi-platform (release workflow): binary `tiko`/`agentd`/`simpul`
   kini dibangun untuk **linux-x64**, **macOS arm64** (`*-darwin-arm64`, nama
   sesuai `scripts/install.sh`), dan **Windows x64** (`*-windows-x64.exe`),

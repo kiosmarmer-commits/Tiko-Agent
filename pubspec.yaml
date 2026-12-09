@@ -19,6 +19,7 @@ workspace:
   - packages/tiko_runtime
   - packages/simpul_core
   - packages/tiko_tui
+  - packages/tiko_sdk
   - apps/agentd
   - apps/tiko
   - apps/simpul
