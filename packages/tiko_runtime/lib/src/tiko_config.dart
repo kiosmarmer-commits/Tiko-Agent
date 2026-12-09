@@ -21,6 +21,8 @@ class ProviderConfig {
     this.modelTimeouts = const {},
     this.contextLength,
     this.discoverModels = false,
+    this.toolCalling,
+    this.vision,
     this.modelPath,
     this.promptFormat,
     this.apiVersion,
@@ -81,6 +83,15 @@ class ProviderConfig {
 
   /// When true, `tiko models <id>` queries the endpoint's model catalog.
   final bool discoverModels;
+
+  /// Override capability tool calling (default: true, kecuali transport
+  /// lokal tanpa dukungan tool seperti `llamacpp`). Null = auto.
+  final bool? toolCalling;
+
+  /// Override capability vision (default: true untuk transport dengan blok
+  /// gambar native — anthropic/gemini/responses/azure; false untuk lainnya).
+  /// Null = auto.
+  final bool? vision;
 
   /// Azure OpenAI `api-version` query parameter.
   final String? apiVersion;
@@ -178,11 +189,18 @@ class MemoryEmbedConfig {
     this.enabled = false,
     this.baseUrl = 'http://127.0.0.1:11434',
     this.model = 'nomic-embed-text',
+    this.provider = 'ollama',
   });
 
   final bool enabled;
   final String baseUrl;
   final String model;
+
+  /// Sumber embedding: `ollama` (default, daemon lokal) atau `chat`
+  /// (provider chat terkonfigurasi yang mendukung `embed()`, mis. Gemini /
+  /// OpenAI-compat `/v1/embeddings`). Provider chat tanpa dukungan
+  /// embedding menghasilkan error jelas (fail-closed), bukan vektor kosong.
+  final String provider;
 }
 
 /// S22 — konfigurasi indeks kode semantik (`code.index`). Indexer membaca
@@ -2491,6 +2509,20 @@ class TikoConfig {
             'harus berupa boolean',
           ));
         }
+        final toolCallingValue = v['tool_calling'];
+        if (toolCallingValue != null && toolCallingValue is! bool) {
+          issues.add(ConfigIssue(
+            'providers.chat.$id.tool_calling',
+            'harus berupa boolean',
+          ));
+        }
+        final visionValue = v['vision'];
+        if (visionValue != null && visionValue is! bool) {
+          issues.add(ConfigIssue(
+            'providers.chat.$id.vision',
+            'harus berupa boolean',
+          ));
+        }
         final apiVersionValue = v['api_version'];
         final regionValue = v['region'];
         // Hermes-parity P6: weight/cost per provider (validasi non-fatal,
@@ -2552,6 +2584,8 @@ class TikoConfig {
           modelTimeouts: modelTimeouts,
           contextLength: contextValue is int ? contextValue : null,
           discoverModels: discoverValue == true,
+          toolCalling: toolCallingValue is bool ? toolCallingValue : null,
+          vision: visionValue is bool ? visionValue : null,
           modelPath: modelPathValue is String && modelPathValue.trim().isNotEmpty
               ? modelPathValue.trim()
               : null,
@@ -3821,6 +3855,15 @@ class TikoConfig {
     if (modelValue != null && (modelValue is! String || modelValue.trim().isEmpty)) {
       issues.add(const ConfigIssue('memory.embed.model', 'harus berupa string yang tidak kosong'));
     }
+    final providerValue = m['provider'];
+    if (providerValue != null &&
+        providerValue != 'ollama' &&
+        providerValue != 'chat') {
+      issues.add(const ConfigIssue(
+        'memory.embed.provider',
+        "harus 'ollama' atau 'chat'",
+      ));
+    }
     return MemoryEmbedConfig(
       enabled: enabledValue is bool ? enabledValue : false,
       baseUrl: baseUrlValue is String && baseUrlValue.trim().isNotEmpty
@@ -3829,6 +3872,7 @@ class TikoConfig {
       model: modelValue is String && modelValue.trim().isNotEmpty
           ? modelValue
           : 'nomic-embed-text',
+      provider: providerValue == 'chat' ? 'chat' : 'ollama',
     );
   }
 

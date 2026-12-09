@@ -149,6 +149,9 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     }
 
     final budget = geminiThinkingBudgetFor(req.reasoningEffort);
+    final toolConfig = (req.toolChoice == null || req.tools.isEmpty)
+        ? null
+        : _geminiToolConfig(req.toolChoice!);
     return {
       'contents': contents,
       if (system != null)
@@ -168,6 +171,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
             ],
           },
         ],
+      if (toolConfig != null) 'tool_config': toolConfig,
       if (budget != null)
         'generationConfig': {
           'thinkingConfig': {'thinkingBudget': budget},
@@ -347,7 +351,9 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
       final models = json['models'] as List<dynamic>?;
       return [
         for (final e in models ?? const [])
-          if (e is Map && e['name'] is String)
+          if (e is Map &&
+              e['name'] is String &&
+              _supportsGenerateContent(e))
             (e['name'] as String).replaceFirst(RegExp('^models/'), ''),
       ];
     } catch (_) {
@@ -379,3 +385,32 @@ int? geminiThinkingBudgetFor(String? effort) {
   if (e.isEmpty) return null;
   return geminiThinkingBudget[e];
 }
+
+/// Hanya model berkemampuan `generateContent` yang layak jadi pilihan
+/// chat; model embedding/AQA/tuned difilter keluar. Field tidak ada →
+/// model diterima (fail-open, beberapa varian endpoint menghilangkannya).
+bool _supportsGenerateContent(dynamic entry) {
+  final methods = entry['supportedGenerationMethods'];
+  return methods is! List || methods.contains('generateContent');
+}
+
+/// toolChoice gaya OpenAI (`auto|none|required|<nama tool>`) →
+/// `tool_config.function_calling_config` Gemini. Nama tool spesifik →
+/// mode ANY + `allowed_function_names`.
+Object? _geminiToolConfig(String choice) => switch (choice) {
+      'auto' => const {
+        'function_calling_config': {'mode': 'AUTO'},
+      },
+      'none' => const {
+        'function_calling_config': {'mode': 'NONE'},
+      },
+      'required' => const {
+        'function_calling_config': {'mode': 'ANY'},
+      },
+      final name => {
+        'function_calling_config': {
+          'mode': 'ANY',
+          'allowed_function_names': [name],
+        },
+      },
+    };

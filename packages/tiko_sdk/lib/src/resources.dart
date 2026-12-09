@@ -356,6 +356,16 @@ class TikoProviders {
   /// `POST /v1/providers/config/reload` — muat ulang konfigurasi.
   Future<Map<String, dynamic>> reloadConfig() =>
       _c.post('/v1/providers/config/reload', const {});
+
+  /// `GET /v1/providers/<id>/models` — discovery model live untuk provider
+  /// terkonfigurasi (cache 15 menit di daemon; hasil gagal tidak di-cache).
+  Future<Map<String, dynamic>> models(String providerId) =>
+      _c.get('/v1/providers/${Uri.encodeComponent(providerId)}/models');
+
+  /// `POST /v1/providers/session` — pin provider (dan opsional model hasil
+  /// discovery) untuk satu sesi. Body: `session_id`, `provider`, `model?`.
+  Future<Map<String, dynamic>> setSession(Map<String, dynamic> body) =>
+      _c.post('/v1/providers/session', body);
 }
 
 /// Fasad bot/connector.

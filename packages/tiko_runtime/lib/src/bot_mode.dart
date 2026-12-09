@@ -28,6 +28,9 @@ class BotProfile {
   final String id;
   final String name;
   final String persona;
+
+  /// Id provider terkonfigurasi (BUKAN nama model LLM) yang dipakai sesi
+  /// yang ter-bind ke bot ini; divalidasi oleh `bot_manage` saat di-set.
   final String? model;
   final String greeting;
 

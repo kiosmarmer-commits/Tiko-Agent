@@ -195,6 +195,74 @@ void main() {
       expect(done.finishReason, 'tool_use');
     });
 
+    test('toolChoice required/nama/none → tool_choice Anthropic', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final client = MockClient((req) async {
+        bodies.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return http.Response(
+          jsonEncode({
+            'content': [
+              {'type': 'text', 'text': 'ok'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final p = AnthropicProvider(apiKey: 'k', httpClient: client);
+      const tools = [
+        ToolSpec(name: 'get_weather', description: 'x', inputSchema: {}),
+      ];
+      Future<void> send(String? choice) => p
+          .chat(ChatRequest(
+            messages: const [ChatMessage(role: 'user', content: 'hai')],
+            tools: tools,
+            toolChoice: choice,
+            stream: false,
+          ))
+          .toList();
+      await send('required');
+      expect(bodies[0]['tool_choice'], {'type': 'any'});
+      await send('get_weather');
+      expect(bodies[1]['tool_choice'], {'type': 'tool', 'name': 'get_weather'});
+      await send('none');
+      expect(bodies[2].containsKey('tool_choice'), isFalse);
+    });
+
+    test('discoverModels: pagination next_page digabung', () async {
+      var page = 0;
+      final client = MockClient((req) async {
+        page++;
+        if (page == 1) {
+          expect(req.url.queryParameters.containsKey('page'), isFalse);
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'id': 'claude-1'},
+              ],
+              'has_more': true,
+              'next_page': 'p2',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(req.url.queryParameters['page'], 'p2');
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 'claude-2'},
+            ],
+            'has_more': false,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final p = AnthropicProvider(apiKey: 'k', httpClient: client);
+      expect(await p.discoverModels(), ['claude-1', 'claude-2']);
+    });
+
     test('reasoning effort → thinking budget + temperature 1', () async {
       Map<String, dynamic>? captured;
       final client = MockClient((req) async {
@@ -548,6 +616,47 @@ void main() {
       expect((withThinking['inferenceConfig'] as Map)['maxTokens'], 8000 + 4096);
       expect(bodies.last.containsKey('additionalModelRequestFields'), isFalse);
     });
+
+    test('toolChoice auto → toolConfig.toolChoice', () async {
+      Map<String, dynamic>? captured;
+      final provider = BedrockProvider(
+        id: 'bedrock',
+        region: 'us-east-1',
+        model: 'anthropic.claude-sonnet-4-20250514-v1:0',
+        accessKeyId: 'AKIA-test',
+        secretAccessKey: 'secret-test',
+        httpClient: _FakeClient((req) async {
+          captured = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'output': {
+                'message': {
+                  'content': [
+                    {'text': 'ok'},
+                  ],
+                },
+              },
+              'stopReason': 'end_turn',
+              'usage': {'inputTokens': 1, 'outputTokens': 1, 'totalTokens': 2},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      await provider
+          .chat(const ChatRequest(
+            messages: [ChatMessage(role: 'user', content: 'hai')],
+            tools: [
+              ToolSpec(name: 'get_weather', description: 'x', inputSchema: {}),
+            ],
+            toolChoice: 'auto',
+            stream: false,
+          ))
+          .toList();
+      final toolConfig = captured!['toolConfig'] as Map<String, dynamic>;
+      expect(toolConfig['toolChoice'], {'auto': {}});
+    });
   });
 
   group('ModelDiscovery adapter native', () {
@@ -586,6 +695,14 @@ void main() {
             'models': [
               {'name': 'models/gemini-2.0-flash'},
               {'name': 'models/gemini-1.5-pro'},
+              {
+                'name': 'models/text-embedding-004',
+                'supportedGenerationMethods': ['embedContent'],
+              },
+              {
+                'name': 'models/gemini-2.5-flash',
+                'supportedGenerationMethods': ['generateContent'],
+              },
             ],
           }),
           200,
@@ -594,9 +711,61 @@ void main() {
       });
       final p = GeminiProvider(apiKey: 'k', httpClient: client);
       expect(await p.discoverModels(),
-          ['gemini-2.0-flash', 'gemini-1.5-pro']);
+          ['gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-2.5-flash']);
       status = 403;
       expect(await p.discoverModels(), isEmpty);
+    });
+
+    test('toolChoice none/nama → tool_config function_calling_config',
+        () async {
+      final bodies = <Map<String, dynamic>>[];
+      final client = MockClient((req) async {
+        bodies.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return http.Response(
+          jsonEncode({
+            'candidates': [
+              {
+                'content': {
+                  'parts': [
+                    {'text': 'ok'},
+                  ],
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final p = GeminiProvider(apiKey: 'k', httpClient: client);
+      const tools = [
+        ToolSpec(name: 'get_weather', description: 'x', inputSchema: {}),
+      ];
+      Future<void> send(String? choice) => p
+          .chat(ChatRequest(
+            messages: const [ChatMessage(role: 'user', content: 'hai')],
+            tools: tools,
+            toolChoice: choice,
+            stream: false,
+          ))
+          .toList();
+      await send('none');
+      expect(
+        bodies[0]['tool_config'],
+        {
+          'function_calling_config': {'mode': 'NONE'},
+        },
+      );
+      await send('get_weather');
+      expect(
+        bodies[1]['tool_config'],
+        {
+          'function_calling_config': {
+            'mode': 'ANY',
+            'allowed_function_names': ['get_weather'],
+          },
+        },
+      );
     });
 
     test('provider native dengan listModels mengimplement ModelDiscovery',

@@ -506,6 +506,7 @@ class AgentLoop {
         session,
         preferredTier: config.preferredTier,
         preferredProviderId: preferredProviderId,
+        needsVision: m.attachments.any((a) => a.type == 'image'),
       );
     } on NoHealthyProviderException {
       _lastTurnEndReason = 'no_healthy_provider';

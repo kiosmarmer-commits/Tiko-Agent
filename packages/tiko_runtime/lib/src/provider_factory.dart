@@ -58,16 +58,32 @@ class ProviderFactory {
           ? Duration(seconds: c.requestTimeoutSec!)
           : null;
 
+  /// Capability default per transport, dioverride config `tool_calling` /
+  /// `vision` (null = auto). Klaim jujur: `llamacpp` (llama-server tanpa
+  /// --jinja) default tanpa tool; vision hanya transport yang benar-benar
+  /// memetakan blok gambar di adapter Tiko (Bedrock adapter belum).
   Capabilities _capabilities(
     ProviderConfig c,
     ProviderPreset? preset, {
     bool streaming = true,
+    String effectiveType = '',
   }) =>
       Capabilities(
-        toolCalling: true,
+        toolCalling: c.toolCalling ?? (effectiveType != 'llamacpp'),
+        vision: c.vision ?? _defaultVision(effectiveType),
         streaming: streaming,
         maxContext: c.contextLength ?? preset?.contextLength ?? 32768,
       );
+
+  bool _defaultVision(String effectiveType) => switch (effectiveType) {
+        'openai_responses' ||
+        'responses' ||
+        'azure' ||
+        'anthropic' ||
+        'gemini' =>
+          true,
+        _ => false,
+      };
 
   LlmProvider build(ProviderConfig c) {
     final preset = findProviderPreset(c.type);
@@ -123,7 +139,7 @@ class ProviderFactory {
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
           modelTimeouts: c.modelTimeouts,
-          capabilities: _capabilities(c, preset),
+          capabilities: _capabilities(c, preset, effectiveType: effectiveType),
         );
       case 'responses':
         return OpenAiResponsesProvider(
@@ -137,7 +153,7 @@ class ProviderFactory {
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
           modelTimeouts: c.modelTimeouts,
-          capabilities: _capabilities(c, preset),
+          capabilities: _capabilities(c, preset, effectiveType: effectiveType),
         );
       case 'azure':
         return AzureOpenAIProvider(
@@ -150,7 +166,7 @@ class ProviderFactory {
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
           modelTimeouts: c.modelTimeouts,
-          capabilities: _capabilities(c, preset),
+          capabilities: _capabilities(c, preset, effectiveType: effectiveType),
           apiVersion: c.apiVersion ?? '2024-10-21',
         );
       case 'bedrock':
@@ -174,7 +190,7 @@ class ProviderFactory {
           secretAccessKey: secretKey,
           sessionToken: _secret(c.sessionTokenRef),
           requestTimeout: timeout,
-          capabilities: _capabilities(c, preset, streaming: false),
+          capabilities: _capabilities(c, preset, streaming: false, effectiveType: 'bedrock'),
         );
       case 'ollama_native':
         return OllamaNativeProvider(
@@ -196,7 +212,7 @@ class ProviderFactory {
           credentialPool: pool,
           requestTimeout: timeout,
           modelTimeouts: c.modelTimeouts,
-          capabilities: _capabilities(c, preset),
+          capabilities: _capabilities(c, preset, effectiveType: 'llamacpp'),
         );
       case 'anthropic_messages':
       case 'anthropic':
@@ -607,9 +623,34 @@ class ProviderFactory {
   /// Builds the memory embedding function from `memory.embed`. Returns null
   /// when disabled — the vector recall path then stays dormant (BM25/FTS
   /// remains authoritative).
-  Future<List<double>> Function(String text)? buildEmbedder(TikoConfig cfg) {
+  /// [chatEmbed] dipakai saat `memory.embed.provider: chat` — suplai
+  /// `embed()` dari provider chat terkonfigurasi (mis. Gemini /OpenAI-compat
+  /// `/v1/embeddings`). Null saat provider chat tidak ada → embedder
+  /// melempar error jelas (fail-closed), bukan vektor kosong senyap.
+  Future<List<double>> Function(String text)? buildEmbedder(
+    TikoConfig cfg, {
+    Future<List<double>> Function(String text)? chatEmbed,
+  }) {
     final e = cfg.memoryEmbed;
     if (!e.enabled) return null;
+    if (e.provider == 'chat') {
+      return (text) async {
+        final embed = chatEmbed;
+        if (embed == null) {
+          throw StateError(
+            'memory.embed.provider=chat: tidak ada provider chat terkonfigurasi',
+          );
+        }
+        final vec = await embed(text);
+        if (vec.isEmpty) {
+          throw StateError(
+            'embed kosong: provider chat tidak mendukung embedding '
+            '(pilih provider dengan endpoint /embeddings, mis. gemini)',
+          );
+        }
+        return vec;
+      };
+    }
     final embedder = OllamaEmbedder(baseUrl: e.baseUrl, model: e.model);
     return embedder.embed;
   }

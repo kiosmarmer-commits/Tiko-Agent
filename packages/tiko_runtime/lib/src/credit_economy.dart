@@ -62,6 +62,7 @@ class CreditEconomyRouter extends Router {
     Session session, {
     int? preferredTier,
     String? preferredProviderId,
+    bool needsVision = false,
   }) async {
     // Preferensi eksplisit pemanggil mengalahkan policy ekonomi.
     final active = _downgradeActive && preferredProviderId == null;
@@ -71,6 +72,7 @@ class CreditEconomyRouter extends Router {
         session,
         preferredTier: preferredTier,
         preferredProviderId: preferredProviderId,
+        needsVision: needsVision,
       );
       _recordTransition(d);
       return d;
@@ -90,6 +92,7 @@ class CreditEconomyRouter extends Router {
       session,
       preferredTier: preferredTier,
       preferredProviderId: localProviderId,
+      needsVision: needsVision,
     );
     _recordTransition(d);
     return d;
