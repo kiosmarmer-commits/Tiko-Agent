@@ -9,8 +9,12 @@ import 'package:http/http.dart' as http;
 ///
 /// Requests are signed with AWS Signature V4 (pure Dart via package:crypto)
 /// against `https://bedrock-runtime.{region}.amazonaws.com/model/{modelId}/
-/// converse`. Streaming is intentionally unsupported (non-streaming only);
-/// tool calling uses the Converse `toolUse`/`toolResult` content blocks.
+/// converse`. Streaming is intentionally unsupported (non-streaming only —
+/// eventstream binary yang belum di-parse); tool calling uses the Converse
+/// `toolUse`/`toolResult` content blocks; reasoning (Claude thinking)
+/// dikirim via `additionalModelRequestFields.thinking` + temperature 1
+/// + max_tokens >= budget + 4096 (pola resmi Converse untuk parameter
+/// native provider).
 class BedrockProvider implements LlmProvider {
   BedrockProvider({
     required this.id,
@@ -85,6 +89,10 @@ class BedrockProvider implements LlmProvider {
   }
 
   Map<String, dynamic> _buildBody(ChatRequest req) {
+    // Reasoning Claude di Bedrock lewat parameter native provider pada
+    // Converse (`additionalModelRequestFields`): budget dari effort canonical
+    // (`none` → field off wire, sama seperti adapter Anthropic langsung).
+    final budget = anthropicThinkingBudgetFor(req.reasoningEffort);
     String? system;
     final messages = <Map<String, dynamic>>[];
     for (final m in req.messages) {
@@ -131,16 +139,30 @@ class BedrockProvider implements LlmProvider {
         ],
       });
     }
+    final baseMaxTokens = req.maxTokens ?? 4096;
+    final effectiveMaxTokens = budget == null
+        ? baseMaxTokens
+        : (baseMaxTokens > budget + 4096 ? baseMaxTokens : budget + 4096);
     return {
       if (system != null)
         'system': [
           {'text': system},
         ],
       'messages': messages,
-      if (req.maxTokens != null || req.temperature != null)
+      if (req.maxTokens != null ||
+          req.temperature != null ||
+          budget != null)
         'inferenceConfig': {
-          if (req.maxTokens != null) 'maxTokens': req.maxTokens,
-          if (req.temperature != null) 'temperature': req.temperature,
+          if (req.maxTokens != null || budget != null)
+            'maxTokens': effectiveMaxTokens,
+          if (budget != null)
+            'temperature': 1
+          else if (req.temperature != null)
+            'temperature': req.temperature,
+        },
+      if (budget != null)
+        'additionalModelRequestFields': {
+          'thinking': {'type': 'enabled', 'budget_tokens': budget},
         },
       if (req.tools.isNotEmpty)
         'toolConfig': {

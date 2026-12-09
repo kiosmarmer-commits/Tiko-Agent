@@ -1,19 +1,36 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
-/// Minimal Gemini generateContent adapter (TASK-02-03 smoke).
+/// Gemini generateContent adapter (paritas Hermes `gemini_adapter`).
+///
+/// Paritas penuh dengan transport lain: streaming SSE
+/// (`:streamGenerateContent?alt=sse`), tool calling (`functionCall` /
+/// `functionResponse`), vision (`inline_data` base64), reasoning
+/// (`generationConfig.thinkingConfig.thinkingBudget` dari effort request),
+/// embeddings (`:embedContent`), dan model override per-request
+/// (`req.model`).
 class GeminiProvider implements LlmProvider {
   GeminiProvider({
     required this.apiKey,
     this.model = 'gemini-2.0-flash',
+    this.embeddingModel = 'text-embedding-004',
+    this.baseUrl = 'https://generativelanguage.googleapis.com/v1beta',
     this.httpClient,
     this.rateLimitTracker,
   });
 
   final String apiKey;
   final String model;
+
+  /// Root API Gemini (override untuk tests / endpoint proxy).
+  final String baseUrl;
+
+  /// Model embedding terpisah (Gemini memakai keluarga model berbeda untuk
+  /// embedding, bukan model chat; mis. `text-embedding-004`).
+  final String embeddingModel;
   final http.Client? httpClient;
 
   /// Hermes `rate_limit_tracker`: header `x-ratelimit-*` dari setiap respons
@@ -38,48 +55,134 @@ class GeminiProvider implements LlmProvider {
   @override
   Capabilities get capabilities => const Capabilities(
     toolCalling: true,
-    streaming: false,
+    streaming: true,
     maxContext: 1000000,
   );
 
+  Uri _generateUri(String modelId, {required bool stream}) => Uri.parse(
+        '$baseUrl/models/'
+        '${Uri.encodeComponent(modelId)}'
+        '${stream ? ':streamGenerateContent?alt=sse&key=' : ':generateContent?key='}'
+        '$apiKey',
+      );
+
   @override
   Stream<LlmEvent> chat(ChatRequest req) async* {
+    final body = _buildBody(req);
+    final modelId = req.model ?? model;
+    if (req.stream) {
+      yield* _streamChat(modelId, body);
+    } else {
+      yield* _nonStreamChat(modelId, body);
+    }
+  }
+
+  /// Salinan provider dengan model berbeda (paritas model picker
+  /// OpenAiCompatProvider).
+  GeminiProvider withModel(String model) => GeminiProvider(
+        apiKey: apiKey,
+        model: model,
+        embeddingModel: embeddingModel,
+        baseUrl: baseUrl,
+        httpClient: httpClient,
+        rateLimitTracker: rateLimitTracker,
+      );
+
+  Map<String, dynamic> _buildBody(ChatRequest req) {
+    final contents = <Map<String, dynamic>>[];
+    String? system;
+    for (final m in req.messages) {
+      if (m.role == 'system') {
+        // System instruction resmi Gemini (bukan prepend teks user).
+        system = (system == null) ? m.content : '$system\n${m.content}';
+        continue;
+      }
+      // Hasil tool (role 'tool' + name dari context_builder) → part
+      // functionResponse dalam pesan user (bentuk yang didokumentasikan
+      // ai.google.dev; API juga menerima role 'function').
+      if (m.role == 'tool') {
+        contents.add({
+          'role': 'user',
+          'parts': [
+            {
+              'functionResponse': {
+                'name': m.name ?? '',
+                'response': {'result': m.content},
+              },
+            },
+          ],
+        });
+        continue;
+      }
+      // Model dengan toolCalls pending → part functionCall.
+      if (m.role == 'assistant' &&
+          m.toolCalls != null &&
+          m.toolCalls!.isNotEmpty) {
+        contents.add({
+          'role': 'model',
+          'parts': [
+            if (m.content.isNotEmpty) {'text': m.content},
+            for (final c in m.toolCalls!)
+              {
+                'functionCall': {'name': c.name, 'args': c.args},
+              },
+          ],
+        });
+        continue;
+      }
+      final imgs = m.images;
+      final parts = <Map<String, dynamic>>[
+        {'text': m.content},
+        // Vision Gemini: inline_data base64 per gambar.
+        if (m.role == 'user' && imgs != null)
+          for (final img in imgs)
+            {
+              'inline_data': {'mime_type': img.mime, 'data': img.base64},
+            },
+      ];
+      contents.add({
+        'role': m.role == 'assistant' ? 'model' : 'user',
+        'parts': parts,
+      });
+    }
+
+    final budget = geminiThinkingBudgetFor(req.reasoningEffort);
+    return {
+      'contents': contents,
+      if (system != null)
+        'systemInstruction': {
+          'parts': [{'text': system}],
+        },
+      if (req.tools.isNotEmpty)
+        'tools': [
+          {
+            'functionDeclarations': [
+              for (final t in req.tools)
+                {
+                  'name': t.name,
+                  'description': t.description,
+                  'parameters': t.inputSchema,
+                },
+            ],
+          },
+        ],
+      if (budget != null)
+        'generationConfig': {
+          'thinkingConfig': {'thinkingBudget': budget},
+        },
+    };
+  }
+
+  Stream<LlmEvent> _nonStreamChat(
+    String modelId,
+    Map<String, dynamic> body,
+  ) async* {
     final client = httpClient ?? http.Client();
     try {
-      final contents = <Map<String, dynamic>>[];
-      for (final m in req.messages) {
-        if (m.role == 'system') {
-          contents.add({
-            'role': 'user',
-            'parts': [
-              {'text': '[system] ${m.content}'},
-            ],
-          });
-          continue;
-        }
-        final imgs = m.images;
-        final parts = <Map<String, dynamic>>[
-          {'text': m.content},
-          // Vision Gemini: inline_data base64 per gambar.
-          if (m.role == 'user' && imgs != null)
-            for (final img in imgs)
-              {
-                'inline_data': {'mime_type': img.mime, 'data': img.base64},
-              },
-        ];
-        contents.add({
-          'role': m.role == 'assistant' ? 'model' : 'user',
-          'parts': parts,
-        });
-      }
-
-      final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey',
-      );
       final res = await client.post(
-        uri,
+        _generateUri(modelId, stream: false),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'contents': contents}),
+        body: jsonEncode(body),
       );
       _captureRateLimit(res.headers);
       if (res.statusCode >= 400) {
@@ -90,22 +193,156 @@ class GeminiProvider implements LlmProvider {
         return;
       }
       final json = jsonDecode(res.body) as Map<String, dynamic>;
-      final candidates = json['candidates'] as List<dynamic>? ?? [];
-      if (candidates.isNotEmpty) {
-        final content =
-            (candidates.first as Map)['content'] as Map<String, dynamic>?;
-        final parts = content?['parts'] as List<dynamic>? ?? [];
-        for (final p in parts) {
-          final text = (p as Map)['text'] as String?;
-          if (text != null) yield LlmTextDelta(text);
-        }
-      }
+      yield* _parseCandidates(json);
+      yield* _parseUsageMetadata(json);
       yield const LlmDone();
     } finally {
       if (httpClient == null) client.close();
     }
   }
 
+  /// Parsing kandidat generateContent: text parts → LlmTextDelta,
+  /// functionCall parts → LlmToolCall.
+  Stream<LlmEvent> _parseCandidates(Map<String, dynamic> json) async* {
+    final candidates = json['candidates'] as List<dynamic>? ?? const [];
+    if (candidates.isEmpty) return;
+    final content =
+        (candidates.first as Map)['content'] as Map<String, dynamic>?;
+    final parts = content?['parts'] as List<dynamic>? ?? const [];
+    for (final p in parts) {
+      final part = p as Map<String, dynamic>;
+      final text = part['text'] as String?;
+      if (text != null && text.isNotEmpty) {
+        yield LlmTextDelta(text);
+        continue;
+      }
+      final call = part['functionCall'] as Map<String, dynamic>?;
+      if (call != null) {
+        yield LlmToolCall(
+          ToolCall(
+            id: 'call_${call['name'] ?? ''}',
+            name: call['name'] as String? ?? '',
+            args:
+                (call['args'] as Map<String, dynamic>?) ??
+                const <String, dynamic>{},
+          ),
+        );
+      }
+    }
+  }
+
+  Stream<LlmEvent> _parseUsageMetadata(Map<String, dynamic> json) async* {
+    final u = json['usageMetadata'] as Map<String, dynamic>?;
+    if (u == null) return;
+    final prompt = (u['promptTokenCount'] as num?)?.toInt() ?? 0;
+    final completion = (u['candidatesTokenCount'] as num?)?.toInt() ?? 0;
+    if (prompt == 0 && completion == 0) return;
+    yield LlmUsage(
+      TokenUsage(
+        prompt: prompt,
+        completion: completion,
+        total: (u['totalTokenCount'] as num?)?.toInt() ?? prompt + completion,
+      ),
+    );
+  }
+
+  Stream<LlmEvent> _streamChat(
+    String modelId,
+    Map<String, dynamic> body,
+  ) async* {
+    final client = httpClient ?? http.Client();
+    try {
+      final request = http.Request(
+        'POST',
+        _generateUri(modelId, stream: true),
+      )..headers.addAll({'Content-Type': 'application/json'})
+        ..body = jsonEncode(body);
+      final response = await client
+          .send(request)
+          .timeout(const Duration(hours: 1));
+      _captureRateLimit(response.headers);
+      if (response.statusCode >= 400) {
+        final errBody = await response.stream.bytesToString();
+        yield LlmError(
+          'Gemini HTTP ${response.statusCode}: $errBody',
+          code: '${response.statusCode}',
+        );
+        return;
+      }
+      await for (final chunk in response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())) {
+        final line = chunk.trim();
+        if (line.isEmpty || !line.startsWith('data:')) continue;
+        try {
+          final json =
+              jsonDecode(line.substring(5).trim()) as Map<String, dynamic>;
+          yield* _parseCandidates(json);
+          yield* _parseUsageMetadata(json);
+        } catch (_) {
+          // skip malformed SSE lines (best-effort)
+        }
+      }
+      yield const LlmDone();
+    } catch (e) {
+      yield LlmError(e.toString());
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
+
+  /// Embedding via `models/{embeddingModel}:embedContent` (keluarga model
+  /// embedding Gemini, default `text-embedding-004`).
   @override
-  Future<List<double>> embed(String text) async => const [];
+  Future<List<double>> embed(String text) async {
+    final client = httpClient ?? http.Client();
+    try {
+      final uri = Uri.parse(
+        '$baseUrl/models/'
+        '${Uri.encodeComponent(embeddingModel)}:embedContent?key=$apiKey',
+      );
+      final res = await client.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'content': {
+            'parts': [
+              {'text': text},
+            ],
+          },
+        }),
+      );
+      if (res.statusCode >= 400) return const [];
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final embedding = json['embedding'] as Map<String, dynamic>?;
+      final values = embedding?['values'] as List<dynamic>?;
+      return values?.map((e) => (e as num).toDouble()).toList() ?? const [];
+    } catch (_) {
+      return const [];
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
+}
+
+/// Kosakata effort → `thinkingBudget` Gemini (2.5+; `none` → 0 = disable
+/// eksplisit pada model yang mengizinkan; level tak dikenal → field off
+/// wire, tidak pernah dikarang).
+const Map<String, int> geminiThinkingBudget = {
+  'none': 0,
+  'minimal': 512,
+  'low': 1024,
+  'medium': 4096,
+  'high': 8192,
+  'xhigh': 16384,
+  'max': 16384,
+  'ultra': 16384,
+};
+
+/// Effort → `thinkingBudget` Gemini (effort kosong/tak dikenal → null:
+/// field off wire).
+int? geminiThinkingBudgetFor(String? effort) {
+  final e = (effort ?? '').trim().toLowerCase();
+  if (e.isEmpty) return null;
+  return geminiThinkingBudget[e];
 }
