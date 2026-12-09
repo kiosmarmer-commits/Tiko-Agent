@@ -1,0 +1,17 @@
+name: tiko_sdk
+description: >-
+  SDK publik Tiko-Agent. Klien HTTP + WebSocket murni Dart (tanpa dependensi
+  pihak ketiga) untuk REST API `/v1/*` agentd: sesi, pesan, chat kompatibel
+  OpenAI, approval, plan, skill, tim, misi, memori, log, dan event stream.
+  Dirancang agar bahasa lain (Rust, Python, Go, Node) cukup memakai
+  HTTP/JSON yang sama tanpa FFI sehingga tidak menimbulkan konflik.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.8.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

@@ -1,0 +1,561 @@
+openapi: 3.1.0
+info:
+  title: Tiko-Agent Public API
+  version: 0.1.0
+  description: |
+    REST API publik agentd (Tiko-Agent). Semua endpoint (kecuali `/health`
+    dan aset statis) memakai autentikasi `Authorization: Bearer <api-key>`.
+    Peran RBAC (`viewer`, `operator`, `admin`) ditentukan di sisi server
+    untuk tiap API key. Event realtime tersedia via WebSocket `/v1/stream`
+    dengan tiket satu-pakai dari `POST /v1/auth/ticket`.
+
+    Spesifikasi ini adalah sumber untuk codegen lintas bahasa
+    (Rust/typify atau openapi-generator, Python, Go, TypeScript).
+servers:
+  - url: http://127.0.0.1:7333
+    description: agentd lokal (default)
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Ping kesehatan server
+      security: []
+      responses:
+        '200':
+          description: Server hidup
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+  /v1/auth/ticket:
+    post:
+      summary: Tukar Bearer dengan tiket WS satu-pakai
+      responses:
+        '200':
+          description: Tiket diterbitkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket: { type: string }
+                  ttl_seconds: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/status:
+    get:
+      summary: Status ringkas agent
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/capabilities:
+    get:
+      summary: Kapabilitas yang diekspos server
+      responses:
+        '200':
+          description: Kapabilitas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/doctor:
+    get:
+      summary: Diagnosa konfigurasi
+      responses:
+        '200':
+          description: Hasil diagnosa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/sessions:
+    get:
+      summary: Daftar sesi
+      responses:
+        '200':
+          description: Daftar sesi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions:
+                    type: array
+                    items: { $ref: '#/components/schemas/Session' }
+  /v1/sessions/search:
+    get:
+      summary: Cari sesi berdasarkan teks
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Hasil pencarian
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  query: { type: string }
+                  hits:
+                    type: array
+                    items: { $ref: '#/components/schemas/FreeObject' }
+  /v1/sessions/{id}:
+    get:
+      summary: Detail sesi
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      responses:
+        '200':
+          description: Detail sesi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      summary: Ubah metadata sesi
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Sesi terubah
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+    delete:
+      summary: Hapus sesi
+      parameters: [{ $ref: '#/components/parameters/SessionId' }]
+      responses:
+        '200':
+          description: Sesi terhapus
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/sessions/delete-bulk:
+    post:
+      summary: Hapus banyak sesi sekaligus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Hasil hapus massal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/messages:
+    post:
+      summary: Kirim pesan ke agent dan terima jawaban
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: >-
+            Kunci idempotensi. Tanpa key, server menjawab sinkron. Dengan
+            key, hasil di-cache dan retry aman; replay ditandai
+            `idempotent_replay: true`.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string }
+                session_key: { type: string, default: 'http:default' }
+                user_key: { type: string, default: 'http' }
+                attachments: { type: array, items: { $ref: '#/components/schemas/FreeObject' } }
+                stream: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Jawaban agent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: { type: string }
+                  idempotent_replay: { type: boolean }
+  /v1/chat/completions:
+    post:
+      summary: Chat Completions kompatibel OpenAI
+      description: Request/response mengikuti format OpenAI Chat Completions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Chat completion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/approvals:
+    get:
+      summary: Daftar approval yang menunggu keputusan
+      responses:
+        '200':
+          description: Daftar approval
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  approvals:
+                    type: array
+                    items: { $ref: '#/components/schemas/FreeObject' }
+  /v1/approvals/{id}:
+    post:
+      summary: Putuskan approval (approve/reject)
+      parameters: [{ $ref: '#/components/parameters/ApprovalId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approve: { type: boolean }
+                actor: { type: string }
+      responses:
+        '200':
+          description: Hasil keputusan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/plans:
+    get:
+      summary: Daftar rencana (plan gate)
+      parameters:
+        - { name: session_id, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Daftar rencana
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plans:
+                    type: array
+                    items: { $ref: '#/components/schemas/FreeObject' }
+  /v1/plans/{id}:
+    post:
+      summary: Putuskan rencana (approve/reject)
+      parameters: [{ $ref: '#/components/parameters/PlanId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approve: { type: boolean }
+                actor: { type: string }
+                reason: { type: string }
+      responses:
+        '200':
+          description: Rencana terubah
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/memories:
+    get:
+      summary: Daftar entri memori (RAG)
+      responses:
+        '200':
+          description: Daftar memori
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/memories/{id}:
+    delete:
+      summary: Hapus entri memori
+      parameters: [{ $ref: '#/components/parameters/MemoryId' }]
+      responses:
+        '200':
+          description: Entri terhapus
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/skills:
+    get:
+      summary: Daftar skill
+      responses:
+        '200':
+          description: Daftar skill
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  skills:
+                    type: array
+                    items: { $ref: '#/components/schemas/FreeObject' }
+  /v1/skills/{slug}:
+    get:
+      summary: Detail skill
+      parameters: [{ $ref: '#/components/parameters/SkillSlug' }]
+      responses:
+        '200':
+          description: Detail skill
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/skills/{slug}/history:
+    get:
+      summary: Riwayat versi skill
+      parameters: [{ $ref: '#/components/parameters/SkillSlug' }]
+      responses:
+        '200':
+          description: Riwayat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/skills/{slug}/metrics:
+    get:
+      summary: Metrik penggunaan skill
+      parameters: [{ $ref: '#/components/parameters/SkillSlug' }]
+      responses:
+        '200':
+          description: Metrik
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/teams:
+    get:
+      summary: Daftar tim multi-agent
+      responses:
+        '200':
+          description: Daftar tim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  teams:
+                    type: array
+                    items: { $ref: '#/components/schemas/FreeObject' }
+  /v1/teams/run:
+    post:
+      summary: Jalankan tim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Run tim dimulai
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/teams/runs:
+    get:
+      summary: Daftar run tim
+      responses:
+        '200':
+          description: Daftar run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/teams/runs/live:
+    get:
+      summary: Run yang sedang berjalan
+      responses:
+        '200':
+          description: Run aktif
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/teams/runs/cancel:
+    post:
+      summary: Batalkan run tim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Run dibatalkan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/swarm/snapshot:
+    get:
+      summary: Snapshot papan swarm
+      responses:
+        '200':
+          description: Snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/mission/execute:
+    post:
+      summary: Jalankan misi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Misi dieksekusi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/mission/scan:
+    post:
+      summary: Pindai peluang/antrian misi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Hasil pindaian
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/mission/autopilot:
+    get:
+      summary: Status autopilot
+      responses:
+        '200':
+          description: Status autopilot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/mission/autopilot/pause:
+    post:
+      summary: Jeda autopilot
+      responses:
+        '200':
+          description: Autopilot dijeda
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/mission/autopilot/resume:
+    post:
+      summary: Lanjutkan autopilot
+      responses:
+        '200':
+          description: Autopilot berlanjut
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/logs:
+    get:
+      summary: Daftar log operasional
+      responses:
+        '200':
+          description: Daftar log
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/logs/{id}:
+    get:
+      summary: Detail satu log
+      parameters: [{ $ref: '#/components/parameters/LogId' }]
+      responses:
+        '200':
+          description: Detail log
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/stream:
+    get:
+      summary: Event stream WebSocket
+      description: >-
+        Upgrade WebSocket. Autentikasi memakai query parameter `ticket`
+        (dari POST /v1/auth/ticket) atau header Bearer.
+      parameters:
+        - { name: ticket, in: query, schema: { type: string } }
+      responses:
+        '101':
+          description: Upgrade ke WebSocket
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    SessionId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    ApprovalId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    PlanId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    MemoryId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    SkillSlug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string }
+    LogId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: Tidak terautentikasi / peran tidak diizinkan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    FreeObject:
+      type: object
+      additionalProperties: true
+      description: Bentuk payload spesifik endpoint; lihat docs/42.
+    Session:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+      additionalProperties: true
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
