@@ -3275,6 +3275,7 @@ class TikoRuntime {
     } else {
       _sessionModelChoice[sessionId] = choice;
     }
+    _persistSessionModels();
     return true;
   }
 

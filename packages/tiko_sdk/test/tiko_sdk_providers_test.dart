@@ -8,6 +8,7 @@ void _json(HttpRequest req, Object body, {int status = 200}) {
   req.response.statusCode = status;
   req.response.headers.contentType = ContentType.json;
   req.response.write(jsonEncode(body));
+  req.response.close();
 }
 
 void main() {
