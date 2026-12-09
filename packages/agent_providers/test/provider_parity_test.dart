@@ -16,7 +16,7 @@ void main() {
     test('non-stream: tools dikirim sebagai input_schema + tool_use diparse',
         () async {
       Map<String, dynamic>? captured;
-      final client = http.MockClient((req) async {
+      final client = MockClient((req) async {
         captured = jsonDecode(req.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({
@@ -197,7 +197,7 @@ void main() {
 
     test('reasoning effort → thinking budget + temperature 1', () async {
       Map<String, dynamic>? captured;
-      final client = http.MockClient((req) async {
+      final client = MockClient((req) async {
         captured = jsonDecode(req.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({
@@ -229,7 +229,7 @@ void main() {
   group('GeminiProvider', () {
     test('non-stream: functionDeclarations + functionCall diparse', () async {
       Map<String, dynamic>? captured;
-      final client = http.MockClient((req) async {
+      final client = MockClient((req) async {
         captured = jsonDecode(req.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({
@@ -322,7 +322,7 @@ void main() {
 
     test('system message → systemInstruction, bukan contents', () async {
       Map<String, dynamic>? captured;
-      final client = http.MockClient((req) async {
+      final client = MockClient((req) async {
         captured = jsonDecode(req.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({
@@ -439,7 +439,7 @@ void main() {
 
     test('reasoning effort → thinkingConfig.thinkingBudget', () async {
       final bodies = <Map<String, dynamic>>[];
-      final client = http.MockClient((req) async {
+      final client = MockClient((req) async {
         bodies.add(jsonDecode(req.body) as Map<String, dynamic>);
         return http.Response(
           jsonEncode({
@@ -478,7 +478,7 @@ void main() {
 
     test('embed via embedContent model embedding terpisah', () async {
       var path = '';
-      final client = http.MockClient((req) async {
+      final client = MockClient((req) async {
         path = req.url.path;
         return http.Response(
           jsonEncode({
