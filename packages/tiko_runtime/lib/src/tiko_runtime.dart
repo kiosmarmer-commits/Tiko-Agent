@@ -4495,6 +4495,10 @@ class TikoRuntime {
           reasoningEffort: config.agentReasoningEffort,
           // Fase 52 — S4: kesempatan ganti-axis saat loop terdeteksi.
           strategyRetryAttempts: config.agentRetryStrategyAttempts,
+          // Token-efficiency Batch C (docs/53): scaffold rencana in-loop
+          // untuk turn berbutuh tool (opt-in, fail-open).
+          planThenExecute: config.agentPlanThenExecute,
+          planThenExecuteMaxSteps: config.agentPlanThenExecuteMaxSteps,
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
 

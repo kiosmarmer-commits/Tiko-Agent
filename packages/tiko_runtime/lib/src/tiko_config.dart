@@ -1405,6 +1405,8 @@ class TikoConfig {
     this.agentDbSearchPaths = const [],
     this.agentRagHyde = false,
     this.agentPlanExecute = false,
+    this.agentPlanThenExecute = false,
+    this.agentPlanThenExecuteMaxSteps = 5,
     this.agentNlToSql = false,
     this.agentErrorRecall = true,
     this.agentInteroception = true,
@@ -1874,6 +1876,17 @@ class TikoConfig {
   /// (`agent.plan_execute`, default false): rencana dieksekusi langkah-per-
   /// langkah via turn chat per-sesi dengan gate kebijakan/approval penuh.
   final bool agentPlanExecute;
+
+  /// Token-efficiency Batch C (docs/53) — plan-then-execute in-loop opt-in
+  /// (`agent.plan_then_execute`, default false): satu panggilan planner
+  /// murah membuat rencana bernomor sebagai scaffold loop ReAct untuk turn
+  /// berbutuh tool (berbeda dengan [agentPlanExecute] yang turn-per-langkah
+  /// dipicu perintah user). Menambah biaya satu panggilan LLM kecil per
+  /// turn ber-tool.
+  final bool agentPlanThenExecute;
+
+  /// Batas langkah rencana plan-then-execute (di-clamp 1..12 di loop).
+  final int agentPlanThenExecuteMaxSteps;
 
   /// R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
   /// default false): tool `nl_to_sql` menerjemahkan pertanyaan bahasa
@@ -3513,6 +3526,14 @@ class TikoConfig {
       agentPlanExecute:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['plan_execute'] == true,
+      agentPlanThenExecute:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['plan_then_execute'] == true,
+      agentPlanThenExecuteMaxSteps: _planThenExecuteMaxSteps(
+        root['agent'] is YamlMap
+            ? (root['agent'] as YamlMap)['plan_then_execute_max_steps']
+            : null,
+      ),
       agentNlToSql:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['nl_to_sql'] == true,
@@ -3889,6 +3910,13 @@ class TikoConfig {
   static int _compactorSoftTokens(Object? v) {
     if (v is int && v >= 256) return v;
     return 6000;
+  }
+
+  /// Token-efficiency Batch C (docs/53): batas langkah rencana
+  /// plan-then-execute; invalid → default 5 (clamp 1..12 di AgentLoop).
+  static int _planThenExecuteMaxSteps(Object? v) {
+    if (v is int && v >= 1 && v <= 12) return v;
+    return 5;
   }
 
   /// F23: cap bullet playbook delta; invalid → default 96 (clamp di

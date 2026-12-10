@@ -18,6 +18,11 @@ wajib.
   menggantikan jendela global untuk tool itu (contoh: `read_file: 1`,
   `search: 0`), dengan lantai keamanan hasil tool paling akhir tetap panas;
   statistik `pruned_by_tool` bebas-konten.
+- **Plan-then-execute in-loop** (docs/53): `AgentConfig.planThenExecute`
+  (`agent.plan_then_execute`, default off) — satu panggilan planner murah
+  (auxiliary LLM bila ada) menjadi scaffold rencana bernomor sebelum loop
+  ReAct untuk turn berbutuh tool; fail-open, hanya turn ber-tool yang
+  dibebani overhead; observability via `AgentLoop.lastPlan`.
 - **Cap slot blackboard tim** (docs/51): `Blackboard(maxSlotChars)` +
   `TeamOrchestrator(maxSlotChars)` + config `agent.team_max_slot_chars`
   (default 0 = perilaku lama). Slot besar menjadi digest jujur (kepala+ekor,
