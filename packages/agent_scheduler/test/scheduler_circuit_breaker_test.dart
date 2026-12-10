@@ -1,8 +1,18 @@
 import 'package:agent_scheduler/agent_scheduler.dart';
 import 'package:test/test.dart';
 
+/// Meniru kontrak runner produksi (`_SchedulerJobRunner.onJob`): run gagal
+/// dicatat lewat `store.recordFailure` SEBELUM exception dilempar ulang ke
+/// Scheduler — itulah sumber `failureStreak` yang dibaca circuit breaker.
+JobHandler failingHandler(JobStore store, Object error) {
+  return (message, job) async {
+    store.recordFailure(job.id, error);
+    throw error;
+  };
+}
+
 void main() {
-  Job _dueJob(JobStore store) {
+  Job dueJob(JobStore store) {
     final job = store.add(
       cron: '* * * * *',
       prompt: 'pekerjaan gagal',
@@ -15,11 +25,11 @@ void main() {
 
   test('circuit breaker: streak mencapai cap → pause otomatis + event', () async {
     final store = JobStore();
-    final job = _dueJob(store);
+    final job = dueJob(store);
     final paused = <(Job, int)>[];
     final scheduler = Scheduler(
       store: store,
-      onJob: (message, _) async => throw StateError('provider down'),
+      onJob: failingHandler(store, StateError('provider down')),
       maxJobFailureStreak: 2,
       onJobAutoPaused: (job, streak, error) => paused.add((job, streak)),
     );
@@ -40,11 +50,11 @@ void main() {
 
   test('default (cap 0) = off: job gagal terus tetap diklaim ulang', () async {
     final store = JobStore();
-    final job = _dueJob(store);
+    final job = dueJob(store);
     final paused = <(Job, int)>[];
     final scheduler = Scheduler(
       store: store,
-      onJob: (message, _) async => throw StateError('rusak'),
+      onJob: failingHandler(store, StateError('rusak')),
       onJobAutoPaused: (job, streak, error) => paused.add((job, streak)),
     );
 
@@ -61,10 +71,10 @@ void main() {
 
   test('sukses mereset streak; resume manual juga mereset streak', () async {
     final store = JobStore();
-    final job = _dueJob(store);
+    final job = dueJob(store);
     final scheduler = Scheduler(
       store: store,
-      onJob: (message, _) async => throw StateError('gagal'),
+      onJob: failingHandler(store, StateError('gagal')),
       maxJobFailureStreak: 2,
     );
 
@@ -83,7 +93,9 @@ void main() {
     expect(job.failureStreak, 0);
     expect(job.paused, isFalse);
 
-    // Dua kegagalan lagi → pause. Resume manual mereset streak.
+    // Dua kegagalan lagi → pause. Run sukses tadi mengosongkan
+    // pendingRunAt dan nextRun sudah maju, jadi paksa due lagi.
+    job.nextRun = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
     await healthy.tick();
     await healthy.tick();
     expect(job.paused, isTrue);
