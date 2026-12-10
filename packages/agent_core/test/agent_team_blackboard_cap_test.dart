@@ -63,7 +63,8 @@ void main() {
       final mid = bb.readSlice('result:t1', start: 100, length: 10);
       expect(mid, long.substring(100, 110));
       expect(bb.readSlice('result:t1'), long);
-      expect(bb.readSlice('result:t1', start: long.length - 7), '297,298,299');
+      expect(bb.readSlice('result:t1', start: long.length - 11), '297,298,299');
+      expect(bb.readSlice('result:t1', start: long.length - 7), '298,299');
       expect(bb.readSlice('result:t1', start: long.length - 3), '299');
     });
 

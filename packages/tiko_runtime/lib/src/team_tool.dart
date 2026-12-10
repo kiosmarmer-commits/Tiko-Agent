@@ -336,16 +336,17 @@ class TeamSlotReadTool implements Tool {
       );
     }
     try {
+      final start = startRaw as int? ?? 0;
       final slice = blackboard.readSlice(
         slot,
-        start: startRaw as int? ?? 0,
+        start: start,
         length: lengthRaw as int?,
       );
       final total = blackboard.readFull(slot)?.length;
       final header = total == null
           ? '[${slot.replaceFirst('\n', ' ')}]'
-          : '[$slot | potongan ${startRaw as int? ?? 0}'
-              '..${(startRaw as int? ?? 0) + slice.length} dari $total char]';
+          : '[$slot | potongan $start'
+              '..${start + slice.length} dari $total char]';
       final payload = slice.length > maxSliceChars
           ? '${slice.substring(0, maxSliceChars)}\n…[hasil dipotong ke '
               '$maxSliceChars char; lanjutkan dengan start berikutnya]'
