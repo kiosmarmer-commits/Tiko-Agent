@@ -30,6 +30,11 @@ wajib.
   on-demand via tool read-only `team_slot_read` yang disuntik per-turn
   melalui jalur `extraTools` baru (`chatWithStatus` → `RuntimeContext` →
   `RegistryToolExecutor`).
+- **Kompresi deskripsi skill/tool + benchmark gate** (docs/54):
+  `compressDescription` + `ToolSpec.shortened` (deterministik, tanpa LLM);
+  knob `agent.tool_desc_max_chars` (RuntimeContext) dan
+  `agent.skill_desc_max_chars` (ContextBuilder), default 0 = off; test gate
+  anti-regresi `token_efficiency_gate_test.dart` untuk Batch A–D.
 - **Remote cloud agent** (docs/49): `TikoRemoteClient` kini membaca endpoint
   operasional gateway (`status`, `sessions`, `swarmSnapshot`, `teams`,
   `teamRun`, `cancelTeamRun`, `events`) dan perintah CLI baru `tiko remote`

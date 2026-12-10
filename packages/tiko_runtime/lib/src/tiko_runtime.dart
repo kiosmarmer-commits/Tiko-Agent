@@ -4711,6 +4711,10 @@ class TikoRuntime {
           projectContextBlock: projCtx?.content,
           toolSubsetThreshold: config.toolSubsetThreshold,
           toolSubsetK: config.toolSubsetK,
+          // Token-efficiency Batch D (docs/54): kompresi deskripsi tool &
+          // skill (opt-in, deterministik; 0 = off).
+          toolDescMaxChars: config.toolDescMaxChars,
+          skillDescMaxChars: config.skillDescMaxChars,
           onToolSubsetTelemetry: (subsetActive, sent, total) {
             _toolTurns += 1;
             if (subsetActive) _toolSubsetActiveTurns += 1;

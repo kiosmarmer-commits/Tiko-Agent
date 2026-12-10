@@ -59,6 +59,7 @@ class ContextBuilder {
     this.sessions,
     this.expander,
     this.historyLimit = 12,
+    this.skillDescMaxChars = 0,
   });
 
   final String systemPrompt;
@@ -75,6 +76,11 @@ class ContextBuilder {
   /// through unchanged.
   final ContextExpander? expander;
   final int historyLimit;
+
+  /// Token-efficiency Batch D (docs/54): batas karakter deskripsi skill di
+  /// blok "Skills tersedia" (kompresi deterministik, kalimat pertama).
+  /// 0 (default) = off — deskripsi apa adanya.
+  final int skillDescMaxChars;
 
   Future<AgentContext> build(
     Session session,
@@ -157,7 +163,11 @@ class ContextBuilder {
     if (skillDescriptions.isNotEmpty) {
       sys.writeln('\n\nSkills tersedia:');
       for (final s in skillDescriptions) {
-        sys.writeln('- $s');
+        sys.writeln(
+          skillDescMaxChars > 0
+              ? '- ${compressDescription(s, skillDescMaxChars)}'
+              : '- $s',
+        );
       }
     }
     final matched = skillRegistry?.match(m.text) ?? [];
