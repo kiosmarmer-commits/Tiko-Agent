@@ -20,7 +20,9 @@ class _FakeSocket implements BedrockSocket {
   @override
   Future<void> close() async {
     closed = true;
-    await controller.close();
+    // Tanpa await: future close() controller tanpa listener tak pernah
+    // selesai — cukup tandai closed dan tutup stream fire-and-forget.
+    unawaited(controller.close());
   }
 }
 
