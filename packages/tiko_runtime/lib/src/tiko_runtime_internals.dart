@@ -339,6 +339,8 @@ class RuntimeContext extends ContextBuilder {
     this.toolSubsetK = 20,
     this.selfRagGate,
     this.onRagGate,
+    this.toolDescMaxChars = 0,
+    super.skillDescMaxChars,
   });
   final ToolRegistry registry;
   final Set<String>? toolFilter;
@@ -427,6 +429,11 @@ class RuntimeContext extends ContextBuilder {
   /// dari [SelfRagAssessment.toJson].
   final void Function(SelfRagAssessment assessment)? onRagGate;
 
+  /// Token-efficiency Batch D (docs/54): batas karakter deskripsi tool di
+  /// spec yang dikirim ke model (kompresi deterministik kalimat pertama,
+  /// `ToolSpec.shortened`). 0 (default) = off — deskripsi apa adanya.
+  final int toolDescMaxChars;
+
   @override
   Future<AgentContext> build(
     Session session,
@@ -437,9 +444,19 @@ class RuntimeContext extends ContextBuilder {
     final filter = toolFilter;
     final allSpecs = !route.needTools
         ? const <ToolSpec>[]
-        : (filter == null
-            ? registry.specs
-            : registry.specs.where((s) => filter.contains(s.name)).toList());
+        : () {
+            final base = filter == null
+                ? registry.specs.toList()
+                : registry.specs
+                    .where((s) => filter.contains(s.name))
+                    .toList();
+            // Batch D (docs/54): kompresi deskripsi deterministik (opt-in,
+            // `agent.tool_desc_max_chars`) — nama, schema, dan risk utuh.
+            final cap = toolDescMaxChars;
+            return cap > 0
+                ? [for (final s in base) s.shortened(maxChars: cap)]
+                : base;
+          }();
     final (specs, subsetActive) = _applySubset(allSpecs, m.text);
     onToolSubsetTelemetry?.call(subsetActive, specs.length, allSpecs.length);
     final persona = personaPrompt;

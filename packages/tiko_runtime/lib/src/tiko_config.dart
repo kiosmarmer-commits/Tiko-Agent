@@ -1383,6 +1383,8 @@ class TikoConfig {
     this.maxToolCalls = 30,
     this.toolSubsetThreshold = 24,
     this.toolSubsetK = 20,
+    this.toolDescMaxChars = 0,
+    this.skillDescMaxChars = 0,
     this.credentialMaxAgeDays = 90,
     this.contextCompaction = true,
     this.compactorThresholdRatio = 0.7,
@@ -1958,6 +1960,17 @@ class TikoConfig {
   /// [toolSubsetK] relevant specs plus `tool_search`.
   final int toolSubsetThreshold;
   final int toolSubsetK;
+
+  /// Token-efficiency Batch D (docs/54): batas karakter deskripsi tool yang
+  /// dikirim ke model (`agent.tool_desc_max_chars`, kompresi deterministik
+  /// kalimat pertama via `ToolSpec.shortened`). 0 (default) = off —
+  /// deskripsi apa adanya.
+  final int toolDescMaxChars;
+
+  /// Token-efficiency Batch D (docs/54): batas karakter deskripsi skill di
+  /// blok "Skills tersedia" (`agent.skill_desc_max_chars`).
+  /// 0 (default) = off.
+  final int skillDescMaxChars;
 
   /// R2 (docs/31): usia maksimum kredensial pool (hari) sebelum
   /// di-revoke otomatis saat startup runtime. 0 = nonaktif.
@@ -3464,6 +3477,8 @@ class TikoConfig {
       maxToolCalls: intOf(agent['max_tool_calls'], 30),
       toolSubsetThreshold: intOf(agent['tool_subset_threshold'], 24),
       toolSubsetK: intOf(agent['tool_subset_k'], 20),
+      toolDescMaxChars: intOf(agent['tool_desc_max_chars'], 0),
+      skillDescMaxChars: intOf(agent['skill_desc_max_chars'], 0),
       credentialMaxAgeDays: intOf(agent['credential_max_age_days'], 90),
       oauthConnections: _parseOauthConnections(root),
       contextCompaction: agent['context_compaction'] is! bool

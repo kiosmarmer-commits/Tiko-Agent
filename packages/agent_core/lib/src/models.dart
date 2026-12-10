@@ -197,6 +197,34 @@ class ToolSpec {
     'description': description,
     'parameters': inputSchema,
   };
+
+  /// Token-efficiency Batch D (docs/54): salinan spec dengan deskripsi
+  /// terkompresi deterministik ([compressDescription]). Input schema, nama,
+  /// risk, dan batas lain tidak berubah — hanya teks deskripsi yang
+  /// dikirim ke model dipangkas.
+  ToolSpec shortened({int maxChars = 160}) => ToolSpec(
+        name: name,
+        description: compressDescription(description, maxChars),
+        inputSchema: inputSchema,
+        risk: risk,
+        timeoutSec: timeoutSec,
+        maxOutputChars: maxOutputChars,
+        parallelSafe: parallelSafe,
+      );
+}
+
+/// Kompresi deskripsi deterministik (Batch D, docs/54): ambil kalimat
+/// pertama, bounded [maxChars] dengan ellipsis. Tanpa LLM, tanpa I/O —
+/// aman dipanggil per-spec per-turn. Deskripsi pendek dilewati apa adanya.
+String compressDescription(String description, int maxChars) {
+  final trimmed = description.trim().replaceAll('\n', ' ');
+  if (maxChars <= 0 || trimmed.length <= maxChars) return trimmed;
+  final sentence = RegExp(r'^(.*?[.!?:])(?=\s|$)').firstMatch(trimmed);
+  var first = sentence?.group(1)?.trim() ?? trimmed;
+  if (first.length > maxChars) {
+    first = '${trimmed.substring(0, maxChars - 1).trimRight()}…';
+  }
+  return first;
 }
 
 class ToolCall {
