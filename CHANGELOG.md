@@ -13,6 +13,11 @@ wajib.
 
 ### Added
 
+- **Prune hasil tool keep-last per tool** (docs/52): `Compactor.keepLastPerTool`
+  (`agent.compactor_keep_last_per_tool`, default off) — entri eksplisit
+  menggantikan jendela global untuk tool itu (contoh: `read_file: 1`,
+  `search: 0`), dengan lantai keamanan hasil tool paling akhir tetap panas;
+  statistik `pruned_by_tool` bebas-konten.
 - **Remote cloud agent** (docs/49): `TikoRemoteClient` kini membaca endpoint
   operasional gateway (`status`, `sessions`, `swarmSnapshot`, `teams`,
   `teamRun`, `cancelTeamRun`, `events`) dan perintah CLI baru `tiko remote`

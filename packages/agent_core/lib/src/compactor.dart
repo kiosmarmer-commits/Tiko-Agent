@@ -61,6 +61,7 @@ class ToolResultPruneStats {
     required this.pruneCount,
     required this.charsBefore,
     required this.charsAfter,
+    this.prunedByTool = const <String, int>{},
   });
 
   final bool pruned;
@@ -68,11 +69,16 @@ class ToolResultPruneStats {
   final int charsBefore;
   final int charsAfter;
 
+  /// Batch B (docs/52): jumlah hasil yang di-prune per nama tool
+  /// (bebas-konten; nama tool saja, tanpa isi).
+  final Map<String, int> prunedByTool;
+
   Map<String, dynamic> toJson() => {
         'pruned': pruned,
         'prune_count': pruneCount,
         'chars_before': charsBefore,
         'chars_after': charsAfter,
+        'pruned_by_tool': prunedByTool,
       };
 }
 
@@ -90,6 +96,7 @@ class Compactor {
     this.pruneToolResultsEnabled = true,
     this.maxToolResultChars = 8000,
     this.keepLastToolResults = 2,
+    this.keepLastPerTool = const <String, int>{},
     this.maxArchivedToolResults = 32,
     this.clearAtLeastTokens = 0,
     this.excludeTools = const <String>{},
@@ -134,6 +141,17 @@ class Compactor {
   /// N hasil tool terakhir selalu tetap panas (belum di-prune) karena model
   /// paling mungkin masih membutuhkannya di iterasi berikutnya.
   final int keepLastToolResults;
+
+  /// Token-efficiency Batch B (docs/52): kuota keep-last PER TOOL — entri
+  /// eksplisit untuk tool X MENGGANTIKAN jendela global [keepLastToolResults]
+  /// untuk hasil X (kuota lebih besar menjaga lebih banyak; kuota lebih
+  /// kecil memangkas lebih agresif). Map kosong (default) = off — perilaku
+  /// global seragam seperti sebelumnya. Nilai 0 = hasil X langsung kandidat
+  /// prune, dengan satu lantai keamanan: hasil tool paling akhir di
+  /// percakapan tetap panas (kontrak Hermes: iterasi terakhir tidak pernah
+  /// dibuang). [excludeTools] tetap menang untuk tool yang kontennya tidak
+  /// boleh di-stub.
+  final Map<String, int> keepLastPerTool;
 
   /// Batas arsip in-memory hasil tool yang di-prune (LRU) agar memori
   /// tidak tumbuh tanpa batas sepanjang sesi.
@@ -227,10 +245,40 @@ class Compactor {
       for (var i = 0; i < messages.length; i++)
         if (messages[i].role == 'tool') i,
     ];
-    // Hasil tool paling akhir tetap panas.
-    final cold = toolIndexes.length <= keepLastToolResults
-        ? const <int>[]
-        : toolIndexes.sublist(0, toolIndexes.length - keepLastToolResults);
+    // Kuota per tool (Batch B): entri eksplisit MENGGANTIKAN jendela global
+    // untuk tool tersebut; tool tanpa entri mengikuti jendela global.
+    final perToolRemaining = <String, int>{
+      for (final e in keepLastPerTool.entries) e.key: e.value,
+    };
+    final hot = <int>{};
+    // Jendela global hanya untuk nama tool tanpa entri per-tool.
+    final globalTail = toolIndexes.length <= keepLastToolResults
+        ? toolIndexes
+        : toolIndexes.sublist(
+            toolIndexes.length - keepLastToolResults,
+          );
+    for (final i in globalTail) {
+      final name = messages[i].name;
+      if (name == null || !perToolRemaining.containsKey(name)) hot.add(i);
+    }
+    // Jendela per tool: berjalan dari ekor, tiap nama dengan entri punya
+    // kuota panas sendiri.
+    for (final i in toolIndexes.reversed) {
+      final name = messages[i].name;
+      if (name == null || !perToolRemaining.containsKey(name)) continue;
+      final remaining = perToolRemaining[name]!;
+      if (remaining > 0) {
+        hot.add(i);
+        perToolRemaining[name] = remaining - 1;
+      }
+    }
+    // Lantai keamanan (kontrak Hermes: iterasi terakhir tidak pernah
+    // dibuang): hasil tool paling akhir selalu panas, meski kuota namanya 0.
+    if (toolIndexes.isNotEmpty) hot.add(toolIndexes.last);
+    final cold = [
+      for (final i in toolIndexes)
+        if (!hot.contains(i)) i,
+    ];
     if (cold.isEmpty) return ctx;
     // Content-type knob (R4): hasil tool yang di-exclude (mis. tool keputusan)
     // tetap panas — kontennya tidak pernah di-stub.
@@ -242,12 +290,16 @@ class Compactor {
     if (prunable.isEmpty) return ctx;
 
     var prunedCount = 0;
+    final prunedByTool = <String, int>{};
     final charsBefore = messages.fold<int>(0, (s, m) => s + m.content.length);
     final next = List<ChatMessage>.from(messages);
     for (final i in prunable) {
       final m = next[i];
       if (m.content.length <= maxToolResultChars) continue;
       if (m.content.startsWith(_pruneStubPrefix)) continue;
+      if (m.name != null) {
+        prunedByTool[m.name!] = (prunedByTool[m.name!] ?? 0) + 1;
+      }
       final key = 'prune-${_pruneSeq++}';
       _archivePruned(key, m.content);
       prunedCount++;
@@ -268,6 +320,7 @@ class Compactor {
       pruneCount: prunedCount,
       charsBefore: charsBefore,
       charsAfter: charsAfter,
+      prunedByTool: Map.unmodifiable(prunedByTool),
     );
     lastPrune = stats;
     try {

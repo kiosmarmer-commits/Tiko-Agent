@@ -1387,6 +1387,7 @@ class TikoConfig {
     this.contextCompaction = true,
     this.compactorThresholdRatio = 0.7,
     this.compactorKeepLastN = 6,
+    this.compactorKeepLastPerTool = const <String, int>{},
     this.compactorMaxSoftTokens = 6000,
     this.deltaCompaction = false,
     this.deltaCompactionMaxBullets = 96,
@@ -1963,6 +1964,14 @@ class TikoConfig {
 
   /// Jumlah pesan terakhir yang dipertahankan apa adanya saat kompresi.
   final int compactorKeepLastN;
+
+  /// Token-efficiency Batch B (docs/52): kuota keep-last prune hasil tool
+  /// PER TOOL (`agent.compactor_keep_last_per_tool`, map nama→int).
+  /// Map kosong (default) = off — perilaku global seragam. Entri eksplisit
+  /// menggantikan jendela global untuk tool tersebut; nilai 0 = langsung
+  /// kandidat prune, dengan lantai keamanan hasil tool paling akhir tetap
+  /// panas. Contoh: `{read_file: 1, search: 0}`.
+  final Map<String, int> compactorKeepLastPerTool;
 
   /// Ambang token lembut ringkasan (estimasi len/4, bukan hitungan token
   /// provider); minimal 256, default 6000 sesuai ambang ALG-05.
@@ -3449,6 +3458,8 @@ class TikoConfig {
           : (agent['context_compaction'] as bool),
       compactorThresholdRatio: _compactorRatio(agent['compactor_threshold_ratio']),
       compactorKeepLastN: _compactorKeepLastN(agent['compactor_keep_last_n']),
+      compactorKeepLastPerTool:
+          _compactorKeepLastPerTool(agent['compactor_keep_last_per_tool']),
       compactorMaxSoftTokens:
           _compactorSoftTokens(agent['compactor_max_soft_tokens']),
       deltaCompaction: agent['delta_compaction'] == true,
@@ -3850,6 +3861,20 @@ class TikoConfig {
   static int _compactorKeepLastN(Object? v) {
     if (v is int && v >= 1) return v;
     return 6;
+  }
+
+  /// Parsing aman map kuota keep-last per tool (docs/52): hanya entri
+  /// nama non-kosong bernilai int >= 0 yang diterima; invalid → off ({}).
+  static Map<String, int> _compactorKeepLastPerTool(Object? v) {
+    if (v is! Map) return const <String, int>{};
+    final out = <String, int>{};
+    for (final entry in v.entries) {
+      final name = entry.key?.toString().trim() ?? '';
+      final quota = entry.value;
+      if (name.isEmpty || quota is! int || quota < 0) continue;
+      out[name] = quota;
+    }
+    return Map.unmodifiable(out);
   }
 
   static int _compactorSoftTokens(Object? v) {

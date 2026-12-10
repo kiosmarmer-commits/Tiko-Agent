@@ -4757,6 +4757,7 @@ class TikoRuntime {
             ? Compactor(
                 thresholdRatio: config.compactorThresholdRatio,
                 keepLastN: config.compactorKeepLastN,
+                keepLastPerTool: config.compactorKeepLastPerTool,
                 maxSoftTokens: config.compactorMaxSoftTokens,
                 onCompaction: (stats) => events.emit('context.compacted', {
                   'session': sessionId,
