@@ -58,6 +58,8 @@ class AgentConfig {
     this.fastWindowSec = 60,
     this.reasoningEffort,
     this.strategyRetryAttempts = 1,
+    this.planThenExecute = false,
+    this.planThenExecuteMaxSteps = 5,
   });
 
   final int maxIterations;
@@ -126,6 +128,15 @@ class AgentConfig {
   /// terdeteksi sebelum turn diakhiri `loop_detected`. Di-clamp 1..3 oleh
   /// [StrategyRetryController]; 0 = off (perilaku lama langsung berhenti).
   final int strategyRetryAttempts;
+
+  /// Token-efficiency Batch C (docs/53): plan-then-execute opt-in di dalam
+  /// [AgentLoop] — satu panggilan planner murah menghasilkan rencana
+  /// bernomor sebelum loop ReAct dimulai (scaffold mengurangi eksplorasi
+  /// tool buta). Default false = perilaku lama tanpa panggilan ekstra.
+  final bool planThenExecute;
+
+  /// Batas langkah rencana plan-then-execute (di-clamp 1..12 di loop).
+  final int planThenExecuteMaxSteps;
 }
 
 /// Observed execution of one tool call inside an agent turn. Args are
@@ -474,6 +485,11 @@ class AgentLoop {
   ContextBreakdownResult? _lastContextBreakdown;
   ContextBreakdownResult? get lastContextBreakdown => _lastContextBreakdown;
 
+  /// Rencana scaffold plan-then-execute turn terakhir (Batch C, docs/53);
+  /// null bila knob off, turn tanpa tool, atau planner gagal (fail-open).
+  String? _lastPlan;
+  String? get lastPlan => _lastPlan;
+
   final _editGuard = EditLoopGuard();
 
   /// Cooperative cancellation token for the turn currently being handled.
@@ -603,6 +619,45 @@ class AgentLoop {
             ? msgs.sublist(0, msgs.length - 1)
             : msgs;
         fm.beginTurn(prior);
+      }
+
+      // Token-efficiency Batch C (docs/53) — plan-then-execute opt-in:
+      // satu panggilan planner murah (auxiliary LLM bila tersedia) membuat
+      // rencana bernomor sebelum loop ReAct; scaffold mengurangi eksplorasi
+      // tool buta (ReWOO/plan-execute research). Fail-open: kegagalan rencana
+      // tidak pernah menggagalkan turn. Hanya turn berbutuh tool
+      // (route.needTools) yang dibebani overhead panggilan ekstra.
+      if (config.planThenExecute &&
+          route.needTools &&
+          !cancel.isCancelled &&
+          shouldStop?.call() != true) {
+        try {
+          final steps = await PlanExecute(synthLlm ?? activeLlm).plan(
+            m.text,
+            maxSteps: config.planThenExecuteMaxSteps.clamp(1, 12).toInt(),
+          );
+          if (steps.isNotEmpty) {
+            final scaffold = StringBuffer(
+              '[RENCANA] draf langkah awal (boleh disesuaikan saat '
+              'eksekusi; jangan mengulang rencana ini di jawaban):',
+            );
+            for (var s = 0; s < steps.length; s++) {
+              scaffold
+                ..write('\n${s + 1}. ')
+                ..write(steps[s]);
+            }
+            _lastPlan = scaffold.toString();
+            ctx = AgentContext(
+              messages: [
+                ...ctx.messages,
+                ChatMessage(role: 'system', content: _lastPlan!),
+              ],
+              tools: ctx.tools,
+              session: ctx.session,
+              systemPrompt: ctx.systemPrompt,
+            )..recentToolCalls.addAll(ctx.recentToolCalls);
+          }
+        } catch (_) {} // best-effort: rencana gagal ≠ turn gagal
       }
 
       agentLoop:

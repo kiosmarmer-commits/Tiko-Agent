@@ -18,6 +18,11 @@ wajib.
   menggantikan jendela global untuk tool itu (contoh: `read_file: 1`,
   `search: 0`), dengan lantai keamanan hasil tool paling akhir tetap panas;
   statistik `pruned_by_tool` bebas-konten.
+- **Plan-then-execute in-loop** (docs/53): `AgentConfig.planThenExecute`
+  (`agent.plan_then_execute`, default off) — satu panggilan planner murah
+  (auxiliary LLM bila ada) menjadi scaffold rencana bernomor sebelum loop
+  ReAct untuk turn berbutuh tool; fail-open, hanya turn ber-tool yang
+  dibebani overhead; observability via `AgentLoop.lastPlan`.
 - **Remote cloud agent** (docs/49): `TikoRemoteClient` kini membaca endpoint
   operasional gateway (`status`, `sessions`, `swarmSnapshot`, `teams`,
   `teamRun`, `cancelTeamRun`, `events`) dan perintah CLI baru `tiko remote`
