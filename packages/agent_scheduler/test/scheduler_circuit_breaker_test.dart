@@ -95,9 +95,14 @@ void main() {
 
     // Dua kegagalan lagi → pause. Run sukses tadi mengosongkan
     // pendingRunAt dan nextRun sudah maju, jadi paksa due lagi.
+    final breaking = Scheduler(
+      store: store,
+      onJob: failingHandler(store, StateError('gagal lagi')),
+      maxJobFailureStreak: 2,
+    );
     job.nextRun = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
-    await healthy.tick();
-    await healthy.tick();
+    await breaking.tick();
+    await breaking.tick();
     expect(job.paused, isTrue);
     expect(store.update(job.id, paused: false)!.failureStreak, 0);
     expect(store.setPaused(job.id, false)!.failureStreak, 0);
