@@ -94,14 +94,37 @@ class AgentRegistry {
 
 /// Shared memory between team members. Every write bumps [revision] so
 /// callers can detect stale reads.
+///
+/// Token-efficiency (docs/51): dengan [maxSlotChars] > 0, nilai String yang
+/// melampaui batas disimpan sebagai digest jujur (kepala + penanda jumlah
+/// karakter terpotong + ekor); teks penuh tetap tersimpan dan bisa dibaca
+/// per-potongan via [readSlice]/[readFull] (mis. tool `team_slot_read`).
+/// Default 0 = tanpa batas (perilaku lama, tidak berubah).
 class Blackboard {
+  Blackboard({this.maxSlotChars = 0}) {
+    if (maxSlotChars < 0) {
+      throw ArgumentError('maxSlotChars harus >= 0');
+    }
+  }
+
+  /// Batas karakter per slot (0 = tanpa batas). Hanya berlaku untuk nilai
+  /// String; nilai lain disimpan apa adanya.
+  final int maxSlotChars;
+
   final Map<String, Object?> _slots = {};
+  final Map<String, String> _full = {};
   int _revision = 0;
 
   int get revision => _revision;
 
   void write(String slot, Object? value, {String? writer}) {
-    _slots[slot] = value;
+    if (value is String && maxSlotChars > 0 && value.length > maxSlotChars) {
+      _full[slot] = value;
+      _slots[slot] = _digest(value);
+    } else {
+      _full.remove(slot);
+      _slots[slot] = value;
+    }
     _revision++;
     if (writer != null) {
       final writers = _writers.putIfAbsent(slot, () => <String>[]);
@@ -112,6 +135,51 @@ class Blackboard {
   final Map<String, List<String>> _writers = {};
 
   Object? read(String slot) => _slots[slot];
+
+  /// True bila slot bernilai String terpotong (digest; teks penuh ada di
+  /// [readFull]). Slot tak dikenal → false.
+  bool isTruncated(String slot) => _full.containsKey(slot);
+
+  /// Teks penuh slot String (apa adanya meski terpotong). Slot tak dikenal
+  /// atau bukan String → null.
+  String? readFull(String slot) {
+    final full = _full[slot];
+    if (full != null) return full;
+    final value = _slots[slot];
+    return value is String ? value : null;
+  }
+
+  /// Potongan teks slot ([start], [length] karakter, di-clamp ke batas).
+  /// Bekerja untuk slot terpotong maupun tidak. Slot tak dikenal →
+  /// [StateError] (fail-closed). Nilai bukan-String dienkode JSON dulu.
+  String readSlice(String slot, {int start = 0, int? length}) {
+    if (!_slots.containsKey(slot)) {
+      throw StateError('Slot "$slot" tidak ada di blackboard');
+    }
+    final value = _slots[slot];
+    final text = _full[slot] ?? (value is String ? value : jsonEncode(value));
+    var s = start < 0 ? 0 : start;
+    if (s > text.length) s = text.length;
+    var end = length == null ? text.length : s + length;
+    if (end < s) end = s;
+    if (end > text.length) end = text.length;
+    return text.substring(s, end);
+  }
+
+  /// Digest jujur: kepala ~60% + ekor ~20% dari [maxSlotChars] (sisanya
+  /// ruang penanda), dengan marker eksplisit jumlah karakter yang
+  /// dihilangkan — tidak pernah mengklaim teks lengkap.
+  String _digest(String full) {
+    final headLen = (maxSlotChars * 0.6).floor();
+    final tailLen = (maxSlotChars * 0.2).floor();
+    final head = full.substring(0, headLen);
+    final tail = full.substring(full.length - tailLen);
+    final omitted = full.length - headLen - tailLen;
+    return '$head\n'
+        '...[dipotong $omitted karakter dari total ${full.length}; '
+        'baca potongan penuh via tool team_slot_read(slot, start, length)]...\n'
+        '$tail';
+  }
 
   /// Output slot convention used by [TeamOrchestrator].
   static String resultSlot(String taskId) => 'result:$taskId';
@@ -296,9 +364,13 @@ class TeamOrchestrator {
     this.synthesizer,
     this.maxConcurrency = 4,
     this.defaultAgentId,
+    this.maxSlotChars = 0,
   }) {
     if (maxConcurrency < 1) {
       throw ArgumentError('maxConcurrency must be >= 1');
+    }
+    if (maxSlotChars < 0) {
+      throw ArgumentError('maxSlotChars must be >= 0');
     }
   }
 
@@ -308,12 +380,19 @@ class TeamOrchestrator {
   final int maxConcurrency;
   final String? defaultAgentId;
 
+  /// Token-efficiency (docs/51): batas karakter per slot blackboard.
+  /// 0 (default) = tanpa batas — prompt hulu-hilir memuat output penuh
+  /// seperti sebelumnya. > 0 → slot besar jadi digest jujur; executor
+  /// menerima blackboard dan bisa menyuntikkan tool `team_slot_read`
+  /// agar node hilir menarik potongan penuh on-demand.
+  final int maxSlotChars;
+
   Future<TeamRunResult> run(
     TaskGraph graph, {
     String goal = '',
     CancellationToken? cancelToken,
   }) async {
-    final blackboard = Blackboard();
+    final blackboard = Blackboard(maxSlotChars: maxSlotChars);
     final results = <TaskResult>[];
     final waves = graph.waves();
     final failedTasks = <String>{};

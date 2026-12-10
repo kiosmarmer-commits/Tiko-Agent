@@ -263,3 +263,100 @@ class BotTeamTool implements Tool {
     }
   }
 }
+
+/// Token-efficiency (docs/51): tool baca-potongan blackboard tim. Terikat ke
+/// [Blackboard] run yang sedang berjalan (host menyuntikkan instance per-run
+/// ke turn anggota via `extraTools`). Read-only dan fail-closed: slot tidak
+/// ada atau argumen tidak valid → hasil error, bukan exception.
+class TeamSlotReadTool implements Tool {
+  TeamSlotReadTool({required this.blackboard});
+
+  final Blackboard blackboard;
+
+  /// Batas karakter hasil per panggilan (payload terkendali meski pemanggil
+  /// minta potongan besar).
+  static const int maxSliceChars = 20000;
+
+  @override
+  ToolSpec get spec => const ToolSpec(
+        name: 'team_slot_read',
+        description:
+            'Baca potongan output lengkap dari blackboard tim (slot hasil '
+            'node: "result:<id>" atau input dependensi "dep:<id>") yang di '
+            'digest terpotong. Args: slot wajib; start (default 0); length '
+            '(default sampai akhir). Read-only.',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'slot': {
+              'type': 'string',
+              'description': 'Nama slot: result:<task_id> atau dep:<task_id>',
+            },
+            'start': {
+              'type': 'integer',
+              'description': 'Offset karakter awal (default 0)',
+            },
+            'length': {
+              'type': 'integer',
+              'description': 'Panjang karakter (default sampai akhir)',
+            },
+          },
+          'required': ['slot'],
+        },
+        risk: 'low',
+        timeoutSec: 5,
+        maxOutputChars: maxSliceChars + 200,
+        parallelSafe: true,
+      );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final slot = (args['slot'] as String?)?.trim() ?? '';
+    if (slot.isEmpty) {
+      return const ToolResult(
+        callId: '',
+        content: 'slot wajib diisi (mis. "result:t1")',
+        isError: true,
+      );
+    }
+    final startRaw = args['start'];
+    if (startRaw != null && startRaw is! int) {
+      return ToolResult(
+        callId: '',
+        content: 'start harus integer (dapat: ${startRaw.runtimeType})',
+        isError: true,
+      );
+    }
+    final lengthRaw = args['length'];
+    if (lengthRaw != null && lengthRaw is! int) {
+      return ToolResult(
+        callId: '',
+        content: 'length harus integer (dapat: ${lengthRaw.runtimeType})',
+        isError: true,
+      );
+    }
+    try {
+      final slice = blackboard.readSlice(
+        slot,
+        start: startRaw as int? ?? 0,
+        length: lengthRaw as int?,
+      );
+      final total = blackboard.readFull(slot)?.length;
+      final header = total == null
+          ? '[${slot.replaceFirst('\n', ' ')}]'
+          : '[$slot | potongan ${startRaw as int? ?? 0}'
+              '..${(startRaw as int? ?? 0) + slice.length} dari $total char]';
+      final payload = slice.length > maxSliceChars
+          ? '${slice.substring(0, maxSliceChars)}\n…[hasil dipotong ke '
+              '$maxSliceChars char; lanjutkan dengan start berikutnya]'
+          : slice;
+      return ToolResult(
+        callId: '',
+        content: '$header\n$payload',
+        isError: false,
+      );
+    } on StateError catch (e) {
+      return ToolResult(callId: '', content: e.message, isError: true);
+    }
+  }
+}

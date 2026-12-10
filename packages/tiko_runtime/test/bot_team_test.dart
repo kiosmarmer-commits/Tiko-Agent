@@ -192,7 +192,9 @@ void main() {
           final t = plannerText?.call() ?? '';
           return _turn(t);
         },
-        memberTurn: turn ?? (agent, slot, prompt) async => _turn('jawaban'),
+        memberTurn: turn ??
+            (agent, slot, prompt, {extraTools = const []}) async =>
+            _turn('jawaban'),
         workspacePath: tmp.path,
         emitEvent: emitEvent,
         maxConcurrency: maxConcurrency,
@@ -265,7 +267,8 @@ void main() {
       final runner = BotTeamRunner(
         members: registry,
         plannerTurn: (prompt) async => throw Exception('planner mati'),
-        memberTurn: (agent, slot, prompt) async => _turn('ok'),
+        memberTurn: (agent, slot, prompt, {extraTools = const []}) async =>
+            _turn('ok'),
         workspacePath: tmp.path,
       );
       final res = await runner.run(goal: 'tugas');
@@ -434,7 +437,7 @@ void main() {
         () => BotTeamRunner(
           members: AgentRegistry(),
           plannerTurn: (p) async => _turn(''),
-          memberTurn: (a, s, p) async => _turn(''),
+          memberTurn: (a, s, p, {extraTools = const []}) async => _turn(''),
           workspacePath: tmp.path,
         ),
         throwsArgumentError,
@@ -444,7 +447,7 @@ void main() {
         () => BotTeamRunner(
           members: registry,
           plannerTurn: (p) async => _turn(''),
-          memberTurn: (a, s, p) async => _turn(''),
+          memberTurn: (a, s, p, {extraTools = const []}) async => _turn(''),
           workspacePath: tmp.path,
           maxConcurrency: 9,
         ),

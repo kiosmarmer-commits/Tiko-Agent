@@ -339,6 +339,7 @@ class RuntimeContext extends ContextBuilder {
     this.toolSubsetK = 20,
     this.selfRagGate,
     this.onRagGate,
+    this.extraTools = const [],
   });
   final ToolRegistry registry;
   final Set<String>? toolFilter;
@@ -427,6 +428,12 @@ class RuntimeContext extends ContextBuilder {
   /// dari [SelfRagAssessment.toJson].
   final void Function(SelfRagAssessment assessment)? onRagGate;
 
+  /// Token-efficiency (docs/51): tool tambahan per-turn yang disuntik host
+  /// (mis. `team_slot_read` blackboard tim). Spes-nya selalu dikirim saat
+  /// turn berbutuh tool (bypass toolFilter karena injeksi eksplisit host);
+  /// eksekusinya lewat [RegistryToolExecutor] dengan extraTools yang sama.
+  final List<Tool> extraTools;
+
   @override
   Future<AgentContext> build(
     Session session,
@@ -435,11 +442,21 @@ class RuntimeContext extends ContextBuilder {
   ) async {
     final ctx = await super.build(session, m, route);
     final filter = toolFilter;
+    final extraSpecs = extraTools.map((t) => t.spec).toList();
     final allSpecs = !route.needTools
         ? const <ToolSpec>[]
-        : (filter == null
-            ? registry.specs
-            : registry.specs.where((s) => filter.contains(s.name)).toList());
+        : () {
+            final base = filter == null
+                ? registry.specs.toList()
+                : registry.specs
+                    .where((s) => filter.contains(s.name))
+                    .toList();
+            // Tool extra host selalu ikut (injeksi eksplisit, bypass filter);
+            // tanpa duplikat bila kebetulan bernama sama dengan registry.
+            base.addAll(extraSpecs
+                .where((s) => !base.any((r) => r.name == s.name)));
+            return base;
+          }();
     final (specs, subsetActive) = _applySubset(allSpecs, m.text);
     onToolSubsetTelemetry?.call(subsetActive, specs.length, allSpecs.length);
     final persona = personaPrompt;
