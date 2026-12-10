@@ -142,6 +142,7 @@ class _ThrowingTool implements Tool {
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async =>
       throw StateError('meledak');
+}
 
 class _TestTool implements Tool {
   _TestTool(this.name);

@@ -173,9 +173,7 @@ void main() {
     BotTeamRunner makeRunner({
       required List<AgentSpec> roster,
       String Function()? plannerText,
-      Future<ChatRunResult> Function(AgentSpec agent, String slot,
-              String prompt)?
-          turn,
+      BotTeamMemberTurn? turn,
       void Function(String type, Map<String, dynamic> data)? emitEvent,
       String? verifyCommand,
       int repairIterations = 1,
@@ -221,7 +219,7 @@ void main() {
         roster: roster,
         plannerText: () => validPlan,
         emitEvent: (t, d) => events.add(t),
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           slots[slot] = prompt;
           if (slot == 'tulis') {
             expect(prompt, contains('--- hasil riset ---'),
@@ -247,7 +245,7 @@ void main() {
       final runner = makeRunner(
         roster: roster,
         plannerText: () => 'maaf, saya tidak tahu format json',
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           prompts.add('[$slot] $prompt');
           return _turn('ok');
         },
@@ -280,7 +278,7 @@ void main() {
       final runner = makeRunner(
         roster: roster,
         plannerText: () => validPlan,
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot == 'tulis') {
             throw Exception('model mati');
           }
@@ -300,7 +298,7 @@ void main() {
       final runner = makeRunner(
         roster: roster,
         plannerText: () => validPlan,
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot == '__review') {
             reviewPrompt = prompt;
             return _turn('cacat: belum diverifikasi');
@@ -345,7 +343,7 @@ void main() {
         roster: roster,
         plannerText: () =>
             '{"tasks":[{"id":"a","prompt":"ubah kode","agent":"coder"}]}',
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot.startsWith('__repair')) {
             repairPrompts.add(prompt);
             File(p.join(tmp.path, 'verify.pass')).writeAsStringSync('1');
@@ -377,7 +375,7 @@ void main() {
         roster: roster,
         plannerText: () =>
             '{"tasks":[{"id":"a","prompt":"kerja","agent":"coder"}]}',
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot.startsWith('__repair')) repairs++;
           return _turn('coba');
         },
@@ -406,7 +404,7 @@ void main() {
         plannerText: () =>
             '{"tasks":[{"id":"a","prompt":"kerja","agent":"coder"}]}',
         maxOutputChars: 40,
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot.startsWith('__repair')) repairPrompt = prompt;
           return _turn('coba');
         },
