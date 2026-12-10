@@ -173,9 +173,7 @@ void main() {
     BotTeamRunner makeRunner({
       required List<AgentSpec> roster,
       String Function()? plannerText,
-      Future<ChatRunResult> Function(AgentSpec agent, String slot,
-              String prompt)?
-          turn,
+      BotTeamMemberTurn? turn,
       void Function(String type, Map<String, dynamic> data)? emitEvent,
       String? verifyCommand,
       int repairIterations = 1,
@@ -192,7 +190,9 @@ void main() {
           final t = plannerText?.call() ?? '';
           return _turn(t);
         },
-        memberTurn: turn ?? (agent, slot, prompt) async => _turn('jawaban'),
+        memberTurn: turn ??
+            (agent, slot, prompt, {extraTools = const []}) async =>
+            _turn('jawaban'),
         workspacePath: tmp.path,
         emitEvent: emitEvent,
         maxConcurrency: maxConcurrency,
@@ -219,7 +219,7 @@ void main() {
         roster: roster,
         plannerText: () => validPlan,
         emitEvent: (t, d) => events.add(t),
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           slots[slot] = prompt;
           if (slot == 'tulis') {
             expect(prompt, contains('--- hasil riset ---'),
@@ -245,7 +245,7 @@ void main() {
       final runner = makeRunner(
         roster: roster,
         plannerText: () => 'maaf, saya tidak tahu format json',
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           prompts.add('[$slot] $prompt');
           return _turn('ok');
         },
@@ -265,7 +265,8 @@ void main() {
       final runner = BotTeamRunner(
         members: registry,
         plannerTurn: (prompt) async => throw Exception('planner mati'),
-        memberTurn: (agent, slot, prompt) async => _turn('ok'),
+        memberTurn: (agent, slot, prompt, {extraTools = const []}) async =>
+            _turn('ok'),
         workspacePath: tmp.path,
       );
       final res = await runner.run(goal: 'tugas');
@@ -277,7 +278,7 @@ void main() {
       final runner = makeRunner(
         roster: roster,
         plannerText: () => validPlan,
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot == 'tulis') {
             throw Exception('model mati');
           }
@@ -297,7 +298,7 @@ void main() {
       final runner = makeRunner(
         roster: roster,
         plannerText: () => validPlan,
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot == '__review') {
             reviewPrompt = prompt;
             return _turn('cacat: belum diverifikasi');
@@ -342,7 +343,7 @@ void main() {
         roster: roster,
         plannerText: () =>
             '{"tasks":[{"id":"a","prompt":"ubah kode","agent":"coder"}]}',
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot.startsWith('__repair')) {
             repairPrompts.add(prompt);
             File(p.join(tmp.path, 'verify.pass')).writeAsStringSync('1');
@@ -374,7 +375,7 @@ void main() {
         roster: roster,
         plannerText: () =>
             '{"tasks":[{"id":"a","prompt":"kerja","agent":"coder"}]}',
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot.startsWith('__repair')) repairs++;
           return _turn('coba');
         },
@@ -403,7 +404,7 @@ void main() {
         plannerText: () =>
             '{"tasks":[{"id":"a","prompt":"kerja","agent":"coder"}]}',
         maxOutputChars: 40,
-        turn: (agent, slot, prompt) async {
+        turn: (agent, slot, prompt, {extraTools = const []}) async {
           if (slot.startsWith('__repair')) repairPrompt = prompt;
           return _turn('coba');
         },
@@ -434,7 +435,7 @@ void main() {
         () => BotTeamRunner(
           members: AgentRegistry(),
           plannerTurn: (p) async => _turn(''),
-          memberTurn: (a, s, p) async => _turn(''),
+          memberTurn: (a, s, p, {extraTools = const []}) async => _turn(''),
           workspacePath: tmp.path,
         ),
         throwsArgumentError,
@@ -444,7 +445,7 @@ void main() {
         () => BotTeamRunner(
           members: registry,
           plannerTurn: (p) async => _turn(''),
-          memberTurn: (a, s, p) async => _turn(''),
+          memberTurn: (a, s, p, {extraTools = const []}) async => _turn(''),
           workspacePath: tmp.path,
           maxConcurrency: 9,
         ),
