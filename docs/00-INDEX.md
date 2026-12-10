@@ -62,6 +62,7 @@
 | 49 | [49-REMOTE-CLOUD-AGENT-2026-12.md](49-REMOTE-CLOUD-AGENT-2026-12.md) | Remote cloud agent: `TikoRemoteClient` + endpoint operasional (`status/sessions/swarmSnapshot/teams/teamRun/cancelTeamRun/events`) dan CLI `tiko remote` (9 subcommand, token wajib, http non-loopback ditolak tanpa `--allow-insecure`, `--follow` poll 3s, chat streaming) |
 | 50 | [50-BEDROCK-INVOKE-BIDIRECTIONAL-2026-12.md](50-BEDROCK-INVOKE-BIDIRECTIONAL-2026-12.md) | Bedrock `invoke-with-response-stream` (`invokeStream` + decoder chunk base64 per model family + `amazon-bedrock-invocationMetrics`) dan `invoke-with-bidirectional-stream` (encoder eventstream publik, URI presigned SigV4, `BedrockBidirectionalSession` fail-closed di atas `BedrockSocket` yang dapat diinjeksi) |
 | 52 | [52-TOKEN-PRUNE-PER-TOOL-2026-12.md](52-TOKEN-PRUNE-PER-TOOL-2026-12.md) | Token-efficiency Batch B: kuota keep-last prune hasil tool PER TOOL (`agent.compactor_keep_last_per_tool`, default off) — entri menggantikan jendela global untuk tool itu, kuota 0 + lantai keamanan hasil terakhir, stat `pruned_by_tool` bebas-konten |
+| 51 | [51-TOKEN-SLOT-CAP-2026-12.md](51-TOKEN-SLOT-CAP-2026-12.md) | Token-efficiency Batch A: cap slot blackboard tim (`agent.team_max_slot_chars`, default off) — digest jujur kepala+ekor dengan penanda eksplisit, tool `team_slot_read` read-only fail-closed terikat run, jalur injeksi `extraTools` per-turn (`chatWithStatus` → `RuntimeContext` → `RegistryToolExecutor`) |
 
 ## Status implementasi
 

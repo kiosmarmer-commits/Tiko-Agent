@@ -18,6 +18,13 @@ wajib.
   menggantikan jendela global untuk tool itu (contoh: `read_file: 1`,
   `search: 0`), dengan lantai keamanan hasil tool paling akhir tetap panas;
   statistik `pruned_by_tool` bebas-konten.
+- **Cap slot blackboard tim** (docs/51): `Blackboard(maxSlotChars)` +
+  `TeamOrchestrator(maxSlotChars)` + config `agent.team_max_slot_chars`
+  (default 0 = perilaku lama). Slot besar menjadi digest jujur (kepala+ekor,
+  penanda jumlah karakter terpotong); anggota tim membaca potongan penuh
+  on-demand via tool read-only `team_slot_read` yang disuntik per-turn
+  melalui jalur `extraTools` baru (`chatWithStatus` → `RuntimeContext` →
+  `RegistryToolExecutor`).
 - **Remote cloud agent** (docs/49): `TikoRemoteClient` kini membaca endpoint
   operasional gateway (`status`, `sessions`, `swarmSnapshot`, `teams`,
   `teamRun`, `cancelTeamRun`, `events`) dan perintah CLI baru `tiko remote`

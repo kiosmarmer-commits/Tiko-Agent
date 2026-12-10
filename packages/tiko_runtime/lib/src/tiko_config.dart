@@ -1383,6 +1383,7 @@ class TikoConfig {
     this.maxToolCalls = 30,
     this.toolSubsetThreshold = 24,
     this.toolSubsetK = 20,
+    this.teamMaxSlotChars = 0,
     this.credentialMaxAgeDays = 90,
     this.contextCompaction = true,
     this.compactorThresholdRatio = 0.7,
@@ -1945,6 +1946,13 @@ class TikoConfig {
   /// [toolSubsetK] relevant specs plus `tool_search`.
   final int toolSubsetThreshold;
   final int toolSubsetK;
+
+  /// Token-efficiency (docs/51): batas karakter per slot blackboard tim
+  /// (`agent.team_max_slot_chars`). 0 (default) = off — output node penuh
+  /// masuk konteks node hilir seperti sebelumnya. > 0 → slot besar jadi
+  /// digest jujur dan anggota tim dapat membaca potongan penuh on-demand
+  /// via tool `team_slot_read`.
+  final int teamMaxSlotChars;
 
   /// R2 (docs/31): usia maksimum kredensial pool (hari) sebelum
   /// di-revoke otomatis saat startup runtime. 0 = nonaktif.
@@ -3451,6 +3459,7 @@ class TikoConfig {
       maxToolCalls: intOf(agent['max_tool_calls'], 30),
       toolSubsetThreshold: intOf(agent['tool_subset_threshold'], 24),
       toolSubsetK: intOf(agent['tool_subset_k'], 20),
+      teamMaxSlotChars: intOf(agent['team_max_slot_chars'], 0),
       credentialMaxAgeDays: intOf(agent['credential_max_age_days'], 90),
       oauthConnections: _parseOauthConnections(root),
       contextCompaction: agent['context_compaction'] is! bool
