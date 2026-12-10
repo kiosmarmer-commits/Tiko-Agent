@@ -356,8 +356,9 @@ class BotTeamRunResult {
 typedef BotTeamMemberTurn = Future<ChatRunResult> Function(
   AgentSpec agent,
   String slot,
-  String prompt,
-);
+  String prompt, {
+  List<Tool> extraTools,
+});
 
 /// Dekomposisi tujuan → rencana (planner tanpa tool; teks JSON).
 typedef BotTeamPlannerTurn = Future<ChatRunResult> Function(String prompt);
@@ -376,9 +377,13 @@ class BotTeamRunner {
     this.emitEvent,
     this.onNodeEvent,
     this.sandbox,
+    this.maxSlotChars = 0,
   }) {
     if (maxConcurrency < 1 || maxConcurrency > 8) {
       throw ArgumentError('maxConcurrency harus 1..8');
+    }
+    if (maxSlotChars < 0) {
+      throw ArgumentError('maxSlotChars harus >= 0');
     }
     if (members.all.isEmpty) {
       throw ArgumentError('Butuh minimal satu anggota tim');
@@ -395,6 +400,12 @@ class BotTeamRunner {
 
   final int maxConcurrency;
   final int maxOutputChars;
+
+  /// Token-efficiency (docs/51): batas karakter slot blackboard (0 = off).
+  /// > 0 → slot besar jadi digest jujur + tool `team_slot_read` disuntik ke
+  /// tiap turn anggota untuk baca potongan penuh on-demand.
+  final int maxSlotChars;
+
   final void Function(String type, Map<String, dynamic> data)? emitEvent;
   final void Function(String nodeId, String agentId, bool starting)?
       onNodeEvent;
@@ -490,7 +501,14 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
 
     // ── 2. Execute DAG (wave paralel) ────────────────────────────────────
     final orchestrator = TeamOrchestrator(
+      maxSlotChars: maxSlotChars,
       executor: (agent, node, blackboard) async {
+        // Token-efficiency (docs/51): saat cap aktif, slot besar disimpan
+        // sebagai digest — tool baca-potongan terikat blackboard run ini
+        // disuntik ke turn anggota agar node hilir bisa tarik teks penuh
+        // on-demand. Bacaan read-only; default (cap 0) tetap tanpa tool.
+        final slotReader =
+            maxSlotChars > 0 ? TeamSlotReadTool(blackboard: blackboard) : null;
         onNodeEvent?.call(node.id, agent.id, true);
         _emit('team.node_started', {
           'run_id': runId,
@@ -498,7 +516,12 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
           'agent': agent.id,
         });
         try {
-          final turn = await memberTurn(agent, node.id, node.prompt);
+          final turn = await memberTurn(
+            agent,
+            node.id,
+            node.prompt,
+            extraTools: slotReader == null ? const [] : [slotReader],
+          );
           tokens += turn.tokensUsed;
           toolCalls += turn.toolCallCount;
           onNodeEvent?.call(node.id, agent.id, false);
@@ -769,6 +792,7 @@ extension BotTeamWiring on TikoRuntime {
     bool unsandboxedVerification = true,
     Set<String>? extraCoderTools,
     void Function(String nodeId, String agentId, bool starting)? onNodeEvent,
+    int? maxSlotChars,
   }) async {
     final goalTrim = goal.trim();
     final runId =
@@ -786,12 +810,16 @@ extension BotTeamWiring on TikoRuntime {
       registry.register(spec);
     }
     final eco = resourceProfile == 'eco';
+    // Token-efficiency (docs/51): null = ikut konfigurasi
+    // `agent.team_max_slot_chars` (default 0 = off).
+    final slotCap = maxSlotChars ?? config.teamMaxSlotChars;
 
     Future<ChatRunResult> memberTurn(
       AgentSpec agent,
       String slot,
-      String prompt,
-    ) {
+      String prompt, {
+      List<Tool> extraTools = const [],
+    }) {
       final sessionId =
           'team:${teamId ?? 'adhoc'}:${agent.id}:'
           '${DateTime.now().microsecondsSinceEpoch}';
@@ -835,6 +863,7 @@ extension BotTeamWiring on TikoRuntime {
             'tool': toolName,
           });
         },
+        extraTools: extraTools,
       );
     }
 
@@ -870,6 +899,7 @@ extension BotTeamWiring on TikoRuntime {
       memberTurn: memberTurn,
       workspacePath: workspace,
       maxConcurrency: maxConcurrency.clamp(1, 8).toInt(),
+      maxSlotChars: slotCap,
       emitEvent: (type, data) {
         events.emit(type, data);
         _feedSwarm(runId, type, data);

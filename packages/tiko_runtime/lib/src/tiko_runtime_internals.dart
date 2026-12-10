@@ -339,6 +339,7 @@ class RuntimeContext extends ContextBuilder {
     this.toolSubsetK = 20,
     this.selfRagGate,
     this.onRagGate,
+    this.extraTools = const [],
     this.toolDescMaxChars = 0,
     super.skillDescMaxChars,
   });
@@ -429,6 +430,12 @@ class RuntimeContext extends ContextBuilder {
   /// dari [SelfRagAssessment.toJson].
   final void Function(SelfRagAssessment assessment)? onRagGate;
 
+  /// Token-efficiency (docs/51): tool tambahan per-turn yang disuntik host
+  /// (mis. `team_slot_read` blackboard tim). Spes-nya selalu dikirim saat
+  /// turn berbutuh tool (bypass toolFilter karena injeksi eksplisit host);
+  /// eksekusinya lewat [RegistryToolExecutor] dengan extraTools yang sama.
+  final List<Tool> extraTools;
+
   /// Token-efficiency Batch D (docs/54): batas karakter deskripsi tool di
   /// spec yang dikirim ke model (kompresi deterministik kalimat pertama,
   /// `ToolSpec.shortened`). 0 (default) = off — deskripsi apa adanya.
@@ -442,6 +449,7 @@ class RuntimeContext extends ContextBuilder {
   ) async {
     final ctx = await super.build(session, m, route);
     final filter = toolFilter;
+    final extraSpecs = extraTools.map((t) => t.spec).toList();
     final allSpecs = !route.needTools
         ? const <ToolSpec>[]
         : () {
@@ -450,6 +458,10 @@ class RuntimeContext extends ContextBuilder {
                 : registry.specs
                     .where((s) => filter.contains(s.name))
                     .toList();
+            // Tool extra host selalu ikut (injeksi eksplisit, bypass filter);
+            // tanpa duplikat bila kebetulan bernama sama dengan registry.
+            base.addAll(extraSpecs
+                .where((s) => !base.any((r) => r.name == s.name)));
             // Batch D (docs/54): kompresi deskripsi deterministik (opt-in,
             // `agent.tool_desc_max_chars`) — nama, schema, dan risk utuh.
             final cap = toolDescMaxChars;

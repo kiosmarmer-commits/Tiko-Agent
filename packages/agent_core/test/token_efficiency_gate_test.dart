@@ -5,6 +5,29 @@ import 'package:test/test.dart';
 /// GAGAL bila mekanisme hemat token kehilangan efektivitasnya (regresi ke
 /// perilaku tanpa penghematan). Semua kasus deterministik, tanpa LLM.
 void main() {
+  group('gate: blackboard slot-cap (docs/51)', () {
+    test('cap memotong prompt dependensi >80% tanpa kehilangan akses', () {
+      final bb = Blackboard(maxSlotChars: 6000);
+      final output = List.generate(40000, (i) => 'a').join();
+      bb.write('dep:t1', output);
+      final digest = bb.read('dep:t1') as String;
+      final saving = 1 - digest.length / output.length;
+      expect(saving, greaterThan(0.8),
+          reason: 'digest harus hemat >80% char untuk output 40k');
+      // Akses penuh tetap utuh (tidak ada data hilang).
+      expect(bb.readFull('dep:t1'), output);
+      expect(bb.readSlice('dep:t1', start: 19999, length: 1), 'a');
+    });
+
+    test('default off: tidak ada pemotongan (perilaku lama terjaga)', () {
+      final bb = Blackboard();
+      final output = 'b' * 50000;
+      bb.write('dep:t1', output);
+      expect(bb.read('dep:t1'), output);
+      expect(bb.isTruncated('dep:t1'), isFalse);
+    });
+  });
+
   group('gate: prune per tool (docs/52)', () {
     test('kuota per tool memangkas lebih banyak char daripada tanpa kuota',
         () {
@@ -74,4 +97,14 @@ void main() {
     });
   });
 
+  group('gate: digest jujur (docs/51)', () {
+    test('digest tidak pernah mengklaim teks lengkap', () {
+      final bb = Blackboard(maxSlotChars: 500);
+      bb.write('s', 'x' * 5000);
+      final digest = bb.read('s') as String;
+      expect(digest, contains('dipotong'));
+      expect(digest, contains('5000'));
+      expect(digest, contains('team_slot_read'));
+    });
+  });
 }

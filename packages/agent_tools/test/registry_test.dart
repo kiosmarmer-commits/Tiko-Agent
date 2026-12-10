@@ -74,6 +74,74 @@ void main() {
     // disimpan sehingga toggle GUI persisten lintas startup.
     expect(registry.isDisabled('ghost_future_tool'), isTrue);
   });
+
+  test('extraTools dipakai saat nama tidak ada di registry', () async {
+    final registry = ToolRegistry()..register(_TestTool('known'));
+    final extra = _TestTool('team_slot_read');
+    final executor = RegistryToolExecutor(registry, extraTools: [extra]);
+    final ctx = ToolContext(
+      session: Session(id: 's1', channel: 'cli', userKey: 'u1'),
+      workspacePath: '.',
+    );
+
+    final ok = await executor.run(
+      const ToolCall(id: 'c1', name: 'team_slot_read', args: {'slot': 's'}),
+      ctx,
+    );
+    expect(ok.isError, isFalse);
+    expect(ok.content, 'ok');
+
+    // Nama tabrakan: registry menang (tool terdaftar diprioritaskan).
+    final dup = await executor.run(
+      const ToolCall(id: 'c2', name: 'known', args: {}),
+      ctx,
+    );
+    expect(dup.content, 'ok');
+
+    // Nama tidak dikenal di keduanya → error seperti biasa.
+    final unknown = await executor.run(
+      const ToolCall(id: 'c3', name: 'hantu', args: {}),
+      ctx,
+    );
+    expect(unknown.isError, isTrue);
+    expect(unknown.content, contains('Unknown tool'));
+  });
+
+  test('extraTools error/timeout dieksekusi fail-closed', () async {
+    final registry = ToolRegistry();
+    final executor = RegistryToolExecutor(
+      registry,
+      extraTools: [_ThrowingTool('boom', timeoutSec: 1)],
+    );
+    final ctx = ToolContext(
+      session: Session(id: 's1', channel: 'cli', userKey: 'u1'),
+      workspacePath: '.',
+    );
+    final res = await executor.run(
+      const ToolCall(id: 'c4', name: 'boom', args: {}),
+      ctx,
+    );
+    expect(res.isError, isTrue);
+    expect(res.content, contains('Tool error'));
+  });
+}
+
+class _ThrowingTool implements Tool {
+  _ThrowingTool(this.name, {this.timeoutSec = 30});
+  final String name;
+  final int timeoutSec;
+
+  @override
+  ToolSpec get spec => ToolSpec(
+        name: name,
+        description: 'test tool that throws',
+        inputSchema: const {'type': 'object', 'properties': <String, dynamic>{}},
+        timeoutSec: timeoutSec,
+      );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async =>
+      throw StateError('meledak');
 }
 
 class _TestTool implements Tool {

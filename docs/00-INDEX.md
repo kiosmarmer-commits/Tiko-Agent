@@ -64,6 +64,7 @@
 | 54 | [54-TOKEN-DESC-COMPRESSION-2026-12.md](54-TOKEN-DESC-COMPRESSION-2026-12.md) | Token-efficiency Batch D: kompresi deskripsi tool/skill deterministik opt-in (`agent.tool_desc_max_chars`/`agent.skill_desc_max_chars`, default off; kalimat pertama bounded, nama/schema/risk utuh) + benchmark gate anti-regresi Batch A–D |
 | 53 | [53-TOKEN-PLAN-EXECUTE-2026-12.md](53-TOKEN-PLAN-EXECUTE-2026-12.md) | Token-efficiency Batch C: plan-then-execute in-loop opt-in (`agent.plan_then_execute`, default off) — satu panggilan planner murah jadi scaffold sistem sebelum loop ReAct untuk turn ber-tool; fail-open, `AgentLoop.lastPlan` |
 | 52 | [52-TOKEN-PRUNE-PER-TOOL-2026-12.md](52-TOKEN-PRUNE-PER-TOOL-2026-12.md) | Token-efficiency Batch B: kuota keep-last prune hasil tool PER TOOL (`agent.compactor_keep_last_per_tool`, default off) — entri menggantikan jendela global untuk tool itu, kuota 0 + lantai keamanan hasil terakhir, stat `pruned_by_tool` bebas-konten |
+| 51 | [51-TOKEN-SLOT-CAP-2026-12.md](51-TOKEN-SLOT-CAP-2026-12.md) | Token-efficiency Batch A: cap slot blackboard tim (`agent.team_max_slot_chars`, default off) — digest jujur kepala+ekor dengan penanda eksplisit, tool `team_slot_read` read-only fail-closed terikat run, jalur injeksi `extraTools` per-turn (`chatWithStatus` → `RuntimeContext` → `RegistryToolExecutor`) |
 
 ## Status implementasi
 

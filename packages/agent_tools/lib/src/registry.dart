@@ -332,14 +332,34 @@ class ToolRegistry {
 }
 
 /// Default executor that looks up tools in a [ToolRegistry].
+///
+/// Token-efficiency (docs/51): [extraTools] adalah tool tambahan per-turn
+/// yang disuntik host (mis. `team_slot_read` terikat blackboard run tim).
+/// Hanya dipakai bila nama tool tidak ada di registry; tidak terpengaruh
+/// disable registry karena memang tidak terdaftar.
 class RegistryToolExecutor implements ToolExecutor {
-  RegistryToolExecutor(this.registry);
+  RegistryToolExecutor(this.registry, {this.extraTools = const []});
 
   final ToolRegistry registry;
 
+  /// Tool di luar registry (lookup by name, dipanggil dengan guard timeout
+  /// dan clamp output yang sama).
+  final List<Tool> extraTools;
+
+  Tool? _extra(String name) {
+    for (final tool in extraTools) {
+      if (tool.spec.name == name) return tool;
+    }
+    return null;
+  }
+
   @override
   Future<ToolResult> run(ToolCall call, ToolContext ctx) async {
-    final tool = registry.get(call.name);
+    var tool = registry.get(call.name);
+    if (tool == null) {
+      final extra = _extra(call.name);
+      if (extra != null) return _runExtra(extra, call, ctx);
+    }
     if (tool == null) {
       return ToolResult(
         callId: call.id,
@@ -413,6 +433,42 @@ class RegistryToolExecutor implements ToolExecutor {
       return ToolResult(
         callId: call.id,
         content: 'Tool timeout after ${tool.spec.timeoutSec}s: ${e.toString().length > 200 ? e.toString().substring(0, 200) : e.toString()}',
+        isError: true,
+        durationMs: sw.elapsedMilliseconds,
+      );
+    }
+  }
+
+  /// Jalankan tool di luar registry dengan guard yang sama (timeout +
+  /// clamp output). Tidak melalui disable/validate registry karena tool
+  /// ini memang tidak terdaftar.
+  Future<ToolResult> _runExtra(
+    Tool tool,
+    ToolCall call,
+    ToolContext ctx,
+  ) async {
+    final sw = Stopwatch()..start();
+    try {
+      var result = await tool
+          .run(call.args, ctx)
+          .timeout(Duration(seconds: tool.spec.timeoutSec));
+      sw.stop();
+      var content = result.content;
+      if (content.length > tool.spec.maxOutputChars) {
+        content =
+            '${content.substring(0, tool.spec.maxOutputChars)}\n\u2026[truncated]';
+      }
+      return ToolResult(
+        callId: call.id,
+        content: content,
+        isError: result.isError,
+        durationMs: sw.elapsedMilliseconds,
+      );
+    } catch (e) {
+      sw.stop();
+      return ToolResult(
+        callId: call.id,
+        content: 'Tool error: ${e.toString().length > 200 ? e.toString().substring(0, 200) : e.toString()}',
         isError: true,
         durationMs: sw.elapsedMilliseconds,
       );
