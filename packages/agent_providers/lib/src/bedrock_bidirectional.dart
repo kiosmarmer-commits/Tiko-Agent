@@ -151,7 +151,9 @@ class BedrockBidirectionalSession {
           payload: const {},
           error: crcError,
         );
-        await close();
+        // Tanpa await: close() menunggu stream sumber selesai, sementara
+        // await-for generator ini sedang pause — await di sini deadlock.
+        unawaited(close());
         return;
       }
       final type = ev[':event-type'] as String? ?? '';
@@ -163,7 +165,7 @@ class BedrockBidirectionalSession {
         payload: payload,
       );
       if (messageType == 'exception') {
-        await close();
+        unawaited(close());
         return;
       }
     }

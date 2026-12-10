@@ -9,19 +9,29 @@ void main() {
     late HttpServer server;
     late TikoRemoteClient client;
     final seen = <String>[];
+    var failAll = false;
 
     setUp(() async {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       seen.clear();
+      failAll = false;
       client = TikoRemoteClient(
         baseUrl: 'http://127.0.0.1:${server.port}',
         token: 'tok',
       );
       server.listen((req) async {
-        seen.add('${req.method} ${req.uri.path}${req.uri.query}');
+        final key = '${req.method} ${req.uri.path}'
+            '${req.uri.query.isEmpty ? '' : '?${req.uri.query}'}';
+        seen.add(key);
         expect(req.headers.value('Authorization'), 'Bearer tok');
         final body = await utf8.decoder.bind(req).join();
-        switch ('${req.method} ${req.uri.path}') {
+        if (failAll) {
+          req.response.statusCode = 500;
+          req.response.write('boom');
+          await req.response.close();
+          return;
+        }
+        switch (key) {
           case 'GET /v1/status':
             req.response.write(jsonEncode({'ok': true, 'uptime': 12}));
           case 'GET /v1/sessions':
@@ -53,11 +63,9 @@ void main() {
                 {'type': 'chat.delta', 'data': {'n': 1}},
               ],
             }));
-          case 'GET /v1/events':
-            req.response.write(jsonEncode({'events': []}));
           default:
             req.response.statusCode = 500;
-            req.response.write('boom');
+            req.response.write('route stub tidak dikenal: $key');
         }
         await req.response.close();
       });
@@ -105,6 +113,7 @@ void main() {
     });
 
     test('HTTP 500 melempar HttpException (fail-closed)', () async {
+      failAll = true;
       await expectLater(client.sessions(), throwsA(isA<HttpException>()));
     });
   });

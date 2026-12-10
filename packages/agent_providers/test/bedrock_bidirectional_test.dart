@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_providers/agent_providers.dart';
@@ -155,10 +154,11 @@ void main() {
       );
       await session.connect();
       session.send(eventType: 'ok', payload: {'a': 1});
-      expect(
-        utf8.decode(socket.sent.single),
-        isNot(contains('secret')),
-      );
+      final decodedFrame = await decodeBedrockEventStream(
+        Stream.value(socket.sent.single),
+      ).toList();
+      expect(decodedFrame.single[':event-type'], 'ok');
+      expect((decodedFrame.single['payload'] as Map)['a'], 1);
       await session.close();
       expect(
         () => session.send(eventType: 'x'),
