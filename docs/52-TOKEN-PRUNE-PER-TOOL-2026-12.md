@@ -28,7 +28,8 @@ keamanan tetap, fail-closed**.
 - Map kosong (default) → perilaku lama seragam, tidak ada perubahan.
 - **Lantai keamanan** (kontrak Hermes "iterasi terakhir tidak pernah
   dibuang"): hasil tool **paling akhir** di percakapan selalu panas,
-  meski kuota namanya 0.
+  meski kuota namanya 0. Hanya aktif saat `keepLastPerTool` diisi agar
+  perilaku default (map kosong) 100% identik dengan sebelumnya.
 - `excludeTools` tetap menang (tool keputusan tidak pernah di-stub).
 
 ### Statistik

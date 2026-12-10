@@ -274,7 +274,11 @@ class Compactor {
     }
     // Lantai keamanan (kontrak Hermes: iterasi terakhir tidak pernah
     // dibuang): hasil tool paling akhir selalu panas, meski kuota namanya 0.
-    if (toolIndexes.isNotEmpty) hot.add(toolIndexes.last);
+    // Hanya aktif saat kuota per tool dipakai agar perilaku default
+    // (keepLastPerTool kosong) tidak berubah dari sebelumnya.
+    if (keepLastPerTool.isNotEmpty && toolIndexes.isNotEmpty) {
+      hot.add(toolIndexes.last);
+    }
     final cold = [
       for (final i in toolIndexes)
         if (!hot.contains(i)) i,
