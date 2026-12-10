@@ -1444,6 +1444,7 @@ class TikoConfig {
     this.memoryCuratedCharBudget = 3575,
     this.interruptRedirect = true,
     this.schedulerDuplicatePolicy = 'resend',
+    this.jobMaxFailureStreak = 0,
     this.scriptSelfRepair = false,
     this.tokenAnomaly = const TokenAnomalyConfig(),
     this.egressPolicy = const EgressPolicy(),
@@ -1707,6 +1708,13 @@ class TikoConfig {
   /// ulang (at-least-once, bisa duplikat); `review` = tandai gagal permanen
   /// untuk ditinjau operator (tanpa duplikat, risiko output tertahan).
   final String schedulerDuplicatePolicy;
+
+  /// Circuit breaker scheduler (docs/55): job yang gagal run berturut-turut
+  /// mencapai nilai ini di-pause otomatis (`agent.job_max_failure_streak`),
+  /// berhenti diklaim tick berikutnya sampai resume manual (update_job
+  /// `paused=false` — resume mereset streak). 0 (default) = off —
+  /// at-least-once tanpa batas seperti sebelumnya.
+  final int jobMaxFailureStreak;
 
   /// External memory providers fanned out together with the built-in store.
   final List<ExternalMemoryProviderConfig> memoryProviders;
@@ -2317,6 +2325,21 @@ class TikoConfig {
         issues.add(const ConfigIssue(
           'scheduler.duplicate_policy',
           'harus resend atau review',
+        ));
+      }
+    }
+
+    // ---- agent.job_max_failure_streak (docs/55) ----
+    var jobMaxFailureStreak = 0;
+    final jobMaxStreakRaw = agent['job_max_failure_streak'];
+    if (jobMaxStreakRaw != null) {
+      final value = int.tryParse('$jobMaxStreakRaw');
+      if (value != null && value >= 0) {
+        jobMaxFailureStreak = value;
+      } else {
+        issues.add(const ConfigIssue(
+          'agent.job_max_failure_streak',
+          'harus integer >= 0',
         ));
       }
     }
@@ -3469,6 +3492,7 @@ class TikoConfig {
           ? true
           : (agent['interrupt_redirect'] as bool),
       schedulerDuplicatePolicy: schedulerDuplicatePolicy,
+      jobMaxFailureStreak: jobMaxFailureStreak,
       searxngBaseUrl: str(search['searxng_base_url'], 'http://127.0.0.1:8080'),
       tavilyApiKeyRef:
           tavilyKeyValue is String && tavilyKeyValue.startsWith('env:')

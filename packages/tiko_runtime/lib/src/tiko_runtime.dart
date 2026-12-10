@@ -7832,6 +7832,8 @@ class TikoRuntime {
       onDeliveryRetry: runner.onDeliveryRetry,
       onDeliveryFailed: runner.onDeliveryFailed,
       onError: runner.onError,
+      maxJobFailureStreak: config.jobMaxFailureStreak,
+      onJobAutoPaused: runner.onJobAutoPaused,
     )..start();
     events.emit('scheduler.started', {
       'jobs': jobs.all.length,

@@ -1,0 +1,93 @@
+import 'package:agent_scheduler/agent_scheduler.dart';
+import 'package:test/test.dart';
+
+void main() {
+  Job _dueJob(JobStore store) {
+    final job = store.add(
+      cron: '* * * * *',
+      prompt: 'pekerjaan gagal',
+      channel: 'cli',
+      userKey: 'u',
+    );
+    job.nextRun = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
+    return job;
+  }
+
+  test('circuit breaker: streak mencapai cap → pause otomatis + event', () async {
+    final store = JobStore();
+    final job = _dueJob(store);
+    final paused = <(Job, int)>[];
+    final scheduler = Scheduler(
+      store: store,
+      onJob: (message, _) async => throw StateError('provider down'),
+      maxJobFailureStreak: 2,
+      onJobAutoPaused: (job, streak, error) => paused.add((job, streak)),
+    );
+
+    await scheduler.tick();
+    expect(job.paused, isFalse, reason: 'satu kegagalan belum mencapai cap');
+
+    await scheduler.tick();
+    expect(job.paused, isTrue, reason: 'dua kegagalan berturut-turut');
+    expect(job.failureStreak, 2);
+    expect(paused, hasLength(1));
+    expect(paused.single.$2, 2);
+
+    // Setelah pause: tidak diklaim lagi oleh tick berikutnya.
+    final due = store.claimDue(DateTime.now().toUtc());
+    expect(due, isEmpty);
+  });
+
+  test('default (cap 0) = off: job gagal terus tetap diklaim ulang', () async {
+    final store = JobStore();
+    final job = _dueJob(store);
+    final paused = <(Job, int)>[];
+    final scheduler = Scheduler(
+      store: store,
+      onJob: (message, _) async => throw StateError('rusak'),
+      onJobAutoPaused: (job, streak, error) => paused.add((job, streak)),
+    );
+
+    for (var i = 0; i < 4; i++) {
+      await scheduler.tick();
+    }
+    expect(job.paused, isFalse, reason: 'cap 0 = perilaku at-least-once lama');
+    expect(job.failureStreak, 4);
+    expect(paused, isEmpty);
+
+    final due = store.claimDue(DateTime.now().toUtc());
+    expect(due, hasLength(1), reason: 'job tetap di-retry tiap tick');
+  });
+
+  test('sukses mereset streak; resume manual juga mereset streak', () async {
+    final store = JobStore();
+    final job = _dueJob(store);
+    final scheduler = Scheduler(
+      store: store,
+      onJob: (message, _) async => throw StateError('gagal'),
+      maxJobFailureStreak: 2,
+    );
+
+    await scheduler.tick();
+    expect(job.failureStreak, 1);
+
+    // Run sukses berikutnya menghapus streak (runner produksi memanggil
+    // recordSuccess setelah giliran agent sukses).
+    scheduler.stop();
+    final healthy = Scheduler(
+      store: store,
+      onJob: (message, job) async => store.recordSuccess(job.id),
+      maxJobFailureStreak: 2,
+    );
+    await healthy.tick();
+    expect(job.failureStreak, 0);
+    expect(job.paused, isFalse);
+
+    // Dua kegagalan lagi → pause. Resume manual mereset streak.
+    await healthy.tick();
+    await healthy.tick();
+    expect(job.paused, isTrue);
+    expect(store.update(job.id, paused: false)!.failureStreak, 0);
+    expect(store.setPaused(job.id, false)!.failureStreak, 0);
+  });
+}

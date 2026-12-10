@@ -321,4 +321,18 @@ class _SchedulerJobRunner {
         'channel': job.channel,
         'error': _rt._sanitizer.output('$error'),
       });
+
+  /// Circuit breaker (docs/55): job di-pause otomatis setelah streak gagal
+  /// mencapai `agent.job_max_failure_streak`. Event jujur dengan alasan;
+  /// resume manual via update_job `paused=false` (mereset streak).
+  void onJobAutoPaused(Job job, int streak, Object error) =>
+      _rt.events.emit('job.auto_paused', {
+        'job_id': job.id,
+        'marker': '[CRON_FAILURE]',
+        'channel': job.channel,
+        'session_id': '${job.channel}:${job.userKey}:job:${job.id}',
+        'failure_streak': streak,
+        'error': _rt._sanitizer.output('$error'),
+        'hint': 'resume manual via update_job paused=false',
+      });
 }

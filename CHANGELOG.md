@@ -13,6 +13,13 @@ wajib.
 
 ### Added
 
+- **Circuit breaker job scheduler** (docs/55): knob `agent.job_max_failure_streak`
+  (default 0 = off) — job yang gagal run berturut-turut mencapai cap di-pause
+  otomatis (tidak diklaim lagi tick berikutnya), event `job.auto_paused`
+  bebas-konten dengan alasan jujur, dan resume manual (`update_job paused=false`)
+  mereset streak gagal. Mencegah retry tiap 20 detik tanpa henti untuk job
+  yang gagal permanen; paritas dengan circuit breaker delivery yang sudah ada.
+
 - **Prune hasil tool keep-last per tool** (docs/52): `Compactor.keepLastPerTool`
   (`agent.compactor_keep_last_per_tool`, default off) — entri eksplisit
   menggantikan jendela global untuk tool itu (contoh: `read_file: 1`,
