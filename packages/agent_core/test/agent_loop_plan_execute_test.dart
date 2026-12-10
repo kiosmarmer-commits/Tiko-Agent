@@ -34,7 +34,7 @@ void main() {
   Future<AgentLoop> buildLoop({
     required bool planThenExecute,
     LlmProvider? synthLlm,
-  }) {
+  }) async {
     final mock = MockLlmProvider(scenario: MockScenario.singleTool);
     return AgentLoop(
       router: Router(providers: {'mock': mock}, defaultProviderId: 'mock'),
