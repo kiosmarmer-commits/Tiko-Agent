@@ -13,6 +13,17 @@ wajib.
 
 ### Added
 
+- **Remote cloud agent** (docs/49): `TikoRemoteClient` kini membaca endpoint
+  operasional gateway (`status`, `sessions`, `swarmSnapshot`, `teams`,
+  `teamRun`, `cancelTeamRun`, `events`) dan perintah CLI baru `tiko remote`
+  (9 subcommand + `--host/--token/--allow-insecure/--follow/--limit`) —
+  token wajib, http ke host non-loopback ditolak tanpa `--allow-insecure`.
+- **Bedrock invoke & bidirectional streaming** (docs/50): encoder eventstream
+  publik (`encodeBedrockEventStreamFrame`), `BedrockProvider.invokeStream`
+  untuk `invoke-with-response-stream` (chunk base64 per model family +
+  `amazon-bedrock-invocationMetrics`), dan `BedrockBidirectionalSession` +
+  `buildBidirectionalUri` (presigned SigV4) untuk WebSocket dua arah
+  `invoke-with-bidirectional-stream`; fail-closed terhadap frame korup.
 - **A2A fine-grained streaming & progres swarm live** (docs/48):
   `A2aHttpServer.fineGrainedHandler` + `A2aProgressSink` memancarkan progres
   real-time (tool start, delta teks ter-buffer, fase) via SSE

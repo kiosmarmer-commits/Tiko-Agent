@@ -130,6 +130,112 @@ class BedrockProvider implements LlmProvider {
     }
   }
 
+  /// Endpoint `invoke-with-response-stream` (API asli Bedrock Runtime;
+  /// payload bukan Converse melainkan format tiap model family).
+  Uri get invokeStreamUri {
+    final host = endpoint ?? 'bedrock-runtime.$region.amazonaws.com';
+    final encoded = Uri.encodeComponent(model);
+    return Uri.parse('https://$host/model/$encoded/invoke-with-response-stream');
+  }
+
+  /// Streaming `invoke-with-response-stream`: framing eventstream biner sama
+  /// dengan converse-stream, tapi payload per event dibungkus `bytes`
+  /// (base64) dan teks diekstrak dari bentuk tiap model family (`completion`
+  /// Claude/Llama, `delta.text` Titan Text, `outputs[i].text` Titan lama,
+  /// `output.text` Nova). Usage dari header payload
+  /// `amazon-bedrock-invocationMetrics`. Stream tanpa frame stop eksplisit
+  /// — selesai saat socket ditutup (finishReason `stop`).
+  Stream<LlmEvent> invokeStream(Map<String, dynamic> invokeBody) async* {
+    final client = httpClient ?? http.Client();
+    try {
+      final request = http.Request('POST', invokeStreamUri)
+        ..headers.addAll(_signedHeaders(invokeBody, uri: invokeStreamUri))
+        ..body = jsonEncode(invokeBody);
+      final response = await client
+          .send(request)
+          .timeout(requestTimeout ?? const Duration(hours: 1));
+      if (response.statusCode >= 400) {
+        final errBody = await response.stream.bytesToString();
+        yield LlmError(
+          'HTTP ${response.statusCode}: $errBody',
+          code: '${response.statusCode}',
+        );
+        return;
+      }
+      yield* _consumeInvokeStream(response.stream);
+    } catch (e) {
+      yield LlmError(e.toString());
+    } finally {
+      if (httpClient == null) client.close();
+    }
+  }
+
+  Stream<LlmEvent> _consumeInvokeStream(Stream<List<int>> bytes) async* {
+    await for (final ev in decodeBedrockEventStream(bytes)) {
+      final error = ev['error'] as String?;
+      if (error != null) {
+        yield LlmError(error);
+        return;
+      }
+      if (ev[':message-type'] == 'exception') {
+        final type = ev[':exception-type'] as String? ?? ev[':event-type'];
+        final payload = ev['payload'] as Map<String, dynamic>;
+        yield LlmError(
+          'Bedrock exception $type: ${payload['message'] ?? payload}',
+        );
+        return;
+      }
+      if (ev[':event-type'] != 'chunk') continue;
+      final payload = ev['payload'] as Map<String, dynamic>;
+      final b64 = payload['bytes'] as String?;
+      if (b64 == null) continue;
+      Map<String, dynamic> chunk;
+      try {
+        final decoded = jsonDecode(utf8.decode(base64Decode(b64)));
+        chunk = decoded is Map<String, dynamic>
+            ? decoded
+            : <String, dynamic>{};
+      } catch (e) {
+        yield LlmError('eventstream: payload chunk tidak valid: $e');
+        return;
+      }
+      final metrics =
+          payload['amazon-bedrock-invocationMetrics'] as Map<String, dynamic>?;
+      if (metrics != null) {
+        yield LlmUsage(
+          TokenUsage(
+            prompt: (metrics['inputTokenCount'] as num?)?.toInt() ?? 0,
+            completion: (metrics['outputTokenCount'] as num?)?.toInt() ?? 0,
+            total: ((metrics['inputTokenCount'] as num?)?.toInt() ?? 0) +
+                ((metrics['outputTokenCount'] as num?)?.toInt() ?? 0),
+          ),
+        );
+      }
+      final text = _invokeChunkText(chunk);
+      if (text != null && text.isNotEmpty) yield LlmTextDelta(text);
+    }
+    yield LlmDone(finishReason: 'stop');
+  }
+
+  /// Ekstraksi teks delta dari bentuk payload per model family
+  /// (dokumentasi InvokeModelWithResponseStream AWS).
+  String? _invokeChunkText(Map<String, dynamic> chunk) {
+    final completion = chunk['completion'];
+    if (completion is String) return completion;
+    final deltaText = (chunk['delta'] as Map<String, dynamic>?)?['text'];
+    if (deltaText is String) return deltaText;
+    final output = chunk['output'] as Map<String, dynamic>?;
+    final outputText = output?['text'];
+    if (outputText is String) return outputText;
+    final outputs = chunk['outputs'] as List<dynamic>?;
+    if (outputs != null && outputs.isNotEmpty) {
+      final first = outputs.first as Map<String, dynamic>?;
+      final t = first?['text'];
+      if (t is String) return t;
+    }
+    return null;
+  }
+
   Stream<LlmEvent> _consumeEventStream(Stream<List<int>> bytes) async* {
     String? stopReason;
     TokenUsage? usage;
@@ -376,6 +482,73 @@ class BedrockProvider implements LlmProvider {
   }
 
   String _pad(int v) => v.toString().padLeft(2, '0');
+}
+
+/// SigV4 presigned query untuk WebSocket `invoke-with-bidirectional-stream`
+/// (koneksi WS tidak bisa membawa header Authorization). Canonical request
+/// GET: hanya header `host` yang ditandatangani, payload = sha256 string
+/// kosong. Return query params yang harus di-append ke URI (sudah termasuk
+/// `X-Amz-Signature`).
+Map<String, String> awsSigV4PresignedQuery({
+  required Uri uri,
+  required String accessKeyId,
+  required String secretAccessKey,
+  String? sessionToken,
+  required String region,
+  required String service,
+  required String amzDate,
+  int expiresSeconds = 300,
+}) {
+  final dateStamp = amzDate.substring(0, 8);
+  final credential = '$accessKeyId/$dateStamp/$region/$service/aws4_request';
+  final params = <String, String>{
+    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+    'X-Amz-Credential': credential,
+    'X-Amz-Date': amzDate,
+    'X-Amz-Expires': '$expiresSeconds',
+    'X-Amz-SignedHeaders': 'host',
+    if (sessionToken != null && sessionToken.isNotEmpty)
+      'X-Amz-Security-Token': sessionToken,
+  };
+  final sortedKeys = params.keys.toList()..sort();
+  final canonicalQuery = sortedKeys
+      .map((k) =>
+          '${Uri.encodeQueryComponent(k)}=${Uri.encodeQueryComponent(params[k]!)}')
+      .join('&');
+  final canonicalRequest = [
+    'GET',
+    uri.path,
+    canonicalQuery,
+    'host:${uri.host}\n',
+    'host',
+    crypto.sha256.convert(utf8.encode('')),
+  ].join('\n');
+
+  final scope = '$dateStamp/$region/$service/aws4_request';
+  final stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    scope,
+    crypto.sha256.convert(utf8.encode(canonicalRequest)),
+  ].join('\n');
+
+  var signingKey = Uint8List.fromList(utf8.encode('AWS4$secretAccessKey'));
+  for (final part in [dateStamp, region, service, 'aws4_request']) {
+    signingKey = Uint8List.fromList(
+      crypto
+          .Hmac(crypto.sha256, signingKey)
+          .convert(utf8.encode(part))
+          .bytes,
+    );
+  }
+  final signature = crypto.Hmac(crypto.sha256, signingKey)
+      .convert(utf8.encode(stringToSign))
+      .toString();
+
+  return {
+    ...params,
+    'X-Amz-Signature': signature,
+  };
 }
 
 /// Pure AWS Signature V4 signer (testable against fixed timestamps).

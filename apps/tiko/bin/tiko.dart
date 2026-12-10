@@ -3491,6 +3491,172 @@ Future<void> main(List<String> argv) async {
       await mcp.serve();
       return;
 
+    case 'remote':
+      // Remote cloud agent (docs/49): klien untuk daemon/gateway Tiko yang
+      // berjalan di mesin lain (atau lokal). Fail-closed: token wajib,
+      // http:// ke host non-loopback ditolak tanpa --allow-insecure.
+      var remoteSub = '';
+      var remoteHost = '';
+      String? remoteToken;
+      var remoteAllowInsecure = false;
+      var remoteFollow = false;
+      int? remoteLimit;
+      final remotePositional = <String>[];
+      for (var i = 0; i < args.length; i++) {
+        switch (args[i]) {
+          case '--host':
+            remoteHost = args[++i];
+          case '--token':
+            remoteToken = args[++i];
+          case '--allow-insecure':
+            remoteAllowInsecure = true;
+          case '--follow':
+            remoteFollow = true;
+          case '--limit':
+            remoteLimit = int.tryParse(args[++i]);
+          default:
+            if (remoteSub.isEmpty) {
+              remoteSub = args[i];
+            } else {
+              remotePositional.add(args[i]);
+            }
+        }
+      }
+      final remoteTokenFromEnv = Platform.environment['TIKO_REMOTE_TOKEN'];
+      final effectiveToken = (remoteToken?.isNotEmpty ?? false)
+          ? remoteToken
+          : (remoteTokenFromEnv?.isNotEmpty ?? false)
+              ? remoteTokenFromEnv
+              : null;
+      if (effectiveToken == null) {
+        stdout.writeln('GAGAL: token wajib — pakai --token T atau env TIKO_REMOTE_TOKEN.');
+        exitCode = 2;
+        return;
+      }
+      final remoteUrlEnv = Platform.environment['TIKO_REMOTE_URL'];
+      final remoteBase = (remoteHost.isNotEmpty)
+          ? (remoteHost.contains('://')
+              ? remoteHost
+              : 'http://$remoteHost')
+          : (remoteUrlEnv?.isNotEmpty ?? false)
+              ? remoteUrlEnv!
+              : 'http://127.0.0.1:${rt.config.apiPort}';
+      final remoteUri = Uri.parse(remoteBase);
+      final isLoopback = const ['127.0.0.1', 'localhost', '::1', '[::1]']
+          .contains(remoteUri.host);
+      if (remoteUri.scheme == 'http' && !isLoopback && !remoteAllowInsecure) {
+        stdout.writeln(
+            'GAGAL: http:// ke host non-loopback ($remoteUri.host) ditolak. '
+            'Pakai https:// atau --allow-insecure (risiko token bocor di jaringan).');
+        exitCode = 2;
+        return;
+      }
+      final remote = TikoRemoteClient(
+        baseUrl: remoteBase,
+        token: effectiveToken,
+      );
+      try {
+        switch (remoteSub) {
+          case 'status':
+            final remoteStatus = await remote.status();
+            if (remoteStatus == null) {
+              stdout.writeln('status tidak tersedia (404)');
+              exitCode = 1;
+            } else {
+              stdout.writeln(
+                  const JsonEncoder.withIndent('  ').convert(remoteStatus));
+            }
+          case 'sessions':
+            final remoteSessions = await remote.sessions();
+            for (final s in remoteSessions) {
+              stdout.writeln('${s['key'] ?? s['id'] ?? '?'}\t${s['title'] ?? ''}');
+            }
+            stdout.writeln('total: ${remoteSessions.length} sesi');
+          case 'swarm':
+            final snap = await remote.swarmSnapshot();
+            if (snap == null) {
+              stdout.writeln('belum ada snapshot swarm');
+              exitCode = 1;
+            } else {
+              stdout.writeln(const JsonEncoder.withIndent('  ').convert(snap));
+            }
+          case 'teams':
+            final remoteTeams = await remote.teams();
+            for (final t in remoteTeams) {
+              stdout.writeln('${t['id'] ?? t['name'] ?? '?'}\t${t['description'] ?? ''}');
+            }
+            stdout.writeln('total: ${remoteTeams.length} team');
+          case 'team-run':
+            if (remotePositional.isEmpty) {
+              stdout.writeln('Pemakaian: tiko remote team-run "<goal>" [--limit N]');
+              exitCode = 2;
+              return;
+            }
+            final remoteRunRes = await remote.teamRun({
+              'goal': remotePositional.first,
+              if (remoteLimit != null) 'max_concurrency': remoteLimit,
+            });
+            stdout.writeln(const JsonEncoder.withIndent('  ').convert(remoteRunRes));
+          case 'team-cancel':
+            if (remotePositional.isEmpty) {
+              stdout.writeln('Pemakaian: tiko remote team-cancel <run_id>');
+              exitCode = 2;
+              return;
+            }
+            final remoteCancelRes =
+                await remote.cancelTeamRun({'run_id': remotePositional.first});
+            stdout.writeln(
+                const JsonEncoder.withIndent('  ').convert(remoteCancelRes));
+          case 'logs':
+          case 'events':
+            Future<List<Map<String, dynamic>>> fetchEvents() =>
+                remote.events(limit: remoteLimit);
+            if (!remoteFollow) {
+              final remoteEvents = await fetchEvents();
+              for (final e in remoteEvents) {
+                stdout.writeln(
+                    '${e['timestamp'] ?? e['ts'] ?? ''}\t${e['type'] ?? e['event'] ?? ''}\t${jsonEncode(e['data'] ?? e)}');
+              }
+            } else {
+              // Follow: poll tiap 3 detik sampai di-interrupt (Ctrl-C).
+              while (true) {
+                try {
+                  final polledEvents = await fetchEvents();
+                  for (final e in polledEvents) {
+                    stdout.writeln(
+                        '${e['timestamp'] ?? e['ts'] ?? ''}\t${e['type'] ?? e['event'] ?? ''}\t${jsonEncode(e['data'] ?? e)}');
+                  }
+                } catch (e) {
+                  stdout.writeln('poll gagal: $e');
+                }
+                await Future<void>.delayed(const Duration(seconds: 3));
+              }
+            }
+          case 'chat':
+            if (remotePositional.isEmpty) {
+              stdout.writeln('Pemakaian: tiko remote chat "<teks>"');
+              exitCode = 2;
+              return;
+            }
+            final remoteChat = await remote.chatStream(
+              remotePositional.first,
+              onTextDelta: (d) => stdout.write(d),
+            );
+            stdout.writeln();
+            stdout.writeln(
+                '(${remoteChat.tokensUsed} token, ${remoteChat.toolTraces.length} tool call)');
+          default:
+            stdout.writeln(
+                'Pemakaian: tiko remote <status|sessions|swarm|teams|team-run|team-cancel|logs|events|chat> '
+                '[--host H] [--token T] [--allow-insecure] [--follow] [--limit N]');
+            exitCode = 2;
+        }
+      } catch (e) {
+        stdout.writeln('GAGAL: $e');
+        exitCode = 1;
+      }
+      return;
+
     case 'a2a':
       // A2A incoming server (v1.0): agen lain mendelegasikan task ke Tiko
       // via JSON-RPC `message/send`; discovery via /.well-known/agent-card.json.
