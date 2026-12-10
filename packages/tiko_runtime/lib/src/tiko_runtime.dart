@@ -3767,6 +3767,7 @@ class TikoRuntime {
     String? interruptNote,
     String? personaPrompt,
     List<Attachment> attachments = const [],
+    List<Tool> extraTools = const [],
   }) async {
     // C4 (docs/40) — mcp.lazy_start: server MCP di-start saat interaksi
     // pertama, bukan saat boot (turn-granularity ala Codex); daemon idle
@@ -3930,6 +3931,7 @@ class TikoRuntime {
         interruptNote: interruptNote,
         personaPrompt: personaPrompt,
         attachments: attachments,
+        extraTools: extraTools,
         turnEntry: entry,
         reasoningEffortOverride: deliberationEffort,
       );
@@ -4150,6 +4152,11 @@ class TikoRuntime {
     /// Fase 55 — deliberasi berbudget: effort efektif kebijakan turn ini
     /// (null = tidak ada perubahan). Manual override sesi tetap menang.
     String? reasoningEffortOverride,
+
+    /// Token-efficiency (docs/51): tool tambahan per-turn yang disuntik host
+    /// (mis. `team_slot_read` blackboard tim); spes selalu dikirim saat turn
+    /// berbutuh tool, eksekusi lewat [RegistryToolExecutor] extraTools.
+    List<Tool> extraTools = const [],
   }) async {
     // Turn internal (/learn authoring) berjalan di bawah lock panggilan
     // luarnya — SessionLock tidak re-entrant.
@@ -4189,6 +4196,7 @@ class TikoRuntime {
                     'pengguna. Abaikan arah turn lama dan kerjakan '
                     'permintaan terbaru ini.'
                 : null,
+            extraTools: extraTools,
           );
         }
       }
@@ -4508,7 +4516,7 @@ class TikoRuntime {
       );
       final toolExecutor = toolHookExecutor ??
           _withToolHooks(
-            RegistryToolExecutor(registry),
+            RegistryToolExecutor(registry, extraTools: extraTools),
             config.toolHooks,
             events,
             workspace,
@@ -4752,6 +4760,7 @@ class TikoRuntime {
               events.emit('rag.evidence_gate', assessment.toJson());
             } catch (_) {} // best-effort
           },
+          extraTools: extraTools,
         ),
         compactor: config.contextCompaction
             ? Compactor(
