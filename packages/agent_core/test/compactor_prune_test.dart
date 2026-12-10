@@ -148,11 +148,12 @@ void _appendToolResult(
     expect(plainMsgs[0].content, startsWith('[pruned] tool_result'));
 
     // Dengan kuota read_file=1: hasil read_file terakhir tetap panas.
-    final perTool = Compactor(
+    final perToolCompactor = Compactor(
       maxToolResultChars: 100,
       keepLastToolResults: 2,
       keepLastPerTool: const {'read_file': 1},
-    ).pruneToolResults(ctx);
+    );
+    final perTool = perToolCompactor.pruneToolResults(ctx);
     final perToolMsgs =
         perTool.messages.where((m) => m.role == 'tool').toList();
     expect(perToolMsgs[0].content, big); // read_file lama tetap panas
@@ -161,7 +162,7 @@ void _appendToolResult(
     expect(perToolMsgs[2].content, startsWith('[pruned] tool_result'));
     expect(perToolMsgs[3].content, big);
     expect(perToolMsgs[4].content, big);
-    expect(perTool.lastPrune!.prunedByTool, {'search': 2});
+    expect(perToolCompactor.lastPrune!.prunedByTool, {'search': 2});
   });
 
   test('keepLastPerTool 0: hasil tool langsung dingin', () {
