@@ -704,6 +704,27 @@ class McpToolLoader {
     }
   }
 
+  /// Tutup satu server runtime (docs/56 `mcp_disconnect`): klien ditutup,
+  /// status ditandai `disconnected`, dan dipakai bersama
+  /// `ToolRegistry.unregisterWhere` untuk mencabut proxy tool `mcp_<id>_*`.
+  /// Mengembalikan false bila server tidak aktif/tidak dikenal.
+  Future<bool> closeById(String id) async {
+    final client = _clientsById.remove(id);
+    if (client == null) return false;
+    _clients.remove(client);
+    _statuses.add({
+      'id': id,
+      'status': 'disconnected',
+      'detail': 'ditutup via mcp_disconnect (runtime)',
+    });
+    try {
+      await client.close();
+    } catch (_) {
+      // best-effort: klien child process mungkin sudah mati.
+    }
+    return true;
+  }
+
   Future<void> closeAll() async {
     final clients = List<McpToolServer>.from(_clients);
     _clients.clear();

@@ -97,6 +97,7 @@ part 'group_chat_wiring.dart';
 part 'research.dart';
 part 'research_pdf.dart';
 part 'scheduler_extended.dart';
+part 'skill_deps.dart';
 part 'a2ui_research.dart';
 part 'cost_ledger.dart';
 part 'log_search_tool.dart';
@@ -418,8 +419,14 @@ class TikoRuntime {
     final n = await skills.resyncFromDirectory(p.join(workspace, 'skills'));
     skillLedger.applyTo(skills);
     skillMetrics.applyTo(skills);
+    // docs/56: auto-install dependency skill (opt-in, default off) —
+    // best-effort, kegagalan tidak menggagalkan reload skill.
+    unawaited(skillDeps.ensureAll());
     return n;
   }
+
+  /// Installer dependency skill (docs/56): lihat [SkillDepsInstaller].
+  late final SkillDepsInstaller skillDeps = SkillDepsInstaller(this);
 
   /// Akar direktori skills/ absolut untuk gerbang promosi skill.
   final String skillsRoot;
@@ -2305,10 +2312,49 @@ class TikoRuntime {
     // NEW-12: forged tools are contract-tested before installation;
     // fail-closed when no OS sandbox can execute the tests.
     if (rt.registry.get('tool_forge') == null) {
+      final forge = ToolForge(
+        sandbox: sandbox,
+        // docs/56: katalog forged tool persisten — tool buatan agent
+        // bertahan lintas restart; pemulihan tetap wajib lulus ulang
+        // contract tests (fail-closed).
+        persistPath: p.join(rt.dataDir, 'forged_tools.json'),
+      );
       rt.registry.register(ToolForgeTool(
-        forge: ToolForge(sandbox: sandbox),
+        forge: forge,
         hasTool: (name) => rt.registry.get(name) != null,
         registerTool: rt.registry.register,
+      ));
+      // Pemulihan best-effort saat startup; detail dilewati dieventkan
+      // supaya jujur dan terpantau (bukan diam-diam).
+      unawaited(forge
+          .restoreInstalled(
+        hasTool: (name) => rt.registry.get(name) != null,
+        registerTool: rt.registry.register,
+      )
+          .then((r) {
+        // Event hanya bila ada tool yang benar-benar dipulihkan — katalog
+        // kosong adalah kondisi normal dan tidak boleh berisik di event bus.
+        if (r.restored > 0) {
+          rt.events.emit('forge.restored', {
+            'restored': r.restored,
+            if (r.skipped.isNotEmpty) 'skipped': r.skipped,
+          });
+        }
+      }).catchError((Object _) {
+        // best-effort: pemulihan katalog tidak pernah menggagalkan startup.
+      }));
+    }
+    // docs/56: mcp_connect — agent boleh menghubungkan server MCP baru
+    // saat runtime (allowlist eksplisit wajib, validasi loader yang sama,
+    // katalog persisten untuk reconnect). Fail-closed bila sandbox none.
+    if (rt.registry.get('mcp_connect') == null) {
+      rt.registry.register(McpConnectTool(
+        loader: rt.mcpLoader,
+        registry: rt.registry,
+        catalog: McpRuntimeCatalog(
+          p.join(rt.dataDir, 'mcp_runtime_servers.json'),
+        ),
+        sandboxKind: sandbox.kind,
       ));
     }
     // D3: loop koreksi-diri script — opt-in (script.self_repair). Tanpa
@@ -2828,7 +2874,11 @@ class TikoRuntime {
     rt.selfEvolution?.start();
     rt.idleCompaction?.start();
     rt.missionAutopilot?.start();
-    
+
+    // docs/56: auto-install dependency skill (opt-in, default off) —
+    // best-effort; kegagalan tidak pernah menggagalkan startup.
+    unawaited(rt.skillDeps.ensureAll());
+
     return rt;
   }
 

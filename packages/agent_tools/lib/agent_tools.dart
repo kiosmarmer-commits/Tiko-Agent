@@ -33,6 +33,7 @@ export 'src/web_search.dart';
 export 'src/mcp/transport.dart';
 export 'src/mcp/stdio_client.dart';
 export 'src/mcp/registry_mcp.dart';
+export 'src/mcp/mcp_runtime_connect.dart';
 export 'src/mcp/registry_client.dart';
 export 'src/mcp/mcp_guard.dart';
 export 'src/subagent.dart';
