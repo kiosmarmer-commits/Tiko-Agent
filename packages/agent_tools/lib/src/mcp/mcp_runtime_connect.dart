@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+import '../registry.dart';
 import '../sandbox.dart';
 import 'registry_mcp.dart';
 

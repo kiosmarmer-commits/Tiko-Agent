@@ -158,7 +158,7 @@ class ToolForge {
     required void Function(Tool tool) registerTool,
   }) async {
     final path = persistPath;
-    if (path == null) return (restored: 0, skipped: const []);
+    if (path == null) return (restored: 0, skipped: const <String>[]);
     final List<dynamic> raw;
     try {
       raw = jsonDecode(File(path).readAsStringSync()) as List<dynamic>;
