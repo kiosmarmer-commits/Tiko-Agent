@@ -13,6 +13,21 @@ wajib.
 
 ### Added
 
+- **Menutup celah wiring tool runtime** (docs/56):
+  (1) katalog forged tool persisten (`ToolForge.persistPath` →
+  `data/forged_tools.json`) — tool buatan agent bertahan lintas restart dan
+  dipulihkan hanya setelah lulus ulang contract tests (fail-closed, event
+  `forge.restored` dengan daftar dilewati yang jujur);
+  (2) tool `mcp_connect` — hubungkan server MCP baru saat runtime
+  (stdio wajib sandbox, http wajib https, allowlist eksplisit wajib,
+  screening/rug-pull loader yang sama) dengan persist `data/mcp_runtime_servers.json`
+  dan reconnect otomatis di `startMcp`; `mcp_disconnect` menutup klien dan
+  mencabut proxy tool via `ToolRegistry.unregisterWhere`;
+  (3) dependency skill opt-in (`skills.auto_install_deps`, default off) —
+  perintah `deps:` frontmatter SKILL.md dijalankan sekali per versi skill di
+  sandbox, marker `data/skill_deps/`, event `skill.deps_installed/failed/skipped`
+  jujur, tanpa pernah menggagalkan skill atau startup.
+
 - **Circuit breaker job scheduler** (docs/55): knob `agent.job_max_failure_streak`
   (default 0 = off) — job yang gagal run berturut-turut mencapai cap di-pause
   otomatis (tidak diklaim lagi tick berikutnya), event `job.auto_paused`

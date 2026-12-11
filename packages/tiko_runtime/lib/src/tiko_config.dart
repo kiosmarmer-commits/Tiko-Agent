@@ -1360,6 +1360,7 @@ class TikoConfig {
     this.mcpServers = const [],
     this.oauthConnections = const {},
     this.mcpAnswerServerRequests = false,
+    this.skillsAutoInstallDeps = false,
     this.mcpLazySchemas = false,
     this.mcpAllowFlaggedTools = false,
     this.mcpLazyStart = false,
@@ -1593,6 +1594,13 @@ class TikoConfig {
   /// Opt-in (C2): jawab request JSON-RPC ber-ID yang diinisiasi server MCP
   /// HTTP via GET SSE. Default false — request hanya dicatat (fail-closed).
   final bool mcpAnswerServerRequests;
+
+  /// docs/56: auto-install dependency skill (`skills.auto_install_deps`,
+  /// default false). Bila aktif, perintah `deps:` di frontmatter SKILL.md
+  /// dijalankan SEKALI per versi skill di OS sandbox saat skill dimuat;
+  /// tanpa sandbox atau gagal = dilewati dengan event jujur (skill tetap
+  /// dimuat — dependency mungkin belum tersedia).
+  final bool skillsAutoInstallDeps;
 
   /// Mode lazy schema proxy tool MCP (hemat token, gaya MCP-Zero):
   /// deskripsi ringkas + argumen bebas; server memvalidasi skema penuh.
@@ -2695,6 +2703,17 @@ class TikoConfig {
         ? rawAnswerServerRequests
         : false;
 
+    // ---- skills.auto_install_deps (docs/56) ----
+    final skillsSec = sec('skills');
+    final rawAutoDeps = skillsSec['auto_install_deps'];
+    if (rawAutoDeps != null && rawAutoDeps is! bool) {
+      issues.add(const ConfigIssue(
+        'skills.auto_install_deps',
+        'harus boolean',
+      ));
+    }
+    final skillsAutoInstallDeps = rawAutoDeps is bool ? rawAutoDeps : false;
+
     final rawLazySchemas = mcp['lazy_schemas'];
     if (rawLazySchemas != null && rawLazySchemas is! bool) {
       issues.add(const ConfigIssue('mcp.lazy_schemas', 'harus boolean'));
@@ -3449,6 +3468,7 @@ class TikoConfig {
       a2uiOpenUrlAllow: strList(a2ui['open_url_allow'], const []),
       mcpServers: mcpServers,
       mcpAnswerServerRequests: mcpAnswerServerRequests,
+      skillsAutoInstallDeps: skillsAutoInstallDeps,
       mcpLazySchemas: mcpLazySchemas,
       mcpAllowFlaggedTools: mcpAllowFlaggedTools,
       mcpLazyStart: mcpLazyStart,
@@ -5163,6 +5183,8 @@ a2ui:
   open_url_allow: []
 mcp:
   servers: []
+skills:
+  auto_install_deps: false
 decision:
   enabled: false
   base_url: "https://api.typesafe.ai"

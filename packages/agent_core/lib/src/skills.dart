@@ -28,6 +28,7 @@ class Skill {
     this.contextFork = false,
     this.preload = const [],
     this.disableModelInvocation = false,
+    this.deps = const [],
   });
 
   final String slug;
@@ -59,6 +60,11 @@ class Skill {
   final List<String> preload;
   final bool disableModelInvocation;
 
+  /// docs/56: perintah dependency skill (frontmatter `deps:`) — mis.
+  /// `pip install requests`. Tidak dijalankan otomatis kecuali config
+  /// `skills.auto_install_deps` aktif; eksekusi selalu di sandbox.
+  final List<String> deps;
+
   double get successRate => uses == 0 ? 0 : successes / uses;
 
   String get promptDescription =>
@@ -81,6 +87,7 @@ class Skill {
     if (contextFork) 'context': 'fork',
     if (preload.isNotEmpty) 'preload': preload,
     if (disableModelInvocation) 'disable_model_invocation': true,
+    if (deps.isNotEmpty) 'deps': deps,
   };
 }
 
@@ -159,6 +166,7 @@ class SkillParser {
       preload: parseList(meta['preload']),
       disableModelInvocation:
           (meta['disable_model_invocation'] ?? '').trim() == 'true',
+      deps: parseList(meta['deps']),
     );
   }
 

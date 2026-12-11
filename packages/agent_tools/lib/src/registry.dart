@@ -34,6 +34,22 @@ class ToolRegistry {
 
   Tool? get(String name) => _tools[name];
 
+  /// Menghapus tool terdaftar yang namanya lolos [test] (docs/56): dipakai
+  /// `mcp_disconnect` untuk mencabut proxy tool server runtime yang
+  /// ditutup. Mengembalikan daftar nama yang dihapus; tool disabled ikut
+  /// dibersihkan. Tidak menghapus tool di luar hasil [test].
+  List<String> unregisterWhere(bool Function(String name) test) {
+    final removed = <String>[
+      for (final name in _tools.keys)
+        if (test(name)) name,
+    ];
+    for (final name in removed) {
+      _tools.remove(name);
+      _disabled.remove(name);
+    }
+    return removed;
+  }
+
   /// Snapshot tool berdaftar saat ini (dipakai integrasi IDE/ACP agar
   /// tool yang dimuat belakangan — MCP/script — tetap terlihat).
   /// Tool disabled disembunyikan.

@@ -329,6 +329,16 @@ class ToolOps {
       knownIds.add(bundleServer['id']);
       servers.add(bundleServer);
     }
+    // docs/56: katalog server MCP yang dihubungkan agent saat runtime
+    // (mcp_connect) di-reconnect otomatis — dedup by id, config menang.
+    final runtimeCatalog = McpRuntimeCatalog(
+      p.join(_rt.dataDir, 'mcp_runtime_servers.json'),
+    );
+    for (final runtimeServer in runtimeCatalog.load()) {
+      if (knownIds.contains(runtimeServer['id'])) continue;
+      knownIds.add(runtimeServer['id']);
+      servers.add(runtimeServer);
+    }
     return _rt.mcpLoader.loadServers(servers);
   }
 }
