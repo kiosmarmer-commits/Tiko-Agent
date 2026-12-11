@@ -63,6 +63,8 @@ class Scheduler {
     this.onDelivered,
     this.onDeliveryRetry,
     this.onDeliveryFailed,
+    this.maxJobFailureStreak = 0,
+    this.onJobAutoPaused,
   });
 
   final JobStore store;
@@ -84,6 +86,17 @@ class Scheduler {
       onDeliveryRetry;
   final void Function(Job job, String runId, int attempts, Object error)?
       onDeliveryFailed;
+
+  /// Circuit breaker (docs/55): bila > 0, job yang gagal run berturut-turut
+  /// mencapai [maxJobFailureStreak] di-pause otomatis (tidak diklaim lagi
+  /// tick berikutnya) sampai resume manual — mencegah retry tiap tick (20s)
+  /// tanpa henti untuk job yang gagal permanen. 0 (default) = off —
+  /// perilaku at-least-once tanpa batas seperti sebelumnya.
+  final int maxJobFailureStreak;
+
+  /// Dipanggil tepat setelah job di-pause otomatis oleh circuit breaker;
+  /// [streak] = jumlah kegagalan berturut-turut saat pause dipicu.
+  final void Function(Job job, int streak, Object error)? onJobAutoPaused;
 
   Timer? _timer;
   final _runningIds = <String>{};
@@ -207,6 +220,19 @@ class Scheduler {
           await store.releaseRun(job.id);
         } catch (e) {
           stderr.writeln('scheduler: releaseRun gagal: $e');
+        }
+        // Circuit breaker (docs/55): capai cap streak gagal → pause otomatis
+        // agar tick berikutnya tidak mengklaim ulang job yang gagal permanen.
+        // Resume manual mereset streak (JobStore.update/setPaused).
+        if (maxJobFailureStreak > 0 && job.failureStreak >= maxJobFailureStreak) {
+          try {
+            store.update(job.id, paused: true);
+          } catch (e) {
+            stderr.writeln('scheduler: auto-pause gagal: $e');
+          }
+          try {
+            onJobAutoPaused?.call(job, job.failureStreak, error);
+          } catch (_) {} // best-effort
         }
         try { onError?.call(job, error); } catch (_) {} // best-effort
       } finally {

@@ -602,7 +602,13 @@ class JobStore {
       job.userKey = userKey.trim();
     }
     if (enabled != null) job.enabled = enabled;
-    if (paused != null) job.paused = paused;
+    if (paused != null) {
+      final wasPaused = job.paused;
+      job.paused = paused;
+      // Resume eksplisit = mulai bersih: streak gagal direset agar circuit
+      // breaker tidak langsung mem-pause ulang pada satu run berikutnya.
+      if (wasPaused && !paused) job.failureStreak = 0;
+    }
     if (skill != null) {
       final trimmed = skill.trim();
       if (trimmed == 'all') {
@@ -721,7 +727,10 @@ class JobStore {
   Job? setPaused(String id, bool value) {
     final job = _jobs[id];
     if (job == null) return null;
+    final wasPaused = job.paused;
     job.paused = value;
+    // Resume eksplisit = mulai bersih (paritas dengan [update]).
+    if (wasPaused && !value) job.failureStreak = 0;
     unawaitedSave();
     return job;
   }
