@@ -175,7 +175,7 @@ class ToolForge {
         continue;
       }
       if (hasTool(def.name) || isInstalled(def.name)) continue;
-      if (sandbox == null) {
+      if (sandbox == null && _commandRunner == null) {
         skipped.add('${def.name}: sandbox tidak tersedia (fail-closed)');
         continue;
       }

@@ -62,16 +62,9 @@ class SkillDepsInstaller {
           break;
         }
         try {
+          // SandboxRunner.run non-nullable: gagal eksekusi = exception
+          // (ditangkap di bawah), bukan null.
           final result = await sb.run(argv, timeout: const Duration(minutes: 5));
-          if (result == null) {
-            ok = false;
-            _rt.events.emit('skill.deps_failed', {
-              'skill': skill.slug,
-              'dep_index': i,
-              'error': 'sandbox tidak dapat mengeksekusi (fail-closed)',
-            });
-            break;
-          }
           if (result.exitCode != 0) {
             ok = false;
             _rt.events.emit('skill.deps_failed', {

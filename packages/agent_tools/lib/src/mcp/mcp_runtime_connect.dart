@@ -45,7 +45,9 @@ class McpRuntimeCatalog {
   }
 
   void add(Map<String, dynamic> cfg) {
-    final servers = load()..removeWhere((s) => s['id'] == cfg['id']);
+    // Copy eksplisit: load() bisa mengembalikan list unmodifiable (const [])
+    // saat katalog belum ada.
+    final servers = [...load()]..removeWhere((s) => s['id'] == cfg['id']);
     servers.add(cfg);
     save(servers);
   }
