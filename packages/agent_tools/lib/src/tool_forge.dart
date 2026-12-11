@@ -163,7 +163,9 @@ class ToolForge {
     try {
       raw = jsonDecode(File(path).readAsStringSync()) as List<dynamic>;
     } catch (_) {
-      return (restored: 0, skipped: const ['katalog tidak terbaca (abaikan)']);
+      // Katalog belum ada / tidak terbaca = kondisi normal (kosong) —
+      // bukan sesuatu yang perlu dilaporkan sebagai skip.
+      return (restored: 0, skipped: const <String>[]);
     }
     var restored = 0;
     final skipped = <String>[];

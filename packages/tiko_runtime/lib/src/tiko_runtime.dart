@@ -2332,7 +2332,9 @@ class TikoRuntime {
         registerTool: rt.registry.register,
       )
           .then((r) {
-        if (r.restored > 0 || r.skipped.isNotEmpty) {
+        // Event hanya bila ada tool yang benar-benar dipulihkan — katalog
+        // kosong adalah kondisi normal dan tidak boleh berisik di event bus.
+        if (r.restored > 0) {
           rt.events.emit('forge.restored', {
             'restored': r.restored,
             if (r.skipped.isNotEmpty) 'skipped': r.skipped,
