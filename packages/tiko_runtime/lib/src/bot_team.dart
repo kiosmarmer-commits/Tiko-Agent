@@ -1334,6 +1334,44 @@ extension BotTeamWiring on TikoRuntime {
     // `agent.team_max_slot_chars` (default 0 = off).
     final slotCap = maxSlotChars ?? config.teamMaxSlotChars;
 
+    // docs/59 — auto-tune (default off dua lapis): evaluasi kandidat elevasi
+    // knob orkestra untuk run ini. Elevasi in-memory, tidak pernah mengubah
+    // config global; operator SELALU menang (fitur yang sudah on via config
+    // tidak dikandidatkan). Event jujur untuk setiap aktivasi/skip.
+    final tuner = autoTuner;
+    AutoTuneEvaluation? tuneEval;
+    if (tuner != null) {
+      try {
+        tuneEval = tuner.evaluateForTeamRun(goal: goalTrim, alreadyOn: {
+          if (config.teamReplanMax > 0) AutoFeature.teamReplan,
+          if (config.teamMailbox) AutoFeature.teamMailbox,
+          if (config.teamNested) AutoFeature.teamNested,
+          if (config.teamVerifyConcurrent) AutoFeature.teamVerifyConcurrent,
+        });
+        final grant = tuneEval.grant;
+        if (grant.activated.isNotEmpty) {
+          events.emit('team.autotune', {
+            'run_id': runId,
+            'features': [
+              for (final f in grant.activated) autoFeatureName(f),
+            ],
+            'reasons': {
+              for (final e in grant.reasons.entries)
+                autoFeatureName(e.key): e.value,
+            },
+          });
+        } else if (tuneEval.skippedReason != null) {
+          events.emit('team.autotune_skipped', {
+            'run_id': runId,
+            'reason': tuneEval.skippedReason,
+          });
+        }
+      } catch (_) {
+        tuneEval = null;
+      } // best-effort: auto-tune tidak pernah menggagalkan run tim
+    }
+    final grant0 = tuneEval?.grant ?? AutoTuneGrant.off;
+
     Future<ChatRunResult> memberTurn(
       AgentSpec agent,
       String slot,
@@ -1420,10 +1458,27 @@ extension BotTeamWiring on TikoRuntime {
       workspacePath: workspace,
       maxConcurrency: maxConcurrency.clamp(1, 8).toInt(),
       maxSlotChars: slotCap,
-      maxReplans: config.teamReplanMax,
-      enableMailbox: config.teamMailbox,
-      allowSubteams: config.teamNested,
-      verifyConcurrent: config.teamVerifyConcurrent,
+      // docs/59 — elevasi auto-tune: operator tetap menang, elevasi hanya
+      // mengisi knob yang masih 0/false untuk run ini (in-memory).
+      maxReplans: effectiveTeamReplanMax(
+        configured: config.teamReplanMax,
+        grant: grant0,
+      ),
+      enableMailbox: effectiveTeamFlag(
+        configured: config.teamMailbox,
+        grant: grant0,
+        feature: AutoFeature.teamMailbox,
+      ),
+      allowSubteams: effectiveTeamFlag(
+        configured: config.teamNested,
+        grant: grant0,
+        feature: AutoFeature.teamNested,
+      ),
+      verifyConcurrent: effectiveTeamFlag(
+        configured: config.teamVerifyConcurrent,
+        grant: grant0,
+        feature: AutoFeature.teamVerifyConcurrent,
+      ),
       emitEvent: (type, data) {
         events.emit(type, data);
         _feedSwarm(runId, type, data);
@@ -1463,6 +1518,15 @@ extension BotTeamWiring on TikoRuntime {
       'success': result.success,
       'nodes': result.nodeRecords.length,
     });
+    try {
+      // docs/59 — sinyal untuk heuristik run berikutnya; kegagalan run
+      // menjadi kandidat re-plan otomatis (budget + cooldown tetap berlaku).
+      tuner?.recordTeamRun(
+        success: result.success,
+        failedNodes: result.nodeRecords.where((r) => !r.ok).length,
+        nodeCount: result.nodeRecords.length,
+      );
+    } catch (_) {} // best-effort
     try {
       // Laporan adalah data terbaik — kegagalan filesystem tidak boleh
       // menggagalkan hasil orkestra yang sudah selesai dihitung.

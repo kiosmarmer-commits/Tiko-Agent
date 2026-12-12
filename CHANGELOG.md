@@ -22,6 +22,15 @@ wajib.
 
 ### Added
 
+- **Auto-tune heuristik fitur orkestra** (docs/59, default off dua lapis):
+  lapis elevasi otomatis di atas knob operator — heuristik deterministik goal
+  (multi-tahap/kolaborasi/nested/verifikasi) + riwayat run tim gagal
+  meng-elevate `team_replan`/`team_mailbox`/`team_nested`/
+  `team_verify_concurrent`/`plan_execute` per run/turn (in-memory, operator
+  selalu menang, budget sesi + cooldown per fitur, event jujur
+  `team.autotune`/`team.autotune_skipped`); tool `autotune`
+  (`status`/`request`, fail-closed, hanya terdaftar bila master on) untuk
+  permintaan elevasi oleh LLM.
 - **Orkestra tim lanjutan** (docs/58, semua default-off): re-plan otomatis
   DAG lanjutan saat node gagal (`agent.team_replan_max`, planner dipanggil
   ulang dengan konteks sukses/gagal eksplisit); mailbox antar-peer bounded
