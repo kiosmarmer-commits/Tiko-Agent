@@ -607,7 +607,7 @@ class AgentLoop {
                 _lastToolTraces.where((t) => t.isError).length,
           ),
         );
-      } catch (_) {} // fail-open: adaptasi gagal = perilaku lama
+      } catch (_) {} // best-effort + fail-open: adaptasi gagal = perilaku lama
     }
     final routeModel = route.model;
     if (routeModel != null && routeModel.isNotEmpty) {
@@ -1354,7 +1354,7 @@ class AgentLoop {
         loopDetected: _lastTurnEndReason == 'loop_detected',
         errors: _lastToolTraces.where((t) => t.isError).length,
       );
-    } catch (_) {} // observability tidak boleh menggagalkan turn
+    } catch (_) {} // best-effort: observability tidak boleh menggagalkan turn
     trace.span(success ? 'done' : 'fail');
     metrics?.recordTask(success: success, latencyMs: sw.elapsedMilliseconds);
 

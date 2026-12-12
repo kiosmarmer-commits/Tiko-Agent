@@ -64,7 +64,7 @@ Future<LongMemEvalResult> runLongMemEval({
         } else {
           hits = await memory.search(q.question, k: topK);
         }
-      } catch (_) {} // retrieval gagal: lanjut tanpa konteks
+      } catch (_) {} // best-effort: retrieval gagal lanjut tanpa konteks
       final context = hits.isEmpty
           ? '(tidak ada konteks)'
           : hits.map((h) => '- ' + h.text).join('\n');
@@ -75,7 +75,7 @@ Future<LongMemEvalResult> runLongMemEval({
           q.question;
       final answer = await _collect(llm, prompt);
       if (_matches(answer, q.answer)) correct++;
-    } catch (_) {} // satu soal gagal bukan kegagalan benchmark
+    } catch (_) {} // best-effort: satu soal gagal bukan kegagalan benchmark
   }
   return LongMemEvalResult(total: questions.length, correct: correct);
 }
