@@ -22,6 +22,13 @@ wajib.
 
 ### Added
 
+- **Orkestra tim lanjutan** (docs/58, semua default-off): re-plan otomatis
+  DAG lanjutan saat node gagal (`agent.team_replan_max`, planner dipanggil
+  ulang dengan konteks sukses/gagal eksplisit); mailbox antar-peer bounded
+  (tool `team_mail_send` + suntik inbox saat node mulai,
+  `agent.team_mailbox`); team of teams kedalaman-1 (`agent.team_nested`,
+  nested run gagal → node gagal jujur); review+verify paralel dan ekstraksi
+  bukti kegagalan verifikasi di isolate (`agent.team_verify_concurrent`).
 - **Menutup celah wiring tool runtime** (docs/56):
   (1) katalog forged tool persisten (`ToolForge.persistPath` →
   `data/forged_tools.json`) — tool buatan agent bertahan lintas restart dan
