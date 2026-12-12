@@ -800,6 +800,50 @@ class AdversarialTwinCfg {
   final bool autoOnHighRisk;
 }
 
+/// docs/59 — section `autotune:` — auto-tune heuristik fitur orkestra.
+///
+/// Dua lapis default-off: master `enabled` DAN tiap sub-flag fitur. Bila
+/// keduanya tidak diaktifkan operator, tuner tidak pernah elevate apa pun
+/// (fail-closed). Hanya fitur non-keamanan yang dapat di-whitelist; knob
+/// keamanan (sandbox, private network, flagged tools) tidak tersentuh.
+/// Elevasi berlaku in-memory per sesi runtime dan tidak pernah persist.
+class AutoTuneCfg {
+  const AutoTuneCfg({
+    this.enabled = false,
+    this.teamReplan = false,
+    this.teamMailbox = false,
+    this.teamNested = false,
+    this.teamVerifyConcurrent = false,
+    this.planExecute = false,
+    this.maxActivationsPerSession = 8,
+    this.cooldownSec = 300,
+    this.teamReplanMaxElevated = 1,
+  });
+
+  /// Master switch — default off. Tanpa ini tuner pasif total.
+  final bool enabled;
+
+  /// Whitelist per fitur (semua default off): tanpa sub-flag, fitur tidak
+  /// akan pernah di-elevate meski master on.
+  final bool teamReplan;
+  final bool teamMailbox;
+  final bool teamNested;
+  final bool teamVerifyConcurrent;
+
+  /// plan-then-execute otomatis per turn (docs/53) bila whitelist +/atau
+  /// LLM meminta via tool `autotune`.
+  final bool planExecute;
+
+  /// Budget elevasi per sesi runtime (in-memory, reset saat restart).
+  final int maxActivationsPerSession;
+
+  /// Cooldown per fitur antar-elevasi (detik).
+  final int cooldownSec;
+
+  /// Nilai `maxReplans` saat team_replan di-elevate (1..2).
+  final int teamReplanMaxElevated;
+}
+
 /// Fase 55 — Voice wiring (docs/23 §5b.6): section `voice:`. Default OFF
 /// (`tts_provider` kosong). Kunci API hanya via referensi env `env:VAR`.
 class VoiceCfg {
@@ -1432,6 +1476,7 @@ class TikoConfig {
     this.agentVoiGate = true,
     this.agentVoiGateEnforce = false,
     this.adversarialTwin = const AdversarialTwinCfg(),
+    this.autoTune = const AutoTuneCfg(),
     this.agentDeliberation = true,
     this.voice = const VoiceCfg(),
     this.agentAutoTitle = true,
@@ -1842,6 +1887,9 @@ class TikoConfig {
   /// Fase 53 — S12 (docs/33 §5): kembar adversarial (LLM kedua menyerang
   /// draft); default OFF — panggilan berbiaya, opt-in eksplisit.
   final AdversarialTwinCfg adversarialTwin;
+
+  /// docs/59 — auto-tune heuristik fitur orkestra (default off dua lapis).
+  final AutoTuneCfg autoTune;
 
   /// Fase 55 — deliberasi berbudget (docs/33 item #4): keputusan
   /// reasoning-effort deterministik dari mode task + tekanan kredit.
@@ -3673,6 +3721,7 @@ class TikoConfig {
       agentVoiGateEnforce: root['agent'] is YamlMap &&
           (root['agent'] as YamlMap)['voi_gate_enforce'] == true,
       adversarialTwin: _parseAdversarialTwin(root),
+      autoTune: _parseAutoTune(root),
       agentDeliberation: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['deliberation'] != false
           : true,
@@ -4605,6 +4654,32 @@ class TikoConfig {
               .clamp(0.0, 1.0)
           : 0.15,
       autoOnHighRisk: sec['auto_on_high_risk'] == true,
+    );
+  }
+
+  /// docs/59 — section `autotune:` (default off dua lapis). Fail-closed:
+  /// nilai invalid diabaikan (fallback default), tidak pernah throw.
+  static AutoTuneCfg _parseAutoTune(YamlMap root) {
+    final sec = root['autotune'];
+    if (sec is! YamlMap) return const AutoTuneCfg();
+    int intVal(Object? v, int def, {int? min, int? max}) {
+      if (v is int && (min == null || v >= min) && (max == null || v <= max)) {
+        return v;
+      }
+      return def;
+    }
+    return AutoTuneCfg(
+      enabled: sec['enabled'] == true,
+      teamReplan: sec['team_replan'] == true,
+      teamMailbox: sec['team_mailbox'] == true,
+      teamNested: sec['team_nested'] == true,
+      teamVerifyConcurrent: sec['team_verify_concurrent'] == true,
+      planExecute: sec['plan_execute'] == true,
+      maxActivationsPerSession:
+          intVal(sec['max_activations_per_session'], 8, min: 1, max: 64),
+      cooldownSec: intVal(sec['cooldown_sec'], 300, min: 0, max: 86400),
+      teamReplanMaxElevated:
+          intVal(sec['team_replan_max_elevated'], 1, min: 1, max: 2),
     );
   }
 

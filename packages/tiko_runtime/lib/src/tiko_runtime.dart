@@ -60,6 +60,7 @@ import 'script_repair_advisor.dart';
 import 'config_store.dart';
 import 'swarm_control.dart';
 import 'tiko_config.dart';
+import 'feature_autotune.dart';
 import 'capability.dart';
 import 'event_bus.dart';
 import 'a2ui_bridge.dart';
@@ -916,6 +917,25 @@ class TikoRuntime {
       SwarmControl(persistPath: p.join(dataDir, 'swarm', 'snapshot.json'));
   final CapabilityVault capabilities;
   final EventBus events = EventBus();
+
+  /// docs/59 — Auto-tune heuristik fitur orkestra (default off dua lapis).
+  /// In-memory per sesi runtime; null bila `autotune.enabled` false — tanpa
+  /// itu tidak ada elevasi maupun tool `autotune` (fail-closed).
+  late final FeatureAutoTuner? autoTuner = config.autoTune.enabled
+      ? FeatureAutoTuner(
+          settings: AutoTuneSettings.fromCfg(config.autoTune),
+          emit: (type, data) => events.emit(type, data),
+        )
+      : null;
+
+  /// docs/59 — plan-then-execute otomatis (docs/53): operator whitelist
+  /// `autotune.plan_execute` ATAU LLM meminta via tool `autotune`.
+  /// In-memory, tidak pernah persist.
+  bool get autoPlanExecuteActive {
+    final t = autoTuner;
+    if (t == null) return false;
+    return t.wantsPlanExecute;
+  }
 
   /// A1 — jurnal tool durabel (docs/35 §2): pasangan begin/end per eksekusi
   /// tool, survive crash; entri unfinished terdeteksi saat restart.
@@ -1872,6 +1892,14 @@ class TikoRuntime {
         if (twin != null) {
           rt.registry.register(AdversarialTwinTool(twin, rt.events));
         }
+      }
+    }
+    // docs/59 — tool `autotune` hanya bila master auto-tune on (fail-closed):
+    // tanpa itu LLM tidak punya jalur meminta elevasi fitur apa pun.
+    if (cfg.autoTune.enabled) {
+      final at = rt.autoTuner;
+      if (at != null) {
+        rt.registry.register(AutoTuneTool(at));
       }
     }
     // RAG-03 (audit 2026-11-28 §6.3): telemetry kegagalan embedding —
@@ -4547,7 +4575,10 @@ class TikoRuntime {
           strategyRetryAttempts: config.agentRetryStrategyAttempts,
           // Token-efficiency Batch C (docs/53): scaffold rencana in-loop
           // untuk turn berbutuh tool (opt-in, fail-open).
-          planThenExecute: config.agentPlanThenExecute,
+          // docs/59 — elevasi otomatis plan-then-execute (default config
+          // operator tetap menang; elevasi hanya menambah saat false).
+          planThenExecute:
+              config.agentPlanThenExecute || autoPlanExecuteActive,
           planThenExecuteMaxSteps: config.agentPlanThenExecuteMaxSteps,
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
