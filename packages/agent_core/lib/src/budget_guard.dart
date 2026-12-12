@@ -46,10 +46,19 @@ class BudgetGuard {
   int _promptTokens = 0;
   int _completionTokens = 0;
 
+  /// GAP-1 (docs/42): rincian token prompt-cache provider-side turn ini
+  /// (0 bila provider tidak melaporkan cache).
+  int get cacheReadTokens => _cacheReadTokens;
+  int get cacheWriteTokens => _cacheWriteTokens;
+  int _cacheReadTokens = 0;
+  int _cacheWriteTokens = 0;
+
   void addTokens(TokenUsage u) {
     _promptTokens += u.prompt;
     _completionTokens += u.completion;
     _tokens += u.total > 0 ? u.total : (u.prompt + u.completion);
+    _cacheReadTokens += u.cacheRead;
+    _cacheWriteTokens += u.cacheWrite;
   }
 
   bool get exceeded {
