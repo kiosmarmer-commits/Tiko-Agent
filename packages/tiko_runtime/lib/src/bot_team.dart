@@ -248,6 +248,9 @@ BotTeamPlan? parseBotTeamPlan(
         agentId: (agentId == null || agentId.isEmpty) ? null : agentId,
         dependsOn: [for (final d in node.dependsOn) d.trim()]
           ..removeWhere((d) => d.isEmpty),
+        // docs/58: metadata planner (mis. `subteam: true`) harus ikut —
+        // sebelumnya hilang sehingga penanda subteam tidak pernah terbaca.
+        metadata: node.metadata,
       ));
     } on ArgumentError {
       return null;
