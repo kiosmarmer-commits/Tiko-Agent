@@ -245,16 +245,16 @@ void main() {
 
   group('GAP-5: subagent budget', () {
     test('allowsMore, addUsage, compactResult jujur', () {
-      final b = SubagentBudget(maxTokensPerAgent: 100, maxResultChars: 50);
+      final b = SubagentTokenBudget(maxTokensPerAgent: 100, maxResultChars: 50);
       expect(b.allowsMore('a1'), isTrue);
       b.addUsage('a1', const TokenUsage(prompt: 60, completion: 60));
       expect(b.allowsMore('a1'), isFalse);
       final long = List.filled(200, 'x').join();
       final compacted = b.compactResult(long);
       expect(compacted.length, lessThan(long.length));
-      expect(compacted.contains('SubagentBudget'), isTrue);
+      expect(compacted.contains('SubagentTokenBudget'), isTrue);
       // tanpa cap: apa adanya
-      expect(SubagentBudget().compactResult(long), long);
+      expect(SubagentTokenBudget().compactResult(long), long);
     });
   });
 

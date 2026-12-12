@@ -391,9 +391,9 @@ class TeamOrchestrator {
 
   /// GAP-5 (docs/42): cap token per-subagent + kompaksi hasil (null = off).
   /// Node di luar cap di-skip dengan TaskResult gagal yang jelas; hasil
-  /// node dikompaksi via [SubagentBudget.compactResult] sebelum masuk
-  /// blackboard. Host melaporkan usage nyata via [SubagentBudget.addUsage].
-  final SubagentBudget? subagentBudget;
+  /// node dikompaksi via [SubagentTokenBudget.compactResult] sebelum masuk
+  /// blackboard. Host melaporkan usage nyata via [SubagentTokenBudget.addUsage].
+  final SubagentTokenBudget? subagentBudget;
 
   Future<TeamRunResult> run(
     TaskGraph graph, {

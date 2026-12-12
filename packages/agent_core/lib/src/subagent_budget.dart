@@ -7,8 +7,8 @@ import 'models.dart';
 /// [TeamOrchestrator.subagentBudget]) (1) cap kumulatif token per agent id
 /// (host melaporkan usage via [addUsage]), dan (2) kompaksi hasil jujur
 /// sebelum ditulis ke blackboard / dikonsumsi node hilir.
-class SubagentBudget {
-  SubagentBudget({this.maxTokensPerAgent = 0, this.maxResultChars = 0});
+class SubagentTokenBudget {
+  SubagentTokenBudget({this.maxTokensPerAgent = 0, this.maxResultChars = 0});
 
   /// Cap kumulatif token per agent id. 0 = tanpa cap (default off).
   final int maxTokensPerAgent;
@@ -45,7 +45,7 @@ class SubagentBudget {
         omitted.toString() +
         ' karakter dari total ' +
         result.length.toString() +
-        ' oleh SubagentBudget]...\n' +
+        ' oleh SubagentTokenBudget]...\n' +
         result.substring(result.length - tailLen);
   }
 
