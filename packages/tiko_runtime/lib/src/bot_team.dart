@@ -248,6 +248,9 @@ BotTeamPlan? parseBotTeamPlan(
         agentId: (agentId == null || agentId.isEmpty) ? null : agentId,
         dependsOn: [for (final d in node.dependsOn) d.trim()]
           ..removeWhere((d) => d.isEmpty),
+        // docs/58: metadata planner (mis. `subteam: true`) harus ikut —
+        // sebelumnya hilang sehingga penanda subteam tidak pernah terbaca.
+        metadata: node.metadata,
       ));
     } on ArgumentError {
       return null;
@@ -306,6 +309,8 @@ class BotTeamRunResult {
     this.verifyExitCode,
     this.tokensUsed = 0,
     this.toolCallCount = 0,
+    this.replanCount = 0,
+    this.mailStats = const {},
   });
 
   final String runId;
@@ -323,6 +328,14 @@ class BotTeamRunResult {
   final int? verifyExitCode;
   final int tokensUsed;
   final int toolCallCount;
+
+  /// Re-plan otomatis (docs/58): berapa kali planner dipanggil ulang dan
+  /// DAG lanjutannya sukses dieksekusi. 0 = tanpa replan (default off).
+  final int replanCount;
+
+  /// Statistik mailbox antar-peer (docs/58): sent/rejected/pending.
+  /// Kosong bila knob off.
+  final Map<String, dynamic> mailStats;
 
   Map<String, dynamic> toJson() => {
         'run_id': runId,
@@ -346,6 +359,8 @@ class BotTeamRunResult {
         if (verifyExitCode != null) 'verify_exit_code': verifyExitCode,
         'tokens_used': tokensUsed,
         'tool_call_count': toolCallCount,
+        if (replanCount > 0) 'replan_count': replanCount,
+        if (mailStats.isNotEmpty) 'mail_stats': mailStats,
       };
 }
 
@@ -363,6 +378,185 @@ typedef BotTeamMemberTurn = Future<ChatRunResult> Function(
 /// Dekomposisi tujuan → rencana (planner tanpa tool; teks JSON).
 typedef BotTeamPlannerTurn = Future<ChatRunResult> Function(String prompt);
 
+/// Satu pesan antar-peer dalam run tim (docs/58).
+class TeamMail {
+  const TeamMail({
+    required this.from,
+    required this.to,
+    required this.text,
+    required this.sentAtMs,
+  });
+
+  final String from;
+  final String to;
+  final String text;
+  final int sentAtMs;
+}
+
+/// Kotak pesan antar-node untuk satu run tim (docs/58). Fail-closed dan
+/// bounded: hanya node yang ada di rencana yang bisa jadi tujuan, kapasitas
+/// per tujuan terbatas, teks dibatasi, dan setiap penolakan mengembalikan
+/// alasan jujur (bukan senyap). Pesan diterima node tujuan disuntikkan ke
+/// prompt saat node mulai — pesan ke node yang sudah selesai ditolak.
+class TeamMailbox {
+  TeamMailbox({
+    required List<String> nodeIds,
+    this.perNodeCap = 8,
+    this.maxTextChars = 4000,
+  }) : _known = Set<String>.of(nodeIds);
+
+  final Set<String> _known;
+  final Set<String> _finished = {};
+  final int perNodeCap;
+  final int maxTextChars;
+  final Map<String, List<TeamMail>> _pending = {};
+  int sent = 0;
+  int rejected = 0;
+
+  bool knows(String nodeId) => _known.contains(nodeId);
+
+  void markFinished(String nodeId) => _finished.add(nodeId);
+
+  void registerNodes(Iterable<String> ids) => _known.addAll(ids);
+
+  /// Kirim pesan; mengembalikan status jujur untuk output tool.
+  String send({
+    required String from,
+    required String to,
+    required String text,
+  }) {
+    final toTrim = to.trim();
+    final textTrim = text.trim();
+    if (textTrim.isEmpty) {
+      rejected++;
+      return 'gagal: teks pesan kosong';
+    }
+    if (textTrim.length > maxTextChars) {
+      rejected++;
+      return 'gagal: teks melebihi $maxTextChars karakter';
+    }
+    if (!_known.contains(toTrim)) {
+      rejected++;
+      return 'gagal: node tujuan "$toTrim" tidak ada di rencana run ini';
+    }
+    if (toTrim == from) {
+      rejected++;
+      return 'gagal: tidak bisa mengirim pesan ke diri sendiri';
+    }
+    if (_finished.contains(toTrim)) {
+      rejected++;
+      return 'gagal: node "$toTrim" sudah selesai dijalankan — '
+          'pesan tidak terkirim';
+    }
+    final box = _pending.putIfAbsent(toTrim, () => []);
+    if (box.length >= perNodeCap) {
+      rejected++;
+      return 'gagal: kotak pesan "$toTrim" penuh (maks $perNodeCap)';
+    }
+    box.add(TeamMail(
+      from: from,
+      to: toTrim,
+      text: textTrim,
+      sentAtMs: DateTime.now().millisecondsSinceEpoch,
+    ));
+    sent++;
+    return 'ok: pesan tersampaikan ke "$toTrim" dan akan dibaca saat node '
+        'itu mulai';
+  }
+
+  /// Ambil (dan tandai terbaca) pesan untuk [nodeId] yang belum dikonsumsi.
+  List<TeamMail> drain(String nodeId) {
+    final box = _pending.remove(nodeId);
+    if (box == null) return const [];
+    return List<TeamMail>.unmodifiable(box);
+  }
+
+  Map<String, dynamic> stats() =>
+      {'sent': sent, 'rejected': rejected, 'pending': _pending.length};
+}
+
+/// Tool komunikasi peer-to-peer antar node dalam satu run tim (docs/58).
+/// Read-only terhadap registry/sandbox; hanya menulis ke [TeamMailbox] run.
+class TeamMailSendTool implements Tool {
+  TeamMailSendTool({required this.mailbox, required this.senderNodeId});
+
+  final TeamMailbox mailbox;
+  final String senderNodeId;
+
+  @override
+  ToolSpec get spec => const ToolSpec(
+        name: 'team_mail_send',
+        description:
+            'Kirim pesan tertulis ke node lain dalam run tim yang sama. '
+            'Pesan hanya bisa dibaca node tujuan SAAT node itu mulai '
+            'dijalankan; node yang sudah selesai tidak bisa menerima '
+            'pesan lagi. Args: to (id node tujuan), text (isi pesan).',
+        inputSchema: {
+          'type': 'object',
+          'properties': {
+            'to': {
+              'type': 'string',
+              'description': 'id node tujuan',
+            },
+            'text': {
+              'type': 'string',
+              'description': 'isi pesan',
+            },
+          },
+          'required': ['to', 'text'],
+        },
+        risk: 'low',
+        timeoutSec: 5,
+        maxOutputChars: 500,
+        parallelSafe: false,
+      );
+
+  @override
+  Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final to = args['to'];
+    final text = args['text'];
+    if (to is! String || to.trim().isEmpty) {
+      return ToolResult(
+        callId: '',
+        content: 'error: "to" wajib string non-kosong',
+        isError: true,
+      );
+    }
+    if (text is! String) {
+      return ToolResult(
+        callId: '',
+        content: 'error: "text" wajib string',
+        isError: true,
+      );
+    }
+    final status = mailbox.send(from: senderNodeId, to: to, text: text);
+    return ToolResult(
+      callId: '',
+      content: status,
+      isError: status.startsWith('gagal'),
+    );
+  }
+}
+
+/// Ekstraksi garis kegagalan dari output verifikasi — FUNGSI TOP-LEVEL agar
+/// dapat dikirim ke worker isolate via [IsolatePool] (docs/58). Murni
+/// string-in/string-out, tanpa capture.
+String tikoVerifyFailureDigest(String output) {
+  final lines = output.split('\n');
+  final pattern = RegExp(
+      r'(error|fail|exception|failed|✗|✖|expected|actual)',
+      caseSensitive: false);
+  final hits = <String>[];
+  for (final line in lines) {
+    final t = line.trim();
+    if (t.isEmpty) continue;
+    if (pattern.hasMatch(t)) hits.add(t);
+    if (hits.length >= 40) break;
+  }
+  if (hits.isEmpty) return '(tidak ada baris kegagalan yang cocok pola)';
+  return hits.join('\n');
+}
+
 /// Runner orkestrasi Fase C. Murni (injected callbacks) → deterministik di
 /// test, tanpa mengenal detail router/registry host.
 class BotTeamRunner {
@@ -378,6 +572,11 @@ class BotTeamRunner {
     this.onNodeEvent,
     this.sandbox,
     this.maxSlotChars = 0,
+    this.maxReplans = 0,
+    this.enableMailbox = false,
+    this.allowSubteams = false,
+    this.verifyConcurrent = false,
+    this.subteamDepth = 0,
   }) {
     if (maxConcurrency < 1 || maxConcurrency > 8) {
       throw ArgumentError('maxConcurrency harus 1..8');
@@ -405,6 +604,32 @@ class BotTeamRunner {
   /// > 0 → slot besar jadi digest jujur + tool `team_slot_read` disuntik ke
   /// tiap turn anggota untuk baca potongan penuh on-demand.
   final int maxSlotChars;
+
+  /// Re-plan otomatis (docs/58): maksimum pengulangan planner ketika ada
+  /// node DAG yang gagal. 0 (default) = off — perilaku lama (node gagal
+  /// di-skip fail-closed, repair hanya untuk verify command) tidak berubah.
+  /// > 0 → setelah gelombang DAG selesai dengan kegagalan, planner dipanggil
+  /// ulang dengan konteks kegagalan untuk menyusun DAG lanjutan.
+  final int maxReplans;
+
+  /// Pesan antar-peer (docs/58): bila true, setiap anggota mendapat tool
+  /// `team_mail_send` dan pesan yang ditujukan ke node yang belum jalan
+  /// disuntikkan ke prompt node tersebut saat mulai. Default off.
+  final bool enableMailbox;
+
+  /// Team of teams (docs/58): bila true, node dengan metadata `subteam:
+  /// true` dieksekusi sebagai nested run tim (kedalaman maksimum 1).
+  /// Default off — node bertanda subteam dijalankan sebagai node biasa.
+  final bool allowSubteams;
+
+  /// Verifikasi paralel (docs/58): bila true, tahap review critic dan
+  /// verifikasi pertama dijalankan bersamaan (Future.wait) untuk menghemat
+  /// wall-clock. Default off — urutan lama review → verify dipertahankan.
+  final bool verifyConcurrent;
+
+  /// Kedalaman nested run tim ini (0 = run puncak). Team of teams
+  /// dibatasi kedalaman 1: nested runner selalu `allowSubteams: false`.
+  final int subteamDepth;
 
   final void Function(String type, Map<String, dynamic> data)? emitEvent;
   final void Function(String nodeId, String agentId, bool starting)?
@@ -500,60 +725,168 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
     });
 
     // ── 2. Execute DAG (wave paralel) ────────────────────────────────────
-    final orchestrator = TeamOrchestrator(
-      maxSlotChars: maxSlotChars,
-      executor: (agent, node, blackboard) async {
-        // Token-efficiency (docs/51): saat cap aktif, slot besar disimpan
-        // sebagai digest — tool baca-potongan terikat blackboard run ini
-        // disuntik ke turn anggota agar node hilir bisa tarik teks penuh
-        // on-demand. Bacaan read-only; default (cap 0) tetap tanpa tool.
-        final slotReader =
-            maxSlotChars > 0 ? TeamSlotReadTool(blackboard: blackboard) : null;
-        onNodeEvent?.call(node.id, agent.id, true);
-        _emit('team.node_started', {
+    // Mailbox antar-peer (docs/58): hanya saat knob aktif. Id node dari
+    // rencana awal; node replan ditambahkan belakangan.
+    final mailbox = enableMailbox
+        ? TeamMailbox(nodeIds: [for (final n in plan.tasks) n.id])
+        : null;
+    var subteamsSpawned = 0;
+
+    // Executor dipakai ulang oleh run awal maupun run replan (docs/58).
+    Future<String> executeNode(
+      AgentSpec agent,
+      TaskNode node,
+      Blackboard blackboard,
+    ) async {
+      final wantsSubteam = node.metadata['subteam'] == true;
+      final isSubteam = wantsSubteam &&
+          allowSubteams &&
+          subteamDepth == 0 &&
+          subteamsSpawned < 2;
+      if (wantsSubteam && !isSubteam) {
+        // Jujur via event: node tetap dijalankan sebagai node biasa.
+        _emit('team.subteam_skipped', {
           'run_id': runId,
           'node': node.id,
-          'agent': agent.id,
+          'reason': !allowSubteams || subteamDepth > 0
+              ? 'nested tim dinonaktifkan (kedalaman/knob)'
+              : 'kapasitas subteam per run tercapai (maks 2)',
         });
-        try {
-          final turn = await memberTurn(
-            agent,
-            node.id,
-            node.prompt,
-            extraTools: slotReader == null ? const [] : [slotReader],
+      }
+      // Token-efficiency (docs/51): saat cap aktif, slot besar disimpan
+      // sebagai digest — tool baca-potongan terikat blackboard run ini
+      // disuntik ke turn anggota agar node hilir bisa tarik teks penuh
+      // on-demand. Bacaan read-only; default (cap 0) tetap tanpa tool.
+      final slotReader =
+          maxSlotChars > 0 ? TeamSlotReadTool(blackboard: blackboard) : null;
+      final mailTool = mailbox == null
+          ? null
+          : TeamMailSendTool(mailbox: mailbox, senderNodeId: node.id);
+      onNodeEvent?.call(node.id, agent.id, true);
+      _emit('team.node_started', {
+        'run_id': runId,
+        'node': node.id,
+        'agent': agent.id,
+      });
+      try {
+        // Mailbox (docs/58): pesan rekan tim disuntik di depan prompt.
+        var prompt = node.prompt;
+        final inbox = mailbox?.drain(node.id) ?? const <TeamMail>[];
+        if (inbox.isNotEmpty) {
+          final rendered = [
+            for (final m in inbox) '[dari ${m.from}] ${m.text}',
+          ].join('\n');
+          prompt = '--- PESAN DARI REKAN TIM (run yang sama) ---\n'
+                  '$rendered\n'
+                  '--- akhir pesan — pertimbangkan dalam pekerjaanmu ---\n\n'
+              '$prompt';
+        }
+        if (isSubteam) {
+          // Team of teams (docs/58): node dieksekusi sebagai nested run tim
+          // dengan kedalaman +1; nested runner sengaja tanpa allowSubteams
+          // (kedalaman maksimum 1) dan tanpa emitEvent duplikat (punya
+          // runId sendiri di papan swarm).
+          subteamsSpawned++;
+          _emit('team.subteam_started', {
+            'run_id': runId,
+            'node': node.id,
+            'agent': agent.id,
+          });
+          final nested = BotTeamRunner(
+            members: members,
+            plannerTurn: plannerTurn,
+            memberTurn: memberTurn,
+            workspacePath: workspacePath,
+            critic: critic,
+            maxConcurrency: maxConcurrency,
+            maxOutputChars: maxOutputChars,
+            sandbox: sandbox,
+            maxSlotChars: maxSlotChars,
+            maxReplans: maxReplans,
+            enableMailbox: enableMailbox,
+            allowSubteams: false,
+            verifyConcurrent: verifyConcurrent,
+            subteamDepth: subteamDepth + 1,
           );
-          tokens += turn.tokensUsed;
-          toolCalls += turn.toolCallCount;
+          final nestedRun = await nested.run(goal: node.prompt);
+          tokens += nestedRun.tokensUsed;
+          toolCalls += nestedRun.toolCallCount;
+          _emit('team.subteam_finished', {
+            'run_id': runId,
+            'node': node.id,
+            'nested_run_id': nestedRun.runId,
+            'ok': nestedRun.success,
+          });
+          if (!nestedRun.success) {
+            final errs = [
+              for (final r in nestedRun.nodeRecords.where((r) => !r.ok))
+                '${r.nodeId}: ${r.error ?? 'tanpa output'}',
+            ].join('; ');
+            throw StateError(
+                'subteam run ${nestedRun.runId} gagal: '
+                '${errs.isEmpty ? '(tanpa detail)' : _eventTail(errs)}');
+          }
+          mailbox?.markFinished(node.id);
           onNodeEvent?.call(node.id, agent.id, false);
           _emit('team.node_finished', {
             'run_id': runId,
             'node': node.id,
             'agent': agent.id,
-            'ok': turn.success,
-            // Tail output pendek — bahan Mission Control (live status node).
-            'output': _eventTail(turn.text),
+            'ok': true,
+            'output': _eventTail(nestedRun.synthesis),
           });
-          return turn.text;
-        } catch (e) {
-          _emit('team.node_finished', {
-            'run_id': runId,
-            'node': node.id,
-            'agent': agent.id,
-            'ok': false,
-            'error': e.toString(),
-          });
-          rethrow;
+          return nestedRun.synthesis;
         }
-      },
-      registry: members,
-      maxConcurrency: maxConcurrency,
-      defaultAgentId: members.all.first.id,
-      synthesizer: _synthesizer,
-    );
+        final turn = await memberTurn(
+          agent,
+          node.id,
+          prompt,
+          extraTools: [
+            if (slotReader != null) slotReader,
+            if (mailTool != null) mailTool,
+          ],
+        );
+        tokens += turn.tokensUsed;
+        toolCalls += turn.toolCallCount;
+        mailbox?.markFinished(node.id);
+        onNodeEvent?.call(node.id, agent.id, false);
+        _emit('team.node_finished', {
+          'run_id': runId,
+          'node': node.id,
+          'agent': agent.id,
+          'ok': turn.success,
+          // Tail output pendek — bahan Mission Control (live status node).
+          'output': _eventTail(turn.text),
+        });
+        return turn.text;
+      } catch (e) {
+        mailbox?.markFinished(node.id);
+        _emit('team.node_finished', {
+          'run_id': runId,
+          'node': node.id,
+          'agent': agent.id,
+          'ok': false,
+          'error': e.toString(),
+        });
+        rethrow;
+      }
+    }
+
+    Future<TeamRunResult> runGraph(TaskGraph g) async {
+      final orchestrator = TeamOrchestrator(
+        maxSlotChars: maxSlotChars,
+        executor: executeNode,
+        registry: members,
+        maxConcurrency: maxConcurrency,
+        defaultAgentId: members.all.first.id,
+        synthesizer: _synthesizer,
+      );
+      return orchestrator.run(g, goal: goalTrim);
+    }
 
     final TeamRunResult teamRun;
     try {
-      teamRun = await orchestrator.run(graph, goal: goalTrim);
+      teamRun = await runGraph(graph);
     } catch (e) {
       return BotTeamRunResult(
         runId: runId,
@@ -580,8 +913,99 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
           durationMs: r.durationMs,
         ),
     ];
-    final allNodesOk = teamRun.allSucceeded;
-    final synthesis = teamRun.synthesis;
+    var allNodesOk = teamRun.allSucceeded;
+    var synthesis = teamRun.synthesis;
+
+    // ── 2b. Re-plan otomatis (docs/58) — default off ─────────────────────
+    // Node gagal tidak diulang buta: planner dipanggil ulang dengan konteks
+    // kegagalan untuk menyusun DAG LANJUTAN (tugas yang sudah sukses tidak
+    // diulang). Gagal parse replan = berhenti jujur, hasil parsial tetap
+    // dilaporkan.
+    var replansUsed = 0;
+    if (maxReplans > 0 &&
+        cancelToken?.isCancelled != true &&
+        !allNodesOk) {
+      final allResults = List<TaskResult>.of(teamRun.results);
+      for (var attempt = 1;
+          attempt <= maxReplans.clamp(1, 2) && !allNodesOk;
+          attempt++) {
+        if (cancelToken?.isCancelled == true) break;
+        BotTeamPlan? replan;
+        try {
+          final replanTurn = await plannerTurn(_replanPrompt(
+            goalTrim,
+            members.all,
+            allResults,
+            nodeRecords,
+            maxOutputChars,
+          ));
+          tokens += replanTurn.tokensUsed;
+          toolCalls += replanTurn.toolCallCount;
+          replan = parseBotTeamPlan(replanTurn.text, agentIds: [
+            for (final a in members.all) a.id,
+          ]);
+        } catch (_) {
+          replan = null;
+        }
+        if (replan == null) {
+          _emit('team.replan_skipped', {
+            'run_id': runId,
+            'attempt': attempt,
+            'reason': 'rencana replan tidak valid/kosong',
+          });
+          break;
+        }
+        // Id baru di-prefix agar tidak bentrok dengan run pertama.
+        final tasks = [
+          for (final n in replan.tasks)
+            TaskNode(
+              id: 'r${attempt}_${n.id}',
+              prompt: n.prompt,
+              agentId: n.agentId,
+              dependsOn: [
+                for (final d in n.dependsOn) 'r${attempt}_$d',
+              ],
+              metadata: n.metadata,
+            ),
+        ];
+        mailbox?.registerNodes([for (final t in tasks) t.id]);
+        final graph2 = TaskGraph();
+        for (final n in tasks) {
+          graph2.add(n);
+        }
+        _emit('team.replanned', {
+          'run_id': runId,
+          'attempt': attempt,
+          'nodes': [for (final n in tasks) n.id],
+        });
+        final TeamRunResult run2;
+        try {
+          run2 = await runGraph(graph2);
+        } catch (e) {
+          _emit('team.replan_failed', {
+            'run_id': runId,
+            'attempt': attempt,
+            'error': e.toString(),
+          });
+          break;
+        }
+        replansUsed = attempt;
+        allNodesOk = run2.allSucceeded;
+        allResults.addAll(run2.results);
+        if (run2.synthesis.trim().isNotEmpty) synthesis = run2.synthesis;
+        nodeRecords.addAll([
+          for (final r in run2.results)
+            BotTeamNodeRecord(
+              nodeId: r.taskId,
+              agentId: r.agentId,
+              ok: r.success,
+              output: r.output,
+              error: r.error,
+              durationMs: r.durationMs,
+            ),
+        ]);
+      }
+    }
 
     // Dibatalkan kooperatif: lompati review/verify — node tersisa memang
     // sudah dicatat gagal/cancel oleh orkestrator, tidak ada kerja lanjut.
@@ -598,10 +1022,12 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
       );
     }
 
-    // ── 3. Review (critic) — advisory, bukan gate ────────────────────────
-    String? review;
+    // ── 3. Review (critic) — advisory, bukan gate ─────────────────────────
     final criticSpec = critic ?? _byRole(AgentRole.critic);
-    if (criticSpec != null) {
+    final verifyTrim = verifyCommand?.trim() ?? '';
+
+    Future<String?> runReview() async {
+      if (criticSpec == null) return null;
       final failedList = [
         for (final r in nodeRecords.where((r) => !r.ok))
           '- ${r.nodeId} (${r.agentId}): ${r.error ?? 'tanpa output'}',
@@ -625,61 +1051,82 @@ Sebut cacat, risiko, dan langkah yang BELUM terverifikasi. Ringkas.''',
         );
         tokens += reviewTurn.tokensUsed;
         toolCalls += reviewTurn.toolCallCount;
-        review = reviewTurn.text.trim();
+        return reviewTurn.text.trim();
       } catch (e) {
-        review = '(review critic gagal: $e — bukan gate, diabaikan)';
+        return '(review critic gagal: $e — bukan gate, diabaikan)';
       }
-      _emit('team.review_done', {'run_id': runId});
     }
 
-    // ── 4. Verify objektif + perbaikan terbatas (mewarisi kontrak Fase B) ─
-    bool? verifyOk;
-    int? verifyExit;
-    final verifyTrim = verifyCommand?.trim() ?? '';
-    if (verifyTrim.isNotEmpty) {
-      var outcome = await runVerification(
-        verifyTrim,
-        workspacePath: workspacePath,
-        sandbox: sandbox,
-        unsandboxedFallback: unsandboxedFallback,
-        timeout: verifyTimeout,
-      );
-      verifyExit = outcome.exitCode;
-      var attempts = 1;
-      verifyOk = outcome.ok;
-      final repairer = _byRole(AgentRole.coder) ?? members.all.first;
-      for (var i = 1; !outcome.ok && i <= repairIterations.clamp(0, 3); i++) {
-        final repair = await memberTurn(
-          repairer,
-          '__repair$i',
-          '''
-Verifikasi tim GAGAL (exit ${outcome.exitCode}); perintah:
-  $verifyTrim
-
-Task asli: $goalTrim
-
---- output verifikasi (tail) ---
-${_tail(outcome.output)}
---- akhir output ---
-
-$_repairInstruction''',
-        );
-        tokens += repair.tokensUsed;
-        toolCalls += repair.toolCallCount;
-        outcome = await runVerification(
+    Future<VerifyOutcome> runFirstVerify() => runVerification(
           verifyTrim,
           workspacePath: workspacePath,
           sandbox: sandbox,
           unsandboxedFallback: unsandboxedFallback,
           timeout: verifyTimeout,
         );
-        verifyExit = outcome.exitCode;
+
+    String? review;
+    bool? verifyOk;
+    int? verifyExit;
+    VerifyOutcome? outcome;
+    // Verifikasi paralel (docs/58, default off): review critic dan verify
+    // pertama saling independen — dijalankan bersamaan untuk hemat
+    // wall-clock. Default tetap urutan lama (review → verify).
+    if (verifyConcurrent && criticSpec != null && verifyTrim.isNotEmpty) {
+      final pair = await Future.wait<Object?>([runReview(), runFirstVerify()]);
+      review = pair[0] as String?;
+      outcome = pair[1] as VerifyOutcome;
+      if (review != null) _emit('team.review_done', {'run_id': runId});
+    } else {
+      review = await runReview();
+      if (review != null) _emit('team.review_done', {'run_id': runId});
+      if (verifyTrim.isNotEmpty) outcome = await runFirstVerify();
+    }
+
+    // ── 4. Verify objektif + perbaikan terbatas (mewarisi kontrak Fase B) ─
+    // Catatan flow analysis: `outcome` di-assign ulang di dalam loop perbaikan,
+    // sehingga promotion `VerifyOutcome?` -> `VerifyOutcome` tidak bertahan di
+    // kondisi loop. Salin ke lokal non-nullable `current` agar analisis ketat
+    // lulus tanpa operator `!` (semantik loop perbaikan tidak berubah).
+    final firstOutcome = outcome;
+    if (firstOutcome != null) {
+      verifyExit = firstOutcome.exitCode;
+      var attempts = 1;
+      verifyOk = firstOutcome.ok;
+      var current = firstOutcome;
+      final repairer = _byRole(AgentRole.coder) ?? members.all.first;
+      for (var i = 1; !current.ok && i <= repairIterations.clamp(0, 3); i++) {
+        final repair = await memberTurn(
+          repairer,
+          '__repair$i',
+          '''
+Verifikasi tim GAGAL (exit ${current.exitCode}); perintah:
+  $verifyTrim
+
+Task asli: $goalTrim
+
+--- bukti kegagalan ---
+${await _verifyEvidence(current.output)}
+--- akhir bukti ---
+
+$_repairInstruction''',
+        );
+        tokens += repair.tokensUsed;
+        toolCalls += repair.toolCallCount;
+        current = await runVerification(
+          verifyTrim,
+          workspacePath: workspacePath,
+          sandbox: sandbox,
+          unsandboxedFallback: unsandboxedFallback,
+          timeout: verifyTimeout,
+        );
+        verifyExit = current.exitCode;
         attempts++;
-        verifyOk = outcome.ok;
+        verifyOk = current.ok;
         _emit('team.verify', {
           'run_id': runId,
           'attempt': attempts,
-          'ok': outcome.ok,
+          'ok': current.ok,
         });
       }
     }
@@ -699,6 +1146,8 @@ $_repairInstruction''',
       verifyExitCode: verifyExit,
       tokensUsed: tokens,
       toolCallCount: toolCalls,
+      replanCount: replansUsed,
+      mailStats: mailbox?.stats() ?? const {},
     );
   }
 
@@ -716,6 +1165,77 @@ $_repairInstruction''',
     return clean.length <= 200
         ? clean
         : '\u2026${clean.substring(clean.length - 200)}';
+  }
+
+  /// Pool isolate untuk ekstraksi bukti kegagalan dari output verifikasi
+  /// besar (docs/58): regex/string di atas output puluhan ribu karakter
+  /// adalah kerja CPU yang tidak perlu memblokir event loop runtime.
+  static final IsolatePool _digestPool = IsolatePool(maxWorkers: 1);
+
+  /// Bukti kegagalan untuk prompt repair (docs/58): output kecil dilewati
+  /// apa adanya (bounded _tail); output besar diekstraksi garis kegagalannya
+  /// di worker isolate — fallback jujur ke tail biasa bila isolate gagal.
+  Future<String> _verifyEvidence(String output) async {
+    if (output.length <= 4000) return _tail(output);
+    try {
+      final digest = await _digestPool.run(tikoVerifyFailureDigest, output);
+      return 'Garis kegagalan (ekstraksi isolate dari '
+          '${output.length} karakter):\n$digest\n\n'
+          '--- tail ${maxOutputChars} karakter terakhir ---\n'
+          '${_tail(output)}';
+    } catch (_) {
+      // best-effort: isolate gagal → tail biasa, repair tetap jalan
+      return _tail(output);
+    }
+  }
+
+  /// Prompt re-plan (docs/58): konteks kegagalan + hasil sukses, minta DAG
+  /// LANJUTAN — tugas yang sudah sukses tidak boleh diulang.
+  static String _replanPrompt(
+    String goal,
+    List<AgentSpec> roster,
+    List<TaskResult> results,
+    List<BotTeamNodeRecord> records,
+    int maxChars,
+  ) {
+    final rosterList = [
+      for (final a in roster)
+        '- ${a.id} (${a.role.name}): ${_oneLine(a.systemPrompt)}',
+    ].join('\n');
+    String cut(String s) {
+      if (s.length <= maxChars) return s;
+      return '${s.substring(s.length - maxChars)}\u2026[tail terpotong]';
+    }
+
+    final done = [
+      for (final r in results.where((r) => r.success))
+        '- ${r.taskId}: ${cut(r.output.isEmpty ? '(tanpa output)' : r.output)}',
+    ].join('\n');
+    final failed = [
+      for (final r in records.where((r) => !r.ok))
+        '- ${r.nodeId} (${r.agentId}): ${r.error ?? 'tanpa output'}',
+    ].join('\n');
+    return '''
+Sebagian tugas tim GAGAL. Susun ULANG rencana lanjutan untuk tujuan berikut.
+Balas HANYA JSON — tanpa penjelasan — bentuk persis:
+{"tasks":[{"id":"<pendek>","prompt":"<instruksi konkret>","agent":"<id anggota>","depends_on":["<id>"]}]}
+
+Aturan: maksimum 12 tugas; hanya SISA pekerjaan (jangan ulang tugas yang
+sudah sukses — hasilnya sudah tersedia); agent WAJIB salah satu id di bawah;
+depends_on hanya menunjuk id tugas baru; prompt per tugas spesifik dan
+mandiri (agent tidak melihat percakapan ini).
+
+Tujuan:
+$goal
+
+Anggota tim:
+$rosterList
+
+Tugas SUDAH SELESAI (hasil tersedia, jangan diulang):
+${done.isEmpty ? '(tidak ada)' : done}
+
+Tugas GAGAL (perbaiki akar penyebabnya):
+${failed.isEmpty ? '(tidak ada)' : failed}'''.trim();
   }
 
   AgentSpec? _byRole(AgentRole role) => members.byRole(role);
@@ -900,6 +1420,10 @@ extension BotTeamWiring on TikoRuntime {
       workspacePath: workspace,
       maxConcurrency: maxConcurrency.clamp(1, 8).toInt(),
       maxSlotChars: slotCap,
+      maxReplans: config.teamReplanMax,
+      enableMailbox: config.teamMailbox,
+      allowSubteams: config.teamNested,
+      verifyConcurrent: config.teamVerifyConcurrent,
       emitEvent: (type, data) {
         events.emit(type, data);
         _feedSwarm(runId, type, data);

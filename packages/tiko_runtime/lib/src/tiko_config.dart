@@ -1387,6 +1387,10 @@ class TikoConfig {
     this.toolDescMaxChars = 0,
     this.skillDescMaxChars = 0,
     this.teamMaxSlotChars = 0,
+    this.teamReplanMax = 0,
+    this.teamMailbox = false,
+    this.teamNested = false,
+    this.teamVerifyConcurrent = false,
     this.credentialMaxAgeDays = 90,
     this.contextCompaction = true,
     this.compactorThresholdRatio = 0.7,
@@ -1994,6 +1998,25 @@ class TikoConfig {
   /// digest jujur dan anggota tim dapat membaca potongan penuh on-demand
   /// via tool `team_slot_read`.
   final int teamMaxSlotChars;
+
+  /// Re-plan otomatis tim (docs/58, `agent.team_replan_max`). Maksimum
+  /// pemanggilan ulang planner ketika ada node DAG yang gagal — planner
+  /// menyusun DAG LANJUTAN (tugas sukses tidak diulang). 0 (default) = off.
+  final int teamReplanMax;
+
+  /// Pesan antar-peer tim (docs/58, `agent.team_mailbox`): anggota mendapat
+  /// tool `team_mail_send`; pesan ke node yang belum jalan disuntikkan ke
+  /// prompt node tersebut. Default off.
+  final bool teamMailbox;
+
+  /// Team of teams (docs/58, `agent.team_nested`): node dengan metadata
+  /// `subteam: true` dieksekusi sebagai nested run tim (kedalaman maks 1,
+  /// maks 2 subteam per run). Default off.
+  final bool teamNested;
+
+  /// Verifikasi paralel tim (docs/58, `agent.team_verify_concurrent`):
+  /// review critic dan verify pertama dijalankan bersamaan. Default off.
+  final bool teamVerifyConcurrent;
 
   /// R2 (docs/31): usia maksimum kredensial pool (hari) sebelum
   /// di-revoke otomatis saat startup runtime. 0 = nonaktif.
@@ -3531,6 +3554,16 @@ class TikoConfig {
       toolDescMaxChars: intOf(agent['tool_desc_max_chars'], 0),
       skillDescMaxChars: intOf(agent['skill_desc_max_chars'], 0),
       teamMaxSlotChars: intOf(agent['team_max_slot_chars'], 0),
+      teamReplanMax: _teamReplanMax(agent['team_replan_max']),
+      teamMailbox: agent['team_mailbox'] is! bool
+          ? false
+          : (agent['team_mailbox'] as bool),
+      teamNested: agent['team_nested'] is! bool
+          ? false
+          : (agent['team_nested'] as bool),
+      teamVerifyConcurrent: agent['team_verify_concurrent'] is! bool
+          ? false
+          : (agent['team_verify_concurrent'] as bool),
       credentialMaxAgeDays: intOf(agent['credential_max_age_days'], 90),
       oauthConnections: _parseOauthConnections(root),
       contextCompaction: agent['context_compaction'] is! bool
@@ -3975,6 +4008,13 @@ class TikoConfig {
   static int _planThenExecuteMaxSteps(Object? v) {
     if (v is int && v >= 1 && v <= 12) return v;
     return 5;
+  }
+
+  /// Re-plan otomatis tim (docs/58): invalid → off (0); valid hanya 0..2
+  /// (replan tanpa batas memanggil LLM berulang — fail-closed bounded).
+  static int _teamReplanMax(Object? v) {
+    if (v is int && v >= 0 && v <= 2) return v;
+    return 0;
   }
 
   /// F23: cap bullet playbook delta; invalid → default 96 (clamp di
