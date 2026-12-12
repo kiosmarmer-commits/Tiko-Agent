@@ -64,7 +64,7 @@ Future<LongMemEvalResult> runLongMemEval({
         } else {
           hits = await memory.search(q.question, k: topK);
         }
-      } catch (_) {}
+      } catch (_) {} // retrieval gagal: lanjut tanpa konteks
       final context = hits.isEmpty
           ? '(tidak ada konteks)'
           : hits.map((h) => '- ' + h.text).join('\n');
