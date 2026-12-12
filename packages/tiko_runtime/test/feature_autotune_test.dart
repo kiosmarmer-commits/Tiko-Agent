@@ -9,6 +9,7 @@ void main() {
   ToolContext ctx() => ToolContext(session: session(), workspacePath: '/tmp');
 
   AutoTuneSettings settings({
+    bool enabled = true,
     bool teamReplan = false,
     bool teamMailbox = false,
     bool teamNested = false,
@@ -19,6 +20,7 @@ void main() {
     int teamReplanMaxElevated = 1,
   }) =>
       AutoTuneSettings(
+        enabled: enabled,
         teamReplan: teamReplan,
         teamMailbox: teamMailbox,
         teamNested: teamNested,

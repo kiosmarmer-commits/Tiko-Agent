@@ -74,6 +74,7 @@ AutoFeature? autoFeatureByName(String name) {
 /// Snapshot whitelist + budget dari config (murni data, mudah dites).
 class AutoTuneSettings {
   const AutoTuneSettings({
+    this.enabled = false,
     this.teamReplan = false,
     this.teamMailbox = false,
     this.teamNested = false,
@@ -83,6 +84,10 @@ class AutoTuneSettings {
     this.cooldownSec = 300,
     this.teamReplanMaxElevated = 1,
   });
+
+  /// Master switch — tanpa ini tuner pasif total (evaluasi mengembalikan
+  /// off dan permintaan tool ditolak jujur).
+  final bool enabled;
 
   final bool teamReplan;
   final bool teamMailbox;
@@ -94,6 +99,7 @@ class AutoTuneSettings {
   final int teamReplanMaxElevated;
 
   factory AutoTuneSettings.fromCfg(AutoTuneCfg cfg) => AutoTuneSettings(
+        enabled: cfg.enabled,
         teamReplan: cfg.teamReplan,
         teamMailbox: cfg.teamMailbox,
         teamNested: cfg.teamNested,
