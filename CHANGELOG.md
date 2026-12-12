@@ -11,6 +11,15 @@ wajib.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Memex8 decay recency stabil secara numerik** (docs/57): perbaikan bug
+  time bomb pada `Memex8MemoryProvider` — deret Taylor `2^x` terpotong
+  divergen dan berubah tanda menjadi NEGATIF mulai umur ~10,54 half-life,
+  sehingga rekaman lama di arsip hilang dari hasil search (terdeteksi CI
+  2026-12-11). Kini via `math.exp` stabil + test regresi deterministik
+  dengan injeksi `now`.
+
 ### Added
 
 - **Menutup celah wiring tool runtime** (docs/56):

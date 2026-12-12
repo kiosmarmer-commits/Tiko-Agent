@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
 
@@ -101,19 +102,12 @@ class Memex8MemoryProvider implements MemoryProvider {
   double _halfLifeScale(Duration age) {
     final halfLives = age.inMilliseconds / halfLife.inMilliseconds;
     if (halfLives <= 0) return 1.0;
-    return _pow2(-halfLives);
-  }
-
-  static double _pow2(double x) {
-    // 2^x tanpa dart:math.exp langsung: exp(x * ln2).
-    var result = 1.0;
-    var term = 1.0;
-    final lambda = x * 0.6931471805599453;
-    for (var i = 1; i < 24; i++) {
-      term *= lambda / i;
-      result += term;
-    }
-    return result;
+    // 2^(-halfLives) via exp stabil secara numerik. Deret Taylor terpotong
+    // (implementasi lama) divergen untuk usia besar: mulai ~10.54 half-life
+    // jumlah parsialnya berubah tanda menjadi NEGATIF sehingga skor decay
+    // <= 0 dan rekaman lama hilang dari hasil search (regresi
+    // docs/57, terdeteksi CI 2026-12-11).
+    return math.exp(-halfLives * math.ln2);
   }
 
   @override

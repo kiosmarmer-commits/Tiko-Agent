@@ -109,6 +109,28 @@ void main() {
       expect(res.map((r) => r.id), contains('lama'));
     });
 
+    test('decay recency stabil untuk usia besar (regresi Taylor negatif)',
+        () async {
+      // Regresi docs/57: implementasi Taylor terpotong dari 2^x menghasilkan
+      // nilai NEGATIF untuk usia >= ~10.54 half-life, sehingga rekaman lama
+      // hilang dari hasil search. Test ini menginjeksi now() 40 hari setelah
+      // createdAt sehingga GAGAL deterministik pada kode lama dan LULUS pada
+      // exp stabil (2^-40 ~ 9e-13 > 0).
+      final base = DateTime.utc(2026, 12, 1);
+      final p = Memex8MemoryProvider(
+        path: '${dir.path}/m8-stable.json',
+        now: () => base.add(const Duration(days: 40)),
+      );
+      await p.upsert(rec('lama', 'keputusan arsitektur ganti ke sqlite'));
+      for (var i = 1; i <= 12; i++) {
+        await p.upsert(rec('n$i', 'noise filler item $i'));
+      }
+      expect(p.slotIds, isNot(contains('lama')));
+      final res = await p.search('keputusan arsitektur ganti ke sqlite');
+      expect(res.map((r) => r.id), contains('lama'));
+      expect(res.first.score, greaterThan(0.0));
+    });
+
     test('query tidak cocok tetap kosong', () async {
       final p = Memex8MemoryProvider(path: '${dir.path}/m8.json');
       await p.upsert(rec('1', 'jadwal sprint tiap rabu'));
