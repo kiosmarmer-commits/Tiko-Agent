@@ -178,12 +178,14 @@ void main() {
   });
 
   group('FeatureAutoTuner — request LLM via tool', () {
-    test('request valid → ok; plan_execute mengaktifkan wantsPlanExecute',
+    test('request valid → ok; whitelist plan_execute = auto per turn',
         () {
       final t = FeatureAutoTuner(
         settings: settings(planExecute: true),
       );
-      expect(t.wantsPlanExecute, isFalse);
+      // Whitelist operator `plan_execute: true` = elevasi otomatis per turn
+      // (docs/59); request LLM hanya konfirmasi eksplisit yang juga ok.
+      expect(t.wantsPlanExecute, isTrue);
       expect(t.requestFeature(feature: 'plan_execute', reason: 'task kompleks'),
           startsWith('ok'));
       expect(t.wantsPlanExecute, isTrue);
