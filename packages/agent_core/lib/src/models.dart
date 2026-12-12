@@ -322,15 +322,31 @@ class ToolContext {
 }
 
 class TokenUsage {
-  const TokenUsage({this.prompt = 0, this.completion = 0, this.total = 0});
+  const TokenUsage({
+    this.prompt = 0,
+    this.completion = 0,
+    this.total = 0,
+    this.cacheRead = 0,
+    this.cacheWrite = 0,
+  });
   final int prompt;
   final int completion;
   final int total;
+
+  /// GAP-1 (docs/42): token prompt-cache provider-side yang dilaporkan
+  /// usage (OpenAI cached_tokens / Anthropic cache_read & creation).
+  /// Konvensi: token cache DIANGGAP BAGIAN dari [prompt] (OpenAI); adapter
+  /// provider yang melaporkan terpisah tinggal menambahkannya ke prompt.
+  /// 0 = provider tidak melaporkan cache (perilaku lama).
+  final int cacheRead;
+  final int cacheWrite;
 
   TokenUsage operator +(TokenUsage other) => TokenUsage(
     prompt: prompt + other.prompt,
     completion: completion + other.completion,
     total: total + other.total,
+    cacheRead: cacheRead + other.cacheRead,
+    cacheWrite: cacheWrite + other.cacheWrite,
   );
 }
 

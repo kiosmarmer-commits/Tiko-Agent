@@ -7,6 +7,10 @@ class Metrics {
   int toolErrors = 0;
   int tokensPrompt = 0;
   int tokensCompletion = 0;
+
+  /// GAP-1 (docs/42): akumulasi token prompt-cache provider-side.
+  int tokensCacheRead = 0;
+  int tokensCacheWrite = 0;
   final List<int> latenciesMs = [];
 
   void recordTask({required bool success, int? latencyMs}) {
@@ -27,9 +31,16 @@ class Metrics {
     if (error) toolErrors++;
   }
 
-  void recordTokens({int prompt = 0, int completion = 0}) {
+  void recordTokens({
+    int prompt = 0,
+    int completion = 0,
+    int cacheRead = 0,
+    int cacheWrite = 0,
+  }) {
     tokensPrompt += prompt;
     tokensCompletion += completion;
+    tokensCacheRead += cacheRead;
+    tokensCacheWrite += cacheWrite;
   }
 
   double get successRate => tasksTotal == 0 ? 0 : tasksSuccess / tasksTotal;
@@ -48,6 +59,8 @@ class Metrics {
     'tool_errors': toolErrors,
     'tokens_prompt': tokensPrompt,
     'tokens_completion': tokensCompletion,
+    'tokens_cache_read': tokensCacheRead,
+    'tokens_cache_write': tokensCacheWrite,
     'avg_latency_ms': avgLatencyMs.round(),
   };
 }

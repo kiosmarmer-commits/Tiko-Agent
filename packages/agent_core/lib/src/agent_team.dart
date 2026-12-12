@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'cancellation.dart';
+import 'subagent_budget.dart';
 
 /// Multi-agent orchestration (Hermes v0.6-style subagent teams).
 ///
@@ -365,6 +366,7 @@ class TeamOrchestrator {
     this.maxConcurrency = 4,
     this.defaultAgentId,
     this.maxSlotChars = 0,
+    this.subagentBudget,
   }) {
     if (maxConcurrency < 1) {
       throw ArgumentError('maxConcurrency must be >= 1');
@@ -386,6 +388,12 @@ class TeamOrchestrator {
   /// menerima blackboard dan bisa menyuntikkan tool `team_slot_read`
   /// agar node hilir menarik potongan penuh on-demand.
   final int maxSlotChars;
+
+  /// GAP-5 (docs/42): cap token per-subagent + kompaksi hasil (null = off).
+  /// Node di luar cap di-skip dengan TaskResult gagal yang jelas; hasil
+  /// node dikompaksi via [SubagentTokenBudget.compactResult] sebelum masuk
+  /// blackboard. Host melaporkan usage nyata via [SubagentTokenBudget.addUsage].
+  final SubagentTokenBudget? subagentBudget;
 
   Future<TeamRunResult> run(
     TaskGraph graph, {
@@ -471,6 +479,18 @@ class TeamOrchestrator {
           );
         }
         final agent = _resolveAgent(node);
+        // GAP-5 (docs/42): budget subagent — node di luar cap di-skip
+        // fail-closed dengan alasan eksplisit (bukan silent truncation).
+        final budget = subagentBudget;
+        if (budget != null && !budget.allowsMore(agent.id)) {
+          return TaskResult(
+            taskId: node.id,
+            agentId: agent.id,
+            output: '',
+            success: false,
+            error: 'subagent budget habis untuk agent "' + agent.id + '"',
+          );
+        }
         final augmented = TaskNode(
           id: node.id,
           prompt: _augment(node, blackboard),
@@ -489,12 +509,14 @@ class TeamOrchestrator {
               ? executor(agent, augmented, blackboard)
               : cancelToken.guard(executor(agent, augmented, blackboard)));
           watch.stop();
-          blackboard.write(Blackboard.resultSlot(node.id), output,
+          // GAP-5 (docs/42): kompaksi hasil jujur sebelum masuk blackboard.
+          final effectiveOutput = budget?.compactResult(output) ?? output;
+          blackboard.write(Blackboard.resultSlot(node.id), effectiveOutput,
               writer: agent.id);
           return TaskResult(
             taskId: node.id,
             agentId: agent.id,
-            output: output,
+            output: effectiveOutput,
             success: true,
             durationMs: watch.elapsedMilliseconds,
           );

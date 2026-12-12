@@ -13,11 +13,20 @@ class ModelPricing {
     required this.inputPerMTok,
     required this.outputPerMTok,
     this.source = 'rate-card',
+    this.cacheReadFactor = 0.1,
+    this.cacheWriteFactor = 1.25,
   });
 
   final double inputPerMTok;
   final double outputPerMTok;
   final String source;
+
+  /// GAP-1 (docs/42): faktor harga cache relatif terhadap harga input penuh
+  /// (cache read biasanya ~0.1x, cache write ~1.25x list-price provider).
+  /// Nilai default mengikuti konvensi umum Anthropic/OpenAI; override per
+  /// entri rate card bila provider berbeda.
+  final double cacheReadFactor;
+  final double cacheWriteFactor;
 }
 
 /// Rate card list-price model populer (USD per MTok). Snapshot statis —
@@ -104,8 +113,13 @@ CostEstimate estimateCostUsd({
   String? model,
   required int promptTokens,
   required int completionTokens,
+  int cacheReadTokens = 0,
+  int cacheWriteTokens = 0,
 }) {
-  if (promptTokens <= 0 && completionTokens <= 0) {
+  if (promptTokens <= 0 &&
+      completionTokens <= 0 &&
+      cacheReadTokens <= 0 &&
+      cacheWriteTokens <= 0) {
     return const CostEstimate(usd: 0, status: costStatusUnknown);
   }
   final pricing = pricingForModel(model);
@@ -116,8 +130,19 @@ CostEstimate estimateCostUsd({
       model: model ?? '',
     );
   }
+  // GAP-1 cache-aware (docs/42): token cache diasumsikan bagian dari
+  // promptTokens (konvensi OpenAI). Bacaan cache diberi diskon
+  // (1 - cacheReadFactor) dari harga input; penulisan cache diberi premium
+  // (cacheWriteFactor - 1). Additive: tanpa token cache hasil identik
+  // dengan rumus lama.
   final usd = (promptTokens / 1e6) * pricing.inputPerMTok +
-      (completionTokens / 1e6) * pricing.outputPerMTok;
+      (completionTokens / 1e6) * pricing.outputPerMTok -
+      (cacheReadTokens / 1e6) *
+          pricing.inputPerMTok *
+          (1 - pricing.cacheReadFactor) +
+      (cacheWriteTokens / 1e6) *
+          pricing.inputPerMTok *
+          (pricing.cacheWriteFactor - 1);
   return CostEstimate(
     usd: usd,
     status: costStatusEstimated,
