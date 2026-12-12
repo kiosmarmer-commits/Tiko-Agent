@@ -37,6 +37,8 @@ class _FakeMemory implements MemoryStore {
       ];
   @override
   Future<void> upsertFact(Fact f) async {}
+  @override
+  Future<void> afterTurn(Session session) async {}
 }
 
 ToolCall _call(String name, Map<String, dynamic> args) =>

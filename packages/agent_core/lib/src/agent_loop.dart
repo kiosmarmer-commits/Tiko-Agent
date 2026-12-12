@@ -1107,7 +1107,7 @@ class AgentLoop {
           (config.toolResultCache && _toolResultCache != null)
               ? CachedToolExecutor(
                   executor,
-                  cache: _toolResultCache!,
+                  cache: _toolResultCache,
                   isCacheable: toolResultCacheAllowlist,
                 )
               : executor,
@@ -1649,7 +1649,7 @@ class AgentLoop {
       final pt = usage.prompt;
       if (pt <= 0) return;
       // GAP-1 (docs/42): akuntansi prompt-cache provider-side (additive).
-      _cacheAccountant?.record(model: model, usage: usage);
+      cacheAccountant?.record(model: model, usage: usage);
       final store = imageTokenCosts;
       if (store != null) {
         final learned = store.calibrateFromUsage(
