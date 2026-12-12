@@ -1081,43 +1081,49 @@ Sebut cacat, risiko, dan langkah yang BELUM terverifikasi. Ringkas.''',
     }
 
     // ── 4. Verify objektif + perbaikan terbatas (mewarisi kontrak Fase B) ─
-    if (outcome != null) {
-      verifyExit = outcome.exitCode;
+    // Catatan flow analysis: `outcome` di-assign ulang di dalam loop perbaikan,
+    // sehingga promotion `VerifyOutcome?` -> `VerifyOutcome` tidak bertahan di
+    // kondisi loop. Salin ke lokal non-nullable `current` agar analisis ketat
+    // lulus tanpa operator `!` (semantik loop perbaikan tidak berubah).
+    final firstOutcome = outcome;
+    if (firstOutcome != null) {
+      verifyExit = firstOutcome.exitCode;
       var attempts = 1;
-      verifyOk = outcome.ok;
+      verifyOk = firstOutcome.ok;
+      var current = firstOutcome;
       final repairer = _byRole(AgentRole.coder) ?? members.all.first;
-      for (var i = 1; !outcome.ok && i <= repairIterations.clamp(0, 3); i++) {
+      for (var i = 1; !current.ok && i <= repairIterations.clamp(0, 3); i++) {
         final repair = await memberTurn(
           repairer,
           '__repair$i',
           '''
-Verifikasi tim GAGAL (exit ${outcome.exitCode}); perintah:
+Verifikasi tim GAGAL (exit ${current.exitCode}); perintah:
   $verifyTrim
 
 Task asli: $goalTrim
 
 --- bukti kegagalan ---
-${await _verifyEvidence(outcome.output)}
+${await _verifyEvidence(current.output)}
 --- akhir bukti ---
 
 $_repairInstruction''',
         );
         tokens += repair.tokensUsed;
         toolCalls += repair.toolCallCount;
-        outcome = await runVerification(
+        current = await runVerification(
           verifyTrim,
           workspacePath: workspacePath,
           sandbox: sandbox,
           unsandboxedFallback: unsandboxedFallback,
           timeout: verifyTimeout,
         );
-        verifyExit = outcome.exitCode;
+        verifyExit = current.exitCode;
         attempts++;
-        verifyOk = outcome.ok;
+        verifyOk = current.ok;
         _emit('team.verify', {
           'run_id': runId,
           'attempt': attempts,
-          'ok': outcome.ok,
+          'ok': current.ok,
         });
       }
     }
