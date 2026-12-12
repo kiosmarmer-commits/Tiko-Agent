@@ -37,6 +37,10 @@ import 'trajectory.dart';
 import 'trace.dart';
 import 'self_consistency.dart';
 import 'parallel_tools.dart';
+import 'cache_accounting.dart';
+import 'adaptive_effort.dart';
+import 'tool_result_cache.dart';
+import 'prefix_stability.dart';
 
 /// Configuration for the agent loop.
 class AgentConfig {
@@ -60,6 +64,9 @@ class AgentConfig {
     this.strategyRetryAttempts = 1,
     this.planThenExecute = false,
     this.planThenExecuteMaxSteps = 5,
+    this.stabilizePrefix = false,
+    this.toolResultCache = false,
+    this.adaptiveEffort = false,
   });
 
   final int maxIterations;
@@ -137,6 +144,20 @@ class AgentConfig {
 
   /// Batas langkah rencana plan-then-execute (di-clamp 1..12 di loop).
   final int planThenExecuteMaxSteps;
+
+  /// GAP-1b (docs/42): tata ulang deterministik system-volatil agar prefix
+  /// prompt stabil di provider prompt cache. OFF by default (mengubah
+  /// susunan pesan) — opt-in eksplisit.
+  final bool stabilizePrefix;
+
+  /// GAP-4 (docs/42): cache hasil tool read-only. OFF by default; hanya
+  /// call yang lolos [toolResultCacheAllowlist] yang memakai cache.
+  final bool toolResultCache;
+
+  /// GAP-3 (docs/42): thinking budget adaptif per turn. OFF by default;
+  /// saat ON, effort per turn dihitung [AdaptiveEffortController] bila
+  /// tidak ada override /reasoning maupun config eksplisit.
+  final bool adaptiveEffort;
 }
 
 /// Observed execution of one tool call inside an agent turn. Args are
@@ -209,6 +230,9 @@ class AgentLoop {
     this.onToolCallStart,
     this.onToolTrace,
     this.egressPolicy,
+    this.cacheAccountant,
+    this.adaptiveEffortController,
+    this.toolResultCacheAllowlist,
   });
 
   final Router router;
@@ -240,6 +264,19 @@ class AgentLoop {
   /// ke ToolContext agar tool jaringan memverifikasi setiap URL sebelum
   /// request (fail-closed, lihat `EgressPolicy`).
   final EgressPolicy? egressPolicy;
+
+  /// GAP-1 (docs/42): akuntansi prompt-cache provider-side (null = off).
+  /// Di-record dari usage asli provider di _observeUsage; tidak mengubah
+  /// perilaku turn (additive, fail-open).
+  final CacheAccountant? cacheAccountant;
+
+  /// GAP-3 (docs/42): controller effort adaptif; null memakai instance
+  /// internal loop (state streak tetap hidup sepanjang umur loop).
+  final AdaptiveEffortController? adaptiveEffortController;
+
+  /// GAP-4 (docs/42): allowlist tool yang boleh disajikan/di-cache hasilnya.
+  /// Null atau false = tidak ada tool yang di-cache (fail-closed).
+  final bool Function(ToolCall call)? toolResultCacheAllowlist;
 
   /// Hermes usage anchor (C5): persistence anchor per sesi (null = anchor
   /// hanya hidup dalam turn). Direkomendasikan di host per-turn — tanpa ini
@@ -321,6 +358,11 @@ class AgentLoop {
   /// diketahui) — dipakai host untuk estimasi biaya usage.
   String? _lastModelUsed;
   String? get lastModelUsed => _lastModelUsed;
+
+  /// GAP-3: effort adaptif yang efektif untuk turn berjalan (null = wire
+  /// reasoning tidak diubah). Getter observability untuk host.
+  String? get effectiveAdaptiveEffort => _adaptiveEffortForTurn;
+  String? _adaptiveEffortForTurn;
 
   final List<String> _lastToolNames = [];
   /// Actual tools whose adapters ran in this loop (used by golden/e2e tests).
@@ -492,6 +534,16 @@ class AgentLoop {
 
   final _editGuard = EditLoopGuard();
 
+  /// GAP-4 (docs/42): cache hasil tool read-only turn ini; null = off.
+  ToolResultCache? get toolResultCache => _toolResultCache;
+  late final ToolResultCache? _toolResultCache =
+      config.toolResultCache ? ToolResultCache() : null;
+
+  /// GAP-3 (docs/42): controller default bila host tidak menyuntikkan;
+  /// dipakai juga untuk observeTurn() di akhir handle().
+  final AdaptiveEffortController _defaultAdaptiveEffort =
+      AdaptiveEffortController();
+
   /// Cooperative cancellation token for the turn currently being handled.
   /// Hosts call [cancelTurn] (from a stop button, gateway command, or team
   /// orchestrator) to abandon the turn at the next iteration/tool boundary.
@@ -541,6 +593,22 @@ class AgentLoop {
       return;
     }
     _lastRouteExplain = route.toJson();
+    // GAP-3 (docs/42): hitung effort adaptif untuk turn ini (opt-in).
+    _adaptiveEffortForTurn = null;
+    if (config.adaptiveEffort) {
+      try {
+        final controller = adaptiveEffortController ?? _defaultAdaptiveEffort;
+        _adaptiveEffortForTurn = controller.effortForTurn(
+          AdaptiveEffortSignals(
+            complexity: route.complexity,
+            needTools: route.needTools,
+            loopDetectedLastTurn: _lastTurnEndReason == 'loop_detected',
+            errorCountLastTurn:
+                _lastToolTraces.where((t) => t.isError).length,
+          ),
+        );
+      } catch (_) {} // fail-open: adaptasi gagal = perilaku lama
+    }
     final routeModel = route.model;
     if (routeModel != null && routeModel.isNotEmpty) {
       _lastModelUsed = routeModel;
@@ -1033,7 +1101,17 @@ class AgentLoop {
             }
           } catch (_) {} // best-effort
         }
-        final runner = ParallelToolRunner(executor);
+        // GAP-4 (docs/42): bungkus executor dengan cache hasil tool
+        // read-only (default off; hanya call ber-allowlist yang kena).
+        final runner = ParallelToolRunner(
+          (config.toolResultCache && _toolResultCache != null)
+              ? CachedToolExecutor(
+                  executor,
+                  cache: _toolResultCache!,
+                  isCacheable: toolResultCacheAllowlist,
+                )
+              : executor,
+        );
         final executed = await cancel.guard(
           runner.runAll(
             allowed,
@@ -1270,6 +1348,13 @@ class AgentLoop {
         }
       }
     }
+    // GAP-3 (docs/42): umpan balik hasil turn ke controller adaptif.
+    try {
+      (adaptiveEffortController ?? _defaultAdaptiveEffort).observeTurn(
+        loopDetected: _lastTurnEndReason == 'loop_detected',
+        errors: _lastToolTraces.where((t) => t.isError).length,
+      );
+    } catch (_) {} // observability tidak boleh menggagalkan turn
     trace.span(success ? 'done' : 'fail');
     metrics?.recordTask(success: success, latencyMs: sw.elapsedMilliseconds);
 
@@ -1427,7 +1512,11 @@ class AgentLoop {
         _fastTierFor(llm.id),
       ),
     );
-    final repaired = repairTranscript(sanitizeChatMessages(request.messages));
+    // GAP-1b (docs/42): stabilitas prefix (opt-in) sebelum sanitasi.
+    final orderedMessages = config.stabilizePrefix
+        ? stabilizePrefix(request.messages)
+        : request.messages;
+    final repaired = repairTranscript(sanitizeChatMessages(orderedMessages));
     final LlmResponse resp;
     if (repaired.length == request.messages.length) {
       resp = await _safeCollect(() => llm.chat(request));
@@ -1520,8 +1609,14 @@ class AgentLoop {
   /// (`/reasoning`) else default config; null/empty → request tak berubah
   /// (byte-identical, prompt cache aman).
   ChatRequest _withReasoningEffort(ChatRequest r) {
-    final effort =
-        (reasoningEffortOverride ?? config.reasoningEffort)?.trim() ?? '';
+    // GAP-3 (docs/42): override /reasoning > effort adaptif turn ini >
+    // config statis. Tanpa adaptiveEffort, _adaptiveEffortForTurn null dan
+    // perilaku identik dengan sebelumnya.
+    final effort = (reasoningEffortOverride ??
+            _adaptiveEffortForTurn ??
+            config.reasoningEffort)
+        ?.trim() ??
+        '';
     if (effort.isEmpty) return r;
     return ChatRequest(
       messages: r.messages,
@@ -1553,6 +1648,8 @@ class AgentLoop {
       final usage = resp.usage;
       final pt = usage.prompt;
       if (pt <= 0) return;
+      // GAP-1 (docs/42): akuntansi prompt-cache provider-side (additive).
+      _cacheAccountant?.record(model: model, usage: usage);
       final store = imageTokenCosts;
       if (store != null) {
         final learned = store.calibrateFromUsage(
