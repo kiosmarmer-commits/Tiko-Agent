@@ -126,6 +126,11 @@ Safety:
   approvals [--all]          daftar approval daemon aktif
   approve <id>               setujui melalui API daemon
   deny <id>                  tolak melalui API daemon
+  plans [--session K]        daftar rencana plan gate (menunggu & riwayat)
+  plans approve <id> [--reason T]
+                             setujui rencana melalui API daemon
+  plans reject <id> [--reason T]
+                             tolak rencana melalui API daemon
 
 Surface (A2UI, Fase E):
   surface list [--session K] daftar surface tersimpan (default: semua sesi)
@@ -302,6 +307,7 @@ const _helpTopics = <String, List<String>>{
   'approvals': ['Safety'],
   'approve': ['Safety'],
   'deny': ['Safety'],
+  'plans': ['Safety'],
   'surface': ['Surface (A2UI, Fase E)'],
   'a2ui': ['Surface (A2UI, Fase E)'],
   'calc': ['Direct (tanpa LLM)'],
@@ -482,6 +488,12 @@ Future<void> main(List<String> argv) async {
   // settle an approval held by the daemon process.
   if (cmd == 'approve' || cmd == 'deny' || cmd == 'approvals') {
     await _handleRemoteApprovals(configPath, cmd, args, jsonOut: jsonOut);
+    return;
+  }
+
+  // Plan gate (P2, docs/26 §P2): daftar + keputusan rencana lewat daemon.
+  if (cmd == 'plans') {
+    await _handleRemotePlans(configPath, args, jsonOut: jsonOut);
     return;
   }
 
@@ -4479,6 +4491,126 @@ Future<void> _handleRemoteApprovals(
     }
   } catch (error) {
     stderr.writeln('Gagal mengakses approval daemon: $error');
+    exitCode = 1;
+  }
+}
+
+/// Handler perintah `tiko plans ...` (P2 plan gate, docs/26 §P2): daftar
+/// rencana + keputusan approve/reject lewat API daemon (`/v1/plans*`).
+/// Menutup gap wiring: sebelumnya satu-satunya jalur user adalah HTTP manual.
+Future<void> _handleRemotePlans(
+  String configPath,
+  List<String> args, {
+  required bool jsonOut,
+}) async {
+  String? sessionId;
+  String? reason;
+  for (var i = 0; i < args.length; i++) {
+    if (args[i] == '--session' && i + 1 < args.length) {
+      sessionId = args[++i];
+    } else if (args[i] == '--reason' && i + 1 < args.length) {
+      reason = args[++i];
+    }
+  }
+  final (config, issues) = TikoConfig.load(configPath);
+  final fatal = issues.where((issue) => issue.fatal).toList();
+  if (fatal.isNotEmpty) {
+    for (final issue in fatal) {
+      stderr.writeln(issue);
+    }
+    stderr.writeln('Perbaiki config sebelum mengakses plan gate daemon.');
+    exitCode = 1;
+    return;
+  }
+
+  final configDir = p.dirname(p.absolute(configPath));
+  final root = p.basename(configDir) == 'config' ? p.dirname(configDir) : configDir;
+  final dataDir = p.isAbsolute(config.dataDir)
+      ? config.dataDir
+      : p.normalize(p.join(root, config.dataDir));
+  String? token;
+  try {
+    token = await ApiTokenStore.read(dataDir);
+  } catch (error) {
+    stderr.writeln('File token daemon tidak aman/tidak dapat dibaca: $error');
+    exitCode = 1;
+    return;
+  }
+  if (token == null || token.isEmpty) {
+    stderr.writeln('Token daemon tidak ditemukan di ${ApiTokenStore.pathFor(dataDir)}.');
+    stderr.writeln('Jalankan daemon dengan API aktif, lalu ulangi perintah.');
+    exitCode = 1;
+    return;
+  }
+
+  final lockInfo = await RuntimeLock(p.join(dataDir, 'tiko.lock')).read();
+  final lockPort = lockInfo != null && RuntimeLock.isAlive(lockInfo.pid)
+      ? lockInfo.port
+      : null;
+  final envPort = int.tryParse(Platform.environment['API_PORT'] ?? '');
+  final daemonPort = envPort != null && envPort >= 1 && envPort <= 65535
+      ? envPort
+      : lockPort ?? config.apiPort;
+  final remote = TikoRemoteClient(
+    baseUrl: 'http://127.0.0.1:$daemonPort',
+    token: token,
+  );
+  try {
+    if (!await remote.health()) {
+      stderr.writeln('Daemon tidak aktif pada port $daemonPort.');
+      exitCode = 1;
+      return;
+    }
+
+    // `tiko plans [--session K]` tanpa subcommand eksplisit = daftar.
+    final sub = args.isEmpty || args.first.startsWith('--')
+        ? 'list'
+        : args.first;
+    if (sub == 'list') {
+      final list = await remote.plans(sessionId: sessionId);
+      if (jsonOut) {
+        stdout.writeln(jsonEncode({'plans': list}));
+      } else if (list.isEmpty) {
+        stdout.writeln('(tidak ada rencana)');
+      } else {
+        for (final item in list) {
+          final steps = (item['steps'] as List? ?? const []).length;
+          stdout.writeln(
+            '${item['id']}\t${item['status']}\t${item['title']}\t$steps langkah',
+          );
+        }
+      }
+      return;
+    }
+
+    if (sub != 'approve' && sub != 'reject') {
+      stderr.writeln('tiko plans list | plans approve <id> | plans reject <id>');
+      exitCode = 2;
+      return;
+    }
+    final id = args.length > 1 ? args[1] : '';
+    if (id.isEmpty) {
+      stderr.writeln('tiko plans $sub <id>');
+      exitCode = 2;
+      return;
+    }
+    final updated = await remote.decidePlan(
+      id,
+      approve: sub == 'approve',
+      reason: reason,
+    );
+    if (updated == null) {
+      stderr.writeln('Rencana tidak ditemukan: $id');
+      exitCode = 1;
+      return;
+    }
+    if (jsonOut) {
+      stdout.writeln(jsonEncode(updated));
+    } else {
+      stdout.writeln('${updated['status']} $id');
+    }
+  } catch (error) {
+    stderr.writeln('Gagal mengakses plan gate daemon: $error');
     exitCode = 1;
   }
 }

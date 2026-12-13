@@ -6,8 +6,10 @@ import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
-/// Runtime event feed (GUI-P1-02): live events via polling admin, dapat
-/// difilter berdasarkan tipe event. Event terbaru di atas.
+/// Runtime event feed (GUI-P1-02): live via WebSocket `/v1/stream`
+/// (AdminEventFeed — event masuk instan, refresh admin ter-debounce, plus
+/// reconnect backoff), dapat difilter berdasarkan tipe event. Event
+/// terbaru di atas.
 class EventsPage extends StatelessWidget {
   const EventsPage({
     super.key,

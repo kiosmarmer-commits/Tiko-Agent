@@ -185,6 +185,62 @@ class TikoRemoteClient {
     }
   }
 
+  /// Plan gate (P2, docs/26 §P2): daftar rencana + keputusan approve/reject.
+  /// Menutup gap wiring: sebelumnya permukaan user-nya hanya HTTP manual.
+  Future<List<Map<String, dynamic>>> plans({String? sessionId}) async {
+    final client = HttpClient();
+    try {
+      final q = sessionId == null || sessionId.isEmpty
+          ? ''
+          : '?session_id=${Uri.encodeQueryComponent(sessionId)}';
+      final req = await client.getUrl(Uri.parse('$baseUrl/v1/plans$q'));
+      req.headers.set('Authorization', 'Bearer $token');
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode >= 400) {
+        throw HttpException('HTTP ${res.statusCode}: $body');
+      }
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      return [
+        for (final item in (json['plans'] as List<dynamic>? ?? const []))
+          Map<String, dynamic>.from(item as Map),
+      ];
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Keputusan plan gate: kembalikan record ter-update, atau `null` bila
+  /// rencana tidak ditemukan (404) — fail-closed, jangan pernah klaim sukses.
+  Future<Map<String, dynamic>?> decidePlan(
+    String id, {
+    required bool approve,
+    String? reason,
+  }) async {
+    final client = HttpClient();
+    try {
+      final safeId = Uri.encodeComponent(id);
+      final req = await client.postUrl(
+        Uri.parse('$baseUrl/v1/plans/$safeId'),
+      );
+      req.headers.set('Authorization', 'Bearer $token');
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({
+        'approve': approve,
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      }));
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode == 404) return null;
+      if (res.statusCode >= 400) {
+        throw HttpException('HTTP ${res.statusCode}: $body');
+      }
+      return Map<String, dynamic>.from(jsonDecode(body) as Map);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   /// A2UI surfaces (Fase E3): daftar snapshot surface per sesi.
   Future<List<Map<String, dynamic>>> surfaces({String? sessionKey}) async {
     final client = HttpClient();

@@ -113,4 +113,49 @@ void main() {
       feed.dispose();
     });
   });
+
+  test('docs/61: onEvent dipanggil instan per-event sebelum debounce', () {
+    fakeAsync((async) {
+      final seen = <Map<String, dynamic>>[];
+      var refreshes = 0;
+      final controller =
+          StreamController<Map<String, dynamic>>.broadcast();
+      final feed = AdminEventFeed(
+        events: controller.stream,
+        onRefresh: () async => refreshes++,
+        onEvent: seen.add,
+      )..start();
+
+      controller.add({'type': 'report.ready', 'at': '2026-12-13T10:00:00Z'});
+      async.elapse(const Duration(milliseconds: 1));
+      // Callback instan: jauh sebelum debounce 1s, event sudah terlihat.
+      expect(seen, hasLength(1));
+      expect(seen.single['type'], 'report.ready');
+      expect(refreshes, 0); // refresh masih ter-debounce.
+
+      async.elapse(const Duration(seconds: 1));
+      expect(refreshes, 1);
+
+      feed.dispose();
+      controller.close();
+    });
+  });
+
+  test('docs/61: onEvent null tetap aman (default, tanpa callback)', () {
+    fakeAsync((async) {
+      final controller =
+          StreamController<Map<String, dynamic>>.broadcast();
+      final feed = AdminEventFeed(
+        events: controller.stream,
+        onRefresh: () async {},
+      )..start();
+
+      controller.add({'type': 'job.started', 'id': 'jb_x'});
+      async.elapse(const Duration(seconds: 1));
+      expect(feed.received, 1);
+
+      feed.dispose();
+      controller.close();
+    });
+  });
 }

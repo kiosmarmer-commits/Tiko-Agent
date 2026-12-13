@@ -68,6 +68,7 @@ class SecurityPage extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     _SafetyCard(snapshot: snapshot),
+                    _AutonomyCard(autonomy: snapshot.autonomy),
                     _TokenAnomalyCard(snapshot: snapshot),
                     _PluginConsentsCard(plugins: snapshot.plugins),
                     _GuardCard(snapshot: snapshot),
@@ -146,6 +147,69 @@ class _SafetyCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(loc.activeSessionsLine(snapshot.activeSessions),
               style: TextStyle(color: context.simpulMuted, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// docs/60 — kartu status otonomi read-only: profil, godmode, mode izin
+/// efektif, dan budget. Tidak dirender bila daemon lama tidak menyediakan
+/// key `autonomy` (fail-open). Read-only — perubahan tetap hanya via
+/// config file + restart (operator-only, docs/60 §6).
+class _AutonomyCard extends StatelessWidget {
+  const _AutonomyCard({required this.autonomy});
+
+  final Map<String, dynamic> autonomy;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = locOf(context);
+    if (autonomy.isEmpty) return const SizedBox.shrink();
+    final profile = '${autonomy['profile'] ?? 'off'}';
+    final godmode = autonomy['godmode'] == true;
+    final mode = '${autonomy['permission_mode_effective'] ?? '-'}';
+    final channel = '${autonomy['report_channel'] ?? ''}';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.simpulPanel,
+        borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
+        border: Border.all(
+          color: profile == 'autopilot'
+              ? context.simpulAccent
+              : context.simpulBorder,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(loc.autonomyCardTitle,
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              _Pill(
+                label: '${loc.autonomyProfileLabel}: '
+                    '${profile == 'autopilot' ? loc.autonomyActive : loc.autonomyOff}',
+                status: profile == 'autopilot',
+              ),
+              _Pill(
+                label: '${loc.autonomyGodmodeLabel}: '
+                    '${godmode ? loc.autonomyActive : loc.autonomyOff}',
+                status: godmode,
+              ),
+              _Pill(label: '${loc.autonomyPermissionModeLabel}: $mode', status: true),
+              if (channel.isNotEmpty)
+                _Pill(
+                  label: '${loc.autonomyReportChannelLabel}: $channel',
+                  status: true,
+                ),
+            ],
+          ),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/models.dart';
 import '../l10n/loc.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
@@ -65,6 +66,7 @@ class MissionControlView extends StatefulWidget {
     this.onRefresh,
     this.onCancelRun,
     this.autoRefresh = true,
+    this.reports = const [],
   });
 
   final bool online;
@@ -76,6 +78,10 @@ class MissionControlView extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final Future<bool> Function(String runId)? onCancelRun;
   final bool autoRefresh;
+
+  /// docs/60 — laporan otonom (`report.ready`) terbaru dari feed event;
+  /// type+timestamp saja (RuntimeEvent tanpa data), ditampilkan jujur.
+  final List<RuntimeEvent> reports;
 
   bool get _hasContent => runs != null && runs!.isNotEmpty;
 
@@ -158,6 +164,25 @@ class _MissionControlViewState extends State<MissionControlView> {
                   child: ListView(
                     padding: const EdgeInsets.only(bottom: 16),
                     children: [
+                      if (widget.reports.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                          child: Text(
+                            loc.missionReportsTitle,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        for (final report in widget.reports.take(10))
+                          ListTile(
+                            key: Key('mission-report-${report.at}'),
+                            dense: true,
+                            leading: const Icon(Icons.description_outlined),
+                            title: Text(loc.missionReportItem(report.at)),
+                          ),
+                      ],
                       for (final run in runs!)
                         _RunCard(run: run, onCancel: _cancel),
                     ],

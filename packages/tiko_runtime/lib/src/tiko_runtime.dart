@@ -5778,6 +5778,18 @@ class TikoRuntime {
         'panic': safety.panic,
         'stop_requested': safety.stopRequested,
       },
+      // docs/60 — status otonomi read-only: operator dapat memverifikasi
+      // dari Security Center apakah profil autopilot/godmode sedang aktif
+      // (read-only; perubahan tetap hanya via config file + restart).
+      'autonomy': {
+        'profile': AutonomyProfile.active(config) ? 'autopilot' : 'off',
+        'godmode': AutonomyProfile.highRiskAuto(config),
+        'permission_mode_effective': _mode.name,
+        'report_channel': config.autonomy.reportChannel,
+        'mission_max_per_cycle': config.autonomy.maxMissionsPerCycle,
+        'tool_maker_per_day': config.autonomy.toolMakerPerDay,
+        'team_replan_max': config.autonomy.teamReplanMax,
+      },
       'sandbox': sandboxKind.name,
       'credentials': {
         'sealed_storage': sealed,

@@ -47,6 +47,14 @@ mcp:
     final snap = rt.securitySnapshot();
     expect(snap['safety'], isA<Map>());
     expect((snap['safety'] as Map)['safe_mode'], isFalse);
+    // docs/60 — status otonomi read-only di snapshot (default off, jujur).
+    final autonomy = snap['autonomy'] as Map;
+    expect(autonomy['profile'], 'off');
+    expect(autonomy['godmode'], isFalse);
+    expect(autonomy['permission_mode_effective'], isA<String>());
+    expect(autonomy['permission_mode_effective'], isNotEmpty);
+    expect((autonomy['mission_max_per_cycle'] as num).toInt(), inInclusiveRange(1, 5));
+    expect((autonomy['tool_maker_per_day'] as num).toInt(), inInclusiveRange(1, 20));
     expect(snap['sandbox'], isA<String>());
     expect(snap['credentials'], isA<Map>());
     expect((snap['credentials'] as Map)['sealed_storage'], isA<bool>());

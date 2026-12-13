@@ -4594,4 +4594,79 @@ class AppLocalizationsId extends AppLocalizations {
   String mcpMarketInstallFailed(String id, String error) {
     return 'Gagal memasang $id: $error';
   }
+  @override
+  String get plansSectionTitle {
+    return 'Rencana menunggu persetujuan';
+  }
+
+  @override
+  String get plansEmpty {
+    return 'Tidak ada rencana yang menunggu persetujuan.';
+  }
+
+  @override
+  String get planApprove {
+    return 'Setujui rencana';
+  }
+
+  @override
+  String get planReject {
+    return 'Tolak rencana';
+  }
+
+  @override
+  String planStale(String id) {
+    return 'Rencana $id tidak ditemukan atau sudah diputuskan.';
+  }
+
+  @override
+  String planDecisionFailed(String error) {
+    return 'Gagal mengirim keputusan rencana: $error';
+  }
+
+  @override
+  String get autonomyCardTitle {
+    return 'Status otonomi';
+  }
+
+  @override
+  String get autonomyProfileLabel {
+    return 'Profil';
+  }
+
+  @override
+  String get autonomyGodmodeLabel {
+    return 'Godmode';
+  }
+
+  @override
+  String get autonomyPermissionModeLabel {
+    return 'Mode izin';
+  }
+
+  @override
+  String get autonomyReportChannelLabel {
+    return 'Kanal laporan';
+  }
+
+  @override
+  String get autonomyActive {
+    return 'aktif';
+  }
+
+  @override
+  String get autonomyOff {
+    return 'off';
+  }
+
+  @override
+  String get missionReportsTitle {
+    return 'Laporan otonom terbaru';
+  }
+
+  @override
+  String missionReportItem(String at) {
+    return 'Laporan otonom masuk pada $at';
+  }
+
 }

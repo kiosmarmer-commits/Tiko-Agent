@@ -4588,4 +4588,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String mcpMarketInstallFailed(String id, String error) {
     return 'Gagal memasang $id: $error';
   }
+  @override
+  String get plansSectionTitle {
+    return 'Plans awaiting approval';
+  }
+
+  @override
+  String get plansEmpty {
+    return 'No plans awaiting approval.';
+  }
+
+  @override
+  String get planApprove {
+    return 'Approve plan';
+  }
+
+  @override
+  String get planReject {
+    return 'Reject plan';
+  }
+
+  @override
+  String planStale(String id) {
+    return 'Plan $id not found or already decided.';
+  }
+
+  @override
+  String planDecisionFailed(String error) {
+    return 'Failed to send plan decision: $error';
+  }
+
+  @override
+  String get autonomyCardTitle {
+    return 'Autonomy status';
+  }
+
+  @override
+  String get autonomyProfileLabel {
+    return 'Profile';
+  }
+
+  @override
+  String get autonomyGodmodeLabel {
+    return 'Godmode';
+  }
+
+  @override
+  String get autonomyPermissionModeLabel {
+    return 'Permission mode';
+  }
+
+  @override
+  String get autonomyReportChannelLabel {
+    return 'Report channel';
+  }
+
+  @override
+  String get autonomyActive {
+    return 'active';
+  }
+
+  @override
+  String get autonomyOff {
+    return 'off';
+  }
+
+  @override
+  String get missionReportsTitle {
+    return 'Recent autonomous reports';
+  }
+
+  @override
+  String missionReportItem(String at) {
+    return 'Autonomous report received at $at';
+  }
+
 }

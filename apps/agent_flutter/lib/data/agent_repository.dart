@@ -34,6 +34,12 @@ abstract class AgentRepository {
   Future<String> exportSession(String sessionId, {String format});
   Future<List<ApprovalSummary>> approvals();
   Future<bool> decideApproval(String id, bool approve);
+
+  /// Plan gate (docs/61): daftar rencana + keputusan approve/reject.
+  /// `decidePlan` mengembalikan record ter-update atau `null` bila rencana
+  /// tidak ditemukan/kedaluwarsa (fail-closed).
+  Future<List<Map<String, dynamic>>> plans();
+  Future<Map<String, dynamic>?> decidePlan(String id, bool approve);
   Future<List<RuntimeEvent>> events();
   Future<List<TaskItem>> tasks();
   Future<List<LogFileInfo>> logs();
@@ -452,6 +458,13 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<bool> decideApproval(String id, bool approve) =>
       _guard(() => _client.decideApproval(id, approve));
+
+  @override
+  Future<List<Map<String, dynamic>>> plans() => _guard(_client.plans);
+
+  @override
+  Future<Map<String, dynamic>?> decidePlan(String id, bool approve) =>
+      _guard(() => _client.decidePlan(id, approve));
 
   @override
   Future<List<RuntimeEvent>> events() async => (await _guard(_client.listEvents))

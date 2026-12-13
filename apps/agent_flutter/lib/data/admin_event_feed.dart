@@ -9,6 +9,7 @@ class AdminEventFeed {
   AdminEventFeed({
     required this.events,
     required this.onRefresh,
+    this.onEvent,
     this.debounce = const Duration(seconds: 1),
     this.baseDelay = const Duration(seconds: 2),
     this.maxDelay = const Duration(seconds: 60),
@@ -16,6 +17,10 @@ class AdminEventFeed {
 
   final Stream<Map<String, dynamic>> events;
   final Future<void> Function() onRefresh;
+
+  /// Callback per-event WS (opsional): pemanggil dapat menggabungkan event
+  /// langsung ke state agar feed tampil instan tanpa menunggu refresh.
+  final void Function(Map<String, dynamic> event)? onEvent;
   final Duration debounce;
   final Duration baseDelay;
   final Duration maxDelay;
@@ -43,6 +48,7 @@ class AdminEventFeed {
   void _onEvent(Map<String, dynamic> event) {
     received++;
     _retryDelay = Duration.zero;
+    onEvent?.call(event);
     _debounce?.cancel();
     _debounce = Timer(debounce, () => onRefresh());
   }
