@@ -127,7 +127,8 @@ void main() {
       )..start();
 
       controller.add({'type': 'report.ready', 'at': '2026-12-13T10:00:00Z'});
-      // Callback instan: tanpa menunggu debounce, event sudah terlihat.
+      async.elapse(const Duration(milliseconds: 1));
+      // Callback instan: jauh sebelum debounce 1s, event sudah terlihat.
       expect(seen, hasLength(1));
       expect(seen.single['type'], 'report.ready');
       expect(refreshes, 0); // refresh masih ter-debounce.
