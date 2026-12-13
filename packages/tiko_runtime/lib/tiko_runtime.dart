@@ -17,6 +17,7 @@ export 'package:agent_memory/agent_memory.dart'
         InMemoryTemporalIndex;
 export 'src/tiko_config.dart';
 export 'src/feature_autotune.dart';
+export 'src/autonomy_profile.dart';
 export 'src/provider_factory.dart';
 export 'src/mcp_config_manager.dart';
 export 'src/provider_config_manager.dart';

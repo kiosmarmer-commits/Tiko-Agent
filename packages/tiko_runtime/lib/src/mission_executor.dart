@@ -155,6 +155,14 @@ extension MissionExecutor on TikoRuntime {
           'title': claimed.title,
           'success': true,
         });
+        // docs/60 — sinyal laporan otonom (host/webhook yang mendengarkan).
+        events.emit('report.ready', {
+          'source': 'mission',
+          'card_id': claimed.id,
+          'title': claimed.title,
+          'success': true,
+          'summary': summary,
+        });
         return MissionExecuteReport(
           ok: true,
           success: true,
@@ -174,6 +182,14 @@ extension MissionExecutor on TikoRuntime {
         'card_id': claimed.id,
         'title': claimed.title,
         'success': false,
+      });
+      // docs/60 — laporan kegagalan otonom tetap dilaporkan (jujur).
+      events.emit('report.ready', {
+        'source': 'mission',
+        'card_id': claimed.id,
+        'title': claimed.title,
+        'success': false,
+        'summary': failTail,
       });
       return MissionExecuteReport(
         ok: true,

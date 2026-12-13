@@ -61,6 +61,7 @@ import 'config_store.dart';
 import 'swarm_control.dart';
 import 'tiko_config.dart';
 import 'feature_autotune.dart';
+import 'autonomy_profile.dart';
 import 'capability.dart';
 import 'event_bus.dart';
 import 'a2ui_bridge.dart';
@@ -283,11 +284,15 @@ class TikoRuntime {
               ));
     // F18 — mission autopilot: loop otonom scan→eksekusi; null bila tanpa
     // provider atau disabled (fail-closed, pola idleCompaction).
+    // docs/60 — profil `autonomy.profile: autopilot` menyalakan autopilot
+    // dengan budget profil; config operator eksplisit tetap menang.
     this.missionAutopilot = missionAutopilot ??
-        (providers.isEmpty || !config.missionAutopilot.enabled
+        (providers.isEmpty ||
+                (!config.missionAutopilot.enabled &&
+                    !AutonomyProfile.active(config))
             ? null
             : MissionAutopilotEngine(
-                config: config.missionAutopilot,
+                config: AutonomyProfile.missionAutopilotConfig(config),
                 events: events,
                 scan: runMissionScan,
                 execute: runMissionExecute,
@@ -921,9 +926,12 @@ class TikoRuntime {
   /// docs/59 — Auto-tune heuristik fitur orkestra (default off dua lapis).
   /// In-memory per sesi runtime; null bila `autotune.enabled` false — tanpa
   /// itu tidak ada elevasi maupun tool `autotune` (fail-closed).
-  late final FeatureAutoTuner? autoTuner = config.autoTune.enabled
+  /// docs/60 — profil autopilot menyalakan tuner dengan whitelist penuh
+  /// fitur non-keamanan; config operator eksplisit tetap menang.
+  late final FeatureAutoTuner? autoTuner = config.autoTune.enabled ||
+          AutonomyProfile.active(config)
       ? FeatureAutoTuner(
-          settings: AutoTuneSettings.fromCfg(config.autoTune),
+          settings: AutonomyProfile.autotuneSettings(config),
           emit: (type, data) => events.emit(type, data),
         )
       : null;
@@ -1896,7 +1904,8 @@ class TikoRuntime {
     }
     // docs/59 — tool `autotune` hanya bila master auto-tune on (fail-closed):
     // tanpa itu LLM tidak punya jalur meminta elevasi fitur apa pun.
-    if (cfg.autoTune.enabled) {
+    // docs/60 — profil autopilot menyalakan tool yang sama (whitelist penuh).
+    if (cfg.autoTune.enabled || AutonomyProfile.active(cfg)) {
       final at = rt.autoTuner;
       if (at != null) {
         rt.registry.register(AutoTuneTool(at));
@@ -2565,7 +2574,9 @@ class TikoRuntime {
         }
         // Fase 50 — pemicu otonom: missed-tool / tool-error berulang
         // memicu pipeline; default off (`tool_maker.auto_enabled`).
-        if (cfg.toolMaker.autoEnabled) {
+        // docs/60 — profil autopilot menyalakan pemicu dengan budget profil;
+        // config operator eksplisit tetap menang.
+        if (cfg.toolMaker.autoEnabled || AutonomyProfile.active(cfg)) {
           rt.toolMakerAutoTrigger = ToolMakerAutoTrigger(
             pipeline: pipeline,
             config: ToolMakerAutoConfig(
@@ -2573,7 +2584,7 @@ class TikoRuntime {
               missedToolThreshold: cfg.toolMaker.autoMissedThreshold,
               toolErrorThreshold: cfg.toolMaker.autoErrorThreshold,
               cooldownMinutes: cfg.toolMaker.autoCooldownMinutes,
-              maxPerDay: cfg.toolMaker.autoMaxPerDay,
+              maxPerDay: AutonomyProfile.toolMakerPerDay(cfg),
             ),
             events: rt.events,
           );
@@ -2741,7 +2752,9 @@ class TikoRuntime {
     }
     // Fase 44 (proactive check-ins): engine + tool hanya bila config
     // enabled — mengirim pesan tanpa diminta; tick dipicu host.
-    if (cfg.proactiveCheckins.enabled &&
+    // docs/60 — profil autopilot menyalakannya juga (config menang);
+    // delivery tetap tugas host pendengar event `checkin.proposed`.
+    if ((cfg.proactiveCheckins.enabled || AutonomyProfile.active(cfg)) &&
         rt.registry.get('checkins') == null) {
       final engine = ProactiveCheckinEngine(
         dataDir: dataDir,
@@ -2841,7 +2854,9 @@ class TikoRuntime {
     }
     // Fase 49 (SWE pipeline lanjutan): tool swe_fix hanya bila config
     // enabled — menjalankan turn LLM berulang + verifikasi nyata.
-    if (cfg.swe.enabled && rt.registry.get('swe_fix') == null) {
+    // docs/60 — profil autopilot menyalakannya juga (config menang).
+    if ((cfg.swe.enabled || AutonomyProfile.active(cfg)) &&
+        rt.registry.get('swe_fix') == null) {
       rt.registry.register(SweFixTool(
         pipeline: SwePipeline(
           maxIterations: cfg.swe.maxIterations,
@@ -2910,12 +2925,20 @@ class TikoRuntime {
     return rt;
   }
 
-  PermissionMode get _mode => switch (config.permissionMode) {
-        'auto' => PermissionMode.auto,
-        'guided' => PermissionMode.guided,
-        'deny' => PermissionMode.deny,
-        _ => PermissionMode.ask,
-      };
+  PermissionMode get _mode {
+    final m = switch (config.permissionMode) {
+      'auto' => PermissionMode.auto,
+      'guided' => PermissionMode.guided,
+      'deny' => PermissionMode.deny,
+      _ => PermissionMode.ask,
+    };
+    // docs/60 — profil autopilot menaikkan mode ask/guided ke auto (tanpa
+    // konfirmasi untuk tool low/medium); mode `deny` eksplisit tetap deny.
+    if (AutonomyProfile.active(config) && m != PermissionMode.deny) {
+      return PermissionMode.auto;
+    }
+    return m;
+  }
 
   /// Gate that reads risk from `ToolSpec` (fail-closed for unknown tools).
   PermissionGate buildGate({
@@ -2929,6 +2952,9 @@ class TikoRuntime {
       onConfirmRequest: confirm,
       riskResolver: (call) => registry.get(call.name)?.spec.risk,
       riskOverrides: config.riskOverrides,
+      // docs/60 — sub-knob operator-only `autonomy.godmode: true`: tool
+      // high-risk juga auto (kecuali deny-list kredensial di gate).
+      highRiskAuto: AutonomyProfile.highRiskAuto(config),
     );
     final withCap = CapabilityAwareGate(
       inner: matrix,
@@ -4577,8 +4603,10 @@ class TikoRuntime {
           // untuk turn berbutuh tool (opt-in, fail-open).
           // docs/59 — elevasi otomatis plan-then-execute (default config
           // operator tetap menang; elevasi hanya menambah saat false).
-          planThenExecute:
-              config.agentPlanThenExecute || autoPlanExecuteActive,
+          // docs/60 — profil autopilot menaikkan default-nya juga.
+          planThenExecute: config.agentPlanThenExecute ||
+              autoPlanExecuteActive ||
+              AutonomyProfile.active(config),
           planThenExecuteMaxSteps: config.agentPlanThenExecuteMaxSteps,
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
