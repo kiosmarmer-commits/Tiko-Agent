@@ -53,6 +53,13 @@ wajib.
 
 ### Added
 
+- **Section security eval (docs/65)**: `tiko eval suite --security` (default
+  off) — eval guard prompt-injection deterministik tanpa LLM memakai
+  `InjectionEvalHarness` + korpus 40 kasus in-repo (benign + keluarga
+  injeksi: override, extraction, template, jailbreak, encoded payload,
+  tool invocation, exfiltration, fake system-role); laporan
+  `security_accuracy` + `gate_passed` wajib 100%, metrik ikut perbandingan
+  `--baseline`.
 - **Wiring host token-efficiency (docs/64)**: lima knob config `agent.*`
   (semua default off, fail-closed) meneruskan modul docs/42 yang selama ini
   library-only ke runtime — `stabilize_prefix` (stabilisasi prefix prompt

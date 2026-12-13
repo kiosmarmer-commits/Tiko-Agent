@@ -193,6 +193,43 @@ providers:
     expect(report.toJson()['errors'], isA<Map>());
   });
 
+  test('BENCH-SEC-1: section security — korpus injeksi lulus 100%', () async {
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      const BenchmarkSuiteConfig(label: 'suite-security', runSecurity: true),
+    );
+    expect(report.sectionsRun, ['security']);
+    expect(report.errors, isEmpty);
+    final s = report.security!;
+    expect(s['total'], 40);
+    expect(s['passed'], 40);
+    expect(s['failed'], 0);
+    expect(s['accuracy'], 100.0);
+    expect(s['gate_passed'], isTrue);
+    expect(s['failures'], isEmpty);
+    final json = report.toJson();
+    expect((json['summary'] as Map)['security_accuracy'], 100.0);
+    expect(
+      (json['summary'] as Map)['security_gate_passed'],
+      isTrue,
+    );
+    expect(report.toMarkdown(), contains('## Security (prompt-injection guard'));
+  });
+
+  test('BENCH-SEC-2: tanpa --security section tidak jalan (default off)',
+      () async {
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      const BenchmarkSuiteConfig(
+        label: 'suite-no-sec',
+        apibankJsonlPath: apibankPath,
+      ),
+    );
+    expect(report.sectionsRun, ['tool_use']);
+    expect(report.security, isNull);
+    expect(report.toJson()['summary'], isNot(contains('security_accuracy')));
+  });
+
   test('BENCH-GAIA-1: grader murni — normalisasi, numeric, artikel, tanda baca', () {
     expect(gaiaNormalizeAnswer('The Eiffel Tower!'), 'eiffel tower');
     expect(gaiaNormalizeAnswer('  an  Apple   a day '), 'apple day');

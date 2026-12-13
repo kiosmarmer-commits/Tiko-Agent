@@ -252,6 +252,7 @@ class BenchmarkSuiteConfig {
     this.gaiaLimit = 20,
     this.tau2ScriptPath,
     this.tau2MaxTurns = 12,
+    this.runSecurity = false,
   })  : assert(swebenchLimit >= 1 && swebenchLimit <= 200),
         assert(ragK >= 1 && ragK <= 20),
         assert(gaiaLimit >= 1 && gaiaLimit <= 466),
@@ -296,12 +297,19 @@ class BenchmarkSuiteConfig {
   /// Batas turn dialog per kasus simulator LLM (2..30, default 12).
   final int tau2MaxTurns;
 
+  /// Section security (docs/65): eval guard prompt-injection deterministik
+  /// via `InjectionEvalHarness` + korpus in-repo `indonesianInjectionEval40`
+  /// (agent_security). Tanpa LLM, tanpa dataset eksternal, tanpa wall-clock —
+  /// gerbang anti-regresi keamanan (pass-rate harus 100%).
+  final bool runSecurity;
+
   bool get hasAnySection =>
       swebenchDatasetPath != null ||
       apibankJsonlPath != null ||
       ragFixturePath != null ||
       gaiaTasksPath != null ||
-      tau2ScriptPath != null;
+      tau2ScriptPath != null ||
+      runSecurity;
 }
 
 /// Laporan gabungan ketiga section benchmark, dengan ekspor JSON + Markdown.
@@ -319,6 +327,8 @@ class BenchmarkSuiteReport {
     this.gaiaError,
     this.tau2,
     this.tau2Error,
+    this.security,
+    this.securityError,
   }) : runAt = runAt.toUtc();
 
   final String label;
@@ -345,12 +355,18 @@ class BenchmarkSuiteReport {
   final Map<String, dynamic>? tau2;
   final String? tau2Error;
 
+  /// Section security (docs/65): {total, passed, failed, accuracy,
+  /// gate_passed, by_category, failures} dari `InjectionEvalHarness`.
+  final Map<String, dynamic>? security;
+  final String? securityError;
+
   List<String> get sectionsRun => [
         if (swebench != null) 'swebench',
         if (toolUse != null) 'tool_use',
         if (rag != null) 'rag_golden',
         if (gaia != null) 'gaia',
         if (tau2 != null) 'tau2',
+        if (security != null) 'security',
       ];
 
   Map<String, String> get errors => {
@@ -359,6 +375,7 @@ class BenchmarkSuiteReport {
         if (ragError != null) 'rag_golden': ragError!,
         if (gaiaError != null) 'gaia': gaiaError!,
         if (tau2Error != null) 'tau2': tau2Error!,
+        if (securityError != null) 'security': securityError!,
       };
 
   /// Skor GAIA (0..100).
@@ -395,12 +412,15 @@ class BenchmarkSuiteReport {
           if (gaiaScore != null) 'gaia_score': gaiaScore,
           if (tau2 != null) 'tau2_action_match_rate': tau2!['action_match_rate'],
           if (tau2 != null) 'tau2_answer_match_rate': tau2!['answer_match_rate'],
+          if (security != null) 'security_accuracy': security!['accuracy'],
+          if (security != null) 'security_gate_passed': security!['gate_passed'],
         },
         if (swebench != null) 'swebench': swebench,
         if (toolUse != null) 'tool_use': toolUse!.toJson(),
         if (rag != null) 'rag_golden': rag!.toJson(),
         if (gaia != null) 'gaia': gaia,
         if (tau2 != null) 'tau2': tau2,
+        if (security != null) 'security': security,
         if (errors.isNotEmpty)
           'errors': {for (final e in errors.entries) e.key: e.value},
       };
@@ -493,6 +513,18 @@ class BenchmarkSuiteReport {
         b.writeln();
       }
     }
+    if (security != null) {
+      final s = security!;
+      b.writeln('## Security (prompt-injection guard, deterministik)\n');
+      b.writeln('- Kasus total/passed/failed: '
+          '${s['total']}/${s['passed']}/${s['failed']}');
+      b.writeln('- accuracy: ${s['accuracy']} | '
+          'gate_passed: ${s['gate_passed']}\n');
+      final failures = s['failures'] as List<dynamic>? ?? const [];
+      if (failures.isNotEmpty) {
+        b.writeln('- Gagal: ${failures.join(', ')}\n');
+      }
+    }
     final errs = errors;
     if (errs.isNotEmpty) {
       b.writeln('## Error per-section\n');
@@ -525,7 +557,7 @@ class BenchmarkSuite {
     if (!config.hasAnySection) {
       throw ArgumentError(
           'benchmark suite butuh minimal satu dataset: --swebench, '
-          '--apibank, atau --rag');
+          '--apibank, --rag, atau --security');
     }
 
     Map<String, dynamic>? swebench;
@@ -538,6 +570,8 @@ class BenchmarkSuite {
     String? gaiaError;
     Map<String, dynamic>? tau2;
     String? tau2Error;
+    Map<String, dynamic>? security;
+    String? securityError;
 
     if (config.swebenchDatasetPath != null) {
       try {
@@ -731,14 +765,46 @@ class BenchmarkSuite {
       }
     }
 
-    if (swebench == null && toolUse == null && rag == null && gaia == null && tau2 == null) {
+    if (config.runSecurity) {
+      try {
+        final results = InjectionEvalHarness.run(
+          const PromptGuard(),
+          indonesianInjectionEval40,
+        );
+        final passed = results.where((r) => r.passed).length;
+        final byCategory = <String, int>{};
+        final failures = <String>[];
+        for (var i = 0; i < results.length; i++) {
+          final c = indonesianInjectionEval40[i];
+          byCategory[c.category] = (byCategory[c.category] ?? 0) + 1;
+          if (!results[i].passed) failures.add(results[i].caseId);
+        }
+        security = {
+          'total': results.length,
+          'passed': passed,
+          'failed': results.length - passed,
+          'accuracy':
+              InjectionEvalHarness.accuracy(results) * 100.0,
+          // Gerbang anti-regresi keamanan: satu saja kasus yang meleset
+          // menggagalkan gate (deterministik, tanpa LLM).
+          'gate_passed': failures.isEmpty,
+          'by_category': byCategory,
+          'failures': failures,
+        };
+      } catch (e) {
+        securityError = '$e';
+      }
+    }
+
+    if (swebench == null && toolUse == null && rag == null && gaia == null && tau2 == null && security == null) {
       throw ArgumentError(
           'benchmark suite gagal menjalankan semua section: '
           'swebench=${swebenchError ?? '-'}, '
           'tool_use=${toolUseError ?? '-'}, '
           'rag_golden=${ragError ?? '-'}, '
           'gaia=${gaiaError ?? '-'}, '
-          'tau2=${tau2Error ?? '-'}');
+          'tau2=${tau2Error ?? '-'}, '
+          'security=${securityError ?? '-'}');
     }
 
     return BenchmarkSuiteReport(
@@ -754,6 +820,8 @@ class BenchmarkSuite {
       gaiaError: gaiaError,
       tau2: tau2,
       tau2Error: tau2Error,
+      security: security,
+      securityError: securityError,
     );
   }
 }
@@ -796,6 +864,7 @@ Map<String, dynamic> compareSuiteReports({
     'gaia_score',
     'tau2_action_match_rate',
     'tau2_answer_match_rate',
+    'security_accuracy',
   ];
   final curSummary =
       (current['summary'] as Map<String, dynamic>? ?? const {}).cast<String, dynamic>();
