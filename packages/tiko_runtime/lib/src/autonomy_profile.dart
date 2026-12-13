@@ -16,6 +16,9 @@
 /// - **Deny-list kredensial**: tool `secret_broker` TIDAK PERNAH auto
 ///   walau godmode (hard-coded di `MatrixPermissionGate`).
 
+import 'feature_autotune.dart';
+import 'tiko_config.dart';
+
 class AutonomyProfile {
   AutonomyProfile._();
 
