@@ -874,6 +874,36 @@ Future<void> main(List<String> args) async {
     stdout.writeln('Proactive check-ins aktif (tick tiap 1 menit)');
   }
 
+  // docs/60 — laporan otonom `report.ready`: log terstruktur ke stdout
+  // (selalu, agar operator melihat ringkasan misi) + delivery via gateway
+  // channel HANYA bila event membawa `channel` + `session_id` non-kosong.
+  // Jangan pernah membuat session palsu: event tanpa session_id tetap
+  // di-log, tidak dikirim (jujur — delivery bergantung pada sumber event).
+  rt.events.stream.listen((event) {
+    if (event.type != 'report.ready') return;
+    final source = '${event.data['source'] ?? ''}';
+    final title = '${event.data['title'] ?? event.data['card_id'] ?? ''}';
+    final success = event.data['success'] == true;
+    final summary = '${event.data['summary'] ?? ''}';
+    stdout.writeln(
+      '[report.ready] source=$source success=$success title=$title '
+      'summary=${summary.length > 200 ? '${summary.substring(0, 200)}…' : summary}',
+    );
+    final channel = '${event.data['channel'] ?? ''}';
+    final sessionKey = '${event.data['session_id'] ?? ''}';
+    if (channel.isEmpty || sessionKey.isEmpty) return;
+    final target = gatewayForChannel(channel);
+    if (target == null) return;
+    final message = success
+        ? '✅ Misi selesai: $title\n$summary'
+        : '⚠️ Misi gagal: $title\n$summary';
+    target
+        .send(OutboundMessage(sessionKey: sessionKey, text: message))
+        .catchError((_) {
+          // gagal kirim tidak boleh membunuh daemon.
+        });
+  });
+
   // Webhook inbound universal (docs/05 §3c): konfigurasi per-endpoint di
   // $dataDir/webhooks_in.json; aktif tanpa gateway platform sekalipun.
   final customWebhooks = CustomWebhookRegistry(

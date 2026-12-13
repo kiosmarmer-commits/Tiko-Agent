@@ -53,7 +53,7 @@ Tanpa godmode, profil autopilot sudah membuat tool low/medium berjalan tanpa kon
 | Tool kredensial (`secret_broker`) | **Tetap deny** — tidak bisa dinegosiasikan |
 | Shell allowlist operator + metacharacter | **Tetap berlaku** — perintah di luar allowlist tidak pernah di-auto |
 | Risk `critical` | **Tetap konfirmasi dua langkah** (keputusan desain aman; mesin otonom tanpa titik rem pada kelas aksi paling destruktif terbukti tidak andal — lihat referensi) |
-| Sesi tainted (anti prompt-injection, C-03) | Tetap auto (ter-audit) — kompromi sadar: tanpa ini, membaca web mana pun memicu konfirmasi selamanya |
+| Sesi tainted (anti prompt-injection, C-03) | Tetap auto (ter-audit) — kompromi sadar: tanpa ini, membaca web mana pun memicu konfirmasi selamanya. KECUALI tool risk `critical`: konfirmasi dua langkah tetap berlaku walau sesi tainted (invarian §4/§5) |
 | ESTOP | **Tetap menahan semua** pekerjaan latar |
 
 Alasan godmode tetap butuh profil aktif (dua lapis): satu flag `godmode` tanpa konteks profil terlalu mudah dinyalakan tanpa sadar.
@@ -69,6 +69,8 @@ Alasan godmode tetap butuh profil aktif (dua lapis): satu flag `godmode` tanpa k
 
 ## 6. Batasan v1 (jujur)
 
+- **Perubahan section `autonomy:` butuh restart.** Engine misi autopilot dan auto-tuner adalah snapshot `late final` saat runtime dibangun (dibaca sekali dari config); mengubah config via REST/API TIDAK memengaruhi runtime yang sudah berjalan. Restart daemon (agentd/CLI) diperlukan agar nilai baru aktif.
+- Listener `report.ready` di agentd (`apps/agentd/bin/agentd.dart`): setiap event di-log terstruktur ke stdout (source, success, title, summary ter-potong) — selalu aktif. Delivery ke kanal chat (Telegram/dll.) HANYA bila event membawa `channel` + `session_id` non-kosong; agentd tidak pernah membuat session palsu. Saat ini event `report.ready` dari bot_team/mission_executor TIDAK membawa `session_id`, sehingga delivery kanal via listener ini tidak terjadi — jalur delivery penuh tetap `webhook_outbound` (di bawah).
 - Delivery `report.ready` ke kanal chat nyata bergantung host (pola yang sama dengan check-in proaktif: `send`/delivery adalah tugas pendengar event host). Dengan `webhook_outbound` terkonfigurasi, push laporan bekerja penuh tanpa host tambahan.
 - Check-in proaktif tetap berbudget anti-spam config (`max_per_session_per_day`), tidak dinaikkan profil.
 - Tidak ada elevasi lintas-proses (autotune tetap in-memory per runtime).
