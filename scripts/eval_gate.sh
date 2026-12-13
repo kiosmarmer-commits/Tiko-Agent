@@ -13,10 +13,13 @@
 #
 # Fallback live (sesuai keputusan arah: "offline first"):
 # bila tahap offline gagal DAN env TIKO_EVAL_LIVE_CONFIG menunjuk file config
-# dengan provider LLM asli, gate beralih ke eval live (TIKO_EVAL_LIVE=1) yang
-# menjalankan `eval_live.jsonl` di atas provider sungguhan — butuh approval,
-# durasi/biaya kecil (3 task, max_tokens dibatasi). Tanpa config live, hasil
-# offline adalah hasil final gate.
+# dengan provider LLM asli, gate meng-RESET hasil offline lalu menjalankan
+# ulang kedua tahap yang bergantung provider secara live (TIKO_EVAL_LIVE=1):
+# task eval (`eval_live.jsonl` di atas provider sungguhan — butuh approval,
+# durasi/biaya kecil, 3 task, max_tokens dibatasi) DAN benchmark suite dengan
+# `--config` live. Guard prompt-injection deterministik TIDAK diulang (tidak
+# bergantung provider). Tanpa config live, hasil offline adalah hasil final
+# gate.
 set -uo pipefail
 
 fail=0
@@ -47,9 +50,21 @@ if [[ $fail -ne 0 ]]; then
   live_config="${TIKO_EVAL_LIVE_CONFIG:-}"
   if [[ -n "$live_config" && -f "$live_config" ]]; then
     echo "Offline gagal — fallback eval live provider asli (TIKO_EVAL_LIVE_CONFIG=$live_config)"
+    # Reset sebelum fallback: hasil live HARUS bisa menyelamatkan gate;
+    # tanpa reset, kegagalan offline dianggap final walau live lolos
+    # (bug konsistensi docstring vs perilaku).
+    fail=0
     run_eval "task eval runtime (provider LLM asli)" \
       env TIKO_EVAL_LIVE=1 TIKO_EVAL_LIVE_CONFIG="$live_config" \
       dart test packages/tiko_runtime/test/f7_eval_gate_test.dart --reporter expanded
+    run_eval "benchmark suite vs baseline commit (provider LLM asli)" \
+      dart run apps/tiko/bin/tiko.dart --config "$live_config" eval suite \
+        --label ci-gate-live \
+        --swebench eval/fixtures/swebench.jsonl \
+        --apibank eval/fixtures/apibank.jsonl \
+        --rag packages/agent_memory/test/fixtures/rag_benchmark.json \
+        --baseline eval/baseline.json \
+        --out eval/latest-live.json
   else
     echo "Offline gagal; fallback live tidak tersedia."
     echo "Set TIKO_EVAL_LIVE_CONFIG=<config.yaml dengan provider asli> untuk mengaktifkan fallback."

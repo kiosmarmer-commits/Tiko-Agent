@@ -10,8 +10,12 @@ Pemindaian:
 
 Mode:
 - default      : temuan dicetak, exit 0 (kecuali kesalahan jaringan total).
-- --strict     : exit 1 bila ada kerentanan OSV atau mismatch sha256
-                 (fail-closed); usia rilis tetap peringatan.
+- --strict     : exit 1 bila ada kerentanan OSV, mismatch sha256, OSV gagal,
+                 atau pub.dev tidak terjangkau (fail-closed); usia rilis
+                 tetap peringatan.
+
+Fallback tanpa lockfile juga memindai OSV atas versi latest (fail-closed):
+tanpa ini, --strict akan selalu lolos di jalur fallback.
 
 Referensi:
 - https://google.github.io/osv.dev/post-v1-querybatch/
@@ -161,8 +165,12 @@ def osv_fixed_versions(vuln_ids: list) -> dict:
     return fixed
 
 
-def audit_locked(packages: list, now, min_age_days: int, stale_days: int) -> dict:
-    """Audit paket ter-pin. Return laporan {failures, warnings, infos, rows}."""
+def audit_locked(packages: list, now, min_age_days: int, stale_days: int, strict: bool = False) -> dict:
+    """Audit paket ter-pin. Return laporan {failures, warnings, infos, rows}.
+
+    Saat strict=True, pub.dev tidak terjangkau adalah KEGAGALAN (fail-closed),
+    bukan peringatan — audit tidak boleh lolos karena jaringan mati.
+    """
     failures, warnings, infos, rows = [], [], [], []
 
     pub_meta = {}
@@ -183,7 +191,11 @@ def audit_locked(packages: list, now, min_age_days: int, stale_days: int) -> dic
         name, version = p["name"], p["version"]
         meta = pub_meta.get(name, {})
         if "error" in meta:
-            warnings.append(f"{name} {version}: pub.dev tidak terjangkau ({meta['error']})")
+            msg = f"{name} {version}: pub.dev tidak terjangkau ({meta['error']})"
+            if strict:
+                failures.append(f"{msg} — strict: pub fail-closed")
+            else:
+                warnings.append(msg)
             rows.append((name, version, "-", "PUB-ERROR"))
             continue
         if meta.get("isDiscontinued"):
@@ -234,14 +246,24 @@ def audit_locked(packages: list, now, min_age_days: int, stale_days: int) -> dic
     return {"failures": failures, "warnings": warnings, "infos": infos, "rows": rows}
 
 
-def audit_latest_fallback(now, stale_days: int) -> dict:
-    """Perilaku lama: cek versi latest daftar PKGS (tanpa lockfile)."""
+def audit_latest_fallback(now, stale_days: int, strict: bool = False) -> dict:
+    """Perilaku lama: cek versi latest daftar PKGS (tanpa lockfile).
+
+    Sekarang juga memindai OSV atas versi latest — fail-closed saat scan
+    gagal (dengan --strict jalur fallback tidak boleh lolos tanpa pemeriksaan).
+    """
     failures, warnings, infos, rows = [], [], [], []
+    scanned = []
     for p in PKGS:
         try:
             d = http_get_json(PUB_API.format(name=p))
         except Exception as e:
-            warnings.append(f"{p}: pub.dev tidak terjangkau ({e})")
+            msg = f"{p}: pub.dev tidak terjangkau ({e})"
+            if strict:
+                failures.append(f"{msg} — strict: pub fail-closed")
+            else:
+                warnings.append(msg)
+            rows.append((p, "-", "-", "PUB-ERROR"))
             continue
         latest = d["latest"]
         published = datetime.fromisoformat(latest["published"].replace("Z", "+00:00"))
@@ -251,6 +273,32 @@ def audit_latest_fallback(now, stale_days: int) -> dict:
         if age.startswith("TUAB"):
             infos.append(f"{p} {latest['version']}: latest berumur {(now - published).days} hari")
         rows.append((p, latest["version"], str((now - published).days), age))
+        scanned.append({"name": p, "version": latest["version"]})
+
+    osv_hits = {}
+    osv_error = None
+    try:
+        osv_hits = osv_batch_scan(scanned)
+    except Exception as e:
+        osv_error = str(e)
+    for i, row in enumerate(rows):
+        name, version = row[0], row[1]
+        ids = sorted(set(osv_hits.get((name, version), [])))
+        if ids:
+            rows[i] = (name, version, row[2], "VULNERABLE")
+            fixed = osv_fixed_versions(ids)
+            remediation = "".join(
+                f"; {vid} → naikkan ke {fixed[vid]}" for vid in ids if vid in fixed
+            )
+            failures.append(
+                f"{name} {version}: {len(ids)} kerentanan OSV: {', '.join(ids)}{remediation}"
+            )
+    if osv_error is not None:
+        if scanned:
+            failures.append(f"OSV scan gagal (fail-closed): {osv_error}")
+        else:
+            warnings.append(f"OSV scan dilewati (tidak ada paket yang bisa diperiksa): {osv_error}")
+
     return {"failures": failures, "warnings": warnings, "infos": infos, "rows": rows}
 
 
@@ -285,10 +333,10 @@ def main(argv=None) -> int:
     packages = collect_locked_packages(root)
 
     if packages:
-        report = audit_locked(packages, now, args.min_release_age, DEFAULT_STALE_DAYS)
+        report = audit_locked(packages, now, args.min_release_age, DEFAULT_STALE_DAYS, strict=args.strict)
         header = f"audit {len(packages)} paket ter-pin dari pubspec.lock"
     else:
-        report = audit_latest_fallback(now, DEFAULT_STALE_DAYS)
+        report = audit_latest_fallback(now, DEFAULT_STALE_DAYS, strict=args.strict)
         header = f"fallback: latest {len(PKGS)} paket (tidak ada pubspec.lock)"
     print_report(report, header)
 

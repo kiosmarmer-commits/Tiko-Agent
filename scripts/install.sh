@@ -52,15 +52,20 @@ for name in "tiko-${platform_os}-${platform_arch}" "agentd-${platform_os}-${plat
   curl -fsSL "${download_url}/${name}" -o "${tmp_dir}/${name}"
 done
 
-# Verifikasi checksum bila ada entri untuk platform ini (opsional namun
-# disarankan; entri SHA256SUMS mencakup semua platform).
-if grep -q "tiko-${platform_os}-${platform_arch}" "${tmp_dir}/SHA256SUMS" 2>/dev/null; then
-  (cd "${tmp_dir}" && grep -E "tiko-${platform_os}-${platform_arch}|agentd-${platform_os}-${platform_arch}" SHA256SUMS | sha256sum -c - >/dev/null) \
-    || { echo "Verifikasi SHA256 gagal; unduhan dibatalkan." >&2; exit 1; }
-  echo "SHA256 terverifikasi."
-else
-  echo "Peringatan: SHA256SUMS tidak berisi entri platform ini; lewati verifikasi." >&2
+# Verifikasi checksum fail-closed: SHA256SUMS wajib ada DAN berisi entri
+# untuk platform ini. Tanpa entri, instalasi dibatalkan — binary tak
+# terverifikasi tidak boleh dipasang (jangan pernah lewati verifikasi).
+if [[ ! -s "${tmp_dir}/SHA256SUMS" ]]; then
+  echo "GAGAL: SHA256SUMS tidak terunduh / kosong; instalasi dibatalkan (fail-closed)." >&2
+  exit 1
 fi
+if ! grep -q "tiko-${platform_os}-${platform_arch}" "${tmp_dir}/SHA256SUMS"; then
+  echo "GAGAL: SHA256SUMS tidak berisi entri platform ${platform_os}-${platform_arch}; instalasi dibatalkan (fail-closed)." >&2
+  exit 1
+fi
+(cd "${tmp_dir}" && grep -E "tiko-${platform_os}-${platform_arch}|agentd-${platform_os}-${platform_arch}" SHA256SUMS | sha256sum -c - >/dev/null) \
+  || { echo "Verifikasi SHA256 gagal; unduhan dibatalkan." >&2; exit 1; }
+echo "SHA256 terverifikasi."
 
 install -m 0755 "${tmp_dir}/tiko-${platform_os}-${platform_arch}" "${bin_dir}/tiko"
 install -m 0755 "${tmp_dir}/agentd-${platform_os}-${platform_arch}" "${bin_dir}/agentd" 2>/dev/null \
