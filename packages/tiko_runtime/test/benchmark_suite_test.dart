@@ -220,7 +220,7 @@ providers:
       () async {
     final report = await const BenchmarkSuite().run(
       runtime,
-      const BenchmarkSuiteConfig(
+      BenchmarkSuiteConfig(
         label: 'suite-no-sec',
         apibankJsonlPath: apibankPath,
       ),
