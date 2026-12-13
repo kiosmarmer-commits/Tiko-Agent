@@ -1,6 +1,3 @@
-import 'feature_autotune.dart';
-import 'tiko_config.dart';
-
 /// docs/60 — Autonomy Profile ("autopilot terjaga").
 ///
 /// Resolver murni atas [TikoConfig.autonomy]: satu keputusan operator
@@ -18,7 +15,6 @@ import 'tiko_config.dart';
 ///   tapi tetap ter-clamp; ESTOP/cooldown/circuit breaker tak tersentuh.
 /// - **Deny-list kredensial**: tool `secret_broker` TIDAK PERNAH auto
 ///   walau godmode (hard-coded di `MatrixPermissionGate`).
-library;
 
 class AutonomyProfile {
   AutonomyProfile._();
