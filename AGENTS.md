@@ -12,7 +12,11 @@ tergantung via `path:`):
 - `apps/tiko` — CLI utama (`bin/tiko.dart`, entry point semua perintah).
 - `packages/agent_core` — orkestrator, compactor, eval harness, agent team.
 - `packages/agent_providers` — LLM provider (OpenAI, Anthropic, mock, dll).
-- `packages/agent_tools` — ~130 tool + MCP (`lib/src/mcp/`: stdio + HTTP).
+- `packages/agent_tools` — tool + MCP (`lib/src/mcp/`: stdio + HTTP); jumlah
+  tool terekspos di-audit berkala — angka terkini & metodologi lihat
+  `docs/62-SDK-PUBLIK-2026-12.md` (audit wiring 166 tool) dan riwayat
+  `docs/23-AUDIT-SOURCE-MAP-2026-11-30.md`; jangan mengutip angka statis di
+  sini.
 - `packages/agent_memory` — memori bi-temporal, FTS, RAG, plugin memori.
 - `packages/agent_security` — prompt guard, secret store, SSRF guard.
 - `packages/agent_gateway` — channel Telegram/WhatsApp/voice.

@@ -67,4 +67,4 @@ SDK ini hanyalah klien tipis di atas HTTP/JSON. Bahasa apa pun cukup
 memanggil endpoint yang sama — tanpa FFI, tanpa shared state, tanpa
 konflik. Spesifikasi OpenAPI 3.1 tersedia di `docs/sdk/openapi.yaml`
 untuk codegen (mis. `openapi-generator`, `typify` untuk Rust).
-Panduan lengkap: `docs/42-SDK-PUBLIK-2026-12.md`.
+Panduan lengkap: `docs/62-SDK-PUBLIK-2026-12.md`.
