@@ -1511,6 +1511,11 @@ class TikoConfig {
     this.agentPlanExecute = false,
     this.agentPlanThenExecute = false,
     this.agentPlanThenExecuteMaxSteps = 5,
+    this.agentStabilizePrefix = false,
+    this.agentToolResultCache = false,
+    this.agentToolResultCacheAllowlist = const [],
+    this.agentAdaptiveEffort = false,
+    this.agentCacheAccounting = false,
     this.agentNlToSql = false,
     this.agentErrorRecall = true,
     this.agentInteroception = true,
@@ -2014,6 +2019,34 @@ class TikoConfig {
 
   /// Batas langkah rencana plan-then-execute (di-clamp 1..12 di loop).
   final int agentPlanThenExecuteMaxSteps;
+
+  /// GAP-1b (docs/42) — stabilisasi prefix request (`agent.stabilize_prefix`,
+  /// default false): menata ulang bagian awal request agar stabil antar-turn
+  /// agar prompt-cache provider-side (Anthropic/OpenAI) lebih mungkin hit.
+  final bool agentStabilizePrefix;
+
+  /// GAP-4 (docs/42) — cache hasil tool read-only (`agent.tool_result_cache`,
+  /// default false): hasil call identik yang dinyatakan cacheable oleh
+  /// [agentToolResultCacheAllowlist] disajikan dari LRU+TTL; hasil error
+  /// tidak pernah di-cache; fail-closed — tanpa allowlist tidak ada yang
+  /// tersaji dari cache walau flag aktif.
+  final bool agentToolResultCache;
+
+  /// Nama tool yang boleh memakai cache hasil (`agent.tool_result_cache_allowlist`,
+  /// default kosong). Fail-closed: daftar kosong berarti cache mati efektif.
+  final List<String> agentToolResultCacheAllowlist;
+
+  /// GAP-3 (docs/42) — thinking budget adaptif per turn
+  /// (`agent.adaptive_effort`, default false): effort reasoning dipilih
+  /// deterministik dari kompleksitas turn + riwayat stres; tanpa keputusan
+  /// tidak ada wire reasoning yang dikirim (perilaku lama).
+  final bool agentAdaptiveEffort;
+
+  /// GAP-1 (docs/42) — akuntansi prompt-cache provider-side
+  /// (`agent.cache_accounting`, default false): mencatat cacheRead/cacheWrite
+  /// per model ke [CacheAccountant]; murni observability, tidak mengubah
+  /// perilaku turn. Snapshot muncul di `agentMonitorStatus()`.
+  final bool agentCacheAccounting;
 
   /// R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
   /// default false): tool `nl_to_sql` menerjemahkan pertanyaan bahasa
@@ -3730,6 +3763,25 @@ class TikoConfig {
             ? (root['agent'] as YamlMap)['plan_then_execute_max_steps']
             : null,
       ),
+      agentStabilizePrefix:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['stabilize_prefix'] == true,
+      agentToolResultCache:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['tool_result_cache'] == true,
+      agentToolResultCacheAllowlist:
+          root['agent'] is YamlMap
+              ? strList(
+                  (root['agent'] as YamlMap)['tool_result_cache_allowlist'],
+                  const [],
+                )
+              : const [],
+      agentAdaptiveEffort:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['adaptive_effort'] == true,
+      agentCacheAccounting:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['cache_accounting'] == true,
       agentNlToSql:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['nl_to_sql'] == true,

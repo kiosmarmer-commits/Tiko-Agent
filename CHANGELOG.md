@@ -53,6 +53,15 @@ wajib.
 
 ### Added
 
+- **Wiring host token-efficiency (docs/64)**: lima knob config `agent.*`
+  (semua default off, fail-closed) meneruskan modul docs/42 yang selama ini
+  library-only ke runtime — `stabilize_prefix` (stabilisasi prefix prompt
+  cache), `tool_result_cache` + `tool_result_cache_allowlist` (cache hasil
+  tool read-only LRU+TTL; tanpa allowlist tidak ada hasil tersaji dari
+  cache), `adaptive_effort` (thinking budget adaptif per turn), dan
+  `cache_accounting` (ledger prompt-cache per model, snapshot hit-rate di
+  `agentMonitorStatus()` key `token_efficiency`); kelima knob juga dapat
+  di-patch via `PATCH /v1/config/agent` (whitelist + restart_required).
 - **Autonomy profile "autopilot terjaga"** (docs/60, default off dua lapis
   `autonomy.profile` + `godmode`): satu keputusan operator menyalakan
   seluruh paket otonom — mission autopilot (budget profil), tool-maker
