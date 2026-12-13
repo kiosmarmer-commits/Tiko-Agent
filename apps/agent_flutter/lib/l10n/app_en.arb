@@ -2496,5 +2496,41 @@
     }
   },
   "navRouteSwarm": "Swarm board",
-  "navRouteMcpMarketplace": "MCP Marketplace"
+  "navRouteMcpMarketplace": "MCP Marketplace",
+  "plansSectionTitle": "Plans awaiting approval",
+  "plansEmpty": "No plans awaiting approval.",
+  "planApprove": "Approve plan",
+  "planReject": "Reject plan",
+  "planStale": "Plan {id} not found or already decided.",
+  "@planStale": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "planDecisionFailed": "Failed to send plan decision: {error}",
+  "@planDecisionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "autonomyCardTitle": "Autonomy status",
+  "autonomyProfileLabel": "Profile",
+  "autonomyGodmodeLabel": "Godmode",
+  "autonomyPermissionModeLabel": "Permission mode",
+  "autonomyReportChannelLabel": "Report channel",
+  "autonomyActive": "active",
+  "autonomyOff": "off",
+  "missionReportsTitle": "Recent autonomous reports",
+  "missionReportItem": "Autonomous report received at {at}",
+  "@missionReportItem": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -4020,5 +4020,41 @@
     }
   },
   "navRouteSwarm": "Papan Swarm",
-  "navRouteMcpMarketplace": "Marketplace MCP"
+  "navRouteMcpMarketplace": "Marketplace MCP",
+  "plansSectionTitle": "Rencana menunggu persetujuan",
+  "plansEmpty": "Tidak ada rencana yang menunggu persetujuan.",
+  "planApprove": "Setujui rencana",
+  "planReject": "Tolak rencana",
+  "planStale": "Rencana {id} tidak ditemukan atau sudah diputuskan.",
+  "@planStale": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "planDecisionFailed": "Gagal mengirim keputusan rencana: {error}",
+  "@planDecisionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "autonomyCardTitle": "Status otonomi",
+  "autonomyProfileLabel": "Profil",
+  "autonomyGodmodeLabel": "Godmode",
+  "autonomyPermissionModeLabel": "Mode izin",
+  "autonomyReportChannelLabel": "Kanal laporan",
+  "autonomyActive": "aktif",
+  "autonomyOff": "off",
+  "missionReportsTitle": "Laporan otonom terbaru",
+  "missionReportItem": "Laporan otonom masuk pada {at}",
+  "@missionReportItem": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  }
 }

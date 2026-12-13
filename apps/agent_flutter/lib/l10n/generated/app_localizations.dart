@@ -7679,6 +7679,96 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Gagal memasang {id}: {error}'**
   String mcpMarketInstallFailed(String id, String error);
+
+  /// No description provided for @plansSectionTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Rencana menunggu persetujuan'**
+  String get plansSectionTitle;
+
+  /// No description provided for @plansEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada rencana yang menunggu persetujuan.'**
+  String get plansEmpty;
+
+  /// No description provided for @planApprove.
+  ///
+  /// In id, this message translates to:
+  /// **'Setujui rencana'**
+  String get planApprove;
+
+  /// No description provided for @planReject.
+  ///
+  /// In id, this message translates to:
+  /// **'Tolak rencana'**
+  String get planReject;
+
+  /// No description provided for @planStale.
+  ///
+  /// In id, this message translates to:
+  /// **'Rencana {id} tidak ditemukan atau sudah diputuskan.'**
+  String planStale(String id);
+
+  /// No description provided for @planDecisionFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengirim keputusan rencana: {error}'**
+  String planDecisionFailed(String error);
+
+  /// No description provided for @autonomyCardTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Status otonomi'**
+  String get autonomyCardTitle;
+
+  /// No description provided for @autonomyProfileLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil'**
+  String get autonomyProfileLabel;
+
+  /// No description provided for @autonomyGodmodeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Godmode'**
+  String get autonomyGodmodeLabel;
+
+  /// No description provided for @autonomyPermissionModeLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode izin'**
+  String get autonomyPermissionModeLabel;
+
+  /// No description provided for @autonomyReportChannelLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kanal laporan'**
+  String get autonomyReportChannelLabel;
+
+  /// No description provided for @autonomyActive.
+  ///
+  /// In id, this message translates to:
+  /// **'aktif'**
+  String get autonomyActive;
+
+  /// No description provided for @autonomyOff.
+  ///
+  /// In id, this message translates to:
+  /// **'off'**
+  String get autonomyOff;
+
+  /// No description provided for @missionReportsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Laporan otonom terbaru'**
+  String get missionReportsTitle;
+
+  /// No description provided for @missionReportItem.
+  ///
+  /// In id, this message translates to:
+  /// **'Laporan otonom masuk pada {at}'**
+  String missionReportItem(String at);
 }
 
 class _AppLocalizationsDelegate

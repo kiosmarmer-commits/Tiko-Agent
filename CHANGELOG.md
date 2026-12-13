@@ -13,6 +13,22 @@ wajib.
 
 ### Fixed
 
+- **Wiring UI/UX hasil audit (docs/61)**: plan gate kini punya permukaan
+  user penuh — sebelumnya rencana `awaiting_approval` hanya bisa diputuskan
+  via HTTP manual; kini CLI `tiko plans [--session K] | plans approve|reject
+  <id> [--reason T]` (fail-closed, 404 → exit 1) dan GUI menampilkan seksi
+  "Rencana menunggu persetujuan" di halaman Approvals (kartu waiting +
+  tombol setujui/tolak + riwayat; tidak dirender bila kosong atau daemon
+  lama — golden-safe); Security Center kini menampilkan status otonomi
+  read-only (snapshot key `autonomy`: profil, godmode, mode izin efektif,
+  kanal laporan, budget) sebagai kartu di halaman Security; feed Events
+  halaman Events kini ter-update instan dari WebSocket (`AdminEventFeed`
+  callback `onEvent` + dedupe sederhana) tanpa menunggu refresh admin
+  ter-debounce; Mission Control menampilkan kartu "Laporan otonom terbaru"
+  (`report.ready`, maks 10, type+waktu — RuntimeEvent tanpa payload,
+  disajikan jujur). Batasan tetap terdokumentasi di docs/61 §3 (TTS daemon,
+  attachment desktop, QA perangkat nyata, vision).
+
 - **Hasil audit skrip (PR #390)**: godmode kini tidak lagi bisa melewati
   konfirmasi dua langkah untuk tool risk `critical` walau sesi tainted
   (regresi gate invarian docs/60 §4 + test); `eval_gate.sh` fallback live
