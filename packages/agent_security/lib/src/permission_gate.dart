@@ -85,8 +85,11 @@ class MatrixPermissionGate implements PermissionGate {
             !ShellPolicy.hasMetachar(shellCmd) &&
             _shellAllowed(call));
     // Mode `deny` eksplisit operator tidak pernah dikalahkan godmode.
+    // Risk `critical` juga tidak: konfirmasi dua langkah tak bisa dilewati
+    // godmode walau sesi tainted (invarian docs/60 §4).
     final godmodeAuto = mode != PermissionMode.deny &&
         highRiskAuto &&
+        risk != 'critical' &&
         !_neverAuto.contains(call.name) &&
         shellOk;
 

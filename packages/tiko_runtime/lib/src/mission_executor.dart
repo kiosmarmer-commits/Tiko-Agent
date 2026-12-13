@@ -211,6 +211,14 @@ extension MissionExecutor on TikoRuntime {
         'success': false,
         'error': failTail,
       });
+      // docs/60 — laporan kegagalan otonom tetap dilaporkan (jujur).
+      events.emit('report.ready', {
+        'source': 'mission',
+        'card_id': claimed.id,
+        'title': claimed.title,
+        'success': false,
+        'summary': failTail,
+      });
       return MissionExecuteReport(
         ok: true,
         success: false,

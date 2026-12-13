@@ -133,6 +133,22 @@ void main() {
     expect(gate.highRiskAutoAllowed, 0);
   });
 
+  test('godmode: sesi tainted + risk critical TIDAK pernah auto (regresi)', () async {
+    final taint = TaintTracker()..mark(session.id);
+    final gate = MatrixPermissionGate(
+      mode: PermissionMode.auto,
+      highRiskAuto: true,
+      taint: taint,
+      riskResolver: (call) => 'critical',
+    );
+    final r = await gate.check(
+      const ToolCall(id: '1', name: 'anything', args: {}),
+      session,
+    );
+    expect(r.verdict, isNot(PermissionVerdict.allowed));
+    expect(gate.highRiskAutoAllowed, 0);
+  });
+
   test('godmode: risk critical tetap konfirmasi dua langkah', () async {
     final gate = MatrixPermissionGate(
       mode: PermissionMode.auto,

@@ -216,6 +216,86 @@ class AuditLockedTest(unittest.TestCase):
         self.assertTrue(any("fail-closed" in f for f in report["failures"]))
 
 
+class AuditLatestFallbackTest(unittest.TestCase):
+    """Fallback tanpa lockfile kini juga memindai OSV (fail-closed)."""
+
+    def _fake_pub(self, version="2.0.0", published="2026-01-01T00:00:00.000Z"):
+        return lambda url, timeout=20: {
+            "latest": {"version": version, "published": published},
+            "versions": [],
+        }
+
+    def test_fallback_vulnerable_latest_fails(self):
+        orig_post, orig_get = vd.http_post_json, vd.http_get_json
+        vd.http_post_json = lambda url, payload, timeout=60: {
+            "results": [{"vulns": [{"id": "GHSA-fallback-1"}]} for _ in payload["queries"]]
+        }
+        vd.http_get_json = self._fake_pub()
+        try:
+            report = vd.audit_latest_fallback(NOW, 365)
+        finally:
+            vd.http_post_json, vd.http_get_json = orig_post, orig_get
+        self.assertTrue(any("GHSA-fallback-1" in f for f in report["failures"]))
+        self.assertTrue(any(r[3] == "VULNERABLE" for r in report["rows"]))
+
+    def test_fallback_osv_outage_fails_closed(self):
+        def boom(url, payload, timeout=60):
+            raise OSError("osv down")
+
+        orig_post, orig_get = vd.http_post_json, vd.http_get_json
+        vd.http_post_json = boom
+        vd.http_get_json = self._fake_pub()
+        try:
+            report = vd.audit_latest_fallback(NOW, 365)
+        finally:
+            vd.http_post_json, vd.http_get_json = orig_post, orig_get
+        self.assertTrue(any("fail-closed" in f for f in report["failures"]))
+
+    def test_fallback_pub_error_warns_by_default(self):
+        def boom(url, timeout=20):
+            raise OSError("pub down")
+
+        orig_post, orig_get = vd.http_post_json, vd.http_get_json
+        vd.http_post_json = lambda url, payload, timeout=60: {"results": [{} for _ in payload["queries"]]}
+        vd.http_get_json = boom
+        try:
+            report = vd.audit_latest_fallback(NOW, 365)
+        finally:
+            vd.http_post_json, vd.http_get_json = orig_post, orig_get
+        self.assertEqual(report["failures"], [])
+        self.assertTrue(any("PUB-ERROR" in r[3] for r in report["rows"]))
+
+    def test_fallback_pub_error_fails_when_strict(self):
+        def boom(url, timeout=20):
+            raise OSError("pub down")
+
+        orig_post, orig_get = vd.http_post_json, vd.http_get_json
+        vd.http_post_json = lambda url, payload, timeout=60: {"results": [{} for _ in payload["queries"]]}
+        vd.http_get_json = boom
+        try:
+            report = vd.audit_latest_fallback(NOW, 365, strict=True)
+        finally:
+            vd.http_post_json, vd.http_get_json = orig_post, orig_get
+        self.assertTrue(any("strict: pub fail-closed" in f for f in report["failures"]))
+
+    def test_locked_pub_error_fails_when_strict(self):
+        def boom(url, timeout=20):
+            raise OSError("pub down")
+
+        orig_post, orig_get = vd.http_post_json, vd.http_get_json
+        vd.http_post_json = lambda url, payload, timeout=60: {"results": [{} for _ in payload["queries"]]}
+        vd.http_get_json = boom
+        try:
+            report = vd.audit_locked(
+                [{"name": "http", "version": "1.2.0", "sha256": "a" * 64,
+                  "url": "https://pub.dev", "lockfile": "x"}],
+                NOW, 7, 365, strict=True,
+            )
+        finally:
+            vd.http_post_json, vd.http_get_json = orig_post, orig_get
+        self.assertTrue(any("strict: pub fail-closed" in f for f in report["failures"]))
+
+
 class MainExitCodeTest(unittest.TestCase):
     def test_strict_exit_1_on_failures(self):
         with tempfile.TemporaryDirectory() as tmp:

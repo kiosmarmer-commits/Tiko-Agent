@@ -13,6 +13,21 @@ wajib.
 
 ### Fixed
 
+- **Hasil audit skrip (PR #390)**: godmode kini tidak lagi bisa melewati
+  konfirmasi dua langkah untuk tool risk `critical` walau sesi tainted
+  (regresi gate invarian docs/60 §4 + test); `eval_gate.sh` fallback live
+  kini me-reset hasil offline dan menjalankan ulang task eval + benchmark
+  suite secara live (konsisten docstring); listener `report.ready` baru di
+  agentd (log terstruktur selalu + delivery kondisional bila event membawa
+  channel/session_id, tanpa session palsu); `mission_executor` kini memancarkan
+  `report.ready` juga di jalur eksepsi; `verify_deps.py` fallback latest kini
+  memindai OSV (fail-closed) dan pub.dev tidak terjangkau menjadi kegagalan
+  saat `--strict` (+5 test, total 20); `install.sh` checksum fail-closed
+  (SHA256SUMS hilang/tanpa entri platform = batal, bukan lewati); audit
+  `empty_catch` kini mendeteksi blok kosong multi-baris; audit `docs_index`
+  kini memindai subdirektori docs/ dan menghitung referensi hanya dari baris
+  tabel (urutan tidak di-enforce — pola index saat ini campuran); docs/60
+  menambah catatan restart section `autonomy:` + status listener agentd.
 - **Memex8 decay recency stabil secara numerik** (docs/57): perbaikan bug
   time bomb pada `Memex8MemoryProvider` — deret Taylor `2^x` terpotong
   divergen dan berubah tanda menjadi NEGATIF mulai umur ~10,54 half-life,
