@@ -22,6 +22,20 @@ wajib.
 
 ### Added
 
+- **Autonomy profile "autopilot terjaga"** (docs/60, default off dua lapis
+  `autonomy.profile` + `godmode`): satu keputusan operator menyalakan
+  seluruh paket otonom — mission autopilot (budget profil), tool-maker
+  auto (budget profil), SWE pipeline, plan-then-execute, orkestra tim
+  penuh (re-plan/mailbox/nested/verify), autotune whitelist penuh,
+  check-in proaktif, permission mode dinaikkan ke auto (deny tetap deny).
+  Event `report.ready` baru untuk laporan otonom run tim + eksekusi misi.
+  Sub-knob operator-only `godmode` menaikkan tool high-risk ke auto di
+  gate dengan pengaman tak-bisa-dinegosiasi: deny-list kredensial
+  (`secret_broker`), shell allowlist operator tetap, risk critical tetap
+  konfirmasi dua langkah, counter audit `highRiskAutoAllowed`, ESTOP tetap
+  menahan semua. Section `autonomy.*` operator-only (tidak di whitelist
+  REST config; LLM tidak bisa menaikkan otonomi sendiri). Resolver murni
+  `AutonomyProfile` — profil off = perilaku lama 100%.
 - **Auto-tune heuristik fitur orkestra** (docs/59, default off dua lapis):
   lapis elevasi otomatis di atas knob operator — heuristik deterministik goal
   (multi-tahap/kolaborasi/nested/verifikasi) + riwayat run tim gagal

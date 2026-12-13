@@ -1342,11 +1342,17 @@ extension BotTeamWiring on TikoRuntime {
     AutoTuneEvaluation? tuneEval;
     if (tuner != null) {
       try {
+        // docs/60 — profil autopilot: semua fitur dianggap sudah on (tidak
+        // membakar budget elevasi untuk fitur yang memang sudah aktif).
         tuneEval = tuner.evaluateForTeamRun(goal: goalTrim, alreadyOn: {
-          if (config.teamReplanMax > 0) AutoFeature.teamReplan,
-          if (config.teamMailbox) AutoFeature.teamMailbox,
-          if (config.teamNested) AutoFeature.teamNested,
-          if (config.teamVerifyConcurrent) AutoFeature.teamVerifyConcurrent,
+          if (config.teamReplanMax > 0 || AutonomyProfile.active(config))
+            AutoFeature.teamReplan,
+          if (config.teamMailbox || AutonomyProfile.active(config))
+            AutoFeature.teamMailbox,
+          if (config.teamNested || AutonomyProfile.active(config))
+            AutoFeature.teamNested,
+          if (config.teamVerifyConcurrent || AutonomyProfile.active(config))
+            AutoFeature.teamVerifyConcurrent,
         });
         final grant = tuneEval.grant;
         if (grant.activated.isNotEmpty) {
@@ -1460,22 +1466,26 @@ extension BotTeamWiring on TikoRuntime {
       maxSlotChars: slotCap,
       // docs/59 — elevasi auto-tune: operator tetap menang, elevasi hanya
       // mengisi knob yang masih 0/false untuk run ini (in-memory).
+      // docs/60 — profil autopilot: base knob dinaikkan dari config profil;
+      // config operator eksplisit tetap menang (AutonomyProfile menang only
+      // bila knob operator masih 0/false).
       maxReplans: effectiveTeamReplanMax(
-        configured: config.teamReplanMax,
+        configured: AutonomyProfile.teamReplanMax(config),
         grant: grant0,
       ),
       enableMailbox: effectiveTeamFlag(
-        configured: config.teamMailbox,
+        configured: config.teamMailbox || AutonomyProfile.active(config),
         grant: grant0,
         feature: AutoFeature.teamMailbox,
       ),
       allowSubteams: effectiveTeamFlag(
-        configured: config.teamNested,
+        configured: config.teamNested || AutonomyProfile.active(config),
         grant: grant0,
         feature: AutoFeature.teamNested,
       ),
       verifyConcurrent: effectiveTeamFlag(
-        configured: config.teamVerifyConcurrent,
+        configured:
+            config.teamVerifyConcurrent || AutonomyProfile.active(config),
         grant: grant0,
         feature: AutoFeature.teamVerifyConcurrent,
       ),
@@ -1531,6 +1541,22 @@ extension BotTeamWiring on TikoRuntime {
       // Laporan adalah data terbaik — kegagalan filesystem tidak boleh
       // menggagalkan hasil orkestra yang sudah selesai dihitung.
       await botTeamStore.saveRunReport(result.toJson());
+    } catch (_) {} // best-effort
+    try {
+      // docs/60 — event `report.ready`: sinyal laporan otonom untuk host
+      // (webhook/delivery). Payload bebas-konten panjang: ringkasan di-cap.
+      final summary = result.synthesis.trim();
+      events.emit('report.ready', {
+        'source': 'team',
+        'run_id': result.runId,
+        'success': result.success,
+        'node_total': result.nodeRecords.length,
+        'replan_count': result.replanCount,
+        if (config.autonomy.reportChannel.isNotEmpty)
+          'channel': config.autonomy.reportChannel,
+        'summary':
+            summary.length > 500 ? '${summary.substring(0, 500)}…' : summary,
+      });
     } catch (_) {} // best-effort
     return result;
   }

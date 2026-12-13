@@ -17,6 +17,7 @@ enum PermissionMode { auto, guided, ask, deny }
 class MatrixPermissionGate implements PermissionGate {
   MatrixPermissionGate({
     this.mode = PermissionMode.ask,
+    this.highRiskAuto = false,
     this.shellAllowlist = const ['ls', 'cat', 'git status', 'pwd', 'echo'],
     this.requireConfirm = const [
       'write_file',
@@ -48,6 +49,23 @@ class MatrixPermissionGate implements PermissionGate {
   final List<String> requireConfirm;
   final TaintTracker? taint;
 
+  /// docs/60 — sub-knob operator-only (`autonomy.godmode: true`, hanya bisa
+  /// diset lewat config operator, tidak lewat REST/tool): tool high-risk
+  /// berjalan tanpa konfirmasi. Dua batas keras yang tidak bisa dinegosiasi
+  /// knob ini:
+  /// - [_neverAuto] — tool kredensial/secret TIDAK PERNAH auto (deny);
+  /// - risk `critical` tetap selalu konfirmasi dua langkah.
+  /// Setiap aksi high-risk yang di-auto dicatat via [highRiskAutoAllowed]
+  /// (counter untuk audit/test) dan reason hasil memuat penanda 'godmode'.
+  final bool highRiskAuto;
+
+  /// Tool yang TIDAK PERNAH di-auto walau godmode — jalur kredensial.
+  static const Set<String> _neverAuto = {'secret_broker'};
+
+  /// Counter audit: berapa kali tool high-risk diizinkan otomatis oleh
+  /// godmode (tidak termasuk deny-list).
+  int highRiskAutoAllowed = 0;
+
   /// Callback untuk minta konfirmasi user (CLI prompt / Telegram button).
   /// Harus mengembalikan true jika user setuju.
   final Future<bool> Function(ToolCall call, Session session)? onConfirmRequest;
@@ -56,8 +74,31 @@ class MatrixPermissionGate implements PermissionGate {
   Future<PermissionResult> check(ToolCall call, Session session) async {
     final risk = _riskOf(call);
 
+    // docs/60 — godmode: tool high (dan medium+) berjalan auto meski
+    // sesi tainted — KECUALI deny-list kredensial. Ter-audit via counter
+    // + reason; risk critical tetap selalu konfirmasi dua langkah.
+    // Shell allowlist operator TETAP berlaku: perintah di luar allowlist
+    // atau ber-metacharacter tidak pernah di-auto.
+    final shellCmd = '${call.args['command'] ?? call.args['cmd'] ?? ''}'.trim();
+    final shellOk = call.name != 'shell' ||
+        (!shellCmd.isEmpty &&
+            !ShellPolicy.hasMetachar(shellCmd) &&
+            _shellAllowed(call));
+    // Mode `deny` eksplisit operator tidak pernah dikalahkan godmode.
+    final godmodeAuto = mode != PermissionMode.deny &&
+        highRiskAuto &&
+        !_neverAuto.contains(call.name) &&
+        shellOk;
+
     // C-03: after untrusted data, medium+ needs confirm even in auto
     if (taint != null && taint!.isTainted(session.id) && risk != 'low') {
+      if (godmodeAuto) {
+        highRiskAutoAllowed++;
+        return const PermissionResult(
+          PermissionVerdict.allowed,
+          reason: 'godmode: auto meski sesi tainted (ter-audit)',
+        );
+      }
       if (mode != PermissionMode.deny) {
         return await _confirmOrDeny(
           call,
@@ -84,6 +125,14 @@ class MatrixPermissionGate implements PermissionGate {
     }
 
     if (risk == 'high') {
+      // docs/60 — godmode: high-risk auto (kecuali deny-list kredensial).
+      if (godmodeAuto) {
+        highRiskAutoAllowed++;
+        return const PermissionResult(
+          PermissionVerdict.allowed,
+          reason: 'godmode: high-risk auto (ter-audit)',
+        );
+      }
       if (mode == PermissionMode.auto) {
         return const PermissionResult(
           PermissionVerdict.denied,

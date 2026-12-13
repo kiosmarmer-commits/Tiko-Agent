@@ -844,6 +844,59 @@ class AutoTuneCfg {
   final int teamReplanMaxElevated;
 }
 
+/// docs/60 — AutonomyCfg: section `autonomy:` (default off dua lapis).
+///
+/// Profil otonomi operator: satu keputusan eksplisit yang menyalakan paket
+/// fitur otonom sekaligus (autopilot misi, tool-maker auto, SWE pipeline,
+/// plan-then-execute, orkestra tim penuh, auto-tune, check-in proaktif)
+/// dan — bila [godmode] — menaikkan tool high-risk ke auto di gate izin.
+///
+/// Konvensi repo tetap terjaga:
+/// - **Default off**: `profile: 'off'` → perilaku runtime identik dengan
+///   sebelum fitur ini ada (nol regresi).
+/// - **Operator-only**: section ini TIDAK ada di whitelist REST/tool config
+///   (`agent_config_api.dart`) — hanya file config milik operator yang
+///   bisa mengubahnya; LLM tidak punya jalur menaikkan otonomi sendiri.
+/// - **Bukan tak terbatas**: budget di bawah tetap berlaku (nilai lebih
+///   longgar dari default, bukan infinity) — ESTOP, cooldown, dan circuit
+///   breaker tidak pernah dimatikan profil.
+class AutonomyCfg {
+  const AutonomyCfg({
+    this.profile = 'off',
+    this.godmode = false,
+    this.reportChannel = '',
+    this.maxMissionsPerCycle = 2,
+    this.toolMakerPerDay = 6,
+    this.teamReplanMax = 2,
+  })  : assert(maxMissionsPerCycle >= 1 && maxMissionsPerCycle <= 5),
+        assert(toolMakerPerDay >= 1 && toolMakerPerDay <= 20),
+        assert(teamReplanMax >= 1 && teamReplanMax <= 2);
+
+  /// 'off' (default) | 'autopilot'. Nilai lain diabaikan → off (fail-closed).
+  final String profile;
+
+  /// Sub-knob operator-only: tool high-risk juga auto di gate izin.
+  /// Hanya berpengaruh bila [profile] == 'autopilot'. Tool kredensial
+  /// (`secret_broker`) TIDAK PERNAH auto walau godmode (hard deny-list).
+  final bool godmode;
+
+  /// Label kanal tujuan laporan otonom (metadata event `report.ready`);
+  /// kosong = tanpa hint kanal (laporan tetap via event/webhook).
+  final String reportChannel;
+
+  /// Budget misi per tick autopilot saat profil menyalakan autopilot
+  /// (clamp 1..5, konsisten cap engine).
+  final int maxMissionsPerCycle;
+
+  /// Budget instalasi tool otonom per hari saat profil menyalakan
+  /// tool-maker auto (clamp 1..20).
+  final int toolMakerPerDay;
+
+  /// Nilai `maxReplans` orkestra saat profil aktif dan operator tidak
+  /// mengatur `agent.team_replan_max` (clamp 1..2, konsisten cap replan).
+  final int teamReplanMax;
+}
+
 /// Fase 55 — Voice wiring (docs/23 §5b.6): section `voice:`. Default OFF
 /// (`tts_provider` kosong). Kunci API hanya via referensi env `env:VAR`.
 class VoiceCfg {
@@ -1477,6 +1530,7 @@ class TikoConfig {
     this.agentVoiGateEnforce = false,
     this.adversarialTwin = const AdversarialTwinCfg(),
     this.autoTune = const AutoTuneCfg(),
+    this.autonomy = const AutonomyCfg(),
     this.agentDeliberation = true,
     this.voice = const VoiceCfg(),
     this.agentAutoTitle = true,
@@ -1890,6 +1944,9 @@ class TikoConfig {
 
   /// docs/59 — auto-tune heuristik fitur orkestra (default off dua lapis).
   final AutoTuneCfg autoTune;
+
+  /// docs/60 — profil otonomi operator (`autonomy:`); default off.
+  final AutonomyCfg autonomy;
 
   /// Fase 55 — deliberasi berbudget (docs/33 item #4): keputusan
   /// reasoning-effort deterministik dari mode task + tekanan kredit.
@@ -3722,6 +3779,7 @@ class TikoConfig {
           (root['agent'] as YamlMap)['voi_gate_enforce'] == true,
       adversarialTwin: _parseAdversarialTwin(root),
       autoTune: _parseAutoTune(root),
+      autonomy: _parseAutonomy(root),
       agentDeliberation: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['deliberation'] != false
           : true,
@@ -4680,6 +4738,30 @@ class TikoConfig {
       cooldownSec: intVal(sec['cooldown_sec'], 300, min: 0, max: 86400),
       teamReplanMaxElevated:
           intVal(sec['team_replan_max_elevated'], 1, min: 1, max: 2),
+    );
+  }
+
+  /// docs/60 — section `autonomy:` (default off). Fail-closed: profile
+  /// selain 'autopilot' dianggap off; nilai invalid diabaikan (fallback
+  /// default), tidak pernah throw.
+  static AutonomyCfg _parseAutonomy(YamlMap root) {
+    final sec = root['autonomy'];
+    if (sec is! YamlMap) return const AutonomyCfg();
+    int intVal(Object? v, int def, {int? min, int? max}) {
+      if (v is int && (min == null || v >= min) && (max == null || v <= max)) {
+        return v;
+      }
+      return def;
+    }
+    return AutonomyCfg(
+      profile: sec['profile'] == 'autopilot' ? 'autopilot' : 'off',
+      godmode: sec['godmode'] == true,
+      reportChannel:
+          sec['report_channel'] is String ? sec['report_channel'] as String : '',
+      maxMissionsPerCycle:
+          intVal(sec['max_missions_per_cycle'], 2, min: 1, max: 5),
+      toolMakerPerDay: intVal(sec['tool_maker_per_day'], 6, min: 1, max: 20),
+      teamReplanMax: intVal(sec['team_replan_max'], 2, min: 1, max: 2),
     );
   }
 
