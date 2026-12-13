@@ -8,6 +8,7 @@ import '../../app/app_routes.dart';
 import '../../app/route_labels.dart';
 import '../../data/models.dart';
 import '../../daemon/desktop_daemon.dart';
+import '../../l10n/generated/app_localizations.dart' show AppLocalizations;
 import '../../l10n/loc.dart';
 import '../page_header.dart';
 import '../session_history_view.dart';
@@ -28,6 +29,8 @@ class ApprovalsPage extends StatefulWidget {
     required this.loading,
     required this.onRefresh,
     required this.onDecide,
+    this.plans = const [],
+    this.onDecidePlan,
   });
 
   final List<ApprovalSummary> approvals;
@@ -35,6 +38,13 @@ class ApprovalsPage extends StatefulWidget {
   final bool loading;
   final Future<void> Function() onRefresh;
   final Future<void> Function(String id, bool approve) onDecide;
+
+  /// Plan gate (P2, docs/26 §P2): rencana ber-status awaiting_approval
+  /// beserta riwayat keputusan. Kosong = seksi tidak dirender (golden-safe).
+  final List<Map<String, dynamic>> plans;
+
+  /// Keputusan rencana; `null` bila daemon lama (fitur tidak tersedia).
+  final Future<void> Function(String id, bool approve)? onDecidePlan;
 
   @override
   State<ApprovalsPage> createState() => _ApprovalsPageState();
@@ -131,6 +141,103 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
         ),
       ),
     );
+  }
+
+  /// Plan gate section (P2, docs/26 §P2): rencana menunggu persetujuan
+  /// dengan tombol approve/reject + riwayat singkat. Tidak dirender bila
+  /// tidak ada rencana (golden test lama tetap identik) atau daemon lama
+  /// tidak menyediakan endpoint (onDecidePlan == null).
+  List<Widget> _buildPlansSection(
+    BuildContext context,
+    AppLocalizations loc,
+  ) {
+    if (widget.onDecidePlan == null || widget.plans.isEmpty) return const [];
+    final waiting = widget.plans
+        .where((p) => '${p['status'] ?? ''}' == 'awaiting_approval')
+        .toList();
+    final decided = widget.plans
+        .where((p) => '${p['status'] ?? ''}' != 'awaiting_approval')
+        .toList();
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+        child: Text(
+          loc.plansSectionTitle,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+      if (waiting.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            loc.plansEmpty,
+            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+          ),
+        ),
+      for (final plan in waiting.take(20))
+        Card(
+          key: Key('plan-card-${plan['id'] ?? ''}'),
+          color: Theme.of(context).cardColor,
+          child: ListTile(
+            title: Text(
+              '${plan['title'] ?? plan['id'] ?? ''}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '${plan['id']} · '
+              '${(plan['steps'] as List? ?? const []).length} langkah · '
+              '${plan['created_at'] ?? ''}',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            isThreeLine: true,
+            trailing: Wrap(
+              spacing: 2,
+              children: [
+                IconButton(
+                  key: Key('plan-approve-${plan['id'] ?? ''}'),
+                  tooltip: loc.planApprove,
+                  onPressed: () => widget.onDecidePlan!(
+                    '${plan['id'] ?? ''}',
+                    true,
+                  ),
+                  icon: Icon(
+                    Icons.check_circle,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                IconButton(
+                  key: Key('plan-reject-${plan['id'] ?? ''}'),
+                  tooltip: loc.planReject,
+                  onPressed: () => widget.onDecidePlan!(
+                    '${plan['id'] ?? ''}',
+                    false,
+                  ),
+                  icon: Icon(
+                    Icons.cancel,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      for (final plan in decided.take(10))
+        ListTile(
+          dense: true,
+          title: Text(
+            '${plan['status']} · ${plan['title'] ?? plan['id'] ?? ''}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            '${plan['id']}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+    ];
   }
 
   @override
@@ -239,6 +346,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                                 ),
                               ),
                         ],
+                        ..._buildPlansSection(context, loc),
                       ],
                     ),
                   ),

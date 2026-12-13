@@ -1566,6 +1566,37 @@ class AgentApiClient {
     if (!ok) throw StateError('Approval $id tidak lagi pending atau kedaluwarsa.');
   }
 
+  /// Plan gate (P2, docs/26 §P2): daftar rencana (status awaiting_approval
+  /// hingga done) — GUI kini terhubung, sebelumnya hanya HTTP manual.
+  Future<List<Map<String, dynamic>>> plans({String? sessionId}) async {
+    final q = sessionId == null || sessionId.isEmpty
+        ? ''
+        : '?session_id=${Uri.encodeQueryComponent(sessionId)}';
+    final res = await _http.get(_u('/v1/plans$q'), headers: _headers);
+    _throwIf(res, 'plans');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return [
+      for (final item in (json['plans'] as List<dynamic>? ?? const []))
+        Map<String, dynamic>.from(item as Map),
+    ];
+  }
+
+  /// Keputusan plan gate: kembalikan record ter-update, atau `null` bila
+  /// rencana tidak ditemukan/kedaluwarsa (fail-closed, tanpa klaim palsu).
+  Future<Map<String, dynamic>?> decidePlan(String id, bool approve) async {
+    final safeId = Uri.encodeComponent(id);
+    final res = await _http
+        .post(
+          _u('/v1/plans/$safeId'),
+          headers: _headers,
+          body: jsonEncode({'approve': approve}),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (res.statusCode == 404) return null;
+    _throwIf(res, 'plan decision');
+    return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
+  }
+
   /// Live push event runtime (WebSocket `/v1/stream`): hanya frame
   /// `{'type': 'event', 'event': {...}}` yang di-yield; frame lain
   /// (typing/text/done/confirm/confirm_result) diabaikan agar feed admin

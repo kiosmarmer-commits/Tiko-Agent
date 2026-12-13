@@ -1062,6 +1062,7 @@ class SecuritySnapshot {
     this.credentialTotal = 0,
     this.credentialProviders = 0,
     this.credentialMaxAgeDays = 0,
+    this.autonomy = const {},
   });
 
   final bool safeMode;
@@ -1087,6 +1088,11 @@ class SecuritySnapshot {
   /// per-entri heterogen).
   final List<Map<String, dynamic>> auditRecent;
   final int activeSessions;
+
+  /// docs/60 — status otonomi read-only dari snapshot daemon
+  /// (`autonomy.profile/godmode/permission_mode_effective/...`). Kosong
+  /// bila daemon lama belum menyediakan key ini (fail-open render).
+  final Map<String, dynamic> autonomy;
 
   /// R1 (docs/31): jumlah kredensial pool + provider terdaftar (tanpa
   /// nilai key), dan usia maksimum TTL (hari; 0 = rotasi terjadwal off).
@@ -1133,6 +1139,9 @@ class SecuritySnapshot {
           Map<String, dynamic>.from(e as Map),
       ],
       activeSessions: (map['active_sessions'] as num?)?.toInt() ?? 0,
+      autonomy: map['autonomy'] is Map
+          ? Map<String, dynamic>.from(map['autonomy'] as Map)
+          : const {},
     );
   }
 }

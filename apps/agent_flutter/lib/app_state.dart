@@ -27,6 +27,9 @@ class _AgentAppState extends State<AgentApp> {
   List<Map<String, dynamic>> doctor = [];
   List<SessionSummary> sessions = [];
   List<ApprovalSummary> approvals = [];
+
+  /// Plan gate (P2, docs/26 §P2) — rencana menunggu/riwayat keputusan.
+  List<Map<String, dynamic>> plans = [];
   List<RuntimeEvent> events = [];
   List<TaskItem> tasks = [];
   List<LogFileInfo> logFiles = [];
@@ -158,6 +161,17 @@ class _AgentAppState extends State<AgentApp> {
     eventFeed?.dispose();
     eventFeed = AdminEventFeed(
       events: repo.runtimeEvents(),
+      onEvent: (event) {
+        // Feed instan: event WS langsung masuk daftar (reversal tampil di
+        // EventsPage). Dedupe sederhana: skip bila event terakhir identik.
+        final type = '${event['type'] ?? ''}';
+        final at = '${event['at'] ?? ''}';
+        if (type.isEmpty) return;
+        final last = events.isEmpty ? null : events.last;
+        if (last != null && last.type == type && last.at == at) return;
+        if (!mounted) return;
+        setState(() => events.add(RuntimeEvent(type: type, at: at)));
+      },
       onRefresh: () async {
         if (route != AppRoute.chat && route != AppRoute.settings) {
           await refreshAdmin();
@@ -197,6 +211,7 @@ class _AgentAppState extends State<AgentApp> {
         repo.security(),
         repo.hooks(),
         repo.toolHooks(),
+        repo.plans(),
       ]);
       if (!mounted || generation != adminRefreshGeneration) return;
       setState(() {
@@ -220,6 +235,7 @@ class _AgentAppState extends State<AgentApp> {
         securitySnapshot = results[16] as SecuritySnapshot;
         hooksSnapshot = results[17] as HooksSnapshot;
         toolHooksSnapshot = results[18] as ToolHooksSnapshot;
+        plans = results[19] as List<Map<String, dynamic>>;
         capabilitySnapshot = CapabilitySnapshot.tryFromMap(caps);
       });
       _maybeShowOnboarding();
@@ -1656,6 +1672,7 @@ class _AgentAppState extends State<AgentApp> {
       case AppRoute.approvals:
         return ApprovalsPage(
           approvals: approvals,
+          plans: plans,
           online: chat.online,
           loading: loadingAdmin,
           onRefresh: refreshAdmin,
@@ -1672,6 +1689,25 @@ class _AgentAppState extends State<AgentApp> {
                   () => adminError = _locOf(
                     context,
                   ).approvalDecisionFailed('$error'),
+                );
+              }
+            }
+          },
+          onDecidePlan: (id, ok) async {
+            try {
+              final updated = await repo.decidePlan(id, ok);
+              await refreshAdmin();
+              if (updated == null && mounted) {
+                setState(
+                  () => adminError = _locOf(context).planStale(id),
+                );
+              }
+            } catch (error) {
+              if (mounted) {
+                setState(
+                  () => adminError = _locOf(
+                    context,
+                  ).planDecisionFailed('$error'),
                 );
               }
             }
@@ -2080,6 +2116,7 @@ class _AgentAppState extends State<AgentApp> {
           error: missionError,
           onRefresh: _loadMissionRuns,
           onCancelRun: _cancelMissionRun,
+          reports: events.where((e) => e.type == 'report.ready').toList(),
         );
       case AppRoute.research:
         return ResearchPage(
