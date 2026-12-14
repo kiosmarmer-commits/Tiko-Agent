@@ -14,7 +14,7 @@ class _FixedProvider extends LlmProvider {
 
   @override
   Capabilities get capabilities =>
-      Capabilities(toolCalling: callsTools, streaming: false);
+      Capabilities(toolCalling: false, streaming: false);
 
   @override
   Stream<LlmEvent> chat(ChatRequest req) => const Stream.empty();
