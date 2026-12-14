@@ -60,10 +60,9 @@ void main() {
         };
       },
     )));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('lessons-distill')));
-    await tester.pump();
     await tester.pumpAndSettle();
 
     expect(distillCalls, 1);
