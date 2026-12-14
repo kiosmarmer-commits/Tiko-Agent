@@ -897,6 +897,35 @@ class AutonomyCfg {
   final int teamReplanMax;
 }
 
+/// docs/73 jalur A — section `meta:`: katalog produk resmi Meta
+/// (Commerce Platform) + Marketplace Approval API. Default OFF
+/// (`catalog_token` kosong → tool `meta_catalog` tidak terdaftar).
+/// Kredensial hanya via referensi env `env:VAR` — literal tidak dipakai.
+class MetaCfg {
+  const MetaCfg({
+    this.catalogTokenRef = '',
+    this.catalogBaseUrl = 'https://graph.facebook.com',
+    this.catalogVersion = 'v23.0',
+    this.catalogId = '',
+    this.merchantSettingsId = '',
+  });
+
+  /// Referensi env `env:NAMA_VAR` token akses Graph API.
+  final String catalogTokenRef;
+
+  /// Base URL Graph API (bisa diarahkan ke mock/proxy internal).
+  final String catalogBaseUrl;
+
+  /// Versi Graph API, mis. `v23.0`.
+  final String catalogVersion;
+
+  /// Id product catalog dari Commerce Manager (wajib untuk `items_batch`).
+  final String catalogId;
+
+  /// Id merchant settings seller (wajib untuk aksi approval Marketplace).
+  final String merchantSettingsId;
+}
+
 /// Fase 55 — Voice wiring (docs/23 §5b.6): section `voice:`. Default OFF
 /// (`tts_provider` kosong). Kunci API hanya via referensi env `env:VAR`.
 class VoiceCfg {
@@ -1604,6 +1633,8 @@ class TikoConfig {
     this.autonomy = const AutonomyCfg(),
     this.agentDeliberation = true,
     this.voice = const VoiceCfg(),
+    this.meta = const MetaCfg(),
+    this.agentListingDraft = false,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
@@ -2027,6 +2058,15 @@ class TikoConfig {
 
   /// Fase 55 — section `voice:` (default off; lihat [VoiceCfg]).
   final VoiceCfg voice;
+
+  /// docs/73 jalur A — section `meta:` katalog produk resmi Meta
+  /// (default off; lihat [MetaCfg]).
+  final MetaCfg meta;
+
+  /// docs/73 jalur B — opt-in tool `listing_draft`
+  /// (`agent.listing_draft`, default false): paket listing semi-otomasi
+  /// untuk 9 marketplace + deep link. Tanpa ini tool tidak terdaftar.
+  final bool agentListingDraft;
 
   /// Hermes-parity `container_persistent`: keep one hardened docker container
   /// alive and dispatch commands via `docker exec` so state (cwd, installed
@@ -4027,6 +4067,10 @@ class TikoConfig {
           ? (root['agent'] as YamlMap)['deliberation'] != false
           : true,
       voice: _parseVoice(root),
+      meta: _parseMeta(root),
+      agentListingDraft: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['listing_draft'] == true
+          : false,
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false
           : true,
@@ -5103,6 +5147,23 @@ class TikoConfig {
 
   /// Fase 55 — section `voice:` (default OFF). Fail-closed: nilai non-string
   /// diabaikan; template argv dibatasi 32 elemen (konsisten cap args MCP).
+  static MetaCfg _parseMeta(YamlMap root) {
+    final sec = root['meta'];
+    if (sec is! YamlMap) return const MetaCfg();
+    String str(Object? v) => v is String ? v.trim() : '';
+    return MetaCfg(
+      catalogTokenRef: str(sec['catalog_token']),
+      catalogBaseUrl: str(sec['catalog_base_url']).isNotEmpty
+          ? str(sec['catalog_base_url'])
+          : 'https://graph.facebook.com',
+      catalogVersion: str(sec['catalog_version']).isNotEmpty
+          ? str(sec['catalog_version'])
+          : 'v23.0',
+      catalogId: str(sec['catalog_id']),
+      merchantSettingsId: str(sec['merchant_settings_id']),
+    );
+  }
+
   static VoiceCfg _parseVoice(YamlMap root) {
     final sec = root['voice'];
     if (sec is! YamlMap) return const VoiceCfg();

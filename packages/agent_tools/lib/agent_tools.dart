@@ -43,6 +43,8 @@ export 'src/workflow_run.dart';
 export 'src/memory_tools.dart';
 export 'src/memory_amem.dart';
 export 'src/voice_speech.dart';
+export 'src/meta_catalog.dart';
+export 'src/listing_draft.dart';
 export 'src/http_request.dart';
 export 'src/webhook_post_tool.dart';
 export 'src/deferred_tools.dart';

@@ -1567,5 +1567,49 @@ providers:
       expect(on.voice.sttApiKeyRef, 'env:TIKO_STT_KEY');
       expect(on.voice.sttModel, 'whisper-large');
     });
+
+    test('meta + listing_draft default off dan bisa dikonfigurasi (docs/73)',
+        () {
+      final (off, issuesOff) = TikoConfig.parse('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOff, isEmpty);
+      expect(off.meta.catalogTokenRef, isEmpty);
+      expect(off.meta.catalogBaseUrl, 'https://graph.facebook.com');
+      expect(off.meta.catalogVersion, 'v23.0');
+      expect(off.meta.catalogId, isEmpty);
+      expect(off.agentListingDraft, isFalse);
+
+      final (on, issuesOn) = TikoConfig.parse('''
+meta:
+  catalog_token: env:TIKO_META_TOKEN
+  catalog_base_url: "https://graph.example.com"
+  catalog_version: v22.0
+  catalog_id: "CAT-1"
+  merchant_settings_id: "MERCH-1"
+agent:
+  listing_draft: true
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOn, isEmpty);
+      expect(on.meta.catalogTokenRef, 'env:TIKO_META_TOKEN');
+      expect(on.meta.catalogBaseUrl, 'https://graph.example.com');
+      expect(on.meta.catalogVersion, 'v22.0');
+      expect(on.meta.catalogId, 'CAT-1');
+      expect(on.meta.merchantSettingsId, 'MERCH-1');
+      expect(on.agentListingDraft, isTrue);
+    });
   });
 }
