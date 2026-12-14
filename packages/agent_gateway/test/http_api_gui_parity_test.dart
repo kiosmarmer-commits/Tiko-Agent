@@ -214,7 +214,7 @@ void main() {
       body: {'name': 'x', 'price': 1},
     );
     expect(res['status'], 501);
-    expect(res['body']['error'], 'not_implemented');
+    expect(res['body']['error'], contains('listing draft not configured'));
   });
 
   test('compact sesi: ok', () async {
