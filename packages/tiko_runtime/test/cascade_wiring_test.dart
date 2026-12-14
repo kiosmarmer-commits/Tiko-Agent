@@ -6,6 +6,8 @@
 // Escalation logic inti sudah diuji di agent_core
 // (`gap_analysis_42_test.dart`); test ini fokus wiring host: default off,
 // parse config, fail-closed config error, dan happy-path mock provider.
+import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
