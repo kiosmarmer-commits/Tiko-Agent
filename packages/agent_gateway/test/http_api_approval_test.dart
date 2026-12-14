@@ -58,6 +58,23 @@ void main() {
     return Map<String, dynamic>.from(decoded as Map);
   }
 
+  Future<HttpClientResponse> requestRaw(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final uri = Uri.parse('http://127.0.0.1:${server.boundPort}$path');
+    final req = await client.openUrl(method, uri);
+    req.headers.set(HttpHeaders.authorizationHeader, 'Bearer test-secret');
+    if (body != null) {
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode(body));
+    }
+    final response = await req.close();
+    await response.drain<void>();
+    return response;
+  }
+
   test('approval list and decisions use the supplied shared broker callback',
       () async {
     final listed = await request('GET', '/v1/approvals');
@@ -120,17 +137,14 @@ void main() {
     expect(decisions.last.actor, isNull);
   });
 
-  test('legacy chat confirmation endpoint delegates to the same callback',
-      () async {
-    final result = await request(
+  test('legacy /v1/confirm dihapus (docs/75) — endpoint 404', () async {
+    final res = await requestRaw(
       'POST',
       '/v1/confirm',
       body: {'id': 'apr_legacy', 'allow': false, 'actor': 'ws-client'},
     );
-    expect(result['ok'], isTrue);
-    expect(decisions.single.id, 'apr_legacy');
-    expect(decisions.single.allow, isFalse);
-    expect(decisions.single.actor, 'ws-client');
+    expect(res.statusCode, 404);
+    expect(decisions, isEmpty);
   });
   test('authenticated shutdown endpoint acknowledges and signals the daemon', () async {
     final result = await request('POST', '/v1/shutdown');

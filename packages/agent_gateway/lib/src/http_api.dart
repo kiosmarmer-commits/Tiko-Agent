@@ -154,6 +154,7 @@ class HttpApiServer {
     this.estopProvider,
     this.estopSetter,
     this.insightsProvider,
+    this.listingDraftProvider,
     this.sessionCompactor,
     this.jobsProvider,
     this.createJob,
@@ -1539,6 +1540,13 @@ class HttpApiServer {
   /// merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function(int days)? insightsProvider;
 
+  /// docs/76 — `POST /v1/listing/draft`: buat paket draft listing
+  /// marketplace via tool `listing_draft` (docs/73 jalur B). Callback null
+  /// membuat endpoint merespons 501 not_implemented (fail-closed: operator
+  /// wajib mengaktifkan `agent.listing_draft: true`).
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      listingDraftProvider;
+
   /// Kompaksi manual sesi (GUI-P4): paritas `/compact` TUI lewat
   /// `POST /v1/sessions/<id>/compact`. Callback null membuat endpoint
   /// terkait merespons 501 not_implemented.
@@ -2782,20 +2790,6 @@ class HttpApiServer {
           return;
         }
         _json(req, {'ok': true, 'id': id});
-      } else if (path == '/v1/confirm' && req.method == 'POST') {
-        final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
-                as Map<String, dynamic>;
-        final id = body['id'] as String? ?? '';
-        final allow = body['allow'] == true;
-        final actor =
-            _sanitizeActor(body['actor'] as String?) ??
-            _sanitizeActor(req.headers.value('x-tiko-actor'));
-        final ok =
-            id.isNotEmpty &&
-            await (decideApproval?.call(id, allow, actor: actor) ??
-                Future.value(false));
-        _json(req, {'ok': ok, 'id': id, 'approve': allow});
       } else if (path == '/v1/memories' && req.method == 'GET') {
         final mems =
             await (listMemories?.call() ??
@@ -4033,6 +4027,34 @@ class HttpApiServer {
                   'insights not configured',
                 )));
         _json(req, snapshot);
+      } else if (path == '/v1/listing/draft' && req.method == 'POST') {
+        // docs/76 — buat paket draft listing marketplace (docs/73 jalur B).
+        // Fail-closed: provider null → 501; ArgumentError/StateError dari
+        // tool → 400 invalid_request; tidak pernah menyentuh jaringan.
+        if (listingDraftProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'listing draft not configured (aktifkan agent.listing_draft)',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
+                const {};
+        try {
+          _json(
+            req,
+            await listingDraftProvider!(
+              Map<String, dynamic>.from(body),
+            ),
+          );
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+        }
         // Training pipeline endpoints (T0–T5, docs/21). Callback null → 501
         // fail-closed; consent + gate tetap divalidasi di runtime.
       } else if (path == '/v1/training' && req.method == 'GET') {

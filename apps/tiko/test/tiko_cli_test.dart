@@ -240,7 +240,7 @@ void main() {
       expect(chatCompleter('/', '/'), chatCommands);
       expect(chatCompleter('/q', '/q'), ['/quit']);
       expect(chatCompleter('/e', '/e'), ['/exit']);
-      expect(chatCompleter('/s', '/s'), ['/status', '/settings']);
+      expect(chatCompleter('/s', '/s'), ['/status', '/settings', '/skills']);
     });
 
     test('token tanpa kecocokan kosong', () {
@@ -263,6 +263,106 @@ void main() {
       for (final c in SlashCommandRegistry.builtin) {
         expect(lines.join('\n'), contains('/${c.name}'));
       }
+    });
+  });
+
+  group('perintah inspeksi TUI (docs/76)', () {
+    test('registry memuat insights/history/memory/skills/pause/resume', () {
+      const baru = ['insights', 'history', 'memory', 'skills', 'pause', 'resume'];
+      for (final name in baru) {
+        expect(
+          SlashCommandRegistry.builtin.where((c) => c.name == name).length,
+          1,
+          reason: 'perintah /$name wajib terdaftar sekali',
+        );
+      }
+    });
+
+    test('parseInsightsDays: default 30, clamp 1..365', () {
+      expect(parseInsightsDays(''), 30);
+      expect(parseInsightsDays('7'), 7);
+      expect(parseInsightsDays('0'), 1);
+      expect(parseInsightsDays('-5'), 1);
+      expect(parseInsightsDays('9999'), 365);
+      expect(parseInsightsDays('abc'), 30);
+    });
+
+    test('parseHistoryLimit: default 20, clamp 1..100', () {
+      expect(parseHistoryLimit(''), 20);
+      expect(parseHistoryLimit('5'), 5);
+      expect(parseHistoryLimit('0'), 1);
+      expect(parseHistoryLimit('500'), 100);
+    });
+
+    test('formatInsightsLines: laporan kosong & terisi', () {
+      expect(formatInsightsLines({'empty': true, 'days': 30}), isNotEmpty);
+      final lines = formatInsightsLines({
+        'days': 7,
+        'overview': {
+          'turns': 3,
+          'tokens': 120,
+          'tool_calls': 1,
+          'success_rate': 1.0,
+          'cost_usd': 0.01,
+          'avg_tokens_per_turn': 40.0,
+        },
+      });
+      expect(lines.first, isNotEmpty);
+    });
+
+    test('formatMemoryLines: filter query & kosong', () {
+      const mems = [
+        {'text': 'User suka kopi', 'kind': 'preference', 'importance': 0.8},
+        {'text': 'Proyek Tiko', 'kind': 'fact', 'importance': 0.5},
+      ];
+      expect(formatMemoryLines(const [], '').first, contains('kosong'));
+      expect(
+        formatMemoryLines(mems, 'tidakada').first,
+        contains('tidak ada fakta cocok'),
+      );
+      final hit = formatMemoryLines(mems, 'KOPI');
+      expect(hit.length, 2);
+      expect(hit.last, contains('User suka kopi'));
+      expect(formatMemoryLines(mems, '').length, 3);
+    });
+
+    test('formatHistoryLines: pesan & sesi kosong', () {
+      expect(formatHistoryLines(const []).first, contains('kosong'));
+      final lines = formatHistoryLines(const [
+        {'role': 'user', 'content': 'halo\nbaris dua'},
+        {'role': 'assistant', 'content': 'hai'},
+      ]);
+      expect(lines.first, contains('2 pesan'));
+      expect(lines.join('\n'), contains('user: halo baris dua'));
+      expect(lines.join('\n'), contains('assistant: hai'));
+    });
+
+    test('formatSkillsLines: daftar & kosong', () {
+      expect(formatSkillsLines(const []).first, contains('belum ada'));
+      final lines = formatSkillsLines(const [
+        {
+          'slug': 'review-kode',
+          'description': 'Review PR',
+          'version': 2,
+          'status': 'active',
+          'uses': 4,
+        },
+      ]);
+      expect(lines.join('\n'), contains('review-kode v2 [active] uses=4'));
+    });
+
+    test('formatEstopLines: engage dengan alasan & release', () {
+      final paused = formatEstopLines({
+        'engaged': true,
+        'reason': 'maintenance',
+        'engaged_at': '2026-01-01T00:00:00Z',
+      });
+      expect(paused.first, contains('ESTOP aktif — maintenance'));
+      expect(paused.join('\n'), contains('engaged_at'));
+      expect(
+        formatEstopLines({'engaged': false}).first,
+        contains('dilepas'),
+      );
     });
   });
 

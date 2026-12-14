@@ -45,6 +45,23 @@ void main() {
                 };
               }
             : null,
+        listingDraftProvider: withHandlers
+            ? (body) async {
+                final name = '${body['name'] ?? ''}'.trim();
+                if (name.isEmpty) {
+                  throw ArgumentError('name wajib ada');
+                }
+                return {
+                  'ok': true,
+                  'id': 'draft-test-1',
+                  'name': name,
+                  'total_platforms': 2,
+                  'packages': [
+                    {'platform': 'x', 'body': 'tes'},
+                  ],
+                };
+              }
+            : null,
         sessionCompactor: withHandlers
             ? (id) async {
                 if (id == 'missing') {
@@ -165,6 +182,39 @@ void main() {
     await server.start();
     final res = await send('GET', '/v1/insights');
     expect(res['status'], 501);
+  });
+
+  test('listing draft POST: body diteruskan ke provider (docs/76)', () async {
+    final res = await send(
+      'POST',
+      '/v1/listing/draft',
+      body: {'name': 'Kerajinan Bambu', 'price': 150000},
+    );
+    expect(res['status'], 200);
+    expect(res['body']['ok'], isTrue);
+    expect(res['body']['name'], 'Kerajinan Bambu');
+    expect(res['body']['total_platforms'], 2);
+  });
+
+  test('listing draft POST: name kosong -> 400 invalid_request', () async {
+    final res = await send('POST', '/v1/listing/draft', body: {'name': '  '});
+    expect(res['status'], 400);
+    expect(res['body']['error'], contains('name wajib ada'));
+  });
+
+  test('listing draft: callback null -> 501 (fail-closed, docs/76)',
+      () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final res = await send(
+      'POST',
+      '/v1/listing/draft',
+      body: {'name': 'x', 'price': 1},
+    );
+    expect(res['status'], 501);
+    expect(res['body']['error'], contains('listing draft not configured'));
   });
 
   test('compact sesi: ok', () async {

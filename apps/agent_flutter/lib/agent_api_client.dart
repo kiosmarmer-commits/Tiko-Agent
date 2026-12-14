@@ -472,6 +472,22 @@ class AgentApiClient {
     return json;
   }
 
+  /// docs/76 — buat paket draft listing marketplace
+  /// (POST `/v1/listing/draft`). 501 (agent.listing_draft off) diangkat
+  /// jadi [ApiError] agar UI menampilkan pesan konfigurasi, bukan crash.
+  Future<Map<String, dynamic>> createListingDraft(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(_u('/v1/listing/draft'),
+            headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'listing draft');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    _throwPayloadError(json, 'listing draft');
+    return json;
+  }
+
   Future<List<Map<String, dynamic>>> fetchSkillHistory(String slug) async {
     final safeSlug = Uri.encodeComponent(slug);
     final res = await _http
