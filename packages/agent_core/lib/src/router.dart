@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'interfaces.dart';
 import 'models.dart';
 
@@ -141,7 +143,10 @@ class Router {
     this.onFallback,
     this.providerCosts = const <String, double>{},
     this.providerModels = const <String, String>{},
-  });
+    this.providerWeights = const <String, int>{},
+    this.weightedSelection = false,
+    Random? random,
+  }) : _random = random;
 
   final Map<String, LlmProvider> providers;
   final String? defaultProviderId;
@@ -159,6 +164,20 @@ class Router {
   /// Metadata sesi (Hermes S6): nama model per provider id, dipakai AgentLoop
   /// untuk mencatat model yang benar-benar dipakai pada metadata sesi.
   final Map<String, String> providerModels;
+
+  /// Bobot load-balancing per provider id (docs/67, parity Portkey
+  /// `strategy.mode: loadbalance`). Hanya dipakai bila [weightedSelection]
+  /// aktif; default 1 untuk provider yang tidak terdaftar, di-clamp 1..1000.
+  final Map<String, int> providerWeights;
+
+  /// Load-balancing berbobot (docs/67, default off): saat aktif, pemilihan
+  /// primer tanpa pin eksplisit memilih provider sehat secara weighted-random
+  /// (bobot [providerWeights]) alih-alih skor tertinggi deterministik. Pin
+  /// eksplisit (model per sesi / bot) dan vision tetap selalu dihormati.
+  final bool weightedSelection;
+
+  final Random? _random;
+  final Map<String, int> _weightedPicks = {};
   final DecisionThresholds thresholds;
 
   /// Clock yang dapat disuntik untuk fase breaker deterministik di test;
@@ -289,7 +308,14 @@ class Router {
     final prefer = preferredProviderId ??
         tierProviders[tier] ??
         defaultProviderId;
-    final id = _pickPrimary(prefer: prefer, tier: tier, needsVision: needsVision);
+    final id = _pickPrimary(
+      prefer: prefer,
+      tier: tier,
+      needsVision: needsVision,
+      // Load-balancing berbobot (docs/67) hanya menerpa pemilihan tanpa pin
+      // eksplisit per-call — pin sesi/bot tetap otoritatif.
+      allowWeighted: preferredProviderId == null,
+    );
     if (needsVision) {
       explain.add(
         providers[id]?.capabilities.vision == true
@@ -419,7 +445,31 @@ class Router {
     String? prefer,
     required int tier,
     bool needsVision = false,
+    bool allowWeighted = false,
   }) {
+    // Load-balancing berbobot (docs/67, default off): kandidat sehat
+    // (tidak cooling, breaker selectable) dipilih weighted-random menurut
+    // [providerWeights] — provider dengan skor buruk tetap bisa terpilih
+    // sesuai bobot, kecuali breaker/closurenya menahannya. Berjalan sebelum
+    // fast-path `prefer` supaya provider default/tier ikut dalam pool bobot;
+    // pin eksplisit per-call (allowWeighted=false) tetap selalu menang.
+    // Kegagalan tryAcquire (half-open probe terpakai) jatuh ke seleksi skor
+    // di bawah.
+    if (allowWeighted && weightedSelection && providerWeights.isNotEmpty) {
+      final candidates = <String>[];
+      for (final entry in providers.entries) {
+        if (isCoolingDown(entry.key)) continue;
+        if (needsVision && !entry.value.capabilities.vision) continue;
+        if (!_h(entry.key).selectable) continue;
+        candidates.add(entry.key);
+      }
+      final picked = _weightedPick(candidates);
+      if (picked != null && _h(picked).tryAcquire()) {
+        _weightedPicks[picked] = (_weightedPicks[picked] ?? 0) + 1;
+        return picked;
+      }
+    }
+
     if (prefer != null &&
         providers.containsKey(prefer) &&
         (!needsVision || providers[prefer]?.capabilities.vision == true) &&
@@ -469,6 +519,33 @@ class Router {
     // in flight. Never route to an open breaker as a last-resort bypass.
     throw NoHealthyProviderException(List<String>.unmodifiable(providers.keys));
   }
+
+  /// Weighted-random pick (docs/67): bobot default 1, di-clamp 1..1000 agar
+  /// config aneh tidak melempar; null bila kandidat kosong. Deterministik
+  /// pada test lewat Random yang disuntik.
+  String? _weightedPick(List<String> candidates) {
+    if (candidates.isEmpty) return null;
+    var total = 0;
+    final weights = <String, int>{};
+    for (final id in candidates) {
+      var w = providerWeights[id] ?? 1;
+      if (w < 1) w = 1;
+      if (w > 1000) w = 1000;
+      weights[id] = w;
+      total += w;
+    }
+    var r = (_random ?? Random()).nextInt(total);
+    for (final id in candidates) {
+      r -= weights[id]!;
+      if (r < 0) return id;
+    }
+    return candidates.last;
+  }
+
+  /// Snapshot jumlah pick weighted-random per provider id (observability
+  /// host docs/67). Kosong berarti weighted selection belum pernah terpakai.
+  Map<String, int> weightedPickSnapshot() =>
+      Map<String, int>.unmodifiable(_weightedPicks);
 
   double _score(String id, {required bool needTools}) {
     final p = providers[id];

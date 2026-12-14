@@ -23,6 +23,8 @@ class CreditEconomyRouter extends Router {
     super.onFallback,
     super.providerCosts,
     super.providerModels,
+    super.providerWeights,
+    super.weightedSelection,
     required this.credits,
     this.downgradeEnabled = false,
     this.downgradeRatio = 0.8,

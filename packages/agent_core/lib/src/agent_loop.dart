@@ -67,6 +67,7 @@ class AgentConfig {
     this.stabilizePrefix = false,
     this.toolResultCache = false,
     this.adaptiveEffort = false,
+    this.retryStatusCodes = const <int>[],
   });
 
   final int maxIterations;
@@ -158,6 +159,12 @@ class AgentConfig {
   /// saat ON, effort per turn dihitung [AdaptiveEffortController] bila
   /// tidak ada override /reasoning maupun config eksplisit.
   final bool adaptiveEffort;
+
+  /// Kode status HTTP tambahan yang di-retry di provider yang sama sebelum
+  /// fallback (docs/67, parity Portkey `retry.on_status_codes`; default
+  /// kosong = off — perilaku klasifikasi lama). Kode yang tercantum kejar
+  /// jalur backoff yang sama dengan rate limit: satu retry + cooldown.
+  final List<int> retryStatusCodes;
 }
 
 /// Observed execution of one tool call inside an agent turn. Args are
@@ -795,7 +802,12 @@ class AgentLoop {
             );
             break agentLoop;
           }
-          if (err.retrySameProvider) {
+          // docs/67 (parity Portkey retry.on_status_codes): kode status
+          // tambahan dari config di-retry di provider sama (jalur backoff
+          // rate limit) sebelum fallback — default kosong = perilaku lama.
+          final extraRetryable = err.statusCode != null &&
+              config.retryStatusCodes.contains(err.statusCode);
+          if (err.retrySameProvider || extraRetryable) {
             if (err.kind == ApiErrorKind.overflow) {
               try {
                 ctx = await compactor.maybeCompact(

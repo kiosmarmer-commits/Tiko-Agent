@@ -11,6 +11,19 @@ wajib.
 
 ## [Unreleased]
 
+### Added
+
+- **Routing lanjutan gaya Portkey Gateway (docs/67, semua default off)**:
+  load-balancing berbobot (`routing.weighted_loadbalance` + `weight` per
+  provider — weighted-random antar provider sehat, pin model per sesi/bot
+  selalu menang, snapshot distribusi pick di status `routing.weighted_picks`);
+  routing kondisional rule-based (`routing.rules` — `contains`/`regex`/
+  `min_len`/`max_len`, rule pertama cocok menang, fail-open pada rule
+  invalid/provider tak dikenal); retry kode status tambahan
+  (`agent.retry_status_codes` — kode di luar klasifikasi lama di-retry satu
+  kali via jalur backoff rate-limit sebelum fallback). Whitelist config API
+  menambah `routing.weighted_loadbalance` dan `agent.retry_status_codes`.
+
 ### Fixed
 
 - **Wiring UI/UX hasil audit (docs/61)**: plan gate kini punya permukaan

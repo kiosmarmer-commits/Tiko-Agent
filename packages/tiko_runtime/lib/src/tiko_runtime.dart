@@ -888,6 +888,13 @@ class TikoRuntime {
           'verifier': config.cascadeVerifier,
           'expensive': config.cascadeExpensive,
         },
+        // Routing lanjutan (docs/67) — knob + jumlah rule + pick weighted.
+        'routing': {
+          'weighted_loadbalance': config.routingWeightedLoadbalance,
+          'conditional_rules': config.routingRules.length,
+          'conditional_matches': _conditionalMatches,
+          'weighted_picks': _routerInstance?.weightedPickSnapshot() ?? const {},
+        },
       };
 
   /// Fase 55 — voice wiring (docs/23 §5b.6): provider TTS dari config
@@ -3058,6 +3065,35 @@ class TikoRuntime {
       );
 
   Router? _routerInstance;
+  int _conditionalMatches = 0;
+  ConditionalRouter? _conditionalRouter;
+
+  /// Routing kondisional (docs/67): rule pertama yang cocok menentukan
+  /// provider; null bila tidak ada rule cocok / provider rule tidak dikenal
+  /// (fail-open ke router biasa). Never-raises.
+  String? _conditionalProviderFor(String text) {
+    if (config.routingRules.isEmpty) return null;
+    _conditionalRouter ??= ConditionalRouter([
+      for (final raw in config.routingRules)
+        ConditionalRule(
+          id: raw['id'] as String?,
+          provider: '${raw['provider'] ?? ''}',
+          contains: [
+            for (final v in (raw['contains'] as List<dynamic>? ?? const []))
+              '$v',
+          ],
+          regex: raw['regex'] as String?,
+          minLen: raw['min_len'] as int?,
+          maxLen: raw['max_len'] as int?,
+        ),
+    ]);
+    final id = _conditionalRouter!.match(text);
+    if (id == null) return null;
+    if (!providers.containsKey(id)) return null;
+    _conditionalMatches++;
+    return id;
+  }
+
   Router get _router => _routerInstance ??= CreditEconomyRouter(
         providers: providers,
         defaultProviderId: config.defaultProvider,
@@ -3080,6 +3116,14 @@ class TikoRuntime {
                 e.value.model!.trim().isNotEmpty)
               e.key: e.value.model!,
         },
+        // Load-balancing berbobot (docs/67, default off): bobot provider
+        // dipakai weighted-random saat knob `routing.weighted_loadbalance`
+        // aktif; tanpa knob, bobot hanya menentukan urutan fallback chain.
+        providerWeights: {
+          for (final e in config.providers.entries)
+            if (e.value.enabled) e.key: e.value.weight,
+        },
+        weightedSelection: config.routingWeightedLoadbalance,
         onFallback: (event) => events.emit('provider.fallback', event),
         // Fase F14 (V5 otonomi) — policy ekonomi: turunkan tier ke model
         // lokal saat kredit harian mendekati limit. Off by default.
@@ -4691,6 +4735,9 @@ class TikoRuntime {
           // GAP-3 (docs/42): thinking budget adaptif per turn (opt-in,
           // default off; tanpa keputusan tidak ada wire reasoning dikirim).
           adaptiveEffort: config.agentAdaptiveEffort,
+          // docs/67 (parity Portkey retry.on_status_codes): kode status
+          // tambahan yang di-retry di provider sama (default kosong = off).
+          retryStatusCodes: config.agentRetryStatusCodes,
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
 
@@ -5137,6 +5184,12 @@ class TikoRuntime {
       }
       final overrideProvider = _sessionModel[sessionId];
       final choice = _sessionModelChoice[sessionId];
+      // Routing kondisional (docs/67, default off): rule pertama yang cocok
+      // mem-pin provider turn ini — hanya bila tidak ada pin eksplisit sesi
+      // dan provider rule-nya dikenal (fail-open).
+      final conditionalProvider =
+          overrideProvider == null ? _conditionalProviderFor(effectiveText) : null;
+      final botPreferred = botStore.botFor(sessionId)?.model;
       LlmProvider? preferredLlm;
       if (overrideProvider != null && choice != null) {
         final pinned = _router.providers[overrideProvider];
@@ -5164,7 +5217,7 @@ class TikoRuntime {
           session,
           cancelToken: cancelToken,
           preferredProviderId:
-              overrideProvider ?? botStore.botFor(sessionId)?.model,
+              overrideProvider ?? conditionalProvider ?? botPreferred,
           preferredLlm: preferredLlm,
       );
       } finally {
