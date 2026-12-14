@@ -134,6 +134,12 @@ class AgentConfigApi {
     'agent.compactor_max_soft_tokens': 'int:1:',
     'agent.tool_subset_k': 'int:1:',
     'agent.tool_subset_threshold': 'num:0:1',
+    // Token-efficiency host wiring (docs/64): GAP-1/1b/3/4 (docs/42).
+    'agent.stabilize_prefix': 'bool',
+    'agent.tool_result_cache': 'bool',
+    'agent.tool_result_cache_allowlist': 'list',
+    'agent.adaptive_effort': 'bool',
+    'agent.cache_accounting': 'bool',
     'agent.credential_max_age_days': 'int:1:',
     'agent.delta_compaction_max_bullets': 'int:1:',
     'agent.daily_credit_limit_usd': 'num:0:',

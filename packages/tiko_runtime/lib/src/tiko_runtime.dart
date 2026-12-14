@@ -365,6 +365,11 @@ class TikoRuntime {
   int _toolSubsetLastSent = 0;
   int _toolSubsetLastTotal = 0;
 
+  /// GAP-1 (docs/42) — akuntansi prompt-cache provider-side; satu ledger
+  /// per runtime, in-memory, bebas-konten. Diisi loop hanya bila
+  /// `agent.cache_accounting` aktif (default off).
+  final CacheAccountant _cacheAccountant = CacheAccountant();
+
   void _rememberSessionSkills(String sessionId, List<String> slugs) {
     _sessionSkillsUsed[sessionId] = List.of(slugs);
     while (_sessionSkillsUsed.length > 500) {
@@ -864,6 +869,17 @@ class TikoRuntime {
           'subset_active_turns': _toolSubsetActiveTurns,
           'last_sent': _toolSubsetLastSent,
           'last_total': _toolSubsetLastTotal,
+        },
+        // GAP-1/1b/3/4 (docs/42) — status knob token-efficiency host.
+        'token_efficiency': {
+          'stabilize_prefix': config.agentStabilizePrefix,
+          'tool_result_cache': config.agentToolResultCache,
+          'tool_result_cache_allowlist':
+              config.agentToolResultCacheAllowlist.length,
+          'adaptive_effort': config.agentAdaptiveEffort,
+          'cache_accounting': config.agentCacheAccounting,
+          if (config.agentCacheAccounting)
+            'cache': _cacheAccountant.snapshot(),
         },
       };
 
@@ -4608,6 +4624,15 @@ class TikoRuntime {
               autoPlanExecuteActive ||
               AutonomyProfile.active(config),
           planThenExecuteMaxSteps: config.agentPlanThenExecuteMaxSteps,
+          // GAP-1b (docs/42): stabilisasi prefix untuk prompt-cache
+          // provider-side (opt-in, default off).
+          stabilizePrefix: config.agentStabilizePrefix,
+          // GAP-4 (docs/42): cache hasil tool read-only (opt-in, fail-closed;
+          // allowlist kosong berarti tidak ada hasil yang tersaji dari cache).
+          toolResultCache: config.agentToolResultCache,
+          // GAP-3 (docs/42): thinking budget adaptif per turn (opt-in,
+          // default off; tanpa keputusan tidak ada wire reasoning dikirim).
+          adaptiveEffort: config.agentAdaptiveEffort,
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
 
@@ -4923,6 +4948,17 @@ class TikoRuntime {
         // agar tidak ada perubahan perilaku (additive, fail-closed).
         egressPolicy:
             config.egressPolicy.isEmpty ? null : config.egressPolicy,
+        // GAP-1 (docs/42): ledger prompt-cache per model (default off via
+        // agent.cache_accounting); murni observability, tanpa efek turn.
+        cacheAccountant:
+            config.agentCacheAccounting ? _cacheAccountant : null,
+        // GAP-4 (docs/42): allowlist cache hasil tool — fail-closed:
+        // daftar kosong berarti null (cache tidak pernah menyaji).
+        toolResultCacheAllowlist:
+            config.agentToolResultCacheAllowlist.isEmpty
+                ? null
+                : (call) => config.agentToolResultCacheAllowlist
+                    .contains(call.name),
         fastMode: _fastModeFor(session.id),
         reasoningEffortOverride:
             _reasoningEfforts[session.id] ?? reasoningEffortOverride,

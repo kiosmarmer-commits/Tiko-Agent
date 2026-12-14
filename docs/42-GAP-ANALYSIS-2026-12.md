@@ -41,10 +41,10 @@ turn yang ada**.
 
 ## 3. Checklist QA lanjutan (host-level, belum dicek)
 
-- [ ] Sambungkan `CacheAccountant` dari host runtime + tampilkan hit-rate di usage UI.
+- [x] Sambungkan `CacheAccountant` dari host runtime (docs/64: config `agent.cache_accounting` default off + snapshot hit-rate di `agentMonitorStatus()`) — tampilan hit-rate di usage GUI belum.
 - [ ] Bangun CascadeRouter di host CLI (cheap = haiku/4.1-mini, verifier = mini, expensive = model utama) dan ukur hemat per-minggu.
-- [ ] Aktifkan `toolResultCache` dengan allowlist read-only di staging; pantau stats().
-- [ ] Aktifkan `adaptiveEffort` di staging; bandingkan token reasoning per 100 turn.
+- [x] Jalur `toolResultCache` + allowlist read-only (docs/64: config `agent.tool_result_cache` + `agent.tool_result_cache_allowlist`, fail-closed) — aktivasi + pantau stats() di staging belum.
+- [x] Jalur `adaptiveEffort` (docs/64: config `agent.adaptive_effort`) — perbandingan token reasoning per 100 turn di staging belum.
 - [ ] Jalankan subset LongMemEval via `runLongMemEval`; catat angka di docs/24.
 - [ ] Bangun dataset distilasi pertama dari trajectory produksi (`distillTrajectories`).
 
