@@ -1,6 +1,7 @@
 import 'package:tiko/tiko_cli.dart';
 import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
+import 'package:tiko_tui/tiko_tui.dart';
 
 void main() {
   group('parseTikoArgs', () {
@@ -244,6 +245,24 @@ void main() {
 
     test('token tanpa kecocokan kosong', () {
       expect(chatCompleter('/x', '/x'), isEmpty);
+    });
+  });
+
+  group('slash registry parity (docs/75)', () {
+    test('chatCommands diturunkan dari SlashCommandRegistry.builtin', () {
+      final fromRegistry = [
+        for (final c in SlashCommandRegistry.builtin) '/${c.name}',
+      ];
+      expect(chatCommands, fromRegistry);
+      expect(chatCommands, contains('/settings'));
+      expect(chatCommands, isNot(contains('/session')));
+    });
+
+    test('tuiHelpLines memuat semua perintah registry', () {
+      final lines = tuiHelpLines();
+      for (final c in SlashCommandRegistry.builtin) {
+        expect(lines.join('\n'), contains('/${c.name}'));
+      }
     });
   });
 

@@ -49,6 +49,8 @@ routine:
           'plugins',
           'routine',
           'tools',
+          'browser',
+          'scheduler',
         ]));
     final chat = groups.firstWhere((g) => g['id'] == 'chat_provider');
     expect(chat['status'], 'degraded');
