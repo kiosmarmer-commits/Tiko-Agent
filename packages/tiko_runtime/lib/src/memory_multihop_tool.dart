@@ -115,6 +115,16 @@ class MemoryMultiHopTool extends Tool {
         content: jsonEncode({'ok': true, ...data}),
       );
 
+  /// Fakta yang layak masuk indeks/peta search: state active + bi-temporal
+  /// valid (defense-in-depth — provider runtime juga memfilter).
+  Future<List<Fact>> _eligibleFacts() async {
+    final now = DateTime.now().toUtc();
+    return [
+      for (final f in await factsProvider())
+        if (f.state == 'active' && f.isActiveAt(now)) f,
+    ];
+  }
+
   Future<EntityGraphMemory> _ensureGraph(List<Fact> facts) async {
     final graph = _graph ??= EntityGraphMemory(path: graphPath);
     graph.indexFacts(facts);
@@ -125,7 +135,7 @@ class MemoryMultiHopTool extends Tool {
     final query = (args['query'] as String? ?? '').trim();
     if (query.isEmpty) throw ArgumentError('query wajib ada');
     final topK = (args['top_k'] as num?)?.toInt() ?? 5;
-    final facts = {for (final f in await factsProvider()) f.id: f};
+    final facts = {for (final f in await _eligibleFacts()) f.id: f};
     final graph = await _ensureGraph(facts.values.toList());
     final hits = graph.search(query, facts: facts, topK: topK);
     _emit('memory.multihop.search', {
@@ -151,7 +161,7 @@ class MemoryMultiHopTool extends Tool {
   }
 
   Future<Map<String, dynamic>> _status() async {
-    final facts = await factsProvider();
+    final facts = await _eligibleFacts();
     final graph = await _ensureGraph(facts);
     return {
       'action': 'status',
