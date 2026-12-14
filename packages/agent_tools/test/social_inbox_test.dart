@@ -13,6 +13,7 @@ final session = Session(id: 's1', channel: 'test', userKey: 'u1');
 
 class _Recorder {
   final List<({String method, Uri uri, Object body})> calls = [];
+  final Map<String, (int, String)> custom = {};
 
   Future<(int, String)> call(
     String method,
@@ -21,6 +22,9 @@ class _Recorder {
     Object body,
   ) async {
     calls.add((method: method, uri: uri, body: body));
+    final key = '${method} ${uri.host}${uri.path}';
+    final resp = custom[key];
+    if (resp != null) return resp;
     if ('${method} ${uri.host}${uri.path}' ==
         'GET api.twitter.com/2/users/acc-1/mentions') {
       return (
@@ -124,5 +128,94 @@ void main() {
     expect(r.isError, isFalse, reason: r.content);
     expect(rec.calls.single.uri.path, '/v21.0/cmt-1/comments');
     expect(rec.calls.single.body, contains('message=ready+kak'));
+  });
+
+  test('tiktok: list komentar business + reply', () async {
+    final rec = _Recorder();
+    // Response list spesifik: data.comments.
+    rec.custom['GET open.tiktokapis.com/v2/business/comment/list/'] = (
+      200,
+      jsonEncode({
+        'data': {
+          'comments': [
+            {'id': 'c1', 'text': 'harga berapa?'},
+          ],
+        },
+      }),
+    );
+    final tool = SocialInboxTool(
+      platforms: {
+        'tiktok': SocialPlatformConfig(
+          platform: 'tiktok',
+          enabled: true,
+          tokenRef: 'env:TKN',
+          accountId: 'biz-1',
+        ),
+      },
+      env: const {'TKN': 'secret-token'},
+      http: rec.call,
+    );
+    final list = await tool.run({'action': 'list', 'platform': 'tiktok'}, ctx);
+    expect(list.isError, isFalse, reason: list.content);
+    final m = jsonDecode(list.content) as Map<String, dynamic>;
+    expect((m['items'] as List).cast<Map>().single['id'], 'c1');
+    final reply = await tool.run({
+      'action': 'reply',
+      'platform': 'tiktok',
+      'target_id': 'c1',
+      'text': '150rb kak',
+    }, ctx);
+    expect(reply.isError, isFalse, reason: reply.content);
+    final replyCall = rec.calls.last;
+    expect(replyCall.uri.path, '/v2/business/comment/reply/create/');
+    final body = jsonDecode(replyCall.body as String) as Map<String, dynamic>;
+    expect(body['business_id'], 'biz-1');
+    expect(body['comment_id'], 'c1');
+  });
+
+  test('pinterest: list & reply per pin (komentar baru, jujur)',
+      () async {
+    final rec = _Recorder();
+    rec.custom['GET api.pinterest.com/v5/pins/pin-1/comments'] = (
+      200,
+      jsonEncode({
+        'items': [
+          {'id': 'pc1', 'text': 'ada ukuran lain?'},
+        ],
+      }),
+    );
+    final tool = SocialInboxTool(
+      platforms: {
+        'pinterest': SocialPlatformConfig(
+          platform: 'pinterest',
+          enabled: true,
+          tokenRef: 'env:TKN',
+        ),
+      },
+      env: const {'TKN': 'secret-token'},
+      http: rec.call,
+    );
+    final noPin = await tool.run(
+        {'action': 'list', 'platform': 'pinterest'}, ctx);
+    expect(noPin.isError, isTrue);
+    final list = await tool.run({
+      'action': 'list',
+      'platform': 'pinterest',
+      'post_id': 'pin-1',
+    }, ctx);
+    expect(list.isError, isFalse, reason: list.content);
+    final m = jsonDecode(list.content) as Map<String, dynamic>;
+    expect((m['items'] as List).cast<Map>().single['id'], 'pc1');
+    final reply = await tool.run({
+      'action': 'reply',
+      'platform': 'pinterest',
+      'post_id': 'pin-1',
+      'target_id': 'pc1',
+      'text': 'ada kak',
+    }, ctx);
+    expect(reply.isError, isFalse, reason: reply.content);
+    final m2 = jsonDecode(reply.content) as Map<String, dynamic>;
+    expect(m2['note'], contains('bukan threaded reply'));
+    expect(rec.calls.last.uri.path, '/v5/pins/pin-1/comments');
   });
 }

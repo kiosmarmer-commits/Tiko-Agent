@@ -33,7 +33,7 @@ perilaku runtime identik dengan sebelum docs/69.
 | Tool | Fungsi | Platform |
 |---|---|---|
 | `social_post` | Posting konten + media via API resmi | wordpress, blogger, linkedin, x, pinterest, youtube, instagram, facebook_pages, tiktok |
-| `social_inbox` | List komentar/mention (read-only) + reply | x, facebook_pages, instagram, youtube, wordpress, blogger, linkedin |
+| `social_inbox` | List komentar/mention (read-only) + reply | x, facebook_pages, instagram, youtube, wordpress, blogger, linkedin, tiktok (Comment Management, Business API), pinterest (per pin) |
 | `social_analytics` | Metrik engagement read-only | facebook_pages, instagram (insights), x (metrics per tweet), youtube (statistics), pinterest (pin analytics), wordpress.com (stats) |
 | `content_calendar` | Antrean konten + jadwal ISO8601 + status | agnostik platform (state JSON di workspace) |
 | `social_marketplace_listing` | Draft listing Marketplace + checklist browser (TANPA eksekusi otomatis) | facebook_marketplace |
@@ -125,8 +125,9 @@ Alur kerja commerce yang disarankan (semua tool sudah ada):
   `video.publish`) butuh app review masing-masing provider sebelum
   dipakai akun publik — sampai itu, posting gagal dengan error API
   yang diteruskan apa adanya.
-- Media LinkedIn belum didukung (asset registration dua langkah).
-- Inbox TikTok/Pinterest belum didukung (API komentar terbatas/review).
+- Video LinkedIn belum didukung (multi-part + transcode) — gambar didukung penuh via asset registration dua langkah (`registerUpload` → PUT → post `shareMediaCategory: IMAGE`).
+- Inbox TikTok memakai Comment Management API (Business API — butuh app approval; tanpa itu error API diteruskan apa adanya).
+- Reply Pinterest dibuat sebagai komentar baru pada pin yang sama — API v5 tidak punya endpoint threaded reply publik (jujur).
 - Analytics YouTube memakai `videos.statistics` (publik), bukan
   YouTube Analytics API privat.
 - `social_marketplace_listing` tidak pernah mengeksekusi — draft +

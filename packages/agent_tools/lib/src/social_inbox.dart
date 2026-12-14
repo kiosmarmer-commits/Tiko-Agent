@@ -33,6 +33,8 @@ class SocialInboxTool implements Tool {
     'wordpress',
     'blogger',
     'linkedin',
+    'tiktok',
+    'pinterest',
   };
 
   @override
@@ -42,8 +44,8 @@ class SocialInboxTool implements Tool {
             'Baca komentar/mention (action=list) dan balas '
             '(action=reply, butuh target_id) di platform social via API '
             'resmi: x, facebook_pages, instagram, youtube, wordpress, '
-            'blogger, linkedin. Read-only untuk list; reply high-risk. '
-            'Fail-closed tanpa kredensial.',
+            'blogger, linkedin, tiktok, pinterest. Read-only untuk list; '
+            'reply high-risk. Fail-closed tanpa kredensial.',
         inputSchema: {
           'type': 'object',
           'properties': {
@@ -151,6 +153,10 @@ class SocialInboxTool implements Tool {
         return _listBlogger(cfg, token, args, http);
       case 'linkedin':
         return _listLinkedin(cfg, token, args, http);
+      case 'tiktok':
+        return _listTiktok(cfg, token, args, http);
+      case 'pinterest':
+        return _listPinterest(cfg, token, args, http);
     }
     throw SocialError('list tidak didukung: $platform');
   }
@@ -277,6 +283,48 @@ class SocialInboxTool implements Tool {
           http,
         );
         return {'reply_id': r['id']};
+      case 'tiktok':
+        if (cfg.accountId.isEmpty) {
+          throw SocialError(
+            'tiktok inbox butuh social.platforms.tiktok.account_id '
+            '(business_id dari Comment Management API)',
+          );
+        }
+        final r = await socialSendJson(
+          'POST',
+          Uri.parse(
+            'https://open.tiktokapis.com/v2/business/comment/reply/create/',
+          ),
+          {...socialAuthHeader(cfg, token), 'Content-Type': 'application/json'},
+          socialFormJson({
+            'business_id': cfg.accountId,
+            'comment_id': targetId,
+            'text': text,
+          }),
+          http,
+        );
+        final data = r['data'];
+        return {'reply_id': data is Map ? data['comment_id'] : r['comment_id']};
+      case 'pinterest':
+        final postId = (args['post_id'] as String? ?? '').trim();
+        if (postId.isEmpty) {
+          throw SocialError(
+            'pinterest reply butuh post_id — API v5 tidak punya endpoint '
+            'reply threaded publik, balasan dibuat sebagai komentar baru '
+            'pada pin yang sama (jujur; docs/69 §5)',
+          );
+        }
+        final r = await socialSendJson(
+          'POST',
+          Uri.parse('https://api.pinterest.com/v5/pins/$postId/comments'),
+          {...socialAuthHeader(cfg, token), 'Content-Type': 'application/json'},
+          socialFormJson({'text': text}),
+          http,
+        );
+        return {
+          'reply_id': r['id'],
+          'note': 'komentar baru pada pin $postId (bukan threaded reply)',
+        };
     }
     throw SocialError('reply tidak didukung: $platform');
   }
@@ -477,6 +525,59 @@ class SocialInboxTool implements Tool {
       http,
     );
     return {'items': _normalizeItems(r['elements'], 'message')};
+  }
+
+  /// TikTok Comment Management (Business API) — butuh app approval;
+  /// error API diteruskan apa adanya (jujur).
+  Future<Map<String, dynamic>> _listTiktok(
+    SocialPlatformConfig cfg,
+    String token,
+    Map<String, dynamic> args,
+    SocialHttp http,
+  ) async {
+    if (cfg.accountId.isEmpty) {
+      throw SocialError(
+        'tiktok inbox butuh social.platforms.tiktok.account_id '
+        '(business_id)',
+      );
+    }
+    final r = await socialSendJson(
+      'GET',
+      Uri.parse(
+        'https://open.tiktokapis.com/v2/business/comment/list/'
+        '?business_id=${Uri.encodeComponent(cfg.accountId)}'
+        '&fields=id,text,user.nickname,create_time&max_count=20',
+      ),
+      socialAuthHeader(cfg, token),
+      '',
+      http,
+    );
+    final data = r['data'];
+    final comments = data is Map ? data['comments'] : null;
+    return {'items': _normalizeItems(comments, 'text')};
+  }
+
+  /// Pinterest v5 — komentar per pin (`post_id` wajib).
+  Future<Map<String, dynamic>> _listPinterest(
+    SocialPlatformConfig cfg,
+    String token,
+    Map<String, dynamic> args,
+    SocialHttp http,
+  ) async {
+    final postId = (args['post_id'] as String? ?? '').trim();
+    if (postId.isEmpty) {
+      throw SocialError(
+        'pinterest list butuh post_id (komentar dikelola per pin)',
+      );
+    }
+    final r = await socialSendJson(
+      'GET',
+      Uri.parse('https://api.pinterest.com/v5/pins/$postId/comments'),
+      socialAuthHeader(cfg, token),
+      '',
+      http,
+    );
+    return {'items': _normalizeItems(r['items'], 'text')};
   }
 
   String _wordpressBase(SocialPlatformConfig cfg) {
