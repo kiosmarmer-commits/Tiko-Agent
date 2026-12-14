@@ -115,7 +115,7 @@ void main() {
           'alpha': _FixedProvider('alpha'),
           'beta': _FixedProvider('beta'),
         },
-        providerWeights: const {'alpha': 1000},
+        providerWeights: const {'alpha': 4},
         weightedSelection: true,
         random: Random(3),
       );
