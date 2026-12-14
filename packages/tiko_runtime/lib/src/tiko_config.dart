@@ -1523,6 +1523,10 @@ class TikoConfig {
     this.routingWeightedLoadbalance = false,
     this.routingRules = const [],
     this.agentRetryStatusCodes = const [],
+    this.cascadeAnswerCache = false,
+    this.cascadeAnswerCacheThreshold = 0.95,
+    this.cascadeAnswerCacheTtlMinutes = 60,
+    this.cascadeGuardrails = false,
     this.agentNlToSql = false,
     this.agentErrorRecall = true,
     this.agentInteroception = true,
@@ -2086,6 +2090,25 @@ class TikoConfig {
   /// Kode status HTTP tambahan yang di-retry di provider sama sebelum
   /// fallback (docs/67, `agent.retry_status_codes`; default kosong = off).
   final List<int> agentRetryStatusCodes;
+  /// Semantic cache jawaban cascade (docs/68, `cascade.answer_cache`,
+  /// default false): prompt cukup mirip (cosine >= threshold) disajikan
+  /// dari cache tanpa memanggil provider. Dormant tanpa embedder
+  /// (`memory.embed`) — lookup selalu miss dengan alasan `no_embedder`.
+  final bool cascadeAnswerCache;
+
+  /// Ambang cosine cache jawaban (docs/68, `cascade.answer_cache_threshold`,
+  /// 0..1, default 0.95; invalid → default, fail-open).
+  final double cascadeAnswerCacheThreshold;
+
+  /// Umur maksimum entri cache jawaban dalam menit (docs/68,
+  /// `cascade.answer_cache_ttl_minutes`, default 60; <= 0 = tanpa TTL).
+  final int cascadeAnswerCacheTtlMinutes;
+
+  /// Guardrail jalur cascade (docs/68, `cascade.guardrails`, default false):
+  /// PromptGuard `inspectInput` sebelum jawab (block → error jelas,
+  /// sanitize → teks dibersihkan dipakai) dan `inspectOutput` pada jawaban
+  /// (sanitize → jawaban dibersihkan) sebelum dikembalikan.
+  final bool cascadeGuardrails;
 
   /// R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
   /// default false): tool `nl_to_sql` menerjemahkan pertanyaan bahasa
@@ -3849,6 +3872,20 @@ class TikoConfig {
         'agent.retry_status_codes',
         issues,
       ),
+      cascadeAnswerCache:
+          root['cascade'] is YamlMap &&
+              (root['cascade'] as YamlMap)['answer_cache'] == true,
+      cascadeAnswerCacheThreshold: root['cascade'] is YamlMap
+          ? _ratioClamp((root['cascade'] as YamlMap)['answer_cache_threshold'],
+              0.95)
+          : 0.95,
+      cascadeAnswerCacheTtlMinutes: root['cascade'] is YamlMap
+          ? _positiveIntOr(
+              (root['cascade'] as YamlMap)['answer_cache_ttl_minutes'], 60)
+          : 60,
+      cascadeGuardrails:
+          root['cascade'] is YamlMap &&
+              (root['cascade'] as YamlMap)['guardrails'] == true,
       agentNlToSql:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['nl_to_sql'] == true,
@@ -4284,6 +4321,18 @@ class TikoConfig {
   static double _compactorRatio(Object? v) {
     if (v is num && v > 0 && v <= 1) return v.toDouble();
     return 0.7;
+  }
+
+  /// Parsing aman rasio 0..1 (docs/68): invalid → [fallback] (fail-open).
+  static double _ratioClamp(Object? v, double fallback) {
+    if (v is num && v >= 0 && v <= 1) return v.toDouble();
+    return fallback;
+  }
+
+  /// Parsing aman int positif (docs/68): invalid → [fallback] (fail-open).
+  static int _positiveIntOr(Object? v, int fallback) {
+    if (v is int && v >= 0) return v;
+    return fallback;
   }
 
   static int _compactorKeepLastN(Object? v) {

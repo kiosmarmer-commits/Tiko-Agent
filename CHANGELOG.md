@@ -23,6 +23,16 @@ wajib.
   (`agent.retry_status_codes` — kode di luar klasifikasi lama di-retry satu
   kali via jalur backoff rate-limit sebelum fallback). Whitelist config API
   menambah `routing.weighted_loadbalance` dan `agent.retry_status_codes`.
+- **Semantic cache jawaban + guardrail jalur cascade (docs/68, semua
+  default off)**: `cascade.answer_cache` — prompt cukup mirip (cosine >=
+  `cascade.answer_cache_threshold`, default 0.95) dilayani dari cache
+  tanpa memanggil provider (dorman tanpa `memory.embed`, fail-open
+  menyeluruh, FIFO + TTL, stats bebas-konten di status
+  `cascade.answer_cache` + event `cascade.cache_hit`);
+  `cascade.guardrails` — PromptGuard pada input (block injection → error
+  jelas exit 2; sanitize → teks dibersihkan) dan output (redact
+  secret/PII) pada jalur `tiko cascade`, counter di status
+  `cascade.guardrails`. Agent loop sengaja tidak di-cache (jujur).
 
 ### Fixed
 

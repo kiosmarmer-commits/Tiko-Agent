@@ -50,6 +50,7 @@ export 'src/compactor.dart';
 export 'src/token_baseline.dart';
 export 'src/router.dart';
 export 'src/conditional_routing.dart';
+export 'src/llm_response_cache.dart';
 export 'src/router_eval.dart';
 export 'src/loop_detector.dart';
 export 'src/retry_strategy.dart';
