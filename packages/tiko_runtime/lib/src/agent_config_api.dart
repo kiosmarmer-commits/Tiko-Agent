@@ -104,6 +104,15 @@ class AgentConfigApi {
     'voice.stt_base_url': 'string',
     'voice.stt_api_key': 'envref',
     'voice.stt_model': 'string',
+    // `meta:` — katalog produk resmi Meta + Marketplace Approval
+    // (docs/73 jalur A). Kunci API hanya referensi env.
+    'meta.catalog_token': 'envref',
+    'meta.catalog_base_url': 'string',
+    'meta.catalog_version': 'string',
+    'meta.catalog_id': 'string',
+    'meta.merchant_settings_id': 'string',
+    // docs/73 jalur B — draft listing semi-otomasi 9 marketplace.
+    'agent.listing_draft': 'bool',
     'agent.auto_title': 'bool',
     'agent.title_model_upgrade': 'bool',
     'agent.interoception': 'bool',

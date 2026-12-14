@@ -1647,6 +1647,13 @@ class TikoRuntime {
       registry.register(MemoryAmemTool(embed: embedder));
     }
 
+    // docs/73 jalur B: paket listing semi-otomasi 9 marketplace — hanya
+    // terdaftar bila operator mengaktifkan `agent.listing_draft: true`
+    // (default off). Murni lokal: generator + deep link, tanpa jaringan.
+    if (cfg.agentListingDraft) {
+      registry.register(ListingDraftTool());
+    }
+
     final scriptRunner = ScriptToolRunner(
       toolsDir: abs('tools'),
       sandbox: sandbox,
@@ -2210,6 +2217,21 @@ class TikoRuntime {
         model: cfg.voice.sttModel,
         apiKey:
             TikoConfig.resolveSecretRef(cfg.voice.sttApiKeyRef, env: effectiveEnv) ?? '',
+      ));
+    }
+    // Meta Catalog (docs/73 jalur A): tool `meta_catalog` hanya terdaftar
+    // bila `meta.catalog_token` (SecretRef env:VAR) terisi — default off.
+    // Tanpa kredensial tool absen (bukan error runtime); aksi approval
+    // Marketplace butuh `meta.merchant_settings_id`, aksi katalog butuh
+    // `meta.catalog_id` (bisa dioverride per-call).
+    if (cfg.meta.catalogTokenRef.isNotEmpty && rt.registry.get('meta_catalog') == null) {
+      rt.registry.register(MetaCatalogTool(
+        baseUrl: cfg.meta.catalogBaseUrl,
+        apiVersion: cfg.meta.catalogVersion,
+        catalogId: cfg.meta.catalogId,
+        merchantSettingsId: cfg.meta.merchantSettingsId,
+        accessToken:
+            TikoConfig.resolveSecretRef(cfg.meta.catalogTokenRef, env: effectiveEnv) ?? '',
       ));
     }
     // Plugin out-of-process dari config: di-spawn lalu tunduk pada consent

@@ -13,6 +13,21 @@ wajib.
 
 ### Added
 
+- **Meta Catalog resmi `meta_catalog` + draft listing 9 marketplace
+  `listing_draft` (docs/73, default off)**: jalur A — katalog produk
+  Commerce Platform Meta (`items_batch` maks 5000, harga `"<angka>
+  <CURRENCY>"`, method CREATE/UPDATE/DELETE) + Marketplace Approval API
+  (`approval_request`/`approval_status`), config `meta.catalog_token
+  (env:VAR)|catalog_base_url|catalog_version|catalog_id|
+  merchant_settings_id`, fail-closed (egress check, token ter-redaksi);
+  jalur B — generator paket listing semi-otomasi (judul/deskripsi
+  ter-klamp per batas karakter platform, hashtag, checklist, deep link
+  form) untuk facebook_marketplace/instagram/tiktok/youtube/x/linkedin/
+  pinterest/blogger/wordpress, config `agent.listing_draft: true`,
+  manusia-in-the-loop (posting manual via deep link — Meta tidak
+  menyediakan API posting Marketplace publik; kepatuhan ToS), state di
+  `.listing_draft/`, dipasangkan dengan `content_calendar`.
+
 - **Voice STT `speech_stt` (docs/71, default off)**: transkripsi audio →
   teks via API OpenAI-compatible (`/audio/transcriptions`, multipart) —
   melengkapi TTS fase-55; config `voice.stt_provider|stt_base_url|
