@@ -161,7 +161,9 @@ class _LessonsPageState extends State<LessonsPage> {
       );
     }
     final lessons = _lessons ?? const <Map<String, dynamic>>[];
-    if (lessons.isEmpty) {
+    // docs/78: kartu ringkasan distilasi tetap tampil meski list kosong
+    // (lesson habis terdistilasi semua) — empty-state hanya tanpa ringkasan.
+    if (lessons.isEmpty && _distillSummary == null) {
       return ListView(
         padding: const EdgeInsets.all(20),
         children: [
