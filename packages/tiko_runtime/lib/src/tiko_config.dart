@@ -936,7 +936,7 @@ class VoiceCfg {
   final String sttBaseUrl;
   final String sttApiKeyRef;
   final String sttModel;
-
+}
 
 class DeepSolveCfg {
   const DeepSolveCfg({
