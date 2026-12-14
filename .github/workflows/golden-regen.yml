@@ -36,6 +36,10 @@ jobs:
         run: flutter test --update-goldens test/golden_screens_test.dart
       - name: Commit regenerated goldens
         run: |
+          # Push ke branch INPUT dispatch (bukan GITHUB_REF_NAME — saat
+          # dispatch dari UI, GITHUB_REF_NAME = branch workflow file, yaitu
+          # main, meski checkout memakai input branch → refspec error).
+          branch="${{ github.event_name == 'push' && github.ref_name || github.event.inputs.branch }}"
           if git -C apps/agent_flutter diff --quiet -- test/goldens; then
             echo "Tidak ada perubahan golden."
             exit 0
@@ -44,4 +48,4 @@ jobs:
           git config user.email "ci@tiko-agent.local"
           git add apps/agent_flutter/test/goldens
           git commit -m "test(golden): regenerasi golden layar untuk perubahan navigasi"
-          git push origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:refs/heads/$branch"
