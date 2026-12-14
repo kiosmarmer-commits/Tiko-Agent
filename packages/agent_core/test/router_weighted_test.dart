@@ -7,9 +7,8 @@ import 'package:agent_core/agent_core.dart';
 import 'package:test/test.dart';
 
 class _FixedProvider extends LlmProvider {
-  _FixedProvider(this.pid, {this.callsTools = false});
+  _FixedProvider(this.pid);
   final String pid;
-  final bool callsTools;
   @override
   String get id => pid;
 
