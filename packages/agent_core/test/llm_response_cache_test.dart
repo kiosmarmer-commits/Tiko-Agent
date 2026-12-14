@@ -97,12 +97,12 @@ void main() {
     final vectors = <String, List<double>>{};
     final cache = _cache(
       embed: (p) async => vectors.putIfAbsent(
-          p, () => p == 'a' ? _vA : _vB),
+          p, () => p.startsWith('a') ? _vA : _vB),
       config: const LlmResponseCacheConfig(
           enabled: true, maxEntries: 1),
     );
-    await cache.store('a', 'jawaban a');
-    await cache.store('b', 'jawaban b');
+    await cache.store('aaaaaaaa', 'jawaban a');
+    await cache.store('bbbbbbbb', 'jawaban b');
     final s = cache.stats();
     expect(s['entries'], 1);
     expect(s['evictions'], 1);

@@ -138,7 +138,7 @@ class LlmResponseCache {
     }
     _misses++;
     return LlmCacheLookup(
-      reason: bestAnswer == null ? 'miss_empty' : 'miss_below_threshold',
+      reason: _entries.isEmpty ? 'miss_empty' : 'miss_below_threshold',
     );
   }
 
