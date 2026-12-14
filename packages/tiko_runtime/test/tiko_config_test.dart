@@ -1531,5 +1531,41 @@ providers:
       expect(issuesOn, isEmpty);
       expect(on.agentMemoryAmem, isTrue);
     });
+
+    test('voice.stt default off dan bisa dikonfigurasi (docs/71)', () {
+      final (off, issuesOff) = TikoConfig.parse('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOff, isEmpty);
+      expect(off.voice.sttProvider, isEmpty);
+      expect(off.voice.sttBaseUrl, 'https://api.openai.com/v1');
+      expect(off.voice.sttModel, 'whisper-1');
+
+      final (on, issuesOn) = TikoConfig.parse('''
+voice:
+  stt_provider: openai
+  stt_base_url: "https://api.example.com/v1"
+  stt_api_key: env:TIKO_STT_KEY
+  stt_model: whisper-large
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOn, isEmpty);
+      expect(on.voice.sttProvider, 'openai');
+      expect(on.voice.sttBaseUrl, 'https://api.example.com/v1');
+      expect(on.voice.sttApiKeyRef, 'env:TIKO_STT_KEY');
+      expect(on.voice.sttModel, 'whisper-large');
+    });
   });
 }

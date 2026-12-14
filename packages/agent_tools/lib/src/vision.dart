@@ -69,7 +69,7 @@ class VisionConfig {
         name: 'openai',
         baseUrl: 'https://api.openai.com/v1',
         apiKeyEnvVar: 'OPENAI_API_KEY',
-        defaultModel: 'gpt-4-vision-preview',
+        defaultModel: 'gpt-4o',
         supportsImagePaste: true,
         supportsImageAnalysis: true,
         supportsOcr: true,
@@ -367,7 +367,7 @@ class OpenAIVisionProvider implements VisionProviderInterface {
 
       // Build the request
       final requestBody = {
-        'model': model ?? 'gpt-4-vision-preview',
+        'model': model ?? 'gpt-4o',
         'messages': [
           {
             'role': 'user',
@@ -405,7 +405,7 @@ class OpenAIVisionProvider implements VisionProviderInterface {
         return VisionResult(
           success: true,
           description: content,
-          model: model ?? 'gpt-4-vision-preview',
+          model: model ?? 'gpt-4o',
           provider: name,
           generationTime: Duration(
             milliseconds: data['usage']?['total_tokens'] ?? 0,
@@ -447,7 +447,7 @@ class OpenAIVisionProvider implements VisionProviderInterface {
 
       // Build the request for OCR
       final requestBody = {
-        'model': model ?? 'gpt-4-vision-preview',
+        'model': model ?? 'gpt-4o',
         'messages': [
           {
             'role': 'user',
@@ -487,7 +487,7 @@ class OpenAIVisionProvider implements VisionProviderInterface {
           success: true,
           text: content,
           language: language,
-          model: model ?? 'gpt-4-vision-preview',
+          model: model ?? 'gpt-4o',
           provider: name,
           generationTime: Duration(
             milliseconds: data['usage']?['total_tokens'] ?? 0,
@@ -530,7 +530,7 @@ class OpenAIVisionProvider implements VisionProviderInterface {
 
   @override
   Future<List<String>> listModels() async {
-    return ['gpt-4-vision-preview', 'gpt-4o', 'gpt-4o-mini'];
+    return ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1-mini'];
   }
 }
 

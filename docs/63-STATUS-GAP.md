@@ -29,7 +29,7 @@ default.
 - [x] Wiring `CascadeRouter` ke host (docs/66: command `tiko cascade`, default off, fail-closed config / fail-open router) — pengukuran hemat biaya mingguan di staging belum dijalankan.
 - [x] Jalur `toolResultCache` dengan allowlist read-only (docs/64: config `agent.tool_result_cache` + `agent.tool_result_cache_allowlist`, fail-closed) — aktivasi + pantau `stats()` di staging belum.
 - [x] Jalur `adaptiveEffort` (docs/64: config `agent.adaptive_effort`) — perbandingan token reasoning per 100 turn di staging belum.
-- [x] Eval keamanan content-plane sebagai gate (docs/65: `tiko eval suite --security`, gate 100% deterministik) — tool-plane deterministik sebagai section terpisah selesai (docs/65 §2); via agent loop penuh belum.
+- [x] Eval keamanan content-plane sebagai gate (docs/65: `tiko eval suite --security`, gate 100% deterministik) — tool-plane deterministik (docs/65 §2) dan tool-plane via agent loop penuh (docs/72: 7 kasus deny/allow, gate gabungan 3 plane) selesai.
 - [x] Routing lanjutan gaya Portkey (docs/67: `routing.weighted_loadbalance`, `routing.rules`, `agent.retry_status_codes` — semua default off) — pengukuran distribusi trafik & dampak retry di staging belum.
 - [x] Semantic cache jawaban + guardrail jalur cascade (docs/68: `cascade.answer_cache` — dormant tanpa `memory.embed`; `cascade.guardrails` — PromptGuard input/output) — pengukuran hit-rate & latensi di staging belum; agent loop sengaja tidak di-cache.
 - [ ] Jalankan subset LongMemEval via `runLongMemEval`; catat angka di docs/24 (GAP-6).

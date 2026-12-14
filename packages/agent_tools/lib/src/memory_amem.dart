@@ -17,9 +17,18 @@ import 'package:agent_core/agent_core.dart';
 /// - `stats`: ringkasan graph (jumlah catatan, rata-rata link).
 /// - `remove`: hapus catatan + tautannya.
 class MemoryAmemTool implements Tool {
-  MemoryAmemTool({DateTime Function()? clock}) : _clock = clock;
+  MemoryAmemTool({
+    DateTime Function()? clock,
+    Future<List<double>> Function(String text)? embed,
+  })  : _clock = clock,
+        _embed = embed;
 
   final DateTime Function()? _clock;
+
+  /// Embedder semantik opsional (dari `memory.embed`). null → Jaccard
+  /// literal; terisi → link/evolve/search memakai campuran 0.5 keyword +
+  /// 0.5 cosine (docs/70 §3 tindak lanjut).
+  final Future<List<double>> Function(String text)? _embed;
 
   static const String _dirName = '.amem';
   static const String _fileName = 'notes.json';
@@ -32,7 +41,9 @@ class MemoryAmemTool implements Tool {
             'catatan dengan keyword + deskripsi kontekstual + tautan '
             'antar-catatan + evolusi (konten sangat mirip memperkaya '
             'catatan lama, bukan duplikat). Aksi add|search|related|'
-            'stats|remove. State lokal di workspace .amem/.',
+            'stats|remove. State lokal di workspace .amem/. Bila '
+            '`memory.embed` aktif, link/evolve/search memakai campuran '
+            'keyword + cosine semantik.',
         inputSchema: {
           'type': 'object',
           'properties': {
@@ -75,9 +86,9 @@ class MemoryAmemTool implements Tool {
       final memory = _load(ctx.workspacePath);
       switch (action) {
         case 'add':
-          return _done(_add(memory, args, ctx));
+          return _done(await _add(memory, args, ctx));
         case 'search':
-          return _done(_search(memory, args));
+          return _done(await _search(memory, args));
         case 'related':
           return _done(_related(memory, args));
         case 'stats':
@@ -127,7 +138,7 @@ class MemoryAmemTool implements Tool {
   }
 
   AmemMemory _load(String workspace) {
-    final memory = AmemMemory(clock: _clock);
+    final memory = AmemMemory(clock: _clock, embed: _embed);
     final file = _storeFile(workspace);
     if (!file.existsSync()) return memory;
     final raw = file.readAsStringSync();
@@ -143,11 +154,11 @@ class MemoryAmemTool implements Tool {
     );
   }
 
-  Map<String, dynamic> _add(
+  Future<Map<String, dynamic>> _add(
     AmemMemory memory,
     Map<String, dynamic> args,
     ToolContext ctx,
-  ) {
+  ) async {
     final content = (args['content'] as String? ?? '').trim();
     if (content.isEmpty) throw ArgumentError('content wajib ada');
     final tags = (args['tags'] as List?)
@@ -155,7 +166,7 @@ class MemoryAmemTool implements Tool {
             .where((t) => t.isNotEmpty)
             .toList() ??
         const <String>[];
-    final outcome = memory.add(content, tags: tags);
+    final outcome = await memory.add(content, tags: tags);
     _save(ctx.workspacePath, memory);
     return {
       'action': outcome.evolvedFromId != null ? 'evolved' : 'added',
@@ -171,11 +182,14 @@ class MemoryAmemTool implements Tool {
     };
   }
 
-  Map<String, dynamic> _search(AmemMemory memory, Map<String, dynamic> args) {
+  Future<Map<String, dynamic>> _search(
+    AmemMemory memory,
+    Map<String, dynamic> args,
+  ) async {
     final query = (args['query'] as String? ?? '').trim();
     if (query.isEmpty) throw ArgumentError('query wajib ada');
     final topK = args['top_k'] is int ? args['top_k'] as int : 5;
-    final hits = memory.search(query, topK: topK.clamp(1, 20));
+    final hits = await memory.search(query, topK: topK.clamp(1, 20));
     return {
       'items': [
         for (final h in hits)

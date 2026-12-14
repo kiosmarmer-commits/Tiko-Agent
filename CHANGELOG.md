@@ -13,6 +13,22 @@ wajib.
 
 ### Added
 
+- **Voice STT `speech_stt` (docs/71, default off)**: transkripsi audio →
+  teks via API OpenAI-compatible (`/audio/transcriptions`, multipart) —
+  melengkapi TTS fase-55; config `voice.stt_provider|stt_base_url|
+  stt_api_key (env:VAR)|stt_model`, fail-closed tanpa kredensial/path
+  luar workspace/>25 MiB; koreksi lanskap docs/63 (embed/RAG/RBAC/
+  session-export/skills ternyata sudah implemented); default model
+  vision `gpt-4-vision-preview` (pensiun) → `gpt-4o`.
+
+- **Eval tool-plane via agent loop penuh + A-Mem semantik (docs/72)**:
+  section `agent_loop_tool_plane` di `tiko eval suite --security` (7
+  kasus deny/allow lewat `AgentLoop` + tool asli + egress policy, gate
+  100% gabungan 3 plane); `AmemMemory` menerima embedder opsional dari
+  `memory.embed` — similarity 0.5 Jaccard + 0.5 cosine untuk link/
+  evolve/search, vektor persist di JSON, fallback Jaccard penuh bila
+  embedder off/gagal.
+
 - **MCP OAuth: XAA (leg-2) + validasi `iss` RFC 9207 (docs/36 §3.10 &
   §5)**: grant_type `id_jag` di config `oauth.*` — tukar ID-JAG assertion
   menjadi access token via `POST grant_type=urn:ietf:params:oauth:grant-type:id-jag`

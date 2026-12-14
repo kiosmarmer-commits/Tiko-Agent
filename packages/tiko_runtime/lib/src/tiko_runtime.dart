@@ -1641,8 +1641,10 @@ class TikoRuntime {
     // docs/70: graph memori A-Mem self-organizing — hanya terdaftar bila
     // operator mengaktifkan `agent.memory_amem: true` (default off).
     // State lokal di workspace .amem/notes.json, deterministik, tanpa LLM.
+    // Bila `memory.embed` aktif, embedder diteruskan agar link/evolve/
+    // search memakai campuran keyword + cosine semantik (docs/71).
     if (cfg.agentMemoryAmem) {
-      registry.register(MemoryAmemTool());
+      registry.register(MemoryAmemTool(embed: embedder));
     }
 
     final scriptRunner = ScriptToolRunner(
@@ -2197,6 +2199,18 @@ class TikoRuntime {
     final tts = rt.voiceProvider;
     if (tts != null && rt.registry.get('tts_speak') == null) {
       rt.registry.register(TtsSpeakTool(tts));
+    }
+    // Voice STT (docs/71): tool `speech_stt` hanya terdaftar bila
+    // `voice.stt_provider` diisi. Kredensial di-resolve dari SecretRef
+    // `voice.stt_api_key` (env:VAR); kosong → tool tetap terdaftar tapi
+    // menolak fail-closed saat dipakai (error jelas, tanpa panggilan senyap).
+    if (cfg.voice.sttProvider.isNotEmpty && rt.registry.get('speech_stt') == null) {
+      rt.registry.register(SpeechSttTool(
+        baseUrl: cfg.voice.sttBaseUrl,
+        model: cfg.voice.sttModel,
+        apiKey:
+            TikoConfig.resolveSecretRef(cfg.voice.sttApiKeyRef, env: effectiveEnv) ?? '',
+      ));
     }
     // Plugin out-of-process dari config: di-spawn lalu tunduk pada consent
     // (gagal consent → antrean pending, bukan error startup).
