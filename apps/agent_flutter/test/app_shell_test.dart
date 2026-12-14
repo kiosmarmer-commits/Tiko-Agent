@@ -39,7 +39,8 @@ void main() {
           .toSet();
       expect(
           grouped,
-          {AppRoute.tasks, AppRoute.skills, AppRoute.training,
+          {AppRoute.tasks, AppRoute.skills, AppRoute.lessons,
+              AppRoute.training,
               AppRoute.bots, AppRoute.teams, AppRoute.research,
               AppRoute.providers,
               AppRoute.plugins, AppRoute.channels, AppRoute.smartHome,

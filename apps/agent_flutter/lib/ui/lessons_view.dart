@@ -103,8 +103,10 @@ class _LessonsPageState extends State<LessonsPage> {
             title: loc.lessonsPageTitle,
             subtitle: loc.lessonsSubtitle,
             online: widget.online,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+            trailing: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 IconButton(
                   key: const Key('lessons-refresh'),

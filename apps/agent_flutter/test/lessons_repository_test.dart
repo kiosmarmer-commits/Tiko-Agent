@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -39,7 +38,7 @@ void main() {
       final result = await repo.distillLessons(minReinforce: 2);
       expect(result['ok'], isTrue);
       expect(result['distilled'], ['lesson-l1']);
-      expect(fake.lastDistillBody['min_reinforce'], 2);
+      expect(fake.lastDistillBody?['min_reinforce'], 2);
     });
 
     test('501 fail-closed (provider belum di-wiring) menjadi ApiError',
