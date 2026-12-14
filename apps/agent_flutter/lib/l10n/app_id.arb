@@ -4120,5 +4120,34 @@
   "tooltipAutonomyReportChannel": "Kanal tujuan laporan hasil misi otonom.",
   "@tooltipAutonomyReportChannel": {},
   "tooltipMissionReports": "Hasil misi otonom terbaru; isi lengkap tersedia di halaman Events dan log.",
-  "@tooltipMissionReports": {}
+  "@tooltipMissionReports": {},
+  "navRouteLessons": "Lessons",
+  "lessonsPageTitle": "Pelajaran refleksi",
+  "lessonsSubtitle": "Pelajaran dari loop refleksi; distilasi menjadi draft skill (docs/77).",
+  "lessonsEmpty": "Belum ada pelajaran refleksi (butuh sesi interaksi).",
+  "lessonsError": "Gagal memuat pelajaran",
+  "lessonsDistillButton": "Distilasi ke skill",
+  "lessonsDistilling": "Mendistilasi…",
+  "lessonsItemLine": "{id} [{kind}] diperkuat {count}x",
+  "@lessonsItemLine": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonsDistillDone": "Distilasi selesai: {summary}",
+  "@lessonsDistillDone": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  }
 }

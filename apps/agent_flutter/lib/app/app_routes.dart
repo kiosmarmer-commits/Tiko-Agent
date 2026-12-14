@@ -36,6 +36,7 @@ enum AppRoute {
   agentConfig,
   integrations,
   listingDraft,
+  lessons,
   settings,
 }
 
@@ -115,6 +116,13 @@ const List<AppRouteInfo> kAppRoutes = [
     AppRoute.skills,
     'Skills',
     Icons.auto_awesome_outlined,
+    primaryOnMobile: false,
+    section: 'Knowledge',
+  ),
+  AppRouteInfo(
+    AppRoute.lessons,
+    'Lessons',
+    Icons.school_outlined,
     primaryOnMobile: false,
     section: 'Knowledge',
   ),

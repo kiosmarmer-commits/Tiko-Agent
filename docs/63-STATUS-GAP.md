@@ -25,9 +25,9 @@ belum diaktifkan/diukur di host runtime. Urutan kerja yang disarankan: ukur
 baseline dulu, aktifkan satu knob per kali di staging, bandingkan, baru putuskan
 default.
 
-- [x] Sambungkan `CacheAccountant` dari host runtime (docs/64: config `agent.cache_accounting` default off + snapshot hit-rate di `agentMonitorStatus()`) — tampilan hit-rate di usage GUI belum.
+- [x] Sambungkan `CacheAccountant` dari host runtime (docs/64: config `agent.cache_accounting` default off + snapshot hit-rate di `agentMonitorStatus()`) — tampilan hit-rate kini lewat lampiran `cache_accounting` di `GET /v1/insights` + `/insights` TUI (docs/78).
 - [x] Wiring `CascadeRouter` ke host (docs/66: command `tiko cascade`, default off, fail-closed config / fail-open router) — pengukuran hemat biaya mingguan di staging belum dijalankan.
-- [x] Jalur `toolResultCache` dengan allowlist read-only (docs/64: config `agent.tool_result_cache` + `agent.tool_result_cache_allowlist`, fail-closed) — aktivasi + pantau `stats()` di staging belum.
+- [x] Jalur `toolResultCache` dengan allowlist read-only (docs/64: config `agent.tool_result_cache` + `agent.tool_result_cache_allowlist`, fail-closed) — kini cache **persisten lintas turn** via injeksi instance host ke AgentLoop dan `stats()` terbaca di insights/monitor (docs/78); aktivasi + pantau `stats()` di staging belum.
 - [x] Jalur `adaptiveEffort` (docs/64: config `agent.adaptive_effort`) — perbandingan token reasoning per 100 turn di staging belum.
 - [x] Eval keamanan content-plane sebagai gate (docs/65: `tiko eval suite --security`, gate 100% deterministik) — tool-plane deterministik (docs/65 §2) dan tool-plane via agent loop penuh (docs/72: 7 kasus deny/allow, gate gabungan 3 plane) selesai.
 - [x] Routing lanjutan gaya Portkey (docs/67: `routing.weighted_loadbalance`, `routing.rules`, `agent.retry_status_codes` — semua default off) — pengukuran distribusi trafik & dampak retry di staging belum.

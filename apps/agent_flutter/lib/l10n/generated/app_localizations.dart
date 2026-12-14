@@ -7961,6 +7961,33 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Hasil misi otonom terbaru; isi lengkap tersedia di halaman Events dan log.'**
   String get tooltipMissionReports;
+
+  /// No description provided for @navRouteLessons.
+  String get navRouteLessons;
+
+  /// No description provided for @lessonsPageTitle.
+  String get lessonsPageTitle;
+
+  /// No description provided for @lessonsSubtitle.
+  String get lessonsSubtitle;
+
+  /// No description provided for @lessonsEmpty.
+  String get lessonsEmpty;
+
+  /// No description provided for @lessonsError.
+  String get lessonsError;
+
+  /// No description provided for @lessonsDistillButton.
+  String get lessonsDistillButton;
+
+  /// No description provided for @lessonsDistilling.
+  String get lessonsDistilling;
+
+  /// No description provided for @lessonsItemLine.
+  String lessonsItemLine(String id, String kind, int count);
+
+  /// No description provided for @lessonsDistillDone.
+  String lessonsDistillDone(String summary);
 }
 
 class _AppLocalizationsDelegate

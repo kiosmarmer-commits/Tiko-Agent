@@ -174,6 +174,14 @@ abstract class AgentRepository {
     Map<String, dynamic> body,
   );
 
+  /// docs/77 — daftar lesson refleksi (`GET /v1/lessons`); payload
+  /// heterogen (field lesson) -> Map mentah.
+  Future<List<Map<String, dynamic>>> lessons();
+
+  /// docs/77 — distilasi lesson menjadi draft skill
+  /// (`POST /v1/lessons/distill`); hasil ringkas -> Map.
+  Future<Map<String, dynamic>> distillLessons({int? minReinforce});
+
   /// GUI-P4: status + engage/release ESTOP runtime.
   Future<EstopSnapshot> estop();
   Future<EstopSnapshot> setEstop(bool engaged, {String? reason});
@@ -333,6 +341,14 @@ class HttpAgentRepository implements AgentRepository {
     Map<String, dynamic> body,
   ) =>
       _guard(() => _client.createListingDraft(body));
+
+  @override
+  Future<List<Map<String, dynamic>>> lessons() =>
+      _guard(_client.listLessons);
+
+  @override
+  Future<Map<String, dynamic>> distillLessons({int? minReinforce}) =>
+      _guard(() => _client.distillLessons(minReinforce: minReinforce));
 
   @override
   Future<EstopSnapshot> estop() async => EstopSnapshot.fromMap(

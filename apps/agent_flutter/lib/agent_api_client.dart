@@ -237,6 +237,33 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// docs/77 — daftar lesson refleksi (`GET /v1/lessons`, paritas
+  /// `/lessons` TUI). 501 (provider belum di-wiring) diangkat jadi
+  /// [ApiError] agar UI menampilkannya.
+  Future<List<Map<String, dynamic>>> listLessons() async {
+    final res = await _http.get(_u('/v1/lessons'), headers: _headers);
+    _throwIf(res, 'lessons');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = json['lessons'] as List<dynamic>? ?? [];
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  /// docs/77 — distilasi lesson refleksi menjadi draft skill
+  /// (`POST /v1/lessons/distill`, opsi `min_reinforce`).
+  Future<Map<String, dynamic>> distillLessons({int? minReinforce}) async {
+    final res = await _http
+        .post(
+          _u('/v1/lessons/distill'),
+          headers: _headers,
+          body: jsonEncode({
+            if (minReinforce != null) 'min_reinforce': minReinforce,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'lessons distill');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Riset otomatis (Fase D): daftar run.
   Future<List<Map<String, dynamic>>> fetchResearchRuns() async {
     final res = await _http.get(_u('/v1/research/runs'), headers: _headers);
