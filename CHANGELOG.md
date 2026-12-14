@@ -53,6 +53,12 @@ wajib.
 
 ### Added
 
+- **Wiring host router cascade (docs/66)**: command `tiko cascade "<prompt>"`
+  (default off, `cascade.enabled` + `cascade.cheap/verifier/expensive`) —
+  model murah menjawab dulu, verifier menilai, eskalasi hanya bila verdict
+  `no`; fail-closed pada config error, fail-open tanpa tier mahal; event
+  `cascade.answered` bebas-konten, status key `cascade` di
+  `agentMonitorStatus()`, whitelist `PATCH /v1/config/agent`.
 - **Section security eval (docs/65)**: `tiko eval suite --security` (default
   off) — eval guard prompt-injection deterministik tanpa LLM memakai
   `InjectionEvalHarness` + korpus 40 kasus in-repo (benign + keluarga

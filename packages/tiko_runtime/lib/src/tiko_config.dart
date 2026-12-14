@@ -1516,6 +1516,10 @@ class TikoConfig {
     this.agentToolResultCacheAllowlist = const [],
     this.agentAdaptiveEffort = false,
     this.agentCacheAccounting = false,
+    this.cascadeEnabled = false,
+    this.cascadeCheap = '',
+    this.cascadeVerifier = '',
+    this.cascadeExpensive = '',
     this.agentNlToSql = false,
     this.agentErrorRecall = true,
     this.agentInteroception = true,
@@ -2047,6 +2051,24 @@ class TikoConfig {
   /// per model ke [CacheAccountant]; murni observability, tidak mengubah
   /// perilaku turn. Snapshot muncul di `agentMonitorStatus()`.
   final bool agentCacheAccounting;
+
+  /// GAP-2 (docs/42, docs/66) — router cascade sadar-biaya
+  /// (`cascade.enabled`, default false): pertanyaan dijawab provider murah
+  /// dulu; verifier murah menilai; eskalasi ke provider mahal hanya bila
+  /// verdict `no`. Wiring host berbentuk command CLI `tiko cascade` —
+  /// tidak mengubah jalur chat utama. Fail-closed: provider id yang tidak
+  /// dikenal melempar error jelas; di dalam router, tanpa tier mahal
+  /// jawaban murah tetap dikembalikan (fail-open).
+  final bool cascadeEnabled;
+
+  /// Id provider murah untuk cascade (`cascade.cheap`; wajib bila enabled).
+  final String cascadeCheap;
+
+  /// Id provider verifier (opsional; kosong = jawab murah tanpa verifikasi).
+  final String cascadeVerifier;
+
+  /// Id provider mahal untuk eskalasi (opsional; kosong = tanpa eskalasi).
+  final String cascadeExpensive;
 
   /// R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
   /// default false): tool `nl_to_sql` menerjemahkan pertanyaan bahasa
@@ -3782,6 +3804,18 @@ class TikoConfig {
       agentCacheAccounting:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['cache_accounting'] == true,
+      cascadeEnabled:
+          root['cascade'] is YamlMap &&
+              (root['cascade'] as YamlMap)['enabled'] == true,
+      cascadeCheap: root['cascade'] is YamlMap
+          ? str((root['cascade'] as YamlMap)['cheap'], '')
+          : '',
+      cascadeVerifier: root['cascade'] is YamlMap
+          ? str((root['cascade'] as YamlMap)['verifier'], '')
+          : '',
+      cascadeExpensive: root['cascade'] is YamlMap
+          ? str((root['cascade'] as YamlMap)['expensive'], '')
+          : '',
       agentNlToSql:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['nl_to_sql'] == true,

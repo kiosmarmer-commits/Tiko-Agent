@@ -143,6 +143,7 @@ Direct (tanpa LLM):
   datetime
   tools list
   token-baseline [--top N]  estimasi token payload tools/list (R1)
+  cascade "<prompt>" [--json]  router cascade sadar-biaya (GAP-2, default off)
 
 Skills:
   skills list|scan|evaluate|approve|rollback|feedback
@@ -314,6 +315,7 @@ const _helpTopics = <String, List<String>>{
   'datetime': ['Direct (tanpa LLM)'],
   'tools': ['Direct (tanpa LLM)'],
   'token-baseline': ['Direct (tanpa LLM)'],
+  'cascade': ['Perintah utama'],
   'skills': ['Skills'],
   'offline': ['Skills'],
   'session': ['Session'],
@@ -602,6 +604,40 @@ Future<void> main(List<String> argv) async {
             .map((s) => '${s.name}\t${s.risk}\t${s.description}')
             .join('\n');
         emit({'tools': rt.registry.specs.map((s) => s.name).toList()}, lines);
+      }
+      return;
+
+    case 'cascade':
+      // GAP-2 (docs/42, docs/66): router cascade sadar-biaya di host —
+      // murah dulu, verifier menilai, eskalasi bila verdict `no`.
+      // Default off (cascade.enabled); fail-closed pada config error.
+      final prompt = args
+          .where((a) => !a.startsWith('--'))
+          .join(' ')
+          .trim();
+      final cascadeJson = args.contains('--json');
+      if (prompt.isEmpty) {
+        stderr.writeln(
+            'cascade "<prompt>" [--json] — butuh pertanyaan; '
+            'aktifkan dulu via cascade.enabled + cascade.cheap di config');
+        exitCode = 2;
+        return;
+      }
+      try {
+        final outcome = await rt.runCascade(prompt);
+        if (cascadeJson) {
+          emit({'cascade': outcome.toJson()}, '');
+        } else {
+          stdout.writeln(outcome.answer);
+          stdout.writeln(
+              '[cascade] escalated=${outcome.escalated} '
+              'attempts=${outcome.attempts} '
+              'verifier=${outcome.verifierVerdict ?? '-'} '
+              'chain=${outcome.providerChain.join(' -> ')}');
+        }
+      } on StateError catch (error) {
+        stderr.writeln(error.message);
+        exitCode = 2;
       }
       return;
 

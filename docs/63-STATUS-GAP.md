@@ -25,10 +25,11 @@ belum diaktifkan/diukur di host runtime. Urutan kerja yang disarankan: ukur
 baseline dulu, aktifkan satu knob per kali di staging, bandingkan, baru putuskan
 default.
 
-- [ ] Sambungkan `CacheAccountant` dari host runtime + tampilkan hit-rate di usage UI (docs/42 GAP-1).
-- [ ] Bangun `CascadeRouter` di host CLI dan ukur hemat biaya per minggu (GAP-2).
-- [ ] Aktifkan `toolResultCache` dengan allowlist read-only di staging; pantau `stats()` (GAP-4).
-- [ ] Aktifkan `adaptiveEffort` di staging; bandingkan token reasoning per 100 turn (GAP-3).
+- [x] Sambungkan `CacheAccountant` dari host runtime (docs/64: config `agent.cache_accounting` default off + snapshot hit-rate di `agentMonitorStatus()`) — tampilan hit-rate di usage GUI belum.
+- [x] Wiring `CascadeRouter` ke host (docs/66: command `tiko cascade`, default off, fail-closed config / fail-open router) — pengukuran hemat biaya mingguan di staging belum dijalankan.
+- [x] Jalur `toolResultCache` dengan allowlist read-only (docs/64: config `agent.tool_result_cache` + `agent.tool_result_cache_allowlist`, fail-closed) — aktivasi + pantau `stats()` di staging belum.
+- [x] Jalur `adaptiveEffort` (docs/64: config `agent.adaptive_effort`) — perbandingan token reasoning per 100 turn di staging belum.
+- [x] Eval keamanan content-plane sebagai gate (docs/65: `tiko eval suite --security`, gate 100% deterministik) — tool-plane (shell/PathSafety/SSRF) belum jadi section terpisah.
 - [ ] Jalankan subset LongMemEval via `runLongMemEval`; catat angka di docs/24 (GAP-6).
 - [ ] Bangun dataset distilasi pertama dari trajectory produksi (`distillTrajectories`, GAP-7).
 - [ ] Baseline token: `tiko token-baseline` + `tiko bench` pada beban kerja representatif (docs/25 §R1).
@@ -36,8 +37,9 @@ default.
 ## 4. Langkah berikutnya yang diusulkan (riset eksternal)
 
 - Eval keamanan adversarial bergaya Agent Security Bench (ICLR 2025,
-  arXiv 2504.19793 ToolHijacker) di atas `McpEvalHarness` (docs/35) — belum ada
-  suite-nya; jadikan gate CI.
+  arXiv 2504.19793 ToolHijacker) — content-plane **selesai** (docs/65:
+  section `security` di `tiko eval suite`); tool-plane (shell/PathSafety/
+  SSRF di atas `McpEvalHarness`, docs/35) masih terbuka.
 - Spesifikasi MCP yang belum didukung (docs/36): CIMD, XAA, RFC 8707 resource
   indicators, validasi `iss` RFC 9207 (changelog 2025-11-25 & 2026-07-28).
 - Memori: A-Mem (arXiv 2502.12110) self-organizing notes dan konsolidasi gaya
