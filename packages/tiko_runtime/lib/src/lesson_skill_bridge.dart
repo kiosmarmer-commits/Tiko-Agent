@@ -175,9 +175,12 @@ class LessonSkillBridge {
 }
 
 String _hash8(String input) {
-  final digest = base64Url.encode(utf8.encode(input));
-  return digest.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').substring(0, 8)
-      .toLowerCase();
+  var h = 0x811c9dc5;
+  for (final b in utf8.encode(input)) {
+    h ^= b;
+    h = (h * 0x01000193) & 0xffffffff;
+  }
+  return h.toRadixString(16).padLeft(8, '0');
 }
 
 class LessonDistillResult {
