@@ -4173,8 +4173,9 @@ class TikoConfig {
   ) {
     if (raw == null) return const [];
     if (raw is! YamlList) {
-      issues.add(ConfigIssue(
-          'routing.rules', 'harus berupa daftar rule (YAML list)'));
+      issues.add(const ConfigIssue(
+          'routing.rules', 'harus berupa daftar rule (YAML list)',
+          fatal: false));
       return const [];
     }
     final out = <Map<String, Object?>>[];
@@ -4183,12 +4184,13 @@ class TikoConfig {
       final key = 'routing.rules[$index]';
       index++;
       if (item is! YamlMap) {
-        issues.add(ConfigIssue(key, 'rule harus berupa map'));
+        issues.add(ConfigIssue(key, 'rule harus berupa map', fatal: false));
         continue;
       }
       final provider = '${item['provider'] ?? ''}'.trim();
       if (provider.isEmpty) {
-        issues.add(ConfigIssue(key, 'field `provider` wajib diisi'));
+        issues.add(ConfigIssue(key, 'field `provider` wajib diisi',
+            fatal: false));
         continue;
       }
       final rule = <String, Object?>{'provider': provider};
@@ -4199,7 +4201,9 @@ class TikoConfig {
           for (final v in item['contains'] as YamlList) '$v',
         ];
       } else if (item['contains'] != null) {
-        issues.add(ConfigIssue('$key.contains', 'harus berupa daftar string'));
+        issues.add(ConfigIssue(
+            '$key.contains', 'harus berupa daftar string',
+            fatal: false));
       }
       if (item['regex'] != null) {
         rule['regex'] = '${item['regex']}';
@@ -4222,14 +4226,16 @@ class TikoConfig {
   ) {
     if (raw == null) return const [];
     if (raw is! YamlList) {
-      issues.add(ConfigIssue(key, 'harus berupa daftar angka'));
+      issues.add(ConfigIssue(key, 'harus berupa daftar angka',
+          fatal: false));
       return const [];
     }
     final out = <int>[];
     for (final item in raw) {
       final v = item is int ? item : int.tryParse('$item');
       if (v == null || v < 100 || v > 599) {
-        issues.add(ConfigIssue(key, 'kode status tidak valid: $item'));
+        issues.add(ConfigIssue(key, 'kode status tidak valid: $item',
+            fatal: false));
         continue;
       }
       out.add(v);

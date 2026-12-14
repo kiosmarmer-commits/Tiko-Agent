@@ -2,6 +2,7 @@
 // tambahan dari config di-retry di provider sama (jalur backoff rate limit)
 // sebelum fallback. Default kosong = perilaku lama (langsung fallback).
 import 'package:agent_core/agent_core.dart';
+import 'package:agent_providers/agent_providers.dart' show AllowAllGate, MockToolExecutor, NoopMemory;
 import 'package:test/test.dart';
 
 /// Provider yang gagal N kali pertama dengan kode status tertentu, lalu
