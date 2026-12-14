@@ -167,6 +167,12 @@ class McpOAuthXaa implements McpOAuthTokenSource {
     _expiresAt = null;
   }
 
+  @override
+  bool get supportsStepUp => false;
+
+  @override
+  Future<bool> stepUpScopes(List<String> additionalScopes) async => false;
+
   String _basicAuth(String id, String secret) =>
       base64Encode(utf8.encode('$id:$secret'));
 

@@ -212,4 +212,17 @@ void main() {
       isA<McpOAuthTokenSource>(),
     );
   });
+
+  test('step-up tidak didukung (fail-closed, grant non-interaktif)', () async {
+    final oauth = McpOAuthXaa(
+      McpOAuthXaaConfig(
+        tokenUrl: 'https://as.example/token',
+        clientId: 'c',
+        resource: 'https://mcp.example',
+        idJag: 'j',
+      ),
+    );
+    expect(oauth.supportsStepUp, isFalse);
+    expect(await oauth.stepUpScopes(['read']), isFalse);
+  });
 }
