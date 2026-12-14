@@ -345,6 +345,34 @@ List<String> formatSkillsLines(List<Map<String, dynamic>> skills) {
   ];
 }
 
+/// docs/77 — baris `/lessons`: lesson refleksi dari runtime (lokal) atau
+/// `GET /v1/lessons` (remote), bentuk JSON sama (`Lesson.toJson`).
+List<String> formatLessonsLines(List<Map<String, dynamic>> lessons) {
+  if (lessons.isEmpty) {
+    return ['lessons: belum ada pelajaran refleksi (butuh sesi interaksi)'];
+  }
+  return [
+    'lessons: ${lessons.length} pelajaran',
+    for (final l in lessons)
+      '  ${l['id'] ?? '?'} [${l['is_successful'] == true ? 'ok' : 'korektif'}]'
+          ' diperkuat ${l['times_reinforced'] ?? 0}x'
+          ' ${_oneLine('${l['insight'] ?? ''}', 56)}',
+  ];
+}
+
+/// docs/77 — baris `/lessons distill`: ringkasan distilasi
+/// (`LessonDistillResult.toJson`).
+List<String> formatDistillLines(Map<String, dynamic> result) {
+  final distilled = (result['distilled'] as List<dynamic>? ?? const []);
+  return [
+    'distill: ${distilled.length} draft skill dibuat'
+        '${result['findings'] is List && (result['findings'] as List).isNotEmpty ? ' (ada temuan)' : ''}',
+    for (final slug in distilled) '  + $slug (status=draft)',
+    for (final f in (result['findings'] as List<dynamic>? ?? const []))
+      '  ! $f',
+  ];
+}
+
 /// docs/76 — baris `/pause` & `/resume` dari snapshot ESTOP daemon/runtime.
 List<String> formatEstopLines(Map<String, dynamic> snapshot) {
   final engaged = snapshot['engaged'] == true;

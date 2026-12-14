@@ -87,6 +87,28 @@ void main() {
                 {'slug': 'review-kode', 'status': 'active', 'uses': 2},
               ],
             }));
+          case 'GET /v1/lessons':
+            req.response.write(jsonEncode({
+              'lessons': [
+                {
+                  'id': 'l1',
+                  'trigger': 'deploy gagal',
+                  'insight': 'cek versi SDK',
+                  'action': 'analyze dulu',
+                  'times_reinforced': 2,
+                  'is_successful': true,
+                },
+              ],
+            }));
+          case 'POST /v1/lessons/distill':
+            expect(jsonDecode(body)['min_reinforce'], 2);
+            req.response.write(jsonEncode({
+              'ok': true,
+              'distilled': ['lesson-l1'],
+              'skipped': <String>[],
+              'findings': <String>[],
+              'considered': 1,
+            }));
           case 'POST /v1/estop':
             final payload = jsonDecode(body) as Map;
             expect(payload['engaged'], isA<bool>());
@@ -154,6 +176,16 @@ void main() {
       expect(mems.single['text'], 'fakta');
       final skills = await client.skills();
       expect(skills.single['slug'], 'review-kode');
+    });
+
+    test('lessons() & distillLessons() (docs/77)', () async {
+      final lessons = await client.lessons();
+      expect(lessons.single['id'], 'l1');
+      expect(seen, contains('GET /v1/lessons'));
+      final result = await client.distillLessons(minReinforce: 2);
+      expect(result['ok'], isTrue);
+      expect(result['distilled'], ['lesson-l1']);
+      expect(seen, contains('POST /v1/lessons/distill'));
     });
 
     test('sessionMessages() encode id & limit (docs/76)', () async {

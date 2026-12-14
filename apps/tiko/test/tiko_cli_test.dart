@@ -351,6 +351,41 @@ void main() {
       expect(lines.join('\n'), contains('review-kode v2 [active] uses=4'));
     });
 
+    test('formatLessonsLines & formatDistillLines (docs/77)', () {
+      expect(
+        formatLessonsLines(const []).first,
+        contains('belum ada pelajaran'),
+      );
+      final lines = formatLessonsLines(const [
+        {
+          'id': 'l1',
+          'insight': 'cek versi SDK sebelum build',
+          'times_reinforced': 3,
+          'is_successful': true,
+        },
+        {
+          'id': 'l2',
+          'insight': 'hindari force push',
+          'times_reinforced': 1,
+          'is_successful': false,
+        },
+      ]);
+      expect(lines.first, contains('2 pelajaran'));
+      expect(lines.join('\n'), contains('l1 [ok] diperkuat 3x'));
+      expect(lines.join('\n'), contains('l2 [korektif] diperkuat 1x'));
+
+      final distill = formatDistillLines({
+        'ok': true,
+        'distilled': ['lesson-l1'],
+        'skipped': <String>[],
+        'findings': ['l2: frontmatter tidak valid'],
+        'considered': 2,
+      });
+      expect(distill.first, contains('1 draft skill dibuat'));
+      expect(distill.join('\n'), contains('+ lesson-l1'));
+      expect(distill.join('\n'), contains('! l2: frontmatter tidak valid'));
+    });
+
     test('formatEstopLines: engage dengan alasan & release', () {
       final paused = formatEstopLines({
         'engaged': true,

@@ -4063,6 +4063,22 @@ Future<void> main(List<String> argv) async {
                       return TuiOutcome(['error: $e']);
                     }
                   }
+                  // docs/77: paritas remote /lessons /lessons distill.
+                  if (input == '/lessons' || input.startsWith('/lessons ')) {
+                    try {
+                      final arg = input.substring('/lessons'.length).trim();
+                      if (arg.toLowerCase() == 'distill') {
+                        return TuiOutcome(
+                          formatDistillLines(await remote.distillLessons()),
+                        );
+                      }
+                      return TuiOutcome(
+                        formatLessonsLines(await remote.lessons()),
+                      );
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
                   try {
                     final p = turnProgress;
                     final traces = <RemoteToolTrace>[];
@@ -4251,6 +4267,26 @@ Future<void> main(List<String> argv) async {
             return TuiOutcome(
               formatEstopLines({'engaged': rt.estop.isEngaged()}),
             );
+          }
+          // docs/77: /lessons — daftar lesson refleksi; `/lessons distill`
+          // mendistilasi lesson menjadi draft skill (butuh approval gate).
+          if (input == '/lessons' || input.startsWith('/lessons ')) {
+            try {
+              final arg = input.substring('/lessons'.length).trim();
+              if (arg.toLowerCase() == 'distill') {
+                return TuiOutcome(
+                  formatDistillLines(await rt.distillLessonSkills()),
+                );
+              }
+              return TuiOutcome(
+                formatLessonsLines([
+                  for (final l in rt.reflectionEngine?.all ?? const [])
+                    l.toJson(),
+                ]),
+              );
+            } catch (e) {
+              return TuiOutcome(['error: $e']);
+            }
           }
           // TUI-P3: progress live — status tool/durasi saat turn berjalan,
           // ringkasan tool setelah respons, Ctrl-C kooperatif membatalkan.

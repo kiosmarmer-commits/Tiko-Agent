@@ -60,6 +60,11 @@ class SlashCommandRegistry {
       usage: '[alasan]',
     ),
     SlashCommand(name: 'resume', description: 'Lepas ESTOP, lanjut kerja'),
+    SlashCommand(
+      name: 'lessons',
+      description: 'Pelajaran refleksi & distilasi skill (docs/77)',
+      usage: '[distill]',
+    ),
   ];
 
   SlashCommandRegistry({List<SlashCommand>? commands}) {

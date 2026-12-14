@@ -175,6 +175,8 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET | `/v1/channels` | Status channel gateway aktif |
 | POST | `/v1/auth/ticket` | Ticket auth UI (`/v1/confirm` dihapus, lihat docs/75) |
 | POST | `/v1/listing/draft` | Buat paket draft listing marketplace (docs/73 jalur B; fail-closed 501 bila `agent.listing_draft` off) |
+| GET | `/v1/lessons` | Daftar lesson refleksi (docs/77; fail-closed 501 bila provider belum di-wiring) |
+| POST | `/v1/lessons/distill` | Distilasi lesson refleksi menjadi draft skill, opsi `min_reinforce` (docs/77; fail-closed 501) |
 | POST | `/webhooks/{slack\|teams\|whatsapp\|line\|...}` | Inbound webhook per channel (signature diverifikasi) |
 
 Webhook WhatsApp, Slack, dan LINE dipasang pada server yang sama jika gateway terkait dikonfigurasi.

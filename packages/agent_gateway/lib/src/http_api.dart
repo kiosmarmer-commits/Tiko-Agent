@@ -155,6 +155,8 @@ class HttpApiServer {
     this.estopSetter,
     this.insightsProvider,
     this.listingDraftProvider,
+    this.lessonsProvider,
+    this.lessonDistillProvider,
     this.sessionCompactor,
     this.jobsProvider,
     this.createJob,
@@ -1546,6 +1548,17 @@ class HttpApiServer {
   /// wajib mengaktifkan `agent.listing_draft: true`).
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
       listingDraftProvider;
+
+  /// docs/77 — `GET /v1/lessons`: daftar lesson refleksi (paritas
+  /// `/lessons` TUI). Callback null membuat endpoint merespons 501
+  /// not_implemented (fail-closed).
+  final Future<List<Map<String, dynamic>>> Function()? lessonsProvider;
+
+  /// docs/77 — `POST /v1/lessons/distill`: distilasi lesson refleksi
+  /// menjadi draft skill (opsi `min_reinforce`). Callback null membuat
+  /// endpoint merespons 501 not_implemented (fail-closed).
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      lessonDistillProvider;
 
   /// Kompaksi manual sesi (GUI-P4): paritas `/compact` TUI lewat
   /// `POST /v1/sessions/<id>/compact`. Callback null membuat endpoint
@@ -4047,6 +4060,54 @@ class HttpApiServer {
           _json(
             req,
             await listingDraftProvider!(
+              Map<String, dynamic>.from(body),
+            ),
+          );
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+        }
+      } else if (path == '/v1/lessons' && req.method == 'GET') {
+        // docs/77 — daftar lesson refleksi; fail-closed 501 bila provider
+        // belum di-wiring (paritas `/lessons` TUI).
+        final lessons =
+            await (lessonsProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'lessons not configured',
+                )));
+        _json(req, {'lessons': lessons});
+      } else if (path == '/v1/lessons/distill' && req.method == 'POST') {
+        // docs/77 — distilasi lesson refleksi menjadi draft skill.
+        // Fail-closed: provider null → 501; `min_reinforce` non-int → 400.
+        if (lessonDistillProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'lesson distill not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
+                const {};
+        final minReinforce = body['min_reinforce'];
+        if (minReinforce != null && minReinforce is! int) {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            '"min_reinforce" harus integer',
+          );
+          return;
+        }
+        try {
+          _json(
+            req,
+            await lessonDistillProvider!(
               Map<String, dynamic>.from(body),
             ),
           );
