@@ -51,7 +51,7 @@ class _ListingDraftPageState extends State<ListingDraftPage> {
   final _description = TextEditingController();
   String _currency = 'IDR';
   String _condition = 'baru';
-  Set<String> _platforms = {for (final p in kPlatforms) p.$1};
+  final Set<String> _platforms = {for (final p in kPlatforms) p.$1};
   bool _submitting = false;
   String? _error;
   Map<String, dynamic>? _result;
