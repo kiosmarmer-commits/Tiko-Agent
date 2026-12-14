@@ -168,9 +168,11 @@ class AmemMemory {
 
   final Map<String, AmemNote> _notes = {};
 
-  /// Counter monotonik per instance — menjamin id unik walau clock
-  /// tersuntik tetap atau dua add jatuh di milidetik yang sama.
-  int _seq = 0;
+  /// Counter monotonik statik per proses — menjamin id unik walau clock
+  /// tersuntik tetap atau dua add jatuh di milidetik yang sama. Statik
+  /// karena tool `_load` membuat instance baru tiap pemanggilan run(),
+  /// sehingga counter per-instance bisa ter-reset di tengah graph yang sama.
+  static int _seq = 0;
 
   int get length => _notes.length;
   List<AmemNote> get notes => _notes.values.toList();

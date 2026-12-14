@@ -319,6 +319,13 @@ hooks:
       final fired = File(p.join(temp.path, 'hooks', 'fired.txt'));
       await _waitUntil(() => fired.existsSync());
       expect(fired.readAsStringSync(), contains('model.switched'));
+      // Stats hook direkam setelah proses script selesai — file `fired.txt`
+      // ditulis oleh script itu sendiri, jadi tunggu stats muncul juga
+      // (hindari race saat waktu eksekusi script melebihi pembacaan).
+      await _waitUntil(() =>
+          ((rt.hookSnapshot()['stats'] as Map?)
+                  ?.containsKey('hooks[0]:script') ??
+              false));
       final stats = rt.hookSnapshot()['stats'] as Map<String, dynamic>;
       final s = stats['hooks[0]:script'] as Map<String, dynamic>;
       expect(s['fires'], 1);
