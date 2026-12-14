@@ -243,7 +243,7 @@ void main() {
     expect(call.headers['Content-Type'], contains('multipart/related'));
     final body = call.body as List<int>;
     final bodyStr = utf8.decode(body, allowMalformed: true);
-    expect(bodyStr, contains('"title": "Demo"'));
+    expect(bodyStr, contains('"title":"Demo"'));
     expect(bodyStr, contains('mp4-bytes'));
   });
 

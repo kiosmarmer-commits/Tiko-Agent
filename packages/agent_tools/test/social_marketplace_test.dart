@@ -27,7 +27,7 @@ void main() {
     );
     final r = await tool.run({'title': 'Kaos', 'price': 99}, ctx);
     expect(r.isError, isTrue);
-    expect(r.content, contains('TIDAK punya API resmi'));
+    expect(r.content, contains('tidak punya API resmi'));
   });
 
   test('hanya satu flag on → tetap fail-closed', () async {
