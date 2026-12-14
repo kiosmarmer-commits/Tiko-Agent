@@ -7988,6 +7988,12 @@ abstract class AppLocalizations {
 
   /// No description provided for @lessonsDistillDone.
   String lessonsDistillDone(String summary);
+
+  /// No description provided for @insightsCacheHitRateLine.
+  String insightsCacheHitRateLine(String rate);
+
+  /// No description provided for @insightsToolCacheLine.
+  String insightsToolCacheLine(int hits, int misses, int entries);
 }
 
 class _AppLocalizationsDelegate

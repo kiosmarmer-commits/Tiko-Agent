@@ -53,8 +53,10 @@ default.
   empat mekanisme inti paper dengan scoring deterministik, batasan
   tanpa embedding dijelaskan jujur §3 docs/70); audit terhadap survey
   arXiv 2512.13564 selesai (docs/70 §3); konsolidasi gaya Mem0 tetap
-  sebagai provider cloud (`agent_memory`). Sisa: retrieval multi-hop
-  LLM + eval LongMemEval angka (GAP-6).
+  sebagai provider cloud (`agent_memory`). Retrieval multi-hop kini
+  **ter-wiring** (docs/79: tool opt-in `memory_multihop`, EntityGraph
+  HippoRAG deterministik di atas fakta aktif); sisa: eval LongMemEval
+  angka (GAP-6).
 - Workflow memory dari trajectory sukses (arXiv 2409.07429) sebagai
   ekstensi `tiko skills distill` — **sudah implemented** sejak docs/32
   (`packages/agent_core/lib/src/skill_distill.dart`, CLI `tiko skills

@@ -4149,5 +4149,27 @@
         "type": "String"
       }
     }
+  },
+  "insightsCacheHitRateLine": "Cache prompt: hit-rate {rate}%",
+  "@insightsCacheHitRateLine": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "insightsToolCacheLine": "Cache tool: {hits} hit · {misses} miss · {entries} entri",
+  "@insightsToolCacheLine": {
+    "placeholders": {
+      "hits": {
+        "type": "int"
+      },
+      "misses": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
   }
 }

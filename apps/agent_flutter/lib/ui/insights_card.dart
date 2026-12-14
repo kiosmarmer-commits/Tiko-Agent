@@ -37,6 +37,14 @@ class InsightsCard extends StatelessWidget {
     final cost = (overview['cost_usd'] as num?)?.toDouble() ?? 0.0;
     final successRate = (overview['success_rate'] as num?)?.toDouble() ?? 0.0;
     final models = report?['models'] as List? ?? const [];
+    // docs/78/79 — lampiran observability optimasi (knob off → section
+    // 'enabled': false, tidak dirender).
+    final cache = report?['cache_accounting'] as Map<String, dynamic>?;
+    final cacheOn = cache != null && cache['enabled'] == true;
+    final cacheRate =
+        ((cache?['aggregate_hit_rate'] as num?) ?? 0.0) * 100.0;
+    final toolCache = report?['tool_cache'] as Map<String, dynamic>?;
+    final toolCacheOn = toolCache != null && toolCache['enabled'] != false;
     return InfoCard(
       title: loc.insightsCardTitle,
       child: Column(
@@ -95,6 +103,28 @@ class InsightsCard extends StatelessWidget {
                                 height: 1.5,
                               ),
                             ),
+                            if (cacheOn)
+                              Text(
+                                loc.insightsCacheHitRateLine(
+                                  cacheRate.toStringAsFixed(1),
+                                ),
+                                style: TextStyle(
+                                  color: context.simpulMuted,
+                                  height: 1.5,
+                                ),
+                              ),
+                            if (toolCacheOn)
+                              Text(
+                                loc.insightsToolCacheLine(
+                                  (toolCache!['hits'] as num?)?.toInt() ?? 0,
+                                  (toolCache['misses'] as num?)?.toInt() ?? 0,
+                                  (toolCache['entries'] as num?)?.toInt() ?? 0,
+                                ),
+                                style: TextStyle(
+                                  color: context.simpulMuted,
+                                  height: 1.5,
+                                ),
+                              ),
                             if (models.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Text(
