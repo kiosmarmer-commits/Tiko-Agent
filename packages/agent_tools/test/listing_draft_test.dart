@@ -178,7 +178,7 @@ void main() {
     }, ctx);
     final m = jsonDecode(r.content) as Map<String, dynamic>;
     expect(m['deep_link'],
-        'https://x.com/intent/post?text=Promo%20Kopi%20Gayo%20250gr');
+        'https://x.com/intent/post?text=Promo+Kopi+Gayo+250gr');
 
     final fb = await tool().run({
       'action': 'deep_link',
