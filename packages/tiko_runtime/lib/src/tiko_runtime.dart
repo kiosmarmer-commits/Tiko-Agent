@@ -1667,17 +1667,6 @@ class TikoRuntime {
       registry.register(MemoryAmemTool(embed: embedder));
     }
 
-    // docs/79: retrieval multi-hop HippoRAG (F29 EntityGraph) di atas
-    // fakta memori aktif — hanya terdaftar bila operator mengaktifkan
-    // `agent.memory_multihop: true` (default off). Deterministik tanpa
-    // LLM; query tanpa entitas cocok mengembalikan hasil kosong.
-    if (cfg.agentMemoryMultihop) {
-      registry.register(MemoryMultiHopTool(
-        factsProvider: collectActiveFactsForGraph,
-        graphPath: p.join(dataDir, 'memory', 'entity_graph.json'),
-        onEvent: events.emit,
-      ));
-    }
 
     // docs/73 jalur B: paket listing semi-otomasi 9 marketplace — hanya
     // terdaftar bila operator mengaktifkan `agent.listing_draft: true`
@@ -2178,6 +2167,18 @@ class TikoRuntime {
       treePath: p.join(dataDir, 'raptor', 'tree.json'),
       onEvent: rt.events.emit,
     ));
+
+    // docs/79: retrieval multi-hop HippoRAG (F29 EntityGraph) di atas
+    // fakta memori aktif — hanya terdaftar bila operator mengaktifkan
+    // `agent.memory_multihop: true` (default off). Deterministik tanpa
+    // LLM; query tanpa entitas cocok mengembalikan hasil kosong.
+    if (cfg.agentMemoryMultihop) {
+      rt.registry.register(MemoryMultiHopTool(
+        factsProvider: rt.collectActiveFactsForGraph,
+        graphPath: p.join(dataDir, 'memory', 'entity_graph.json'),
+        onEvent: rt.events.emit,
+      ));
+    }
     // Fase D — riset otomatis butuh runtime yang sudah jadi (starter
     // menyusun turn di atas chatWithStatus), jadi didaftarkan di sini.
     // Fase 32 (EVAL-02): benchmark skill lintas task — kasus dimuat dari
