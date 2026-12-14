@@ -310,6 +310,30 @@ void main() {
       expect(lines.first, isNotEmpty);
     });
 
+    test('formatInsightsLines: lampiran observability cache (docs/78)', () {
+      final off = formatInsightsLines({
+        'days': 7,
+        'empty': true,
+        'cache_accounting': {'enabled': false},
+        'tool_cache': {'enabled': false},
+      });
+      expect(off.join('\n'), isNot(contains('cache prompt')));
+      expect(off.join('\n'), isNot(contains('cache tool')));
+
+      final on = formatInsightsLines({
+        'days': 7,
+        'empty': true,
+        'cache_accounting': {
+          'enabled': true,
+          'aggregate_hit_rate': 0.4234,
+        },
+        'tool_cache': {'entries': 2, 'hits': 5, 'misses': 7},
+      });
+      final text = on.join('\n');
+      expect(text, contains('cache prompt: hit-rate 42.3%'));
+      expect(text, contains('cache tool: hits=5 misses=7 entries=2'));
+    });
+
     test('formatMemoryLines: filter query & kosong', () {
       const mems = [
         {'text': 'User suka kopi', 'kind': 'preference', 'importance': 0.8},

@@ -108,8 +108,8 @@ agent:
 
 ## 7. Follow-up (sengaja di luar batch ini)
 
-- Halaman GUI "Lessons" (daftar + tombol distill) — paritas visual
-  halaman Skills.
+- ~~Halaman GUI "Lessons" (daftar + tombol distill)~~ — **selesai** di
+  docs/78 (`ui/lessons_view.dart`, route `AppRoute.lessons`).
 - Distilasi grup lesson serupa menjadi satu skill (klastering lokal).
 - Penghitungan otomatis `minReinforce` adaptif dari tingkat noise
   lesson.

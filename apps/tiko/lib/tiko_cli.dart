@@ -288,7 +288,24 @@ String _oneLine(String text, int max) {
 List<String> formatInsightsLines(Map<String, dynamic> report) {
   final text = insightsFormatTerminal(report).trim();
   if (text.isEmpty) return ['insights: tidak ada data'];
-  return text.split('\n');
+  final lines = text.split('\n');
+  // docs/78 — lampiran observability optimasi dari runtime.
+  final cache = report['cache_accounting'] as Map<String, dynamic>?;
+  if (cache != null && cache['enabled'] == true) {
+    final rate = (cache['aggregate_hit_rate'] as num?) ?? 0.0;
+    lines.add(
+      'cache prompt: hit-rate ${(rate * 100).toStringAsFixed(1)}%',
+    );
+  }
+  final toolCache = report['tool_cache'] as Map<String, dynamic>?;
+  if (toolCache != null && toolCache['enabled'] != false) {
+    lines.add(
+      'cache tool: hits=${toolCache['hits'] ?? 0} '
+      'misses=${toolCache['misses'] ?? 0} '
+      'entries=${toolCache['entries'] ?? 0}',
+    );
+  }
+  return lines;
 }
 
 /// docs/76 — baris `/memory <query>`: fakta memori jangka panjang,

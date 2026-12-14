@@ -109,4 +109,55 @@ agent:
       expect(r.message, isNotEmpty);
     },
   );
+
+  test(
+    'usageInsights (docs/78): knob off -> section observability fail-closed',
+    () {
+      final report = rt.usageInsights(days: 7);
+      expect((report['cache_accounting'] as Map)['enabled'], isFalse);
+      expect((report['tool_cache'] as Map)['enabled'], isFalse);
+      expect(rt.agentMonitorStatus()['token_efficiency'],
+          isA<Map<dynamic, dynamic>>());
+    },
+  );
+
+  test(
+    'usageInsights (docs/78): knob on -> cache_accounting + tool_cache stats',
+    () async {
+      final configDir = await Directory(p.join(temp.path, 'config-on')).create();
+      await File(p.join(configDir.path, 'agent.yaml')).writeAsString('''
+profile: default
+workspace: ${temp.path}
+storage:
+  data_dir: ${p.join(temp.path, 'data-on')}
+providers:
+  default_chat: mock
+  chat:
+    mock:
+      type: mock
+agent:
+  max_iterations: 4
+  cache_accounting: true
+  tool_result_cache: true
+''');
+      final rtOn = await TikoRuntime.create(
+        configPath: p.join(configDir.path, 'agent.yaml'),
+      );
+      try {
+        final report = rtOn.usageInsights(days: 7);
+        final cache = report['cache_accounting'] as Map<String, dynamic>;
+        expect(cache['enabled'], isTrue);
+        expect(cache['aggregate_hit_rate'], isA<num>());
+        final toolCache = report['tool_cache'] as Map<String, dynamic>;
+        expect(toolCache['enabled'], isNull);
+        expect(toolCache['entries'], 0);
+        expect(toolCache['hits'], 0);
+        final te = rtOn.agentMonitorStatus()['token_efficiency']
+            as Map<String, dynamic>;
+        expect((te['tool_cache'] as Map)['entries'], 0);
+      } finally {
+        await rtOn.close();
+      }
+    },
+  );
 }

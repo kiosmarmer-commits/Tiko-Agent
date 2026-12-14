@@ -371,6 +371,13 @@ class TikoRuntime {
   /// `agent.cache_accounting` aktif (default off).
   final CacheAccountant _cacheAccountant = CacheAccountant();
 
+  /// docs/78 — cache hasil tool read-only milik runtime (persisten lintas
+  /// turn) bila `agent.tool_result_cache` aktif; disuntikkan ke AgentLoop
+  /// sehingga stats()-nya terbaca untuk observability.
+  ToolResultCache? get _toolResultCache =>
+      config.agentToolResultCache ? _toolResultCacheInstance : null;
+  final ToolResultCache _toolResultCacheInstance = ToolResultCache();
+
   void _rememberSessionSkills(String sessionId, List<String> slugs) {
     _sessionSkillsUsed[sessionId] = List.of(slugs);
     while (_sessionSkillsUsed.length > 500) {
@@ -889,6 +896,9 @@ class TikoRuntime {
           'cache_accounting': config.agentCacheAccounting,
           if (config.agentCacheAccounting)
             'cache': _cacheAccountant.snapshot(),
+          // docs/78 — stats cache hasil tool persisten (hit/miss nyata).
+          if (_toolResultCache != null)
+            'tool_cache': _toolResultCache!.stats(),
         },
         // GAP-2 (docs/42, docs/66) — status router cascade host.
         'cascade': {
@@ -5294,6 +5304,9 @@ class TikoRuntime {
         // agent.cache_accounting); murni observability, tanpa efek turn.
         cacheAccountant:
             config.agentCacheAccounting ? _cacheAccountant : null,
+        // docs/78: instance cache persisten lintas turn (null bila knob
+        // `agent.tool_result_cache` off — perilaku per-turn lama tak berubah).
+        toolCacheInstance: _toolResultCache,
         // GAP-4 (docs/42): allowlist cache hasil tool — fail-closed:
         // daftar kosong berarti null (cache tidak pernah menyaji).
         toolResultCacheAllowlist:
@@ -5707,8 +5720,19 @@ class TikoRuntime {
   /// Hermes parity `/insights [days]`: laporan insight pemakaian dari
   /// ledger biaya (overview + per model + per channel + aktivitas harian).
   /// Diasingkirkan ke REST/GUI via `GET /v1/insights`.
-  Map<String, dynamic> usageInsights({int days = 30}) =>
-      insightsGenerate(costLedger, days: days);
+  Map<String, dynamic> usageInsights({int days = 30}) {
+    final report = insightsGenerate(costLedger, days: days);
+    // docs/78 — lampiran observability optimasi: hit-rate prompt-cache
+    // (GAP-1) dan stats cache hasil tool (GAP-4) agar bisa dipantau
+    // dari CLI/REST/GUI tanpa akses langsung ke runtime.
+    report['cache_accounting'] = config.agentCacheAccounting
+        ? {..._cacheAccountant.snapshot(), 'enabled': true}
+        : <String, dynamic>{'enabled': false};
+    report['tool_cache'] = _toolResultCache != null
+        ? _toolResultCache!.stats()
+        : <String, dynamic>{'enabled': false};
+    return report;
+  }
 
   /// Kompaksi manual sesi dari REST/GUI (`POST /v1/sessions/<id>/compact`) —
   /// paritas `/compact` TUI: pipeline sama ([_compactSessionCore]).

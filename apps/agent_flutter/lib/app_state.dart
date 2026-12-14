@@ -2323,6 +2323,12 @@ class _AgentAppState extends State<AgentApp> {
           online: chat.online,
           onCreate: repo.createListingDraft,
         );
+      case AppRoute.lessons:
+        return LessonsPage(
+          online: chat.online,
+          onLoad: repo.lessons,
+          onDistill: repo.distillLessons,
+        );
       case AppRoute.integrations:
         return IntegrationsPage(
           integrations: integrationsSnapshot,

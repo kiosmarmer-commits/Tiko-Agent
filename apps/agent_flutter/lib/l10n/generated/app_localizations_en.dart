@@ -4796,4 +4796,36 @@ class AppLocalizationsEn extends AppLocalizations {
     return 'Latest autonomous mission results; full content is available in Events and logs.';
   }
 
+
+  @override
+  String get navRouteLessons => 'Lessons';
+
+  @override
+  String get lessonsPageTitle => 'Pelajaran refleksi';
+
+  @override
+  String get lessonsSubtitle => 'Pelajaran dari loop refleksi; distilasi menjadi draft skill (docs/77).';
+
+  @override
+  String get lessonsEmpty => 'Belum ada pelajaran refleksi (butuh sesi interaksi).';
+
+  @override
+  String get lessonsError => 'Gagal memuat pelajaran';
+
+  @override
+  String get lessonsDistillButton => 'Distilasi ke skill';
+
+  @override
+  String get lessonsDistilling => 'Mendistilasi…';
+
+  @override
+  String lessonsItemLine(String id, String kind, int count) {
+    return '$id [$kind] diperkuat ${count}x';
+  }
+
+  @override
+  String lessonsDistillDone(String summary) {
+    return 'Distilasi selesai: $summary';
+  }
+
 }

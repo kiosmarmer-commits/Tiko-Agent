@@ -240,6 +240,7 @@ class AgentLoop {
     this.cacheAccountant,
     this.adaptiveEffortController,
     this.toolResultCacheAllowlist,
+    this.toolCacheInstance,
   });
 
   final Router router;
@@ -284,6 +285,12 @@ class AgentLoop {
   /// GAP-4 (docs/42): allowlist tool yang boleh disajikan/di-cache hasilnya.
   /// Null atau false = tidak ada tool yang di-cache (fail-closed).
   final bool Function(ToolCall call)? toolResultCacheAllowlist;
+
+  /// docs/78 — instance cache hasil tool milik host (null = loop membuat
+  /// instance per-turn sendiri). Host yang menyuntikkan instance persisten
+  /// mendapat cache lintas turn + bisa membaca `stats()` untuk
+  /// observability (`GET /v1/insights`, monitor status).
+  final ToolResultCache? toolCacheInstance;
 
   /// Hermes usage anchor (C5): persistence anchor per sesi (null = anchor
   /// hanya hidup dalam turn). Direkomendasikan di host per-turn — tanpa ini
@@ -542,9 +549,10 @@ class AgentLoop {
   final _editGuard = EditLoopGuard();
 
   /// GAP-4 (docs/42): cache hasil tool read-only turn ini; null = off.
+  /// docs/78: instance host (persisten lintas turn) dipakai bila disuntik.
   ToolResultCache? get toolResultCache => _toolResultCache;
-  late final ToolResultCache? _toolResultCache =
-      config.toolResultCache ? ToolResultCache() : null;
+  late final ToolResultCache? _toolResultCache = toolCacheInstance ??
+      (config.toolResultCache ? ToolResultCache() : null);
 
   /// GAP-3 (docs/42): controller default bila host tidak menyuntikkan;
   /// dipakai juga untuk observeTurn() di akhir handle().
@@ -1116,7 +1124,7 @@ class AgentLoop {
         // GAP-4 (docs/42): bungkus executor dengan cache hasil tool
         // read-only (default off; hanya call ber-allowlist yang kena).
         final runner = ParallelToolRunner(
-          (config.toolResultCache && _toolResultCache != null)
+          (_toolResultCache != null)
               ? CachedToolExecutor(
                   executor,
                   cache: _toolResultCache,

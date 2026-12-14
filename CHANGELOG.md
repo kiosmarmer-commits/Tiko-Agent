@@ -19,6 +19,12 @@ wajib.
 
 ### Added
 
+- **Observability optimasi + GUI Lessons (docs/78)**: `ToolResultCache`
+  persisten lintas turn via injeksi `toolCacheInstance` (allowlist tetap
+  fail-closed), lampiran `cache_accounting` (hit-rate prompt cache) dan
+  `tool_cache` (stats) di `GET /v1/insights` + `/insights` TUI +
+  `agentMonitorStatus`, dan halaman GUI **Lessons** (daftar lesson +
+  distilasi ke draft skill, route Knowledge, paritas `/lessons` TUI).
 - **Jembatan "Lessons → Skills" (docs/77)**: `LessonSkillBridge`
   mendistilasi lesson refleksi yang cukup diperkuat menjadi draft skill
   `lesson-<id>` di skillsRoot (deterministik, tanpa LLM, cap 25,
