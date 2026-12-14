@@ -139,6 +139,10 @@ class AmemMemory {
 
   final Map<String, AmemNote> _notes = {};
 
+  /// Counter monotonik per instance — menjamin id unik walau clock
+  /// tersuntik tetap atau dua add jatuh di milidetik yang sama.
+  int _seq = 0;
+
   int get length => _notes.length;
   List<AmemNote> get notes => _notes.values.toList();
 
@@ -212,7 +216,8 @@ class AmemMemory {
       );
     }
 
-    final noteId = id ?? 'note-${now.millisecondsSinceEpoch.toRadixString(36)}';
+    final noteId = id ??
+        'note-${now.millisecondsSinceEpoch.toRadixString(36)}-${_seq++}';
     if (_notes.containsKey(noteId)) {
       throw StateError('id catatan sudah ada: $noteId');
     }
