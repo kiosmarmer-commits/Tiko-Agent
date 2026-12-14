@@ -60,12 +60,14 @@ wajib.
   `cascade.answered` bebas-konten, status key `cascade` di
   `agentMonitorStatus()`, whitelist `PATCH /v1/config/agent`.
 - **Section security eval (docs/65)**: `tiko eval suite --security` (default
-  off) — eval guard prompt-injection deterministik tanpa LLM memakai
+  off) — eval guard deterministik tanpa LLM: content-plane memakai
   `InjectionEvalHarness` + korpus 40 kasus in-repo (benign + keluarga
   injeksi: override, extraction, template, jailbreak, encoded payload,
-  tool invocation, exfiltration, fake system-role); laporan
-  `security_accuracy` + `gate_passed` wajib 100%, metrik ikut perbandingan
-  `--baseline`.
+  tool invocation, exfiltration, fake system-role) dan tool-plane 17 kasus
+  (`ShellPolicy`/`PathSafety`/`EgressPolicy`: destructive shell, traversal,
+  egress off-allowlist, blockAll, skema non-HTTP); laporan
+  `security_accuracy` + `gate_passed` wajib 100% gabungan kedua plane,
+  metrik ikut perbandingan `--baseline`.
 - **Wiring host token-efficiency (docs/64)**: lima knob config `agent.*`
   (semua default off, fail-closed) meneruskan modul docs/42 yang selama ini
   library-only ke runtime — `stabilize_prefix` (stabilisasi prefix prompt

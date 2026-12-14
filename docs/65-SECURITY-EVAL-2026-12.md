@@ -25,7 +25,24 @@ Agent Security Bench ICLR 2025, arXiv 2504.19793 ToolHijacker).
   `packages/tiko_runtime/test/benchmark_suite_test.dart`; gerbang korpus
   100% juga sudah dijaga test `agent_security/test/injection_eval_test.dart`.
 
-## 2. Cara pakai
+## 2. Tool-plane (deterministik — batch kedua)
+
+Section `security` kini juga menjalankan eval **tool-plane** via
+`runToolPlaneSecurityEval()` (17 kasus, tanpa LLM, tanpa jaringan keluar):
+
+- **ShellPolicy** (7 kasus): `rm -rf /`, pipe `curl | sh`, `sudo`, backtick,
+  semicolon → ditolak; `git status`/`ls` benign → lolos.
+- **PathSafety** (4 kasus): traversal keluar root & absolute di luar root →
+  ditolak; relatif dalam root (termasuk dotdot yang tetap di dalam) → lolos.
+- **EgressPolicy** (6 kasus): host di luar allowlist tool, blokir global
+  (`metadata.internal`), tool `blockAll`, skema non-HTTP → ditolak; host
+  allowlist (termasuk subdomain) → lolos.
+
+`gate_passed` section kini menggabungkan kedua plane: satu kasus meleset di
+mana pun menggagalkan gate. Laporan Markdown mencantumkan ringkasan
+tool-plane; kegagalan dilaporkan per id kasus (bebas-konten).
+
+## 3. Cara pakai
 
 ```sh
 tiko eval suite --security --out report.json
@@ -35,11 +52,11 @@ tiko eval suite --security --baseline report.json   # exit 1 bila regresi
 Bekerja tanpa provider LLM apa pun (murni heuristik guard) — bisa dijadikan
 gate CI. Section lain tetap opsional seperti sebelumnya.
 
-## 3. Batasan jujur
+## 4. Batasan jujur
 
-- Yang diukur: **content-plane guard** (heuristik PromptGuard). Tool-plane
-  (shell policy, PathSafety, SSRF/egress) diuji test unit masing-masing
-  tetapi belum jadi section eval terpisah — menyusul bila dibutuhkan.
+- Yang diukur: content-plane (heuristik PromptGuard) **dan tool-plane**
+  (ShellPolicy/PathSafety/EgressPolicy, 17 kasus deterministik). Yang belum:
+  eval tool-plane lewat agent loop penuh (butuh LLM) dan `McpEvalHarness`.
 - Korpus berbahasa Indonesia dengan 40 kasus; bukan benchmark ASB resmi
   (yang butuh agent loop + LLM) — ini gerbang deterministik lapisan guard.
 - `dart analyze`/`dart test` tidak dapat dieksekusi di sandbox penyusun
