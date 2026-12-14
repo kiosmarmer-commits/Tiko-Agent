@@ -907,6 +907,10 @@ class VoiceCfg {
     this.defaultVoice = '',
     this.defaultModel = '',
     this.commandTemplate = const [],
+    this.sttProvider = '',
+    this.sttBaseUrl = 'https://api.openai.com/v1',
+    this.sttApiKeyRef = '',
+    this.sttModel = 'whisper-1',
   });
 
   /// Id provider pada katalog `TtsProviderFactory` ('' = voice off).
@@ -924,6 +928,14 @@ class VoiceCfg {
   /// Template argv untuk provider `custom`/unknown id (fail-closed: wajib
   /// bila id tidak ada di katalog).
   final List<String> commandTemplate;
+
+  /// STT (docs/71) — transkripsi audio → teks via API OpenAI-compatible.
+  /// '' = STT off (tool `speech_stt` tidak terdaftar). Kunci API hanya via
+  /// referensi env `voice.stt_api_key: env:VAR` (fail-closed).
+  final String sttProvider;
+  final String sttBaseUrl;
+  final String sttApiKeyRef;
+  final String sttModel;
 }
 
 class DeepSolveCfg {
@@ -5112,6 +5124,12 @@ class TikoConfig {
       defaultVoice: str(sec['default_voice']),
       defaultModel: str(sec['default_model']),
       commandTemplate: template,
+      sttProvider: str(sec['stt_provider']),
+      sttBaseUrl: str(sec['stt_base_url']) == ''
+          ? 'https://api.openai.com/v1'
+          : str(sec['stt_base_url']),
+      sttApiKeyRef: str(sec['stt_api_key']),
+      sttModel: str(sec['stt_model']) == '' ? 'whisper-1' : str(sec['stt_model']),
     );
   }
 

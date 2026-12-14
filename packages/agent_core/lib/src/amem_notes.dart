@@ -15,7 +15,15 @@
 /// Retrieval memakai graph traversal satu hop: skor langsung + bonus
 /// tetangga ([neighborBonus] × skor tetangga terbaik) — meniru level
 /// retrieval A-Mem yang menelusuri tautan antar-catatan.
+///
+/// Semantik opsional (docs/70 §3 tindak lanjut): bila [AmemMemory.embed]
+/// disuplai (dari `memory.embed`, fail-closed bila off), similarity
+/// antar-catatan = 0.5 × Jaccard keyword + 0.5 × cosine embedding —
+/// sinonim/parafrase kini bisa bertaut. Tanpa embedder perilaku lama
+/// (Jaccard literal) tetap utuh — fallback deterministik.
 library;
+
+import 'dart:math' as math;
 
 /// Satu catatan A-Mem.
 class AmemNote {
@@ -30,6 +38,7 @@ class AmemNote {
     Map<String, double>? links,
     this.evolutionCount = 0,
     this.history = const [],
+    this.vector,
   }) : links = links ?? <String, double>{};
 
   final String id;
@@ -50,6 +59,10 @@ class AmemNote {
   DateTime createdAt;
   DateTime updatedAt;
 
+  /// Vektor embedding konten (opsional; terisi bila embedder disuplai).
+  /// Dipersist agar load tidak harus re-embed seluruh graph.
+  List<double>? vector;
+
   static const int maxHistoryEntries = 8;
 
   Map<String, dynamic> toJson() => {
@@ -63,6 +76,7 @@ class AmemNote {
         'history': history,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
+        if (vector != null) 'vector': vector,
       };
 
   factory AmemNote.fromJson(Map<String, dynamic> json) => AmemNote(
@@ -85,6 +99,12 @@ class AmemNote {
             DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
         updatedAt: DateTime.tryParse('${json['updated_at']}') ??
             DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        vector: json['vector'] is List
+            ? (json['vector'] as List)
+                .whereType<num>()
+                .map((v) => v.toDouble())
+                .toList()
+            : null,
       );
 }
 
@@ -127,7 +147,9 @@ class AmemMemory {
     this.neighborBonus = 0.5,
     this.maxNotes = 500,
     DateTime Function()? clock,
-  }) : _clock = clock;
+    Future<List<double>> Function(String text)? embed,
+  })  : _clock = clock,
+        _embed = embed;
 
   final double linkThreshold;
   final double evolveThreshold;
@@ -135,13 +157,22 @@ class AmemMemory {
   final int maxNotes;
   final DateTime Function()? _clock;
 
+  /// Embedder semantik opsional (dari `memory.embed`). null → Jaccard
+  /// literal saja (perilaku deterministik penuh).
+  final Future<List<double>> Function(String text)? _embed;
+
+  /// Cache vektor per id catatan (terisi saat add / loadJson).
+  final Map<String, List<double>> _vectors = {};
+
   DateTime _now() => (_clock ?? () => DateTime.now().toUtc())();
 
   final Map<String, AmemNote> _notes = {};
 
-  /// Counter monotonik per instance — menjamin id unik walau clock
-  /// tersuntik tetap atau dua add jatuh di milidetik yang sama.
-  int _seq = 0;
+  /// Counter monotonik statik per proses — menjamin id unik walau clock
+  /// tersuntik tetap atau dua add jatuh di milidetik yang sama. Statik
+  /// karena tool `_load` membuat instance baru tiap pemanggilan run(),
+  /// sehingga counter per-instance bisa ter-reset di tengah graph yang sama.
+  static int _seq = 0;
 
   int get length => _notes.length;
   List<AmemNote> get notes => _notes.values.toList();
@@ -173,26 +204,54 @@ class AmemMemory {
     return inter / union;
   }
 
+  /// Cosine dua vektor; vektor beda dimensi / kosong → 0 (fail-closed,
+  /// tidak pernah error hanya karena model berganti).
+  static double cosine(List<double>? a, List<double>? b) {
+    if (a == null || b == null || a.isEmpty || b.isEmpty) return 0;
+    if (a.length != b.length) return 0;
+    var dot = 0.0, na = 0.0, nb = 0.0;
+    for (var i = 0; i < a.length; i++) {
+      dot += a[i] * b[i];
+      na += a[i] * a[i];
+      nb += b[i] * b[i];
+    }
+    if (na == 0 || nb == 0) return 0;
+    return dot / (math.sqrt(na) * math.sqrt(nb));
+  }
+
+  /// Similarity gabungan: 0.5 × Jaccard + 0.5 × cosine (bila kedua vektor
+  /// tersedia), selain itu Jaccard saja.
+  double _pairSim(Set<String> kwA, List<double>? vA, Set<String> kwB,
+      List<double>? vB) {
+    final kw = jaccard(kwA, kwB);
+    final sem = cosine(vA, vB);
+    if (sem > 0) return 0.5 * kw + 0.5 * sem;
+    return kw;
+  }
+
   /// Tambah catatan baru atau evolve catatan lama. Kembalikan outcome:
   /// evolved bila similarity dengan catatan yang ada > [evolveThreshold];
   /// selain itu catatan baru + tautan ke semua catatan dengan similarity
   /// >= [linkThreshold].
-  AmemAddOutcome add(
+  Future<AmemAddOutcome> add(
     String content, {
     String? id,
     List<String> tags = const [],
-  }) {
+  }) async {
     final now = _now();
     final tokens = tokenize(content);
     if (tokens.isEmpty) {
       throw ArgumentError('konten tidak menghasilkan kata kunci apa pun');
     }
+    final vector = await _vectorOf(content);
 
-    // Cari kandidat evolusi: paling mirip.
+    // Cari kandidat evolusi: paling mirip (keyword + semantik bila ada).
     String? bestId;
     var bestScore = 0.0;
     for (final entry in _notes.entries) {
-      final score = jaccard(tokens, entry.value.keywords);
+      final score = _pairSim(
+        tokens, vector, entry.value.keywords, entry.value.vector,
+      );
       if (score > bestScore) {
         bestScore = score;
         bestId = entry.key;
@@ -208,7 +267,7 @@ class AmemMemory {
       target.tags = {...target.tags, ...tags};
       target.evolutionCount += 1;
       target.updatedAt = now;
-      _refreshLinks(bestId);
+      await _refreshLinks(bestId);
       return AmemAddOutcome(
         note: target,
         evolvedFromId: bestId,
@@ -239,9 +298,11 @@ class AmemMemory {
       tags: {...tags},
       createdAt: now,
       updatedAt: now,
+      vector: vector,
     );
     _notes[noteId] = note;
-    final linked = _refreshLinks(noteId);
+    if (vector != null) _vectors[noteId] = vector;
+    final linked = await _refreshLinks(noteId);
     return AmemAddOutcome(
       note: note,
       evolvedFromId: null,
@@ -249,13 +310,30 @@ class AmemMemory {
     );
   }
 
+  /// Embed konten via embedder opsional; null / gagal → tanpa vektor
+  /// (fallback Jaccard, tidak pernah melempar ke pemanggil).
+  Future<List<double>?> _vectorOf(String content) async {
+    final embed = _embed;
+    if (embed == null) return null;
+    try {
+      final v = await embed(content);
+      return v.isEmpty ? null : v;
+    } catch (_) {
+      // best-effort: embedder gagal → fallback Jaccard literal.
+      return null;
+    }
+  }
+
   /// Hitung ulang tautan dua arah untuk [noteId]; kembalikan id tetangga.
-  List<String> _refreshLinks(String noteId) {
+  Future<List<String>> _refreshLinks(String noteId) async {
     final note = _notes[noteId]!;
     final linked = <String>[];
     for (final other in _notes.values) {
       if (other.id == noteId) continue;
-      final score = jaccard(note.keywords, other.keywords);
+      final score = _pairSim(
+        note.keywords, _vectors[noteId] ?? note.vector,
+        other.keywords, _vectors[other.id] ?? other.vector,
+      );
       if (score >= linkThreshold) {
         note.links[other.id] = score;
         other.links[noteId] = score;
@@ -270,11 +348,14 @@ class AmemMemory {
   }
 
   /// Retrieval: skor langsung + bonus tetangga satu hop. Tetangga
-  /// disertakan agar operator bisa menelusuri graph.
-  List<AmemHit> search(String query, {int topK = 5}) {
+  /// disertakan agar operator bisa menelusuri graph. Dengan embedder,
+  /// skor langsung = 0.5 × Jaccard + 0.5 × cosine(query, catatan).
+  Future<List<AmemHit>> search(String query, {int topK = 5}) async {
     final q = tokenize(query);
+    final qVec = await _vectorOf(query);
     final direct = <String, double>{
-      for (final n in _notes.values) n.id: jaccard(q, n.keywords),
+      for (final n in _notes.values)
+        n.id: _pairSim(q, qVec, n.keywords, _vectors[n.id] ?? n.vector),
     };
     final hits = <AmemHit>[];
     for (final n in _notes.values) {
@@ -319,6 +400,7 @@ class AmemMemory {
   bool remove(String id) {
     final note = _notes.remove(id);
     if (note == null) return false;
+    _vectors.remove(id);
     for (final other in _notes.values) {
       other.links.remove(id);
     }
@@ -335,10 +417,13 @@ class AmemMemory {
     _notes.clear();
     final list = json['notes'];
     if (list is! List) return;
+    _vectors.clear();
     for (final e in list) {
       if (e is! Map<String, dynamic>) continue;
       final note = AmemNote.fromJson(e);
       _notes[note.id] = note;
+      final v = note.vector;
+      if (v != null && v.isNotEmpty) _vectors[note.id] = v;
     }
   }
 
