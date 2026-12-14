@@ -116,7 +116,7 @@ class InsightsCard extends StatelessWidget {
                             if (toolCacheOn)
                               Text(
                                 loc.insightsToolCacheLine(
-                                  (toolCache!['hits'] as num?)?.toInt() ?? 0,
+                                  (toolCache['hits'] as num?)?.toInt() ?? 0,
                                   (toolCache['misses'] as num?)?.toInt() ?? 0,
                                   (toolCache['entries'] as num?)?.toInt() ?? 0,
                                 ),
