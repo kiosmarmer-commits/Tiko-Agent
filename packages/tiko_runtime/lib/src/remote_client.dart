@@ -108,6 +108,49 @@ class TikoRemoteClient {
   Future<List<Map<String, dynamic>>> sessions() =>
       _requestList('/v1/sessions', key: 'sessions');
 
+  /// Laporan insight pemakaian `GET /v1/insights?days=` (docs/76, paritas
+  /// `/insights [hari]` TUI lokal). Melempar HttpException bila daemon
+  /// lama tidak punya endpoint — pemanggil menampilkan pesan error.
+  Future<Map<String, dynamic>> insights({int days = 30}) async {
+    final json = await _requestJson('GET', '/v1/insights?days=$days');
+    return json ?? const <String, dynamic>{};
+  }
+
+  /// Daftar fakta memori `GET /v1/memories` (docs/76, paritas `/memory`).
+  Future<List<Map<String, dynamic>>> memories() =>
+      _requestList('/v1/memories', key: 'memories');
+
+  /// Pesan terakhir satu sesi `GET /v1/sessions/<id>/messages` (docs/76,
+  /// paritas `/history [n]`). Urutan oldest-first dari daemon.
+  Future<List<Map<String, dynamic>>> sessionMessages(
+    String sessionId, {
+    int limit = 20,
+  }) async {
+    final json = await _requestJson(
+      'GET',
+      '/v1/sessions/${Uri.encodeComponent(sessionId)}/messages?limit=$limit',
+    );
+    return [
+      for (final m in (json?['messages'] as List<dynamic>? ?? const []))
+        Map<String, dynamic>.from(m as Map),
+    ];
+  }
+
+  /// Daftar skill `GET /v1/skills` (docs/76, paritas `/skills` TUI).
+  Future<List<Map<String, dynamic>>> skills() =>
+      _requestList('/v1/skills', key: 'skills');
+
+  /// ESTOP runtime `POST /v1/estop` (docs/76, paritas `/pause`/`/resume`):
+  /// engage wajib menyertakan [reason]; release tanpa reason.
+  Future<Map<String, dynamic>> estop(bool engaged, {String? reason}) async {
+    final json = await _requestJson(
+      'POST',
+      '/v1/estop',
+      body: {'engaged': engaged, if (reason != null) 'reason': reason},
+    );
+    return json ?? const <String, dynamic>{};
+  }
+
   /// Snapshot swarm `GET /v1/swarm/snapshot`; null bila belum ada run.
   Future<Map<String, dynamic>?> swarmSnapshot() =>
       _requestJson('GET', '/v1/swarm/snapshot', allowNotFound: true);

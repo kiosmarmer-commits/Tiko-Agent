@@ -27,6 +27,9 @@ export 'src/swarm_control.dart';
 export 'src/onboarding.dart';
 export 'src/daemon_manager.dart';
 export 'src/capability.dart';
+// docs/76: formatter laporan insight dipakai ulang TUI (`/insights [days]`)
+// agar output mode lokal & remote daemon identik.
+export 'src/insights.dart' show insightsFormatTerminal;
 export 'src/event_bus.dart';
 export 'src/a2ui_bridge.dart';
 export 'src/approval_ledger.dart';

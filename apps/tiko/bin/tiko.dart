@@ -3986,6 +3986,83 @@ Future<void> main(List<String> argv) async {
                       return TuiOutcome(['error: $e']);
                     }
                   }
+                  // docs/76: paritas remote /insights /history /memory
+                  // /skills /pause /resume — dijanjikan /help & autocomplete,
+                  // kini ditangani via TikoRemoteClient (bukan teks chat).
+                  if (input == '/insights' || input.startsWith('/insights ')) {
+                    try {
+                      final days = parseInsightsDays(
+                        input.substring('/insights'.length).trim(),
+                      );
+                      return TuiOutcome(
+                        formatInsightsLines(
+                          await remote.insights(days: days),
+                        ),
+                      );
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
+                  if (input == '/history' || input.startsWith('/history ')) {
+                    try {
+                      final limit = parseHistoryLimit(
+                        input.substring('/history'.length).trim(),
+                      );
+                      return TuiOutcome(
+                        formatHistoryLines(
+                          await remote.sessionMessages(
+                            remoteSession,
+                            limit: limit,
+                          ),
+                        ),
+                      );
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
+                  if (input == '/memory' || input.startsWith('/memory ')) {
+                    try {
+                      return TuiOutcome(
+                        formatMemoryLines(
+                          await remote.memories(),
+                          input.substring('/memory'.length).trim(),
+                        ),
+                      );
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
+                  if (input == '/skills') {
+                    try {
+                      return TuiOutcome(formatSkillsLines(await remote.skills()));
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
+                  if (input == '/pause' || input.startsWith('/pause ')) {
+                    try {
+                      final reason = input.substring('/pause'.length).trim();
+                      return TuiOutcome(
+                        formatEstopLines(
+                          await remote.estop(
+                            true,
+                            reason: reason.isEmpty ? 'jeda via TUI' : reason,
+                          ),
+                        ),
+                      );
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
+                  if (input == '/resume') {
+                    try {
+                      return TuiOutcome(
+                        formatEstopLines(await remote.estop(false)),
+                      );
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
                   try {
                     final p = turnProgress;
                     final traces = <RemoteToolTrace>[];
@@ -4114,6 +4191,66 @@ Future<void> main(List<String> argv) async {
               'provider=${rt.config.defaultProvider} '
                   'memory=${rt.memoryBackend}',
             ]);
+          }
+          // docs/76: paritas lokal /insights /history /memory /skills
+          // /pause /resume — sama seperti mode remote (rt.* langsung).
+          if (input == '/insights' || input.startsWith('/insights ')) {
+            final days = parseInsightsDays(
+              input.substring('/insights'.length).trim(),
+            );
+            return TuiOutcome(
+              formatInsightsLines(rt.usageInsights(days: days)),
+            );
+          }
+          if (input == '/history' || input.startsWith('/history ')) {
+            final limit = parseHistoryLimit(
+              input.substring('/history'.length).trim(),
+            );
+            final msgs =
+                await rt.sessions.recent('cli:default', limit: limit);
+            return TuiOutcome(
+              formatHistoryLines([
+                for (final m in msgs) {'role': m.role, 'content': m.content},
+              ]),
+            );
+          }
+          if (input == '/memory' || input.startsWith('/memory ')) {
+            return TuiOutcome(
+              formatMemoryLines(
+                await rt.listMemories(limit: 200),
+                input.substring('/memory'.length).trim(),
+              ),
+            );
+          }
+          if (input == '/skills') {
+            return TuiOutcome(
+              formatSkillsLines([
+                for (final s in rt.skills.active)
+                  {
+                    'slug': s.slug,
+                    'description': s.description,
+                    'version': s.version,
+                    'status': s.status.name,
+                    'uses': s.uses,
+                  },
+              ]),
+            );
+          }
+          if (input == '/pause' || input.startsWith('/pause ')) {
+            final reason = input.substring('/pause'.length).trim();
+            rt.estop.engage(reason.isEmpty ? 'jeda via TUI' : reason);
+            return TuiOutcome(
+              formatEstopLines({
+                'engaged': rt.estop.isEngaged(),
+                ...?rt.estop.readPayload(),
+              }),
+            );
+          }
+          if (input == '/resume') {
+            rt.estop.release();
+            return TuiOutcome(
+              formatEstopLines({'engaged': rt.estop.isEngaged()}),
+            );
           }
           // TUI-P3: progress live — status tool/durasi saat turn berjalan,
           // ringkasan tool setelah respons, Ctrl-C kooperatif membatalkan.

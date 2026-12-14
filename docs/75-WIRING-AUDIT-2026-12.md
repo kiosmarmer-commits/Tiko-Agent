@@ -69,12 +69,16 @@ perintah mati.
 
 Perintah tambahan (history/memory/model/dll) bisa didaftarkan kembali
 begitu handler-nya ada — cukup tambah entri registry + handler.
+(Tindak lanjut: docs/76 mendaftarkan ulang `history`, `insights`,
+`memory`, `pause`, `resume`, `skills` — kini 16 perintah dengan handler
+lokal + remote.)
 
 ## 3. Catatan documentation-only (tidak diubah)
 
-- `POST /v1/confirm` tidak dipakai klien mana pun (GUI memakai
-  `/v1/approvals/<id>`) — kandidat penghapusan di rilis mayor berikutnya;
-  dibiarkan demi kompatibilitas klien eksternal.
+- `POST /v1/confirm` — **dihapus** (tindak lanjut audit ini): tidak
+  dipakai klien mana pun (GUI memakai `/v1/approvals/<id>`); endpoint kini
+  mengembalikan 404 dan test penghapusannya ada di
+  `http_api_approval_test.dart`.
 - `/v1/voice/tts` + providers daemon tidak dipakai GUI (GUI memakai
   `flutter_tts` perangkat) — gap paritas yang disengaja, bukan bug.
 

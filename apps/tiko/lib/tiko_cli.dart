@@ -265,6 +265,99 @@ List<String> chatCompleter(String prefix, String token) => [
     if (command.startsWith(token)) command,
 ];
 
+/// docs/76 — parser argumen `/insights [hari]`: default 30, clamp 1..365
+/// (paritas clamp `GET /v1/insights` di gateway).
+int parseInsightsDays(String arg) {
+  final days = int.tryParse(arg.trim()) ?? 30;
+  return days < 1 ? 1 : (days > 365 ? 365 : days);
+}
+
+/// docs/76 — parser argumen `/history [n]`: default 20, clamp 1..100.
+int parseHistoryLimit(String arg) {
+  final n = int.tryParse(arg.trim()) ?? 20;
+  return n < 1 ? 1 : (n > 100 ? 100 : n);
+}
+
+String _oneLine(String text, int max) {
+  final flat = text.replaceAll('\n', ' ').trim();
+  return flat.length <= max ? flat : '${flat.substring(0, max)}…';
+}
+
+/// docs/76 — baris `/insights [hari]`: format terminal yang sama dengan
+/// daemon (`insightsFormatTerminal`) agar output lokal & remote identik.
+List<String> formatInsightsLines(Map<String, dynamic> report) {
+  final text = insightsFormatTerminal(report).trim();
+  if (text.isEmpty) return ['insights: tidak ada data'];
+  return text.split('\n');
+}
+
+/// docs/76 — baris `/memory <query>`: fakta memori jangka panjang,
+/// difilter substring case-insensitive pada teks/kind (query kosong =
+/// semua), maks 10 ditampilkan.
+List<String> formatMemoryLines(
+  List<Map<String, dynamic>> memories,
+  String query,
+) {
+  final q = query.trim().toLowerCase();
+  final shown = [
+    for (final m in memories)
+      if (q.isEmpty ||
+          '${m['text'] ?? ''}'.toLowerCase().contains(q) ||
+          '${m['kind'] ?? ''}'.toLowerCase().contains(q))
+        m,
+  ];
+  if (shown.isEmpty) {
+    return [
+      q.isEmpty
+          ? 'memory: kosong — belum ada fakta tersimpan'
+          : 'memory: tidak ada fakta cocok "$query"',
+    ];
+  }
+  return [
+    'memory: ${shown.length} fakta${q.isEmpty ? '' : ' cocok "$query"'}'
+        ' (maks 10 ditampilkan)',
+    for (final m in shown.take(10))
+      '  [${m['kind'] ?? 'fact'}] ${_oneLine('${m['text'] ?? ''}', 96)}',
+  ];
+}
+
+/// docs/76 — baris `/history [n]`: pesan terakhir sesi (oldest-first,
+/// sama seperti `GET /v1/sessions/<id>/messages`).
+List<String> formatHistoryLines(List<Map<String, dynamic>> messages) {
+  if (messages.isEmpty) return ['history: sesi masih kosong'];
+  return [
+    'history: ${messages.length} pesan terakhir',
+    for (final m in messages)
+      '  ${m['role'] ?? '?'}: ${_oneLine('${m['content'] ?? ''}', 96)}',
+  ];
+}
+
+/// docs/76 — baris `/skills`: skill dari registry runtime (lokal) atau
+/// `GET /v1/skills` (remote), bentuk JSON sama (`Skill.toJson`).
+List<String> formatSkillsLines(List<Map<String, dynamic>> skills) {
+  if (skills.isEmpty) return ['skills: belum ada skill terdaftar'];
+  return [
+    'skills: ${skills.length} skill',
+    for (final s in skills)
+      '  ${s['slug'] ?? s['name'] ?? '?'} v${s['version'] ?? 1}'
+          ' [${s['status'] ?? '-'}] uses=${s['uses'] ?? 0}'
+          ' ${_oneLine('${s['description'] ?? ''}', 56)}',
+  ];
+}
+
+/// docs/76 — baris `/pause` & `/resume` dari snapshot ESTOP daemon/runtime.
+List<String> formatEstopLines(Map<String, dynamic> snapshot) {
+  final engaged = snapshot['engaged'] == true;
+  final reason = snapshot['reason'];
+  return [
+    engaged
+        ? 'pause: ESTOP aktif${reason == null ? '' : ' — $reason'}'
+        : 'resume: ESTOP dilepas — pekerjaan baru diterima',
+    if (snapshot['engaged_at'] != null)
+      '  engaged_at: ${snapshot['engaged_at']}',
+  ];
+}
+
 /// UIUX-NEWUSER: keputusan perilaku `tiko` yang dijalankan tanpa argumen.
 /// Pemisahan ke helper murni agar kebijakan bisa diuji tanpa menjalankan
 /// main() (lihat test/tiko_cli_test.dart).

@@ -63,6 +63,37 @@ void main() {
                 {'type': 'chat.delta', 'data': {'n': 1}},
               ],
             }));
+          case 'GET /v1/insights?days=7':
+            req.response.write(jsonEncode({
+              'days': 7,
+              'empty': true,
+            }));
+          case 'GET /v1/memories':
+            req.response.write(jsonEncode({
+              'memories': [
+                {'id': 'm1', 'text': 'fakta', 'kind': 'fact'},
+              ],
+            }));
+          case 'GET /v1/sessions/cli%3Aremote/messages?limit=5':
+            req.response.write(jsonEncode({
+              'session_id': 'cli:remote',
+              'messages': [
+                {'role': 'user', 'content': 'halo'},
+              ],
+            }));
+          case 'GET /v1/skills':
+            req.response.write(jsonEncode({
+              'skills': [
+                {'slug': 'review-kode', 'status': 'active', 'uses': 2},
+              ],
+            }));
+          case 'POST /v1/estop':
+            final payload = jsonDecode(body) as Map;
+            expect(payload['engaged'], isA<bool>());
+            req.response.write(jsonEncode({
+              'ok': true,
+              ...payload,
+            }));
           default:
             req.response.statusCode = 500;
             req.response.write('route stub tidak dikenal: $key');
@@ -110,6 +141,38 @@ void main() {
       final items = await client.events(limit: 5);
       expect(items.single['type'], 'chat.delta');
       expect(seen.single, 'GET /v1/events?limit=5');
+    });
+
+    test('insights(days) meneruskan query days (docs/76)', () async {
+      final report = await client.insights(days: 7);
+      expect(report['days'], 7);
+      expect(seen.single, 'GET /v1/insights?days=7');
+    });
+
+    test('memories() & skills() filter list', () async {
+      final mems = await client.memories();
+      expect(mems.single['text'], 'fakta');
+      final skills = await client.skills();
+      expect(skills.single['slug'], 'review-kode');
+    });
+
+    test('sessionMessages() encode id & limit (docs/76)', () async {
+      final msgs = await client.sessionMessages('cli:remote', limit: 5);
+      expect(msgs.single['role'], 'user');
+      expect(seen.single, 'GET /v1/sessions/cli%3Aremote/messages?limit=5');
+    });
+
+    test('estop() engage wajib reason, release tanpa reason (docs/76)',
+        () async {
+      final paused = await client.estop(true, reason: 'jeda via TUI');
+      expect(paused['engaged'], isTrue);
+      expect(paused['reason'], 'jeda via TUI');
+      final resumed = await client.estop(false);
+      expect(resumed['engaged'], isFalse);
+      expect(
+        seen.where((k) => k == 'POST /v1/estop').length,
+        2,
+      );
     });
 
     test('HTTP 500 melempar HttpException (fail-closed)', () async {

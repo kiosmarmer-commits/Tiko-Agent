@@ -167,6 +167,13 @@ abstract class AgentRepository {
   /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI).
   Future<Map<String, dynamic>> compactSession(String sessionId);
 
+  /// docs/76 — buat paket draft listing marketplace
+  /// (`POST /v1/listing/draft`, docs/73 jalur B). Payload heterogen
+  /// (paket per platform) -> Map mentah.
+  Future<Map<String, dynamic>> createListingDraft(
+    Map<String, dynamic> body,
+  );
+
   /// GUI-P4: status + engage/release ESTOP runtime.
   Future<EstopSnapshot> estop();
   Future<EstopSnapshot> setEstop(bool engaged, {String? reason});
@@ -320,6 +327,12 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<Map<String, dynamic>> compactSession(String sessionId) =>
       _guard(() => _client.compactSession(sessionId));
+
+  @override
+  Future<Map<String, dynamic>> createListingDraft(
+    Map<String, dynamic> body,
+  ) =>
+      _guard(() => _client.createListingDraft(body));
 
   @override
   Future<EstopSnapshot> estop() async => EstopSnapshot.fromMap(

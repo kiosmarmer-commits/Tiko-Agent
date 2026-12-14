@@ -5132,6 +5132,60 @@ abstract class AppLocalizations {
   /// **'Skill'**
   String get navRouteSkills;
 
+  /// No description provided for @navRouteListingDraft.
+  String get navRouteListingDraft;
+
+  /// No description provided for @listingDraftSubtitle.
+  String get listingDraftSubtitle;
+
+  /// No description provided for @listingDraftSubmitting.
+  String get listingDraftSubmitting;
+
+  /// No description provided for @listingDraftPriceInvalid.
+  String get listingDraftPriceInvalid;
+
+  /// No description provided for @listingDraftName.
+  String get listingDraftName;
+
+  /// No description provided for @listingDraftNameRequired.
+  String get listingDraftNameRequired;
+
+  /// No description provided for @listingDraftPrice.
+  String get listingDraftPrice;
+
+  /// No description provided for @listingDraftCurrency.
+  String get listingDraftCurrency;
+
+  /// No description provided for @listingDraftCondition.
+  String get listingDraftCondition;
+
+  /// No description provided for @listingDraftPlatforms.
+  String get listingDraftPlatforms;
+
+  /// No description provided for @listingDraftTags.
+  String get listingDraftTags;
+
+  /// No description provided for @listingDraftTagsHint.
+  String get listingDraftTagsHint;
+
+  /// No description provided for @listingDraftLocation.
+  String get listingDraftLocation;
+
+  /// No description provided for @listingDraftCategory.
+  String get listingDraftCategory;
+
+  /// No description provided for @listingDraftDescription.
+  String get listingDraftDescription;
+
+  /// No description provided for @listingDraftSubmit.
+  String get listingDraftSubmit;
+
+  /// No description provided for @listingDraftResultTitle.
+  String get listingDraftResultTitle;
+
+  /// No description provided for @listingDraftOpenDeepLink.
+  String get listingDraftOpenDeepLink;
+
   /// No description provided for @navRouteTraining.
   ///
   /// In id, this message translates to:

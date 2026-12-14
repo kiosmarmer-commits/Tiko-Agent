@@ -36,6 +36,30 @@ class SlashCommandRegistry {
     SlashCommand(name: 'doctor', description: 'Pemeriksaan kesehatan runtime'),
     SlashCommand(name: 'status', description: 'Status provider & runtime'),
     SlashCommand(name: 'settings', description: 'Ubah konfigurasi interaktif'),
+    // docs/76: perintah inspeksi & kontrol runtime — ditangani handler TUI
+    // (mode lokal via rt.*, mode remote via TikoRemoteClient).
+    SlashCommand(
+      name: 'insights',
+      description: 'Laporan insight pemakaian',
+      usage: '[hari]',
+    ),
+    SlashCommand(
+      name: 'history',
+      description: 'Riwayat pesan sesi ini',
+      usage: '[n]',
+    ),
+    SlashCommand(
+      name: 'memory',
+      description: 'Cari memori jangka panjang',
+      usage: '<query>',
+    ),
+    SlashCommand(name: 'skills', description: 'Daftar skill terdaftar'),
+    SlashCommand(
+      name: 'pause',
+      description: 'ESTOP: tahan pekerjaan baru',
+      usage: '[alasan]',
+    ),
+    SlashCommand(name: 'resume', description: 'Lepas ESTOP, lanjut kerja'),
   ];
 
   SlashCommandRegistry({List<SlashCommand>? commands}) {

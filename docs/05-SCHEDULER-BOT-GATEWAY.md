@@ -173,7 +173,8 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET/POST/PATCH/DELETE | `/v1/sessions[/{id}]` + `/feedback\|export\|duplicate` | Riwayat sesi: pin/archive, bulk delete, fork, export, feedback turn |
 | GET/PATCH/POST | `/v1/providers[/session]` | Daftar provider + pilihan per-sesi (ModelDiscovery) |
 | GET | `/v1/channels` | Status channel gateway aktif |
-| POST | `/v1/confirm`, `/v1/auth/ticket` | Konfirmasi approval + ticket auth UI |
+| POST | `/v1/auth/ticket` | Ticket auth UI (`/v1/confirm` dihapus, lihat docs/75) |
+| POST | `/v1/listing/draft` | Buat paket draft listing marketplace (docs/73 jalur B; fail-closed 501 bila `agent.listing_draft` off) |
 | POST | `/webhooks/{slack\|teams\|whatsapp\|line\|...}` | Inbound webhook per channel (signature diverifikasi) |
 
 Webhook WhatsApp, Slack, dan LINE dipasang pada server yang sama jika gateway terkait dikonfigurasi.

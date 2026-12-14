@@ -3051,6 +3051,24 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get navRouteSkills => 'Skill';
+  String get navRouteListingDraft => 'Draft listing';
+  String get listingDraftSubtitle => 'Buat paket listing produk untuk 9 marketplace/media sosial — posting manual via tautan (patuh ToS).';
+  String get listingDraftSubmitting => 'Membuat paket listing…';
+  String get listingDraftPriceInvalid => 'Harga wajib angka >= 0';
+  String get listingDraftName => 'Nama produk';
+  String get listingDraftNameRequired => 'Nama produk wajib diisi';
+  String get listingDraftPrice => 'Harga';
+  String get listingDraftCurrency => 'Mata uang';
+  String get listingDraftCondition => 'Kondisi';
+  String get listingDraftPlatforms => 'Platform';
+  String get listingDraftTags => 'Tag (pisah koma)';
+  String get listingDraftTagsHint => 'handmade, kayu, dekorasi';
+  String get listingDraftLocation => 'Lokasi';
+  String get listingDraftCategory => 'Kategori';
+  String get listingDraftDescription => 'Deskripsi tambahan';
+  String get listingDraftSubmit => 'Buat draft listing';
+  String get listingDraftResultTitle => 'Paket siap posting untuk';
+  String get listingDraftOpenDeepLink => 'Buka form posting';
 
   @override
   String get navRouteTraining => 'Pelatihan AI';

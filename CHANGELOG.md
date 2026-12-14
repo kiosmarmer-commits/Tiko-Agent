@@ -11,7 +11,24 @@ wajib.
 
 ## [Unreleased]
 
+### Removed
+
+- **Hapus `POST /v1/confirm`** (tindak lanjut docs/75): endpoint legacy
+  konfirmasi approval tidak dipakai klien mana pun; kini 404. Gunakan
+  `POST /v1/approvals/<id>`.
+
 ### Added
+
+- **Paritas slash command TUI (docs/76)**: enam perintah baru —
+  `/insights [hari]`, `/history [n]`, `/memory <query>`, `/skills`,
+  `/pause [alasan]`, `/resume` — ditangani mode lokal (`rt.*`) dan remote
+  (`TikoRemoteClient.insights/memories/sessionMessages/skills/estop` baru);
+  registry kini 16 perintah, formatter murni teruji.
+- **Endpoint `POST /v1/listing/draft` (docs/76)**: REST untuk tool
+  `listing_draft` (docs/73 jalur B) — fail-closed 501 bila
+  `agent.listing_draft` off, validasi 400; halaman GUI baru
+  "Listing drafts" (Advanced-only) dengan form produk → paket per platform
+  + tombol deep-link posting manual; l10n id/en.
 
 - **Audit API & wiring (docs/75)**: dua grup kapabilitas baru di
   `/v1/capabilities` — `browser` (tool browser/web terdaftar) dan

@@ -35,6 +35,7 @@ enum AppRoute {
   toolHooks,
   agentConfig,
   integrations,
+  listingDraft,
   settings,
 }
 
@@ -284,6 +285,13 @@ const List<AppRouteInfo> kAppRoutes = [
     Icons.integration_instructions_outlined,
     primaryOnMobile: false,
     section: 'Connections',
+  ),
+  AppRouteInfo(
+    AppRoute.listingDraft,
+    'Listing drafts',
+    Icons.storefront_outlined,
+    primaryOnMobile: false,
+    section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.settings,

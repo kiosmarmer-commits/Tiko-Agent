@@ -55,6 +55,7 @@ import 'ui/runs_page.dart';
 import 'ui/surfaces_view.dart';
 import 'ui/security_view.dart';
 import 'ui/skills_view.dart';
+import 'ui/listing_draft_view.dart';
 import 'ui/training_view.dart';
 import 'ui/onboarding_wizard.dart';
 import 'ui/settings_store.dart';

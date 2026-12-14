@@ -2008,6 +2008,27 @@ Future<void> main(List<String> args) async {
           };
         },
         insightsProvider: (days) async => rt.usageInsights(days: days),
+        listingDraftProvider: (body) async {
+          // docs/76 — REST untuk tool listing_draft (docs/73 jalur B):
+          // eksekusi paritas turn agent, workspace runtime sama. Fail-closed
+          // bila `agent.listing_draft` false — endpoint 501 di http_api.
+          final result = await ListingDraftTool().run(
+            body,
+            ToolContext(
+              session: Session(
+                id: 'api:listing-draft',
+                channel: 'api',
+                userKey: 'api',
+              ),
+              workspacePath: rt.workspace,
+            ),
+          );
+          final decoded = jsonDecode(result.content) as Map;
+          if (result.isError) {
+            throw StateError('${decoded['error'] ?? 'listing draft gagal'}');
+          }
+          return Map<String, dynamic>.from(decoded);
+        },
         sessionCompactor: (id) async {
           final exists = (await rt.sessions.list()).any((s) => s.id == id);
           if (!exists) {
