@@ -13,6 +13,13 @@ wajib.
 
 ### Added
 
+- **Audit API & wiring (docs/75)**: dua grup kapabilitas baru di
+  `/v1/capabilities` — `browser` (tool browser/web terdaftar) dan
+  `scheduler` (job terjadwal) — sehingga starter prompt kontekstual GUI
+  (web & schedule) kini aktif; perintah `/doctor` & `/status` kini
+  ditangani TUI daemon-mode via `TikoRemoteClient.doctor()` baru;
+  slash command TUI satu sumber kebenaran (`SlashCommandRegistry.builtin`
+  ↔ `chatCommands` ↔ teks `/help`) tanpa perintah mati di autocomplete.
 - **UI/UX pengguna baru (docs/74)**: onboarding berakhir dengan CTA
   "Kirim pesan pertama" (prefill composer via draft + route chat),
   starter prompt kontekstual dari status kapabilitas (demo tanpa key,

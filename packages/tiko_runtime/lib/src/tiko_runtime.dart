@@ -5842,6 +5842,37 @@ class TikoRuntime {
       'detail': '${registry.names.length} tool terdaftar di registry runtime.',
     });
 
+    // UIUX-NEWUSER (docs/75): grup browser/web — sinyal riil untuk starter
+    // kontekstual GUI (id mengandung 'browser'/'web'). Status 'connected'
+    // bila ada tool browser/web di registry (cdp_browser, web_fetch,
+    // web_search, nous portal browser), 'available' bila tidak ada.
+    final browserTools = [
+      for (final name in registry.names)
+        if (name.contains('browser') || name.contains('web')) name,
+    ];
+    groups.add({
+      'id': 'browser',
+      'label': 'Browser / web',
+      'status': browserTools.isEmpty ? 'available' : 'connected',
+      'detail': browserTools.isEmpty
+          ? 'Tidak ada tool browser/web di registry runtime.'
+          : '${browserTools.length} tool browser/web aktif: '
+              '${browserTools.take(3).join(', ')}.',
+    });
+
+    // UIUX-NEWUSER (docs/75): grup scheduler — sinyal untuk starter
+    // kontekstual GUI (id mengandung 'schedule'). Status 'configured'
+    // bila ada job terjadwal di JobStore.
+    final jobCount = jobs.all.length;
+    groups.add({
+      'id': 'scheduler',
+      'label': 'Scheduler / cron',
+      'status': jobCount > 0 ? 'configured' : 'available',
+      'detail': jobCount > 0
+          ? '$jobCount job terjadwal aktif (tool schedule_job / routine).'
+          : 'Belum ada job terjadwal; buat via tool schedule_job.',
+    });
+
     final degraded =
         groups.any((g) => g['status'] == 'degraded');
     return {

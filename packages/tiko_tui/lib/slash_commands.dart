@@ -20,24 +20,22 @@ class SlashCommand {
 class SlashCommandRegistry {
   final List<SlashCommand> _commands = [];
 
-  /// Perintah bawaan standar Tiko CLI.
+  /// Perintah bawaan TUI — SATU sumber kebenaran bersama `chatCommands`
+  /// (tiko_cli) dan teks `/help`. Hanya perintah yang benar-benar ditangani
+  /// (handler TUI atau parser runtime chat: btw/compact/usage) yang
+  /// terdaftar, agar autocomplete tidak menjanjikan perintah mati
+  /// (docs/75 — wiring audit). Urutan = urutan output completer.
   static const List<SlashCommand> builtin = [
-    SlashCommand(name: 'help', description: 'Tampilkan bantuan perintah'),
-    SlashCommand(name: 'activity', description: 'Aktivitas sesi (first/last turn, hitungan)'),
-    SlashCommand(name: 'btw', description: 'Side question tanpa menyentuh riwayat'),
-    SlashCommand(name: 'clear', description: 'Bersihkan layar'),
-    SlashCommand(name: 'compact', description: 'Kompres manual riwayat sesi'),
+    SlashCommand(name: 'help', description: 'Bantuan perintah'),
+    SlashCommand(name: 'quit', description: 'Keluar dari sesi'),
     SlashCommand(name: 'exit', description: 'Keluar dari sesi'),
-    SlashCommand(name: 'history', description: 'Riwayat percakapan'),
-    SlashCommand(name: 'insights', description: 'Insight pemakaian (turn/model/channel)', usage: '[hari]'),
-    SlashCommand(name: 'memory', description: 'Kelola memori jangka panjang'),
-    SlashCommand(name: 'model', description: 'Ganti model/tier provider'),
-    SlashCommand(name: 'pause', description: 'Jeda sistem (ESTOP) untuk pekerjaan baru', usage: '[alasan]'),
-    SlashCommand(name: 'plan', description: 'Tulis rencana markdown (plan mode)', usage: '[tugas]'),
-    SlashCommand(name: 'resume', description: 'Lepas jeda sistem (ESTOP)'),
-    SlashCommand(name: 'session', description: 'Info/switch sesi'),
-    SlashCommand(name: 'skills', description: 'Daftar skill terpasang'),
+    SlashCommand(name: 'clear', description: 'Bersihkan layar'),
+    SlashCommand(name: 'btw', description: 'Pertanyaan samping tanpa menyentuh riwayat'),
+    SlashCommand(name: 'compact', description: 'Kompres riwayat sesi'),
     SlashCommand(name: 'usage', description: 'Pemakaian token & budget'),
+    SlashCommand(name: 'doctor', description: 'Pemeriksaan kesehatan runtime'),
+    SlashCommand(name: 'status', description: 'Status provider & runtime'),
+    SlashCommand(name: 'settings', description: 'Ubah konfigurasi interaktif'),
   ];
 
   SlashCommandRegistry({List<SlashCommand>? commands}) {

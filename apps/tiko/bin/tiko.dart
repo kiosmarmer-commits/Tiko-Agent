@@ -3939,16 +3939,7 @@ Future<void> main(List<String> argv) async {
               await TuiSession(
                 handler: (input) async {
                   if (input == '/help') {
-                    return const TuiOutcome([
-                      'Perintah Tiko:',
-                      '  /help      bantuan singkat',
-                      '  /status    provider dan runtime aktif',
-                      '  /doctor    pemeriksaan kesehatan',
-                      '  /settings  ubah konfigurasi interaktif',
-                      '  /clear     bersihkan terminal',
-                      '  /quit      keluar',
-                      'Teks biasa dikirim ke agent. Tab melengkapi /command.',
-                    ]);
+                    return TuiOutcome(tuiHelpLines());
                   }
                   if (input == '/clear') {
                     return const TuiOutcome([], clear: true);
@@ -3958,6 +3949,42 @@ Future<void> main(List<String> argv) async {
                   }
                   if (input == '/settings') {
                     return await openSettingsShortcut();
+                  }
+                  // docs/75 wiring audit: paritas /doctor & /status mode
+                  // remote dengan mode lokal — sebelumnya dikirim sebagai
+                  // teks chat ke agent meski dijanjikan /help.
+                  if (input == '/doctor') {
+                    try {
+                      final checks = await remote.doctor();
+                      if (checks.isEmpty) {
+                        return const TuiOutcome(
+                            ['doctor: tidak ada data (daemon lama?)']);
+                      }
+                      return TuiOutcome([
+                        for (final c in checks)
+                          '${c['status'] ?? '?'} ${c['name'] ?? '-'}: '
+                              '${c['detail'] ?? ''}',
+                      ]);
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
+                  }
+                  if (input == '/status') {
+                    try {
+                      final st = await remote.status();
+                      if (st == null) {
+                        return const TuiOutcome(
+                            ['status: daemon tidak melaporkan status']);
+                      }
+                      return TuiOutcome([
+                        'provider=${st['provider'] ?? '-'} '
+                            'memory=${st['memory'] ?? '-'} '
+                            'profile=${st['resource_profile'] ?? '-'} '
+                            'jobs=${st['jobs'] ?? '-'}',
+                      ]);
+                    } catch (e) {
+                      return TuiOutcome(['error: $e']);
+                    }
                   }
                   try {
                     final p = turnProgress;
@@ -4065,16 +4092,7 @@ Future<void> main(List<String> argv) async {
       await TuiSession(
         handler: (input) async {
           if (input == '/help') {
-            return const TuiOutcome([
-              'Perintah Tiko:',
-              '  /help      bantuan singkat',
-              '  /status    provider dan runtime aktif',
-              '  /doctor    pemeriksaan kesehatan',
-              '  /settings  ubah konfigurasi interaktif',
-              '  /clear     bersihkan terminal',
-              '  /quit      keluar',
-              'Teks biasa dikirim ke agent. Tab melengkapi /command.',
-            ]);
+            return TuiOutcome(tuiHelpLines());
           }
           if (input == '/clear') {
             return const TuiOutcome([], clear: true);

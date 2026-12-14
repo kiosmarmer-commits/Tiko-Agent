@@ -26,21 +26,21 @@ void main() {
       expect(SlashCommandRegistry.fuzzyMatch('hl', 'help'), isNotNull);
       expect(SlashCommandRegistry.fuzzyMatch('hk', 'exit'), isNull);
       expect(SlashCommandRegistry.fuzzyMatch('h', 'help'), 0);
-      expect(SlashCommandRegistry.fuzzyMatch('sess', 'session'), 0);
-      expect(SlashCommandRegistry.fuzzyMatch('ssn', 'session'), isNotNull);
+      expect(SlashCommandRegistry.fuzzyMatch('stat', 'status'), isNotNull);
+      expect(SlashCommandRegistry.fuzzyMatch('stat', 'exit'), isNull);
     });
 
     test('completions: query kosong mengembalikan semua', () {
       final reg = SlashCommandRegistry();
       final c = reg.completions('/', '/');
       expect(c, contains('/help'));
-      expect(c, contains('/skills'));
+      expect(c, contains('/settings'));
     });
 
-    test('completions fuzzy: token hm → /history', () {
+    test('completions fuzzy: token /cmp → /compact', () {
       final reg = SlashCommandRegistry();
-      expect(reg.completions('/', '/hstry'), contains('/history'));
-      expect(reg.completions('/', '/hstry'), isNot(contains('/exit')));
+      expect(reg.completions('/', '/cmp'), contains('/compact'));
+      expect(reg.completions('/', '/cmp'), isNot(contains('/exit')));
     });
 
     test('completions hanya aktif di prefix slash', () {
@@ -53,12 +53,12 @@ void main() {
       final editor = LineEditor(
         completer: (prefix, token) => reg.completions(prefix, token),
       );
-      for (final ch in '/me'.split('')) {
+      for (final ch in '/st'.split('')) {
         editor.insert(ch);
       }
       final candidates = editor.complete();
       expect(candidates, isNotEmpty);
-      expect(candidates.join(' '), contains('/memory'));
+      expect(candidates.join(' '), contains('/status'));
     });
   });
 

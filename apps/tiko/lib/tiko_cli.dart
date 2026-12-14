@@ -1,4 +1,5 @@
 import 'package:tiko_runtime/tiko_runtime.dart';
+import 'package:tiko_tui/tiko_tui.dart';
 
 /// Opsi global CLI tiko hasil [parseTikoArgs].
 class TikoArgs {
@@ -250,17 +251,12 @@ String formatAgentConfigSnapshot(Map<String, dynamic> snap) {
 }
 
 /// Perintah slash yang dilengkapi tab pada REPL chat.
-const chatCommands = [
-  '/help',
-  '/quit',
-  '/exit',
-  '/clear',
-  '/btw',
-  '/compact',
-  '/usage',
-  '/doctor',
-  '/status',
-  '/settings',
+/// UIUX-NEWUSER (docs/75): chatCommands kini diturunkan dari
+/// [SlashCommandRegistry.builtin] (tiko_tui) — satu sumber kebenaran
+/// bersama autocomplete TUI dan teks `/help`, sehingga tidak ada lagi
+/// perintah yang dijanjikan completer tapi tidak ditangani.
+final chatCommands = [
+  for (final command in SlashCommandRegistry.builtin) '/${command.name}',
 ];
 
 /// Completer REPL chat: saring [chatCommands] yang berawalan [token].
@@ -318,3 +314,12 @@ BareInvocationDecision bareInvocationDecision({
     exitCode: 2,
   );
 }
+
+/// Baris `/help` TUI — diturunkan dari deskripsi [SlashCommandRegistry.builtin]
+/// agar handler lokal dan remote selalu paritas tanpa duplikasi teks.
+List<String> tuiHelpLines() => [
+  'Perintah Tiko:',
+  for (final command in SlashCommandRegistry.builtin)
+    '  /${command.name.padRight(9)} ${command.description}',
+  'Teks biasa dikirim ke agent. Tab melengkapi /command.',
+];

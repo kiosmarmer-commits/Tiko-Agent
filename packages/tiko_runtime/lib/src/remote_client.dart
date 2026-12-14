@@ -94,6 +94,16 @@ class TikoRemoteClient {
   Future<Map<String, dynamic>?> status() =>
       _requestJson('GET', '/v1/status', allowNotFound: true);
 
+  /// Snapshot pemeriksaan kesehatan daemon `GET /v1/doctor`. Kosong bila
+  /// 404 (daemon lama tanpa endpoint doctor) — paritas `/doctor` TUI lokal.
+  Future<List<Map<String, dynamic>>> doctor() async {
+    final json = await _requestJson('GET', '/v1/doctor', allowNotFound: true);
+    return [
+      for (final check in (json?['checks'] as List<dynamic>? ?? const []))
+        Map<String, dynamic>.from(check as Map),
+    ];
+  }
+
   /// Daftar sesi `GET /v1/sessions`.
   Future<List<Map<String, dynamic>>> sessions() =>
       _requestList('/v1/sessions', key: 'sessions');
