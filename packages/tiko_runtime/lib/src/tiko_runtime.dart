@@ -887,6 +887,14 @@ class TikoRuntime {
           'cheap': config.cascadeCheap,
           'verifier': config.cascadeVerifier,
           'expensive': config.cascadeExpensive,
+          // docs/68: semantic cache + guardrail jalur cascade (bebas-konten).
+          'answer_cache': _cascadeAnswerCache?.stats() ??
+              {'enabled': false, 'dormant_no_embedder': embedder == null},
+          'guardrails': {
+            'enabled': config.cascadeGuardrails,
+            'blocked': _cascadeGuardBlocked,
+            'sanitized': _cascadeGuardSanitized,
+          },
         },
         // Routing lanjutan (docs/67) — knob + jumlah rule + pick weighted.
         'routing': {
@@ -3586,6 +3594,46 @@ class TikoRuntime {
     if (!c.cascadeEnabled) {
       throw StateError('cascade tidak aktif (cascade.enabled: false)');
     }
+    // Guardrail jalur cascade (docs/68, default off): PromptGuard
+    // content-plane pada input — block → error jelas; sanitize → teks
+    // dibersihkan dipakai. Never-raises: guard gagal → teks asli.
+    var effectivePrompt = prompt;
+    if (c.cascadeGuardrails) {
+      try {
+        final verdict = promptGuard.inspectInput(
+          effectivePrompt,
+          provenance: Provenance.user,
+        );
+        if (verdict.blocked) {
+          _cascadeGuardBlocked += 1;
+          throw StateError(
+              'Permintaan diblokir PromptGuard (cascade.guardrails): '
+              '${verdict.findings.map((f) => f.ruleId).join(', ')}');
+        }
+        if (verdict.sanitizedText != null) {
+          _cascadeGuardSanitized += 1;
+          effectivePrompt = verdict.sanitizedText!;
+        }
+      } on StateError {
+        rethrow;
+      } catch (_) {} // best-effort: guard tidak menggagalkan jalur
+    }
+    // Semantic cache jawaban (docs/68, default off; dormant tanpa embedder).
+    final cache = _cascadeAnswerCache;
+    if (cache != null) {
+      try {
+        final cached = await cache.lookup(effectivePrompt);
+        if (cached.isHit) {
+          events.emit('cascade.cache_hit', {'reason': cached.reason});
+          return CascadeOutcome(
+            answer: cached.answer!,
+            escalated: false,
+            attempts: 0,
+            providerChain: const ['cache'],
+          );
+        }
+      } catch (_) {} // best-effort: cache tidak menggagalkan jalur
+    }
     final cheap = providerById(c.cascadeCheap);
     if (cheap == null) {
       throw StateError(
@@ -3613,17 +3661,64 @@ class TikoRuntime {
       expensive: expensive,
     );
     final outcome = await router
-        .answer([ChatMessage(role: 'user', content: prompt)]);
+        .answer([ChatMessage(role: 'user', content: effectivePrompt)]);
+    // Guardrail output (docs/68, default off): scan kebocoran secret/PII
+    // pada jawaban sebelum keluar proses; sanitize → jawaban dibersihkan.
+    var finalAnswer = outcome.answer;
+    if (c.cascadeGuardrails && finalAnswer.isNotEmpty) {
+      try {
+        final outVerdict = promptGuard.inspectOutput(finalAnswer);
+        if (outVerdict.sanitizedText != null) {
+          _cascadeGuardSanitized += 1;
+          finalAnswer = outVerdict.sanitizedText!;
+        }
+      } catch (_) {} // best-effort
+    }
+    // Simpan ke cache jawaban hanya bila jawaban non-kosong (docs/68).
+    if (cache != null && finalAnswer.isNotEmpty) {
+      try {
+        await cache.store(effectivePrompt, finalAnswer);
+      } catch (_) {} // best-effort
+    }
     try {
       events.emit('cascade.answered', {
         'escalated': outcome.escalated,
         'attempts': outcome.attempts,
         'verifier_verdict': outcome.verifierVerdict,
         'provider_chain': outcome.providerChain,
+        'cache': _cascadeAnswerCache?.stats(),
       });
     } catch (_) {} // best-effort
-    return outcome;
+    if (finalAnswer == outcome.answer) return outcome;
+    return CascadeOutcome(
+      answer: finalAnswer,
+      escalated: outcome.escalated,
+      attempts: outcome.attempts,
+      verifierVerdict: outcome.verifierVerdict,
+      providerChain: outcome.providerChain,
+    );
   }
+
+  /// Semantic cache jawaban cascade (docs/68): dibangun sekali bila knob
+  /// `cascade.answer_cache` aktif DAN embedder tersedia (`memory.embed`);
+  /// null = dorman (lookup tidak pernah dipanggil). Never-raises.
+  LlmResponseCache? get _cascadeAnswerCache {
+    if (!config.cascadeAnswerCache) return null;
+    final embed = embedder;
+    if (embed == null) return null;
+    return _cascadeAnswerCacheInstance ??= LlmResponseCache(
+      embed: embed,
+      config: LlmResponseCacheConfig(
+        enabled: true,
+        thresholdCosine: config.cascadeAnswerCacheThreshold,
+        ttlMinutes: config.cascadeAnswerCacheTtlMinutes,
+      ),
+    );
+  }
+
+  LlmResponseCache? _cascadeAnswerCacheInstance;
+  int _cascadeGuardBlocked = 0;
+  int _cascadeGuardSanitized = 0;
 
   /// Admin view of memory facts. Unwraps the safety decorator so both
   /// SQLite and JSON fallback backends expose the same interface.

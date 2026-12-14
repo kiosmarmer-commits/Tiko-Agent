@@ -148,6 +148,9 @@ class AgentConfigApi {
     // Routing lanjutan (docs/67): weighted loadbalance + retry status codes.
     'routing.weighted_loadbalance': 'bool',
     'agent.retry_status_codes': 'list',
+    // Semantic cache + guardrail jalur cascade (docs/68, default off).
+    'cascade.answer_cache': 'bool',
+    'cascade.guardrails': 'bool',
     'agent.credential_max_age_days': 'int:1:',
     'agent.delta_compaction_max_bullets': 'int:1:',
     'agent.daily_credit_limit_usd': 'num:0:',
