@@ -268,3 +268,53 @@ List<String> chatCompleter(String prefix, String token) => [
   for (final command in chatCommands)
     if (command.startsWith(token)) command,
 ];
+
+/// UIUX-NEWUSER: keputusan perilaku `tiko` yang dijalankan tanpa argumen.
+/// Pemisahan ke helper murni agar kebijakan bisa diuji tanpa menjalankan
+/// main() (lihat test/tiko_cli_test.dart).
+enum BareInvocationAction {
+  /// Konfigurasi belum ada + TTY interaktif: jalankan wizard setup
+  /// interaktif (onboarding pengguna baru di terminal).
+  runSetup,
+
+  /// Konfigurasi sudah ada + TTY: tampilkan usage plus tips singkat
+  /// (exit 0) — bukan error bagi pengguna yang sekadar mencoba.
+  showUsageWithTips,
+
+  /// Non-TTY (pipeline/CI): perilaku lama — usage ke stdout + exit 2 —
+  /// agar skrip lama yang mengandalkan exit code tidak berubah.
+  legacyUsage,
+}
+
+/// Hasil keputusan [bareInvocationDecision].
+class BareInvocationDecision {
+  const BareInvocationDecision({required this.action, required this.exitCode});
+
+  final BareInvocationAction action;
+  final int exitCode;
+}
+
+/// Tentukan aksi `tiko` tanpa argumen berdasarkan keberadaan file config
+/// dan status TTY. Fail-closed: kondisi yang tidak pasti (non-TTY) selalu
+/// kembali ke perilaku lama.
+BareInvocationDecision bareInvocationDecision({
+  required bool configExists,
+  required bool tty,
+}) {
+  if (!configExists && tty) {
+    return const BareInvocationDecision(
+      action: BareInvocationAction.runSetup,
+      exitCode: 0,
+    );
+  }
+  if (tty) {
+    return const BareInvocationDecision(
+      action: BareInvocationAction.showUsageWithTips,
+      exitCode: 0,
+    );
+  }
+  return const BareInvocationDecision(
+    action: BareInvocationAction.legacyUsage,
+    exitCode: 2,
+  );
+}

@@ -60,6 +60,9 @@ class ChatPage extends StatefulWidget {
     this.onDownloadArtifact,
     this.onPublishArtifact,
     this.onOpenPalette,
+    this.extraStarterPrompts = const <String>[],
+    this.onOpenLogs,
+    this.onOpenCheatsheet,
   });
   final ChatController chat;
   final String sessionKey;
@@ -103,6 +106,20 @@ class ChatPage extends StatefulWidget {
   /// agar palette lebih mudah ditemukan (discoverability). Null = tombol
   /// tidak dirender.
   final VoidCallback? onOpenPalette;
+
+  /// UIUX-NEWUSER: starter prompt kontekstual dari status kapabilitas
+  /// (demo tanpa key, web, memory, schedule) — ditambahkan ke chip "Coba
+  /// mulai di sini" pada empty state chat. Kosong = tidak ada chip ekstra.
+  final List<String> extraStarterPrompts;
+
+  /// UIUX-NEWUSER: buka halaman log dari banner offline chat agar pengguna
+  /// baru tahu ke mana melihat saat daemon tidak terjangkau. Null = tombol
+  /// tidak dirender.
+  final VoidCallback? onOpenLogs;
+
+  /// UIUX-NEWUSER: buka cheatsheet pintasan keyboard dari header chat
+  /// (tombol '?'). Null = tombol tidak dirender.
+  final VoidCallback? onOpenCheatsheet;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -625,6 +642,13 @@ class _ChatPageState extends State<ChatPage> {
                   icon: const Icon(Icons.keyboard_command_key),
                   onPressed: widget.onOpenPalette,
                 ),
+              if (widget.onOpenCheatsheet != null)
+                IconButton(
+                  key: const Key('btn-shortcuts'),
+                  tooltip: loc.shortcutsTitle,
+                  icon: const Icon(Icons.keyboard_outlined),
+                  onPressed: widget.onOpenCheatsheet,
+                ),
               IconButton(
                 key: const Key('btn-chat-search'),
                 tooltip: loc.chatSearchTooltip,
@@ -758,6 +782,21 @@ class _ChatPageState extends State<ChatPage> {
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                 ),
+                                if (widget.onOpenLogs != null)
+                                  TextButton(
+                                    key: const Key('btn-banner-logs'),
+                                    style: TextButton.styleFrom(
+                                      visualDensity: SimpulTheme.denseControls,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    onPressed: widget.onOpenLogs,
+                                    child: Text(
+                                      loc.openLogs,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -960,6 +999,8 @@ class _ChatPageState extends State<ChatPage> {
                   _starterPrompt(context, loc.starterSecurityAudit),
                   _starterPrompt(context, loc.starterRecentChanges),
                   _starterPrompt(context, loc.starterDailyTasks),
+                  for (final prompt in widget.extraStarterPrompts)
+                    _starterPrompt(context, prompt),
                 ],
               ),
             ],
@@ -1530,6 +1571,32 @@ class _ComposerState extends State<_Composer> {
     }
   }
 
+  /// UIUX-NEWUSER: lampirkan file dari workspace tanpa dialog file sistem —
+  /// pilih dari daftar entri workspace lalu sisipkan token `@file:` ke
+  /// composer (pipeline context-ref eksisting yang sudah dipahami agentd).
+  Future<void> _attachWorkspaceFile() async {
+    final list = widget.onListWorkspace;
+    if (list == null) return;
+    final path = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) =>
+          _WorkspaceAttachDialog(onListWorkspace: list),
+    );
+    if (path == null || path.isEmpty) return;
+    final token = '@file:$path';
+    final offset = _caret.clamp(0, c.text.length);
+    final before = c.text.substring(0, offset);
+    final after = c.text.substring(offset);
+    final needsSpace =
+        before.isNotEmpty && !before.endsWith(' ') && !before.endsWith('\n');
+    final insert = "${needsSpace ? ' ' : ''}$token ";
+    c.text = "$before$insert$after";
+    c.selection = TextSelection.collapsed(
+      offset: before.length + insert.length,
+    );
+    _onTextChanged();
+  }
+
   int get _caret {
     final offset = c.selection.baseOffset;
     return offset < 0 ? c.text.length : offset;
@@ -1845,6 +1912,13 @@ class _ComposerState extends State<_Composer> {
                           onPressed: busy ? null : _pickAttachments,
                           icon: const Icon(Icons.attach_file),
                         ),
+                        if (widget.onListWorkspace != null)
+                          IconButton(
+                            key: const Key('btn-attach-workspace'),
+                            tooltip: loc.attachWorkspaceTitle,
+                            onPressed: busy ? null : _attachWorkspaceFile,
+                            icon: const Icon(Icons.folder_open_outlined),
+                          ),
                         IconButton(
                           key: const Key('btn-voice-mic'),
                           tooltip: voice.listening
@@ -2126,6 +2200,152 @@ class _TypingIndicatorState extends State<_TypingIndicator>
                 return dots([_wave(t, 0), _wave(t, 1), _wave(t, 2)]);
               },
             ),
+    );
+  }
+}
+
+/// UIUX-NEWUSER: dialog pilih file workspace untuk tombol paperclip composer.
+/// Daftar entri diambil via [onListWorkspace] (API listing workspace yang
+/// sama dengan autocomplete `@file:`); hasil pilihan dikembalikan sebagai
+/// path relatif workspace. Tanpa dependensi file-sistem — golden-safe.
+class _WorkspaceAttachDialog extends StatefulWidget {
+  const _WorkspaceAttachDialog({required this.onListWorkspace});
+
+  final Future<List<String>> Function(String dir) onListWorkspace;
+
+  @override
+  State<_WorkspaceAttachDialog> createState() =>
+      _WorkspaceAttachDialogState();
+}
+
+class _WorkspaceAttachDialogState extends State<_WorkspaceAttachDialog> {
+  final _dir = TextEditingController();
+  List<String> _entries = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _dir.dispose();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    try {
+      final entries = await widget.onListWorkspace(_dir.text);
+      if (!mounted) return;
+      setState(() {
+        _entries = entries;
+        _loading = false;
+      });
+    } catch (_) {
+      // Listing gagal (mis. direktori tidak ada): tampilkan daftar kosong,
+      // dialog tetap bisa dipakai untuk direktori lain.
+      if (!mounted) return;
+      setState(() {
+        _entries = const [];
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(loc.attachWorkspaceTitle),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              loc.attachWorkspaceHint,
+              style: const TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _dir,
+              decoration: InputDecoration(
+                prefixText: '/',
+                hintText: loc.attachWorkspaceHint,
+                isDense: true,
+                suffixIcon: IconButton(
+                  key: const Key('btn-attach-workspace-reload'),
+                  tooltip: loc.checkConnection,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  onPressed: _reload,
+                ),
+              ),
+              onSubmitted: (_) => _reload(),
+            ),
+            const SizedBox(height: 8),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  loc.attachWorkspaceEmpty,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: SizedBox(
+                  height: 280,
+                  child: ListView.builder(
+                    itemCount: _entries.length,
+                    itemBuilder: (context, i) {
+                      final entry = _entries[i];
+                      final isDir = entry.endsWith('/');
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(
+                          isDir
+                              ? Icons.folder_outlined
+                              : Icons.insert_drive_file_outlined,
+                          size: 18,
+                        ),
+                        title: Text(
+                          entry,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        onTap: isDir
+                            ? () {
+                                _dir.text = entry;
+                                _reload();
+                              }
+                            : () => Navigator.of(context).pop(entry),
+                      );
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(loc.cancel),
+        ),
+      ],
     );
   }
 }

@@ -167,11 +167,14 @@ class _MissionControlViewState extends State<MissionControlView> {
                       if (widget.reports.isNotEmpty) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                          child: Text(
-                            loc.missionReportsTitle,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                          child: Tooltip(
+                            message: loc.tooltipMissionReports,
+                            child: Text(
+                              loc.missionReportsTitle,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ),

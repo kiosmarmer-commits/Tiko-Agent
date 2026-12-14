@@ -4663,4 +4663,119 @@ class AppLocalizationsEn extends AppLocalizations {
     return 'Autonomous report received at $at';
   }
 
+  @override
+  String get onboardingFirstMessage {
+    return 'Send first message';
+  }
+
+  @override
+  String get onboardingIntroPrompt {
+    return 'Hi! Introduce yourself and briefly explain what you can do for me.';
+  }
+
+  @override
+  String get onboardingProviderDemo {
+    return 'Skip — try without an API key (demo mode)';
+  }
+
+  @override
+  String get starterDemoNoKey {
+    return 'Run demo mode without an API key — show me examples of what you can do.';
+  }
+
+  @override
+  String get starterWebPrompt {
+    return 'Search the web for the latest AI news, then summarize in 5 points.';
+  }
+
+  @override
+  String get starterMemoryPrompt {
+    return 'What do you remember from our previous conversation?';
+  }
+
+  @override
+  String get starterSchedulePrompt {
+    return 'Create a daily 09:00 reminder to check my email.';
+  }
+
+  @override
+  String get starterCapabilitiesPrompt {
+    return 'What can you do? Give me 5 short examples.';
+  }
+
+  @override
+  String get attachWorkspaceTitle {
+    return 'Attach a file from the workspace';
+  }
+
+  @override
+  String get attachWorkspaceHint {
+    return 'Type a path prefix to search, then pick a file (inserted as @file:)';
+  }
+
+  @override
+  String get attachWorkspaceEmpty {
+    return 'No matching files';
+  }
+
+  @override
+  String get starterCardTitle {
+    return 'Start here';
+  }
+
+  @override
+  String get starterCardBody {
+    return 'Three quick steps: start chatting, connect an AI provider, or learn the shortcuts.';
+  }
+
+  @override
+  String get starterCardChat {
+    return 'Open Chat';
+  }
+
+  @override
+  String get starterCardProvider {
+    return 'Connect an AI provider';
+  }
+
+  @override
+  String get starterCardHelp {
+    return 'Shortcuts & help';
+  }
+
+  @override
+  String get starterCardDismiss {
+    return 'Don\'t show again';
+  }
+
+  @override
+  String get openLogs {
+    return 'Open logs';
+  }
+
+  @override
+  String get tooltipAutonomyProfile {
+    return 'Autonomy profile: autopilot runs missions automatically; off means every risky action asks for your approval.';
+  }
+
+  @override
+  String get tooltipAutonomyGodmode {
+    return 'Godmode skips approval for all tools — for isolated environments only.';
+  }
+
+  @override
+  String get tooltipAutonomyPermissionMode {
+    return 'The currently effective permission mode (auto/guided/ask/deny).';
+  }
+
+  @override
+  String get tooltipAutonomyReportChannel {
+    return 'Destination channel for autonomous mission reports.';
+  }
+
+  @override
+  String get tooltipMissionReports {
+    return 'Latest autonomous mission results; full content is available in Events and logs.';
+  }
+
 }

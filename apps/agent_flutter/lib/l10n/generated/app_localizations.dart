@@ -7769,6 +7769,144 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Laporan otonom masuk pada {at}'**
   String missionReportItem(String at);
+
+  /// No description provided for @onboardingFirstMessage.
+  ///
+  /// In id, this message translates to:
+  /// **'Kirim pesan pertama'**
+  String get onboardingFirstMessage;
+
+  /// No description provided for @onboardingIntroPrompt.
+  ///
+  /// In id, this message translates to:
+  /// **'Halo! Perkenalkan dirimu dan jelaskan singkat apa yang bisa kamu lakukan untuk saya.'**
+  String get onboardingIntroPrompt;
+
+  /// No description provided for @onboardingProviderDemo.
+  ///
+  /// In id, this message translates to:
+  /// **'Lewati — coba tanpa API key (mode demo)'**
+  String get onboardingProviderDemo;
+
+  /// No description provided for @starterDemoNoKey.
+  ///
+  /// In id, this message translates to:
+  /// **'Coba tanpa API key (mode demo)'**
+  String get starterDemoNoKey;
+
+  /// No description provided for @starterWebPrompt.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari berita AI terbaru di web, lalu rangkum dalam 5 poin.'**
+  String get starterWebPrompt;
+
+  /// No description provided for @starterMemoryPrompt.
+  ///
+  /// In id, this message translates to:
+  /// **'Apa yang kamu ingat dari percakapan kita sebelumnya?'**
+  String get starterMemoryPrompt;
+
+  /// No description provided for @starterSchedulePrompt.
+  ///
+  /// In id, this message translates to:
+  /// **'Buatkan pengingat harian jam 09.00 untuk cek email.'**
+  String get starterSchedulePrompt;
+
+  /// No description provided for @starterCapabilitiesPrompt.
+  ///
+  /// In id, this message translates to:
+  /// **'Apa saja yang bisa kamu lakukan? Sebutkan 5 contoh singkat.'**
+  String get starterCapabilitiesPrompt;
+
+  /// No description provided for @attachWorkspaceTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Lampirkan file dari workspace'**
+  String get attachWorkspaceTitle;
+
+  /// No description provided for @attachWorkspaceHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Ketik awalan path untuk mencari, lalu pilih file (disisipkan sebagai @file:)'**
+  String get attachWorkspaceHint;
+
+  /// No description provided for @attachWorkspaceEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada file yang cocok'**
+  String get attachWorkspaceEmpty;
+
+  /// No description provided for @starterCardTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Mulai di sini'**
+  String get starterCardTitle;
+
+  /// No description provided for @starterCardBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Tiga langkah cepat: mulai chat, hubungkan provider AI, atau pelajari pintasan.'**
+  String get starterCardBody;
+
+  /// No description provided for @starterCardChat.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka Chat'**
+  String get starterCardChat;
+
+  /// No description provided for @starterCardProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Hubungkan provider AI'**
+  String get starterCardProvider;
+
+  /// No description provided for @starterCardHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Pintasan & bantuan'**
+  String get starterCardHelp;
+
+  /// No description provided for @starterCardDismiss.
+  ///
+  /// In id, this message translates to:
+  /// **'Jangan tampilkan lagi'**
+  String get starterCardDismiss;
+
+  /// No description provided for @openLogs.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka log'**
+  String get openLogs;
+
+  /// No description provided for @tooltipAutonomyProfile.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil otonomi: autopilot menjalankan misi otomatis; off berarti setiap aksi berisiko butuh persetujuan Anda.'**
+  String get tooltipAutonomyProfile;
+
+  /// No description provided for @tooltipAutonomyGodmode.
+  ///
+  /// In id, this message translates to:
+  /// **'Godmode melewati persetujuan untuk semua tool — hanya untuk lingkungan terisolasi.'**
+  String get tooltipAutonomyGodmode;
+
+  /// No description provided for @tooltipAutonomyPermissionMode.
+  ///
+  /// In id, this message translates to:
+  /// **'Mode izin efektif saat ini (auto/guided/ask/deny).'**
+  String get tooltipAutonomyPermissionMode;
+
+  /// No description provided for @tooltipAutonomyReportChannel.
+  ///
+  /// In id, this message translates to:
+  /// **'Kanal tujuan laporan hasil misi otonom.'**
+  String get tooltipAutonomyReportChannel;
+
+  /// No description provided for @tooltipMissionReports.
+  ///
+  /// In id, this message translates to:
+  /// **'Hasil misi otonom terbaru; isi lengkap tersedia di halaman Events dan log.'**
+  String get tooltipMissionReports;
 }
 
 class _AppLocalizationsDelegate

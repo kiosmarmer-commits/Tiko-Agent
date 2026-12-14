@@ -20,8 +20,9 @@ class AppSettings {
     this.autoLockMinutes = 0,
     this.powerSaver = false,
     this.multiPane = false,
-    this.advancedMode = true,
+    this.advancedMode = false,
     this.voiceReply = false,
+    this.showStarterCard = true,
     this.language = 'id',
     this.onboardingDone = false,
     this.textScale = 1.0,
@@ -48,8 +49,14 @@ class AppSettings {
 
   /// GUI-P2-01: Simple mode menyembunyikan modul teknis dari navigasi
   /// (progressive disclosure) tanpa mengubah kemampuan runtime. Default
-  /// true (Advanced) agar perilaku lama tidak berubah diam-diam.
+  /// berubah menjadi false (Simple) agar pengguna baru melihat UI yang
+  /// lebih ringkas; pengguna lama tetap di Advanced karena nilai tersimpan.
   final bool advancedMode;
+
+  /// UIUX-NEWUSER: kartu "Mulai di sini" di Dashboard. Default true agar
+  /// pengguna baru langsung melihat tiga CTA (Chat / Provider / Bantuan);
+  /// bisa dimatikan permanen lewat tombol dismiss di kartu.
+  final bool showStarterCard;
 
   /// Voice UI: bila aktif, balasan assistant terakhir dibacakan dengan TTS
   /// perangkat setelah setiap turn chat selesai. Dikte tetap tersedia tanpa
@@ -99,6 +106,7 @@ class AppSettings {
   static const _kMultiPane = 'ui.multiPane';
   static const _kAdvancedMode = 'ui.advancedMode';
   static const _kVoiceReply = 'ui.voiceReply';
+  static const _kShowStarterCard = 'ui.showStarterCard';
   static const _kLanguage = 'ui.language';
   static const _kOnboardingDone = 'ui.onboardingDone';
   static const _kTextScale = 'ui.textScale';
@@ -136,6 +144,7 @@ class AppSettings {
     bool? multiPane,
     bool? advancedMode,
     bool? voiceReply,
+    bool? showStarterCard,
     String? language,
     bool? onboardingDone,
     double? textScale,
@@ -154,6 +163,7 @@ class AppSettings {
       multiPane: multiPane ?? this.multiPane,
       advancedMode: advancedMode ?? this.advancedMode,
       voiceReply: voiceReply ?? this.voiceReply,
+      showStarterCard: showStarterCard ?? this.showStarterCard,
       language: language ?? this.language,
       onboardingDone: onboardingDone ?? this.onboardingDone,
       textScale:
@@ -188,8 +198,9 @@ class AppSettings {
       autoLockMinutes: prefs.getInt(_kAutoLock) ?? 0,
       powerSaver: prefs.getBool(_kPowerSaver) ?? false,
       multiPane: prefs.getBool(_kMultiPane) ?? false,
-      advancedMode: prefs.getBool(_kAdvancedMode) ?? true,
+      advancedMode: prefs.getBool(_kAdvancedMode) ?? false,
       voiceReply: prefs.getBool(_kVoiceReply) ?? false,
+      showStarterCard: prefs.getBool(_kShowStarterCard) ?? true,
       language: prefs.getString(_kLanguage) ?? 'id',
       onboardingDone: prefs.getBool(_kOnboardingDone) ?? false,
       textScale: _clampTextScale(prefs.getDouble(_kTextScale) ?? 1.0),
@@ -213,6 +224,7 @@ class AppSettings {
     await prefs.setBool(_kMultiPane, multiPane);
     await prefs.setBool(_kAdvancedMode, advancedMode);
     await prefs.setBool(_kVoiceReply, voiceReply);
+    await prefs.setBool(_kShowStarterCard, showStarterCard);
     await prefs.setString(_kLanguage, language);
     await prefs.setBool(_kOnboardingDone, onboardingDone);
     await prefs.setDouble(_kTextScale, _clampTextScale(textScale));

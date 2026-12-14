@@ -347,9 +347,42 @@ class _AgentAppState extends State<AgentApp> {
               _applySettings(settings.copyWith(onboardingDone: true)),
           onSetupProvider: (body) => _upsertProviderConfig(body, silent: true),
           onTestProvider: (body) => repo.testProviderConnection(body),
+          onStartChat: (prompt) {
+            // UIUX-NEWUSER: CTA "Kirim pesan pertama" — prefill composer
+            // dengan prompt intro lalu pindah ke route chat.
+            chat.drafts[sessionKey] = prompt;
+            chat.notifyDraftsChanged();
+            if (route != AppRoute.chat) _selectRoute(AppRoute.chat);
+          },
         ),
       );
     });
+  }
+
+  /// UIUX-NEWUSER: starter prompt kontekstual dari snapshot kapabilitas —
+  /// mode demo tanpa key, grup web/browser, memory, dan schedule. Maksimal
+  /// 3 chip; kosong bila snapshot belum ada (empty state tetap memakai
+  /// starter bawaan).
+  List<String> _contextualStarters(AppLocalizations loc) {
+    final snapshot = capabilitySnapshot;
+    if (snapshot == null) return const <String>[];
+    final starters = <String>[];
+    if (snapshot.defaultProviderMock) starters.add(loc.starterDemoNoKey);
+    final groupIds = <String>[
+      for (final group in snapshot.groups) group.id.toLowerCase(),
+    ];
+    final joined = groupIds.join(' ');
+    if (joined.contains('browser') || joined.contains('web')) {
+      starters.add(loc.starterWebPrompt);
+    }
+    if (joined.contains('memory')) starters.add(loc.starterMemoryPrompt);
+    if (joined.contains('schedule') || joined.contains('cron')) {
+      starters.add(loc.starterSchedulePrompt);
+    }
+    if (starters.isEmpty && groupIds.isNotEmpty) {
+      starters.add(loc.starterCapabilitiesPrompt);
+    }
+    return starters.take(3).toList(growable: false);
   }
 
   /// Wizard provider (GUI-P0): load config snapshot (untuk katalog preset),
@@ -1608,6 +1641,9 @@ class _AgentAppState extends State<AgentApp> {
           onDownloadArtifact: (path) => unawaited(_downloadArtifact(path)),
           onPublishArtifact: (path) => unawaited(_publishArtifact(path)),
           onOpenPalette: _openCommandPalette,
+          extraStarterPrompts: _contextualStarters(_locOf(context)),
+          onOpenLogs: () => _selectRoute(AppRoute.logs),
+          onOpenCheatsheet: () => showShortcutCheatSheet(context),
         );
         // GUI-P2-03: multi-pane di layar lebar — sesi kiri, inspector kanan.
         if (!settings.multiPane ||
@@ -1668,6 +1704,13 @@ class _AgentAppState extends State<AgentApp> {
           insightsLoading: insightsLoading,
           insightsError: insightsError,
           onLoadInsights: _loadInsights,
+          showStarterCard: settings.showStarterCard,
+          onStarterChat: () => _selectRoute(AppRoute.chat),
+          onStarterProvider: () => _selectRoute(AppRoute.providers),
+          onStarterHelp: () => showShortcutCheatSheet(context),
+          onDismissStarterCard: () => unawaited(
+            _applySettings(settings.copyWith(showStarterCard: false)),
+          ),
         );
       case AppRoute.approvals:
         return ApprovalsPage(
