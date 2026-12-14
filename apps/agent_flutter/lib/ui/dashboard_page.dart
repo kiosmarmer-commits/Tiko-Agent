@@ -42,6 +42,11 @@ class DashboardPage extends StatelessWidget {
     this.insightsLoading = false,
     this.insightsError,
     this.onLoadInsights,
+    this.showStarterCard = false,
+    this.onStarterChat,
+    this.onStarterProvider,
+    this.onStarterHelp,
+    this.onDismissStarterCard,
   });
 
   /// Digest harian deterministik (F5) — null = belum dimuat.
@@ -63,6 +68,16 @@ class DashboardPage extends StatelessWidget {
   final bool insightsLoading;
   final String? insightsError;
   final Future<void> Function({int? days})? onLoadInsights;
+
+  /// UIUX-NEWUSER: kartu "Mulai di sini" untuk pengguna baru — tiga CTA
+  /// (Chat / Provider / Bantuan) plus dismiss permanen (setting
+  /// `ui.showStarterCard`). Default false agar kartu hanya muncul bila
+  /// host memintanya (golden-safe: widget uji tidak mengirim flag ini).
+  final bool showStarterCard;
+  final VoidCallback? onStarterChat;
+  final VoidCallback? onStarterProvider;
+  final VoidCallback? onStarterHelp;
+  final VoidCallback? onDismissStarterCard;
 
   final Map<String, dynamic>? status;
   final Map<String, dynamic>? caps;
@@ -91,6 +106,12 @@ class DashboardPage extends StatelessWidget {
             onPressed: onRefresh,
             icon: const Icon(Icons.refresh),
           ),
+        ),
+        if (showStarterCard) _StarterCard(
+          onChat: onStarterChat,
+          onProvider: onStarterProvider,
+          onHelp: onStarterHelp,
+          onDismiss: onDismissStarterCard,
         ),
         AnimatedSwitcher(
           duration: prefersReducedMotion(context)
@@ -286,6 +307,96 @@ class DashboardPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// UIUX-NEWUSER: kartu "Mulai di sini" di dashboard — tiga langkah pertama
+/// untuk pengguna baru (obrolan pertama, hubungkan provider, bantuan).
+/// Semua aksi opsional: bila callback null, CTA terkait tidak dirender
+/// (golden-safe). Dismiss hanya menyembunyikan kartu via host callback.
+class _StarterCard extends StatelessWidget {
+  const _StarterCard({
+    this.onChat,
+    this.onProvider,
+    this.onHelp,
+    this.onDismiss,
+  });
+
+  final VoidCallback? onChat;
+  final VoidCallback? onProvider;
+  final VoidCallback? onHelp;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = locOf(context);
+    return Container(
+      key: const Key('starter-card'),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.simpulPanel,
+        borderRadius: BorderRadius.circular(SimpulTheme.radius),
+        border: Border.all(color: context.simpulBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.rocket_launch_outlined, color: context.simpulAccent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  loc.starterCardTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  loc.starterCardBody,
+                  style: const TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (onChat != null)
+                      FilledButton.icon(
+                        key: const Key('btn-starter-chat'),
+                        onPressed: onChat,
+                        icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                        label: Text(loc.starterCardChat),
+                      ),
+                    if (onProvider != null)
+                      OutlinedButton.icon(
+                        key: const Key('btn-starter-provider'),
+                        onPressed: onProvider,
+                        icon: const Icon(Icons.key, size: 16),
+                        label: Text(loc.starterCardProvider),
+                      ),
+                    if (onHelp != null)
+                      TextButton(
+                        key: const Key('btn-starter-help'),
+                        onPressed: onHelp,
+                        child: Text(loc.starterCardHelp),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (onDismiss != null)
+            IconButton(
+              key: const Key('btn-starter-dismiss'),
+              tooltip: loc.starterCardDismiss,
+              icon: const Icon(Icons.close, size: 18),
+              onPressed: onDismiss,
+            ),
+        ],
+      ),
     );
   }
 }

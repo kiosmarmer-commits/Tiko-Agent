@@ -422,9 +422,37 @@ Future<void> main(List<String> argv) async {
   }
   final rest = parsed.rest;
   if (rest.isEmpty) {
-    stdout.write(_usage);
-    exitCode = 2;
-    return;
+    // UIUX-NEWUSER: `tiko` tanpa argumen bukan lagi error bagi pengguna
+    // baru — tanpa config + TTY membuka wizard setup interaktif; dengan
+    // config + TTY menampilkan usage plus tips; non-TTY tetap perilaku
+    // lama (usage + exit 2) agar pipeline tidak berubah.
+    final decision = bareInvocationDecision(
+      configExists: File(configPath).existsSync(),
+      tty: stdin.hasTerminal,
+    );
+    switch (decision.action) {
+      case BareInvocationAction.runSetup:
+        stdout.writeln(
+          'Konfigurasi tidak ditemukan di ${p.absolute(configPath)}.',
+        );
+        stdout.writeln('Menjalankan setup interaktif... (Ctrl+C untuk batal)');
+        await _setup(configPath, const ['--interactive']);
+        return;
+      case BareInvocationAction.showUsageWithTips:
+        stdout.write(_usage);
+        stdout
+          ..writeln()
+          ..writeln(
+            'Tips: `tiko settings` mengubah konfigurasi, '
+            '`tiko help` daftar topik bantuan, '
+            '`tiko setup --interactive` wizard ulang.',
+          );
+        return;
+      case BareInvocationAction.legacyUsage:
+        stdout.write(_usage);
+        exitCode = decision.exitCode;
+        return;
+    }
   }
 
   final cmd = rest.first;

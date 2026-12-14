@@ -196,17 +196,24 @@ class _AutonomyCard extends StatelessWidget {
                 label: '${loc.autonomyProfileLabel}: '
                     '${profile == 'autopilot' ? loc.autonomyActive : loc.autonomyOff}',
                 status: profile == 'autopilot',
+                tooltip: loc.tooltipAutonomyProfile,
               ),
               _Pill(
                 label: '${loc.autonomyGodmodeLabel}: '
                     '${godmode ? loc.autonomyActive : loc.autonomyOff}',
                 status: godmode,
+                tooltip: loc.tooltipAutonomyGodmode,
               ),
-              _Pill(label: '${loc.autonomyPermissionModeLabel}: $mode', status: true),
+              _Pill(
+                label: '${loc.autonomyPermissionModeLabel}: $mode',
+                status: true,
+                tooltip: loc.tooltipAutonomyPermissionMode,
+              ),
               if (channel.isNotEmpty)
                 _Pill(
                   label: '${loc.autonomyReportChannelLabel}: $channel',
                   status: true,
+                  tooltip: loc.tooltipAutonomyReportChannel,
                 ),
             ],
           ),
@@ -405,15 +412,20 @@ class _AuditCard extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.status});
+  const _Pill({required this.label, required this.status, this.tooltip});
 
   final String label;
   final bool status;
 
+  /// UIUX-NEWUSER: penjelasan singkat istilah otonomi (profile, godmode,
+  /// permission mode, report channel) — bantu pengguna baru memahami arti
+  /// tiap pill tanpa harus membuka dokumentasi. Null = tanpa tooltip.
+  final String? tooltip;
+
   @override
   Widget build(BuildContext context) {
     final color = status ? context.simpulSuccess : context.simpulMuted;
-    return Container(
+    final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
@@ -423,5 +435,7 @@ class _Pill extends StatelessWidget {
           style: TextStyle(
               color: color, fontSize: 11, fontWeight: FontWeight.w600)),
     );
+    if (tooltip == null || tooltip!.isEmpty) return pill;
+    return Tooltip(message: tooltip!, child: pill);
   }
 }

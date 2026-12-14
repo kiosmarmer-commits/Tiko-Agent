@@ -246,4 +246,27 @@ void main() {
       expect(chatCompleter('/x', '/x'), isEmpty);
     });
   });
+
+  group('bareInvocationDecision (UIUX-NEWUSER)', () {
+    test('config hilang + TTY: jalankan setup interaktif', () {
+      final d = bareInvocationDecision(configExists: false, tty: true);
+      expect(d.action, BareInvocationAction.runSetup);
+      expect(d.exitCode, 0);
+    });
+
+    test('config ada + TTY: usage plus tips, exit 0', () {
+      final d = bareInvocationDecision(configExists: true, tty: true);
+      expect(d.action, BareInvocationAction.showUsageWithTips);
+      expect(d.exitCode, 0);
+    });
+
+    test('non-TTY: perilaku lama (usage + exit 2)', () {
+      final noConfig = bareInvocationDecision(configExists: false, tty: false);
+      final withConfig = bareInvocationDecision(configExists: true, tty: false);
+      expect(noConfig.action, BareInvocationAction.legacyUsage);
+      expect(noConfig.exitCode, 2);
+      expect(withConfig.action, BareInvocationAction.legacyUsage);
+      expect(withConfig.exitCode, 2);
+    });
+  });
 }

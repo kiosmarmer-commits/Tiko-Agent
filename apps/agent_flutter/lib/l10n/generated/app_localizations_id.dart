@@ -4669,4 +4669,119 @@ class AppLocalizationsId extends AppLocalizations {
     return 'Laporan otonom masuk pada $at';
   }
 
+  @override
+  String get onboardingFirstMessage {
+    return 'Kirim pesan pertama';
+  }
+
+  @override
+  String get onboardingIntroPrompt {
+    return 'Halo! Perkenalkan dirimu dan jelaskan singkat apa yang bisa kamu lakukan untuk saya.';
+  }
+
+  @override
+  String get onboardingProviderDemo {
+    return 'Lewati — coba tanpa API key (mode demo)';
+  }
+
+  @override
+  String get starterDemoNoKey {
+    return 'Jalankan mode demo tanpa API key — tunjukkan contoh apa yang bisa kamu lakukan.';
+  }
+
+  @override
+  String get starterWebPrompt {
+    return 'Cari berita AI terbaru di web, lalu rangkum dalam 5 poin.';
+  }
+
+  @override
+  String get starterMemoryPrompt {
+    return 'Apa yang kamu ingat dari percakapan kita sebelumnya?';
+  }
+
+  @override
+  String get starterSchedulePrompt {
+    return 'Buatkan pengingat harian jam 09.00 untuk cek email.';
+  }
+
+  @override
+  String get starterCapabilitiesPrompt {
+    return 'Apa saja yang bisa kamu lakukan? Sebutkan 5 contoh singkat.';
+  }
+
+  @override
+  String get attachWorkspaceTitle {
+    return 'Lampirkan file dari workspace';
+  }
+
+  @override
+  String get attachWorkspaceHint {
+    return 'Ketik awalan path untuk mencari, lalu pilih file (disisipkan sebagai @file:)';
+  }
+
+  @override
+  String get attachWorkspaceEmpty {
+    return 'Tidak ada file yang cocok';
+  }
+
+  @override
+  String get starterCardTitle {
+    return 'Mulai di sini';
+  }
+
+  @override
+  String get starterCardBody {
+    return 'Tiga langkah cepat: mulai chat, hubungkan provider AI, atau pelajari pintasan.';
+  }
+
+  @override
+  String get starterCardChat {
+    return 'Buka Chat';
+  }
+
+  @override
+  String get starterCardProvider {
+    return 'Hubungkan provider AI';
+  }
+
+  @override
+  String get starterCardHelp {
+    return 'Pintasan & bantuan';
+  }
+
+  @override
+  String get starterCardDismiss {
+    return 'Jangan tampilkan lagi';
+  }
+
+  @override
+  String get openLogs {
+    return 'Buka log';
+  }
+
+  @override
+  String get tooltipAutonomyProfile {
+    return 'Profil otonomi: autopilot menjalankan misi otomatis; off berarti setiap aksi berisiko butuh persetujuan Anda.';
+  }
+
+  @override
+  String get tooltipAutonomyGodmode {
+    return 'Godmode melewati persetujuan untuk semua tool — hanya untuk lingkungan terisolasi.';
+  }
+
+  @override
+  String get tooltipAutonomyPermissionMode {
+    return 'Mode izin efektif saat ini (auto/guided/ask/deny).';
+  }
+
+  @override
+  String get tooltipAutonomyReportChannel {
+    return 'Kanal tujuan laporan hasil misi otonom.';
+  }
+
+  @override
+  String get tooltipMissionReports {
+    return 'Hasil misi otonom terbaru; isi lengkap tersedia di halaman Events dan log.';
+  }
+
 }

@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../ui/capability_status_view.dart';
 import '../ui/provider_config_wizard.dart';
+import '../ui/shortcut_cheatsheet.dart';
 import '../ui/theme.dart';
 
 /// P0.3 (Fase F): wizard onboarding first-run — menjelaskan arsitektur
@@ -14,6 +15,10 @@ import '../ui/theme.dart';
 ///
 /// GUI-P0: langkah opsional "Hubungkan provider AI" (hanya bila
 /// [onSetupProvider] tersedia) membuka wizard provider — bisa dilewati.
+///
+/// UIUX-NEWUSER: [onStartChat] bila tersedia menambah CTA "Kirim pesan
+/// pertama" pada langkah terakhir — wizard berakhir dengan aksi nyata
+/// (prefill composer chat dengan prompt intro) alih-alih sekadar tutup.
 Future<void> maybeShowOnboardingWizard(
   BuildContext context, {
   required bool onboardingDone,
@@ -24,6 +29,7 @@ Future<void> maybeShowOnboardingWizard(
   List<ProviderPresetInfo> presets = const [],
   Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
       onTestProvider,
+  Future<void> Function(String prompt)? onStartChat,
 }) async {
   if (onboardingDone || caps == null) return;
   await showDialog<void>(
@@ -35,6 +41,7 @@ Future<void> maybeShowOnboardingWizard(
       onSetupProvider: onSetupProvider,
       presets: presets,
       onTestProvider: onTestProvider,
+      onStartChat: onStartChat,
     ),
   );
 }
@@ -46,6 +53,7 @@ class _OnboardingWizard extends StatefulWidget {
     this.onSetupProvider,
     this.presets = const [],
     this.onTestProvider,
+    this.onStartChat,
   });
 
   final CapabilitySnapshot caps;
@@ -55,6 +63,7 @@ class _OnboardingWizard extends StatefulWidget {
   final List<ProviderPresetInfo> presets;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
       onTestProvider;
+  final Future<void> Function(String prompt)? onStartChat;
 
   @override
   State<_OnboardingWizard> createState() => _OnboardingWizardState();
@@ -138,8 +147,30 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
         if (_step == 2 && _hasProviderStep)
           TextButton(
             onPressed: () => setState(() => _step = 3),
-            child: Text(loc.onboardingProviderSkip),
+            child: Text(widget.caps.defaultProviderMock
+                ? loc.onboardingProviderDemo
+                : loc.onboardingProviderSkip),
           ),
+        if (_step == _lastStep && widget.onStartChat != null) ...[
+          FilledButton.tonal(
+            key: const Key('onboarding-first-message'),
+            onPressed: () async {
+              final startChat = widget.onStartChat;
+              if (startChat == null) return;
+              final navigator = Navigator.of(context);
+              await widget.onComplete();
+              if (!mounted) return;
+              navigator.pop();
+              await startChat(loc.onboardingIntroPrompt);
+            },
+            child: Text(loc.onboardingFirstMessage),
+          ),
+          TextButton(
+            key: const Key('onboarding-shortcuts'),
+            onPressed: () => showShortcutCheatSheet(context),
+            child: Text(loc.shortcutsTitle),
+          ),
+        ],
         FilledButton(
           onPressed: () async {
             if (_step < _lastStep) {

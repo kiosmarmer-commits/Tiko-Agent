@@ -13,6 +13,17 @@ wajib.
 
 ### Added
 
+- **UI/UX pengguna baru (docs/74)**: onboarding berakhir dengan CTA
+  "Kirim pesan pertama" (prefill composer via draft + route chat),
+  starter prompt kontekstual dari status kapabilitas (demo tanpa key,
+  web, memory, schedule), kartu "Mulai di sini" di dashboard dengan
+  dismiss permanen (setting baru `ui.showStarterCard`, default on),
+  default `ui.advancedMode` menjadi `false` (Simple mode untuk pengguna
+  baru; pengguna lama tidak terpengaruh), `tiko` tanpa argumen membuka
+  setup interaktif saat config hilang (TTY) atau tips singkat exit 0
+  (non-TTY tetap usage + exit 2), tombol lampirkan file workspace
+  (sisip token `@file:`), tombol cheatsheet di header chat & onboarding,
+  tombol "Buka log" di banner offline chat, dan tooltip istilah otonomi.
 - **Meta Catalog resmi `meta_catalog` + draft listing 9 marketplace
   `listing_draft` (docs/73, default off)**: jalur A — katalog produk
   Commerce Platform Meta (`items_batch` maks 5000, harga `"<angka>
