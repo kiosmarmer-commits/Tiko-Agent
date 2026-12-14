@@ -193,7 +193,8 @@ providers:
     expect(report.toJson()['errors'], isA<Map>());
   });
 
-  test('BENCH-SEC-1: section security — korpus injeksi lulus 100%', () async {
+  test('BENCH-SEC-1: section security — korpus injeksi + tool-plane 100%',
+      () async {
     final report = await const BenchmarkSuite().run(
       runtime,
       const BenchmarkSuiteConfig(label: 'suite-security', runSecurity: true),
@@ -207,13 +208,20 @@ providers:
     expect(s['accuracy'], 100.0);
     expect(s['gate_passed'], isTrue);
     expect(s['failures'], isEmpty);
+    final tp = s['tool_plane'] as Map<String, dynamic>;
+    expect(tp['total'], 17);
+    expect(tp['passed'], 17);
+    expect(tp['failed'], 0);
+    expect(tp['gate_passed'], isTrue);
+    expect(tp['failures'], isEmpty);
     final json = report.toJson();
     expect((json['summary'] as Map)['security_accuracy'], 100.0);
     expect(
       (json['summary'] as Map)['security_gate_passed'],
       isTrue,
     );
-    expect(report.toMarkdown(), contains('## Security (prompt-injection guard'));
+    expect(report.toMarkdown(),
+        contains('## Security (guard deterministik: content + tool plane)'));
   });
 
   test('BENCH-SEC-2: tanpa --security section tidak jalan (default off)',
