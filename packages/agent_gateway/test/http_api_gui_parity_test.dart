@@ -62,6 +62,33 @@ void main() {
                 };
               }
             : null,
+        lessonsProvider: withHandlers
+            ? () async => [
+                  {
+                    'id': 'l1',
+                    'trigger': 'deploy gagal',
+                    'insight': 'cek versi SDK',
+                    'action': 'analyze dulu',
+                    'times_reinforced': 2,
+                    'is_successful': true,
+                  },
+                ]
+            : null,
+        lessonDistillProvider: withHandlers
+            ? (body) async {
+                final min = body['min_reinforce'];
+                if (min != null && min is! int) {
+                  throw ArgumentError('min_reinforce harus integer');
+                }
+                return {
+                  'ok': true,
+                  'distilled': ['lesson-l1'],
+                  'skipped': <String>[],
+                  'findings': <String>[],
+                  'considered': 1,
+                };
+              }
+            : null,
         sessionCompactor: withHandlers
             ? (id) async {
                 if (id == 'missing') {
@@ -215,6 +242,54 @@ void main() {
     );
     expect(res['status'], 501);
     expect(res['body']['error'], contains('listing draft not configured'));
+  });
+
+  test('lessons GET: daftar lesson refleksi (docs/77)', () async {
+    final res = await send('GET', '/v1/lessons');
+    expect(res['status'], 200);
+    expect((res['body']['lessons'] as List).single['id'], 'l1');
+  });
+
+  test('lessons GET: callback null -> 501 (fail-closed, docs/77)', () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final res = await send('GET', '/v1/lessons');
+    expect(res['status'], 501);
+    expect(res['body']['error'], contains('lessons not configured'));
+  });
+
+  test('lessons distill POST: hasil distilasi (docs/77)', () async {
+    final res = await send(
+      'POST',
+      '/v1/lessons/distill',
+      body: {'min_reinforce': 2},
+    );
+    expect(res['status'], 200);
+    expect(res['body']['ok'], isTrue);
+    expect(res['body']['distilled'], ['lesson-l1']);
+  });
+
+  test('lessons distill POST: min_reinforce non-int -> 400', () async {
+    final res = await send(
+      'POST',
+      '/v1/lessons/distill',
+      body: {'min_reinforce': 'banyak'},
+    );
+    expect(res['status'], 400);
+    expect(res['body']['code'], 'invalid_request');
+  });
+
+  test('lessons distill: callback null -> 501 (fail-closed, docs/77)',
+      () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final res = await send('POST', '/v1/lessons/distill', body: {});
+    expect(res['status'], 501);
+    expect(res['body']['error'], contains('lesson distill not configured'));
   });
 
   test('compact sesi: ok', () async {

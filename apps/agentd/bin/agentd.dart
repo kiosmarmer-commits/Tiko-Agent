@@ -2029,6 +2029,20 @@ Future<void> main(List<String> args) async {
           }
           return Map<String, dynamic>.from(decoded);
         },
+        lessonsProvider: () async => [
+          // docs/77 — paritas `/lessons` TUI: daftar lesson refleksi.
+          for (final lesson in rt.reflectionEngine?.all ?? const [])
+            Map<String, dynamic>.from(lesson.toJson()),
+        ],
+        lessonDistillProvider: (body) async {
+          // docs/77 — REST distilasi lesson → draft skill (opsi
+          // `min_reinforce`, default 1). Deterministik, hasil draft.
+          return rt.distillLessonSkills(
+            minReinforce: body['min_reinforce'] is int
+                ? body['min_reinforce'] as int
+                : null,
+          );
+        },
         sessionCompactor: (id) async {
           final exists = (await rt.sessions.list()).any((s) => s.id == id);
           if (!exists) {

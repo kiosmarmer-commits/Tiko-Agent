@@ -42,6 +42,7 @@ export 'src/self_evolution.dart';
 export 'src/dgm_archive.dart';
 export 'src/auto_curriculum.dart';
 export 'src/reflection_loop.dart';
+export 'src/lesson_skill_bridge.dart';
 export 'src/memory_nudge.dart';
 export 'src/turn_redirect.dart';
 export 'src/team_tool.dart';

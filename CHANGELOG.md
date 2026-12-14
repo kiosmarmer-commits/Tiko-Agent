@@ -19,6 +19,13 @@ wajib.
 
 ### Added
 
+- **Jembatan "Lessons → Skills" (docs/77)**: `LessonSkillBridge`
+  mendistilasi lesson refleksi yang cukup diperkuat menjadi draft skill
+  `lesson-<id>` di skillsRoot (deterministik, tanpa LLM, cap 25,
+  fail-closed, validasi parser+validator). Opt-in otomatis via
+  `agent.lesson_skills: true` di akhir `reflectOnTurn`; manual via
+  endpoint `GET /v1/lessons` + `POST /v1/lessons/distill` (fail-closed 501)
+  dan TUI `/lessons [distill]` (lokal + remote `TikoRemoteClient`).
 - **Paritas slash command TUI (docs/76)**: enam perintah baru —
   `/insights [hari]`, `/history [n]`, `/memory <query>`, `/skills`,
   `/pause [alasan]`, `/resume` — ditangani mode lokal (`rt.*`) dan remote

@@ -1635,6 +1635,7 @@ class TikoConfig {
     this.voice = const VoiceCfg(),
     this.meta = const MetaCfg(),
     this.agentListingDraft = false,
+    this.agentLessonSkills = false,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
@@ -2067,6 +2068,12 @@ class TikoConfig {
   /// (`agent.listing_draft`, default false): paket listing semi-otomasi
   /// untuk 9 marketplace + deep link. Tanpa ini tool tidak terdaftar.
   final bool agentListingDraft;
+
+  /// docs/77 — opt-in jembatan "Lessons → Skills"
+  /// (`agent.lesson_skills`, default false): lesson refleksi yang cukup
+  /// diperkuat didistilasi menjadi draft skill di skillsRoot. Tanpa ini
+  /// distilasi hanya lewat endpoint/`/lessons distill` manual.
+  final bool agentLessonSkills;
 
   /// Hermes-parity `container_persistent`: keep one hardened docker container
   /// alive and dispatch commands via `docker exec` so state (cwd, installed
@@ -4070,6 +4077,9 @@ class TikoConfig {
       meta: _parseMeta(root),
       agentListingDraft: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['listing_draft'] == true
+          : false,
+      agentLessonSkills: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['lesson_skills'] == true
           : false,
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false

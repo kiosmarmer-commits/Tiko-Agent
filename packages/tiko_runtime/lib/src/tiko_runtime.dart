@@ -69,6 +69,7 @@ import 'approval_ledger.dart';
 import 'resource_monitor.dart';
 import 'offline_queue.dart';
 import 'reflection_loop.dart';
+import 'lesson_skill_bridge.dart';
 import 'kanban_board.dart';
 import 'self_learning_engine.dart';
 import 'ab_skill_trial.dart';
@@ -508,6 +509,14 @@ class TikoRuntime {
 
   /// Reflection stage of the self-improving loop; null when disabled.
   final ReflectionEngine? reflectionEngine;
+
+  /// docs/77 — bridge Lessons → Skills (lazy; dibuat saat pertama dipakai).
+  LessonSkillBridge? _lessonSkillBridge;
+  LessonSkillBridge get lessonSkillBridge =>
+      _lessonSkillBridge ??= LessonSkillBridge(
+        skillsRoot: skillsRoot,
+        skills: skills,
+      );
 
   /// Immutable workspace persona (SOUL.md); null when the file is absent.
   final String? personaPrompt;
@@ -3472,6 +3481,22 @@ class TikoRuntime {
     ));
     events.emit('skill.rolled_back', result.toJson()..['actor'] = actor);
     return result;
+  }
+
+  /// docs/77 — distilasi lesson refleksi menjadi draft skill.
+  ///
+  /// Dipanggil otomatis di akhir `reflectOnTurn` bila
+  /// `agent.lesson_skills` aktif, atau manual via REST
+  /// `POST /v1/lessons/distill` dan TUI `/lessons distill`.
+  /// Deterministik, tanpa LLM; hasil selalu draft (human-in-the-loop).
+  Future<Map<String, dynamic>> distillLessonSkills({int? minReinforce}) async {
+    if (_closed) throw StateError('runtime is closed');
+    final result = await lessonSkillBridge.distill(
+      minReinforce: minReinforce ?? 1,
+      lessons: reflectionEngine?.all ?? const <Lesson>[],
+    );
+    events.emit('reflection.skills_distilled', result.toJson());
+    return result.toJson();
   }
 
   Map<String, dynamic> providerHealth() => _router.healthSnapshot();

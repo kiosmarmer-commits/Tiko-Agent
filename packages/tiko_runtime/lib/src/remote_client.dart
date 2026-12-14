@@ -140,6 +140,23 @@ class TikoRemoteClient {
   Future<List<Map<String, dynamic>>> skills() =>
       _requestList('/v1/skills', key: 'skills');
 
+  /// Daftar lesson refleksi `GET /v1/lessons` (docs/77, paritas `/lessons`
+  /// TUI lokal). Melempar HttpException bila daemon lama tidak punya
+  /// endpoint — pemanggil menampilkan pesan error.
+  Future<List<Map<String, dynamic>>> lessons() =>
+      _requestList('/v1/lessons', key: 'lessons');
+
+  /// Distilasi lesson refleksi menjadi draft skill `POST
+  /// /v1/lessons/distill` (docs/77, paritas `/lessons distill` TUI lokal).
+  Future<Map<String, dynamic>> distillLessons({int? minReinforce}) async {
+    final json = await _requestJson(
+      'POST',
+      '/v1/lessons/distill',
+      body: {if (minReinforce != null) 'min_reinforce': minReinforce},
+    );
+    return json ?? const <String, dynamic>{};
+  }
+
   /// ESTOP runtime `POST /v1/estop` (docs/76, paritas `/pause`/`/resume`):
   /// engage wajib menyertakan [reason]; release tanpa reason.
   Future<Map<String, dynamic>> estop(bool engaged, {String? reason}) async {

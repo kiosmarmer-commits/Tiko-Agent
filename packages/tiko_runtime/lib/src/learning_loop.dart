@@ -335,5 +335,15 @@ class _LearningLoop {
         'count': result.newLessons.length,
       });
     }
+    // docs/77 — best-effort: distilasi lesson menjadi draft skill bila
+    // `agent.lesson_skills` aktif. Kegagalan tidak pernah menggagalkan
+    // refleksi itu sendiri (fail-closed).
+    if (_rt.config.agentLessonSkills) {
+      try {
+        await _rt.distillLessonSkills();
+      } catch (e) {
+        stderr.writeln('runtime: lesson skill distill gagal: $e');
+      }
+    }
   }
 }
