@@ -347,7 +347,7 @@ class _AgentAppState extends State<AgentApp> {
               _applySettings(settings.copyWith(onboardingDone: true)),
           onSetupProvider: (body) => _upsertProviderConfig(body, silent: true),
           onTestProvider: (body) => repo.testProviderConnection(body),
-          onStartChat: (prompt) {
+          onStartChat: (prompt) async {
             // UIUX-NEWUSER: CTA "Kirim pesan pertama" — prefill composer
             // dengan prompt intro lalu pindah ke route chat.
             chat.drafts[sessionKey] = prompt;

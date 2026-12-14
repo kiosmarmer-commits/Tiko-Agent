@@ -80,7 +80,10 @@ ke perilaku lama), tanpa dependensi baru, semua string lewat l10n (id/en).
 
 - Banner offline chat: tombol "Buka log" (`btn-banner-logs`, bila
   `onOpenLogs` tersedia) → route log — pengguna baru tahu ke mana melihat
-  saat daemon tidak terjangkau.
+  saat daemon tidak terjangkau. Sekaligus perbaikan z-order: banner kini
+  dirender SETELAH daftar pesan dalam Stack — sebelumnya banner berada di
+  bawah ListView sehingga tombol reconnect di banner tidak bisa disentuh
+  (tap terserap scrollable); kini tombol banner berfungsi.
 - Tooltip istilah otonomi: `_Pill` di `security_view.dart` menerima
   `tooltip` opsional; 4 pill kartu otonomi (profile, godmode, permission
   mode, report channel) memakai `tooltipAutonomy*`; judul "Laporan otonom

@@ -729,6 +729,13 @@ class _ChatPageState extends State<ChatPage> {
               ? _buildEmptyChat(context, chat)
               : Stack(
                   children: [
+                    ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _searchMatches.length,
+                      itemBuilder: (context, i) =>
+                          _buildMessageItem(context, chat, _searchMatches[i]),
+                    ),
                     if (!chat.online)
                       Positioned(
                         left: 12,
@@ -802,13 +809,6 @@ class _ChatPageState extends State<ChatPage> {
                           ),
                         ),
                       ),
-                    ListView.builder(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _searchMatches.length,
-                      itemBuilder: (context, i) =>
-                          _buildMessageItem(context, chat, _searchMatches[i]),
-                    ),
                     if (_showJumpToBottom)
                       Positioned(
                         right: 16,
