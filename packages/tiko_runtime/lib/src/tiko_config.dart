@@ -1549,6 +1549,7 @@ class TikoConfig {
     this.agentIdeIntegration = false,
     this.agentComputerUse = false,
     this.agentDbSearchPaths = const [],
+    this.agentMemoryAmem = false,
     this.agentRagHyde = false,
     this.agentPlanExecute = false,
     this.agentPlanThenExecute = false,
@@ -2046,6 +2047,11 @@ class TikoConfig {
   /// default false). Bila aktif, tool `computer_use` terdaftar dengan risk
   /// `high` (approval PermissionGate tetap wajib per aksi).
   final bool agentComputerUse;
+
+  /// docs/70 — opt-in tool `memory_amem` (`agent.memory_amem`, default
+  /// false): graph memori A-Mem self-organizing di workspace. Tanpa ini
+  /// tool tidak terdaftar (fail-closed, nol regresi).
+  final bool agentMemoryAmem;
 
   /// R7 (docs/22) — allowlist file database SQLite untuk tool `db_search`
   /// (`agent.db_search_paths`, default kosong = tool menolak semua path).
@@ -3873,6 +3879,9 @@ class TikoConfig {
       agentComputerUse:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['computer_use'] == true,
+      agentMemoryAmem:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['memory_amem'] == true,
       agentDbSearchPaths:
           root['agent'] is YamlMap
               ? strList((root['agent'] as YamlMap)['db_search_paths'], const [])

@@ -252,6 +252,42 @@ token lama, lalu me-replay request sekali dengan token baru. Guard
 batas bila server tetap menolak — request berikutnya gagal dengan 403
 yang diteruskan apa adanya. Tidak perlu konfigurasi tambahan.
 
+### 3.10 http + XAA / Cross App Access (leg-2, `id_jag`)
+
+Untuk server di balik IdP enterprise (pola
+[draft-ietf-oauth-cross-app-access](https://datatracker.ietf.org/doc/draft-ietf-oauth-cross-app-access/)):
+**Leg 1** — ID-JAG (Identity Assertion Authorization Grant, JWT singkat)
+diterbitkan IdP enterprise; Tiko tidak pernah meminta kredensial IdP
+mentah — ID-JAG disediakan operator via SecretRef. **Leg 2** — Tiko
+menukar ID-JAG di authorization server resource:
+
+```yaml
+mcp:
+  servers:
+    - id: acme-enterprise
+      type: http
+      url: https://mcp.acme.example/mcp
+      oauth:
+        grant_type: id_jag
+        token_url: https://as.acme.example/token   # resource AS
+        client_id: tiko-app
+        id_jag: env:TIKO_ID_JAG                    # dari IdP enterprise
+        scopes: [read]
+      allow: [search]
+      risk: high
+```
+
+Grant yang dikirim: `grant_type =
+urn:ietf:params:oauth:grant-type:id-jag` + `assertion` + `client_id` +
+`resource` (RFC 8707). Token di-cache sampai `expires_in`; `invalidate()`
+memaksa penukaran ulang (ID-JAG baru dari operator). Autentikasi klien
+di resource AS: `auth_method: none|post|basic` (default `none`).
+
+Selain itu, alur `authorization_code` kini **memvalidasi `iss`
+(RFC 9207)** pada authorization response terhadap issuer dari metadata
+AS (RFC 8414); tanpa metadata, origin endpoint otorisasi dipakai —
+ketidakcocokan gagal fail-closed (`iss_mismatch`, mix-up defense).
+
 ## 4. Verifikasi
 
 - Parser config: `packages/tiko_runtime/test/tiko_config_test.dart`
@@ -279,6 +315,12 @@ tidak menghalangi kompatibilitas:
 - CIMD diuji terhadap draft
   (draft-ietf-oauth-client-id-metadata-document); penomoran RFC final
   bisa berubah bila spec diumumkan resmi.
+- XAA didukung **leg-2 saja** (`id_jag` grant di resource AS, §3.10).
+  Leg-1 (penerbitan ID-JAG oleh IdP enterprise) berada di luar Tiko —
+  ID-JAG disediakan operator via SecretRef; ID-JAG singkat (~5 menit)
+  berarti penukaran ulang berkala butuh mekanisme operator.
+- RFC 9207 `iss` divalidasi hanya bila authorization server mengirimnya
+  (server yang tidak mengirim tidak bisa divalidasi — perilaku spec).
 
 ## 6. Referensi
 

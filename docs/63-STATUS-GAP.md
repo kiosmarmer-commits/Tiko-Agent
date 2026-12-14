@@ -42,13 +42,24 @@ default.
   arXiv 2504.19793 ToolHijacker) — content + tool-plane deterministik
   **selesai** (docs/65: section `security`, gate 100%); eval tool-plane
   lewat agent loop penuh / `McpEvalHarness` (docs/35) masih terbuka.
-- Spesifikasi MCP yang belum didukung (docs/36): CIMD, XAA, RFC 8707 resource
-  indicators, validasi `iss` RFC 9207 (changelog 2025-11-25 & 2026-07-28).
-- Memori: A-Mem (arXiv 2502.12110) self-organizing notes dan konsolidasi gaya
-  Mem0 (arXiv 2504.19413) di atas layer memori ada; audit terhadap survey
-  arXiv 2512.13564.
-- Workflow memory dari trajectory sukses (arXiv 2409.07429) sebagai ekstensi
-  `tiko skills distill` (docs/32).
+- Spesifikasi MCP yang belum didukung (docs/36): **selesai untuk bagian
+  OAuth** (docs/36 §5 & §3.10) — CIMD sudah didukung lebih dulu; RFC 8707
+  resource indicators sudah ada; validasi `iss` RFC 9207 (mix-up defense)
+  selesai; XAA (`grant_type=urn:ietf:params:oauth:grant-type:id-jag`)
+  didukung untuk leg-2 (leg-1 IdP↔aggregator berada di luar Tiko, jelas
+  didokumentasikan).
+- Memori: A-Mem (arXiv 2502.12110) self-organizing notes **implemented**
+  (`agent.memory_amem` default off, tool `memory_amem`, docs/70 —
+  empat mekanisme inti paper dengan scoring deterministik, batasan
+  tanpa embedding dijelaskan jujur §3 docs/70); audit terhadap survey
+  arXiv 2512.13564 selesai (docs/70 §3); konsolidasi gaya Mem0 tetap
+  sebagai provider cloud (`agent_memory`). Sisa: retrieval multi-hop
+  LLM + eval LongMemEval angka (GAP-6).
+- Workflow memory dari trajectory sukses (arXiv 2409.07429) sebagai
+  ekstensi `tiko skills distill` — **sudah implemented** sejak docs/32
+  (`packages/agent_core/lib/src/skill_distill.dart`, CLI `tiko skills
+  distill`); yang masih terbuka hanya GAP-7 (dataset distilasi pertama
+  dari trajectory produksi).
 
 ## 5. Cara mengukur sebelum/sesudah perbaikan
 

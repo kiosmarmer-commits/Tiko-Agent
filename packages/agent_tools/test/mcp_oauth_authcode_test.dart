@@ -173,6 +173,7 @@ void main() {
       bool useDiscovery = false,
       bool usePkce = true,
       String? scope,
+      String? issParam,
     }) =>
         McpOAuthAuthorizationCode(
           McpOAuthAuthorizationCodeConfig(
@@ -190,10 +191,11 @@ void main() {
           clock: _FakeClock().now,
           onAuthorizeUrl: (url) {
             // Host/test menyuntik redirect: ambil state dari URL otorisasi,
-            // lalu lengkapi dengan code.
+            // lalu lengkapi dengan code (dan iss RFC 9207 bila diminta).
             final injected = url.replace(queryParameters: {
               ...url.queryParameters,
               'code': 'good-code',
+              if (issParam != null) 'iss': issParam,
             });
             Future<void>.microtask(() => oauthUnderTest.completeCallback(injected));
           },
@@ -601,6 +603,68 @@ void main() {
       expect(lastAuthorize, isNotNull);
     });
   });
+
+
+    group('RFC 9207 iss (mix-up defense)', () {
+      late _FakeOAuthServer fake;
+      final persisted = <Map<String, dynamic>>[];
+
+      setUp(() async {
+        fake = _FakeOAuthServer();
+        persisted.clear();
+        addTearDown(fake.close);
+      });
+
+      late McpOAuthAuthorizationCode oauthUnderTest;
+
+      McpOAuthAuthorizationCode buildWithIss({required String? issParam}) {
+        final oauth = McpOAuthAuthorizationCode(
+          McpOAuthAuthorizationCodeConfig(
+            serverUrl: '${fake.base}/mcp',
+            authorizationUrl: '${fake.base}/as/authorize',
+            tokenUrl: '${fake.base}/as/token',
+            clientId: 'conf-client',
+            clientSecret: 'conf-secret',
+            redirectPort: 19999,
+            useDiscovery: false,
+          ),
+          clock: _FakeClock().now,
+          onAuthorizeUrl: (url) {
+            final injected = url.replace(queryParameters: {
+              ...url.queryParameters,
+              'code': 'good-code',
+              if (issParam != null) 'iss': issParam,
+            });
+            Future<void>.microtask(
+                () => oauthUnderTest.completeCallback(injected));
+          },
+          persistOverride: (tokens) async => persisted.add(tokens),
+          loadOverride: () async => persisted.isEmpty ? null : persisted.last,
+          openBrowser: false,
+        );
+        oauthUnderTest = oauth;
+        return oauth;
+      }
+
+      test('iss cocok dengan endpoint otorisasi (origin sama) → alur jalan',
+          () async {
+        final oauth = buildWithIss(issParam: '${fake.base}/as');
+        final token = await oauth.token();
+        expect(token, startsWith('at-'));
+      });
+
+      test('iss berbeda → McpOAuthFlowException code iss_mismatch (fail-closed)',
+          () async {
+        final oauth = buildWithIss(issParam: 'https://evil.example/as');
+        await expectLater(
+          oauth.token(),
+          throwsA(isA<McpOAuthFlowException>()
+              .having((e) => e.code, 'code', 'iss_mismatch')),
+        );
+        expect(persisted, isEmpty);
+      });
+    });
+
 }
 
 class _FakeClock {
@@ -608,6 +672,7 @@ class _FakeClock {
   DateTime now() => _now;
   void advance(Duration d) => _now = _now.add(d);
 }
+
 
 class _DeterministicRandom implements Random {
   _DeterministicRandom(this._seed);

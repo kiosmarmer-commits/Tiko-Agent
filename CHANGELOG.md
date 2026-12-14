@@ -13,6 +13,19 @@ wajib.
 
 ### Added
 
+- **MCP OAuth: XAA (leg-2) + validasi `iss` RFC 9207 (docs/36 §3.10 &
+  §5)**: grant_type `id_jag` di config `oauth.*` — tukar ID-JAG assertion
+  menjadi access token via `POST grant_type=urn:ietf:params:oauth:grant-type:id-jag`
+  (cache + `expires_in` + `invalidate()`); validasi parameter `iss` pada
+  redirect authorization-code (mix-up defense) — mismatch → error
+  `iss_mismatch` fail-closed tanpa mem-persist token.
+
+- **Memori A-Mem self-organizing (docs/70, default off)**: config
+  `agent.memory_amem` + tool `memory_amem` (aksi add/search/related/
+  stats/remove) — empat mekanisme inti paper arXiv 2502.12110 (keyword,
+  context, link Jaccard dua arah, evolution) dengan scoring
+  deterministik tanpa LLM, state JSON di workspace `.amem/notes.json`.
+
 - **Lanjutan social-commerce (docs/69)**: unggah gambar LinkedIn kini
   didukung penuh via asset registration dua langkah
   (`POST /v2/assets?action=registerUpload` → PUT byte gambar → post
