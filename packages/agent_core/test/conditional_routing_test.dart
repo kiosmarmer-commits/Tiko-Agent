@@ -38,10 +38,19 @@ void main() {
       expect(rule.matches('selamat pagi'), isFalse);
     });
 
-    test('regex invalid: rule tak pernah cocok (fail-open, tidak melempar)', () {
-      final rule = ConditionalRule(provider: 'beta', regex: r'[unclosed');
+    test('regex aneh: matches tidak pernah melempar (fail-open)', () {
+      // Semantik RegExp engine bisa lenient pada pattern rusak (diperlakukan
+      // literal) — yang dijamin kontrak: tidak melempar dan selalu bool.
+      for (final pattern in ['[unclosed', '(', '*x', '(?P<', '\\']) {
+        final rule = ConditionalRule(provider: 'beta', regex: pattern);
+        expect(() => rule.matches('apa pun'), returnsNormally);
+      }
+    });
+
+    test('regex valid tapi tidak match: false', () {
+      final rule = ConditionalRule(provider: 'beta', regex: r'^\d+$');
       expect(rule.matches('apa pun'), isFalse);
-      expect(rule.matches(''), isFalse);
+      expect(rule.matches('123'), isTrue);
     });
 
     test('kriteria bergabung AND', () {

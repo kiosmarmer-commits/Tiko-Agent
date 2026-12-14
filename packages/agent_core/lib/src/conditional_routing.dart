@@ -45,13 +45,19 @@ class ConditionalRule {
   static RegExp? _compile(String? pattern) {
     if (pattern == null || pattern.trim().isEmpty) return null;
     try {
-      return RegExp(pattern, caseSensitive: false);
+      final re = RegExp(pattern, caseSensitive: false);
+      // Paksa kompilasi sekarang (sebagian pattern invalid baru terdeteksi
+      // saat eksekusi, bukan saat konstruksi).
+      re.hasMatch('');
+      return re;
     } catch (_) {
       return null;
     }
   }
 
-  /// True bila teks memenuhi semua kriteria rule. Never-raises.
+  /// True bila teks memenuhi semua kriteria rule. Never-raises: eksekusi
+  /// regex yang melempar (pattern eksotis) diperlakukan tidak cocok
+  /// (fail-open).
   bool matches(String text) {
     if (minLen != null && text.length < minLen!) return false;
     if (maxLen != null && text.length > maxLen!) return false;
@@ -60,7 +66,13 @@ class ConditionalRule {
       if (!text.toLowerCase().contains(phrase.toLowerCase())) return false;
     }
     final re = _regex;
-    if (re != null && !re.hasMatch(text)) return false;
+    if (re != null) {
+      try {
+        if (!re.hasMatch(text)) return false;
+      } catch (_) {
+        return false;
+      }
+    }
     return true;
   }
 }
