@@ -140,6 +140,11 @@ class AgentConfigApi {
     'agent.tool_result_cache_allowlist': 'list',
     'agent.adaptive_effort': 'bool',
     'agent.cache_accounting': 'bool',
+    // Router cascade host (docs/66): GAP-2 (docs/42).
+    'cascade.enabled': 'bool',
+    'cascade.cheap': 'string',
+    'cascade.verifier': 'string',
+    'cascade.expensive': 'string',
     'agent.credential_max_age_days': 'int:1:',
     'agent.delta_compaction_max_bullets': 'int:1:',
     'agent.daily_credit_limit_usd': 'num:0:',

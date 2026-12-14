@@ -881,6 +881,13 @@ class TikoRuntime {
           if (config.agentCacheAccounting)
             'cache': _cacheAccountant.snapshot(),
         },
+        // GAP-2 (docs/42, docs/66) — status router cascade host.
+        'cascade': {
+          'enabled': config.cascadeEnabled,
+          'cheap': config.cascadeCheap,
+          'verifier': config.cascadeVerifier,
+          'expensive': config.cascadeExpensive,
+        },
       };
 
   /// Fase 55 — voice wiring (docs/23 §5b.6): provider TTS dari config
@@ -3522,6 +3529,57 @@ class TikoRuntime {
 
   /// Provider instance by config id (for `tiko models` discovery).
   LlmProvider? providerById(String id) => _router.providers[id];
+
+  /// GAP-2 (docs/42, docs/66) — router cascade sadar-biaya di host:
+  /// `tiko cascade "<prompt>"` menjawab murah dulu, verifier menilai,
+  /// eskalasi hanya bila verdict `no`. Fail-closed pada config (cascade
+  /// nonaktif / provider id tidak dikenal melempar error jelas); di dalam
+  /// router fail-open (tanpa tier mahal, jawaban murah tetap dikembalikan).
+  /// Event `cascade.answered` bebas-konten (tanpa isi prompt/jawaban).
+  Future<CascadeOutcome> runCascade(String prompt) async {
+    if (_closed) throw StateError('runtime is closed');
+    final c = config;
+    if (!c.cascadeEnabled) {
+      throw StateError('cascade tidak aktif (cascade.enabled: false)');
+    }
+    final cheap = providerById(c.cascadeCheap);
+    if (cheap == null) {
+      throw StateError(
+          'provider cascade.cheap tidak ditemukan: "${c.cascadeCheap}"');
+    }
+    LlmProvider? verifier;
+    if (c.cascadeVerifier.isNotEmpty) {
+      verifier = providerById(c.cascadeVerifier);
+      if (verifier == null) {
+        throw StateError(
+            'provider cascade.verifier tidak ditemukan: "${c.cascadeVerifier}"');
+      }
+    }
+    LlmProvider? expensive;
+    if (c.cascadeExpensive.isNotEmpty) {
+      expensive = providerById(c.cascadeExpensive);
+      if (expensive == null) {
+        throw StateError(
+            'provider cascade.expensive tidak ditemukan: "${c.cascadeExpensive}"');
+      }
+    }
+    final router = CascadeRouter(
+      cheap: cheap,
+      verifier: verifier,
+      expensive: expensive,
+    );
+    final outcome = await router
+        .answer([ChatMessage(role: 'user', content: prompt)]);
+    try {
+      events.emit('cascade.answered', {
+        'escalated': outcome.escalated,
+        'attempts': outcome.attempts,
+        'verifier_verdict': outcome.verifierVerdict,
+        'provider_chain': outcome.providerChain,
+      });
+    } catch (_) {} // best-effort
+    return outcome;
+  }
 
   /// Admin view of memory facts. Unwraps the safety decorator so both
   /// SQLite and JSON fallback backends expose the same interface.
