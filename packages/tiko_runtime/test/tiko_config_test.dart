@@ -1443,5 +1443,65 @@ nous_portal:
         reason: 'secret mentah harus ditolak, wajib SecretRef env:',
       );
     });
+
+    test('social default off tanpa section (docs/69)', () {
+      final (cfg, issues) = TikoConfig.parse('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issues, isEmpty);
+      expect(cfg.socialEnabled, isFalse);
+      expect(cfg.socialPlatforms, isEmpty);
+      expect(cfg.socialMarketplaceBrowser, isFalse);
+      expect(cfg.socialMarketplaceAckTos, isFalse);
+      expect(cfg.oauthSocial, isEmpty);
+    });
+
+    test('social section diparse (docs/69): enabled, dry_run, gate '
+        'marketplace, platforms raw map', () {
+      final (cfg, issues) = TikoConfig.parse('''
+social:
+  enabled: true
+  dry_run: true
+  marketplace_browser: true
+  marketplace_ack_tos: true
+  platforms:
+    wordpress:
+      enabled: true
+      api_base: https://blog.example.com
+      token: env:WP_APP_PASSWORD
+      auth_scheme: basic
+    x:
+      enabled: true
+      connection: social-x
+''');
+      expect(issues, isEmpty);
+      expect(cfg.socialEnabled, isTrue);
+      expect(cfg.socialDryRun, isTrue);
+      expect(cfg.socialMarketplaceBrowser, isTrue);
+      expect(cfg.socialMarketplaceAckTos, isTrue);
+      expect(cfg.socialPlatforms.keys, containsAll(['wordpress', 'x']));
+      expect((cfg.socialPlatforms['wordpress']!)['token'], 'env:WP_APP_PASSWORD');
+    });
+
+    test('oauth.social preset diparse sebagai raw map (docs/69)', () {
+      final (cfg, issues) = TikoConfig.parse('''
+oauth:
+  social:
+    x:
+      client_id: env:TIKO_X_CLIENT
+    linkedin:
+      client_id: env:TIKO_LI_CLIENT
+      client_secret: env:TIKO_LI_SECRET
+''');
+      expect(issues, isEmpty);
+      expect(cfg.oauthSocial.keys, containsAll(['x', 'linkedin']));
+      expect((cfg.oauthSocial['x']!)['client_id'], 'env:TIKO_X_CLIENT');
+    });
   });
 }

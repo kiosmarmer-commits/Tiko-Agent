@@ -1417,6 +1417,42 @@ Map<String, Map<String, dynamic>> _parseOauthConnections(dynamic root) {
   return result;
 }
 
+/// docs/69: parse `oauth.social.<platform>` sebagai raw map — URL/token
+/// endpoint diambil dari preset resmi di agent_tools (social_oauth.dart).
+Map<String, Map<String, dynamic>> _parseOauthSocial(dynamic root) {
+  if (root is! Map) return const {};
+  final oauth = root['oauth'];
+  if (oauth is! Map) return const {};
+  final social = oauth['social'];
+  if (social is! Map) return const {};
+  final result = <String, Map<String, dynamic>>{};
+  for (final entry in social.entries) {
+    if (entry.value is Map) {
+      result['${entry.key}'] =
+          Map<String, dynamic>.from(entry.value as Map);
+    }
+  }
+  return result;
+}
+
+/// docs/69: parse section `social:` — raw map per platform; validasi
+/// env-ref/https dilakukan di SocialPlatformConfig.fromMap (agent_tools).
+Map<String, Map<String, dynamic>> _parseSocialPlatforms(dynamic root) {
+  if (root is! Map) return const {};
+  final social = root['social'];
+  if (social is! Map) return const {};
+  final platforms = social['platforms'];
+  if (platforms is! Map) return const {};
+  final result = <String, Map<String, dynamic>>{};
+  for (final entry in platforms.entries) {
+    if (entry.value is Map) {
+      result['${entry.key}'] =
+          Map<String, dynamic>.from(entry.value as Map);
+    }
+  }
+  return result;
+}
+
 class TikoConfig {
   TikoConfig({
     this.profile = 'default',
@@ -1456,6 +1492,12 @@ class TikoConfig {
     this.a2uiOpenUrlAllow = const [],
     this.mcpServers = const [],
     this.oauthConnections = const {},
+    this.oauthSocial = const {},
+    this.socialEnabled = false,
+    this.socialDryRun = false,
+    this.socialMarketplaceBrowser = false,
+    this.socialMarketplaceAckTos = false,
+    this.socialPlatforms = const {},
     this.mcpAnswerServerRequests = false,
     this.skillsAutoInstallDeps = false,
     this.mcpLazySchemas = false,
@@ -2225,6 +2267,18 @@ class TikoConfig {
   /// R7 (docs/31): koneksi OAuth generik dari YAML `oauth.connections`
   /// (raw map per koneksi; tipe aman divalidasi di agent_tools).
   final Map<String, Map<String, dynamic>> oauthConnections;
+
+  /// docs/69: preset OAuth social dari YAML `oauth.social.<platform>`
+  /// (raw map; URL endpoint + scope diambil dari preset resmi).
+  final Map<String, Map<String, dynamic>> oauthSocial;
+
+  /// docs/69: section `social:` — master switch + platform raw map
+  /// (tipe aman divalidasi di agent_tools).
+  final bool socialEnabled;
+  final bool socialDryRun;
+  final bool socialMarketplaceBrowser;
+  final bool socialMarketplaceAckTos;
+  final Map<String, Map<String, dynamic>> socialPlatforms;
 
   /// ALG-05 kompresi konteks: false mematikan compactor (riwayat penuh
   /// selalu dikirim ke provider), true mengaktifkan ringkasan otomatis.
@@ -3766,6 +3820,18 @@ class TikoConfig {
           : (agent['team_verify_concurrent'] as bool),
       credentialMaxAgeDays: intOf(agent['credential_max_age_days'], 90),
       oauthConnections: _parseOauthConnections(root),
+      oauthSocial: _parseOauthSocial(root),
+      socialEnabled:
+          root['social'] is Map && (root['social'] as Map)['enabled'] == true,
+      socialDryRun:
+          root['social'] is Map && (root['social'] as Map)['dry_run'] == true,
+      socialMarketplaceBrowser:
+          root['social'] is Map &&
+              (root['social'] as Map)['marketplace_browser'] == true,
+      socialMarketplaceAckTos:
+          root['social'] is Map &&
+              (root['social'] as Map)['marketplace_ack_tos'] == true,
+      socialPlatforms: _parseSocialPlatforms(root),
       contextCompaction: agent['context_compaction'] is! bool
           ? true
           : (agent['context_compaction'] as bool),

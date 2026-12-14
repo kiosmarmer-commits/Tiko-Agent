@@ -1732,6 +1732,23 @@ class TikoRuntime {
       }
     }
 
+    // docs/69: preset OAuth social — `oauth.social.<platform>` di-expand
+    // ke koneksi penuh (URL endpoint + scope resmi dari preset). Nama
+    // koneksi: `social-<platform>`; validasi gagal → ConfigIssue non-fatal.
+    for (final entry in cfg.oauthSocial.entries) {
+      try {
+        final socialCfg =
+            socialOAuthConnectionFromYaml(entry.key, entry.value);
+        oauthConfigs[socialCfg.name] = socialCfg;
+      } on ArgumentError catch (e) {
+        issues.add(ConfigIssue(
+          'oauth.social.${entry.key}',
+          e.message ?? 'preset OAuth social tidak valid',
+          fatal: false,
+        ));
+      }
+    }
+
     // R2 (docs/31): rotasi terjadwal berbasis TTL — kredensial yang usianya
     // melampaui `agent.credential_max_age_days` (default 90, 0 = off) di-revoke
     // dari pool saat startup. Nilai negatif diperlakukan sebagai off.
@@ -1776,6 +1793,63 @@ class TikoRuntime {
           },
         ),
       ));
+
+    // docs/69: paket social-commerce — hanya terdaftar bila operator
+    // mengaktifkan `social.enabled: true` (default off, fail-closed).
+    // Kredensial tool diambil dari credential store (provider
+    // `oauth:<connection>`) atau env-ref di SocialPlatformConfig — token
+    // tidak pernah dikirim ke model. Aksi posting/inbox berdampak berada
+    // di balik approval gate risk high/medium (Tirith).
+    if (cfg.socialEnabled) {
+      final socialPlatforms = <String, SocialPlatformConfig>{};
+      for (final entry in cfg.socialPlatforms.entries) {
+        try {
+          socialPlatforms[entry.key] =
+              SocialPlatformConfig.fromMap(entry.key, entry.value);
+        } on ArgumentError catch (e) {
+          issues.add(ConfigIssue(
+            'social.platforms.${entry.key}',
+            e.message ?? 'platform social tidak valid',
+            fatal: false,
+          ));
+        }
+      }
+      Future<String?> socialTokenResolver(String connection) async {
+        try {
+          final entry = await credentialManager.getCredential(
+            provider: 'oauth:$connection',
+          );
+          return entry?.key;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      registry
+        ..register(SocialPostTool(
+          platforms: socialPlatforms,
+          tokenResolver: socialTokenResolver,
+          env: effectiveEnv,
+        ))
+        ..register(SocialInboxTool(
+          platforms: socialPlatforms,
+          tokenResolver: socialTokenResolver,
+          env: effectiveEnv,
+        ))
+        ..register(SocialAnalyticsTool(
+          platforms: socialPlatforms,
+          tokenResolver: socialTokenResolver,
+          env: effectiveEnv,
+        ))
+        ..register(ContentCalendarTool(env: effectiveEnv))
+        ..register(SocialMarketplaceListingTool(
+          gate: SocialMarketplaceGate(
+            browserEnabled: cfg.socialMarketplaceBrowser,
+            tosAcknowledged: cfg.socialMarketplaceAckTos,
+          ),
+          env: effectiveEnv,
+        ));
+    }
     
     // Initialize Fallback Manager (P0 - Critical)
     final fallbackConfig = const FallbackConfig(
