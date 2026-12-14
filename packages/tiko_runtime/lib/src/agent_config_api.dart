@@ -145,6 +145,9 @@ class AgentConfigApi {
     'cascade.cheap': 'string',
     'cascade.verifier': 'string',
     'cascade.expensive': 'string',
+    // Routing lanjutan (docs/67): weighted loadbalance + retry status codes.
+    'routing.weighted_loadbalance': 'bool',
+    'agent.retry_status_codes': 'list',
     'agent.credential_max_age_days': 'int:1:',
     'agent.delta_compaction_max_bullets': 'int:1:',
     'agent.daily_credit_limit_usd': 'num:0:',

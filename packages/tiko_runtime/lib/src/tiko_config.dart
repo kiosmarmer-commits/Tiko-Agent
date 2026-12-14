@@ -1520,6 +1520,9 @@ class TikoConfig {
     this.cascadeCheap = '',
     this.cascadeVerifier = '',
     this.cascadeExpensive = '',
+    this.routingWeightedLoadbalance = false,
+    this.routingRules = const [],
+    this.agentRetryStatusCodes = const [],
     this.agentNlToSql = false,
     this.agentErrorRecall = true,
     this.agentInteroception = true,
@@ -2069,6 +2072,20 @@ class TikoConfig {
 
   /// Id provider mahal untuk eskalasi (opsional; kosong = tanpa eskalasi).
   final String cascadeExpensive;
+
+  /// Load-balancing berbobot (docs/67, `routing.weighted_loadbalance`,
+  /// default false): pemilihan primer tanpa pin eksplisit memilih provider
+  /// sehat secara weighted-random menurut `weight` tiap provider.
+  final bool routingWeightedLoadbalance;
+
+  /// Rule routing kondisional (docs/67, `routing.rules`): daftar rule
+  /// berurutan (sudah divalidasi saat parse — rule invalid dibuang dengan
+  /// ConfigIssue non-fatal). Kosong = off (perilaku router biasa).
+  final List<Map<String, Object?>> routingRules;
+
+  /// Kode status HTTP tambahan yang di-retry di provider sama sebelum
+  /// fallback (docs/67, `agent.retry_status_codes`; default kosong = off).
+  final List<int> agentRetryStatusCodes;
 
   /// R7-lanjutan (docs/22 §3) — NL-to-SQL opt-in (`agent.nl_to_sql`,
   /// default false): tool `nl_to_sql` menerjemahkan pertanyaan bahasa
@@ -3816,6 +3833,22 @@ class TikoConfig {
       cascadeExpensive: root['cascade'] is YamlMap
           ? str((root['cascade'] as YamlMap)['expensive'], '')
           : '',
+      routingWeightedLoadbalance:
+          root['routing'] is YamlMap &&
+              (root['routing'] as YamlMap)['weighted_loadbalance'] == true,
+      routingRules: _parseRoutingRules(
+        root['routing'] is YamlMap
+            ? (root['routing'] as YamlMap)['rules']
+            : null,
+        issues,
+      ),
+      agentRetryStatusCodes: _parseIntList(
+        root['agent'] is YamlMap
+            ? (root['agent'] as YamlMap)['retry_status_codes']
+            : null,
+        'agent.retry_status_codes',
+        issues,
+      ),
       agentNlToSql:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['nl_to_sql'] == true,
@@ -4127,6 +4160,81 @@ class TikoConfig {
       rules: rules,
       globalDenyHosts: globalDeny,
     );
+  }
+
+  /// Parse daftar rule routing kondisional (docs/67, `routing.rules`).
+  /// Rule invalid dibuang dengan ConfigIssue non-fatal (fail-open, pola
+  /// weight/cost): `provider` wajib string tak-kosong; `contains` daftar
+  /// string; `regex` string (kevalidan dicek ConditionalRule saat match);
+  /// `min_len`/`max_len` int >= 0; `id` string opsional.
+  static List<Map<String, Object?>> _parseRoutingRules(
+    Object? raw,
+    List<ConfigIssue> issues,
+  ) {
+    if (raw == null) return const [];
+    if (raw is! YamlList) {
+      issues.add(ConfigIssue(
+          'routing.rules', 'harus berupa daftar rule (YAML list)'));
+      return const [];
+    }
+    final out = <Map<String, Object?>>[];
+    var index = 0;
+    for (final item in raw) {
+      final key = 'routing.rules[$index]';
+      index++;
+      if (item is! YamlMap) {
+        issues.add(ConfigIssue(key, 'rule harus berupa map'));
+        continue;
+      }
+      final provider = '${item['provider'] ?? ''}'.trim();
+      if (provider.isEmpty) {
+        issues.add(ConfigIssue(key, 'field `provider` wajib diisi'));
+        continue;
+      }
+      final rule = <String, Object?>{'provider': provider};
+      final id = '${item['id'] ?? ''}'.trim();
+      if (id.isNotEmpty) rule['id'] = id;
+      if (item['contains'] is YamlList) {
+        rule['contains'] = [
+          for (final v in item['contains'] as YamlList) '$v',
+        ];
+      } else if (item['contains'] != null) {
+        issues.add(ConfigIssue('$key.contains', 'harus berupa daftar string'));
+      }
+      if (item['regex'] != null) {
+        rule['regex'] = '${item['regex']}';
+      }
+      final minLen = item['min_len'];
+      if (minLen is int && minLen >= 0) rule['min_len'] = minLen;
+      final maxLen = item['max_len'];
+      if (maxLen is int && maxLen >= 0) rule['max_len'] = maxLen;
+      out.add(rule);
+    }
+    return out;
+  }
+
+  /// Parse daftar int untuk knob status-code (docs/67). Item non-int atau
+  /// di luar rentang 100..599 dibuang dengan ConfigIssue non-fatal.
+  static List<int> _parseIntList(
+    Object? raw,
+    String key,
+    List<ConfigIssue> issues,
+  ) {
+    if (raw == null) return const [];
+    if (raw is! YamlList) {
+      issues.add(ConfigIssue(key, 'harus berupa daftar angka'));
+      return const [];
+    }
+    final out = <int>[];
+    for (final item in raw) {
+      final v = item is int ? item : int.tryParse('$item');
+      if (v == null || v < 100 || v > 599) {
+        issues.add(ConfigIssue(key, 'kode status tidak valid: $item'));
+        continue;
+      }
+      out.add(v);
+    }
+    return out;
   }
 
   /// Parse daftar pola host: string lowercase, tanpa skema/port, boleh
