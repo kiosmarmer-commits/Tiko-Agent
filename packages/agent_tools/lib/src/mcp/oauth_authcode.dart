@@ -194,6 +194,21 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   String? _cachedToken;
   String? _refreshToken;
   String? _tokenEndpoint;
+
+  /// Issuer authorization server dari metadata discovery (RFC 8414) —
+  /// ekspektasi validasi `iss` RFC 9207 pada authorization response.
+  String? _expectedIssuer;
+
+  /// Origin URL aman; null bila URL tidak valid (pembanding mix-up).
+  static String? _safeOrigin(String raw) {
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+    try {
+      return uri.origin;
+    } on StateError {
+      return null;
+    }
+  }
   DateTime _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _loaded = false;
 
@@ -424,7 +439,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   }
 
   Future<({String authorization, String token, String? registration,
-          List<String> challengeMethods})?> _discover() async {
+          List<String> challengeMethods, String? issuer})?> _discover() async {
     final server = Uri.parse(config.serverUrl);
     Map<String, dynamic>? authServerMeta;
     // 1. RFC 9728: metadata protected resource -> authorization_servers.
@@ -455,6 +470,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     if (authorization is! String || token is! String) return null;
     final registrationEndpoint = authServerMeta['registration_endpoint'];
     final challenges = authServerMeta['code_challenge_methods_supported'];
+    final issuer = authServerMeta['issuer'];
     return (
       authorization: authorization,
       token: token,
@@ -463,6 +479,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
       challengeMethods: challenges is List
           ? challenges.whereType<String>().toList()
           : const <String>[],
+      issuer: issuer is String ? issuer : null,
     );
   }
 
@@ -613,6 +630,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
         tokenEndpoint ??= meta.token;
         registrationEndpoint ??= meta.registration;
         challengeMethods = meta.challengeMethods;
+        _expectedIssuer = meta.issuer;
       }
     }
     if (authorizationEndpoint == null || tokenEndpoint == null) {
@@ -726,6 +744,24 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
           'State otorisasi tidak cocok (kemungkinan CSRF); alur dibatalkan',
           code: 'state_mismatch',
         );
+      }
+      // RFC 9207: `iss` pada authorization response divalidasi terhadap
+      // issuer yang diharapkan (mix-up defense). Tanpa issuer dari
+      // metadata, origin endpoint otorisasi dipakai sebagai ekspektasi.
+      final iss = redirect.queryParameters['iss'];
+      if (iss != null && iss.isNotEmpty) {
+        final expected = _expectedIssuer ?? authorizationEndpoint;
+        final expectedOrigin = _safeOrigin(expected);
+        final issOrigin = _safeOrigin(iss);
+        if (expectedOrigin == null ||
+            issOrigin == null ||
+            issOrigin != expectedOrigin) {
+          throw McpOAuthFlowException(
+            'iss RFC 9207 tidak cocok dengan issuer yang diharapkan '
+            '($iss vs $expected) — alur dibatalkan',
+            code: 'iss_mismatch',
+          );
+        }
       }
       final code = redirect.queryParameters['code'];
       if (code == null || code.isEmpty) {

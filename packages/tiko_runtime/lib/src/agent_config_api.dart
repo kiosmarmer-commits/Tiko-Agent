@@ -99,6 +99,7 @@ class AgentConfigApi {
     'agent.edit_loop_verify': 'bool',
     'agent.ide_integration': 'bool',
     'agent.computer_use': 'bool',
+    'agent.memory_amem': 'bool',
     'agent.auto_title': 'bool',
     'agent.title_model_upgrade': 'bool',
     'agent.interoception': 'bool',

@@ -1503,5 +1503,33 @@ oauth:
       expect(cfg.oauthSocial.keys, containsAll(['x', 'linkedin']));
       expect((cfg.oauthSocial['x']!)['client_id'], 'env:TIKO_X_CLIENT');
     });
+
+    test('agent.memory_amem default off dan bisa diaktifkan (docs/70)', () {
+      final (off, issuesOff) = TikoConfig.parse('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOff, isEmpty);
+      expect(off.agentMemoryAmem, isFalse);
+
+      final (on, issuesOn) = TikoConfig.parse('''
+agent:
+  memory_amem: true
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOn, isEmpty);
+      expect(on.agentMemoryAmem, isTrue);
+    });
   });
 }

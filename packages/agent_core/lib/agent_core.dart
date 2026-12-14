@@ -36,6 +36,7 @@ export 'src/context_breakdown.dart';
 export 'src/output_budget_timeout.dart';
 export 'src/stream_max_lifetime.dart';
 export 'src/memory_reranker.dart';
+export 'src/amem_notes.dart';
 export 'src/memory_rank_eval.dart';
 export 'src/agent_loop.dart';
 export 'src/context_builder.dart';

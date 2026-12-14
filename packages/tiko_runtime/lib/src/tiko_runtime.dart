@@ -1638,6 +1638,13 @@ class TikoRuntime {
       );
     }
 
+    // docs/70: graph memori A-Mem self-organizing — hanya terdaftar bila
+    // operator mengaktifkan `agent.memory_amem: true` (default off).
+    // State lokal di workspace .amem/notes.json, deterministik, tanpa LLM.
+    if (cfg.agentMemoryAmem) {
+      registry.register(MemoryAmemTool());
+    }
+
     final scriptRunner = ScriptToolRunner(
       toolsDir: abs('tools'),
       sandbox: sandbox,

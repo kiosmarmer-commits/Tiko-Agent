@@ -13,6 +13,7 @@ import 'legacy_sse_client.dart';
 import 'mcp_guard.dart';
 import 'oauth.dart';
 import 'oauth_authcode.dart';
+import 'oauth_xaa.dart';
 import 'stdio_client.dart';
 
 /// Sinyal internal: konfigurasi MCP ditolak validasi (pesannya jadi status
@@ -493,9 +494,11 @@ class McpToolLoader {
           'client_credentials',
           'authorization_code',
           'device_code',
+          'id_jag',
         }.contains(grantType)) {
       throw const _McpConfigInvalid(
-        'oauth.grant_type must be client_credentials, authorization_code, or device_code',
+        'oauth.grant_type must be client_credentials, authorization_code, '
+        'device_code, or id_jag',
       );
     }
     final scopes = rawOauth['scopes'] ?? const <String>[];
@@ -518,6 +521,44 @@ class McpToolLoader {
         clientId: clientId,
         clientSecret: clientSecret,
         scopes: scopes.cast<String>(),
+      ));
+    }
+    if (grantType == 'id_jag') {
+      // XAA leg-2 (draft-ietf-oauth-cross-app-access): ID-JAG dari IdP
+      // enterprise (SecretRef ter-resolve) ditukar di resource AS.
+      final tokenUrl = rawOauth['token_url'];
+      final clientId = rawOauth['client_id'];
+      final idJag = rawOauth['id_jag'];
+      if (tokenUrl is! String || tokenUrl.isEmpty) {
+        throw const _McpConfigInvalid(
+          'oauth (id_jag) requires token_url (resource AS)',
+        );
+      }
+      if (clientId is! String || clientId.isEmpty) {
+        throw const _McpConfigInvalid(
+          'oauth (id_jag) requires client_id',
+        );
+      }
+      if (idJag is! String) {
+        throw const _McpConfigInvalid(
+          'oauth (id_jag) requires id_jag (SecretRef resolved string)',
+        );
+      }
+      final clientSecret = rawOauth['client_secret'] ?? '';
+      final authMethod = rawOauth['auth_method'] ?? 'none';
+      if (clientSecret is! String || authMethod is! String) {
+        throw const _McpConfigInvalid(
+          'oauth client_secret/auth_method must be strings (resolved)',
+        );
+      }
+      return McpOAuthXaa(McpOAuthXaaConfig(
+        tokenUrl: tokenUrl,
+        clientId: clientId,
+        resource: url,
+        idJag: idJag,
+        scopes: scopes.cast<String>(),
+        authMethod: authMethod,
+        clientSecret: clientSecret,
       ));
     }
     if (grantType == 'device_code') {
