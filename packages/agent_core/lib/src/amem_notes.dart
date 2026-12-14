@@ -27,10 +27,10 @@ class AmemNote {
     required this.tags,
     required this.createdAt,
     required this.updatedAt,
-    this.links = const {},
+    Map<String, double>? links,
     this.evolutionCount = 0,
     this.history = const [],
-  });
+  }) : links = links ?? <String, double>{};
 
   final String id;
   String content;
