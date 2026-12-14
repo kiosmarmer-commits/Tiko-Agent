@@ -13,6 +13,26 @@ wajib.
 
 ### Added
 
+- **Paket social-commerce untuk penjualan online (docs/69, default
+  off)**: tool `social_post` — posting konten + media via API resmi 9
+  platform (WordPress REST, Blogger API, LinkedIn UGC Posts, X API v2 +
+  upload media, Pinterest v5, YouTube Data API multipart, Instagram
+  Graph dua langkah, Facebook Pages Graph, TikTok Content Posting
+  PULL_FROM_URL); tool `social_inbox` (list komentar/mention read-only +
+  reply); tool `social_analytics` (insights/statistics read-only);
+  tool `content_calendar` (antrean konten + jadwal ISO8601 di workspace,
+  alur cron due → post → mark); tool `social_marketplace_listing`
+  (draft listing Facebook Marketplace + checklist browser — tanpa API
+  resmi, gerbang dua lapis `marketplace_browser` + `marketplace_ack_tos`,
+  tidak pernah men-drive browser sendiri); preset OAuth platform di
+  `oauth.social.<platform>` (endpoint + scope resmi, expand ke koneksi
+  `social-<platform>` di layer OAuth generik docs/31). Semua default
+  off dua lapis (`social.enabled` + `social.platforms.<name>.enabled`),
+  fail-closed tanpa kredensial, kredensial hanya env-ref/credential
+  store (token tidak pernah tampil di chat), egress + SSRF guard, HTTP
+  injectable, tanpa dependensi baru. Section `social:` operator-only
+  (tidak ada di whitelist config API — LLM tidak bisa menyalakan sendiri).
+
 - **Routing lanjutan gaya Portkey Gateway (docs/67, semua default off)**:
   load-balancing berbobot (`routing.weighted_loadbalance` + `weight` per
   provider — weighted-random antar provider sehat, pin model per sesi/bot

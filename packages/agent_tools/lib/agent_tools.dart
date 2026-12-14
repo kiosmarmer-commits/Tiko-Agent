@@ -137,3 +137,12 @@ export 'src/feed_watcher.dart';
 export 'src/code_intelligence.dart';
 export 'src/todo_tool.dart';
 export 'src/schema_lite.dart';
+// Social-commerce (docs/69): posting, inbox, analytics, kalender,
+// marketplace gate, preset OAuth platform.
+export 'src/social_common.dart';
+export 'src/social_oauth.dart';
+export 'src/social_post.dart';
+export 'src/social_inbox.dart';
+export 'src/social_analytics.dart';
+export 'src/social_marketplace.dart';
+export 'src/content_calendar.dart';

@@ -151,6 +151,10 @@ class AgentConfigApi {
     // Semantic cache + guardrail jalur cascade (docs/68, default off).
     'cascade.answer_cache': 'bool',
     'cascade.guardrails': 'bool',
+    // Social-commerce (docs/69): section `social:` SENGAJA TIDAK ada di
+    // whitelist ini — operator-only (pola `autonomy:`): LLM tidak boleh
+    // menyalakan posting/gerbang marketplace sendiri via REST/tool config.
+    // Kredensial hanya env-ref / credential store di file config operator.
     'agent.credential_max_age_days': 'int:1:',
     'agent.delta_compaction_max_bullets': 'int:1:',
     'agent.daily_credit_limit_usd': 'num:0:',
