@@ -276,7 +276,7 @@ void main() {
     );
   });
 
-  test('pinterest menolak media non-URL; linkedin menolak media', () async {
+  test('pinterest menolak media non-URL; linkedin menolak video', () async {
     final rec = _Recorder({});
     final tool = _tool({}, recorder: rec);
     final rp = await tool.run({
@@ -289,11 +289,61 @@ void main() {
     final rl = await tool.run({
       'platform': 'linkedin',
       'text': 'katalog',
-      'media': ['https://cdn.example.com/a.png'],
+      'media': ['https://cdn.example.com/v.mp4'],
     }, ctx);
     expect(rl.isError, isTrue);
-    expect(rl.content, contains('belum diimplementasi'));
+    expect(rl.content, contains('video LinkedIn'));
     expect(rec.calls, isEmpty);
+  });
+
+  test('linkedin: gambar via asset dua langkah (register → PUT → post)',
+      () async {
+    final rec = _Recorder({
+      'POST api.linkedin.com/v2/assets': (
+        200,
+        jsonEncode({
+          'value': {
+            'asset': 'urn:li:digitalmediaAsset:C5600',
+            'uploadMechanism': {
+              'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': {
+                'uploadUrl': 'https://upload.linkedin.com/xyz',
+              },
+            },
+          },
+        }),
+      ),
+      'PUT upload.linkedin.com/xyz': (201, ''),
+      'POST api.linkedin.com/v2/ugcPosts': (201, jsonEncode({'id': 'li-1'})),
+    });
+    final tool = _tool({}, recorder: rec);
+    final r = await tool.run({
+      'platform': 'linkedin',
+      'text': 'katalog baru',
+      'title': 'Katalog',
+      'media': ['https://cdn.example.com/p.jpg'],
+    }, ctx);
+    expect(r.isError, isFalse, reason: r.content);
+    expect(rec.calls, hasLength(3));
+    final register = rec.calls[0];
+    final registerBody =
+        jsonDecode(register.body as String) as Map<String, dynamic>;
+    expect(
+      ((registerBody['registerUploadRequest'] as Map)['recipes'] as List)
+          .single,
+      'urn:li:digitalmediaRecipe:feedshare-image',
+    );
+    final put = rec.calls[1];
+    expect(put.method, 'PUT');
+    expect(put.uri.toString(), 'https://upload.linkedin.com/xyz');
+    expect(put.headers['Content-Type'], 'image/jpeg');
+    final post = rec.calls[2];
+    final postBody = jsonDecode(post.body as String) as Map<String, dynamic>;
+    final share = postBody['specificContent'][
+        'com.linkedin.ugc.ShareContent'] as Map<String, dynamic>;
+    expect(share['shareMediaCategory'], 'IMAGE');
+    final media = (share['media'] as List).single as Map<String, dynamic>;
+    expect(media['media'], 'urn:li:digitalmediaAsset:C5600');
+    expect(media['status'], 'READY');
   });
 
   test('blogger: post + embed gambar URL', () async {

@@ -13,6 +13,16 @@ wajib.
 
 ### Added
 
+- **Lanjutan social-commerce (docs/69)**: unggah gambar LinkedIn kini
+  didukung penuh via asset registration dua langkah
+  (`POST /v2/assets?action=registerUpload` → PUT byte gambar → post
+  `shareMediaCategory: IMAGE`; video tetap ditolak jujur — butuh
+  multi-part + transcode); `social_inbox` menambah TikTok
+  (Comment Management Business API: list + reply, butuh app approval)
+  dan Pinterest (list komentar per pin; reply dibuat sebagai komentar
+  baru pada pin yang sama — v5 tidak punya threaded reply publik,
+  dijelaskan jujur di hasil dan docs).
+
 - **Paket social-commerce untuk penjualan online (docs/69, default
   off)**: tool `social_post` — posting konten + media via API resmi 9
   platform (WordPress REST, Blogger API, LinkedIn UGC Posts, X API v2 +

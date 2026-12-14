@@ -467,7 +467,8 @@ Future<Map<String, dynamic>> _postBlogger(
   };
 }
 
-/// LinkedIn UGC Posts — text share (+ article via `link`).
+/// LinkedIn UGC Posts — text share, article via `link`, dan gambar via
+/// asset registration dua langkah (registerUpload → PUT bytes → post).
 Future<Map<String, dynamic>> _postLinkedin(
   SocialPostRequest req,
   SocialHttp http,
@@ -482,25 +483,93 @@ Future<Map<String, dynamic>> _postLinkedin(
   var author = req.cfg.accountId;
   if (!author.startsWith('urn:')) author = 'urn:li:person:$author';
   final isArticle = req.link.isNotEmpty;
+  final auth = socialAuthHeader(req.cfg, req.token);
+
+  final mediaRefs = <Map<String, dynamic>>[];
   if (req.media.isNotEmpty) {
-    throw SocialError(
-      'unggah media LinkedIn (image/video asset dua langkah) belum '
-      'diimplementasi — gunakan text share atau article via `link` '
-      '(jujur; lihat docs/69 §3)',
+    if (req.media.length > 1) {
+      throw SocialError('linkedin hanya menerima satu gambar per post');
+    }
+    if (req.media.first.toLowerCase().endsWith('.mp4')) {
+      throw SocialError(
+        'unggah video LinkedIn (multi-part + transcode) belum '
+        'diimplementasi — gunakan gambar saja (jujur; docs/69 §5)',
+      );
+    }
+    // 1) Register asset (recipe feedshare-image).
+    final registered = await _sendJson(
+      'POST',
+      Uri.parse('https://api.linkedin.com/v2/assets?action=registerUpload'),
+      {...auth, 'Content-Type': 'application/json'},
+      _json({
+        'registerUploadRequest': {
+          'owner': author,
+          'recipes': ['urn:li:digitalmediaRecipe:feedshare-image'],
+          'serviceRelationships': [
+            {
+              'identifier': 'urn:li:userGeneratedContent',
+              'relationshipType': 'OWNER',
+            },
+          ],
+        },
+      }),
+      http,
     );
+    final value = registered['value'];
+    if (value is! Map) {
+      throw SocialError(
+        'linkedin registerUpload tanpa value (respons tidak wajar)',
+      );
+    }
+    final assetUrn = '${value['asset'] ?? ''}';
+    final mechanism = value['uploadMechanism'];
+    final httpReq = mechanism is Map
+        ? mechanism['com.linkedin.digitalmedia.uploading.'
+            'MediaUploadHttpRequest']
+        : null;
+    final uploadUrl = httpReq is Map ? '${httpReq['uploadUrl'] ?? ''}' : '';
+    if (assetUrn.isEmpty || uploadUrl.isEmpty) {
+      throw SocialError(
+        'linkedin registerUpload tanpa asset/uploadUrl (respons tidak wajar)',
+      );
+    }
+    // 2) Upload byte gambar ke uploadUrl (PUT).
+    final bytes = await _mediaBytes(req.workspace, req.media.first, fetcher);
+    final (putStatus, putBody) = await http(
+      'PUT',
+      Uri.parse(uploadUrl),
+      {...auth, 'Content-Type': socialGuessContentType(req.media.first)},
+      bytes,
+    );
+    if (putStatus < 200 || putStatus >= 300) {
+      throw SocialError(
+        'upload gambar LinkedIn gagal (HTTP $putStatus): '
+        '${socialClip(putBody, 300)}',
+      );
+    }
+    mediaRefs.add({
+      'status': 'READY',
+      'media': assetUrn,
+      if (req.title.isNotEmpty)
+        'title': {'text': req.title},
+    });
   }
+
   final result = await _sendJson(
     'POST',
     Uri.parse('https://api.linkedin.com/v2/ugcPosts'),
-    {...socialAuthHeader(req.cfg, req.token), 'Content-Type': 'application/json'},
+    {...auth, 'Content-Type': 'application/json'},
     _json({
       'author': author,
       'lifecycleState': 'PUBLISHED',
       'specificContent': {
         'com.linkedin.ugc.ShareContent': {
           'shareCommentary': {'text': req.text},
-          'shareMediaCategory': isArticle ? 'ARTICLE' : 'NONE',
-          if (isArticle)
+          'shareMediaCategory': mediaRefs.isNotEmpty
+              ? 'IMAGE'
+              : (isArticle ? 'ARTICLE' : 'NONE'),
+          if (mediaRefs.isNotEmpty) 'media': mediaRefs,
+          if (mediaRefs.isEmpty && isArticle)
             'media': [
               {
                 'status': 'READY',
