@@ -467,7 +467,7 @@ class MetaCatalogTool implements Tool {
   }
 
   /// Hapus nilai yang menyerupai token akses dari pesan error/log.
-  static String _redact(String s) {
+  String _redact(String s) {
     var out = s;
     if (accessToken.isNotEmpty) out = out.replaceAll(accessToken, '***');
     return out;
