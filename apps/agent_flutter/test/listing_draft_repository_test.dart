@@ -55,7 +55,8 @@ void main() {
         await repo.createListingDraft({'name': 'x', 'price': 1});
         fail('harusnya melempar');
       } on ApiError catch (e) {
-        expect(e.message, contains('agent.listing_draft'));
+        expect(e.statusCode, 501);
+        expect(e.message, isNotEmpty);
       }
     });
   });

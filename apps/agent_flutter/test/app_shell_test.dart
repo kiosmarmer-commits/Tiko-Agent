@@ -48,7 +48,7 @@ void main() {
               AppRoute.surfaces, AppRoute.sessions, AppRoute.memory,
               AppRoute.events, AppRoute.logs, AppRoute.hooks,
               AppRoute.toolHooks, AppRoute.agentConfig,
-              AppRoute.integrations,
+              AppRoute.integrations, AppRoute.listingDraft,
               AppRoute.settings, AppRoute.mission,
               AppRoute.missionBoard, AppRoute.swarm,
               AppRoute.mcpMarketplace});
