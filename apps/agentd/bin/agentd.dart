@@ -1180,8 +1180,13 @@ Future<void> main(List<String> args) async {
         apiKeys: parseApiKeysSpec(Platform.environment['TIKO_API_KEYS'] ?? ''),
         apiClientIds: parseApiClientIds(
             Platform.environment['TIKO_API_KEYS'] ?? ''),
-        host: Platform.environment['API_HOST'] ?? '127.0.0.1',
+        host: Platform.environment['API_HOST'] ?? rt.config.apiHost,
         port: port,
+        allowedHosts: [
+          ...rt.config.apiAllowedHosts,
+          ...?_envAllowedHosts(),
+        ],
+        uiCookieLan: rt.config.apiUiCookieLan,
         webhookEndpoint: webhooks,
         webRoot: webRootDir,
         onMessage: httpMessage,
@@ -2523,9 +2528,11 @@ Future<void> main(List<String> args) async {
         },
       );
       await api.start();
+      await _startMdnsIfNeeded(rt, port);
       if (webRootDir != null) {
         stdout.writeln('UI http://127.0.0.1:$port/');
         _openLocalBrowser('http://127.0.0.1:$port/');
+        _printLanHint(rt, port);
       } else {
         stderr.writeln(
           'Web UI tidak tersedia: build Flutter Web tidak ditemukan.',
@@ -2675,6 +2682,7 @@ Future<void> main(List<String> args) async {
     await imapSub?.cancel();
     await imap?.stop();
     await email?.close();
+    await _mdns?.stop();
     await api?.stop();
     await openAiServer?.stop();
     try {
@@ -3298,6 +3306,75 @@ const Map<String, List<String>> _channelEnv = {
   'openai': ['OPENAI_API_PORT', 'OPENAI_API_KEY'],
   'http': ['API_HOST', 'API_PORT'],
 };
+
+/// docs/81 — responder mDNS daemon-lifecycle (opt-in `api.mdns`).
+MdnsResponder? _mdns;
+
+/// Hostname tambahan dari env `API_ALLOWED_HOSTS` (dipisah koma) —
+/// digabung dengan config `api.allowed_hosts`.
+List<String>? _envAllowedHosts() {
+  final raw = Platform.environment['API_ALLOWED_HOSTS'];
+  if (raw == null || raw.trim().isEmpty) return null;
+  return [
+    for (final part in raw.split(','))
+      if (part.trim().isNotEmpty) part.trim().toLowerCase(),
+  ];
+}
+
+/// docs/81 — mulai mDNS bila `api.mdns: true`. Fail-honest: kegagalan
+/// socket (port terpakai, permission) hanya dilaporkan ke stderr; daemon
+/// tetap hidup dan dashboard tetap bisa diakses via IP.
+Future<void> _startMdnsIfNeeded(TikoRuntime rt, int port) async {
+  if (!rt.config.apiMdns) return;
+  final bindHost = (Platform.environment['API_HOST'] ?? rt.config.apiHost)
+      .toLowerCase();
+  if (const {'127.0.0.1', 'localhost', '::1'}.contains(bindHost)) {
+    stderr.writeln(
+      'api.mdns aktif tetapi bind masih loopback ($bindHost) — perangkat '
+      'lain tidak akan bisa terhubung. Set API_HOST=0.0.0.0 (atau '
+      'api.host) agar LAN bisa mengakses ${rt.config.apiMdnsHostname}.',
+    );
+    return;
+  }
+  final responder = MdnsResponder(
+    hostname: rt.config.apiMdnsHostname,
+    addressProvider: lanIpAddresses,
+  );
+  final error = await responder.start();
+  if (error != null) {
+    stderr.writeln('$error — akses via nama mungkin tidak berfungsi; '
+        'gunakan IP LAN atau hosts file manual.');
+    return;
+  }
+  _mdns = responder;
+  stdout.writeln(
+    'mDNS: ${rt.config.apiMdnsHostname} di-announce di LAN '
+    '(dashboard: http://${rt.config.apiMdnsHostname}:$port/).',
+  );
+}
+
+/// docs/81 — hint akses LAN saat bind non-loopback.
+void _printLanHint(TikoRuntime rt, int port) {
+  final bindHost = (Platform.environment['API_HOST'] ?? rt.config.apiHost)
+      .toLowerCase();
+  if (const {'127.0.0.1', 'localhost', '::1'}.contains(bindHost)) return;
+  final extra = [
+    ...rt.config.apiAllowedHosts,
+    ...?_envAllowedHosts(),
+  ];
+  final names = extra.isEmpty
+      ? '(set api.allowed_hosts atau API_ALLOWED_HOSTS untuk nama custom '
+          'seperti tiko.local)'
+      : 'nama diizinkan: ${extra.join(', ')}';
+  stderr.writeln(
+    'Bind non-loopback ($bindHost): dashboard bisa diakses perangkat LAN '
+    'via IP/Nama host. Perhatian: cookie sesi UI ${rt.config.apiUiCookieLan
+        ? 'AKTIF otomatis (api.ui_cookie_lan: true) — dashboard terbuka '
+            'untuk seisi jaringan'
+        : 'tidak diterbitkan otomatis — perangkat LAN wajib memakai bearer '
+            'token'}; $names.',
+  );
+}
 
 /// Auto-open the web dashboard after the HTTP server starts (Jalur A fase 2).
 /// Hanya untuk bind loopback; daemon yang di-spawn app Flutter desktop /

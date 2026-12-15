@@ -1580,6 +1580,11 @@ class TikoConfig {
     this.deltaCompaction = false,
     this.deltaCompactionMaxBullets = 96,
     this.apiPort = 8787,
+    this.apiHost = '127.0.0.1',
+    this.apiAllowedHosts = const <String>[],
+    this.apiMdns = false,
+    this.apiMdnsHostname = 'tiko.local',
+    this.apiUiCookieLan = false,
     this.enableImageGeneration = false,
     this.enableVideoGeneration = false,
     this.enableVision = false,
@@ -2401,6 +2406,30 @@ class TikoConfig {
   /// (clamp 8..512, default 96).
   final int deltaCompactionMaxBullets;
   final int apiPort;
+
+  /// docs/81 — host bind API (mirip env `API_HOST`; env tetap menang).
+  /// `0.0.0.0`/IP LAN = akses dari perangkat lain di jaringan (opsi C);
+  /// default loopback.
+  final String apiHost;
+
+  /// docs/81 — hostname tambahan yang diizinkan pada Host/Origin header
+  /// (mis. `tiko.local`). Default kosong = hanya loopback/bind host
+  /// (fail-closed, anti DNS-rebinding tetap aktif).
+  final List<String> apiAllowedHosts;
+
+  /// docs/81 — announce hostname via mDNS (multicast 224.0.0.251:5353)
+  /// agar perangkat lain di LAN bisa meresolv [apiMdnsHostname]. Opt-in,
+  /// best-effort: gagal tidak menjatuhkan daemon.
+  final bool apiMdns;
+
+  /// docs/81 — hostname yang di-announce mDNS (default `tiko.local`).
+  final String apiMdnsHostname;
+
+  /// docs/81 — gerbang eksplisit: terbitkan cookie UI otomatis saat bind
+  /// non-loopback. Default false — di LAN, perangkat lain harus memakai
+  /// bearer token sampai operator sadar risikonya (dashboard terbuka untuk
+  /// seisi jaringan bila true).
+  final bool apiUiCookieLan;
 
   static const knownProviderTypes = {
     'mock',
@@ -3935,6 +3964,23 @@ class TikoConfig {
       apiPort: configuredPort is int && configuredPort >= 1 && configuredPort <= 65535
           ? configuredPort
           : 8787,
+      apiHost: () {
+        final raw = api['host'];
+        final value = raw is String ? raw.trim() : '';
+        return value.isEmpty ? '127.0.0.1' : value;
+      }(),
+      apiAllowedHosts: [
+        for (final h in strList(api['allowed_hosts'], const []))
+          if (h.trim().isNotEmpty) h.trim().toLowerCase(),
+      ],
+      apiMdns: api['mdns'] == true,
+      apiMdnsHostname: () {
+        final raw = api['mdns_hostname'];
+        var value = raw is String ? raw.trim().toLowerCase() : '';
+        if (value.endsWith('.')) value = value.substring(0, value.length - 1);
+        return value.isEmpty ? 'tiko.local' : value;
+      }(),
+      apiUiCookieLan: api['ui_cookie_lan'] == true,
       lspServers: lspServers,
       formatterRules: Map.unmodifiable(formatterRules),
       apiDiscovery: rawDiscovery == true,
