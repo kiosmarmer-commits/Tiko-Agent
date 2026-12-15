@@ -6,13 +6,17 @@ import 'package:agent_core/agent_core.dart';
 import 'package:agent_providers/agent_providers.dart' show ModelDiscovery;
 import 'package:agent_tools/agent_tools.dart';
 import 'package:path/path.dart' as p;
-import 'package:tiko_runtime/tiko_runtime.dart';
+// hide LongMemEvalQuestion: tiko_runtime mengekspor kelas versi agent_memory
+// (rag_benchmark F25) yang bentrok dengan versi agent_core yang dipakai
+// `eval memory` (docs/88).
+import 'package:tiko_runtime/tiko_runtime.dart' hide LongMemEvalQuestion;
 import 'package:tiko_tui/tiko_tui.dart';
 import 'package:tiko/batch_cli.dart';
 import 'package:tiko/settings_menu.dart';
 import 'package:tiko/setup_wizard.dart';
 import 'package:tiko/credential_cli.dart';
 import 'package:tiko/eval_mcp_cli.dart';
+import 'package:tiko/eval_distill_cli.dart';
 import 'package:tiko/profile_cli.dart';
 import 'package:tiko/tiko_cli.dart';
 import 'package:tiko/self_update.dart';
@@ -172,6 +176,12 @@ Evaluation:
   eval mcp <corpus.json> [--server ID]
                              M2: korpus eval MCP terprogram di atas klien
                              produksi (verifikasi path JSON; exit 1 saat gagal)
+  eval memory --questions q.jsonl [--topk N]
+                             GAP-6: subset LongMemEval-style atas memori
+                             runtime + provider aktif (laporan JSON di eval/)
+  eval distill --trajectory t.jsonl --out d.jsonl
+                             GAP-7: dataset distilasi dari trajectory
+                             (filter gagal/kosong, dedup, clip, JSONL)
   eval replay --dir data/trajectories [--overlay o.jsonl]
                [--baseline report.json] [--out report.json]
                [--require-tools]
@@ -1790,6 +1800,90 @@ Future<void> main(List<String> argv) async {
           }
         } on ArgumentError catch (error) {
           stderr.writeln(error.message);
+          exitCode = 2;
+        }
+        return;
+      }
+      // GAP-6 (docs/42, docs/88): `eval memory` — subset LongMemEval-style
+      // via runLongMemEval (retrieval memori + jawaban terbatas-konteks +
+      // pencocokan normalisasi). Butuh provider LLM aktif (fail-closed).
+      if (args.isNotEmpty && args.first == 'memory') {
+        final memArgs = args.skip(1).toList();
+        final questionsPath = optValue(memArgs, '--questions');
+        if (questionsPath == null || questionsPath.trim().isEmpty) {
+          stderr.writeln('eval memory membutuhkan --questions <file.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        final topK =
+            (int.tryParse(optValue(memArgs, '--topk') ?? '') ?? 8)
+                .clamp(1, 32);
+        final llm = rt.auxiliaryLlm();
+        if (llm == null) {
+          stderr.writeln(
+              'eval memory butuh provider LLM aktif (provider kosong/tidak sehat)');
+          exitCode = 3;
+          return;
+        }
+        final questions = <LongMemEvalQuestion>[];
+        for (final line in File(questionsPath.trim()).readAsLinesSync()) {
+          final t = line.trim();
+          if (t.isEmpty) continue;
+          questions.add(LongMemEvalQuestion.fromJson(
+              jsonDecode(t) as Map<String, dynamic>));
+        }
+        if (questions.isEmpty) {
+          stderr.writeln('eval memory: tidak ada pertanyaan di $questionsPath');
+          exitCode = 2;
+          return;
+        }
+        final result = await runLongMemEval(
+          questions: questions,
+          memory: rt.memory,
+          llm: llm,
+          topK: topK,
+        );
+        final artifactDir = Directory(p.join(rt.dataDir, 'eval'))
+          ..createSync(recursive: true);
+        final artifact = p.join(
+            artifactDir.path,
+            'longmemeval-'
+            '${DateTime.now().toUtc().millisecondsSinceEpoch}.json');
+        File(artifact).writeAsStringSync(
+            const JsonEncoder.withIndent('  ').convert(result.toJson()));
+        emit(
+            result.toJson(),
+            'eval memory (LongMemEval subset): ${result.correct}/'
+            '${result.total} benar, laporan di $artifact');
+        return;
+      }
+      // GAP-7 (docs/42, docs/88): `eval distill` — bangun dataset distilasi
+      // dari trajectory JSONL via distillTrajectories (filter gagal/kosong,
+      // dedup, clip sisi panjang, JSONL deterministik).
+      if (args.isNotEmpty && args.first == 'distill') {
+        final distArgs = args.skip(1).toList();
+        final trajPath = optValue(distArgs, '--trajectory');
+        final outPath = optValue(distArgs, '--out');
+        if (trajPath == null ||
+            trajPath.trim().isEmpty ||
+            outPath == null ||
+            outPath.trim().isEmpty) {
+          stderr.writeln(
+              'eval distill membutuhkan --trajectory <file.jsonl> dan --out <file.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        try {
+          final report = await runEvalDistill(
+            trajectoryPath: trajPath.trim(),
+            outPath: outPath.trim(),
+          );
+          emit(
+              report.toJson(),
+              'eval distill: ${report.accepted} diterima, '
+              '${report.skipped} dilewati → ${report.outPath}');
+        } on FileSystemException catch (error) {
+          stderr.writeln('eval distill: ${error.message}');
           exitCode = 2;
         }
         return;
