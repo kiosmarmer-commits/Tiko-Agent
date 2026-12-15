@@ -1725,11 +1725,8 @@ class HttpApiServer {
     _server!.listen(_handle);
     // docs/82 — listener HTTPS tambahan (handler sama, event stream sama).
     if (securityContext != null && tlsPort > 0) {
-      _tlsServer = await HttpServer.bindSecure(
-        host,
-        tlsPort,
-        context: securityContext!,
-      );
+      _tlsServer =
+          await HttpServer.bindSecure(host, tlsPort, securityContext!);
       _tlsServer!.listen(_handle);
     }
     _eventSubscription = eventStream?.listen((event) {

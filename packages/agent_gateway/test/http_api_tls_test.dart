@@ -107,7 +107,7 @@ void main() {
       headers: {'authorization': 'Bearer manager-token-0123456789abcdef'},
     );
     expect(status, 501);
-    expect(jsonDecode(body)['error'], 'not_implemented');
+    expect(body['error'], 'not_implemented');
   });
 
   test('POST /v1/tls/install-trust loopback + auth → hasil installer',
