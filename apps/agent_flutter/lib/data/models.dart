@@ -2073,3 +2073,46 @@ class SurfaceCatalogInfo {
         ],
       );
 }
+
+/// docs/83 — status TLS dashboard (CA lokal + sertifikat klien), metadata
+/// publik dari `GET /v1/tls/status`; null-toleran — field hilang boleh.
+class TlsStatus {
+  const TlsStatus({
+    this.enabled = false,
+    this.hostname = '',
+    this.tlsPort = 0,
+    this.clientCerts = false,
+    this.caNotAfter,
+    this.leafNotAfter,
+    this.caDaysLeft,
+    this.leafDaysLeft,
+    this.renewMarginDays = 0,
+  });
+
+  final bool enabled;
+  final String hostname;
+  final int tlsPort;
+  final bool clientCerts;
+  final String? caNotAfter;
+  final String? leafNotAfter;
+  final int? caDaysLeft;
+  final int? leafDaysLeft;
+  final int renewMarginDays;
+
+  static TlsStatus? tryFromMap(Map<String, dynamic> map) {
+    if (map['enabled'] != true) return null;
+    int? optInt(Object? v) => v is int ? v : (v is num ? v.toInt() : null);
+    String? optStr(Object? v) => v is String ? v : null;
+    return TlsStatus(
+      enabled: true,
+      hostname: optStr(map['hostname']) ?? '',
+      tlsPort: optInt(map['tls_port']) ?? 0,
+      clientCerts: map['client_certs'] == true,
+      caNotAfter: optStr(map['ca_not_after']),
+      leafNotAfter: optStr(map['leaf_not_after']),
+      caDaysLeft: optInt(map['ca_days_left']),
+      leafDaysLeft: optInt(map['leaf_days_left']),
+      renewMarginDays: optInt(map['renew_margin_days']) ?? 0,
+    );
+  }
+}

@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
+import 'tls_status_card.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Security Center (GUI-P1-10): konsolidasi status keamanan runtime —
@@ -20,6 +21,11 @@ class SecurityPage extends StatelessWidget {
     this.error,
     this.onRefresh,
     this.surfaceSection,
+    this.tlsStatus,
+    this.onInstallTrustedCa,
+    this.onIssueClientCert,
+    this.tlsCaUrl = _defaultTlsCaUrl,
+    this.tlsMobileconfigUrl = _defaultTlsMobileconfigUrl,
   });
 
   final SecuritySnapshot? snapshot;
@@ -30,6 +36,19 @@ class SecurityPage extends StatelessWidget {
 
   /// Hermes S8: seksi surface A2UI dinamis yang dirender di atas konten.
   final Widget? surfaceSection;
+
+  /// docs/83 — status TLS dashboard (null bila api.tls off → kartu disembunyikan).
+  final TlsStatus? tlsStatus;
+
+  /// docs/83 — aksi kartu TLS (opsional; button hilang bila null).
+  final Future<Map<String, dynamic>> Function()? onInstallTrustedCa;
+  final Future<Map<String, dynamic>> Function(String deviceId,
+      {String password})? onIssueClientCert;
+  final Uri Function() tlsCaUrl;
+  final Uri Function() tlsMobileconfigUrl;
+
+  static Uri _defaultTlsCaUrl() => Uri(path: '/v1/tls/ca');
+  static Uri _defaultTlsMobileconfigUrl() => Uri(path: '/v1/tls/mobileconfig');
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +87,13 @@ class SecurityPage extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     _SafetyCard(snapshot: snapshot),
+                    TlsStatusCard(
+                      status: tlsStatus,
+                      onInstallTrustedCa: onInstallTrustedCa,
+                      onIssueClientCert: onIssueClientCert,
+                      tlsCaUrl: tlsCaUrl,
+                      tlsMobileconfigUrl: tlsMobileconfigUrl,
+                    ),
                     _AutonomyCard(autonomy: snapshot.autonomy),
                     _TokenAnomalyCard(snapshot: snapshot),
                     _PluginConsentsCard(plugins: snapshot.plugins),

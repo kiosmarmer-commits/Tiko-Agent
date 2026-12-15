@@ -179,6 +179,9 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | POST | `/v1/lessons/distill` | Distilasi lesson refleksi menjadi draft skill, opsi `min_reinforce` (docs/77; fail-closed 501) |
 | GET | `/v1/tls/ca` | Sajikan PEM root CA lokal (docs/82; TANPA auth — pra-trust; fail-closed 501 bila `api.tls` off) |
 | POST | `/v1/tls/install-trust` | Pasang root CA ke trust store OS (docs/82; auth + remote loopback saja; fail-closed 403/501) |
+| GET | `/v1/tls/status` | Metadata TLS agregat: kedaluwarsa CA/leaf + sisa hari, client_certs on/off (docs/83; auth; 501 bila `api.tls` off) |
+| GET/POST | `/v1/tls/clients` | Daftar / penerbitan sertifikat klien + PKCS#12 (docs/83; auth; opt-in `api.client_certs`; 501 bila off) |
+| GET | `/v1/tls/mobileconfig` | Profil iOS .mobileconfig membungkus root CA (docs/83; TANPA auth — pra-trust, setara /v1/tls/ca) |
 | POST | `/v1/assets` | Upload aset publik `{mime, data_base64, filename?}` → URL deterministik `GET /v1/assets/<sha256>` (docs/80; fail-closed 501 bila `agent.assets` off) |
 | GET | `/v1/assets/<sha256>` | Serving aset publik TANPA auth (id = sha256 konten, unguessable; read-only, mime allowlist; docs/80 §4.3) |
 | POST | `/webhooks/{slack\|teams\|whatsapp\|line\|...}` | Inbound webhook per channel (signature diverifikasi) |

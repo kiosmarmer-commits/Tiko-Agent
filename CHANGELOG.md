@@ -19,6 +19,14 @@ wajib.
 
 ### Added
 
+- **Sertifikat klien + profil iOS + GUI status TLS (docs/83)**: issuance
+  identitas per perangkat (EKU clientAuth, PKCS#12/.p12, slug deterministik)
+  via `POST /v1/tls/clients` (auth; opt-in `api.client_certs`), list
+  `GET /v1/tls/clients`, status agregat `GET /v1/tls/status` (kedaluwarsa
+  CA/leaf + sisa hari), profil iOS `GET /v1/tls/mobileconfig` (publik,
+  pra-trust, root CA saja), kartu GUI Security (status + unduh CA + pasang
+  di mesin ini + terbitkan klien, hanya tampil bila api.tls aktif) —
+  enforcement mTLS di gateway Partial (dart:io tidak expose peer cert).
 - **HTTPS dashboard via CA lokal otomatis (docs/82)**: knob opt-in
   `api.tls` / `api.tls_port` / `api.tls_ca_dir` — bootstrap CA lokal
   (EC P-256, 10 tahun) + issuance/renewal sertifikat leaf 90 hari via

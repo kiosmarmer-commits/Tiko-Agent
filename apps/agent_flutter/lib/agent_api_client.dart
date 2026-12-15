@@ -1168,6 +1168,55 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// docs/83 — status TLS dashboard; null bila daemon belum mengaktifkan
+  /// `api.tls` (501 fail-closed) atau offline — kartu GUI cukup disembunyikan.
+  Future<Map<String, dynamic>?> fetchTlsStatus() async {
+    try {
+      final res = await _http
+          .get(_u('/v1/tls/status'), headers: _headers)
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 501 || res.statusCode == 404) return null;
+      _throwIf(res, 'tls status');
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    } on ApiError {
+      return null;
+    }
+  }
+
+  /// docs/83 — URL publik unduh CA (tanpa auth, pra-trust) untuk launcher.
+  Uri tlsCaUrl() => _u('/v1/tls/ca');
+
+  /// docs/83 — URL publik profil iOS .mobileconfig (hanya root CA).
+  Uri tlsMobileconfigUrl() => _u('/v1/tls/mobileconfig');
+
+  /// docs/83 — pasang root CA ke trust store OS (prompt admin/UAC oleh OS).
+  Future<Map<String, dynamic>> installTrustedCa() async {
+    final res = await _http
+        .post(_u('/v1/tls/install-trust'), headers: _headers)
+        .timeout(const Duration(seconds: 120));
+    _throwIf(res, 'tls install-trust');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  /// docs/83 — terbitkan sertifikat klien + PKCS#12 untuk [deviceId].
+  Future<Map<String, dynamic>> issueClientCert(
+    String deviceId, {
+    String password = '',
+  }) async {
+    final res = await _http
+        .post(
+          _u('/v1/tls/clients'),
+          headers: _headers,
+          body: jsonEncode({
+            'device_id': deviceId,
+            if (password.isNotEmpty) 'password': password,
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    _throwIf(res, 'tls clients');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// Audit query browser (GUI-P1-11): GET /v1/audit dengan filter via
   /// query string (tool/session/risk/verdict/taint/since/until/limit/offset).
   Future<Map<String, dynamic>> queryAudit(Map<String, String> query) async {

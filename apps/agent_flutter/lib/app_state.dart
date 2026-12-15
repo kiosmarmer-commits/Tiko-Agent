@@ -41,6 +41,7 @@ class _AgentAppState extends State<AgentApp> {
   ChannelsSnapshot? channelSnapshot;
   JobsSnapshot? jobsSnapshot;
   SecuritySnapshot? securitySnapshot;
+  TlsStatus? tlsStatus;
   HooksSnapshot? hooksSnapshot;
   ToolHooksSnapshot? toolHooksSnapshot;
   Map<String, dynamic>? integrationsSnapshot;
@@ -212,6 +213,7 @@ class _AgentAppState extends State<AgentApp> {
         repo.hooks(),
         repo.toolHooks(),
         repo.plans(),
+        client.fetchTlsStatus(),
       ]);
       if (!mounted || generation != adminRefreshGeneration) return;
       setState(() {
@@ -236,6 +238,8 @@ class _AgentAppState extends State<AgentApp> {
         hooksSnapshot = results[17] as HooksSnapshot;
         toolHooksSnapshot = results[18] as ToolHooksSnapshot;
         plans = results[19] as List<Map<String, dynamic>>;
+        tlsStatus = TlsStatus.tryFromMap(
+            results[20] as Map<String, dynamic>? ?? const <String, dynamic>{});
         capabilitySnapshot = CapabilitySnapshot.tryFromMap(caps);
       });
       _maybeShowOnboarding();
@@ -2114,6 +2118,12 @@ class _AgentAppState extends State<AgentApp> {
           error: adminError,
           onRefresh: refreshAdmin,
           surfaceSection: _a2uiSection('security'),
+          tlsStatus: tlsStatus,
+          onInstallTrustedCa: () => client.installTrustedCa(),
+          onIssueClientCert: (String deviceId, {String password = ''}) =>
+              client.issueClientCert(deviceId, password: password),
+          tlsCaUrl: client.tlsCaUrl,
+          tlsMobileconfigUrl: client.tlsMobileconfigUrl,
         );
       case AppRoute.audit:
         return AuditPage(

@@ -49,6 +49,10 @@ class HttpApiServer {
     this.tlsPort = 0,
     this.caCertProvider,
     this.tlsTrustInstaller,
+    this.tlsStatusProvider,
+    this.clientCertsLister,
+    this.clientCertIssuer,
+    this.mobileConfigProvider,
     this.ownAddressesProvider = _defaultOwnAddresses,
     this.statusProvider,
     this.listMemories,
@@ -263,6 +267,22 @@ class HttpApiServer {
   /// docs/82 — handler pemasangan CA ke trust store OS (hanya remote
   /// loopback + auth; prompt admin/UAC ditampilkan oleh OS).
   final Future<Map<String, dynamic>> Function()? tlsTrustInstaller;
+
+  /// docs/83 — status agregat TLS (`GET /v1/tls/status`); null → 501.
+  final Future<Map<String, dynamic>> Function()? tlsStatusProvider;
+
+  /// docs/83 — daftar sertifikat klien (`GET /v1/tls/clients`); null → 501
+  /// (`api.client_certs` off).
+  final Future<List<Map<String, dynamic>>> Function()? clientCertsLister;
+
+  /// docs/83 — penerbitan sertifikat klien (`POST /v1/tls/clients`,
+  /// body `{device_id, password?}`); null → 501.
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+      clientCertIssuer;
+
+  /// docs/83 — profil iOS .mobileconfig (`GET /v1/tls/mobileconfig`,
+  /// publik — hanya root CA, pra-trust); null → 501.
+  final Future<String?> Function()? mobileConfigProvider;
 
   /// docs/81 — daftar alamat IP IPv4 non-loopback milik mesin (di-cache 60s).
   /// Bila bind non-loopback, Host header berupa IP LAN sendiri diizinkan.
@@ -2076,6 +2096,97 @@ class HttpApiServer {
       req.response.headers.set('X-Content-Type-Options', 'nosniff');
       req.response.write(pem);
       await req.response.close();
+      return;
+    }
+
+    // docs/83 — GET /v1/tls/mobileconfig PUBLIK (tanpa auth): profil iOS
+    // yang membungkus root CA saja (bagian publik, setara /v1/tls/ca);
+    // instalasi tetap butuh konfirmasi user di perangkat.
+    if (path == '/v1/tls/mobileconfig' && req.method == 'GET') {
+      final provider = mobileConfigProvider;
+      if (provider == null) {
+        _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
+        return;
+      }
+      final profile = await provider();
+      if (profile == null || profile.isEmpty) {
+        _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
+        return;
+      }
+      req.response.headers.contentType =
+          ContentType.parse('application/x-apple-aspen-config');
+      req.response.headers.set('X-Content-Type-Options', 'nosniff');
+      req.response.write(profile);
+      await req.response.close();
+      return;
+    }
+
+    // docs/83 — GET /v1/tls/status: metadata TLS agregat (auth wajib,
+    // tanpa path key/secret).
+    if (path == '/v1/tls/status' && req.method == 'GET') {
+      if (!_auth(req)) {
+        _error(req, 401, 'unauthorized', 'unauthorized');
+        return;
+      }
+      if (tlsStatusProvider == null) {
+        _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
+        return;
+      }
+      _json(req, await tlsStatusProvider!());
+      return;
+    }
+
+    // docs/83 — GET /v1/tls/clients: daftar sertifikat klien (auth wajib;
+    // 501 bila api.client_certs off).
+    if (path == '/v1/tls/clients' && req.method == 'GET') {
+      if (!_auth(req)) {
+        _error(req, 401, 'unauthorized', 'unauthorized');
+        return;
+      }
+      if (clientCertsLister == null) {
+        _error(req, 501, 'not_implemented',
+            'client certs not configured (api.client_certs)');
+        return;
+      }
+      _json(req, {'clients': await clientCertsLister!()});
+      return;
+    }
+
+    // docs/83 — POST /v1/tls/clients: terbitkan sertifikat klien + PKCS#12
+    // (auth wajib; 400 device_id kosong; 501 bila api.client_certs off;
+    // StateError dari issuer → 502 upstream).
+    if (path == '/v1/tls/clients' && req.method == 'POST') {
+      if (!_auth(req)) {
+        _error(req, 401, 'unauthorized', 'unauthorized');
+        return;
+      }
+      if (clientCertIssuer == null) {
+        _error(req, 501, 'not_implemented',
+            'client certs not configured (api.client_certs)');
+        return;
+      }
+      Map<String, dynamic> body;
+      try {
+        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        if (raw is! Map<String, dynamic>) {
+          _error(req, 400, 'invalid_request', 'body harus JSON object');
+          return;
+        }
+        body = raw;
+      } catch (_) {
+        _error(req, 400, 'invalid_request', 'body JSON tidak valid');
+        return;
+      }
+      final deviceId = body['device_id'];
+      if (deviceId is! String || deviceId.trim().isEmpty) {
+        _error(req, 400, 'invalid_request', 'device_id wajib string');
+        return;
+      }
+      try {
+        _json(req, await clientCertIssuer!(body));
+      } on StateError catch (e) {
+        _error(req, 502, 'upstream_error', '$e');
+      }
       return;
     }
 

@@ -1201,6 +1201,23 @@ Future<void> main(List<String> args) async {
         tlsTrustInstaller: tlsManager == null
             ? null
             : () => _installTrustedCa(_tlsCaDir(rt)),
+        tlsStatusProvider: tlsManager == null
+            ? null
+            : () => tlsManager!.status(
+                  tlsEnabled: true,
+                  tlsPort: rt.config.apiTlsPort,
+                  clientCertsEnabled: rt.config.apiClientCerts,
+                  hostname: rt.config.apiMdnsHostname,
+                ),
+        mobileConfigProvider: tlsManager == null
+            ? null
+            : () async => tlsManager!.iosMobileconfig(),
+        clientCertsLister: (tlsManager == null || !rt.config.apiClientCerts)
+            ? null
+            : () => tlsManager!.listClientCerts(),
+        clientCertIssuer: (tlsManager == null || !rt.config.apiClientCerts)
+            ? null
+            : (body) => _issueClientCert(tlsManager!, body),
         webhookEndpoint: webhooks,
         webRoot: webRootDir,
         onMessage: httpMessage,
@@ -3372,6 +3389,44 @@ Future<LocalCaManager?> _setupTlsIfNeeded(TikoRuntime rt) async {
     '${rt.config.apiTlsPort} (renewal otomatis < ${ca.renewMarginDays} hari).',
   );
   return ca;
+}
+
+/// docs/83 — terbitkan sertifikat klien via LocalCaManager; bungkus hasil
+/// menjadi respons endpoint (p12 base64 + PEM + kedaluwarsa).
+Future<Map<String, dynamic>> _issueClientCert(
+  LocalCaManager ca,
+  Map<String, dynamic> body,
+) async {
+  final deviceId = (body['device_id'] as String?)?.trim() ?? '';
+  final password = body['password'] is String
+      ? body['password'] as String
+      : '';
+  final days = body['days'] is int && (body['days'] as int) >= 1 && (body['days'] as int) <= 3650
+      ? body['days'] as int
+      : 365;
+  final error = await ca.issueClientCert(
+    deviceId: deviceId,
+    days: days,
+    p12Password: password,
+  );
+  if (error != null) {
+    throw StateError(error);
+  }
+  final slug = clientCertSlug(deviceId);
+  final crt = File('${ca.caDir}/clients/$slug.crt');
+  final p12 = File('${ca.caDir}/clients/$slug.p12');
+  final notAfter = await ca.leafNotAfter();
+  return {
+    'ok': true,
+    'device_id': slug,
+    'days': days,
+    'crt_pem': crt.existsSync() ? crt.readAsStringSync() : null,
+    'p12_base64':
+        p12.existsSync() ? base64Encode(p12.readAsBytesSync()) : null,
+    'password_protected': password.isNotEmpty,
+    'issued_at': DateTime.now().toUtc().toIso8601String(),
+    if (notAfter != null) 'ca_not_after': notAfter.toIso8601String(),
+  };
 }
 
 /// docs/82 — pasang root CA ke trust store OS. Dijalankan hanya dari
