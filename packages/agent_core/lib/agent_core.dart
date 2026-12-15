@@ -101,4 +101,5 @@ export 'src/subagent_budget.dart';
 export 'src/longmemeval_bench.dart';
 export 'src/orch_bench_eval.dart';
 export 'src/harness_distill.dart';
+export 'src/distill_dataset.dart';
 export 'src/prefix_stability.dart';
