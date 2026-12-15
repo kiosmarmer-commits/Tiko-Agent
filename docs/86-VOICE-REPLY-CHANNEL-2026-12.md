@@ -40,6 +40,9 @@ Keputusan desain yang jujur:
   dikirim lewat jalur audio).
 - **Channel lain** (WhatsApp/Discord/Slack/Email/Signal/Matrix/dll.): belum
   di-wire — pola gateway berbeda-beda; docs ini hanya mengklaim Telegram.
+  *(Update docs/89: WhatsApp Cloud API dan Discord Bot API kini ter-wire
+  dengan knob `voice.reply_voice` yang sama; sisa channel lain tetap
+  teks-only — Slack/Email/Signal/Matrix/dll.)*
 - **Voice loop GUI/hotword** (`voice_loop.dart`, `discord_voice.dart`) tidak
   diubah.
 

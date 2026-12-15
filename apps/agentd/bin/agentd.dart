@@ -243,6 +243,12 @@ Future<void> main(List<String> args) async {
   ImapPoller? imap;
   StreamSubscription<ImapEmail>? imapSub;
   HttpApiServer? api;
+
+  // docs/86 + docs/89 — balasan suara per-channel: bila config `voice:`
+  // mengikat provider TTS dan `voice.reply_voice` aktif, balasan ke chat
+  // yang pesan terakhirnya suara dikirim sebagai audio; gagal jatuh balik
+  // ke teks (fail-open). Berlaku untuk Telegram, Discord, dan WhatsApp.
+  final TtsProvider? ttsForReply = rt.voiceProvider;
   OpenAiCompatServer? openAiServer;
 
   // Discord
@@ -261,6 +267,11 @@ Future<void> main(List<String> args) async {
       allowedUserIds: allow,
       applicationId: Platform.environment['DISCORD_APP_ID'],
       registerSlash: Platform.environment['DISCORD_SLASH'] != '0',
+      // docs/89 — balasan suara per-channel: knob `voice.reply_voice`
+      // yang sama dengan Telegram (docs/86); butuh provider TTS aktif.
+      tts: ttsForReply,
+      replyVoice: ttsForReply != null && rt.config.voice.replyVoice,
+      replyVoiceMaxChars: rt.config.voice.replyVoiceMaxChars,
     );
     addGateway(discord);
     if (discordBot != null && discordBot.isNotEmpty) {
@@ -385,11 +396,7 @@ Future<void> main(List<String> args) async {
         geminiModel: envKey('GEMINI_STT_MODEL') ?? 'gemini-2.0-flash',
       );
     }
-    // docs/86 — balasan suara per-channel: bila config `voice:` mengikat
-    // provider TTS dan `voice.reply_voice` aktif, balasan ke chat yang pesan
-    // terakhirnya suara dikirim sebagai audio (sendAudio); gagal jatuh balik
-    // ke teks (fail-open).
-    final ttsForReply = rt.voiceProvider;
+    // docs/86 — lihat ttsForReply di atas (knob `voice.reply_voice`).
     tg = TelegramGateway(
       token: token,
       allowedUserIds: allow,
@@ -459,9 +466,21 @@ Future<void> main(List<String> args) async {
         headerValue: header,
         appSecret: appSecret,
       ),
+      // docs/89 — balasan suara per-channel: knob `voice.reply_voice`
+      // yang sama dengan Telegram (docs/86); butuh provider TTS aktif.
+      tts: ttsForReply,
+      replyVoice: ttsForReply != null && rt.config.voice.replyVoice,
+      replyVoiceMaxChars: rt.config.voice.replyVoiceMaxChars,
     );
     wa = gateway;
-    addGateway(_WhatsAppReplyGateway(gateway));
+    addGateway(
+      _WhatsAppReplyGateway(
+        gateway,
+        tts: ttsForReply,
+        replyVoice: ttsForReply != null && rt.config.voice.replyVoice,
+        replyVoiceMaxChars: rt.config.voice.replyVoiceMaxChars,
+      ),
+    );
     stdout.writeln('WhatsApp webhook aktif');
   } else if ((waPhoneId != null && waPhoneId.isNotEmpty) ||
       (waAccessToken != null && waAccessToken.isNotEmpty)) {
@@ -3631,8 +3650,21 @@ String? _findWebRoot() {
 }
 
 class _WhatsAppReplyGateway implements Gateway {
-  _WhatsAppReplyGateway(this.gateway);
+  _WhatsAppReplyGateway(
+    this.gateway, {
+    this.tts,
+    this.replyVoice = false,
+    this.replyVoiceMaxChars = 1000,
+  });
   final WhatsAppGateway gateway;
+
+  /// docs/89 — balasan suara per-channel (docs/86): bila knob aktif,
+  /// provider TTS terpasang, pesan terakhir nomor ini suara, teks pendek,
+  /// dan tanpa tombol, kirim sebagai audio; gagal jatuh balik ke teks
+  /// (fail-open — balasan tidak pernah hilang).
+  final TtsProvider? tts;
+  final bool replyVoice;
+  final int replyVoiceMaxChars;
 
   @override
   String get channel => 'whatsapp';
@@ -3646,6 +3678,20 @@ class _WhatsAppReplyGateway implements Gateway {
         ? m.sessionKey.substring(3)
         : '';
     if (session.isEmpty) return;
+    if (replyVoice &&
+        tts != null &&
+        gateway.lastMessageWasVoice(session) &&
+        m.buttons.isEmpty &&
+        m.text.trim().isNotEmpty &&
+        m.text.trim().length <= replyVoiceMaxChars) {
+      try {
+        final bytes = await tts!.synthesize(m.text);
+        await gateway.sendAudio(session, bytes);
+        return;
+      } catch (_) {
+        // fail-open: lanjut ke jalur teks biasa.
+      }
+    }
     await gateway.sendText(session, m.text);
   }
 

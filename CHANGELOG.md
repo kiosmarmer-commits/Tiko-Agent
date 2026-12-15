@@ -13,6 +13,14 @@ wajib.
 
 ### Added
 
+- **Balasan suara WhatsApp & Discord (docs/89, knob `voice.reply_voice`
+  yang sama dengan docs/86)**: WhatsApp Gateway kini bisa mengirim balasan
+  audio (upload media multipart → pesan `type: audio`; LRU voice dari
+  webhook `voice`/`audio`) dan Discord Gateway mengirim attachment audio
+  (`files[0]` + `payload_json`; deteksi voice `MESSAGE_CREATE` yang sebelumnya
+  dibuang diam-diam karena content kosong) — semua fail-open ke teks,
+  default off; + baseline token deterministik `tiko token-baseline`
+  (175 tools ≈ 23.865 token) tercatat di docs/89 §5.
 - **Wiring eval GAP-6/7 (docs/88)**: `tiko eval memory --questions q.jsonl`
   (subset LongMemEval via runLongMemEval, fail-closed tanpa provider) dan
   `tiko eval distill --trajectory t.jsonl --out d.jsonl` (dataset

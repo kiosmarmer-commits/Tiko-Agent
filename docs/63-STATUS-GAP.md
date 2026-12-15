@@ -38,7 +38,7 @@ default.
 - [x] Semantic cache jawaban + guardrail jalur cascade (docs/68: `cascade.answer_cache` — dormant tanpa `memory.embed`; `cascade.guardrails` — PromptGuard input/output) — pengukuran hit-rate & latensi di staging belum; agent loop sengaja tidak di-cache.
 - [ ] Jalankan subset LongMemEval via `runLongMemEval`; catat angka di docs/24 (GAP-6).
 - [ ] Bangun dataset distilasi pertama dari trajectory produksi (`distillTrajectories`, GAP-7).
-- [ ] Baseline token: `tiko token-baseline` + `tiko bench` pada beban kerja representatif (docs/25 §R1).
+- [ ] Baseline token: `tiko token-baseline` + `tiko bench` pada beban kerja representatif (docs/25 §R1). *(Kemajuan docs/89 §5: `tiko token-baseline` dijalankan deterministik — 175 tools ≈ 23.865 token, rata-rata 136/tool; `tiko bench` end-to-end butuh provider LLM aktif, belum dijalankan.)*
 
 ## 4. Langkah berikutnya yang diusulkan (riset eksternal)
 
