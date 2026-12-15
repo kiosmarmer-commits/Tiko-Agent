@@ -35,6 +35,9 @@ enum AutoFeature {
   teamNested,
   teamVerifyConcurrent,
   planExecute,
+
+  /// docs/87 — buku besar tim (docs/85) sebagai kandidat elevasi.
+  teamLedger,
 }
 
 /// Nama wire-format fitur (dipakai di event, tool, dan stats).
@@ -50,6 +53,8 @@ String autoFeatureName(AutoFeature f) {
       return 'team_verify_concurrent';
     case AutoFeature.planExecute:
       return 'plan_execute';
+    case AutoFeature.teamLedger:
+      return 'team_ledger';
   }
 }
 
@@ -66,6 +71,8 @@ AutoFeature? autoFeatureByName(String name) {
       return AutoFeature.teamVerifyConcurrent;
     case 'plan_execute':
       return AutoFeature.planExecute;
+    case 'team_ledger':
+      return AutoFeature.teamLedger;
     default:
       return null;
   }
@@ -80,6 +87,7 @@ class AutoTuneSettings {
     this.teamNested = false,
     this.teamVerifyConcurrent = false,
     this.planExecute = false,
+    this.teamLedger = false,
     this.maxActivationsPerSession = 8,
     this.cooldownSec = 300,
     this.teamReplanMaxElevated = 1,
@@ -94,6 +102,10 @@ class AutoTuneSettings {
   final bool teamNested;
   final bool teamVerifyConcurrent;
   final bool planExecute;
+
+  /// docs/87 — buku besar tim sebagai kandidat elevasi (default off).
+  final bool teamLedger;
+
   final int maxActivationsPerSession;
   final int cooldownSec;
   final int teamReplanMaxElevated;
@@ -105,6 +117,7 @@ class AutoTuneSettings {
         teamNested: cfg.teamNested,
         teamVerifyConcurrent: cfg.teamVerifyConcurrent,
         planExecute: cfg.planExecute,
+        teamLedger: cfg.teamLedger,
         maxActivationsPerSession: cfg.maxActivationsPerSession,
         cooldownSec: cfg.cooldownSec,
         teamReplanMaxElevated: cfg.teamReplanMaxElevated,
@@ -122,6 +135,8 @@ class AutoTuneSettings {
         return teamVerifyConcurrent;
       case AutoFeature.planExecute:
         return planExecute;
+      case AutoFeature.teamLedger:
+        return teamLedger;
     }
   }
 
@@ -232,9 +247,15 @@ class FeatureAutoTuner {
   Map<AutoFeature, String> heuristicCandidates(String goal) {
     final out = <AutoFeature, String>{};
     final g = goal.toLowerCase();
+    // docs/87 — buku besar tim ikut jadi kandidat pada sinyal yang sama
+    // dengan re-plan: run sebelumnya gagal atau goal panjang/multi-tahap
+    // (progres lintas node membantu koordinasi). Perilaku lama teamReplan
+    // tidak berubah.
     if (_lastTeamRunFailed) {
-      out[AutoFeature.teamReplan] = 'run tim sebelumnya gagal '
+      final why = 'run tim sebelumnya gagal '
           '($_lastFailedNodes/$_lastNodeCount node)';
+      out[AutoFeature.teamReplan] = why;
+      out[AutoFeature.teamLedger] = why;
     } else {
       var steps = 0;
       for (final k in _multiStepKeys) {
@@ -242,9 +263,11 @@ class FeatureAutoTuner {
       }
       final len = goal.trim().length;
       if (len > 600 || steps >= 2) {
-        out[AutoFeature.teamReplan] = steps >= 2
+        final why = steps >= 2
             ? 'goal multi-tahap ($steps sinyal langkah)'
             : 'goal panjang ($len char)';
+        out[AutoFeature.teamReplan] = why;
+        out[AutoFeature.teamLedger] = why;
       }
     }
     for (final k in _collabKeys) {
@@ -454,7 +477,7 @@ class AutoTuneTool implements Tool {
         description:
             'Lihat status auto-tune fitur orkestra, atau minta elevasi fitur '
             '(team_replan, team_mailbox, team_nested, team_verify_concurrent, '
-            'plan_execute) untuk run/turn berikutnya. Aktivasi tunduk pada '
+            'plan_execute, team_ledger) untuk run/turn berikutnya. Aktivasi tunduk pada '
             'whitelist operator, budget sesi, dan cooldown; in-memory, tidak '
             'pernah persist ke config. Args: action ("status"|"request", '
             'default status), feature (wajib untuk request), reason (opsional).',

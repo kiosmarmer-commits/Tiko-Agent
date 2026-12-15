@@ -645,6 +645,88 @@ class TeamLedger {
         'failures': _failures.length,
         'completed': _completed.length,
       };
+
+  /// Penanda jujur untuk entri yang berasal dari run sebelumnya (docs/87).
+  static const _priorPrefix = '[run sebelumnya] ';
+
+  /// docs/87 — seed buku besar dari run sebelumnya (persisten, opt-in).
+  /// Bounded: maks 10 fakta + 5 kegagalan + 200 id selesai — sisa kapasitas
+  /// tetap untuk hasil run ini. Prefix lama dilepas dulu agar seed berulang
+  /// tidak menumpuk penanda.
+  void seedFrom(Map<String, dynamic> prior) {
+    var seededFacts = 0;
+    final facts = prior['facts'];
+    if (facts is List) {
+      for (final f in facts) {
+        if (seededFacts >= 10 || _facts.length >= maxFacts) break;
+        var t = _snippet('$f');
+        if (t.isEmpty) continue;
+        if (t.startsWith(_priorPrefix)) t = t.substring(_priorPrefix.length);
+        _facts.add('$_priorPrefix$t');
+        seededFacts++;
+      }
+    }
+    var seededFailures = 0;
+    final failures = prior['failures'];
+    if (failures is List) {
+      for (final f in failures) {
+        if (seededFailures >= 5 || _failures.length >= maxFailures) break;
+        var t = _snippet('$f');
+        if (t.isEmpty) continue;
+        if (t.startsWith(_priorPrefix)) t = t.substring(_priorPrefix.length);
+        _failures.add('$_priorPrefix$t');
+        seededFailures++;
+      }
+    }
+    final completed = prior['completed'];
+    if (completed is List) {
+      for (final c in completed) {
+        if (_completed.length >= 200) break;
+        final t = '$c'.trim();
+        if (t.isNotEmpty) _completed.add(t);
+      }
+    }
+  }
+
+  /// docs/87 — ekspor isi buku besar untuk persistensi lintas-run.
+  Map<String, dynamic> export() => {
+        'facts': List<String>.of(_facts),
+        'failures': List<String>.of(_failures),
+        'completed': List<String>.of(_completed),
+      };
+}
+
+/// docs/87 — store JSON buku besar lintas-run (opt-in). Semua operasi
+/// never-raises: kegagalan filesystem tidak pernah menggagalkan run tim.
+class TeamLedgerStore {
+  TeamLedgerStore(this.path);
+
+  final String path;
+
+  /// Muat isi store; file absen/korup → map kosong (fail-open).
+  Map<String, dynamic> load() {
+    try {
+      final raw = File(path).readAsStringSync();
+      final json = jsonDecode(raw);
+      return json is Map<String, dynamic> ? json : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Simpan atomik (tmp + rename). Return true bila sukses.
+  bool save(Map<String, dynamic> data) {
+    try {
+      final target = File(path);
+      final tmp = File('${target.path}.tmp');
+      tmp.parent.createSync(recursive: true);
+      tmp.writeAsStringSync(jsonEncode(data));
+      tmp.renameSync(target.path);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 class BotTeamRunner {
@@ -665,6 +747,8 @@ class BotTeamRunner {
     this.allowSubteams = false,
     this.verifyConcurrent = false,
     this.enableLedger = false,
+    this.ledgerStorePath,
+    this.ledgerCurator,
     this.subteamDepth = 0,
   }) {
     if (maxConcurrency < 1 || maxConcurrency > 8) {
@@ -721,6 +805,16 @@ class BotTeamRunner {
   /// disuntikkan ke prompt node berikutnya serta prompt re-plan.
   /// Default off — perilaku lama tanpa injeksi tidak berubah.
   final bool enableLedger;
+
+  /// docs/87 — path JSON persistensi buku besar lintas-run (null = off).
+  /// Hanya berlaku bila [enableLedger]; run puncak saja (nested tidak
+  /// persist). Seed di awal run + simpan atomik di akhir run (fail-open).
+  final String? ledgerStorePath;
+
+  /// docs/87 — kurator buku besar opsional (biasanya LLM): dipanggil maks
+  /// sekali per percobaan re-plan dengan blok mentah; hasil non-kosong
+  /// menggantikan blok di prompt re-plan. Gagal/throw → blok mentah (fail-open).
+  final Future<String?> Function(String rendered)? ledgerCurator;
 
   /// Kedalaman nested run tim ini (0 = run puncak). Team of teams
   /// dibatasi kedalaman 1: nested runner selalu `allowSubteams: false`.
@@ -827,6 +921,17 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
         : null;
     // Buku besar tim (docs/85): hanya saat knob aktif — default null = off.
     final ledger = enableLedger ? TeamLedger() : null;
+    // docs/87 — persistensi lintas-run (opt-in): seed di awal + simpan di akhir.
+    // Salin ke lokal agar null-promotion valid (field tidak di-promote Dart).
+    final ledgerStorePathLocal = ledgerStorePath;
+    final ledgerStore =
+        (ledgerStorePathLocal != null && ledgerStorePathLocal.isNotEmpty)
+            ? TeamLedgerStore(ledgerStorePathLocal)
+            : null;
+    if (ledger != null && ledgerStore != null) {
+      final prior = ledgerStore.load(); // fail-open; korup → kosong
+      if (prior.isNotEmpty) ledger.seedFrom(prior);
+    }
     var subteamsSpawned = 0;
 
     // Executor dipakai ulang oleh run awal maupun run replan (docs/58).
@@ -1051,6 +1156,22 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
           attempt++) {
         if (cancelToken?.isCancelled == true) break;
         BotTeamPlan? replan;
+        // docs/85 — buku besar: fakta + kegagalan ikut ke prompt replan.
+        var ledgerBlock = ledger?.render() ?? '';
+        // docs/87 — kurasi opsional via LLM (fail-open: gagal → blok mentah).
+        final curator = ledgerCurator;
+        if (curator != null && ledgerBlock.isNotEmpty) {
+          try {
+            final curated = await curator(ledgerBlock);
+            if (curated != null && curated.trim().isNotEmpty) {
+              ledgerBlock = curated.trim();
+              _emit('team.ledger_curated', {
+                'run_id': runId,
+                'chars': ledgerBlock.length,
+              });
+            }
+          } catch (_) {} // best-effort — blok mentah tetap dipakai
+        }
         try {
           final replanTurn = await plannerTurn(_replanPrompt(
             goalTrim,
@@ -1058,8 +1179,7 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
             allResults,
             nodeRecords,
             maxOutputChars,
-            // docs/85 — buku besar: fakta + kegagalan ikut ke prompt replan.
-            ledgerBlock: ledger?.render(),
+            ledgerBlock: ledgerBlock,
           ));
           tokens += replanTurn.tokensUsed;
           toolCalls += replanTurn.toolCallCount;
@@ -1254,6 +1374,12 @@ $_repairInstruction''',
     }
 
     final success = allNodesOk && (verifyOk ?? true);
+    // docs/87 — persist buku besar untuk run berikutnya (best-effort).
+    if (ledger != null && ledgerStore != null) {
+      try {
+        ledgerStore.save(ledger.export());
+      } catch (_) {} // best-effort — kegagalan filesystem tidak menggagalkan run
+    }
     return BotTeamRunResult(
       runId: runId,
       teamId: teamId,
@@ -1478,6 +1604,8 @@ extension BotTeamWiring on TikoRuntime {
             AutoFeature.teamNested,
           if (config.teamVerifyConcurrent || AutonomyProfile.active(config))
             AutoFeature.teamVerifyConcurrent,
+          if (config.teamLedger || AutonomyProfile.active(config))
+            AutoFeature.teamLedger,
         });
         final grant = tuneEval.grant;
         if (grant.activated.isNotEmpty) {
@@ -1616,7 +1744,45 @@ extension BotTeamWiring on TikoRuntime {
       ),
       // Buku besar tim (docs/85, `agent.team_ledger`): default off; profil
       // autopilot (docs/60 §3 "orkestra tim penuh") menyalakannya juga.
-      enableLedger: config.teamLedger || AutonomyProfile.active(config),
+      // docs/87 — kini juga kandidat elevasi auto-tune (whitelist
+      // `autotune.team_ledger`); operator selalu menang.
+      enableLedger: effectiveTeamFlag(
+        configured: config.teamLedger || AutonomyProfile.active(config),
+        grant: grant0,
+        feature: AutoFeature.teamLedger,
+      ),
+      // docs/87 — persistensi lintas-run (opt-in `agent.team_ledger_persist`):
+      // satu file JSON di dataDir; seed di awal run + simpan atomik di akhir.
+      ledgerStorePath: config.teamLedgerPersist &&
+              (config.teamLedger || AutonomyProfile.active(config))
+          ? p.join(dataDir, 'team_ledger_store.json')
+          : null,
+      // docs/87 — kurasi buku besar sebelum re-plan (opt-in
+      // `agent.team_ledger_curate`): satu panggilan LLM murah tanpa tool;
+      // gagal → blok mentah tetap dipakai (fail-open).
+      ledgerCurator: config.teamLedgerCurate
+          ? (block) async {
+              final sessionId =
+                  'team:${teamId ?? 'adhoc'}:__ledger:'
+                  '${DateTime.now().microsecondsSinceEpoch}';
+              swarmControl.trackSession(runId, sessionId);
+              final r = await chatWithStatus(
+                'Kurasi buku besar tim berikut menjadi maksimal 10 baris '
+                'fakta paling penting untuk re-plan. Pertahankan angka, '
+                'path, nama, dan status gagal. Balas HANYA isi buku besar '
+                'terkurasi tanpa pembuka/penutup.\n\n$block',
+                sessionId: sessionId,
+                channel: 'team',
+                userKey: 'team',
+                toolFilter: const <String>{},
+                configOverride: AgentConfig(
+                  maxIterations: 1,
+                  maxTokensPerTask: eco ? 2000 : 4000,
+                ),
+              );
+              return r.success ? r.text : null;
+            }
+          : null,
       emitEvent: (type, data) {
         events.emit(type, data);
         _feedSwarm(runId, type, data);

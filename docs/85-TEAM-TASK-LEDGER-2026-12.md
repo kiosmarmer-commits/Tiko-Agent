@@ -43,9 +43,15 @@ Magentic-One menjaga dua buku besar yang di-update tiap langkah: *task ledger* (
 
 ### 2.3 Batasan jujur
 
-- Ledger **tidak lintas run** (tidak persisten antar-run — memori proyek lintas-run tetap backlog docs/58) dan tidak lintas level nested (nested run punya ledger terpisah).
-- Tidak ada "ledger updater agent" LLM seperti Magentic-One asli — pencatatan deterministik dari hasil node; konten fakta adalah snippet output mentah, bukan kurasi.
-- Buku besar tidak masuk kandidat auto-tune (docs/59) di fase ini — hanya config operator + profil autopilot.
+> **Update 2026-12 (docs/87):** tiga item pertama di bawah kini implemented
+> sebagai opt-in — persistensi lintas-run (`agent.team_ledger_persist`),
+> kurasi buku besar via LLM sebelum re-plan (`agent.team_ledger_curate`,
+> bentuk parsial dari ledger-updater ala Magentic-One), dan kandidat
+> auto-tune (`autotune.team_ledger`). Item tetap: tidak lintas level nested.
+
+- Ledger **tidak lintas run** ~~(tidak persisten antar-run — memori proyek lintas-run tetap backlog docs/58)~~ dan tidak lintas level nested (nested run punya ledger terpisah) — lintas-run kini opt-in via `agent.team_ledger_persist` (docs/87 §1).
+- ~~Tidak ada "ledger updater agent" LLM seperti Magentic-One asli~~ — pencatatan tetap deterministik dari hasil node, tetapi kurasi blok via LLM sebelum re-plan kini opt-in (docs/87 §2); updater per-node penuh sengaja tidak (biaya token).
+- ~~Buku besar tidak masuk kandidat auto-tune (docs/59)~~ — kini kandidat `team_ledger` (docs/87 §3) dengan sub-whitelist operator.
 - Prompt injection dari konten node tetap mengikuti perlindungan sesi tainted yang ada (buku besar hanyalah konteks prompt, bukan sumber izin).
 
 ## 3. Test
