@@ -11,6 +11,20 @@ wajib.
 
 ## [Unreleased]
 
+### Added
+
+- **Buku besar tim ala Magentic-One (docs/85, default off `agent.team_ledger`)**:
+  orkestra tim kini mencatat progres run secara deterministik tanpa LLM —
+  fakta dari output node sukses (snippet 200 char, maks 20, terbaru menang)
+  dan daftar kegagalan (maks 10) disuntikkan ke prompt node berikutnya serta
+  prompt re-plan (`--- BUKU BESAR TIM ---`), sehingga anggota tim punya
+  konteks progres yang sama tanpa membaca seluruh blackboard; event
+  `team.ledger_updated` + statistik `ledger_stats` di hasil run; subteam
+  nested mewarisi knob (ledger per run). Melengkapi mailbox/re-plan/subteam
+  (docs/58); profil autopilot ikut menyalakannya. Satu-satunya gap sisa dari
+  5 rekomendasi riset 56 proyek GitHub — 4 lainnya terverifikasi sudah
+  implemented (docs/85 §1).
+
 ### Removed
 
 - **Hapus `POST /v1/confirm`** (tindak lanjut docs/75): endpoint legacy

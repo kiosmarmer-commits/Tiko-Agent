@@ -311,6 +311,7 @@ class BotTeamRunResult {
     this.toolCallCount = 0,
     this.replanCount = 0,
     this.mailStats = const {},
+    this.ledgerStats = const {},
   });
 
   final String runId;
@@ -337,6 +338,10 @@ class BotTeamRunResult {
   /// Kosong bila knob off.
   final Map<String, dynamic> mailStats;
 
+  /// Statistik buku besar tim (docs/85): facts/failures/completed.
+  /// Kosong bila knob off.
+  final Map<String, dynamic> ledgerStats;
+
   Map<String, dynamic> toJson() => {
         'run_id': runId,
         if (teamId != null) 'team_id': teamId,
@@ -361,6 +366,7 @@ class BotTeamRunResult {
         'tool_call_count': toolCallCount,
         if (replanCount > 0) 'replan_count': replanCount,
         if (mailStats.isNotEmpty) 'mail_stats': mailStats,
+        if (ledgerStats.isNotEmpty) 'ledger_stats': ledgerStats,
       };
 }
 
@@ -559,6 +565,88 @@ String tikoVerifyFailureDigest(String output) {
 
 /// Runner orkestrasi Fase C. Murni (injected callbacks) → deterministik di
 /// test, tanpa mengenal detail router/registry host.
+/// Buku besar tim (docs/85, pola task/progress ledger Magentic-One,
+/// arXiv:2407.01478): catatan deterministik tanpa LLM atas progres run —
+/// fakta dari output node sukses (snippet ter-cap), daftar kegagalan, dan
+/// id node selesai. Konten dirender sebagai blok teks yang disuntikkan ke
+/// prompt node berikutnya (dan prompt re-plan) agar anggota tim punya
+/// konteks progres yang sama tanpa membaca seluruh blackboard. Semua cap
+/// bounded; tidak pernah menyimpan output penuh.
+class TeamLedger {
+  TeamLedger({this.maxFacts = 20, this.maxFailures = 10, this.factChars = 200});
+
+  /// Kapasitas: fakta terbaru menang (yang lama tergeser keluar).
+  final int maxFacts;
+  final int maxFailures;
+  final int factChars;
+
+  final List<String> _facts = [];
+  final List<String> _failures = [];
+  final Set<String> _completed = {};
+
+  /// Fakta yang tercatat (urutan penambahan, ter-cap [maxFacts]).
+  List<String> get facts => List<String>.unmodifiable(_facts);
+
+  /// Kegagalan yang tercatat (`nodeId: error` ter-cap).
+  List<String> get failures => List<String>.unmodifiable(_failures);
+
+  /// Id node yang sudah selesai (sukses maupun gagal).
+  Set<String> get completed => Set<String>.unmodifiable(_completed);
+
+  static String _snippet(String s) {
+    final t = s.trim().replaceAll('\n', ' ');
+    return t.length <= 200 ? t : '${t.substring(0, 200)}…';
+  }
+
+  /// Catat keberhasilan node: id masuk set selesai + output jadi fakta.
+  void recordSuccess(String nodeId, String output) {
+    _completed.add(nodeId);
+    final text = _snippet(output);
+    if (text.isEmpty) return;
+    _facts.add('$nodeId: $text');
+    while (_facts.length > maxFacts) {
+      _facts.removeAt(0);
+    }
+  }
+
+  /// Catat kegagalan node: id masuk set selesai + error masuk daftar.
+  void recordFailure(String nodeId, Object error) {
+    _completed.add(nodeId);
+    _failures.add('$nodeId: ${_snippet('$error')}');
+    while (_failures.length > maxFailures) {
+      _failures.removeAt(0);
+    }
+  }
+
+  /// Buku besar kosong (belum ada hasil tercatat).
+  bool get isEmpty => _facts.isEmpty && _failures.isEmpty;
+
+  /// Blok prompt siap suntik; kosong bila belum ada hasil tercatat.
+  String render() {
+    if (isEmpty) return '';
+    final buf = StringBuffer('--- BUKU BESAR TIM (progres run ini) ---\n');
+    if (_facts.isNotEmpty) {
+      buf
+        ..writeln('Fakta hasil tugas selesai (terbaru di bawah):')
+        ..writeln(_facts.join('\n'));
+    }
+    if (_failures.isNotEmpty) {
+      buf
+        ..writeln('Tugas GAGAL (jangan ulang persis; perbaiki penyebabnya):')
+        ..writeln(_failures.join('\n'));
+    }
+    buf.write('--- akhir buku besar — pertimbangkan dalam pekerjaanmu ---');
+    return buf.toString();
+  }
+
+  /// Statistik ringkas untuk event `team.ledger_updated` dan hasil run.
+  Map<String, dynamic> stats() => {
+        'facts': _facts.length,
+        'failures': _failures.length,
+        'completed': _completed.length,
+      };
+}
+
 class BotTeamRunner {
   BotTeamRunner({
     required this.members,
@@ -576,6 +664,7 @@ class BotTeamRunner {
     this.enableMailbox = false,
     this.allowSubteams = false,
     this.verifyConcurrent = false,
+    this.enableLedger = false,
     this.subteamDepth = 0,
   }) {
     if (maxConcurrency < 1 || maxConcurrency > 8) {
@@ -626,6 +715,12 @@ class BotTeamRunner {
   /// verifikasi pertama dijalankan bersamaan (Future.wait) untuk menghemat
   /// wall-clock. Default off — urutan lama review → verify dipertahankan.
   final bool verifyConcurrent;
+
+  /// Buku besar tim (docs/85): bila true, hasil tiap node (fakta sukses +
+  /// kegagalan) dicatat deterministik ke [TeamLedger] dan blok progres
+  /// disuntikkan ke prompt node berikutnya serta prompt re-plan.
+  /// Default off — perilaku lama tanpa injeksi tidak berubah.
+  final bool enableLedger;
 
   /// Kedalaman nested run tim ini (0 = run puncak). Team of teams
   /// dibatasi kedalaman 1: nested runner selalu `allowSubteams: false`.
@@ -730,6 +825,8 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
     final mailbox = enableMailbox
         ? TeamMailbox(nodeIds: [for (final n in plan.tasks) n.id])
         : null;
+    // Buku besar tim (docs/85): hanya saat knob aktif — default null = off.
+    final ledger = enableLedger ? TeamLedger() : null;
     var subteamsSpawned = 0;
 
     // Executor dipakai ulang oleh run awal maupun run replan (docs/58).
@@ -781,6 +878,12 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
                   '--- akhir pesan — pertimbangkan dalam pekerjaanmu ---\n\n'
               '$prompt';
         }
+        // Buku besar tim (docs/85): progres run (fakta + kegagalan)
+        // disuntikkan setelah pesan rekan, sebelum instruksi node.
+        final ledgerBlock = ledger?.render() ?? '';
+        if (ledgerBlock.isNotEmpty) {
+          prompt = '$ledgerBlock\n\n$prompt';
+        }
         if (isSubteam) {
           // Team of teams (docs/58): node dieksekusi sebagai nested run tim
           // dengan kedalaman +1; nested runner sengaja tanpa allowSubteams
@@ -806,6 +909,7 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
             enableMailbox: enableMailbox,
             allowSubteams: false,
             verifyConcurrent: verifyConcurrent,
+            enableLedger: enableLedger,
             subteamDepth: subteamDepth + 1,
           );
           final nestedRun = await nested.run(goal: node.prompt);
@@ -827,6 +931,10 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
                 '${errs.isEmpty ? '(tanpa detail)' : _eventTail(errs)}');
           }
           mailbox?.markFinished(node.id);
+          ledger?.recordSuccess(node.id, nestedRun.synthesis);
+          if (ledger != null) {
+            _emit('team.ledger_updated', {'run_id': runId, ...ledger.stats()});
+          }
           onNodeEvent?.call(node.id, agent.id, false);
           _emit('team.node_finished', {
             'run_id': runId,
@@ -849,6 +957,14 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
         tokens += turn.tokensUsed;
         toolCalls += turn.toolCallCount;
         mailbox?.markFinished(node.id);
+        if (turn.success) {
+          ledger?.recordSuccess(node.id, turn.text);
+        } else {
+          ledger?.recordFailure(node.id, 'turn success=false');
+        }
+        if (ledger != null) {
+          _emit('team.ledger_updated', {'run_id': runId, ...ledger.stats()});
+        }
         onNodeEvent?.call(node.id, agent.id, false);
         _emit('team.node_finished', {
           'run_id': runId,
@@ -861,6 +977,10 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
         return turn.text;
       } catch (e) {
         mailbox?.markFinished(node.id);
+        ledger?.recordFailure(node.id, e);
+        if (ledger != null) {
+          _emit('team.ledger_updated', {'run_id': runId, ...ledger.stats()});
+        }
         _emit('team.node_finished', {
           'run_id': runId,
           'node': node.id,
@@ -938,6 +1058,8 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
             allResults,
             nodeRecords,
             maxOutputChars,
+            // docs/85 — buku besar: fakta + kegagalan ikut ke prompt replan.
+            ledgerBlock: ledger?.render(),
           ));
           tokens += replanTurn.tokensUsed;
           toolCalls += replanTurn.toolCallCount;
@@ -1148,6 +1270,7 @@ $_repairInstruction''',
       toolCallCount: toolCalls,
       replanCount: replansUsed,
       mailStats: mailbox?.stats() ?? const {},
+      ledgerStats: ledger?.stats() ?? const {},
     );
   }
 
@@ -1196,8 +1319,9 @@ $_repairInstruction''',
     List<AgentSpec> roster,
     List<TaskResult> results,
     List<BotTeamNodeRecord> records,
-    int maxChars,
-  ) {
+    int maxChars, {
+    String? ledgerBlock,
+  }) {
     final rosterList = [
       for (final a in roster)
         '- ${a.id} (${a.role.name}): ${_oneLine(a.systemPrompt)}',
@@ -1235,7 +1359,8 @@ Tugas SUDAH SELESAI (hasil tersedia, jangan diulang):
 ${done.isEmpty ? '(tidak ada)' : done}
 
 Tugas GAGAL (perbaiki akar penyebabnya):
-${failed.isEmpty ? '(tidak ada)' : failed}'''.trim();
+${failed.isEmpty ? '(tidak ada)' : failed}
+${ledgerBlock == null || ledgerBlock.isEmpty ? '' : '\n$ledgerBlock'}'''.trim();
   }
 
   AgentSpec? _byRole(AgentRole role) => members.byRole(role);
@@ -1489,6 +1614,9 @@ extension BotTeamWiring on TikoRuntime {
         grant: grant0,
         feature: AutoFeature.teamVerifyConcurrent,
       ),
+      // Buku besar tim (docs/85, `agent.team_ledger`): default off; profil
+      // autopilot (docs/60 §3 "orkestra tim penuh") menyalakannya juga.
+      enableLedger: config.teamLedger || AutonomyProfile.active(config),
       emitEvent: (type, data) {
         events.emit(type, data);
         _feedSwarm(runId, type, data);

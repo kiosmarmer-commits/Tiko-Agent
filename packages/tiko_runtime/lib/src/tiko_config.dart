@@ -1571,6 +1571,7 @@ class TikoConfig {
     this.teamMailbox = false,
     this.teamNested = false,
     this.teamVerifyConcurrent = false,
+    this.teamLedger = false,
     this.credentialMaxAgeDays = 90,
     this.contextCompaction = true,
     this.compactorThresholdRatio = 0.7,
@@ -2356,6 +2357,11 @@ class TikoConfig {
   /// Verifikasi paralel tim (docs/58, `agent.team_verify_concurrent`):
   /// review critic dan verify pertama dijalankan bersamaan. Default off.
   final bool teamVerifyConcurrent;
+
+  /// Buku besar tim (docs/85, `agent.team_ledger`): fakta hasil node sukses
+  /// + kegagalan dicatat deterministik dan disuntikkan ke prompt node
+  /// berikutnya (pola task/progress ledger Magentic-One). Default off.
+  final bool teamLedger;
 
   /// R2 (docs/31): usia maksimum kredensial pool (hari) sebelum
   /// di-revoke otomatis saat startup runtime. 0 = nonaktif.
@@ -3957,6 +3963,9 @@ class TikoConfig {
       teamVerifyConcurrent: agent['team_verify_concurrent'] is! bool
           ? false
           : (agent['team_verify_concurrent'] as bool),
+      teamLedger: agent['team_ledger'] is! bool
+          ? false
+          : (agent['team_ledger'] as bool),
       credentialMaxAgeDays: intOf(agent['credential_max_age_days'], 90),
       oauthConnections: _parseOauthConnections(root),
       oauthSocial: _parseOauthSocial(root),
