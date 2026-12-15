@@ -385,10 +385,18 @@ Future<void> main(List<String> args) async {
         geminiModel: envKey('GEMINI_STT_MODEL') ?? 'gemini-2.0-flash',
       );
     }
+    // docs/86 — balasan suara per-channel: bila config `voice:` mengikat
+    // provider TTS dan `voice.reply_voice` aktif, balasan ke chat yang pesan
+    // terakhirnya suara dikirim sebagai audio (sendAudio); gagal jatuh balik
+    // ke teks (fail-open).
+    final ttsForReply = rt.voiceProvider;
     tg = TelegramGateway(
       token: token,
       allowedUserIds: allow,
       stt: stt,
+      tts: ttsForReply,
+      replyVoice: ttsForReply != null && rt.config.voice.replyVoice,
+      replyVoiceMaxChars: rt.config.voice.replyVoiceMaxChars,
       offsetStatePath: '${rt.dataDir}/telegram_offset.txt',
       moderator: _buildModerator(rt.dataDir),
     );

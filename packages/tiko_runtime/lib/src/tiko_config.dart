@@ -940,6 +940,8 @@ class VoiceCfg {
     this.sttBaseUrl = 'https://api.openai.com/v1',
     this.sttApiKeyRef = '',
     this.sttModel = 'whisper-1',
+    this.replyVoice = false,
+    this.replyVoiceMaxChars = 1000,
   });
 
   /// Id provider pada katalog `TtsProviderFactory` ('' = voice off).
@@ -965,6 +967,18 @@ class VoiceCfg {
   final String sttBaseUrl;
   final String sttApiKeyRef;
   final String sttModel;
+
+  /// Balasan suara per-channel (docs/86): bila true DAN provider TTS aktif
+  /// (`voice.tts_provider`), balasan ke chat yang pesan terakhirnya suara/
+  /// audio dikirim sebagai audio (Telegram `sendAudio`). Gagal sintesis atau
+  /// kirim jatuh balik ke teks biasa (fail-open — balasan tidak pernah
+  /// hilang). Default off.
+  final bool replyVoice;
+
+  /// Cap karakter teks yang disintesis ke audio (clamp 200..4096). Teks lebih
+  /// panjang tetap dikirim sebagai teks — mencegah audio maraton dan biaya
+  /// TTS membengkak.
+  final int replyVoiceMaxChars;
 }
 
 class DeepSolveCfg {
@@ -5328,6 +5342,13 @@ class TikoConfig {
           : str(sec['stt_base_url']),
       sttApiKeyRef: str(sec['stt_api_key']),
       sttModel: str(sec['stt_model']) == '' ? 'whisper-1' : str(sec['stt_model']),
+      replyVoice:
+          sec['reply_voice'] is! bool ? false : (sec['reply_voice'] as bool),
+      replyVoiceMaxChars: () {
+        final v = sec['reply_voice_max_chars'];
+        final n = v is int ? v : (int.tryParse('$v') ?? 1000);
+        return n < 200 ? 200 : (n > 4096 ? 4096 : n);
+      }(),
     );
   }
 

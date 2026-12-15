@@ -13,6 +13,13 @@ wajib.
 
 ### Added
 
+- **Balasan suara per-channel (docs/86, default off `voice.reply_voice`)**:
+  menutup sisa gap voice docs/23 §5b.6 untuk Telegram — chat yang pesan
+  terakhirnya suara/audio kini menerima balasan sebagai audio (`sendAudio`)
+  yang disintesis provider TTS dari config `voice:` (`voice.tts_provider`),
+  dengan cap `reply_voice_max_chars` (200..4096) dan fallback teks fail-open
+  (gagal TTS/kirim tidak pernah menghilangkan balasan). Inbound STT, GUI,
+  dan voice loop tidak diubah.
 - **Buku besar tim ala Magentic-One (docs/85, default off `agent.team_ledger`)**:
   orkestra tim kini mencatat progres run secara deterministik tanpa LLM —
   fakta dari output node sukses (snippet 200 char, maks 20, terbaru menang)
