@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'tts.dart';
+
 /// FR-07 (Multi-Platform Gateway): WhatsApp Business Cloud API (Meta).
 ///
 /// Two halves:
@@ -23,6 +25,9 @@ class WhatsAppGateway {
     this.apiVersion = 'v20.0',
     this.client,
     this.signatureVerifier,
+    this.tts,
+    this.replyVoice = false,
+    this.replyVoiceMaxChars = 1000,
   });
 
   final String phoneNumberId;
@@ -33,6 +38,38 @@ class WhatsAppGateway {
 
   /// `f(rawBody, headerValue) -> bool`; validates X-Hub-Signature-256.
   final bool Function(String rawBody, String headerValue)? signatureVerifier;
+
+  /// Balasan suara per-channel (docs/86, docs/89) — provider TTS opsional.
+  /// Null = audio reply off (perilaku lama: balasan selalu teks).
+  final TtsProvider? tts;
+
+  /// Bila true + [tts] terpasang, balasan ke chat yang pesan terakhirnya
+  /// suara/audio dikirim sebagai audio; gagal jatuh balik ke teks
+  /// (fail-open). Default off. Keputusan jalur ada di adapter reply host
+  /// (agentd) via [lastMessageWasVoice] + [sendAudio].
+  final bool replyVoice;
+
+  /// Cap karakter teks untuk jalur audio (docs/89); teks lebih panjang
+  /// dikirim sebagai teks biasa.
+  final int replyVoiceMaxChars;
+
+  /// Nomor -> pesan terakhir dari nomor itu berupa suara/audio? (docs/89).
+  /// Bounded LRU (cap 512) — dipakai untuk memutuskan jalur balasan audio.
+  final _lastVoiceChat = <String, bool>{};
+
+  /// Catat status "pesan terakhir dari nomor ini adalah suara" (docs/89).
+  /// Dipanggil dari [parseWebhook] (pesan masuk bertipe voice/audio) dan
+  /// bisa dipanggil adapter host. Bounded LRU (cap 512).
+  void rememberVoiceChat(String from, bool wasVoice) {
+    _lastVoiceChat.remove(from);
+    _lastVoiceChat[from] = wasVoice;
+    while (_lastVoiceChat.length > 512) {
+      _lastVoiceChat.remove(_lastVoiceChat.keys.first);
+    }
+  }
+
+  /// Apakah pesan terakhir dari [from] berupa suara/audio (docs/89)?
+  bool lastMessageWasVoice(String from) => _lastVoiceChat[from] == true;
 
   http.Client get _client => client ?? http.Client();
 
@@ -71,6 +108,67 @@ class WhatsAppGateway {
     return (map is Map && map['messages'] is List && (map['messages'] as List).isNotEmpty)
         ? (((map['messages'] as List).first as Map)['id'] ?? '').toString()
         : '';
+  }
+
+  /// Sends an audio message (docs/89 — balasan suara): upload media ke
+  /// Cloud API (`POST /{phone-number-id}/media`, multipart, mimetype
+  /// audio/mpeg) lalu kirim pesan bertipe `audio` dengan id media.
+  /// Melempar bila gagal — pemanggil (adapter reply host) yang memutuskan
+  /// fail-open ke teks.
+  Future<String> sendAudio(
+    String to,
+    List<int> bytes, {
+    String filename = 'reply.mp3',
+  }) async {
+    if (to.trim().isEmpty || bytes.isEmpty) {
+      throw ArgumentError('to dan bytes wajib');
+    }
+    final client = this.client ?? http.Client();
+    try {
+      final mediaUri = Uri.parse(
+        'https://graph.facebook.com/$apiVersion/$phoneNumberId/media',
+      );
+      final req = http.MultipartRequest('POST', mediaUri)
+        ..headers['Authorization'] = 'Bearer $accessToken'
+        ..fields['messaging_product'] = 'whatsapp'
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'file',
+            bytes,
+            filename: filename,
+          ),
+        );
+      final res = await client.send(req).timeout(const Duration(seconds: 60));
+      final body = await res.stream.bytesToString();
+      final map = jsonDecode(body);
+      if (res.statusCode >= 400 || map is! Map || map['id'] == null) {
+        throw StateError('WhatsApp upload media gagal (HTTP ${res.statusCode}): $body');
+      }
+      final mediaId = map['id'].toString();
+      final resp = await client.post(
+        _messagesUri,
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'messaging_product': 'whatsapp',
+          'recipient_type': 'individual',
+          'to': to,
+          'type': 'audio',
+          'audio': {'id': mediaId},
+        }),
+      ).timeout(const Duration(seconds: 30));
+      final sentMap = jsonDecode(utf8.decode(resp.bodyBytes, allowMalformed: true));
+      if (resp.statusCode >= 400) {
+        throw StateError(
+          'WhatsApp send audio gagal (HTTP ${resp.statusCode}): $sentMap',
+        );
+      }
+      return mediaId;
+    } finally {
+      if (this.client == null) client.close();
+    }
   }
 
   /// GET webhook handshake: Meta echoes [hub.challenge] when the verify
@@ -123,14 +221,23 @@ class WhatsAppGateway {
         if (messages is! List) continue;
         for (final m in messages) {
           if (m is! Map) continue;
-          if (m['type'] != 'text') continue;
           final from = m['from']?.toString() ?? '';
+          final mtype = m['type']?.toString() ?? '';
+          // docs/89 — pesan suara/audio: catat di LRU agar balasan berikutnya
+          // bisa dikirim sebagai audio bila knob aktif (terlepas dari hasil
+          // transkripsi — WhatsApp voice belum punya jalur STT di host).
+          if (from.isNotEmpty && (mtype == 'voice' || mtype == 'audio')) {
+            rememberVoiceChat(from, true);
+          }
+          if (mtype != 'text') continue;
           final id = m['id']?.toString() ?? '';
           final ts = m['timestamp']?.toString() ?? '';
           final text = m['text'] is Map
               ? (m['text']['body']?.toString() ?? '')
               : '';
           if (from.isEmpty || text.isEmpty) continue;
+          // docs/89 — pesan teks menghapus status suara nomor ini.
+          rememberVoiceChat(from, false);
           out.add({
             'from': from,
             'text': text,

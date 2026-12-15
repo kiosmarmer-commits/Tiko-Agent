@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'tts.dart';
+
 /// Discord gateway: webhook outbound + Bot Gateway WebSocket inbound (AGD-05).
 class DiscordGateway implements Gateway {
   DiscordGateway({
@@ -13,6 +15,9 @@ class DiscordGateway implements Gateway {
     this.allowedUserIds = const {},
     this.applicationId,
     this.registerSlash = true,
+    this.tts,
+    this.replyVoice = false,
+    this.replyVoiceMaxChars = 1000,
     http.Client? httpClient,
   }) : _client = httpClient;
 
@@ -21,9 +26,27 @@ class DiscordGateway implements Gateway {
   final Set<String> allowedUserIds;
   final String? applicationId;
   final bool registerSlash;
+
+  /// Balasan suara per-channel (docs/86, docs/89) — provider TTS opsional.
+  /// Null = audio reply off (perilaku lama: balasan selalu teks).
+  final TtsProvider? tts;
+
+  /// Bila true + [tts] terpasang, balasan ke channel yang pesan
+  /// terakhirnya suara dikirim sebagai attachment audio via Bot API;
+  /// gagal jatuh balik ke teks (fail-open). Default off. Jalur webhook
+  /// tetap teks (scope jujur docs/89 §4).
+  final bool replyVoice;
+
+  /// Cap karakter teks untuk jalur audio (docs/89); teks lebih panjang
+  /// dikirim sebagai teks biasa.
+  final int replyVoiceMaxChars;
+
   final http.Client? _client;
 
   final _inbound = StreamController<InboundMessage>.broadcast();
+  /// Channel id -> pesan terakhir dari channel itu berupa suara/audio?
+  /// (docs/89). Bounded LRU (cap 512).
+  final _lastVoiceChat = <String, bool>{};
   WebSocket? _ws;
   Timer? _heartbeat;
   int? _heartbeatIntervalMs;
@@ -135,14 +158,48 @@ class DiscordGateway implements Gateway {
     });
   }
 
+  /// docs/89 — catat status "pesan terakhir dari channel ini adalah
+  /// suara". Bounded LRU (cap 512). Publik agar adapter host/test bisa
+  /// mengisi tanpa WebSocket sungguhan.
+  void rememberVoiceChat(String channelId, bool wasVoice) {
+    _lastVoiceChat.remove(channelId);
+    _lastVoiceChat[channelId] = wasVoice;
+    while (_lastVoiceChat.length > 512) {
+      _lastVoiceChat.remove(_lastVoiceChat.keys.first);
+    }
+  }
+
+  /// Apakah pesan terakhir dari [channelId] berupa suara/audio (docs/89)?
+  bool lastMessageWasVoice(String channelId) =>
+      _lastVoiceChat[channelId] == true;
+
+  /// docs/89 — pemroses dispatch `MESSAGE_CREATE`. Publik agar test bisa
+  /// mensimulasikan event gateway tanpa WebSocket sungguhan; dipanggil
+  /// `_onEvent` untuk `t == 'MESSAGE_CREATE'`.
+  void handleMessageCreate(Map<String, dynamic> d) => _onMessageCreate(d);
+
   void _onMessageCreate(Map<String, dynamic> d) {
     if (d['author'] is Map && (d['author'] as Map)['bot'] == true) return;
     final author = d['author'] as Map<String, dynamic>? ?? {};
     final uid = '${author['id']}';
     if (allowedUserIds.isNotEmpty && !allowedUserIds.contains(uid)) return;
     final content = d['content'] as String? ?? '';
-    if (content.isEmpty) return;
     final channelId = '${d['channel_id']}';
+    // docs/89 — deteksi pesan suara: attachment dengan content_type
+    // audio/* (Discord voice note) SEBELUM filter content kosong, karena
+    // pesan suara punya content kosong. Chat teks menghapus status suara.
+    final attachments = d['attachments'] as List<dynamic>? ?? const [];
+    final hasVoice = attachments.any(
+      (a) =>
+          a is Map &&
+          (a['content_type']?.toString() ?? '').startsWith('audio/'),
+    );
+    if (hasVoice) {
+      rememberVoiceChat(channelId, true);
+    } else if (content.isNotEmpty) {
+      rememberVoiceChat(channelId, false);
+    }
+    if (content.isEmpty) return;
     _inbound.add(
       InboundMessage(
         channel: channel,
@@ -270,6 +327,52 @@ class DiscordGateway implements Gateway {
     if (botToken != null && channelId != null && channelId.isNotEmpty) {
       final client = _client ?? http.Client();
       try {
+        // docs/89 — balasan suara per-channel: bila knob aktif, provider
+        // TTS terpasang, pesan terakhir channel ini suara, teks pendek,
+        // dan tanpa tombol, kirim sebagai attachment audio (multipart).
+        // Gagal apa pun jatuh balik ke jalur teks JSON di bawah
+        // (fail-open — balasan tidak pernah hilang).
+        if (replyVoice &&
+            tts != null &&
+            _lastVoiceChat[channelId] == true &&
+            m.buttons.isEmpty &&
+            m.text.trim().isNotEmpty &&
+            m.text.trim().length <= replyVoiceMaxChars) {
+          try {
+            final bytes = await tts!.synthesize(m.text);
+            final req = http.MultipartRequest(
+              'POST',
+              Uri.parse(
+                'https://discord.com/api/v10/channels/$channelId/messages',
+              ),
+            )
+              ..headers['Authorization'] = 'Bot $botToken'
+              ..files.add(
+                http.MultipartFile.fromBytes(
+                  'files[0]',
+                  bytes,
+                  filename: 'reply.mp3',
+                ),
+              )
+              ..fields['payload_json'] = jsonEncode({
+                'content': m.text.length <= 1024 ? m.text : '',
+              });
+            final res = await client
+                .send(req)
+                .timeout(const Duration(seconds: 60));
+            if (res.statusCode < 400) return;
+            // Status tidak sehat → jatuh balik ke teks (fail-open),
+            // jangan diam-diam anggap sukses.
+            final body = await res.stream.bytesToString();
+            stderr.writeln(
+              'discord: kirim audio gagal (HTTP ${res.statusCode}): '
+              '${body.length > 200 ? body.substring(0, 200) : body} — '
+              'jatuh balik ke teks',
+            );
+          } catch (_) {
+            // fail-open: lanjut ke jalur teks biasa.
+          }
+        }
         await client.post(
           Uri.parse('https://discord.com/api/v10/channels/$channelId/messages'),
           headers: {
