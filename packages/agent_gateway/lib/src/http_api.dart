@@ -2062,12 +2062,12 @@ class HttpApiServer {
     // perangkat mempercayai CA lokal; hanya menyajikan PEM sertifikat root
     // (bagian publik), private key tidak pernah tervalidasi jalur ini.
     if (path == '/v1/tls/ca' && req.method == 'GET') {
-      final pem = await (caCertProvider?.call() ??
-          (throw ApiRequestException(
-            501,
-            'not_implemented',
-            'tls not configured (aktifkan api.tls)',
-          )));
+      final provider = caCertProvider;
+      if (provider == null) {
+        _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
+        return;
+      }
+      final pem = await provider();
       if (pem == null || pem.isEmpty) {
         _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
         return;
