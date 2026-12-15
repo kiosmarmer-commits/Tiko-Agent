@@ -1218,6 +1218,36 @@ Future<void> main(List<String> args) async {
         clientCertIssuer: (tlsManager == null || !rt.config.apiClientCerts)
             ? null
             : (body) => _issueClientCert(tlsManager!, body),
+        clientMobileConfigProvider:
+            (tlsManager == null || !rt.config.apiClientCerts)
+                ? null
+                : (body) async {
+                    final deviceId =
+                        (body['device_id'] as String?)?.trim() ?? '';
+                    final password = body['password'] is String
+                        ? body['password'] as String
+                        : '';
+                    final days = body['days'] is int &&
+                            (body['days'] as int) >= 1 &&
+                            (body['days'] as int) <= 3650
+                        ? body['days'] as int
+                        : 365;
+                    return tlsManager!.clientMobileconfig(
+                      deviceId: deviceId,
+                      days: days,
+                      p12Password: password,
+                    );
+                  },
+        deviceChallengeIssuer: (tlsManager == null || !rt.config.apiClientCerts)
+            ? null
+            : (deviceId) => tlsManager!.issueChallenge(deviceId: deviceId),
+        deviceAuthVerifier: (tlsManager == null || !rt.config.apiClientCerts)
+            ? null
+            : (deviceId, nonce, signature) => tlsManager!.verifyProof(
+                  deviceId: deviceId,
+                  nonce: nonce,
+                  signatureBase64: signature,
+                ),
         webhookEndpoint: webhooks,
         webRoot: webRootDir,
         onMessage: httpMessage,
@@ -3456,12 +3486,36 @@ Future<Map<String, dynamic>> _installTrustedCa(String caDir) async {
             "'$crtPath' -Verb RunAs -Wait",
       ]);
     } else {
-      result = await Process.run('pkexec', <String>[
+      // docs/84 — Linux bervariasi: Debian/Ubuntu pakai
+      // update-ca-certificates; Fedora/RHEL/openSUSE pakai update-ca-trust.
+      // Coba keduanya, jujur bila keduanya tidak ada (fail-closed).
+      final deb = await Process.run('pkexec', <String>[
         'sh',
         '-c',
         'cp "$crtPath" /usr/local/share/ca-certificates/tiko-local-ca.crt '
             '&& update-ca-certificates',
       ]);
+      if (deb.exitCode == 0) {
+        return {'ok': true, 'os': os};
+      }
+      final debErr = '${deb.stderr}'.trim();
+      final rh = await Process.run('pkexec', <String>[
+        'sh',
+        '-c',
+        'cp "$crtPath" /etc/pki/ca-trust/source/anchors/tiko-local-ca.crt '
+            '&& update-ca-trust extract',
+      ]);
+      if (rh.exitCode == 0) {
+        return {'ok': true, 'os': os};
+      }
+      final rhErr = '${rh.stderr}'.trim();
+      return {
+        'ok': false,
+        'os': os,
+        'error': 'update-ca-certificates: ${debErr.isEmpty ? deb.exitCode : debErr}; '
+            'update-ca-trust: ${rhErr.isEmpty ? rh.exitCode : rhErr} — '
+            'lihat docs/82 §5 untuk langkah manual',
+      };
     }
     if (result.exitCode != 0) {
       final stderrText = '${result.stderr}'.trim();

@@ -14,6 +14,7 @@
 //   server.ext    — extension leaf (SAN, EKU serverAuth)
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 /// docs/82 — pengelola CA lokal + sertifikat leaf, otomatis bootstrap dan
 /// renewal. Semua command dibangun lewat fungsi murni (dapat diuji tanpa
@@ -138,6 +139,39 @@ class LocalCaManager {
     return buildIosMobileconfig(caPem: pem, profileName: profileName);
   }
 
+  /// docs/84 — profil .mobileconfig iOS yang membungkus root CA **plus**
+  /// identitas klien (PKCS#12 berisi key privat + sertifikat, payload
+  /// `com.apple.security.pkcs12`). Identitas = key privat: profil ini
+  /// HANYA boleh disajikan lewat endpoint ter-autentikasi, jangan publik.
+  /// Gagal (CA belum siap / issuance gagal) → [StateError] (fail-closed,
+  /// gateway menerjemahkan jadi 502). [p12Password] kosong diperbolehkan.
+  Future<String> clientMobileconfig({
+    required String deviceId,
+    int days = 365,
+    String p12Password = '',
+    String profileName = 'Tiko Local CA',
+  }) async {
+    final error = await issueClientCert(
+      deviceId: deviceId,
+      days: days,
+      p12Password: p12Password,
+    );
+    if (error != null) throw StateError(error);
+    final slug = clientCertSlug(deviceId);
+    final p12 = File('$_clientsDirPath/$slug.p12');
+    final pem = caCertPem();
+    if (pem == null) throw StateError('CA belum siap — jalankan ensure()');
+    if (!p12.existsSync()) {
+      throw StateError('PKCS#12 klien tidak ditemukan: $slug.p12');
+    }
+    return buildIosMobileconfig(
+      caPem: pem,
+      profileName: profileName,
+      clientP12Base64: base64Encode(p12.readAsBytesSync()),
+      clientP12Password: p12Password,
+    );
+  }
+
   /// docs/83 — terbitkan (atau perbarui) sertifikat klien untuk
   /// [deviceId]: EC P-256, EKU clientAuth, + bundel PKCS#12 (PFX) untuk
   /// import Windows/macOS/iOS. Return null bila sukses, pesan error bila
@@ -210,6 +244,124 @@ class LocalCaManager {
       // best-effort: CSR sisa boleh tertinggal
     }
     return null;
+  }
+
+  // ------------------------------------------------------------------
+  // docs/84 — device auth proof-of-possession (PoP)
+  //
+  // dart:io tidak mengekspos sertifikat peer pada HttpRequest (HTTP
+  // mTLS enforcement tertahan di dart-lang/sdk#23077), jadi verifikasi
+  // kepemilikan key privat klien dilakukan di lapisan API: perangkat
+  // meminta nonce sekali-pakai, menandatanganinya dengan key privat
+  // klien (diterbitkan via [issueClientCert]), dan gateway memverifikasi
+  // signature terhadap pubkey di clients/<slug>.crt. Nonce TTL pendek,
+  // sekali-pakai, in-memory.
+  // ------------------------------------------------------------------
+
+  static const Duration challengeTtl = Duration(seconds: 300);
+  static const int _maxChallenges = 256;
+
+  final _challenges = <String, DateTime>{};
+  final _pubkeyCache = <String, String>{};
+  final Random _random = Random.secure();
+
+  /// Terbitkan nonce sekali-pakai untuk [deviceId]. Challenge publik
+  /// (bukan rahasia); yang dijaga adalah key privat perangkat.
+  Map<String, dynamic> issueChallenge({required String deviceId}) {
+    final slug = clientCertSlug(deviceId);
+    if (slug.isEmpty) {
+      throw const ArgumentError('device_id tidak valid');
+    }
+    final now = _now();
+    _challenges.removeWhere((_, exp) => now.isAfter(exp));
+    while (_challenges.length >= _maxChallenges) {
+      _challenges.remove(_challenges.keys.first);
+    }
+    final nonce = base64UrlEncode(
+      List<int>.generate(32, (_) => _random.nextInt(256)),
+    );
+    _challenges[nonce] = now.add(challengeTtl);
+    return {
+      'device_id': slug,
+      'nonce': nonce,
+      'expires_at': _challenges[nonce]!.toIso8601String(),
+    };
+  }
+
+  /// Verifikasi proof: [nonce] masih valid + signature base64 (bytes
+  /// nonce UTF-8) cocok dengan pubkey sertifikat klien [deviceId].
+  /// Nonce dikonsumsi sekali-pakai — replay ditolak.
+  Future<bool> verifyProof({
+    required String deviceId,
+    required String nonce,
+    required String signatureBase64,
+  }) async {
+    final slug = clientCertSlug(deviceId);
+    if (slug.isEmpty || nonce.isEmpty || signatureBase64.isEmpty) return false;
+    final exp = _challenges.remove(nonce);
+    if (exp == null || _now().isAfter(exp)) return false;
+    final crt = File('$_clientsDirPath/$slug.crt');
+    if (!crt.existsSync()) return false;
+    final pubkey = await _clientPubkey(slug, crt);
+    if (pubkey == null) return false;
+    late final List<int> signature;
+    try {
+      signature = base64Decode(signatureBase64);
+    } on FormatException {
+      return false;
+    }
+    final tmp = Directory.systemTemp.createTempSync('tiko-pop-');
+    try {
+      final nonceFile = File('${tmp.path}/nonce.bin');
+      final sigFile = File('${tmp.path}/sig.bin');
+      final keyFile = File('${tmp.path}/pubkey.pem');
+      nonceFile.writeAsBytesSync(utf8.encode(nonce));
+      sigFile.writeAsBytesSync(signature);
+      keyFile.writeAsStringSync(pubkey);
+      final result = await Process.run(
+        opensslBinary,
+        <String>[
+          'dgst',
+          '-sha256',
+          '-verify',
+          keyFile.path,
+          '-signature',
+          sigFile.path,
+          nonceFile.path,
+        ],
+        stdoutEncoding: utf8,
+        stderrEncoding: utf8,
+      );
+      return result.exitCode == 0;
+    } catch (_) {
+      return false;
+    } finally {
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {
+        // best-effort: file tmp sekali-pakai tidak sensitif (nonce publik)
+      }
+    }
+  }
+
+  /// Ekstrak pubkey PEM dari sertifikat klien (cache per slug — file .crt
+  /// hanya berubah saat re-issuance dengan slug sama; TTL cache tidak
+  /// dibutuhkan karena re-issuance membuat file baru dengan pubkey baru,
+  /// dan cache ini hidup selama proses daemon).
+  Future<String?> _clientPubkey(String slug, File crt) async {
+    final cached = _pubkeyCache[slug];
+    if (cached != null) return cached;
+    final out = await Process.run(
+      opensslBinary,
+      <String>['x509', '-pubkey', '-noout', '-in', crt.path],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
+    if (out.exitCode != 0) return null;
+    final pem = '${out.stdout}';
+    if (!pem.contains('BEGIN PUBLIC KEY')) return null;
+    _pubkeyCache[slug] = pem;
+    return pem;
   }
 
   /// docs/83 — daftar sertifikat klien yang telah diterbitkan (metadata
@@ -612,16 +764,42 @@ List<String> pkcs12ExportArgs(
 /// docs/83 — profil konfigurasi iOS (.mobileconfig) yang membungkus
 /// sertifikat root CA (payload `com.apple.security.root`). Instalasi tetap
 /// butuh konfirmasi user di perangkat (by design iOS); deterministik —
-/// UUID payload konstanta, tanpa random.
+/// UUID payload konstanta, tanpa random. docs/84: bila [clientP12Base64]
+/// diisi, satu payload tambahan `com.apple.security.pkcs12` (identitas
+/// klien) ikut dibungkus — profil gabungan hanya untuk jalur ter-autentikasi.
 String buildIosMobileconfig({
   required String caPem,
   String profileName = 'Tiko Local CA',
   String profileDescription =
       'Akar kepercayaan HTTPS dashboard Tiko (docs/82-83)',
+  String clientP12Base64 = '',
+  String clientP12Password = '',
 }) {
   final der = pemToDerBase64(caPem);
   final name = plistEscape(profileName);
   final desc = plistEscape(profileDescription);
+  final identityPayload = clientP12Base64.isEmpty
+      ? ''
+      : '''
+    <dict>
+      <key>PayloadType</key>
+      <string>com.apple.security.pkcs12</string>
+      <key>PayloadIdentifier</key>
+      <string>id.tiko.client-identity</string>
+      <key>PayloadUUID</key>
+      <string>5449-4B4F-4944-454E-41</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>PayloadDisplayName</key>
+      <string>$name</string>
+      <key>PayloadDescription</key>
+      <string>Identitas klien mTLS dashboard Tiko (docs/84)</string>
+      <key>PayloadContent</key>
+      <data>$clientP12Base64</data>
+      <key>Password</key>
+      <string>${plistEscape(clientP12Password)}</string>
+    </dict>
+''';
   return '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -644,7 +822,7 @@ String buildIosMobileconfig({
       <key>PayloadContent</key>
       <data>$der</data>
     </dict>
-  </array>
+$identityPayload  </array>
   <key>PayloadDisplayName</key>
   <string>$name</string>
   <key>PayloadIdentifier</key>

@@ -258,5 +258,170 @@ void main() {
       expect(base64Decode(der!), isNotEmpty);
       expect(ca.iosMobileconfig(), contains('<plist'));
     });
+
+    test('clientMobileconfig: CA belum siap → StateError (fail-closed)',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('tiko_ca_noca_');
+      addTearDown(() => dir.delete(recursive: true));
+      final ca = LocalCaManager(
+        caDir: dir.path,
+        hostname: 'tiko.local',
+        now: () => DateTime.now().toUtc(),
+      );
+      await expectLater(
+        ca.clientMobileconfig(deviceId: 'laptop'),
+        throwsStateError,
+      );
+    });
+
+    test('clientMobileconfig round-trip: profil gabungan root + identitas p12',
+        () async {
+      if (!await opensslAvailable()) {
+        markTestSkipped('openssl tidak tersedia di runner ini');
+        return;
+      }
+      final dir = Directory('${temp.path}/identity-ca');
+      final ca = LocalCaManager(
+        caDir: dir.path,
+        hostname: 'tiko.local',
+        ipAddresses: const ['127.0.0.1'],
+        now: () => DateTime.now().toUtc(),
+      );
+      expect(await ca.ensure(), isNull);
+      final profile = await ca.clientMobileconfig(
+        deviceId: 'iPad Kantor',
+        p12Password: 'rahasia',
+      );
+      expect(profile, contains('<plist'));
+      expect(profile, contains('com.apple.security.root'));
+      expect(profile, contains('com.apple.security.pkcs12'));
+      expect(profile, contains('rahasia'));
+    });
+  });
+
+  group('docs/84 — device auth proof-of-possession', () {
+    test('issueChallenge: device_id kosong ditolak; nonce unik + TTL',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('tiko_pop_');
+      addTearDown(() => dir.delete(recursive: true));
+      final ca = LocalCaManager(
+        caDir: dir.path,
+        hostname: 'tiko.local',
+        now: () => DateTime.now().toUtc(),
+      );
+      expect(
+        () => ca.issueChallenge(deviceId: '   '),
+        throwsArgumentError,
+      );
+      final a = ca.issueChallenge(deviceId: 'Laptop');
+      final b = ca.issueChallenge(deviceId: 'Laptop');
+      expect(a['nonce'], isNot(b['nonce']));
+      expect(a['device_id'], 'laptop');
+      final expires = DateTime.parse(a['expires_at'] as String);
+      expect(
+        expires.difference(DateTime.now().toUtc()).inMinutes,
+        inInclusiveRange(4, 5),
+      );
+    });
+
+    test('verifyProof fail-closed: nonce asing, signature salah, replay, '
+        'base64 rusak, device tanpa sertifikat', () async {
+      final dir = await Directory.systemTemp.createTemp('tiko_pop2_');
+      addTearDown(() => dir.delete(recursive: true));
+      final ca = LocalCaManager(
+        caDir: dir.path,
+        hostname: 'tiko.local',
+        now: () => DateTime.now().toUtc(),
+      );
+      final challenge = ca.issueChallenge(deviceId: 'laptop');
+      final nonce = challenge['nonce'] as String;
+
+      expect(
+        await ca.verifyProof(
+          deviceId: 'laptop',
+          nonce: 'nonce-asing',
+          signatureBase64: 'QQ==',
+        ),
+        isFalse,
+      );
+      expect(
+        await ca.verifyProof(
+          deviceId: 'laptop',
+          nonce: nonce,
+          signatureBase64: '!!!bukan-base64!!!',
+        ),
+        isFalse,
+      );
+      // Nonce di atas sudah dikonsumsi (sekali-pakai) meski signature rusak.
+      expect(
+        await ca.verifyProof(
+          deviceId: 'laptop',
+          nonce: nonce,
+          signatureBase64: 'QQ==',
+        ),
+        isFalse,
+      );
+      expect(
+        await ca.verifyProof(
+          deviceId: 'tanpa-sertifikat',
+          nonce: ca.issueChallenge(deviceId: 'tanpa-sertifikat')['nonce']
+              as String,
+          signatureBase64: 'QQ==',
+        ),
+        isFalse,
+      );
+    });
+
+    test('round-trip PoP: sign key privat klien → verifyProof sukses',
+        () async {
+      if (!await opensslAvailable()) {
+        markTestSkipped('openssl tidak tersedia di runner ini');
+        return;
+      }
+      final dir = Directory('${temp.path}/pop-ca');
+      final ca = LocalCaManager(
+        caDir: dir.path,
+        hostname: 'tiko.local',
+        ipAddresses: const ['127.0.0.1'],
+        now: () => DateTime.now().toUtc(),
+      );
+      expect(await ca.ensure(), isNull);
+      expect(await ca.issueClientCert(deviceId: 'gadget'), isNull);
+
+      final challenge = ca.issueChallenge(deviceId: 'gadget');
+      final nonce = challenge['nonce'] as String;
+      final tmp = await Directory.systemTemp.createTemp('tiko_pop_sign_');
+      addTearDown(() => tmp.delete(recursive: true));
+      final nonceFile = File('${tmp.path}/nonce.bin');
+      final sigFile = File('${tmp.path}/sig.bin');
+      nonceFile.writeAsBytesSync(utf8.encode(nonce));
+      final sign = await Process.run('openssl', <String>[
+        'dgst',
+        '-sha256',
+        '-sign',
+        '${dir.path}/clients/gadget.key',
+        '-out',
+        sigFile.path,
+        nonceFile.path,
+      ]);
+      expect(sign.exitCode, 0, reason: '${sign.stderr}');
+      expect(
+        await ca.verifyProof(
+          deviceId: 'gadget',
+          nonce: nonce,
+          signatureBase64: base64Encode(sigFile.readAsBytesSync()),
+        ),
+        isTrue,
+      );
+      // Sekali-pakai: nonce yang sama ditolak walau signature benar.
+      expect(
+        await ca.verifyProof(
+          deviceId: 'gadget',
+          nonce: nonce,
+          signatureBase64: base64Encode(sigFile.readAsBytesSync()),
+        ),
+        isFalse,
+      );
+    });
   });
 }
