@@ -49,8 +49,8 @@ dart run apps/agentd/bin/agentd.dart --api
 
 - Composer punya tombol attach (maksimum 4 file, 2 MiB/file) + chip pratinjau dengan tombol hapus; pesan user menampilkan ringkasan `📎 nama-file`.
 - Lampiran dikirim inline base64 ke `POST /v1/messages` / WS `/v1/stream` (`attachments: [{name, mime, data_base64}]`); daemon memvalidasi fail-closed (jumlah, nama aman, mime allowlist text/* + subset application/* + image png/jpeg/gif/webp, 2 MiB/file) dan menolak 400 dengan pesan bahasa Indonesia.
-- Runtime membaca dokumen teks sebagai konteks inline `[lampiran: nama] … [/lampiran: nama]` (cap 64 KiB/file, 128 KiB total); gambar/biner  hanya menghasilkan metadata jujur (vision provider belum didukung runtime).
-- Platform: pemilih file aktif di Web (input file browser, tanpa dependency baru); desktop gagal jujur dan mengarahkan ke referensi `@file:` dari P3.
+- Runtime membaca dokumen teks sebagai konteks inline `[lampiran: nama] … [/lampiran: nama]` (cap 64 KiB/file, 128 KiB total); gambar ditempelkan ke pesan user terakhir sebagai konten multimodal (A.4 — vision: maks 4 gambar, 4 MiB/gambar, 5 provider serialize `image_url`; docs/80 §1).
+- Platform: pemilih file aktif di Web (input file browser) dan desktop (dialog native OS via `Process.run` — zenity/osascript/PowerShell, tanpa dependency baru; docs/80 §3); platform lain gagal jujur dan mengarahkan ke referensi `@file:` dari P3.
 
 ### 4.4 Panel file + chips @file + kartu diff di chat (C3)
 
