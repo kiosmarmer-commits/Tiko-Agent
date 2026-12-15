@@ -1585,6 +1585,9 @@ class TikoConfig {
     this.apiMdns = false,
     this.apiMdnsHostname = 'tiko.local',
     this.apiUiCookieLan = false,
+    this.apiTls = false,
+    this.apiTlsPort = 8443,
+    this.apiTlsCaDir = '',
     this.enableImageGeneration = false,
     this.enableVideoGeneration = false,
     this.enableVision = false,
@@ -2430,6 +2433,18 @@ class TikoConfig {
   /// bearer token sampai operator sadar risikonya (dashboard terbuka untuk
   /// seisi jaringan bila true).
   final bool apiUiCookieLan;
+
+  /// docs/82 — HTTPS dashboard via CA lokal otomatis (bootstrap + renewal
+  /// sertifikat lewat binary `openssl`). Opt-in, default off: tanpa ini
+  /// server tetap HTTP biasa. HTTPS melayani listener tambahan di
+  /// [apiTlsPort]; HTTP di [apiPort] tetap hidup (akses pra-trust).
+  final bool apiTls;
+
+  /// docs/82 — port listener HTTPS saat [apiTls] aktif (default 8443).
+  final int apiTlsPort;
+
+  /// docs/82 — direktori CA + sertifikat; kosong = `<dataDir>/tls`.
+  final String apiTlsCaDir;
 
   static const knownProviderTypes = {
     'mock',
@@ -3981,6 +3996,16 @@ class TikoConfig {
         return value.isEmpty ? 'tiko.local' : value;
       }(),
       apiUiCookieLan: api['ui_cookie_lan'] == true,
+      apiTls: api['tls'] == true,
+      apiTlsPort: () {
+        final raw = api['tls_port'];
+        return raw is int && raw >= 1 && raw <= 65535 ? raw : 8443;
+      }(),
+      apiTlsCaDir: () {
+        final raw = api['tls_ca_dir'];
+        final value = raw is String ? raw.trim() : '';
+        return value.isEmpty ? '' : value;
+      }(),
       lspServers: lspServers,
       formatterRules: Map.unmodifiable(formatterRules),
       apiDiscovery: rawDiscovery == true,

@@ -9,6 +9,7 @@ Dokumen ini menjelaskan cara menambah modul, fitur, provider, gateway, atau algo
 3. **Fail closed pada boundary.** Secret hilang, input invalid, sandbox tidak tersedia, signature gagal, allowlist kosong, dan capability tidak dikenal harus ditolak atau degraded dengan pesan yang dapat ditindaklanjuti.
 4. **Library tidak otomatis berarti feature.** Class provider baru perlu wiring runtime, konfigurasi, tool/command, test integration, dan dokumentasi sebelum diberi label fully implemented.
 5. **Perubahan algoritma harus dapat dibandingkan.** Simpan baseline, fixture, metrik, dan alasan perubahan; jangan mencampur refactor besar dengan perubahan score/ranking/routing.
+6. **Dependensi baru diperbolehkan bila memang dibutuhkan** dan tidak bertentangan dengan fitur/algoritma yang sudah ada (additive-only tetap berlaku). Pilih paket yang sehat (aktif, lisensi jelas), pin via `pubspec.lock`, dan lintas gerbang supply-chain `scripts/verify_deps.py` (OSV/integritas) — lihat [docs/82 §8](82-TLS-LOCAL-CA-2026-12.md) untuk kebijakan lengkapnya. Kebijakan lama "tanpa dependensi baru" pada catatan fitur lama berlaku sebagai deskripsi historis implementasi tersebut, bukan larangan berkelanjutan.
 
 ## Sebelum menulis kode
 

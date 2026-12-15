@@ -60,6 +60,11 @@ python3 scripts/audit_empty_catch.py .   # dari root repo → harus PASS
 - **Additive-only**: tambah fitur/field baru tanpa membreak API publik
   paket lain; JSON output report harus null-tolerant (field baru boleh
   null/hilang).
+- **Dependensi baru diperbolehkan bila memang dibutuhkan** dan tidak
+  bertentangan dengan fitur/algoritma yang sudah ada; pin via
+  `pubspec.lock` dan lintas gerbang supply-chain (`scripts/verify_deps.py`).
+  Frasa "tanpa dependensi baru" di dokumen fitur lama adalah deskripsi
+  historis implementasinya, bukan larangan berkelanjutan (docs/82 §8).
 - **Komentar & dokumen berbahasa Indonesia**; jujur — tidak klaim "done"
   untuk yang belum diimplementasikan; batasan dicatat eksplisit.
 - Marker `// best-effort` hanya untuk pengecualian yang memang sengaja

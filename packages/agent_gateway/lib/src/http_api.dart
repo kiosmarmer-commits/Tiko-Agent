@@ -45,6 +45,10 @@ class HttpApiServer {
     this.port = 8787,
     this.allowedHosts = const <String>[],
     this.uiCookieLan = false,
+    this.securityContext,
+    this.tlsPort = 0,
+    this.caCertProvider,
+    this.tlsTrustInstaller,
     this.ownAddressesProvider = _defaultOwnAddresses,
     this.statusProvider,
     this.listMemories,
@@ -241,6 +245,24 @@ class HttpApiServer {
   /// docs/81 — gerbang eksplisit terbitkan cookie UI otomatis saat bind
   /// non-loopback (default false; perangkat LAN memakai bearer token).
   final bool uiCookieLan;
+
+  /// docs/82 — konteks TLS opsional: bila di-set dan [tlsPort] > 0,
+  /// `start()` juga membuka listener HTTPS tambahan di [tlsPort]
+  /// (`HttpServer.bindSecure`) yang melayani handler yang sama. HTTP di
+  /// [port] tetap hidup (akses pra-trust sertifikat, fail-closed tanpa ini).
+  final SecurityContext? securityContext;
+
+  /// docs/82 — port listener HTTPS (0 = mati walau [securityContext] ada).
+  final int tlsPort;
+
+  /// docs/82 — penyedia PEM sertifikat root CA lokal untuk
+  /// `GET /v1/tls/ca` (tanpa auth: dipakai justru SEBELUM CA dipercaya
+  /// perangkat). Null → 501 fail-closed.
+  final Future<String?> Function()? caCertProvider;
+
+  /// docs/82 — handler pemasangan CA ke trust store OS (hanya remote
+  /// loopback + auth; prompt admin/UAC ditampilkan oleh OS).
+  final Future<Map<String, dynamic>> Function()? tlsTrustInstaller;
 
   /// docs/81 — daftar alamat IP IPv4 non-loopback milik mesin (di-cache 60s).
   /// Bila bind non-loopback, Host header berupa IP LAN sendiri diizinkan.
@@ -1682,8 +1704,12 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function()? memoryRagProvider;
 
   HttpServer? _server;
+  HttpServer? _tlsServer;
   StreamSubscription<Map<String, dynamic>>? _eventSubscription;
   int get boundPort => _server?.port ?? port;
+
+  /// docs/82 — port HTTPS efektif (0 = listener TLS tidak aktif).
+  int get boundTlsPort => _tlsServer?.port ?? 0;
   final _wsClients = <WebSocket>{};
 
   /// WebSocket event schema version (P2-6). Increment when event structure changes.
@@ -1697,6 +1723,12 @@ class HttpApiServer {
   Future<void> start() async {
     _server = await HttpServer.bind(host, port);
     _server!.listen(_handle);
+    // docs/82 — listener HTTPS tambahan (handler sama, event stream sama).
+    if (securityContext != null && tlsPort > 0) {
+      _tlsServer =
+          await HttpServer.bindSecure(host, tlsPort, securityContext!);
+      _tlsServer!.listen(_handle);
+    }
     _eventSubscription = eventStream?.listen((event) {
       // Flutter chat uses the same persisted approval ID as the admin page.
       if (event['type'] == 'approval.pending') {
@@ -1717,6 +1749,7 @@ class HttpApiServer {
     for (final ws in _wsClients.toList()) {
       await ws.close();
     }
+    await _tlsServer?.close(force: true);
     await _server?.close(force: true);
   }
 
@@ -2022,6 +2055,50 @@ class HttpApiServer {
       req.response.headers.set('X-Content-Type-Options', 'nosniff');
       req.response.add(bytes);
       await req.response.close();
+      return;
+    }
+
+    // docs/82 — GET /v1/tls/ca PUBLIK (tanpa auth): dipakai justru SEBELUM
+    // perangkat mempercayai CA lokal; hanya menyajikan PEM sertifikat root
+    // (bagian publik), private key tidak pernah tervalidasi jalur ini.
+    if (path == '/v1/tls/ca' && req.method == 'GET') {
+      final provider = caCertProvider;
+      if (provider == null) {
+        _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
+        return;
+      }
+      final pem = await provider();
+      if (pem == null || pem.isEmpty) {
+        _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
+        return;
+      }
+      req.response.headers.contentType = ContentType.parse('application/x-pem-file');
+      req.response.headers.set('X-Content-Type-Options', 'nosniff');
+      req.response.write(pem);
+      await req.response.close();
+      return;
+    }
+
+    // docs/82 — POST /v1/tls/install-trust: pasang CA lokal ke trust store
+    // OS (prompt admin/UAC ditampilkan oleh OS). Fail-closed berlapis:
+    // auth wajib (bearer/cookie UI) DAN remote loopback saja — perangkat
+    // LAN lain memasang CA manual (lihat docs/82 §5).
+    if (path == '/v1/tls/install-trust' && req.method == 'POST') {
+      if (!_auth(req)) {
+        _error(req, 401, 'unauthorized', 'unauthorized');
+        return;
+      }
+      final remote = req.connectionInfo?.remoteAddress;
+      if (remote == null || !remote.isLoopback) {
+        _error(req, 403, 'forbidden', 'install-trust hanya dari mesin sendiri');
+        return;
+      }
+      if (tlsTrustInstaller == null) {
+        _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
+        return;
+      }
+      final result = await tlsTrustInstaller!();
+      _json(req, result);
       return;
     }
 

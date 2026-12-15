@@ -82,6 +82,7 @@ export 'src/attachment_ingest.dart';
 export 'src/asset_store.dart';
 export 'src/context_file.dart';
 export 'src/mdns_responder.dart';
+export 'src/local_ca.dart';
 export 'src/doc_extract.dart';
 export 'src/event_hooks.dart';
 export 'src/tool_hooks.dart';
