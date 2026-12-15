@@ -1637,6 +1637,9 @@ class TikoConfig {
     this.meta = const MetaCfg(),
     this.agentListingDraft = false,
     this.agentLessonSkills = false,
+    this.agentAssets = false,
+    this.agentAssetsPublicBaseUrl = '',
+    this.agentAssetsMaxBytes = 25 * 1024 * 1024,
     this.agentAutoTitle = true,
     this.agentTitleModelUpgrade = false,
     this.dailyCreditLimitUsd = 0.0,
@@ -2075,6 +2078,20 @@ class TikoConfig {
   /// diperkuat didistilasi menjadi draft skill di skillsRoot. Tanpa ini
   /// distilasi hanya lewat endpoint/`/lessons distill` manual.
   final bool agentLessonSkills;
+
+  /// docs/80 — opt-in asset host internal (`agent.assets`, default false):
+  /// endpoint `POST /v1/assets` + `GET /v1/assets/<sha256>` untuk media
+  /// yang wajib URL publik (Pinterest/Instagram/YouTube/TikTok, docs/69 §2).
+  /// Fail-closed: tanpa ini tidak ada upload dan tidak ada serving.
+  final bool agentAssets;
+
+  /// docs/80 — base URL publik yang ditempel di depan `/v1/assets/<id>`.
+  /// Kosong → saveAsset gagal jujur (URL tidak bisa dibentuk). Contoh:
+  /// `https://tiko.example.com`.
+  final String agentAssetsPublicBaseUrl;
+
+  /// docs/80 — batas ukuran per aset (default 25 MiB, sejalan docs/71 §2).
+  final int agentAssetsMaxBytes;
 
   /// Hermes-parity `container_persistent`: keep one hardened docker container
   /// alive and dispatch commands via `docker exec` so state (cwd, installed
@@ -4090,6 +4107,19 @@ class TikoConfig {
       agentLessonSkills: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['lesson_skills'] == true
           : false,
+      agentAssets: root['agent'] is YamlMap
+          ? (root['agent'] as YamlMap)['assets'] == true
+          : false,
+      agentAssetsPublicBaseUrl: root['agent'] is YamlMap
+          ? ((root['agent'] as YamlMap)['assets_public_base_url'] as String? ??
+                  '')
+              .trim()
+          : '',
+      agentAssetsMaxBytes: root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['assets_max_bytes'] is int &&
+              ((root['agent'] as YamlMap)['assets_max_bytes'] as int) > 0
+          ? (root['agent'] as YamlMap)['assets_max_bytes'] as int
+          : 25 * 1024 * 1024,
       agentAutoTitle: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['auto_title'] != false
           : true,

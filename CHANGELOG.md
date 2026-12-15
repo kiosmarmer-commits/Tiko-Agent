@@ -19,6 +19,15 @@ wajib.
 
 ### Added
 
+- **Asset host internal + attachment desktop + verifikasi vision (docs/80)**:
+  endpoint `POST /v1/assets` + serving publik `GET /v1/assets/<sha256>`
+  (opt-in `agent.assets` + `agent.assets_public_base_url`, default off;
+  id = sha256 konten, dedup + integritas, mime allowlist, cap 25 MiB) —
+  sumber URL publik untuk adapter Pinterest/Instagram/YouTube/TikTok;
+  pemilih lampiran desktop kini dialog native OS via `Process.run`
+  (zenity/osascript/PowerShell, tanpa dependency baru, validasi identik
+  web/daemon); jalur vision runtime ter-verifikasi e2e
+  (`vision_e2e_test.dart`) dan docs/10/63 dikoreksi (vision sudah ter-wiring).
 - **Retrieval multi-hop memori + GUI insights cache (docs/79)**: tool
   opt-in `memory_multihop` (`agent.memory_multihop`, default off) —
   HippoRAG/F29 `EntityGraph` kini ter-wiring ke fakta memori aktif
