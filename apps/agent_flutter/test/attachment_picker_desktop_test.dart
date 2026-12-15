@@ -12,14 +12,16 @@ ProcessResult ok(String stdout) => ProcessResult(0, 0, stdout, '');
 ProcessResult canceled(String stderr) => ProcessResult(0, 1, '', stderr);
 
 Future<(List<PickedAttachment>, List<String>)> pickWith(
-  ProcessResult result,
-) async {
+  ProcessResult result, {
+  String platform = 'linux',
+}) async {
   final commands = <String>[];
   final out = await pickChatAttachments(
     runner: (exe, args) async {
       commands.add('$exe ${args.join(' ')}');
       return result;
     },
+    platformOverride: platform,
   );
   return (out, commands);
 }
@@ -84,6 +86,7 @@ void main() {
       final f2 = write('b.md', 'isi b');
       final (out, commands) = await pickWith(
         ok('${f1.path}\n${f2.path}\n'),
+        platform: 'macos',
       );
       expect(out.length, 2);
       expect(out[0].name, 'a.txt');
@@ -93,13 +96,17 @@ void main() {
     });
 
     test('macOS: batal (error -128) → daftar kosong, bukan error', () async {
-      final (out, _) = await pickWith(canceled('User canceled. (-128)'));
+      final (out, _) = await pickWith(
+        canceled('User canceled. (-128)'),
+        platform: 'macos',
+      );
       expect(out, isEmpty);
     });
 
     test('linux: zenity exit 1 + stdout kosong → batal', () async {
       final (out, commands) = await pickWith(
         ProcessResult(0, 1, '', ''),
+        platform: 'linux',
       );
       expect(out, isEmpty);
       expect(commands.single, startsWith('zenity'));
@@ -112,7 +119,10 @@ void main() {
       final stdout =
           List.generate(5, (i) => '${temp.path}/f$i.txt').join('\n');
       expect(
-        () => pickChatAttachments(runner: (_, __) async => ok('$stdout\n')),
+        () => pickChatAttachments(
+          runner: (_, __) async => ok('$stdout\n'),
+          platformOverride: 'linux',
+        ),
         throwsA(
           isA<AttachmentPickerException>().having(
             (e) => e.message,
@@ -125,14 +135,17 @@ void main() {
 
     test('linux: file teks dibaca dan di-encode base64', () async {
       final f = write('c.json', '{"a": 1}');
-      final (out, _) = await pickWith(ok('${f.path}\n'));
+      final (out, _) = await pickWith(ok('${f.path}\n'), platform: 'linux');
       expect(out.single.mime, 'application/json');
       expect(out.single.dataBase64, isNotEmpty);
     });
 
     test('windows: powershell dipanggil dan path CRLF diparse', () async {
       final f = write('w.txt', 'isi');
-      final (out, commands) = await pickWith(ok('${f.path}\r\n'));
+      final (out, commands) = await pickWith(
+        ok('${f.path}\r\n'),
+        platform: 'windows',
+      );
       expect(out.single.name, 'w.txt');
       expect(commands.single, startsWith('powershell'));
     });
@@ -141,6 +154,7 @@ void main() {
       expect(
         () => pickChatAttachments(
           runner: (_, __) async => ok('${temp.path}/tak-ada.txt\n'),
+          platformOverride: 'linux',
         ),
         throwsA(
           isA<AttachmentPickerException>().having(

@@ -24,11 +24,13 @@ Future<ProcessResult> _defaultRunner(
     Process.run(executable, args);
 
 /// Pilih lampiran lewat dialog native desktop. Return kosong saat pengguna
-/// membatalkan dialog.
+/// membatalkan dialog. [platformOverride] hanya untuk test deterministik —
+/// produksi selalu memakai `Platform.operatingSystem`.
 Future<List<PickedAttachment>> pickChatAttachments({
   AttachmentProcessRunner runner = _defaultRunner,
+  String? platformOverride,
 }) async {
-  switch (Platform.operatingSystem) {
+  switch (platformOverride ?? Platform.operatingSystem) {
     case 'macos':
       return _pickMacos(runner);
     case 'windows':
