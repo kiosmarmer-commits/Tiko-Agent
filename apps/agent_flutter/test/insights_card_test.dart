@@ -55,6 +55,40 @@ void main() {
     expect(selected, 90);
   });
 
+  testWidgets('lampiran cache (docs/78/79): tampil bila knob on',
+      (tester) async {
+    await pump(
+      tester,
+      InsightsCard(
+        report: {
+          ...report,
+          'cache_accounting': {'enabled': true, 'aggregate_hit_rate': 0.4234},
+          'tool_cache': {'entries': 2, 'hits': 5, 'misses': 7},
+        },
+        days: 30,
+      ),
+    );
+    expect(find.textContaining('Cache prompt: hit-rate 42.3%'),
+        findsOneWidget);
+    expect(find.textContaining('Cache tool: 5 hit'), findsOneWidget);
+  });
+
+  testWidgets('lampiran cache: knob off tidak dirender', (tester) async {
+    await pump(
+      tester,
+      InsightsCard(
+        report: {
+          ...report,
+          'cache_accounting': {'enabled': false},
+          'tool_cache': {'enabled': false},
+        },
+        days: 30,
+      ),
+    );
+    expect(find.textContaining('Cache prompt'), findsNothing);
+    expect(find.textContaining('Cache tool'), findsNothing);
+  });
+
   testWidgets('error + loading + report null', (tester) async {
     await pump(
       tester,

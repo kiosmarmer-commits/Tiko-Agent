@@ -58,8 +58,10 @@ taksonomi survey: Tiko kini mencakup (a) memory layer episodic→semantic
 dengan decay Ebbinghaus (`memory_layers.dart`), (b) memori self-organizing
 ber-graph (dokumen ini), (c) memory provider eksternal (mem0, honcho,
 supermemory, hindsight, retaindb, byterover, memobase), (d) workflow
-memory via `tiko skills distill` (docs/32). YANG BELUM: retrieval
-multi-hop dengan reasoning LLM di atas graph, dan evaluasi LongMemEval
+memory via `tiko skills distill` (docs/32). Retrieval multi-hop di
+  atas graph kini **ter-wiring** (docs/79: tool opt-in
+  `memory_multihop`, EntityGraph deterministik — varian tanpa reasoning
+  LLM). YANG BELUM: evaluasi LongMemEval
 angka (GAP-6 docs/63 — butuh env staging).
 
 ## 4. Test

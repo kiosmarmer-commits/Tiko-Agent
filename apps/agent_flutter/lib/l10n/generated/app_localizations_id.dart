@@ -4834,4 +4834,15 @@ class AppLocalizationsId extends AppLocalizations {
     return 'Distilasi selesai: $summary';
   }
 
+
+  @override
+  String insightsCacheHitRateLine(String rate) {
+    return 'Cache prompt: hit-rate $rate%';
+  }
+
+  @override
+  String insightsToolCacheLine(int hits, int misses, int entries) {
+    return 'Cache tool: $hits hit · $misses miss · $entries entri';
+  }
+
 }

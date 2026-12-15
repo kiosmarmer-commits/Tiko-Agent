@@ -78,6 +78,7 @@ import 'memory_nudge.dart';
 import 'turn_redirect.dart';
 import 'bot_discussion.dart';
 import 'bot_manage_tool.dart';
+import 'memory_multihop_tool.dart';
 import 'bot_mode.dart';
 import 'routine.dart';
 import 'meeting_notes.dart';
@@ -1666,6 +1667,7 @@ class TikoRuntime {
       registry.register(MemoryAmemTool(embed: embedder));
     }
 
+
     // docs/73 jalur B: paket listing semi-otomasi 9 marketplace — hanya
     // terdaftar bila operator mengaktifkan `agent.listing_draft: true`
     // (default off). Murni lokal: generator + deep link, tanpa jaringan.
@@ -2165,6 +2167,18 @@ class TikoRuntime {
       treePath: p.join(dataDir, 'raptor', 'tree.json'),
       onEvent: rt.events.emit,
     ));
+
+    // docs/79: retrieval multi-hop HippoRAG (F29 EntityGraph) di atas
+    // fakta memori aktif — hanya terdaftar bila operator mengaktifkan
+    // `agent.memory_multihop: true` (default off). Deterministik tanpa
+    // LLM; query tanpa entitas cocok mengembalikan hasil kosong.
+    if (cfg.agentMemoryMultihop) {
+      rt.registry.register(MemoryMultiHopTool(
+        factsProvider: rt.collectActiveFactsForGraph,
+        graphPath: p.join(dataDir, 'memory', 'entity_graph.json'),
+        onEvent: rt.events.emit,
+      ));
+    }
     // Fase D — riset otomatis butuh runtime yang sudah jadi (starter
     // menyusun turn di atas chatWithStatus), jadi didaftarkan di sini.
     // Fase 32 (EVAL-02): benchmark skill lintas task — kasus dimuat dari
@@ -3922,6 +3936,17 @@ class TikoRuntime {
       return store.listFacts();
     }
     return const <Fact>[];
+  }
+
+  /// docs/79 — fakta aktif (state active + bi-temporal valid) untuk
+  /// indeks graf entitas `memory_multihop`; backend tak dikenal → kosong
+  /// (fail-closed, semantik sama dengan [_collectFactsForReconcile]).
+  Future<List<Fact>> collectActiveFactsForGraph() async {
+    final now = DateTime.now().toUtc();
+    return [
+      for (final f in await _collectFactsForReconcile())
+        if (f.state == 'active' && f.isActiveAt(now)) f,
+    ];
   }
 
   Fact? _factFromRow(Map<String, dynamic> r) {

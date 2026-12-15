@@ -1591,6 +1591,7 @@ class TikoConfig {
     this.agentComputerUse = false,
     this.agentDbSearchPaths = const [],
     this.agentMemoryAmem = false,
+    this.agentMemoryMultihop = false,
     this.agentRagHyde = false,
     this.agentPlanExecute = false,
     this.agentPlanThenExecute = false,
@@ -2111,6 +2112,11 @@ class TikoConfig {
   /// false): graph memori A-Mem self-organizing di workspace. Tanpa ini
   /// tool tidak terdaftar (fail-closed, nol regresi).
   final bool agentMemoryAmem;
+
+  /// docs/79 — opt-in tool `memory_multihop` (`agent.memory_multihop`,
+  /// default off): retrieval multi-hop HippoRAG (F29 EntityGraph) di atas
+  /// fakta memori aktif.
+  final bool agentMemoryMultihop;
 
   /// R7 (docs/22) — allowlist file database SQLite untuk tool `db_search`
   /// (`agent.db_search_paths`, default kosong = tool menolak semua path).
@@ -3941,6 +3947,9 @@ class TikoConfig {
       agentMemoryAmem:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['memory_amem'] == true,
+      agentMemoryMultihop:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['memory_multihop'] == true,
       agentDbSearchPaths:
           root['agent'] is YamlMap
               ? strList((root['agent'] as YamlMap)['db_search_paths'], const [])

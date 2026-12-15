@@ -19,6 +19,11 @@ wajib.
 
 ### Added
 
+- **Retrieval multi-hop memori + GUI insights cache (docs/79)**: tool
+  opt-in `memory_multihop` (`agent.memory_multihop`, default off) —
+  HippoRAG/F29 `EntityGraph` kini ter-wiring ke fakta memori aktif
+  (search/status, fail-closed, tanpa LLM); kartu Insights GUI merender
+  hit-rate prompt cache dan stats tool cache dari `/v1/insights`.
 - **Observability optimasi + GUI Lessons (docs/78)**: `ToolResultCache`
   persisten lintas turn via injeksi `toolCacheInstance` (allowlist tetap
   fail-closed), lampiran `cache_accounting` (hit-rate prompt cache) dan

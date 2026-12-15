@@ -39,9 +39,11 @@ dipantau host dan cache tidak pernah lintas turn.
   `cache prompt: hit-rate …%` dan `cache tool: hits=… misses=… entries=…`
   bila section-nya aktif.
 
-Ini menutup docs/63 §3 item "tampilan hit-rate di usage GUI belum" (GUI
-InsightsCard membaca `GET /v1/insights` yang sama; angka ikut tampil
-begitu knob on tanpa perubahan GUI).
+Ini menutup docs/63 §3 item "tampilan hit-rate di usage GUI belum"
+untuk TUI/REST. Koreksi (docs/79): klaim awal bahwa InsightsCard GUI
+ikut menampilkan angka **terlalu optimis** — kartu GUI semula hanya
+merender overview/models; perenderan baris cache di GUI ditambahkan di
+docs/79.
 
 ## 3. Halaman GUI Lessons (follow-up docs/77 §7)
 

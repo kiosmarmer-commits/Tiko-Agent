@@ -1532,6 +1532,34 @@ providers:
       expect(on.agentMemoryAmem, isTrue);
     });
 
+    test('agent.memory_multihop default off dan bisa diaktifkan (docs/79)', () {
+      final (off, issuesOff) = TikoConfig.parse('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOff, isEmpty);
+      expect(off.agentMemoryMultihop, isFalse);
+
+      final (on, issuesOn) = TikoConfig.parse('''
+agent:
+  memory_multihop: true
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m
+''');
+      expect(issuesOn, isEmpty);
+      expect(on.agentMemoryMultihop, isTrue);
+    });
+
     test('voice.stt default off dan bisa dikonfigurasi (docs/71)', () {
       final (off, issuesOff) = TikoConfig.parse('''
 providers:
