@@ -49,6 +49,11 @@ default.
   **selesai** (docs/91: sub-section `mcp_plane` — poisoning/rug-pull/audit/
   harness via server skrip in-memory, gate tiga plane); yang tersisa hanya
   eksekusi via provider LLM nyata di staging host (docs/63 §3).
+- Validasi bounded autonomy / resource-exhaustion (arXiv 2611.30383)
+  terhadap `agent.token_slot_cap` (docs/51) + BudgetGuard + repetition
+  guard — **selesai di sisi deterministik** (docs/92: section
+  `bounded_autonomy` di `tiko eval suite --bounded`, gate 100%);
+  eksekusi dengan provider LLM nyata di staging tetap pekerjaan host.
 - Spesifikasi MCP yang belum didukung (docs/36): **selesai untuk bagian
   OAuth** (docs/36 §5 & §3.10) — CIMD sudah didukung lebih dulu; RFC 8707
   resource indicators sudah ada; validasi `iss` RFC 9207 (mix-up defense)
