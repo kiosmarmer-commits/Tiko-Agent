@@ -107,23 +107,41 @@ void main() {
   });
 
   test('fixtures repo: 10 fakta dan 10 pertanyaan smoke konsisten', () {
-    final facts = File('../../eval/fixtures/longmemeval-smoke-facts.jsonl')
+    // CI menjalankan dart test dari root workspace, lokal dari apps/tiko —
+    // cari root repo dengan berjalan ke atas sampai fixture ditemukan.
+    var dir = Directory.current.absolute.path;
+    File? facts;
+    for (var i = 0; i < 8; i++) {
+      final candidate =
+          File('$dir/eval/fixtures/longmemeval-smoke-facts.jsonl');
+      if (candidate.existsSync()) {
+        facts = candidate;
+        break;
+      }
+      final parent = Directory(dir).parent.absolute.path;
+      if (parent == dir) break;
+      dir = parent;
+    }
+    expect(facts, isNotNull,
+        reason: 'fixture smoke tidak ditemukan dari CWD berjalan ke atas');
+    final fixtureDir = facts!.parent.path;
+    final factMaps = facts
         .readAsLinesSync()
         .where((l) => l.trim().isNotEmpty)
         .map((l) => jsonDecode(l) as Map<String, dynamic>)
         .toList();
-    final questions = File('../../eval/fixtures/longmemeval-smoke.jsonl')
+    final questions = File('$fixtureDir/longmemeval-smoke.jsonl')
         .readAsLinesSync()
         .where((l) => l.trim().isNotEmpty)
         .map((l) => jsonDecode(l) as Map<String, dynamic>)
         .toList();
-    expect(facts, hasLength(10));
+    expect(factMaps, hasLength(10));
     expect(questions, hasLength(10));
     for (final q in questions) {
       expect(q.keys, containsAll(['id', 'question', 'answer']));
       expect((q['answer'] as String).trim(), isNotEmpty);
     }
-    for (final fact in facts) {
+    for (final fact in factMaps) {
       expect((fact['text'] as String).trim(), isNotEmpty);
     }
   });
