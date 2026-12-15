@@ -55,8 +55,13 @@ void main() {
       );
       final res = await runner.run(goal: 'tugas');
       expect(res.success, isTrue);
-      expect(prompts, hasLength(2));
-      expect(prompts[1], isNot(contains('BUKU BESAR TIM')));
+      // memberTurn juga melayani turn sintesis & review, jadi jangan asersi
+      // jumlah prompt persis 2 — cukup pastikan TIDAK ADA prompt yang
+      // menyuntikkan blok buku besar ketika ledger off.
+      expect(prompts, isNotEmpty);
+      for (final p in prompts) {
+        expect(p, isNot(contains('BUKU BESAR TIM')));
+      }
       expect(res.ledgerStats, isEmpty);
       expect(res.toJson().containsKey('ledger_stats'), isFalse);
     });
