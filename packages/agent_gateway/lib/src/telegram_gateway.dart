@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'chat_moderation.dart';
 import 'text_split.dart';
 import 'stt.dart';
+import 'tts.dart';
 
 /// Telegram Bot API long-polling gateway (TASK-05-02).
 /// Pure Dart (no televerse) so it runs on server/Termux without Flutter.
@@ -15,6 +16,9 @@ class TelegramGateway implements Gateway {
   TelegramGateway({
     required this.token,
     this.stt,
+    this.tts,
+    this.replyVoice = false,
+    this.replyVoiceMaxChars = 1000,
     required this.allowedUserIds,
     this.httpClient,
     this.pollTimeoutSec = 25,
@@ -24,6 +28,20 @@ class TelegramGateway implements Gateway {
 
   final String token;
   final SttClient? stt;
+
+  /// Balasan suara (docs/86) — provider TTS opsional. Null = audio reply
+  /// off (perilaku lama: balasan selalu teks).
+  final TtsProvider? tts;
+
+  /// Bila true + [tts] terpasang, balasan ke chat yang pesan terakhirnya
+  /// suara/audio dikirim sebagai audio (`sendAudio`); gagal jatuh balik ke
+  /// teks (fail-open). Default off.
+  final bool replyVoice;
+
+  /// Cap karakter teks untuk jalur audio (docs/86); teks lebih panjang
+  /// dikirim sebagai teks biasa.
+  final int replyVoiceMaxChars;
+
   final Set<int> allowedUserIds;
   final http.Client? httpClient;
   final int pollTimeoutSec;
@@ -42,6 +60,9 @@ class TelegramGateway implements Gateway {
 
   final _inbound = StreamController<InboundMessage>.broadcast();
   final _pendingConfirm = <String, Completer<bool>>{};
+  /// Chat id -> pesan terakhir dari chat itu berupa suara/audio? (docs/86).
+  /// Bounded LRU (cap 512) — dipakai untuk memutuskan jalur balasan audio.
+  final _lastVoiceChat = <String, bool>{};
   /// Button id -> userKey of whoever triggered the tool call.
   final _confirmOwner = <String, String>{};
   int _confirmSeq = 0;
@@ -245,10 +266,13 @@ class TelegramGateway implements Gateway {
     }
     var text = msg['text'] as String? ?? '';
     // Voice / audio STT
+    final voice =
+        msg['voice'] as Map<String, dynamic>? ??
+        msg['audio'] as Map<String, dynamic>?;
+    // docs/86: catat chat terakhirnya suara (terlepas dari hasil transkripsi)
+    // agar balasan berikutnya bisa dikirim sebagai audio bila knob aktif.
+    _rememberVoiceChat('$chatId', voice != null);
     if (text.isEmpty && stt != null) {
-      final voice =
-          msg['voice'] as Map<String, dynamic>? ??
-          msg['audio'] as Map<String, dynamic>?;
       if (voice != null) {
         final fileId = voice['file_id'] as String?;
         if (fileId != null) {
@@ -281,6 +305,43 @@ class TelegramGateway implements Gateway {
   bool _allowed(int uid) {
     if (allowedUserIds.isEmpty) return false; // default-deny
     return allowedUserIds.contains(uid);
+  }
+
+  /// docs/86 — catat status "pesan terakhir dari chat ini adalah suara".
+  /// Bounded LRU (cap 512) supaya memori tidak tumbuh tanpa batas.
+  void _rememberVoiceChat(String chatId, bool wasVoice) {
+    _lastVoiceChat.remove(chatId);
+    _lastVoiceChat[chatId] = wasVoice;
+    while (_lastVoiceChat.length > 512) {
+      _lastVoiceChat.remove(_lastVoiceChat.keys.first);
+    }
+  }
+
+  /// docs/86 — POST multipart untuk upload media (sendAudio). Pola sama
+  /// dengan [_post]: client injeksi tidak ditutup, client buatan ditutup.
+  Future<void> _postMultipart(
+    String method,
+    Map<String, String> fields, {
+    required String fileField,
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    final client = httpClient ?? http.Client();
+    try {
+      final req = http.MultipartRequest('POST', _api(method))
+        ..fields.addAll(fields)
+        ..files.add(
+          http.MultipartFile.fromBytes(fileField, bytes, filename: filename),
+        );
+      final res = await client.send(req).timeout(const Duration(seconds: 60));
+      final body = await res.stream.bytesToString();
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      if (json['ok'] != true) {
+        throw StateError('Telegram API error: $body');
+      }
+    } finally {
+      if (httpClient == null) client.close();
+    }
   }
 
   Future<String?> _downloadAndStt(String fileId) async {
@@ -339,6 +400,33 @@ class TelegramGateway implements Gateway {
     final chatId = m.sessionKey.startsWith('tg:')
         ? m.sessionKey.substring(3)
         : m.sessionKey;
+
+    // docs/86 — balasan suara per-channel: bila knob aktif, provider TTS
+    // terpasang, pesan terakhir chat ini suara, teks pendek, dan tanpa
+    // tombol, kirim sebagai audio. Gagal apa pun jatuh balik ke teks di
+    // bawah (fail-open — balasan tidak pernah hilang).
+    if (replyVoice &&
+        tts != null &&
+        _lastVoiceChat[chatId] == true &&
+        m.buttons.isEmpty &&
+        m.text.trim().isNotEmpty &&
+        m.text.trim().length <= replyVoiceMaxChars) {
+      try {
+        final bytes = await tts!.synthesize(m.text);
+        final fields = <String, String>{'chat_id': chatId};
+        if (m.text.length <= 1024) fields['caption'] = m.text;
+        await _postMultipart(
+          'sendAudio',
+          fields,
+          fileField: 'audio',
+          bytes: bytes,
+          filename: 'reply.mp3',
+        );
+        return;
+      } catch (_) {
+        // fail-open: lanjut ke jalur teks biasa.
+      }
+    }
 
     final chunks = splitMessage(m.text, maxLen: 3500);
     for (var i = 0; i < chunks.length; i++) {
