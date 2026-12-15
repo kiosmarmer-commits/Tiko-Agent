@@ -243,9 +243,11 @@ void main() {
   });
 
   group('Auto-tune kandidat team_ledger (docs/87)', () {
-    AutoTuneSettings settings({bool teamLedger = false}) =>
+    AutoTuneSettings settings(
+            {bool teamLedger = false, bool teamReplan = false}) =>
         AutoTuneSettings(
           enabled: true,
+          teamReplan: teamReplan,
           teamLedger: teamLedger,
           cooldownSec: 0,
         );
@@ -270,11 +272,21 @@ void main() {
 
     test('goal multi-tahap → team_ledger kandidat (sinyal sama dengan '
         'team_replan, perilaku lama teamReplan tidak berubah)', () {
-      final t = FeatureAutoTuner(settings: settings(teamLedger: true));
+      // Sinyal multi-tahap sama untuk keduanya; keduanya harus di-whitelist
+      // agar benar-benar di-elevate (sub-flag mati = diblokir jujur).
+      final t = FeatureAutoTuner(
+          settings: settings(teamLedger: true, teamReplan: true));
       final eval = t.evaluateForTeamRun(
           goal: 'kerjakan tahap pertama, kemudian tahap kedua');
       expect(eval.grant.has(AutoFeature.teamLedger), isTrue);
       expect(eval.grant.has(AutoFeature.teamReplan), isTrue);
+      // Tanpa whitelist team_replan → hanya team_ledger yang di-elevate;
+      // team_replan diblokir jujur (perilaku lama tidak berubah).
+      final t2 = FeatureAutoTuner(settings: settings(teamLedger: true));
+      final eval2 = t2.evaluateForTeamRun(
+          goal: 'kerjakan tahap pertama, kemudian tahap kedua');
+      expect(eval2.grant.has(AutoFeature.teamLedger), isTrue);
+      expect(eval2.grant.has(AutoFeature.teamReplan), isFalse);
     });
 
     test('sudah on via config → tidak dikandidatkan (operator menang)', () {
