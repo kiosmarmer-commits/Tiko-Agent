@@ -65,6 +65,12 @@ const _textUpdate = {
   final client = MockClient.streaming((req, bodyStream) async {
     requests.add(req);
     await bodyStream.bytesToString();
+    // Throttle (docs/86): tanpa jeda, rantai respons mock instan membentuk
+    // loop microtask murni yang membintre timer event loop (Future.delayed
+    // di test tidak pernah menyala) dan menumbuhkan memori tanpa batas
+    // (ter-observasi: runner CI OOM-kill saat test agent_gateway). Jeda 10ms
+    // meniru latensi long-poll Telegram dan memutus rantai tersebut.
+    await Future<void>.delayed(const Duration(milliseconds: 10));
     if (req.url.path.endsWith('/getUpdates')) {
       final one = queue.isEmpty ? null : queue.removeAt(0);
       return http.StreamedResponse(
