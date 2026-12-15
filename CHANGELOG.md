@@ -19,6 +19,16 @@ wajib.
 
 ### Added
 
+- **HTTPS dashboard via CA lokal otomatis (docs/82)**: knob opt-in
+  `api.tls` / `api.tls_port` / `api.tls_ca_dir` — bootstrap CA lokal
+  (EC P-256, 10 tahun) + issuance/renewal sertifikat leaf 90 hari via
+  binary `openssl` (SAN `tiko.local` + localhost + IP LAN; renewal otomatis
+  sisa < 14 hari), listener HTTPS tambahan `HttpServer.bindSecure`
+  (HTTP tetap hidup), `GET /v1/tls/ca` publik (pra-trust, PEM root saja),
+  `POST /v1/tls/install-trust` (auth + loopback-only; macOS osascript /
+  Windows UAC certutil / Linux pkexec, 1 prompt admin). Fail-closed:
+  openssl tidak ada → pesan jujur, HTTP tetap jalan. Revisi kebijakan:
+  dependensi baru diperbolehkan bila dibutuhkan (docs/82 §2).
 - **Akses dashboard LAN via nama — mDNS `tiko.local` (docs/81)**: Host/Origin
   allowlist opt-in (`api.allowed_hosts` + env `API_ALLOWED_HOSTS`), bind
   non-loopback kini fungsional (IP LAN milik mesin diizinkan), gerbang

@@ -6,6 +6,8 @@
 
 **Aturan status:** source code dan test adalah bukti utama. “Tersedia sebagai library” tidak sama dengan “terhubung ke runtime/user command”. Status CI harus dibaca dari [GitHub Actions](https://github.com/kiosmarmer-commits/Tiko-Agent/actions).
 
+**Kebijakan dependensi (revisi docs/82 §2):** dependensi baru diperbolehkan bila memang dibutuhkan dan tidak bertentangan dengan fitur/algoritma yang sudah ada; pin via `pubspec.lock` dan lintas gerbang supply-chain `scripts/verify_deps.py`. Frasa "tanpa dependensi baru" pada catatan fitur lama adalah deskripsi historis, bukan larangan berkelanjutan.
+
 ## Urutan baca
 
 | Urutan | Dokumen | Fokus |
@@ -90,6 +92,7 @@
 | 79 | [79-MULTIHOP-MEMORY-INSIGHTS-GUI-2026-12.md](79-MULTIHOP-MEMORY-INSIGHTS-GUI-2026-12.md) | Wiring retrieval multi-hop HippoRAG (F29 EntityGraph) sebagai tool opt-in `memory_multihop` di atas fakta memori aktif (fail-closed, tanpa LLM), dan kartu Insights GUI merender lampiran cache (`cache_accounting` + `tool_cache`) |
 | 80 | [80-VISION-TTS-ASSETS-APP-REVIEW-2026-12.md](80-VISION-TTS-ASSETS-APP-REVIEW-2026-12.md) | Verifikasi vision runtime e2e (A.4 + 5 provider), attachment desktop dialog native OS tanpa dependency baru, asset host internal (`POST /v1/assets` + `GET /v1/assets/<sha256>` publik, opt-in `agent.assets`) untuk URL media sosial, status TTS daemon, checklist app review Meta/TikTok |
 | 81 | [81-LAN-MDNS-ACCESS-2026-12.md](81-LAN-MDNS-ACCESS-2026-12.md) | Akses dashboard LAN via nama (opsi C): Host/Origin allowlist opt-in (`api.allowed_hosts` + env `API_ALLOWED_HOSTS`), bind non-loopback fungsional, gerbang cookie UI `api.ui_cookie_lan`, mDNS responder pure-Dart (announce + jawab query A, `api.mdns`) — fail-closed, tanpa dependency baru |
+| 82 | [82-TLS-LOCAL-CA-2026-12.md](82-TLS-LOCAL-CA-2026-12.md) | HTTPS dashboard via CA lokal otomatis (opsi 2, opt-in `api.tls`): bootstrap CA + issuance/renewal leaf via binary `openssl` (EC P-256, SAN tiko.local + IP LAN, renewal < 14 hari), listener HTTPS tambahan `api.tls_port` (HTTP tetap hidup), endpoint `GET /v1/tls/ca` (publik, pra-trust) + `POST /v1/tls/install-trust` (auth + loopback-only, prompt admin/UAC per platform) — fail-closed; §2 revisi kebijakan: dependensi baru diperbolehkan bila dibutuhkan dan tidak bertentangan dengan fitur/algoritma ada |
 
 | 51 | [51-TOKEN-SLOT-CAP-2026-12.md](51-TOKEN-SLOT-CAP-2026-12.md) | Token-efficiency Batch A: cap slot blackboard tim (`agent.team_max_slot_chars`, default off) — digest jujur kepala+ekor dengan penanda eksplisit, tool `team_slot_read` read-only fail-closed terikat run, jalur injeksi `extraTools` per-turn (`chatWithStatus` → `RuntimeContext` → `RegistryToolExecutor`) |
 | 63 | [63-STATUS-GAP.md](63-STATUS-GAP.md) | Halaman status gap konsolidasi: gabungan status wiring (docs/45, 56, 61), knob optimasi default-off yang menunggu wiring host (docs/42 §3), dan langkah terukur berikutnya — satu rujukan tunggal sebelum memulai pekerjaan perbaikan |

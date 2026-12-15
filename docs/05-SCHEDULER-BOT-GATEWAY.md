@@ -177,6 +177,8 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | POST | `/v1/listing/draft` | Buat paket draft listing marketplace (docs/73 jalur B; fail-closed 501 bila `agent.listing_draft` off) |
 | GET | `/v1/lessons` | Daftar lesson refleksi (docs/77; fail-closed 501 bila provider belum di-wiring) |
 | POST | `/v1/lessons/distill` | Distilasi lesson refleksi menjadi draft skill, opsi `min_reinforce` (docs/77; fail-closed 501) |
+| GET | `/v1/tls/ca` | Sajikan PEM root CA lokal (docs/82; TANPA auth — pra-trust; fail-closed 501 bila `api.tls` off) |
+| POST | `/v1/tls/install-trust` | Pasang root CA ke trust store OS (docs/82; auth + remote loopback saja; fail-closed 403/501) |
 | POST | `/v1/assets` | Upload aset publik `{mime, data_base64, filename?}` → URL deterministik `GET /v1/assets/<sha256>` (docs/80; fail-closed 501 bila `agent.assets` off) |
 | GET | `/v1/assets/<sha256>` | Serving aset publik TANPA auth (id = sha256 konten, unguessable; read-only, mime allowlist; docs/80 §4.3) |
 | POST | `/webhooks/{slack\|teams\|whatsapp\|line\|...}` | Inbound webhook per channel (signature diverifikasi) |

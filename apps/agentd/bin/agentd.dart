@@ -1174,6 +1174,12 @@ Future<void> main(List<String> args) async {
     }
 
     final webRootDir = _findWebRoot();
+    // docs/82 — bootstrap CA lokal + sertifikat leaf (api.tls opt-in,
+    // fail-closed: gagal → null, server tetap HTTP biasa).
+    LocalCaManager? tlsManager;
+    if (rt.config.apiTls) {
+      tlsManager = await _setupTlsIfNeeded(rt);
+    }
     try {
       api = HttpApiServer(
         authToken: token,
@@ -1187,6 +1193,14 @@ Future<void> main(List<String> args) async {
           ...?_envAllowedHosts(),
         ],
         uiCookieLan: rt.config.apiUiCookieLan,
+        securityContext: tlsManager?.buildSecurityContext(),
+        tlsPort: tlsManager != null ? rt.config.apiTlsPort : 0,
+        caCertProvider: tlsManager == null
+            ? null
+            : () async => tlsManager!.caCertPem(),
+        tlsTrustInstaller: tlsManager == null
+            ? null
+            : () => _installTrustedCa(_tlsCaDir(rt)),
         webhookEndpoint: webhooks,
         webRoot: webRootDir,
         onMessage: httpMessage,
@@ -2531,6 +2545,12 @@ Future<void> main(List<String> args) async {
       await _startMdnsIfNeeded(rt, port);
       if (webRootDir != null) {
         stdout.writeln('UI http://127.0.0.1:$port/');
+        if (tlsManager != null) {
+          stdout.writeln(
+            'UI https://${rt.config.apiMdnsHostname}:${rt.config.apiTlsPort}/ '
+            '(CA lokal docs/82 — pasang di perangkat via GET /v1/tls/ca)',
+          );
+        }
         _openLocalBrowser('http://127.0.0.1:$port/');
         _printLanHint(rt, port);
       } else {
@@ -3324,6 +3344,87 @@ List<String>? _envAllowedHosts() {
 /// docs/81 — mulai mDNS bila `api.mdns: true`. Fail-honest: kegagalan
 /// socket (port terpakai, permission) hanya dilaporkan ke stderr; daemon
 /// tetap hidup dan dashboard tetap bisa diakses via IP.
+/// docs/82 — direktori CA lokal: `api.tls_ca_dir` atau default `<dataDir>/tls`.
+String _tlsCaDir(TikoRuntime rt) {
+  final configured = rt.config.apiTlsCaDir;
+  if (configured.isNotEmpty) return configured;
+  return '${rt.dataDir}/tls';
+}
+
+/// docs/82 — bootstrap CA lokal + issue/renew sertifikat leaf saat daemon
+/// start (api.tls opt-in). Return null bila fitur off atau gagal
+/// (fail-honest: pesan ke stderr, HTTP biasa tetap jalan).
+Future<LocalCaManager?> _setupTlsIfNeeded(TikoRuntime rt) async {
+  final caDir = _tlsCaDir(rt);
+  final ips = await lanIpAddresses();
+  final ca = LocalCaManager(
+    caDir: caDir,
+    hostname: rt.config.apiMdnsHostname,
+    ipAddresses: [for (final a in ips) a.address],
+  );
+  final error = await ca.ensure();
+  if (error != null) {
+    stderr.writeln('api.tls: $error');
+    return null;
+  }
+  stdout.writeln(
+    'api.tls: CA lokal siap di $caDir — HTTPS di port '
+    '${rt.config.apiTlsPort} (renewal otomatis < ${ca.renewMarginDays} hari).',
+  );
+  return ca;
+}
+
+/// docs/82 — pasang root CA ke trust store OS. Dijalankan hanya dari
+/// endpoint loopback `/v1/tls/install-trust` (fail-closed di gateway);
+/// OS menampilkan prompt admin/UAC — by design tidak bisa senyap.
+Future<Map<String, dynamic>> _installTrustedCa(String caDir) async {
+  final crtPath = '$caDir/ca.crt';
+  if (!File(crtPath).existsSync()) {
+    return {'ok': false, 'error': 'ca.crt tidak ditemukan di $caDir'};
+  }
+  final os = Platform.operatingSystem;
+  try {
+    ProcessResult result;
+    if (os == 'macos') {
+      final escaped = crtPath.replaceAll("'", r"'\''");
+      result = await Process.run('/usr/bin/osascript', <String>[
+        '-e',
+        'do shell script "security add-trusted-cert -d -r trustRoot '
+            '-k /Library/Keychains/System.keychain \'$escaped\'" '
+            'with administrator privileges',
+      ]);
+    } else if (os == 'windows') {
+      result = await Process.run('powershell', <String>[
+        '-NoProfile',
+        '-Command',
+        "Start-Process certutil -ArgumentList '-addstore','-f','Root',"
+            "'$crtPath' -Verb RunAs -Wait",
+      ]);
+    } else {
+      result = await Process.run('pkexec', <String>[
+        'sh',
+        '-c',
+        'cp "$crtPath" /usr/local/share/ca-certificates/tiko-local-ca.crt '
+            '&& update-ca-certificates',
+      ]);
+    }
+    if (result.exitCode != 0) {
+      final stderrText = '${result.stderr}'.trim();
+      return {
+        'ok': false,
+        'os': os,
+        'error': stderrText.isEmpty
+            ? 'installer exit ${result.exitCode} — lihat docs/82 §5 '
+                'untuk langkah manual'
+            : stderrText,
+      };
+    }
+    return {'ok': true, 'os': os};
+  } catch (e) {
+    return {'ok': false, 'os': os, 'error': '$e'};
+  }
+}
+
 Future<void> _startMdnsIfNeeded(TikoRuntime rt, int port) async {
   if (!rt.config.apiMdns) return;
   final bindHost = (Platform.environment['API_HOST'] ?? rt.config.apiHost)
