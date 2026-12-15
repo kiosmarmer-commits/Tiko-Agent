@@ -238,7 +238,8 @@ class _AgentAppState extends State<AgentApp> {
         hooksSnapshot = results[17] as HooksSnapshot;
         toolHooksSnapshot = results[18] as ToolHooksSnapshot;
         plans = results[19] as List<Map<String, dynamic>>;
-        tlsStatus = TlsStatus.tryFromMap(results[20] ?? const {});
+        tlsStatus = TlsStatus.tryFromMap(
+            results[20] as Map<String, dynamic>? ?? const <String, dynamic>{});
         capabilitySnapshot = CapabilitySnapshot.tryFromMap(caps);
       });
       _maybeShowOnboarding();
@@ -2119,7 +2120,7 @@ class _AgentAppState extends State<AgentApp> {
           surfaceSection: _a2uiSection('security'),
           tlsStatus: tlsStatus,
           onInstallTrustedCa: () => client.installTrustedCa(),
-          onIssueClientCert: (deviceId, password) =>
+          onIssueClientCert: (String deviceId, {String password = ''}) =>
               client.issueClientCert(deviceId, password: password),
           tlsCaUrl: client.tlsCaUrl,
           tlsMobileconfigUrl: client.tlsMobileconfigUrl,
