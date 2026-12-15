@@ -280,7 +280,8 @@ void main() {
         markTestSkipped('openssl tidak tersedia di runner ini');
         return;
       }
-      final dir = Directory('${temp.path}/identity-ca');
+      final dir = await Directory.systemTemp.createTemp('tiko_ca_ident_');
+      addTearDown(() => dir.delete(recursive: true));
       final ca = LocalCaManager(
         caDir: dir.path,
         hostname: 'tiko.local',
@@ -378,7 +379,8 @@ void main() {
         markTestSkipped('openssl tidak tersedia di runner ini');
         return;
       }
-      final dir = Directory('${temp.path}/pop-ca');
+      final dir = await Directory.systemTemp.createTemp('tiko_pop_ca_');
+      addTearDown(() => dir.delete(recursive: true));
       final ca = LocalCaManager(
         caDir: dir.path,
         hostname: 'tiko.local',

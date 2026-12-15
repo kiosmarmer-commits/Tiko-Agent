@@ -270,7 +270,7 @@ class LocalCaManager {
   Map<String, dynamic> issueChallenge({required String deviceId}) {
     final slug = clientCertSlug(deviceId);
     if (slug.isEmpty) {
-      throw const ArgumentError('device_id tidak valid');
+      throw ArgumentError('device_id tidak valid');
     }
     final now = _now();
     _challenges.removeWhere((_, exp) => now.isAfter(exp));
