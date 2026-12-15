@@ -133,6 +133,7 @@ void main() {
       port: 0,
       allowedHosts: const ['tiko.local'],
       uiCookieLan: true,
+      webRoot: webRoot.path,
       ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await lanServer.start();
@@ -161,6 +162,7 @@ void main() {
       port: 0,
       allowedHosts: const ['tiko.local'],
       uiCookieLan: true,
+      webRoot: webRoot.path,
       ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await lanServer.start();
