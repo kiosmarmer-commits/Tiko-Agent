@@ -135,8 +135,7 @@ void main() {
       );
       expect(profile, contains('<plist'));
       expect(profile, contains('com.apple.security.root'));
-      expect(profile, contains('<data>'));
-      expect(profile, contains(base64Encode(base64Decode('AA'))));
+      expect(profile, contains('<data>AA==</data>'));
     });
 
     test('pkcs12ExportArgs: passout + friendly name', () {

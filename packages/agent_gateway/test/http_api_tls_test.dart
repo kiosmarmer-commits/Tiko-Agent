@@ -32,7 +32,8 @@ void main() {
           '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n',
       tlsTrustInstaller: () async => {'ok': true, 'os': 'test'},
       mobileConfigProvider: () async =>
-          '<?xml version="1.0"?><plist version="1.0"></plist>',
+          '<?xml version="1.0"?><plist version="1.0">'
+          '<string>com.apple.security.root</string></plist>',
     );
     await tlsServer.start();
     addTearDown(tlsServer.stop);
