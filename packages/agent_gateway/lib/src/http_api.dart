@@ -157,6 +157,8 @@ class HttpApiServer {
     this.listingDraftProvider,
     this.lessonsProvider,
     this.lessonDistillProvider,
+    this.assetUploadProvider,
+    this.assetGetProvider,
     this.sessionCompactor,
     this.jobsProvider,
     this.createJob,
@@ -615,6 +617,10 @@ class HttpApiServer {
   /// Path env channel `/v1/channels/<channel>/env` (GUI-P2) — nama channel
   /// memakai kosakata channel gateway (huruf kecil + digit + underscore).
   static final _channelEnvRe = RegExp(r'^/v1/channels/([a-z0-9_]{1,32})/env$');
+
+  /// Path aset publik `/v1/assets/<id>` (docs/80) — id sha256 hex 64,
+  /// tidak bisa ditebak tanpa kontennya; menolak traversal path.
+  static final _assetItemRe = RegExp(r'^/v1/assets/([a-f0-9]{64})$');
 
   String _parseFeedId(String path) {
     final parts = path.split('/');
@@ -1560,6 +1566,17 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
       lessonDistillProvider;
 
+  /// docs/80 — `POST /v1/assets`: simpan aset publik (base64 JSON) dan
+  /// kembalikan URL publik deterministik. Callback null membuat endpoint
+  /// merespons 501 not_implemented (fail-closed: `agent.assets` off).
+  final Future<Map<String, dynamic>> Function(
+      List<int> bytes, String mime, String? filename)? assetUploadProvider;
+
+  /// docs/80 — `GET /v1/assets/<id>` (publik, tanpa auth): baca aset by id.
+  /// Callback null membuat endpoint merespons 501 not_implemented; hasil
+  /// null → 404 not_found.
+  final Future<Map<String, dynamic>?> Function(String id)? assetGetProvider;
+
   /// Kompaksi manual sesi (GUI-P4): paritas `/compact` TUI lewat
   /// `POST /v1/sessions/<id>/compact`. Callback null membuat endpoint
   /// terkait merespons 501 not_implemented.
@@ -1870,6 +1887,37 @@ class HttpApiServer {
     // Static UI (no auth for assets — local bind only)
     if (req.method == 'GET' && _isStatic(path)) {
       await _serveStatic(req, path);
+      return;
+    }
+
+    // docs/80 — GET /v1/assets/<id> PUBLIK (tanpa auth): id = sha256 hex
+    // dari konten, tidak bisa ditebak; fitur opt-in `agent.assets`, hanya
+    // menyajikan byte yang pernah di-upload (read-only, mime allowlist).
+    // Ini satu-satunya jalur API tanpa auth selain static/health/webhook,
+    // karena API sosial (Pinterest/Instagram/YouTube/TikTok) men-fetch URL
+    // media tanpa kredensial operator.
+    final assetMatch = _assetItemRe.firstMatch(path);
+    if (req.method == 'GET' && assetMatch != null) {
+      if (assetGetProvider == null) {
+        _error(req, 501, 'not_implemented', 'asset host not configured');
+        return;
+      }
+      final asset = await assetGetProvider!(assetMatch.group(1)!);
+      if (asset == null) {
+        _error(req, 404, 'not_found', 'aset tidak ditemukan');
+        return;
+      }
+      final bytes = asset['bytes'];
+      final mime = asset['mime'];
+      if (bytes is! List<int> || mime is! String) {
+        _error(req, 502, 'upstream_error', 'aset tidak valid');
+        return;
+      }
+      req.response.headers.contentType = ContentType.parse(mime);
+      req.response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      req.response.headers.set('X-Content-Type-Options', 'nosniff');
+      req.response.add(bytes);
+      await req.response.close();
       return;
     }
 
@@ -4109,6 +4157,71 @@ class HttpApiServer {
             req,
             await lessonDistillProvider!(
               Map<String, dynamic>.from(body),
+            ),
+          );
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+        }
+        // docs/80 — upload aset publik (base64 JSON → URL deterministik
+        // `GET /v1/assets/<sha256>`). Fail-closed: provider null → 501;
+        // mime/ukuran/base64 invalid → 400; tidak pernah fetch jaringan.
+      } else if (path == '/v1/assets' && req.method == 'POST') {
+        if (assetUploadProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'asset host not configured (aktifkan agent.assets)',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
+                const {};
+        final mime = body['mime'];
+        final dataB64 = body['data_base64'];
+        final filename = body['filename'];
+        if (mime is! String || mime.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', '"mime" wajib diisi');
+          return;
+        }
+        if (dataB64 is! String || dataB64.isEmpty) {
+          _error(req, 400, 'invalid_request', '"data_base64" wajib diisi');
+          return;
+        }
+        // Batas kasar gateway (64 MiB base64 ≈ 48 MiB biner) sebelum decode;
+        // batas presisi per aset ditegakkan runtime (`agent.assets_max_bytes`).
+        if (dataB64.length > 64 * 1024 * 1024) {
+          _error(req, 400, 'invalid_request', 'aset terlalu besar');
+          return;
+        }
+        if (filename != null && filename is! String) {
+          _error(req, 400, 'invalid_request', '"filename" harus string');
+          return;
+        }
+        final Uint8List bytes;
+        try {
+          bytes = base64Decode(dataB64);
+        } on FormatException {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            '"data_base64" bukan base64 valid',
+          );
+          return;
+        }
+        try {
+          _json(
+            req,
+            await assetUploadProvider!(
+              bytes,
+              mime.trim(),
+              filename is String && filename.trim().isNotEmpty
+                  ? filename.trim()
+                  : null,
             ),
           );
         } on ArgumentError catch (e) {

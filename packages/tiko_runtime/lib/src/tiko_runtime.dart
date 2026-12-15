@@ -526,6 +526,43 @@ class TikoRuntime {
         skills: skills,
       );
 
+  /// docs/80 — asset host internal (lazy; dibuat saat pertama dipakai).
+  AssetStore? _assetStore;
+  AssetStore get assetStore => _assetStore ??= AssetStore(
+        root: p.join(dataDir, 'assets'),
+        maxBytes: config.agentAssetsMaxBytes,
+        publicBaseUrl: config.agentAssetsPublicBaseUrl,
+      );
+
+  /// docs/80 — simpan aset publik (fail-closed: [StateError] bila
+  /// `agent.assets` off; [ArgumentError] bila input tidak valid —
+  /// dipetakan 400 di gateway).
+  Future<Map<String, dynamic>> saveAsset(
+    List<int> bytes,
+    String mime, {
+    String? filename,
+  }) async {
+    if (_closed) throw StateError('runtime is closed');
+    if (!config.agentAssets) {
+      throw StateError('asset host tidak aktif (aktifkan agent.assets)');
+    }
+    final result = await assetStore.save(bytes, mime, filename: filename);
+    events.emit('asset.saved', {
+      'id': result['id'],
+      'bytes': result['bytes'],
+      'mime': result['mime'],
+    });
+    return result;
+  }
+
+  /// docs/80 — baca aset by id untuk `GET /v1/assets/<id>`; null bila fitur
+  /// off atau id tidak dikenal (fail-closed).
+  Map<String, dynamic>? readAsset(String id) {
+    if (_closed) throw StateError('runtime is closed');
+    if (!config.agentAssets) return null;
+    return assetStore.read(id);
+  }
+
   /// Immutable workspace persona (SOUL.md); null when the file is absent.
   final String? personaPrompt;
 

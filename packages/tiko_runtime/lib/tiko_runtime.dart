@@ -79,6 +79,7 @@ export 'src/raptor_tool.dart';
 export 'src/context_refs.dart';
 export 'src/attachments.dart';
 export 'src/attachment_ingest.dart';
+export 'src/asset_store.dart';
 export 'src/context_file.dart';
 export 'src/doc_extract.dart';
 export 'src/event_hooks.dart';

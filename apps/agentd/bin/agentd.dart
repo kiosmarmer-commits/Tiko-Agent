@@ -2043,6 +2043,14 @@ Future<void> main(List<String> args) async {
                 : null,
           );
         },
+        assetUploadProvider: (bytes, mime, filename) async {
+          // docs/80 — asset host internal: simpan + URL publik deterministik.
+          // Fail-closed: `agent.assets` off → StateError → 400 di http_api
+          // (provider tetap ter-wiring; status 501 hanya saat runtime tanpa
+          // fitur ini sama sekali, mis. versi lama).
+          return rt.saveAsset(bytes, mime, filename: filename);
+        },
+        assetGetProvider: (id) async => rt.readAsset(id),
         sessionCompactor: (id) async {
           final exists = (await rt.sessions.list()).any((s) => s.id == id);
           if (!exists) {

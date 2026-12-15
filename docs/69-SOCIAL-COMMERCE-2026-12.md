@@ -60,6 +60,10 @@ Endpoint per adapter mengikuti dokumentasi resmi provider (Desember 2026):
 - **TikTok** — Content Posting API `content/init/` PULL_FROM_URL
   (video wajib URL publik). Jujur: client belum audited → posting
   berstatus SELF_ONLY sampai app review lolos.
+- Sumber URL publik media (Pinterest/Instagram/YouTube/TikTok/Facebook):
+  asset host internal (docs/80 §4) — upload via `POST /v1/assets`
+  (opt-in `agent.assets`) menghasilkan URL deterministik
+  `GET /v1/assets/<sha256>` yang bisa dipakai semua adapter di atas.
 
 ## 3. Facebook Marketplace — jujur soal batas
 

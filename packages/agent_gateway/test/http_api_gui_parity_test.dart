@@ -89,6 +89,38 @@ void main() {
                 };
               }
             : null,
+        assetUploadProvider: withHandlers
+            ? (bytes, mime, filename) async {
+                // docs/80 — mini-store ala AssetStore: mime allowlist + id
+                // sha256-hex (di test: 'a' * 64) + URL publik.
+                if (mime != 'image/png') {
+                  throw ArgumentError('tipe aset tidak didukung: $mime');
+                }
+                if (bytes.isEmpty) {
+                  throw ArgumentError('aset kosong');
+                }
+                const id = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                    'aaaaaaaaaaaaaaaaaaaaaaaa';
+                return {
+                  'id': id,
+                  'url': 'https://tiko.example.com/v1/assets/$id',
+                  'mime': mime,
+                  'bytes': bytes.length,
+                  'sha256': id,
+                  if (filename != null) 'filename': filename,
+                };
+              }
+            : null,
+        assetGetProvider: withHandlers
+            ? (id) async {
+                const idB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+                    'bbbbbbbbbbbbbbbbbbbbbbbb';
+                if (id == idB) {
+                  return {'id': id, 'mime': 'image/png', 'bytes': [1, 2, 3]};
+                }
+                return null;
+              }
+            : null,
         sessionCompactor: withHandlers
             ? (id) async {
                 if (id == 'missing') {
@@ -318,5 +350,119 @@ void main() {
     await server.start();
     final res = await send('POST', '/v1/sessions/x/compact');
     expect(res['status'], 501);
+  });
+
+  // docs/80 — asset host internal (upload base64 + serving publik).
+  const assetIdA =
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const assetIdB =
+      'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  test('assets POST: upload png → id + URL publik (docs/80)', () async {
+    final res = await send(
+      'POST',
+      '/v1/assets',
+      body: {
+        'mime': 'image/png',
+        'data_base64': base64Encode([1, 2, 3]),
+        'filename': 'snap.png',
+      },
+    );
+    expect(res['status'], 200);
+    expect(res['body']['id'], assetIdA);
+    expect(res['body']['url'], 'https://tiko.example.com/v1/assets/$assetIdA');
+    expect(res['body']['filename'], 'snap.png');
+  });
+
+  test('assets POST: mime di luar allowlist → 400', () async {
+    final res = await send(
+      'POST',
+      '/v1/assets',
+      body: {'mime': 'application/zip', 'data_base64': base64Encode([1])},
+    );
+    expect(res['status'], 400);
+    expect(res['body']['code'], 'invalid_request');
+  });
+
+  test('assets POST: data_base64 tidak valid → 400', () async {
+    final res = await send(
+      'POST',
+      '/v1/assets',
+      body: {'mime': 'image/png', 'data_base64': 'bukan-base64!!!'},
+    );
+    expect(res['status'], 400);
+  });
+
+  test('assets POST: data_base64 kosong → 400', () async {
+    final res = await send(
+      'POST',
+      '/v1/assets',
+      body: {'mime': 'image/png'},
+    );
+    expect(res['status'], 400);
+  });
+
+  test('assets POST: callback null → 501 (fail-closed)', () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final res = await send(
+      'POST',
+      '/v1/assets',
+      body: {'mime': 'image/png', 'data_base64': base64Encode([1])},
+    );
+    expect(res['status'], 501);
+    expect(res['body']['error'], contains('asset host not configured'));
+  });
+
+  Future<(int, HttpClientResponse)> getRaw(String path,
+      {bool auth = true}) async {
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse('http://127.0.0.1:${server.boundPort}$path');
+      final request = await client.openUrl('GET', uri);
+      if (auth) {
+        request.headers.set(
+          'authorization',
+          'Bearer manager-token-0123456789abcdef',
+        );
+      }
+      final response = await request.close();
+      await response.drain<void>();
+      return (response.statusCode, response);
+    } finally {
+      client.close();
+    }
+  }
+
+  test('assets GET publik: byte tersaji tanpa auth + immutable (docs/80)',
+      () async {
+    final (status, res) = await getRaw('/v1/assets/$assetIdB', auth: false);
+    expect(status, 200);
+    expect(res.headers.contentType?.mimeType, 'image/png');
+    expect(res.headers.value('cache-control'), contains('immutable'));
+    expect(res.headers.value('x-content-type-options'), 'nosniff');
+  });
+
+  test('assets GET: id tidak dikenal → 404', () async {
+    final (status, _) = await getRaw('/v1/assets/${'c' * 64}', auth: false);
+    expect(status, 404);
+  });
+
+  test('assets GET: id di luar pola hex → tetap butuh auth (fail-closed)',
+      () async {
+    final (status, _) = await getRaw('/v1/assets/../../etc/passwd',
+        auth: false);
+    expect(status, 401);
+  });
+
+  test('assets GET: callback null → 501', () async {
+    withHandlers = false;
+    await server.stop();
+    server = build();
+    await server.start();
+    final (status, _) = await getRaw('/v1/assets/$assetIdB');
+    expect(status, 501);
   });
 }
