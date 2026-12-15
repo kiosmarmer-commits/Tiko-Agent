@@ -1,4 +1,5 @@
 import 'package:agent_flutter/ui/settings_store.dart';
+import 'package:agent_flutter/ui/voice_playback.dart';
 import 'package:agent_flutter/ui/voice_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -122,6 +123,20 @@ void main() {
     await voice.speak('   ');
     expect(engine.calls, isNot(contains('speak')));
   });
+
+  test(
+    'docs/84 — setDaemonSynthesizer no-op untuk engine custom; stub '
+    'playback non-web selalu false (fallback flutter_tts)',
+    () async {
+      final engine = FakeVoiceEngine();
+      final voice = VoiceService(engine: engine);
+      voice.setDaemonSynthesizer((_) async => [1, 2, 3]);
+      expect(playbackSupported, isFalse);
+      var done = false;
+      expect(await playAudioBytes([1, 2, 3], () => done = true), isFalse);
+      expect(done, isFalse);
+    },
+  );
 
   test(
     'speakableReply: balasan assistant terakhir, skip placeholder & gagal',
