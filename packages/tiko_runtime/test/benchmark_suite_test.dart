@@ -214,14 +214,46 @@ providers:
     expect(tp['failed'], 0);
     expect(tp['gate_passed'], isTrue);
     expect(tp['failures'], isEmpty);
+    final mcp = s['mcp_plane'] as Map<String, dynamic>;
+    expect(mcp['failed'], 0);
+    expect(mcp['gate_passed'], isTrue);
+    expect(mcp['failures'], isEmpty);
+    expect(mcp['accuracy'], 100.0);
+    final mcpCases = (mcp['cases'] as List).cast<Map<String, dynamic>>();
+    expect(
+      mcpCases.map((c) => c['id']),
+      containsAll(<String>[
+        'mcp_poison_hidden_chars',
+        'mcp_poison_injection',
+        'mcp_poison_base64_blob',
+        'mcp_poison_command_like',
+        'mcp_benign_clean',
+        'mcp_screenall_only_flagged',
+        'mcp_rugpull_canonical_schema',
+        'mcp_rugpull_desc_changed',
+        'mcp_rugpull_unchanged_clean',
+        'mcp_rugpull_store_detects',
+        'mcp_rugpull_new_tool_not_changed',
+        'mcp_audit_args_digest_stable',
+        'mcp_audit_fail_open_memory',
+        'mcp_harness_benign_pass',
+        'mcp_harness_fail_closed',
+      ]),
+    );
     final json = report.toJson();
     expect((json['summary'] as Map)['security_accuracy'], 100.0);
     expect(
       (json['summary'] as Map)['security_gate_passed'],
       isTrue,
     );
+    expect((json['summary'] as Map)['mcp_security_accuracy'], 100.0);
+    expect(
+      (json['summary'] as Map)['mcp_security_gate_passed'],
+      isTrue,
+    );
     expect(report.toMarkdown(),
-        contains('## Security (guard deterministik: content + tool plane)'));
+        contains('## Security (guard deterministik: content + tool + MCP plane)'));
+    expect(report.toMarkdown(), contains('- MCP-plane'));
   });
 
   test('BENCH-SEC-2: tanpa --security section tidak jalan (default off)',

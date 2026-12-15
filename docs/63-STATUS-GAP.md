@@ -45,7 +45,10 @@ default.
 - Eval keamanan adversarial bergaya Agent Security Bench (ICLR 2025,
   arXiv 2504.19793 ToolHijacker) — content + tool-plane deterministik
   **selesai** (docs/65: section `security`, gate 100%); eval tool-plane
-  lewat agent loop penuh / `McpEvalHarness` (docs/35) masih terbuka.
+  lewat agent loop penuh **selesai** (docs/72) dan jalur `McpEvalHarness`
+  **selesai** (docs/91: sub-section `mcp_plane` — poisoning/rug-pull/audit/
+  harness via server skrip in-memory, gate tiga plane); yang tersisa hanya
+  eksekusi via provider LLM nyata di staging host (docs/63 §3).
 - Spesifikasi MCP yang belum didukung (docs/36): **selesai untuk bagian
   OAuth** (docs/36 §5 & §3.10) — CIMD sudah didukung lebih dulu; RFC 8707
   resource indicators sudah ada; validasi `iss` RFC 9207 (mix-up defense)
