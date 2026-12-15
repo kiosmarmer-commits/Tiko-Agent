@@ -19,6 +19,13 @@ wajib.
 
 ### Added
 
+- **Akses dashboard LAN via nama — mDNS `tiko.local` (docs/81)**: Host/Origin
+  allowlist opt-in (`api.allowed_hosts` + env `API_ALLOWED_HOSTS`), bind
+  non-loopback kini fungsional (IP LAN milik mesin diizinkan), gerbang
+  cookie UI `api.ui_cookie_lan` (default false — perangkat LAN memakai
+  bearer token), dan mDNS responder pure-Dart tanpa dependency baru
+  (`api.mdns` + `api.mdns_hostname`, announce + jawab query A, best-effort
+  fail-honest). Semua default fail-closed; tanpa config perilaku lama.
 - **Asset host internal + attachment desktop + verifikasi vision (docs/80)**:
   endpoint `POST /v1/assets` + serving publik `GET /v1/assets/<sha256>`
   (opt-in `agent.assets` + `agent.assets_public_base_url`, default off;

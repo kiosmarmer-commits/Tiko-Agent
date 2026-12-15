@@ -43,6 +43,9 @@ class HttpApiServer {
     this.apiClientIds = const {},
     this.host = '127.0.0.1',
     this.port = 8787,
+    this.allowedHosts = const <String>[],
+    this.uiCookieLan = false,
+    this.ownAddressesProvider = _defaultOwnAddresses,
     this.statusProvider,
     this.listMemories,
     this.deleteMemory,
@@ -229,6 +232,23 @@ class HttpApiServer {
   /// deterministik `key-<12 hex sha256(key)>` saat resolve — isolasi tetap
   /// terjadi tanpa konfigurasi tambahan.
   final Map<String, String> apiClientIds;
+
+  /// docs/81 — hostname tambahan yang diizinkan pada Host/Origin (dari
+  /// `api.allowed_hosts` / env `API_ALLOWED_HOSTS`). Default kosong =
+  /// perilaku lama (loopback + bind host saja, fail-closed).
+  final List<String> allowedHosts;
+
+  /// docs/81 — gerbang eksplisit terbitkan cookie UI otomatis saat bind
+  /// non-loopback (default false; perangkat LAN memakai bearer token).
+  final bool uiCookieLan;
+
+  /// docs/81 — daftar alamat IP interface milik mesin (di-cache 60s).
+  /// Bila bind non-loopback, Host header berupa IP LAN sendiri diizinkan.
+  /// Dapat disuntik untuk test deterministik.
+  final Future<List<NetworkInterface>> Function() ownAddressesProvider;
+
+  static Future<List<NetworkInterface>> _defaultOwnAddresses() =>
+      NetworkInterface.list();
   final String host;
   final int port;
   final Map<String, Object?> Function()? statusProvider;
@@ -1767,8 +1787,24 @@ class HttpApiServer {
     final host = uri.host.toLowerCase();
     if (host.isEmpty) return false;
     const loopback = {'127.0.0.1', 'localhost', '::1'};
-    return loopback.contains(host) || host == this.host.toLowerCase();
+    if (loopback.contains(host) || host == this.host.toLowerCase()) {
+      return true;
+    }
+    if (_allowedHostSet.contains(host)) return true;
+    // docs/81 — Origin IP LAN sendiri (perangkat lain buka via IP langsung)
+    // hanya diterima saat bind non-loopback; sinkron dengan _hostAllowed.
+    if (!_isLoopbackBind) {
+      return _ownAddressesCache.contains(host);
+    }
+    return false;
   }
+
+  /// Hostname tambahan yang sudah dinormalisasi (lowercase); dihitung
+  /// sekali di konstruktor karena [allowedHosts] immutable.
+  late final Set<String> _allowedHostSet = {
+    for (final raw in allowedHosts)
+      if (_hostnameOf(raw).isNotEmpty) _hostnameOf(raw),
+  };
 
   /// Constant-time token comparison (B-08).
   bool _constantTimeEquals(String a, String b) {
@@ -1818,16 +1854,77 @@ class HttpApiServer {
   }
 
   /// Reject requests whose Host header does not match the local bind
-  /// (B-08: DNS-rebinding surface).
+  /// (B-08: DNS-rebinding surface). docs/81: hostname tambahan boleh lewat
+  /// [allowedHosts]; saat bind non-loopback, alamat IP interface sendiri
+  /// juga diizinkan (perangkat LAN memakai IP langsung).
   bool _hostAllowed(HttpRequest req) {
-    final host = (req.headers.value('host') ?? '').toLowerCase();
-    if (host.isEmpty) return false;
+    final hostname = _hostnameOf(req.headers.value('host'));
+    if (hostname.isEmpty) return false;
+    const loopback = {'127.0.0.1', 'localhost', '::1', '[::1]'};
+    if (loopback.contains(hostname)) return true;
+    if (hostname == this.host.toLowerCase()) return true;
+    if (_allowedHostSet.contains(hostname)) return true;
+    if (!_isLoopbackBind) return _ownAddressesCache.contains(hostname);
+    return false;
+  }
+
+  /// Hostname dari header Host/Origin: lowercase, port dipangkas
+  /// (IPv6 literal dijaga bentuknya).
+  static String _hostnameOf(String? raw) {
+    final host = (raw ?? '').toLowerCase().trim();
+    if (host.isEmpty) return '';
     final hostname = host.contains(':') && !host.startsWith('[')
         ? host.substring(0, host.lastIndexOf(':'))
         : host;
-    const loopback = {'127.0.0.1', 'localhost', '::1', '[::1]'};
-    if (loopback.contains(hostname)) return true;
-    return hostname == this.host.toLowerCase();
+    // IPv6 literal di Host header tanpa bracket (mis. `::1:8787` dipecah
+    // di atas); bentuk berbracket dari Origin disejajarkan di sini.
+    if (hostname.startsWith('[') && hostname.endsWith(']')) {
+      return hostname.substring(1, hostname.length - 1);
+    }
+    return hostname;
+  }
+
+  bool get _isLoopbackBind => const {
+        '127.0.0.1',
+        'localhost',
+        '::1',
+      }.contains(host.toLowerCase());
+
+  /// Cache alamat IP interface sendiri (TTL 60s) — bila bind non-loopback,
+  /// Host header berupa IP LAN milik mesin ini diizinkan. Best-effort:
+  /// gagal enumerasi interface → kosong (fail-closed). Cek sinkron memakai
+  /// cache; refresh dipanggil di awal setiap request.
+  List<String> _ownAddressesCache = const [];
+  DateTime? _ownAddressesAt;
+
+  Future<void> _refreshOwnAddresses() async {
+    final at = _ownAddressesAt;
+    if (at != null &&
+        DateTime.now().difference(at) < const Duration(seconds: 60)) {
+      return;
+    }
+    try {
+      final list = await ownAddressesProvider();
+      _ownAddressesCache = [
+        for (final itf in list)
+          for (final addr in itf.addresses)
+            if (!addr.isLoopback && addr.type == InternetAddressType.IPv4)
+              addr.address,
+      ];
+    } catch (_) {
+      _ownAddressesCache = const [];
+    }
+    _ownAddressesAt = DateTime.now();
+  }
+
+  /// (docs/81) Apakah cookie UI boleh diterbitkan untuk request ini:
+  /// bind loopback selalu boleh (perilaku lama); bind non-loopback butuh
+  /// gerbang eksplisit [uiCookieLan] — di LAN tanpa gerbang ini, perangkat
+  /// lain tetap bisa memakai bearer token tapi tidak mendapat sesi otomatis.
+  bool _uiCookieIssuanceAllowed(HttpRequest req) {
+    if (_isLoopbackBind) return true;
+    if (!uiCookieLan) return false;
+    return _hostAllowed(req);
   }
 
   /// Executes [run] once per [key]; duplicate requests replay the stored
@@ -1854,6 +1951,9 @@ class HttpApiServer {
   }
 
   Future<void> _handle(HttpRequest req) async {
+    // docs/81 — refresh cache alamat interface (TTL 60s, hampir gratis)
+    // sebelum cek Host agar akses via IP LAN selalu terlihat.
+    await _refreshOwnAddresses();
     if (!_hostAllowed(req)) {
       req.response.statusCode = 421;
       await req.response.close();
@@ -4869,7 +4969,7 @@ class HttpApiServer {
         ContentType.parse(_staticContentType(rel));
     req.response.headers.set('X-Content-Type-Options', 'nosniff');
     req.response.headers.set('Cache-Control', 'no-cache');
-    if (rel == 'index.html') {
+    if (rel == 'index.html' && _uiCookieIssuanceAllowed(req)) {
       req.response.headers.set(
         HttpHeaders.setCookieHeader,
         '$_uiCookieName=$_uiSecret; HttpOnly; SameSite=Strict; '
