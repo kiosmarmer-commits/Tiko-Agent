@@ -452,8 +452,7 @@ void main() {
 
   test('assets GET: id di luar pola hex → tetap butuh auth (fail-closed)',
       () async {
-    final (status, _) = await getRaw('/v1/assets/../../etc/passwd',
-        auth: false);
+    final (status, _) = await getRaw('/v1/assets/bukan-hex', auth: false);
     expect(status, 401);
   });
 

@@ -72,8 +72,8 @@ Future<List<PickedAttachment>> _pickWindows(
     '-Command',
     'Add-Type -AssemblyName System.Windows.Forms; '
         r'$d = New-Object System.Windows.Forms.OpenFileDialog; '
-        '$d.Multiselect = $true; '
-        'if ($d.ShowDialog() -eq "OK") { $d.FileNames }',
+        r'$d.Multiselect = $true; '
+        r'if ($d.ShowDialog() -eq "OK") { $d.FileNames }',
   ]);
   if (result.exitCode != 0) {
     throw AttachmentPickerException(

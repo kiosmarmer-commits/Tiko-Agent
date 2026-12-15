@@ -11,6 +11,7 @@ import 'package:agent_security/agent_security.dart' hide RateLimitTracker;
 import 'package:agent_scheduler/agent_scheduler.dart';
 import 'package:agent_tools/agent_tools.dart';
 import 'external_tool_wiring.dart';
+import 'asset_store.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';

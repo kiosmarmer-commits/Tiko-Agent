@@ -11,6 +11,8 @@
 ///   `agent.assets_max_bytes` (default 25 MiB).
 /// - Tidak ada fetch jaringan, tidak ada hapus via API, tidak ada eksekusi —
 ///   read-only serving byte yang pernah di-upload operator/agent.
+library;
+
 import 'dart:io';
 import 'dart:typed_data';
 
