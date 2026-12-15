@@ -19,6 +19,19 @@ wajib.
 
 ### Added
 
+- **Device auth proof-of-possession + identitas mobileconfig + Google Home
+  SDM + wiring TTS GUI (docs/84)**: endpoint `POST /v1/device/challenge` +
+  `POST /v1/device/auth` (nonce sekali-pakai TTL 300 s, verifikasi
+  signature `openssl dgst -sha256 -verify` terhadap pubkey sertifikat
+  klien, sesi `tiko_devsession_*` 10 menit sebagai faktor ketiga `_auth`;
+  padanan fungsional mTLS — dart:io tidak expose peer cert);
+  `POST /v1/tls/clients/mobileconfig` (auth wajib) menyajikan profil iOS
+  gabungan root CA + payload `com.apple.security.pkcs12` (identitas klien);
+  fallback Linux non-Debian `update-ca-trust` di `_installTrustedCa`;
+  GUI kini mencoba daemon TTS `POST /v1/voice/tts` dengan fallback
+  `flutter_tts` (pemutar web via `package:web`, tanpa dependensi baru);
+  provider `google_home` (SDM API, env `TIKO_GOOGLE_SDM_PROJECT_ID` +
+  `TIKO_GOOGLE_SDM_TOKEN`, fail-closed) di tool `smart_home`.
 - **Sertifikat klien + profil iOS + GUI status TLS (docs/83)**: issuance
   identitas per perangkat (EKU clientAuth, PKCS#12/.p12, slug deterministik)
   via `POST /v1/tls/clients` (auth; opt-in `api.client_certs`), list

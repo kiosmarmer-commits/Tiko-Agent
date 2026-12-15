@@ -128,6 +128,18 @@ class _AgentAppState extends State<AgentApp> {
     client = AgentApiClient(baseUrl: baseUrl, token: token);
     repo = HttpAgentRepository(client);
     chat = ChatController(repo);
+    // docs/84 — TTS GUI: coba daemon dulu (`POST /v1/voice/tts`), gagal /
+    // voice off → fallback flutter_tts lokal (fail-soft di voice_service).
+    voice.setDaemonSynthesizer((text) async {
+      try {
+        final result = await client.synthesizeTts(text);
+        final audio = result?['audio_base64'];
+        if (audio is! String || audio.isEmpty) return null;
+        return base64Decode(audio);
+      } catch (_) {
+        return null;
+      }
+    });
     unawaited(_initDrafts());
     chat.checkOnline();
     statusTimer = Timer.periodic(const Duration(seconds: 15), (_) {

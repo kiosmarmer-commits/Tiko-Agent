@@ -106,6 +106,58 @@ void main() {
       'power': {'powerState': 'off'},
     });
   });
+
+  test('Google Home SDM maps traits and sends executeCommand', () async {
+    final client = _Client((request) {
+      expect(request.headers['authorization'], 'Bearer sdm-token');
+      if (request.url.path == '/v1/enterprises/proj-1/devices') {
+        return _response({
+          'devices': [
+            {
+              'name': 'enterprises/proj-1/devices/dev-1',
+              'traits': {
+                'sdm.devices.traits.Info': {'customName': 'Lampu Ruang'},
+                'sdm.devices.traits.OnOff': {'on': true},
+                'sdm.devices.traits.Connectivity': {'status': 'ONLINE'},
+              },
+            },
+          ],
+        });
+      }
+      expect(request.url.path, '/v1/enterprises/proj-1/devices/dev-1:executeCommand');
+      expect(jsonDecode((request as http.Request).body), {
+        'command': 'sdm.devices.commands.OnOff.SetOnOff',
+        'params': {'on': false},
+      });
+      return _response({});
+    });
+    final provider = GoogleHomeSdmSmartHomeProvider(
+      projectId: 'proj-1',
+      accessToken: 'sdm-token',
+      client: client,
+    );
+    final device = (await provider.listDevices()).single;
+    expect(device.id, 'dev-1');
+    expect(device.name, 'Lampu Ruang');
+    expect(device.online, isTrue);
+    expect(device.capabilities, contains('sdm.devices.traits.OnOff'));
+    await provider.execute('dev-1', {
+      'command': 'sdm.devices.commands.OnOff.SetOnOff',
+      'params': {'on': false},
+    });
+  });
+
+  test('Google Home execute tanpa nama perintah ditolak (fail-closed)', () async {
+    final provider = GoogleHomeSdmSmartHomeProvider(
+      projectId: 'proj-1',
+      accessToken: 'sdm-token',
+      client: _Client((request) => _response({})),
+    );
+    await expectLater(
+      provider.execute('dev-1', {'params': {}}),
+      throwsArgumentError,
+    );
+  });
 }
 
 http.Response _response(Object body) => http.Response(

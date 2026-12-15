@@ -1198,6 +1198,25 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// docs/84 — sintesis TTS via daemon (`POST /v1/voice/tts`); null bila
+  /// voice daemon tidak aktif (501/404) → GUI jatuh ke `flutter_tts`.
+  Future<Map<String, dynamic>?> synthesizeTts(String text) async {
+    try {
+      final res = await _http
+          .post(
+            _u('/v1/voice/tts'),
+            headers: _headers,
+            body: jsonEncode({'text': text}),
+          )
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode == 501 || res.statusCode == 404) return null;
+      _throwIf(res, 'voice tts');
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    } on ApiError {
+      return null;
+    }
+  }
+
   /// docs/83 — terbitkan sertifikat klien + PKCS#12 untuk [deviceId].
   Future<Map<String, dynamic>> issueClientCert(
     String deviceId, {

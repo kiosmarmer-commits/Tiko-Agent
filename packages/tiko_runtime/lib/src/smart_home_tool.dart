@@ -51,6 +51,18 @@ class SmartHomeTool implements Tool {
         accessToken: ewToken,
       );
     }
+    // docs/84 — Google Home langsung via Smart Device Management API.
+    final ghProject = env['TIKO_GOOGLE_SDM_PROJECT_ID']?.trim();
+    final ghToken = env['TIKO_GOOGLE_SDM_TOKEN']?.trim();
+    if (ghProject != null &&
+        ghProject.isNotEmpty &&
+        ghToken != null &&
+        ghToken.isNotEmpty) {
+      result['google_home'] = GoogleHomeSdmSmartHomeProvider(
+        projectId: ghProject,
+        accessToken: ghToken,
+      );
+    }
     return SmartHomeTool(result);
   }
 

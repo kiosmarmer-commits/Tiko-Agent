@@ -53,6 +53,9 @@ class HttpApiServer {
     this.clientCertsLister,
     this.clientCertIssuer,
     this.mobileConfigProvider,
+    this.clientMobileConfigProvider,
+    this.deviceChallengeIssuer,
+    this.deviceAuthVerifier,
     this.ownAddressesProvider = _defaultOwnAddresses,
     this.statusProvider,
     this.listMemories,
@@ -283,6 +286,21 @@ class HttpApiServer {
   /// docs/83 — profil iOS .mobileconfig (`GET /v1/tls/mobileconfig`,
   /// publik — hanya root CA, pra-trust); null → 501.
   final Future<String?> Function()? mobileConfigProvider;
+
+  /// docs/84 — profil iOS .mobileconfig gabungan (root CA + identitas
+  /// klien PKCS#12 berisi key privat) untuk `POST /v1/tls/clients/mobileconfig`
+  /// (auth WAJIB — payload membawa key privat). Null → 501.
+  final Future<String> Function(Map<String, dynamic> body)?
+      clientMobileConfigProvider;
+
+  /// docs/84 — penerbitan nonce challenge device auth PoP
+  /// (`POST /v1/device/challenge`); null → 501.
+  final Map<String, dynamic> Function(String deviceId)? deviceChallengeIssuer;
+
+  /// docs/84 — verifikasi signature proof PoP (`POST /v1/device/auth`);
+  /// null → 501.
+  final Future<bool> Function(String deviceId, String nonce, String signature)?
+      deviceAuthVerifier;
 
   /// docs/81 — daftar alamat IP IPv4 non-loopback milik mesin (di-cache 60s).
   /// Bila bind non-loopback, Host header berupa IP LAN sendiri diizinkan.
@@ -1779,7 +1797,43 @@ class HttpApiServer {
         _constantTimeEquals(h.substring(7), authToken)) {
       return true;
     }
+    // docs/84 — faktor ketiga: sesi device hasil proof-of-possession
+    // (POST /v1/device/auth). Token sesi berumur pendek, in-memory.
+    if (h.startsWith('Bearer $_deviceSessionPrefix')) {
+      return _deviceSessionValid(h.substring(7 + _deviceSessionPrefix.length));
+    }
     return _uiCookieAuthorized(req);
+  }
+
+  // docs/84 — sesi device proof-of-possession. Perangkat dengan key privat
+  // klien (docs/83) membuktikan kepemilikan via challenge-signature, lalu
+  // menerima token sesi berumur pendek. In-memory; mati setelah restart.
+  static const _deviceSessionPrefix = 'tiko_devsession_';
+  static const _deviceSessionTtl = Duration(minutes: 10);
+  static const _maxDeviceSessions = 256;
+  final _deviceSessions = <String, DateTime>{};
+
+  String _issueDeviceSession() {
+    final now = DateTime.now();
+    _deviceSessions.removeWhere((_, exp) => now.isAfter(exp));
+    while (_deviceSessions.length >= _maxDeviceSessions) {
+      _deviceSessions.remove(_deviceSessions.keys.first);
+    }
+    final token = base64UrlEncode(
+      List<int>.generate(32, (_) => _rng.nextInt(256)),
+    );
+    _deviceSessions[token] = now.add(_deviceSessionTtl);
+    return token;
+  }
+
+  bool _deviceSessionValid(String token) {
+    final exp = _deviceSessions[token];
+    if (exp == null) return false;
+    if (DateTime.now().isAfter(exp)) {
+      _deviceSessions.remove(token);
+      return false;
+    }
+    return true;
   }
 
   /// Role API key dari header Authorization (RBAC). Null bila Bearer bukan
@@ -2187,6 +2241,140 @@ class HttpApiServer {
       } on StateError catch (e) {
         _error(req, 502, 'upstream_error', '$e');
       }
+      return;
+    }
+
+    // docs/84 — POST /v1/tls/clients/mobileconfig: profil iOS gabungan
+    // (root CA + identitas klien PKCS#12 berisi KEY PRIVAT). Auth WAJIB
+    // dan SELALU (justru karena payload sensitif); 400 device_id kosong;
+    // 501 bila api.client_certs off; StateError dari provider → 502.
+    if (path == '/v1/tls/clients/mobileconfig' && req.method == 'POST') {
+      if (!_auth(req)) {
+        _error(req, 401, 'unauthorized', 'unauthorized');
+        return;
+      }
+      if (clientMobileConfigProvider == null) {
+        _error(req, 501, 'not_implemented',
+            'client certs not configured (api.client_certs)');
+        return;
+      }
+      Map<String, dynamic> body;
+      try {
+        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        if (raw is! Map<String, dynamic>) {
+          _error(req, 400, 'invalid_request', 'body harus JSON object');
+          return;
+        }
+        body = raw;
+      } catch (_) {
+        _error(req, 400, 'invalid_request', 'body JSON tidak valid');
+        return;
+      }
+      final deviceId = body['device_id'];
+      if (deviceId is! String || deviceId.trim().isEmpty) {
+        _error(req, 400, 'invalid_request', 'device_id wajib string');
+        return;
+      }
+      String profile;
+      try {
+        profile = await clientMobileConfigProvider!(body);
+      } on StateError catch (e) {
+        _error(req, 502, 'upstream_error', '$e');
+        return;
+      }
+      req.response.headers.contentType =
+          ContentType.parse('application/x-apple-aspen-config');
+      req.response.headers.set('X-Content-Type-Options', 'nosniff');
+      req.response.write(profile);
+      await req.response.close();
+      return;
+    }
+
+    // docs/84 — POST /v1/device/challenge: nonce sekali-pakai untuk device
+    // auth PoP. Sengaja tanpa auth (setara ServerHello di TLS): yang
+    // dijaga adalah key privat perangkat, bukan nonce. 501 bila
+    // api.client_certs off; 400 device_id tidak valid.
+    if (path == '/v1/device/challenge' && req.method == 'POST') {
+      if (deviceChallengeIssuer == null) {
+        _error(req, 501, 'not_implemented',
+            'client certs not configured (api.client_certs)');
+        return;
+      }
+      Map<String, dynamic> body;
+      try {
+        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        if (raw is! Map<String, dynamic>) {
+          _error(req, 400, 'invalid_request', 'body harus JSON object');
+          return;
+        }
+        body = raw;
+      } catch (_) {
+        _error(req, 400, 'invalid_request', 'body JSON tidak valid');
+        return;
+      }
+      final deviceId = body['device_id'];
+      if (deviceId is! String || deviceId.trim().isEmpty) {
+        _error(req, 400, 'invalid_request', 'device_id wajib string');
+        return;
+      }
+      try {
+        _json(req, deviceChallengeIssuer!(deviceId.trim()));
+      } on ArgumentError catch (e) {
+        _error(req, 400, 'invalid_request', '$e');
+      }
+      return;
+    }
+
+    // docs/84 — POST /v1/device/auth: verifikasi proof-of-possession
+    // (signature nonce dengan key privat klien) → token sesi berumur
+    // pendek (`tiko_devsession_*`) dipakai sebagai Bearer. Tanpa auth
+    // klasik by design — PoP adalah autentikasinya; signature salah → 401.
+    if (path == '/v1/device/auth' && req.method == 'POST') {
+      if (deviceAuthVerifier == null) {
+        _error(req, 501, 'not_implemented',
+            'client certs not configured (api.client_certs)');
+        return;
+      }
+      Map<String, dynamic> body;
+      try {
+        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        if (raw is! Map<String, dynamic>) {
+          _error(req, 400, 'invalid_request', 'body harus JSON object');
+          return;
+        }
+        body = raw;
+      } catch (_) {
+        _error(req, 400, 'invalid_request', 'body JSON tidak valid');
+        return;
+      }
+      final deviceId = body['device_id']?.toString() ?? '';
+      final nonce = body['nonce']?.toString() ?? '';
+      final signature = body['signature']?.toString() ?? '';
+      if (deviceId.isEmpty || nonce.isEmpty || signature.isEmpty) {
+        _error(req, 400, 'invalid_request',
+            'device_id, nonce, dan signature wajib');
+        return;
+      }
+      bool verified;
+      try {
+        verified = await deviceAuthVerifier!(deviceId, nonce, signature);
+      } on ArgumentError catch (e) {
+        _error(req, 400, 'invalid_request', '$e');
+        return;
+      }
+      if (!verified) {
+        _error(req, 401, 'invalid_proof',
+            'verifikasi proof-of-possession gagal');
+        return;
+      }
+      final expires = DateTime.now().add(_deviceSessionTtl);
+      _json(req, {
+        'ok': true,
+        'token_type': 'device_session',
+        'token': '$_deviceSessionPrefix${_issueDeviceSession()}',
+        'device_id': deviceId,
+        'expires_at': expires.toIso8601String(),
+      });
       return;
     }
 

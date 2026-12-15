@@ -182,6 +182,9 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | GET | `/v1/tls/status` | Metadata TLS agregat: kedaluwarsa CA/leaf + sisa hari, client_certs on/off (docs/83; auth; 501 bila `api.tls` off) |
 | GET/POST | `/v1/tls/clients` | Daftar / penerbitan sertifikat klien + PKCS#12 (docs/83; auth; opt-in `api.client_certs`; 501 bila off) |
 | GET | `/v1/tls/mobileconfig` | Profil iOS .mobileconfig membungkus root CA (docs/83; TANPA auth — pra-trust, setara /v1/tls/ca) |
+| POST | `/v1/tls/clients/mobileconfig` | Profil iOS gabungan root CA + identitas klien PKCS#12 (docs/84; auth WAJIB — payload berisi key privat; 501 bila `api.client_certs` off) |
+| POST | `/v1/device/challenge` | Nonce sekali-pakai untuk device auth PoP (docs/84; TANPA auth by design; 501 bila `api.client_certs` off) |
+| POST | `/v1/device/auth` | Verifikasi signature proof-of-possession → token sesi `tiko_devsession_*` 10 menit (docs/84; PoP adalah autentikasinya; 401 bila signature salah) |
 | POST | `/v1/assets` | Upload aset publik `{mime, data_base64, filename?}` → URL deterministik `GET /v1/assets/<sha256>` (docs/80; fail-closed 501 bila `agent.assets` off) |
 | GET | `/v1/assets/<sha256>` | Serving aset publik TANPA auth (id = sha256 konten, unguessable; read-only, mime allowlist; docs/80 §4.3) |
 | POST | `/webhooks/{slack\|teams\|whatsapp\|line\|...}` | Inbound webhook per channel (signature diverifikasi) |
