@@ -529,5 +529,138 @@ class EwelinkCubeSmartHomeProvider extends _HttpSmartHomeProvider {
   }
 }
 
+/// Google Home Smart Device Management (SDM) API provider — akses langsung
+/// ke perangkat Google Home tanpa Home Assistant (docs/84). Fail-closed:
+/// butuh access token OAuth + project id publikasi SDM dari env. Token akses
+/// berasal dari user di luar Tiko (OAuth consent + device access), Tiko
+/// tidak menyimpan refresh token.
+class GoogleHomeSdmSmartHomeProvider extends _HttpSmartHomeProvider {
+  GoogleHomeSdmSmartHomeProvider({
+    required this.projectId,
+    required this.accessToken,
+    super.client,
+    this.timeout = const Duration(seconds: 15),
+    this.allowedDeviceIds = const {},
+    this.baseUrl = 'https://smartdevicemanagement.googleapis.com',
+  });
+
+  final String projectId;
+  final String accessToken;
+  final Duration timeout;
+  final Set<String> allowedDeviceIds;
+  final String baseUrl;
+
+  @override
+  String get name => 'google_home';
+
+  Map<String, String> get _headers => {
+    'Authorization': 'Bearer $accessToken',
+    'Content-Type': 'application/json',
+  };
+
+  /// Perangkat dalam satu enterprise project SDM.
+  @override
+  Future<List<SmartDevice>> listDevices() async {
+    final json = await _request('GET', '/v1/enterprises/$projectId/devices');
+    final list = json['devices'] is List ? json['devices'] as List : const [];
+    return [
+      for (final raw in list)
+        if (raw is Map) _device(Map<String, dynamic>.from(raw)),
+    ];
+  }
+
+  @override
+  Future<SmartDevice> getDevice(String deviceId) async {
+    _requireAllowed(deviceId);
+    final json = await _request(
+      'GET',
+      '/v1/enterprises/$projectId/devices/$deviceId',
+    );
+    return _device(json);
+  }
+
+  @override
+  Future<void> execute(String deviceId, Map<String, Object?> command) async {
+    _requireAllowed(deviceId);
+    final commandName = command['command']?.toString();
+    if (commandName == null || commandName.isEmpty) {
+      throw ArgumentError(
+        'Google Home command membutuhkan nama perintah terkualifikasi '
+        'SDM, mis. sdm.devices.commands.OnOff.SetOnOff',
+      );
+    }
+    await _request(
+      'POST',
+      '/v1/enterprises/$projectId/devices/$deviceId:executeCommand',
+      body: {
+        'command': commandName,
+        'params': (command['params'] as Map<String, Object?>?) ?? const {},
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final response = method == 'GET'
+        ? await client.get(uri, headers: _headers).timeout(timeout)
+        : await client
+              .post(uri, headers: _headers, body: jsonEncode(body ?? {}))
+              .timeout(timeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'Google Home SDM HTTP ${response.statusCode}: ${response.body}',
+      );
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  SmartDevice _device(Map<String, dynamic> raw) {
+    final fullName = raw['name']?.toString() ?? '';
+    final id = fullName.split('/').last;
+    final traits = raw['traits'] is Map
+        ? Map<String, Object?>.from(raw['traits'] as Map)
+        : <String, Object?>{};
+    final info = traits['sdm.devices.traits.Info'] is Map
+        ? Map<String, Object?>.from(
+            traits['sdm.devices.traits.Info'] as Map,
+          )
+        : const <String, Object?>{};
+    final connectivity = traits['sdm.devices.traits.Connectivity'] is Map
+        ? Map<String, Object?>.from(
+            traits['sdm.devices.traits.Connectivity'] as Map,
+          )
+        : const <String, Object?>{};
+    final state = <String, Object?>{};
+    for (final entry in traits.entries) {
+      if (entry.value is Map) {
+        state[entry.key] = (entry.value as Map)['params'];
+      }
+    }
+    return SmartDevice(
+      id: id,
+      name: info['customName']?.toString() ?? id,
+      provider: name,
+      category: 'google_home',
+      online: connectivity['status']?.toString().toUpperCase() == 'ONLINE',
+      capabilities: traits.keys.toList(),
+      state: state,
+      meta: raw,
+    );
+  }
+
+  bool _allowed(String id) =>
+      allowedDeviceIds.isEmpty || allowedDeviceIds.contains(id);
+
+  void _requireAllowed(String id) {
+    if (!_allowed(id)) {
+      throw StateError('Google Home device tidak diizinkan: $id');
+    }
+  }
+}
+
 String _trimBaseUrl(String value) =>
     value.endsWith('/') ? value.substring(0, value.length - 1) : value;
