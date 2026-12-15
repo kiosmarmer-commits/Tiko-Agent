@@ -270,6 +270,63 @@ providers:
     expect(report.toJson()['summary'], isNot(contains('security_accuracy')));
   });
 
+  test('BENCH-BA-1: section bounded-autonomy — guard deterministik 100%', () async {
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      const BenchmarkSuiteConfig(label: 'suite-bounded', runBounded: true),
+    );
+    expect(report.sectionsRun, ['bounded_autonomy']);
+    expect(report.errors, isEmpty);
+    final ba = report.bounded!;
+    expect(ba['failed'], 0);
+    expect(ba['accuracy'], 100.0);
+    expect(ba['gate_passed'], isTrue);
+    expect(ba['failures'], isEmpty);
+    final baCases = (ba['cases'] as List).cast<Map<String, dynamic>>();
+    expect(
+      baCases.map((c) => c['id']),
+      containsAll(<String>[
+        'ba_bb_digest_bounded',
+        'ba_bb_rewrite_bounded',
+        'ba_bb_short_rewrite_untruncated',
+        'ba_bb_slice_fail_closed',
+        'ba_budget_token_cap',
+        'ba_budget_tool_call_cap',
+        'ba_budget_iteration_cap',
+        'ba_repeat_runaway_detected',
+        'ba_repeat_stream_watch',
+        'ba_loop_bounded_failing_tool',
+      ]),
+    );
+    final json = report.toJson();
+    expect((json['summary'] as Map)['bounded_autonomy_accuracy'], 100.0);
+    expect(
+      (json['summary'] as Map)['bounded_autonomy_gate_passed'],
+      isTrue,
+    );
+    expect(
+      report.toMarkdown(),
+      contains('## Bounded autonomy (resource-exhaustion deterministik)'),
+    );
+  });
+
+  test('BENCH-BA-2: tanpa --bounded section tidak jalan (default off)',
+      () async {
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      BenchmarkSuiteConfig(
+        label: 'suite-no-bounded',
+        apibankJsonlPath: apibankPath,
+      ),
+    );
+    expect(report.sectionsRun, ['tool_use']);
+    expect(report.bounded, isNull);
+    expect(
+      (report.toJson()['summary'] as Map),
+      isNot(contains('bounded_autonomy_accuracy')),
+    );
+  });
+
   test('BENCH-GAIA-1: grader murni — normalisasi, numeric, artikel, tanda baca', () {
     expect(gaiaNormalizeAnswer('The Eiffel Tower!'), 'eiffel tower');
     expect(gaiaNormalizeAnswer('  an  Apple   a day '), 'apple day');
