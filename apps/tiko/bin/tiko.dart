@@ -179,9 +179,19 @@ Evaluation:
   eval memory --questions q.jsonl [--topk N]
                              GAP-6: subset LongMemEval-style atas memori
                              runtime + provider aktif (laporan JSON di eval/)
-  eval distill --trajectory t.jsonl --out d.jsonl
+  eval distill (--trajectory t.jsonl | --dir folder) --out d.jsonl
+               [--min-pairs N] [--val-ratio R --val-out v.jsonl]
+               | --validate d.jsonl
                              GAP-7: dataset distilasi dari trajectory
-                             (filter gagal/kosong, dedup, clip, JSONL)
+                             (filter gagal/kosong, dedup, clip, JSONL);
+                             --dir membaca semua *.jsonl terurut (format
+                             TrajectoryLogger/exportForTraining);
+                             --min-pairs = gerbang fail-closed (exit 3
+                             bila pasangan < N, tanpa file keluaran);
+                             --val-ratio/--val-out = split train/val
+                             deterministik (hash FNV-1a); --validate =
+                             cek skema + statistik dataset (exit 1 bila
+                             ada baris invalid)
   eval replay --dir data/trajectories [--overlay o.jsonl]
                [--baseline report.json] [--out report.json]
                [--require-tools]
@@ -1857,31 +1867,87 @@ Future<void> main(List<String> argv) async {
             '${result.total} benar, laporan di $artifact');
         return;
       }
-      // GAP-7 (docs/42, docs/88): `eval distill` — bangun dataset distilasi
-      // dari trajectory JSONL via distillTrajectories (filter gagal/kosong,
-      // dedup, clip sisi panjang, JSONL deterministik).
+      // GAP-7 (docs/42, docs/88, docs/94): `eval distill` — bangun dataset
+      // distilasi dari trajectory JSONL via distillTrajectories (filter
+      // gagal/kosong, dedup, clip sisi panjang, JSONL deterministik),
+      // gerbang kualitas --min-pairs, split deterministik, dan mode
+      // validasi --validate.
       if (args.isNotEmpty && args.first == 'distill') {
         final distArgs = args.skip(1).toList();
+        final validatePath = optValue(distArgs, '--validate');
+        if (validatePath != null && validatePath.trim().isNotEmpty) {
+          try {
+            final report = await runEvalDistillValidate(
+              datasetPath: validatePath.trim(),
+            );
+            emit(report.toJson(),
+                'eval distill --validate: ${report.validation.valid} valid, '
+                '${report.validation.invalid} invalid, '
+                '${report.validation.duplicates} duplikat');
+            if (!report.ok) exitCode = 1;
+          } on FileSystemException catch (error) {
+            stderr.writeln('eval distill --validate: ${error.message}');
+            exitCode = 2;
+          }
+          return;
+        }
         final trajPath = optValue(distArgs, '--trajectory');
+        final dirPath = optValue(distArgs, '--dir');
         final outPath = optValue(distArgs, '--out');
-        if (trajPath == null ||
-            trajPath.trim().isEmpty ||
+        final minPairsRaw = optValue(distArgs, '--min-pairs');
+        final valRatioRaw = optValue(distArgs, '--val-ratio');
+        final valOutPath = optValue(distArgs, '--val-out');
+        final hasTrajectory = trajPath != null && trajPath.trim().isNotEmpty;
+        final hasDir = dirPath != null && dirPath.trim().isNotEmpty;
+        if ((!hasTrajectory && !hasDir) ||
+            (hasTrajectory && hasDir) ||
             outPath == null ||
             outPath.trim().isEmpty) {
           stderr.writeln(
-              'eval distill membutuhkan --trajectory <file.jsonl> dan --out <file.jsonl>');
+              'eval distill membutuhkan (--trajectory <file.jsonl> ATAU --dir <folder>) '
+              'dan --out <file.jsonl>; mode validasi: --validate <d.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        final minPairs = minPairsRaw == null ? null : int.tryParse(minPairsRaw);
+        if (minPairsRaw != null && minPairs == null) {
+          stderr.writeln(
+              "eval distill: --min-pairs harus bilangan bulat, dapat '$minPairsRaw'");
+          exitCode = 2;
+          return;
+        }
+        final valRatio =
+            valRatioRaw == null ? 0.0 : (double.tryParse(valRatioRaw) ?? -1);
+        if (valRatio < 0 || valRatio > 0.5) {
+          stderr.writeln(
+              'eval distill: --val-ratio harus angka 0.0..0.5');
+          exitCode = 2;
+          return;
+        }
+        if (valRatio > 0 && (valOutPath == null || valOutPath.trim().isEmpty)) {
+          stderr.writeln(
+              'eval distill: --val-ratio > 0 membutuhkan --val-out <file.jsonl>');
           exitCode = 2;
           return;
         }
         try {
           final report = await runEvalDistill(
-            trajectoryPath: trajPath.trim(),
+            trajectoryPath: hasTrajectory ? trajPath.trim() : null,
+            directoryPath: hasDir ? dirPath.trim() : null,
             outPath: outPath.trim(),
+            minPairs: minPairs,
+            valRatio: valRatio,
+            valOutPath: valRatio > 0 ? valOutPath!.trim() : null,
           );
           emit(
               report.toJson(),
               'eval distill: ${report.accepted} diterima, '
-              '${report.skipped} dilewati → ${report.outPath}');
+              '${report.skipped} dilewati dari ${report.sources} file sumber'
+              '${report.gatePassed == false
+                  ? ' — GERBANG GAGAL (min-pairs ${report.minPairs}), '
+                      'tidak ada file ditulis'
+                  : ''} → ${report.outPath}');
+          if (report.gatePassed == false) exitCode = 3;
         } on FileSystemException catch (error) {
           stderr.writeln('eval distill: ${error.message}');
           exitCode = 2;

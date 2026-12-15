@@ -37,7 +37,7 @@ default.
 - [x] Routing lanjutan gaya Portkey (docs/67: `routing.weighted_loadbalance`, `routing.rules`, `agent.retry_status_codes` — semua default off) — pengukuran distribusi trafik & dampak retry di staging belum.
 - [x] Semantic cache jawaban + guardrail jalur cascade (docs/68: `cascade.answer_cache` — dormant tanpa `memory.embed`; `cascade.guardrails` — PromptGuard input/output) — pengukuran hit-rate & latensi di staging belum; agent loop sengaja tidak di-cache.
 - [ ] Jalankan subset LongMemEval via `runLongMemEval`; catat angka di docs/24 (GAP-6).
-- [ ] Bangun dataset distilasi pertama dari trajectory produksi (`distillTrajectories`, GAP-7).
+- [ ] Bangun dataset distilasi pertama dari trajectory produksi (`distillTrajectories`, GAP-7). *(Kemajuan docs/94: tooling lengkap — `tiko eval distill --dir` + gerbang `--min-pairs` fail-closed + split train/val deterministik + `--validate`; dataset nyatanya sendiri dijalankan di host mengikuti runbook docs/94 §2 karena trajectory produksi tidak pernah ada di sandbox.)*
 - [ ] Baseline token: `tiko token-baseline` + `tiko bench` pada beban kerja representatif (docs/25 §R1). *(Kemajuan docs/89 §5: `tiko token-baseline` dijalankan deterministik — 175 tools ≈ 23.865 token, rata-rata 136/tool; `tiko bench` end-to-end butuh provider LLM aktif, belum dijalankan.)*
 
 ## 4. Langkah berikutnya yang diusulkan (riset eksternal)
@@ -75,8 +75,9 @@ default.
 - Workflow memory dari trajectory sukses (arXiv 2409.07429) sebagai
   ekstensi `tiko skills distill` — **sudah implemented** sejak docs/32
   (`packages/agent_core/lib/src/skill_distill.dart`, CLI `tiko skills
-  distill`); yang masih terbuka hanya GAP-7 (dataset distilasi pertama
-  dari trajectory produksi).
+  distill`); yang masih terbuka hanya eksekusi dataset distilasi pertama
+  di host (runbook docs/94 §2 — tooling bangun/gerbang/split/validate
+  sudah lengkap dan tervalidasi golden test).
 
 ## 5. Cara mengukur sebelum/sesudah perbaikan
 
