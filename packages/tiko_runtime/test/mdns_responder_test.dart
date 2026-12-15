@@ -7,6 +7,23 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
+/// package:test tidak punya matcher "containsInOrder"; cek subsekuens byte
+/// secara manual (urutan penting, elemen lain di antaranya diabaikan).
+bool containsByteSequence(List<int> haystack, List<int> needle) {
+  if (needle.isEmpty) return true;
+  for (var i = 0; i + needle.length <= haystack.length; i++) {
+    var ok = true;
+    for (var j = 0; j < needle.length; j++) {
+      if (haystack[i + j] != needle[j]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
 Uint8List buildQuery(String qname, int qtype) {
   final out = BytesBuilder();
   out.add([0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]); // ID, flags QR=0, QD=1
@@ -37,12 +54,10 @@ void main() {
       expect(b.getUint16(4), 1); // QDCOUNT
       expect(b.getUint16(6), 1); // ANCOUNT — loopback difilter, sisa 1
       // RDATA 192.168.1.10 harus ada di paket.
-      expect(
-        packet,
-        containsInOrder(<int>[0, 4, 192, 168, 1, 10]),
-      );
+      expect(containsByteSequence(packet, <int>[0, 4, 192, 168, 1, 10]),
+          isTrue);
       // Loopback tidak di-announce.
-      expect(packet, isNot(containsInOrder(<int>[0, 4, 127, 0, 0, 1])));
+      expect(containsByteSequence(packet, <int>[0, 4, 127, 0, 0, 1]), isFalse);
     });
 
     test('tanpa alamat LAN → ANCOUNT 0 (tidak announce sampah)', () {

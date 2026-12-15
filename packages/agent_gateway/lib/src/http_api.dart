@@ -242,13 +242,23 @@ class HttpApiServer {
   /// non-loopback (default false; perangkat LAN memakai bearer token).
   final bool uiCookieLan;
 
-  /// docs/81 — daftar alamat IP interface milik mesin (di-cache 60s).
+  /// docs/81 — daftar alamat IP IPv4 non-loopback milik mesin (di-cache 60s).
   /// Bila bind non-loopback, Host header berupa IP LAN sendiri diizinkan.
   /// Dapat disuntik untuk test deterministik.
-  final Future<List<NetworkInterface>> Function() ownAddressesProvider;
+  final Future<List<String>> Function() ownAddressesProvider;
 
-  static Future<List<NetworkInterface>> _defaultOwnAddresses() =>
-      NetworkInterface.list();
+  static Future<List<String>> _defaultOwnAddresses() async {
+    try {
+      return [
+        for (final itf in await NetworkInterface.list())
+          for (final addr in itf.addresses)
+            if (!addr.isLoopback && addr.type == InternetAddressType.IPv4)
+              addr.address,
+      ];
+    } catch (_) {
+      return const <String>[];
+    }
+  }
   final String host;
   final int port;
   final Map<String, Object?> Function()? statusProvider;
@@ -1904,13 +1914,7 @@ class HttpApiServer {
       return;
     }
     try {
-      final list = await ownAddressesProvider();
-      _ownAddressesCache = [
-        for (final itf in list)
-          for (final addr in itf.addresses)
-            if (!addr.isLoopback && addr.type == InternetAddressType.IPv4)
-              addr.address,
-      ];
+      _ownAddressesCache = await ownAddressesProvider();
     } catch (_) {
       _ownAddressesCache = const [];
     }

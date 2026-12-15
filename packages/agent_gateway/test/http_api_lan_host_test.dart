@@ -7,17 +7,6 @@ import 'dart:io';
 import 'package:agent_gateway/agent_gateway.dart';
 import 'package:test/test.dart';
 
-class _FakeInterface implements NetworkInterface {
-  @override
-  List<InternetAddress> get addresses => [
-        InternetAddress('192.168.1.10'),
-        InternetAddress('127.0.0.1'),
-      ];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 void main() {
   late HttpApiServer server;
   late HttpApiServer loopbackServer;
@@ -54,7 +43,7 @@ void main() {
       port: 0,
       allowedHosts: const ['tiko.local'],
       webRoot: webRoot.path,
-      ownAddressesProvider: () async => [_FakeInterface()],
+      ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await server.start();
     loopbackServer = HttpApiServer(
@@ -63,7 +52,7 @@ void main() {
       host: '127.0.0.1',
       port: 0,
       webRoot: webRoot.path,
-      ownAddressesProvider: () async => [_FakeInterface()],
+      ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await loopbackServer.start();
   });
@@ -119,7 +108,7 @@ void main() {
       allowedHosts: const ['tiko.local'],
       uiCookieLan: true,
       webRoot: webRoot.path,
-      ownAddressesProvider: () async => [_FakeInterface()],
+      ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await lanServer.start();
     addTearDown(lanServer.stop);
@@ -144,7 +133,7 @@ void main() {
       port: 0,
       allowedHosts: const ['tiko.local'],
       uiCookieLan: true,
-      ownAddressesProvider: () async => [_FakeInterface()],
+      ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await lanServer.start();
     addTearDown(lanServer.stop);
@@ -172,7 +161,7 @@ void main() {
       port: 0,
       allowedHosts: const ['tiko.local'],
       uiCookieLan: true,
-      ownAddressesProvider: () async => [_FakeInterface()],
+      ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await lanServer.start();
     addTearDown(lanServer.stop);
@@ -198,7 +187,7 @@ void main() {
       host: '0.0.0.0',
       port: 0,
       allowedHosts: const ['TIKO.Home.Arpa', ' ', 'dashboard.local'],
-      ownAddressesProvider: () async => [_FakeInterface()],
+      ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
     );
     await multi.start();
     addTearDown(multi.stop);
