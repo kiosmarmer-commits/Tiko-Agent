@@ -922,9 +922,12 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
     // Buku besar tim (docs/85): hanya saat knob aktif — default null = off.
     final ledger = enableLedger ? TeamLedger() : null;
     // docs/87 — persistensi lintas-run (opt-in): seed di awal + simpan di akhir.
-    final ledgerStore = (ledgerStorePath != null && ledgerStorePath.isNotEmpty)
-        ? TeamLedgerStore(ledgerStorePath!)
-        : null;
+    // Salin ke lokal agar null-promotion valid (field tidak di-promote Dart).
+    final ledgerStorePathLocal = ledgerStorePath;
+    final ledgerStore =
+        (ledgerStorePathLocal != null && ledgerStorePathLocal.isNotEmpty)
+            ? TeamLedgerStore(ledgerStorePathLocal)
+            : null;
     if (ledger != null && ledgerStore != null) {
       final prior = ledgerStore.load(); // fail-open; korup → kosong
       if (prior.isNotEmpty) ledger.seedFrom(prior);
