@@ -12,12 +12,18 @@ void main() {
   final honchoStore = <String, Map<String, dynamic>>{};
   final supermemoryStore = <String, Map<String, dynamic>>{};
   final hindsightStore = <String, Map<String, dynamic>>{};
+  final chromaStore = <String, String>{};
+  String? lastMem0Auth;
+  String? lastChromaAuth;
 
   setUp(() async {
     mem0Store.clear();
     honchoStore.clear();
     supermemoryStore.clear();
     hindsightStore.clear();
+    chromaStore.clear();
+    lastMem0Auth = null;
+    lastChromaAuth = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     base = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -38,6 +44,7 @@ void main() {
         return;
       }
       if (req.uri.path == '/v2/memories/search/' && req.method == 'POST') {
+        lastMem0Auth = req.headers.value('authorization');
         final json = jsonDecode(body) as Map<String, dynamic>;
         final filters = json['filters'] as Map<String, dynamic>? ?? {};
         final query = (json['query'] as String? ?? '').toLowerCase();
@@ -134,6 +141,57 @@ void main() {
       if (req.uri.path.startsWith('/v1/memories/') &&
           req.method == 'DELETE') {
         hindsightStore.remove(req.uri.pathSegments.last);
+        await req.response.close();
+        return;
+      }
+      const chromaPrefix =
+          '/api/v2/tenants/default_tenant/databases/default_database/collections';
+      if (req.uri.path == '$chromaPrefix/notes' && req.method == 'GET') {
+        lastChromaAuth = req.headers.value('authorization');
+        req.response.write(jsonEncode({'id': 'col-1'}));
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '$chromaPrefix/col-1/add' && req.method == 'POST') {
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        final ids = json['ids'] as List;
+        final docs = json['documents'] as List;
+        for (var i = 0; i < ids.length; i++) {
+          chromaStore[ids[i] as String] = docs[i] as String;
+        }
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '$chromaPrefix/col-1/query' && req.method == 'POST') {
+        lastChromaAuth = req.headers.value('authorization');
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        final query = ((json['query_texts'] as List?)?.first as String? ?? '')
+            .toLowerCase();
+        final n = json['n_results'] as int? ?? 8;
+        final hits = [
+          for (final e in chromaStore.entries)
+            if (e.value.toLowerCase().contains(query)) e,
+        ].take(n).toList();
+        req.response.write(jsonEncode({
+          'documents': [
+            for (final e in hits) [e.value],
+          ],
+          'distances': [
+            for (final _ in hits) [0.12],
+          ],
+          'ids': [
+            for (final e in hits) [e.key],
+          ],
+        }));
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '$chromaPrefix/col-1/delete' &&
+          req.method == 'POST') {
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        for (final id in (json['ids'] as List)) {
+          chromaStore.remove(id as String);
+        }
         await req.response.close();
         return;
       }
@@ -241,6 +299,70 @@ void main() {
 
     await provider.forget(hits.first.id);
     expect(hindsightStore, isEmpty);
+    await provider.close();
+  });
+
+  test('Mem0MemoryProvider tanpa apiKey tidak mengirim Authorization', () async {
+    final provider = Mem0MemoryProvider(
+      apiKey: '',
+      baseUrl: base,
+      userId: 'user-1',
+    );
+    await provider.upsert(
+        const MemoryRecord(id: 'r5', text: 'mem0 oss self-host tanpa auth'));
+    final hits = await provider.search('self-host', k: 5);
+    expect(hits, hasLength(1));
+    expect(lastMem0Auth, isNull);
+    await provider.forget(hits.first.id);
+    expect(mem0Store, isEmpty);
+    await provider.close();
+  });
+
+  test('ChromaMemoryProvider upsert, search and forget round-trip', () async {
+    final provider = ChromaMemoryProvider(
+      baseUrl: base,
+      collection: 'notes',
+      apiKey: 'test-key',
+    );
+    expect(provider.name, 'chroma:notes');
+    await provider.upsert(const MemoryRecord(
+      id: 'c1',
+      text: 'catatan arsitektur tiko',
+    ));
+    expect(chromaStore, hasLength(1));
+    expect(lastChromaAuth, 'Bearer test-key');
+
+    final hits = await provider.search('arsitektur', k: 5);
+    expect(hits, hasLength(1));
+    expect(hits.first.id, 'c1');
+    expect(hits.first.text, 'catatan arsitektur tiko');
+    expect(hits.first.score, closeTo(0.88, 1e-9));
+
+    await provider.forget(hits.first.id);
+    expect(chromaStore, isEmpty);
+    await provider.close();
+  });
+
+  test('ChromaMemoryProvider tanpa apiKey dan id kosong memakai uuid',
+      () async {
+    final provider = ChromaMemoryProvider(baseUrl: base, collection: 'notes');
+    await provider.upsert(const MemoryRecord(id: '', text: 'dokumen tanpa id'));
+    expect(chromaStore, hasLength(1));
+    expect(chromaStore.keys.single, isNotEmpty);
+    expect(lastChromaAuth, isNull);
+    await provider.close();
+  });
+
+  test('ChromaMemoryProvider resolve gagal melempar HttpException (fail-closed)',
+      () async {
+    final provider = ChromaMemoryProvider(
+      baseUrl: base,
+      collection: 'tidak-ada',
+    );
+    await expectLater(
+      provider.upsert(const MemoryRecord(id: 'c9', text: 'apa pun')),
+      throwsA(isA<HttpException>()),
+    );
     await provider.close();
   });
 }

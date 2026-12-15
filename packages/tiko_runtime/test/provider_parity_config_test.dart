@@ -298,6 +298,45 @@ providers:
       expect(cfg.memoryProviders[1].baseUrl, 'http://127.0.0.1:8000');
     });
 
+    test('memory.external_providers kind chroma: base_url + name wajib', () {
+      final (cfg, issues) = TikoConfig.parse('''
+memory:
+  external_providers:
+    - kind: chroma
+      base_url: "http://127.0.0.1:8001"
+      name: notes
+providers:
+  default_chat: mock
+  chat:
+    mock:
+      type: mock
+''');
+      expect(issues, isEmpty);
+      expect(cfg.memoryProviders, hasLength(1));
+      expect(cfg.memoryProviders[0].kind, 'chroma');
+      expect(cfg.memoryProviders[0].baseUrl, 'http://127.0.0.1:8001');
+      expect(cfg.memoryProviders[0].name, 'notes');
+      expect(cfg.memoryProviders[0].apiKeyRef, isNull);
+    });
+
+    test('memory.external_providers kind chroma tanpa name ditolak', () {
+      final (cfg, issues) = TikoConfig.parse('''
+memory:
+  external_providers:
+    - kind: chroma
+      base_url: "http://127.0.0.1:8001"
+providers:
+  default_chat: mock
+  chat:
+    mock:
+      type: mock
+''');
+      expect(cfg.memoryProviders, isEmpty);
+      expect(issues, hasLength(1));
+      expect(issues.single.path,
+          'memory.external_providers[0].name');
+    });
+
     test('request_timeout_sec -> requestTimeout Duration', () {
       final p = _buildWithEnv('''
 providers:

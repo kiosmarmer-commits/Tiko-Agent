@@ -3,23 +3,29 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
+import 'package:uuid/uuid.dart';
 
 /// Cloud memory adapters (Hermes-style memory providers for hosted
 /// services). Both speak [MemoryProvider] so [MemoryProviderRouter] fans
 /// writes out and merges reads exactly like self-hosted REST backends.
 ///
+const _uuid = Uuid();
+
 /// Parsing is deliberately tolerant: hosted APIs evolve, so response
 /// shapes are accepted as bare lists or wrapped maps and text is read
 /// from the first of `memory`, `text`, or `content`. Failures surface as
 /// exceptions; the router degrades retrieval instead of crashing.
 
-/// [Mem0](https://mem0.ai) hosted memory.
+/// [Mem0](https://mem0.ai) hosted or self-hosted (OSS) memory.
 ///
 /// - upsert  → `POST {base}/v1/memories/` with
 ///   `{"messages": [{"role": "user", "content": ...}], "user_id": ...}`
 /// - search  → `POST {base}/v2/memories/search/` with
 ///   `{"query": ..., "top_k": k, "filters": {"user_id": ...}}`
 /// - forget  → `DELETE {base}/v1/memories/{id}/`
+///
+/// [apiKey] kosong (mis. deployment OSS self-hosted tanpa auth) → header
+/// Authorization tidak dikirim sama sekali, bukan dikirim kosong.
 class Mem0MemoryProvider implements MemoryProvider {
   Mem0MemoryProvider({
     required String apiKey,
@@ -51,7 +57,6 @@ class Mem0MemoryProvider implements MemoryProvider {
     final req = await _client
         .postUrl(Uri.parse('$_base/v1/memories/'))
       ..headers.contentType = ContentType.json
-      ..headers.set('Authorization', 'Token $_apiKey')
       ..write(jsonEncode({
         'messages': [
           {'role': 'user', 'content': record.text},
@@ -74,13 +79,15 @@ class Mem0MemoryProvider implements MemoryProvider {
   }) async {
     final req = await _client
         .postUrl(Uri.parse('$_base/v2/memories/search/'))
-      ..headers.contentType = ContentType.json
-      ..headers.set('Authorization', 'Token $_apiKey')
-      ..write(jsonEncode({
-        'query': query,
-        'top_k': k,
-        'filters': {'user_id': _scope(ownerKey)},
-      }));
+      ..headers.contentType = ContentType.json;
+    if (_apiKey.isNotEmpty) {
+      req.headers.set('Authorization', 'Token $_apiKey');
+    }
+    req.write(jsonEncode({
+      'query': query,
+      'top_k': k,
+      'filters': {'user_id': _scope(ownerKey)},
+    }));
     final res = await req.close().timeout(timeout);
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode >= 400) {
@@ -91,8 +98,10 @@ class Mem0MemoryProvider implements MemoryProvider {
 
   @override
   Future<void> forget(String id) async {
-    final req = await _client.deleteUrl(Uri.parse('$_base/v1/memories/$id/'))
-      ..headers.set('Authorization', 'Token $_apiKey');
+    final req = await _client.deleteUrl(Uri.parse('$_base/v1/memories/$id/'));
+    if (_apiKey.isNotEmpty) {
+      req.headers.set('Authorization', 'Token $_apiKey');
+    }
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -395,6 +404,190 @@ class HindsightMemoryProvider implements MemoryProvider {
     await res.drain<void>();
     if (res.statusCode >= 400 && res.statusCode != 404) {
       throw HttpException('hindsight forget failed: HTTP ${res.statusCode}');
+    }
+  }
+
+  Future<void> close() async => _client.close(force: true);
+}
+
+/// [Chroma](https://trychroma.com) self-hosted collection memory (REST v2).
+///
+/// Text-based: dokumen dikirim apa adanya (`documents`), embedding
+/// dikerjakan server Chroma — cocok dipakai tanpa embedder lokal.
+///
+/// - resolve → `GET {base}/api/v2/tenants/{tenant}/databases/{db}/
+///   collections/{collection}` → id koleksi (di-cache per instance)
+/// - upsert  → `POST .../collections/{id}/add`
+///   `{\"ids\": [...], \"documents\": [...]}`
+/// - search  → `POST .../collections/{id}/query`
+///   `{\"query_texts\": [q], \"n_results\": k}` →
+///   `{\"documents\": [[...]], \"distances\": [[...]], \"ids\": [[...]]}`
+/// - forget  → `POST .../collections/{id}/delete` `{\"ids\": [id]}`
+///
+/// Parsing toleran terhadap respons tanpa `distances`/`ids`. Kegagalan
+/// (koleksi tidak ditemukan, HTTP >= 400) melempar exception — router
+/// memperlakukan sebagai retrieval terdegradasi, bukan fatal. Resolusi id
+/// koleksi di-cache; operator yang menghapus-buat ulang koleksi dengan nama
+/// sama perlu restart runtime (dicatat jujur, bukan disembunyikan).
+class ChromaMemoryProvider implements MemoryProvider {
+  ChromaMemoryProvider({
+    required String baseUrl,
+    required this.collection,
+    this.tenant = 'default_tenant',
+    this.database = 'default_database',
+    this.apiKey = '',
+    HttpClient? client,
+    this.timeout = const Duration(seconds: 10),
+  })  : name = 'chroma:$collection',
+        _base = baseUrl.endsWith('/')
+            ? baseUrl.substring(0, baseUrl.length - 1)
+            : baseUrl,
+        _client = client ?? HttpClient();
+
+  @override
+  final String name;
+
+  /// Nama koleksi target (wajib — fail-closed bila kosong).
+  final String collection;
+  final String tenant;
+  final String database;
+  final String apiKey;
+  final String _base;
+  final HttpClient _client;
+  final Duration timeout;
+
+  String? _collectionId;
+
+  String get _collectionsBase =>
+      '$_base/api/v2/tenants/$tenant/databases/$database/collections';
+
+  void _auth(HttpClientRequest req) {
+    if (apiKey.isNotEmpty) {
+      req.headers.set('Authorization', 'Bearer $apiKey');
+    }
+  }
+
+  /// Resolve id koleksi dari nama (sekali per instance); gagal → exception
+  /// jujur, tanpa fallback diam-diam.
+  Future<String> _resolveCollectionId() async {
+    final cached = _collectionId;
+    if (cached != null) return cached;
+    final req = await _client
+        .getUrl(Uri.parse('$_collectionsBase/$collection'))
+        .timeout(timeout);
+    _auth(req);
+    final res = await req.close().timeout(timeout);
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode >= 400) {
+      throw HttpException(
+          'chroma collection resolve failed: HTTP ${res.statusCode}');
+    }
+    final decoded = jsonDecode(body);
+    final id = decoded is Map ? decoded['id']?.toString() : null;
+    if (id == null || id.isEmpty) {
+      throw const HttpException('chroma collection resolve: id tidak ditemukan');
+    }
+    _collectionId = id;
+    return id;
+  }
+
+  @override
+  Future<void> upsert(MemoryRecord record) async {
+    final id = await _resolveCollectionId();
+    final docId = record.id.isNotEmpty ? record.id : _uuid.v4();
+    final req = await _client
+        .postUrl(Uri.parse('$_collectionsBase/$id/add'))
+        .timeout(timeout);
+    _auth(req);
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode({
+      'ids': [docId],
+      'documents': [record.text],
+      if (record.tags.isNotEmpty)
+        'metadatas': [
+          {'tags': record.tags},
+        ],
+    }));
+    final res = await req.close().timeout(timeout);
+    await res.drain<void>();
+    if (res.statusCode >= 400) {
+      throw HttpException('chroma add failed: HTTP ${res.statusCode}');
+    }
+  }
+
+  @override
+  Future<List<MemoryRecord>> search(
+    String query, {
+    int k = 8,
+    String? ownerKey,
+  }) async {
+    final id = await _resolveCollectionId();
+    final req = await _client
+        .postUrl(Uri.parse('$_collectionsBase/$id/query'))
+        .timeout(timeout);
+    _auth(req);
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode({
+      'query_texts': [query],
+      'n_results': k,
+    }));
+    final res = await req.close().timeout(timeout);
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode >= 400) {
+      throw HttpException('chroma query failed: HTTP ${res.statusCode}');
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is! Map) return const [];
+    final documents = decoded['documents'];
+    final distances = decoded['distances'];
+    final ids = decoded['ids'];
+    if (documents is! List || documents.isEmpty) return const [];
+    final firstDocs = documents.first;
+    if (firstDocs is! List) return const [];
+    List? firstDist;
+    if (distances is List && distances.isNotEmpty && distances.first is List) {
+      firstDist = distances.first as List;
+    }
+    List? firstIds;
+    if (ids is List && ids.isNotEmpty && ids.first is List) {
+      firstIds = ids.first as List;
+    }
+    final out = <MemoryRecord>[];
+    for (var i = 0; i < firstDocs.length && out.length < k; i++) {
+      final text = firstDocs[i];
+      if (text is! String || text.isEmpty) continue;
+      final dist = firstDist != null && i < firstDist.length
+          ? (firstDist[i] as num?)?.toDouble()
+          : null;
+      out.add(MemoryRecord(
+        id: firstIds != null && i < firstIds.length
+            ? (firstIds[i]?.toString() ?? '')
+            : '',
+        text: text,
+        // Jarak kosinus Chroma: kecil = mirip. Konversi jujur ke skor
+        // kesamaan 0..1; tanpa jarak → 0.0 (tidak mengklaim skor).
+        score: dist == null ? 0.0 : (1.0 - dist).clamp(0.0, 1.0),
+        ownerKey: ownerKey,
+      ));
+    }
+    return out;
+  }
+
+  @override
+  Future<void> forget(String id) async {
+    final cid = await _resolveCollectionId();
+    final req = await _client
+        .postUrl(Uri.parse('$_collectionsBase/$cid/delete'))
+        .timeout(timeout);
+    _auth(req);
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode({
+      'ids': [id],
+    }));
+    final res = await req.close().timeout(timeout);
+    await res.drain<void>();
+    if (res.statusCode >= 400) {
+      throw HttpException('chroma delete failed: HTTP ${res.statusCode}');
     }
   }
 

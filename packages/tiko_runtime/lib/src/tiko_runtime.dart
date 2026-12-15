@@ -1304,6 +1304,12 @@ class TikoRuntime {
               userId: c.name,
               baseUrl: c.baseUrl,
             ),
+          'chroma' => ChromaMemoryProvider(
+              // best-effort: validasi config menjamin name (collection) ada.
+              baseUrl: c.baseUrl,
+              collection: c.name!,
+              apiKey: TikoConfig.resolveSecretRef(c.apiKeyRef, env: effectiveEnv) ?? '',
+            ),
           _ => HttpMemoryProvider(
               config: HttpMemoryProviderConfig(
                 baseUrl: c.baseUrl,
