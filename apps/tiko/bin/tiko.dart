@@ -6,7 +6,10 @@ import 'package:agent_core/agent_core.dart';
 import 'package:agent_providers/agent_providers.dart' show ModelDiscovery;
 import 'package:agent_tools/agent_tools.dart';
 import 'package:path/path.dart' as p;
-import 'package:tiko_runtime/tiko_runtime.dart';
+// hide LongMemEvalQuestion: tiko_runtime mengekspor kelas versi agent_memory
+// (rag_benchmark F25) yang bentrok dengan versi agent_core yang dipakai
+// `eval memory` (docs/88).
+import 'package:tiko_runtime/tiko_runtime.dart' hide LongMemEvalQuestion;
 import 'package:tiko_tui/tiko_tui.dart';
 import 'package:tiko/batch_cli.dart';
 import 'package:tiko/settings_menu.dart';
