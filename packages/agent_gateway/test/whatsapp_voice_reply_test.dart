@@ -4,34 +4,10 @@
 // host agentd). Default off — knob `voice.reply_voice` (docs/86).
 import 'dart:convert';
 
-import 'package:agent_core/agent_core.dart';
 import 'package:agent_gateway/agent_gateway.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
-
-class _FakeTts implements TtsProvider {
-  _FakeTts({this.fail = false});
-
-  final bool fail;
-  int calls = 0;
-  String lastText = '';
-
-  @override
-  String get id => 'fake-tts';
-
-  @override
-  Future<List<int>> synthesize(
-    String text, {
-    String? voice,
-    String? model,
-  }) async {
-    calls++;
-    lastText = text;
-    if (fail) throw StateError('tts down');
-    return utf8.encode('MP3FAKE:$text');
-  }
-}
 
 void main() {
   test('sendAudio: upload media multipart lalu kirim pesan audio (id media)',
