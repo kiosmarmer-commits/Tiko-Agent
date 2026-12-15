@@ -84,7 +84,7 @@ void main() {
   test('GET /v1/tls/ca tanpa provider → 501 fail-closed', () async {
     final (status, body) = await get(server, '/v1/tls/ca');
     expect(status, 501);
-    expect(jsonDecode(body)['error'], 'not_implemented');
+    expect(jsonDecode(body)['code'], 'not_implemented');
   });
 
   test('GET /v1/tls/ca dengan provider → 200 PEM tanpa auth (pra-trust)',
@@ -107,7 +107,7 @@ void main() {
       headers: {'authorization': 'Bearer manager-token-0123456789abcdef'},
     );
     expect(status, 501);
-    expect(body['error'], 'not_implemented');
+    expect(body['code'], 'not_implemented');
   });
 
   test('POST /v1/tls/install-trust loopback + auth → hasil installer',
