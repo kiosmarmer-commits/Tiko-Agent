@@ -546,24 +546,25 @@ List<String> endDateArgs(String opensslBinary, String certPath) => <String>[
 
 /// docs/83 — slug deterministik untuk nama file klien dari device_id.
 String clientCertSlug(String deviceId) {
-  final slug = deviceId
+  var slug = deviceId
       .trim()
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9._-]'), '-')
-      .replaceAll(RegExp(r'-{2,}'), '-');
-  return slug.replaceAll(RegExp(r'^-+|-+$'), '');
+      .replaceAll(RegExp(r'-{2,}'), '-')
+      .replaceAll(RegExp(r'\.{2,}'), '.');
+  return slug.replaceAll(RegExp(r'^[-.]+|[-.]+$'), '');
 }
 
 /// docs/83 — konversi PEM → base64 DER (payload profil iOS / mobileconfig).
-/// Murni: buang baris header/footer dan newline, hasilnya sudah base64 —
-/// dinormalisasi lewat decode+encode agar whitespace nyasar terbuang.
+/// Murni: buang baris header/footer dan newline; `base64.normalize`
+/// menambah padding bila input DER bukan kelipatan 4.
 String pemToDerBase64(String pem) {
   final body = pem
       .split('\n')
       .map((l) => l.trim())
       .where((l) => l.isNotEmpty && !l.startsWith('-----'))
       .join();
-  return base64Encode(base64Decode(body));
+  return base64Encode(base64Decode(base64.normalize(body)));
 }
 
 /// docs/83 — escape teks untuk XML plist profil iOS.

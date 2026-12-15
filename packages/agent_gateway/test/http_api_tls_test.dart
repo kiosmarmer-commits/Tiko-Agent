@@ -31,6 +31,8 @@ void main() {
       caCertProvider: () async =>
           '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n',
       tlsTrustInstaller: () async => {'ok': true, 'os': 'test'},
+      mobileConfigProvider: () async =>
+          '<?xml version="1.0"?><plist version="1.0"></plist>',
     );
     await tlsServer.start();
     addTearDown(tlsServer.stop);
@@ -191,15 +193,8 @@ void main() {
     expect((jsonDecode(body)['clients'] as List).length, 1);
   });
 
-  test('POST /v1/tls/clients: 400 tanpa device_id; 200 issuer sukses',
+  test('POST /v1/tls/clients: 400 body rusak/tanpa device_id; 200 issuer',
       () async {
-    final (bad, _) = await post(
-      tlsServer,
-      '/v1/tls/clients',
-      headers: {'authorization': 'Bearer manager-token-0123456789abcdef'},
-    );
-    expect(bad, 400);
-
     final withIssuer = HttpApiServer(
       onMessage: (_) async => 'ok',
       authToken: 'manager-token-0123456789abcdef',
@@ -210,20 +205,35 @@ void main() {
     );
     await withIssuer.start();
     addTearDown(withIssuer.stop);
+    final (badBody, _) = await post(
+      withIssuer,
+      '/v1/tls/clients',
+      headers: {'authorization': 'Bearer manager-token-0123456789abcdef'},
+    );
+    expect(badBody, 400);
+
     final client = HttpClient();
     try {
-      final request = await client.postUrl(Uri.parse(
-          'http://127.0.0.1:${withIssuer.boundPort}/v1/tls/clients'));
-      request.headers.set('authorization',
-          'Bearer manager-token-0123456789abcdef');
-      request.headers.contentType = ContentType.json;
-      request.write('{"device_id":"laptop"}');
-      final response = await request.close();
-      final body = jsonDecode(await response.transform(utf8.decoder).join())
-          as Map<String, dynamic>;
-      expect(response.statusCode, 200);
-      expect(body['device_id'], 'laptop');
-      expect(body['p12_base64'], 'QQ==');
+      Future<(int, Map<String, dynamic>)> send(String body) async {
+        final request = await client.postUrl(Uri.parse(
+            'http://127.0.0.1:${withIssuer.boundPort}/v1/tls/clients'));
+        request.headers.set('authorization',
+            'Bearer manager-token-0123456789abcdef');
+        request.headers.contentType = ContentType.json;
+        request.write(body);
+        final response = await request.close();
+        final decoded = jsonDecode(await response.transform(utf8.decoder).join())
+            as Map<String, dynamic>;
+        return (response.statusCode, decoded);
+      }
+
+      final (noId, _) = await send('{"password":"x"}');
+      expect(noId, 400);
+
+      final (ok, result) = await send('{"device_id":"laptop"}');
+      expect(ok, 200);
+      expect(result['device_id'], 'laptop');
+      expect(result['p12_base64'], 'QQ==');
     } finally {
       client.close();
     }
