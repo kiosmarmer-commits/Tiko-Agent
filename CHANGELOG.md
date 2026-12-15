@@ -13,6 +13,11 @@ wajib.
 
 ### Added
 
+- **Wiring eval GAP-6/7 (docs/88)**: `tiko eval memory --questions q.jsonl`
+  (subset LongMemEval via runLongMemEval, fail-closed tanpa provider) dan
+  `tiko eval distill --trajectory t.jsonl --out d.jsonl` (dataset
+  harness-aware-stepwise-v1; korup dilewati jujur) — menutup checklist
+  docs/63 §3.
 - **Buku besar tim lanjutan (docs/87, semua default off)**: menutup backlog
   docs/85 §2.3 — persistensi lintas-run (`agent.team_ledger_persist`: JSON
   atomik di dataDir + seed `[run sebelumnya]` bounded, fail-open terhadap
