@@ -270,11 +270,13 @@ class ExternalMemoryProviderConfig {
 
   final String baseUrl;
 
-  /// Adapter shape: `http` (generic REST contract), `mem0`, or `honcho`.
+  /// Adapter shape: `http` (generic REST contract), `mem0`, `honcho`,
+  /// `supermemory`, `hindsight`, or `chroma` (self-hosted Chroma REST v2).
   final String kind;
 
   /// Optional provider id used in merged results and metrics. For `mem0`
-  /// it doubles as the default user_id; for `honcho` as the session id.
+  /// it doubles as the default user_id; for `honcho` as the session id;
+  /// for `chroma` it is wajib and names the target collection.
   final String? name;
 
   /// SecretRef `env:NAME`; null means the endpoint needs no auth.
@@ -5850,22 +5852,28 @@ class TikoConfig {
         'honcho',
         'supermemory',
         'hindsight',
+        'chroma',
       }.contains(kind)) {
         issues.add(ConfigIssue(
           'memory.external_providers[$i].kind',
-          'harus salah satu dari: http, mem0, honcho, supermemory, hindsight',
+          'harus salah satu dari: http, mem0, honcho, supermemory, hindsight, chroma',
         ));
         continue;
       }
       final baseUrl = entry['base_url'];
-      final needsBaseUrl = kind == 'http' || kind == 'hindsight';
+      // best-effort: mem0/honcho/supermemory punya default hosted; chroma
+      // self-hosted saja sehingga base_url wajib.
+      final needsBaseUrl =
+          kind == 'http' || kind == 'hindsight' || kind == 'chroma';
       final hasBaseUrl = baseUrl is String && baseUrl.trim().isNotEmpty;
       if (needsBaseUrl && !hasBaseUrl) {
         issues.add(ConfigIssue(
           'memory.external_providers[$i].base_url',
-          needsBaseUrl
+          needsBaseUrl && kind != 'chroma'
               ? 'harus berupa string yang tidak kosong'
-              : 'harus berupa string (opsional untuk kind mem0/honcho/supermemory)',
+              : kind == 'chroma'
+                  ? 'harus berupa string (chroma self-hosted, tanpa default)'
+                  : 'harus berupa string (opsional untuk kind mem0/honcho/supermemory)',
         ));
         continue;
       }
@@ -5875,6 +5883,16 @@ class TikoConfig {
           'memory.external_providers[$i].name',
           'harus berupa string',
         ));
+      }
+      // best-effort: untuk chroma, name berarti nama collection — wajib ada
+      // supaya tidak menulis ke collection yang salah (fail-closed).
+      if (kind == 'chroma' &&
+          !(nameValue is String && nameValue.trim().isNotEmpty)) {
+        issues.add(ConfigIssue(
+          'memory.external_providers[$i].name',
+          'wajib untuk kind chroma (nama collection tujuan)',
+        ));
+        continue;
       }
       final keyValue = entry['api_key'];
       if (keyValue != null && keyValue is! String) {

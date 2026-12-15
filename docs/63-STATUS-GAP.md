@@ -65,7 +65,10 @@ default.
   empat mekanisme inti paper dengan scoring deterministik, batasan
   tanpa embedding dijelaskan jujur §3 docs/70); audit terhadap survey
   arXiv 2512.13564 selesai (docs/70 §3); konsolidasi gaya Mem0 tetap
-  sebagai provider cloud (`agent_memory`). Retrieval multi-hop kini
+  sebagai provider cloud (`agent_memory`) — kini ditambah provider
+  **Chroma self-hosted** (REST v2, fail-closed) dan Mem0 OSS tanpa auth
+  (docs/93); Qdrant didefer karena butuh embedding sisi klien. Retrieval
+  multi-hop kini
   **ter-wiring** (docs/79: tool opt-in `memory_multihop`, EntityGraph
   HippoRAG deterministik di atas fakta aktif); sisa: eval LongMemEval
   angka (GAP-6).
