@@ -12,10 +12,14 @@ code dan test adalah bukti utama; perbarui halaman ini setiap kali item berubah.
 | docs/45 | 9 gap pasca-discovery model (toolChoice native, endpoint SDK models/setSession, embedder, anti negative-cache, filter/pagination, capability jujur, validasi bot.model, persistensi pin sesi, routing vision) | Implemented |
 | docs/56 | Katalog forged tool persisten, `mcp_connect`/`mcp_disconnect` runtime, dependency skill opt-in, gerbang kontrak PR #340 (`_knownUnwired` kosong) | Implemented |
 | docs/61 | Plan gate permukaan user (CLI + GUI), status otonomi read-only, feed Events instan WS, kartu laporan otonom | Implemented |
+| docs/80 | Vision runtime ter-verifikasi e2e (A.4 + 5 provider), attachment desktop dialog native, asset host internal (`POST/GET /v1/assets`), status TTS daemon + checklist app review Meta/TikTok | Implemented (app review = proses eksternal, docs/80 §5) |
 
 ## 2. Batasan jujur yang masih terbuka (dari docs/61)
 
-- TTS daemon, attachment desktop, dan vision tidak diubah di fase tersebut.
+- ~~TTS daemon, attachment desktop, dan vision~~ — tertutup docs/80: vision
+  ter-verifikasi e2e (A.4 + 5 provider, docs/80 §1), TTS daemon endpoint
+  berfungsi end-to-end (GUI sengaja `flutter_tts`, docs/80 §2), attachment
+  desktop kini dialog native OS tanpa dependency baru (docs/80 §3).
 - QA perangkat nyata (desktop/Android) belum diverifikasi ulang.
 
 ## 3. Knob optimasi default-off yang menunggu wiring/evaluasi host
