@@ -2,6 +2,7 @@
 // leaf, parser notAfter, keputusan renewal) selalu diuji; round-trip
 // bootstrap+issue+renewal diuji bila binary openssl tersedia di runner
 // (dilewati dengan pesan jujur bila tidak — CI Termux tanpa openssl).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -107,6 +108,52 @@ void main() {
     });
   });
 
+  group('helper murni docs/83 (klien + profil iOS)', () {
+    test('clientCertSlug: deterministik + sanitasi', () {
+      expect(clientCertSlug('Laptop Utama'), 'laptop-utama');
+      expect(clientCertSlug('  HP..Kantor_1 '), 'hp.kantor_1');
+      expect(clientCertSlug('a--b'), 'a-b');
+      expect(clientCertSlug('***'), '');
+    });
+
+    test('pemToDerBase64: buang header/footer + whitespace nyasar', () {
+      final pem = '-----BEGIN CERTIFICATE-----\nAA\n BB\n-----END CERTIFICATE-----';
+      expect(pemToDerBase64(pem), base64Encode(base64Decode('AABB')));
+    });
+
+    test('plistEscape + clientCertExtensions', () {
+      expect(plistEscape('<Tiko & Co>'), '&lt;Tiko &amp; Co&gt;');
+      final ext = clientCertExtensions();
+      expect(ext, contains('extendedKeyUsage=clientAuth'));
+      expect(ext, isNot(contains('serverAuth')));
+    });
+
+    test('mobileconfig: plist + payload root + DER base64', () {
+      final profile = buildIosMobileconfig(
+        caPem:
+            '-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----',
+      );
+      expect(profile, contains('<plist'));
+      expect(profile, contains('com.apple.security.root'));
+      expect(profile, contains('<data>'));
+      expect(profile, contains(base64Encode(base64Decode('AA'))));
+    });
+
+    test('pkcs12ExportArgs: passout + friendly name', () {
+      final args = pkcs12ExportArgs(
+        'openssl',
+        keyPath: '/tmp/c.key',
+        certPath: '/tmp/c.crt',
+        caCrtPath: '/tmp/ca.crt',
+        outPath: '/tmp/c.p12',
+        password: 'rahasia',
+        friendlyName: 'Laptop',
+      );
+      expect(args, containsAll(['pkcs12', '-export', 'pass:rahasia']));
+      expect(args, contains('Laptop'));
+    });
+  });
+
   group('round-trip openssl (dilewati bila binary tidak ada)', () {
     late Directory temp;
 
@@ -164,6 +211,53 @@ void main() {
       expect(File('${temp.path}/server.crt').readAsStringSync(),
           isNot(before));
       expect(File('${temp.path}/server.csr').existsSync(), isFalse);
+    });
+
+    test('issueClientCert: crt + p12 dibuat, list terisi, slug sanitasi',
+        () async {
+      if (!await opensslAvailable()) {
+        markTestSkipped('openssl tidak tersedia di runner ini');
+        return;
+      }
+      final dir = Directory('${temp.path}/clients-ca');
+      final ca = LocalCaManager(
+        caDir: dir.path,
+        hostname: 'tiko.local',
+        ipAddresses: const ['127.0.0.1'],
+        now: () => DateTime.now().toUtc(),
+      );
+      expect(await ca.ensure(), isNull);
+      expect(
+        await ca.issueClientCert(deviceId: 'Laptop Utama'),
+        isNull,
+      );
+      final crt = File('${dir.path}/clients/laptop-utama.crt');
+      final p12 = File('${dir.path}/clients/laptop-utama.p12');
+      expect(crt.existsSync(), isTrue);
+      expect(p12.existsSync(), isTrue);
+      expect(p12.readAsBytesSync(), isNotEmpty);
+      expect(crt.readAsStringSync(), contains('BEGIN CERTIFICATE'));
+      expect(File('${dir.path}/clients/laptop-utama.csr').existsSync(),
+          isFalse);
+
+      final clients = await ca.listClientCerts();
+      expect(clients.length, 1);
+      expect(clients.first['device_id'], 'laptop-utama');
+      expect(clients.first['expired'], isFalse);
+
+      final status = await ca.status(
+        tlsEnabled: true,
+        tlsPort: 8443,
+        clientCertsEnabled: true,
+        hostname: 'tiko.local',
+      );
+      expect(status['enabled'], isTrue);
+      expect(status['leaf_days_left'], isNotNull);
+
+      final der = ca.caCertDerBase64();
+      expect(der, isNotNull);
+      expect(base64Decode(der!), isNotEmpty);
+      expect(ca.iosMobileconfig(), contains('<plist'));
     });
   });
 }

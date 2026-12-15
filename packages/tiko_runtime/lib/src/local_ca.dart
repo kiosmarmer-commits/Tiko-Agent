@@ -113,6 +113,151 @@ class LocalCaManager {
 
   Future<DateTime?> caNotAfter() => _certNotAfter(_caCrt.path);
 
+  // ----------------------------------------------------------------
+  // docs/83 — sertifikat klien (issuance per perangkat) + profil iOS
+  // ----------------------------------------------------------------
+
+  Directory get _clientsDir => Directory('$caDir/clients');
+
+  String _clientBase(String deviceId) =>
+      '$_clientsDirPath/${clientCertSlug(deviceId)}';
+
+  String get _clientsDirPath => '$caDir/clients';
+
+  /// PEM → base64 DER (payload profil iOS). Null bila CA belum siap.
+  String? caCertDerBase64() {
+    final pem = caCertPem();
+    if (pem == null) return null;
+    return pemToDerBase64(pem);
+  }
+
+  /// Profil .mobileconfig iOS membungkus root CA (publik, pra-trust).
+  String? iosMobileconfig({String profileName = 'Tiko Local CA'}) {
+    final pem = caCertPem();
+    if (pem == null) return null;
+    return buildIosMobileconfig(caPem: pem, profileName: profileName);
+  }
+
+  /// docs/83 — terbitkan (atau perbarui) sertifikat klien untuk
+  /// [deviceId]: EC P-256, EKU clientAuth, + bundel PKCS#12 (PFX) untuk
+  /// import Windows/macOS/iOS. Return null bila sukses, pesan error bila
+  /// gagal (fail-closed; openssl wajib — [ensure] harus sudah sukses).
+  Future<String?> issueClientCert({
+    required String deviceId,
+    int days = 365,
+    String p12Password = '',
+  }) async {
+    final slug = clientCertSlug(deviceId);
+    if (slug.isEmpty) return 'device_id tidak valid';
+    if (!_caCrt.existsSync() || !_caKey.existsSync()) {
+      return 'CA belum siap — jalankan ensure() lebih dulu';
+    }
+    try {
+      _clientsDir.createSync(recursive: true);
+    } catch (e) {
+      return 'gagal membuat ${_clientsDirPath}: $e';
+    }
+    final base = _clientBase(deviceId);
+    final key = File('$base.key');
+    final csr = File('$base.csr');
+    final crt = File('$base.crt');
+    final ext = File('$base.ext');
+    final p12 = File('$base.p12');
+    try {
+      ext.writeAsStringSync(clientCertExtensions());
+    } catch (e) {
+      return 'gagal menulis $base.ext: $e';
+    }
+    final keyGen = await _run(serverKeyGenArgs(opensslBinary, key.path));
+    if (keyGen == null) return 'openssl genpkey (klien) gagal — periksa $caDir';
+    final csrGen = await _run(serverCsrArgs(
+      opensslBinary,
+      keyPath: key.path,
+      csrPath: csr.path,
+      hostname: slug,
+    ));
+    if (csrGen == null) return 'openssl req -new (klien) gagal — periksa $caDir';
+    final sign = await _run(serverSignArgs(
+      opensslBinary,
+      csrPath: csr.path,
+      caCrtPath: _caCrt.path,
+      caKeyPath: _caKey.path,
+      extPath: ext.path,
+      outPath: crt.path,
+      days: days,
+    ));
+    if (sign == null) {
+      return 'openssl x509 -req (klien) gagal — periksa $caDir';
+    }
+    final bundle = await _run(pkcs12ExportArgs(
+      opensslBinary,
+      keyPath: key.path,
+      certPath: crt.path,
+      caCrtPath: _caCrt.path,
+      outPath: p12.path,
+      password: p12Password,
+      friendlyName: deviceId,
+    ));
+    if (bundle == null) return 'openssl pkcs12 (klien) gagal — periksa $caDir';
+    try {
+      await Process.run('chmod', <String>['600', key.path]);
+    } catch (_) {
+      // best-effort: filesystem tanpa mode (mis. FAT) — direktori privat
+    }
+    try {
+      if (csr.existsSync()) csr.deleteSync();
+    } catch (_) {
+      // best-effort: CSR sisa boleh tertinggal
+    }
+    return null;
+  }
+
+  /// docs/83 — daftar sertifikat klien yang telah diterbitkan (metadata
+  /// publik: slug, kedaluwarsa; TANPA key/p12).
+  Future<List<Map<String, dynamic>>> listClientCerts() async {
+    if (!_clientsDir.existsSync()) return const <Map<String, dynamic>>[];
+    final out = <Map<String, dynamic>>[];
+    final entries = _clientsDir.listSync()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final entry in entries) {
+      if (entry is! File || !entry.path.endsWith('.crt')) continue;
+      final slug = entry.uri.pathSegments.last.replaceAll('.crt', '');
+      final notAfter = await _certNotAfter(entry.path);
+      out.add({
+        'device_id': slug,
+        'not_after': notAfter?.toIso8601String(),
+        'expired': notAfter == null || notAfter.isBefore(_now()),
+      });
+    }
+    return out;
+  }
+
+  /// docs/83 — status agregat TLS untuk endpoint /v1/tls/status (metadata
+  /// publik, tanpa path key).
+  Future<Map<String, dynamic>> status({
+    required bool tlsEnabled,
+    required int tlsPort,
+    required bool clientCertsEnabled,
+    String? hostname,
+  }) async {
+    final ca = await caNotAfter();
+    final leaf = await leafNotAfter();
+    final now = _now();
+    return {
+      'enabled': tlsEnabled,
+      'hostname': hostname,
+      'tls_port': tlsPort,
+      'client_certs': clientCertsEnabled,
+      'ca_not_after': ca?.toIso8601String(),
+      'leaf_not_after': leaf?.toIso8601String(),
+      'ca_days_left':
+          ca == null ? null : ca.difference(now).inDays,
+      'leaf_days_left':
+          leaf == null ? null : leaf.difference(now).inDays,
+      'renew_margin_days': renewMarginDays,
+    };
+  }
+
   // ------------------------------------------------------------------
   // Eksekusi subprocess (fail-closed: exit != 0 → null)
   // ------------------------------------------------------------------
@@ -394,3 +539,122 @@ List<String> endDateArgs(String opensslBinary, String certPath) => <String>[
       '-in',
       certPath,
     ];
+
+// ---------------------------------------------------------------------
+// docs/83 — sertifikat klien (mTLS issuance) + profil iOS + PKCS#12
+// ---------------------------------------------------------------------
+
+/// docs/83 — slug deterministik untuk nama file klien dari device_id.
+String clientCertSlug(String deviceId) {
+  final slug = deviceId
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9._-]'), '-')
+      .replaceAll(RegExp(r'-{2,}'), '-');
+  return slug.replaceAll(RegExp(r'^-+|-+$'), '');
+}
+
+/// docs/83 — konversi PEM → base64 DER (payload profil iOS / mobileconfig).
+/// Murni: buang baris header/footer dan newline, hasilnya sudah base64 —
+/// dinormalisasi lewat decode+encode agar whitespace nyasar terbuang.
+String pemToDerBase64(String pem) {
+  final body = pem
+      .split('\n')
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty && !l.startsWith('-----'))
+      .join();
+  return base64Encode(base64Decode(body));
+}
+
+/// docs/83 — escape teks untuk XML plist profil iOS.
+String plistEscape(String value) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
+/// docs/83 — ekstensi sertifikat KLIEN: EKU clientAuth (bukan serverAuth).
+String clientCertExtensions() {
+  return '''
+basicConstraints=CA:FALSE
+keyUsage=digitalSignature,keyEncipherment
+extendedKeyUsage=clientAuth
+''';
+}
+
+/// Argumen command openssl untuk PKCS#12 (PFX) — bundel key + cert + CA.
+List<String> pkcs12ExportArgs(
+  String opensslBinary, {
+  required String keyPath,
+  required String certPath,
+  required String caCrtPath,
+  required String outPath,
+  required String password,
+  required String friendlyName,
+}) =>
+    <String>[
+      'pkcs12',
+      '-export',
+      '-inkey',
+      keyPath,
+      '-in',
+      certPath,
+      '-certfile',
+      caCrtPath,
+      '-name',
+      friendlyName,
+      '-passout',
+      'pass:$password',
+      '-out',
+      outPath,
+    ];
+
+/// docs/83 — profil konfigurasi iOS (.mobileconfig) yang membungkus
+/// sertifikat root CA (payload `com.apple.security.root`). Instalasi tetap
+/// butuh konfirmasi user di perangkat (by design iOS); deterministik —
+/// UUID payload konstanta, tanpa random.
+String buildIosMobileconfig({
+  required String caPem,
+  String profileName = 'Tiko Local CA',
+  String profileDescription =
+      'Akar kepercayaan HTTPS dashboard Tiko (docs/82-83)',
+}) {
+  final der = pemToDerBase64(caPem);
+  final name = plistEscape(profileName);
+  final desc = plistEscape(profileDescription);
+  return '''<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key>
+      <string>com.apple.security.root</string>
+      <key>PayloadIdentifier</key>
+      <string>id.tiko.local-ca</string>
+      <key>PayloadUUID</key>
+      <string>5449-4B4F-544C-4F43-41</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>PayloadDisplayName</key>
+      <string>$name</string>
+      <key>PayloadDescription</key>
+      <string>$desc</string>
+      <key>PayloadContent</key>
+      <data>$der</data>
+    </dict>
+  </array>
+  <key>PayloadDisplayName</key>
+  <string>$name</string>
+  <key>PayloadIdentifier</key>
+  <string>id.tiko.local-ca.profile</string>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>5449-4B4F-544C-4F43-41</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>
+''';
+}

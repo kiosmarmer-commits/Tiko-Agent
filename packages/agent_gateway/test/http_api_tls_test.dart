@@ -126,4 +126,106 @@ void main() {
     expect(server.boundTlsPort, 0);
     expect(tlsServer.boundTlsPort, 0);
   });
+
+  test('GET /v1/tls/status tanpa provider → 501; dengan auth → 200',
+      () async {
+    final (noProvider, _) = await get(server, '/v1/tls/status',
+        headers: {'authorization': 'Bearer manager-token-0123456789abcdef'});
+    expect(noProvider, 501);
+
+    final withStatus = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      host: '127.0.0.1',
+      port: 0,
+      tlsStatusProvider: () async => {
+            'enabled': true,
+            'tls_port': 8443,
+            'client_certs': true,
+          },
+    );
+    await withStatus.start();
+    addTearDown(withStatus.stop);
+    final (status, body) = await get(withStatus, '/v1/tls/status',
+        headers: {'authorization': 'Bearer manager-token-0123456789abcdef'});
+    expect(status, 200);
+    expect(jsonDecode(body)['enabled'], isTrue);
+  });
+
+  test('GET /v1/tls/status tanpa auth → 401', () async {
+    final (status, _) = await get(tlsServer, '/v1/tls/status');
+    expect(status, 401);
+  });
+
+  test('GET /v1/tls/mobileconfig publik → plist; tanpa provider → 501',
+      () async {
+    final (status, body) = await get(tlsServer, '/v1/tls/mobileconfig');
+    expect(status, 200);
+    expect(body, contains('<plist'));
+    expect(body, contains('com.apple.security.root'));
+
+    final (absent, _) = await get(server, '/v1/tls/mobileconfig');
+    expect(absent, 501);
+  });
+
+  test('GET /v1/tls/clients tanpa lister → 501; dengan auth → daftar',
+      () async {
+    final (absent, _) = await get(server, '/v1/tls/clients',
+        headers: {'authorization': 'Bearer manager-token-0123456789abcdef'});
+    expect(absent, 501);
+
+    final withLister = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      host: '127.0.0.1',
+      port: 0,
+      clientCertsLister: () async => [
+        {'device_id': 'laptop', 'expired': false},
+      ],
+    );
+    await withLister.start();
+    addTearDown(withLister.stop);
+    final (status, body) = await get(withLister, '/v1/tls/clients',
+        headers: {'authorization': 'Bearer manager-token-0123456789abcdef'});
+    expect(status, 200);
+    expect((jsonDecode(body)['clients'] as List).length, 1);
+  });
+
+  test('POST /v1/tls/clients: 400 tanpa device_id; 200 issuer sukses',
+      () async {
+    final (bad, _) = await post(
+      tlsServer,
+      '/v1/tls/clients',
+      headers: {'authorization': 'Bearer manager-token-0123456789abcdef'},
+    );
+    expect(bad, 400);
+
+    final withIssuer = HttpApiServer(
+      onMessage: (_) async => 'ok',
+      authToken: 'manager-token-0123456789abcdef',
+      host: '127.0.0.1',
+      port: 0,
+      clientCertIssuer: (body) async =>
+          {'ok': true, 'device_id': body['device_id'], 'p12_base64': 'QQ=='},
+    );
+    await withIssuer.start();
+    addTearDown(withIssuer.stop);
+    final client = HttpClient();
+    try {
+      final request = await client.postUrl(Uri.parse(
+          'http://127.0.0.1:${withIssuer.boundPort}/v1/tls/clients'));
+      request.headers.set('authorization',
+          'Bearer manager-token-0123456789abcdef');
+      request.headers.contentType = ContentType.json;
+      request.write('{"device_id":"laptop"}');
+      final response = await request.close();
+      final body = jsonDecode(await response.transform(utf8.decoder).join())
+          as Map<String, dynamic>;
+      expect(response.statusCode, 200);
+      expect(body['device_id'], 'laptop');
+      expect(body['p12_base64'], 'QQ==');
+    } finally {
+      client.close();
+    }
+  });
 }

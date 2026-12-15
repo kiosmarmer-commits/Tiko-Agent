@@ -1588,6 +1588,7 @@ class TikoConfig {
     this.apiTls = false,
     this.apiTlsPort = 8443,
     this.apiTlsCaDir = '',
+    this.apiClientCerts = false,
     this.enableImageGeneration = false,
     this.enableVideoGeneration = false,
     this.enableVision = false,
@@ -2445,6 +2446,12 @@ class TikoConfig {
 
   /// docs/82 — direktori CA + sertifikat; kosong = `<dataDir>/tls`.
   final String apiTlsCaDir;
+
+  /// docs/83 — izinkan penerbitan sertifikat klien (mTLS issuance) via
+  /// `POST /v1/tls/clients`. Opt-in, default false: penerbitan identitas
+  /// klien adalah operasi operator; endpoint tetap butuh auth + 501 bila
+  /// off.
+  final bool apiClientCerts;
 
   static const knownProviderTypes = {
     'mock',
@@ -4006,6 +4013,7 @@ class TikoConfig {
         final value = raw is String ? raw.trim() : '';
         return value.isEmpty ? '' : value;
       }(),
+      apiClientCerts: api['client_certs'] == true,
       lspServers: lspServers,
       formatterRules: Map.unmodifiable(formatterRules),
       apiDiscovery: rawDiscovery == true,

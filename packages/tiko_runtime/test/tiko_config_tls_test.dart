@@ -33,11 +33,12 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  test('default: tls off, port 8443, ca dir kosong (fail-closed)', () async {
+  test('default: tls off, port 8443, ca dir kosong, client certs off (fail-closed)', () async {
     final cfg = TikoConfig.load(await writeConfig(temp, '')).$1;
     expect(cfg.apiTls, isFalse);
     expect(cfg.apiTlsPort, 8443);
     expect(cfg.apiTlsCaDir, '');
+    expect(cfg.apiClientCerts, isFalse);
   });
 
   test('parse section api.tls lengkap', () async {
@@ -46,10 +47,12 @@ api:
   tls: true
   tls_port: 9443
   tls_ca_dir: /tmp/tiko-ca-custom
+  client_certs: true
 ''')).$1;
     expect(cfg.apiTls, isTrue);
     expect(cfg.apiTlsPort, 9443);
     expect(cfg.apiTlsCaDir, '/tmp/tiko-ca-custom');
+    expect(cfg.apiClientCerts, isTrue);
   });
 
   test('tls_port di luar rentang → fallback 8443; ca_dir kosong → ""',
