@@ -106,7 +106,20 @@ memex8, nexus graph, memobase) setara secara fitur; yang belum ada adalah
    Yang tetap belum: skor publik/independen (HAL/leaderboard) — butuh
    publikasi eksternal.
 
-## 5. Sumber
+## 5. Hasil pengukuran LongMemEval Tiko (diisi operator host — GAP-6)
+
+Repo tidak memfabrikasi angka: baris di bawah diisi saat operator
+menjalankan `tiko eval memory` di host (prosedur docs/95 §3). Baris
+pertama adalah baseline harness deterministik yang bisa direproduksi
+siapa pun tanpa LLM.
+
+| Tanggal | Mode | N soal | Akurasi | Provider / store | Catatan |
+|---|---|---|---|---|---|
+| 2026-12-15 | `--fixture` demo (docs/95 §2.1) | 4 | 50.0% | InMemoryTemporalIndex | baseline harness; knowledge_update bocor + abstention tanpa ambang = batasan terdokumentasi (TM-8) — temporal_reasoning & multi_session 100% |
+| *(diisi operator)* | `--questions --seed-facts` | | | | angka retrieval+LLM end-to-end |
+| *(diisi operator)* | `--questions` (memori produksi) | | | | angka produksi sesungguhnya |
+
+## 6. Sumber
 
 - Hermes Agent — https://github.com/NousResearch/Hermes-Agent
 - Goose (Block) — https://github.com/block/goose
