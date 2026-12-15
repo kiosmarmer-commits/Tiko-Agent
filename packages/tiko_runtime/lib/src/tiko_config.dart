@@ -815,6 +815,7 @@ class AutoTuneCfg {
     this.teamNested = false,
     this.teamVerifyConcurrent = false,
     this.planExecute = false,
+    this.teamLedger = false,
     this.maxActivationsPerSession = 8,
     this.cooldownSec = 300,
     this.teamReplanMaxElevated = 1,
@@ -833,6 +834,10 @@ class AutoTuneCfg {
   /// plan-then-execute otomatis per turn (docs/53) bila whitelist +/atau
   /// LLM meminta via tool `autotune`.
   final bool planExecute;
+
+  /// docs/87 — buku besar tim (docs/85) sebagai kandidat elevasi auto-tune
+  /// (sub-whitelist `autotune.team_ledger`, default off).
+  final bool teamLedger;
 
   /// Budget elevasi per sesi runtime (in-memory, reset saat restart).
   final int maxActivationsPerSession;
@@ -1586,6 +1591,8 @@ class TikoConfig {
     this.teamNested = false,
     this.teamVerifyConcurrent = false,
     this.teamLedger = false,
+    this.teamLedgerPersist = false,
+    this.teamLedgerCurate = false,
     this.credentialMaxAgeDays = 90,
     this.contextCompaction = true,
     this.compactorThresholdRatio = 0.7,
@@ -2376,6 +2383,18 @@ class TikoConfig {
   /// + kegagalan dicatat deterministik dan disuntikkan ke prompt node
   /// berikutnya (pola task/progress ledger Magentic-One). Default off.
   final bool teamLedger;
+
+  /// Buku besar lintas-run (docs/87, `agent.team_ledger_persist`): isi buku
+  /// besar disimpan atomik ke JSON di dataDir dan di-seed ke run berikutnya
+  /// (fakta lama diberi penanda jujur `[run sebelumnya]`). Hanya aktif bila
+  /// `team_ledger` juga on. Default off.
+  final bool teamLedgerPersist;
+
+  /// Kurasi buku besar via LLM sebelum prompt re-plan (docs/87,
+  /// `agent.team_ledger_curate`): blok mentah dikirim ke satu panggilan LLM
+  /// murah tanpa tool untuk diringkas; gagal → blok mentah tetap dipakai
+  /// (fail-open). Default off.
+  final bool teamLedgerCurate;
 
   /// R2 (docs/31): usia maksimum kredensial pool (hari) sebelum
   /// di-revoke otomatis saat startup runtime. 0 = nonaktif.
@@ -3980,6 +3999,12 @@ class TikoConfig {
       teamLedger: agent['team_ledger'] is! bool
           ? false
           : (agent['team_ledger'] as bool),
+      teamLedgerPersist: agent['team_ledger_persist'] is! bool
+          ? false
+          : (agent['team_ledger_persist'] as bool),
+      teamLedgerCurate: agent['team_ledger_curate'] is! bool
+          ? false
+          : (agent['team_ledger_curate'] as bool),
       credentialMaxAgeDays: intOf(agent['credential_max_age_days'], 90),
       oauthConnections: _parseOauthConnections(root),
       oauthSocial: _parseOauthSocial(root),
@@ -5264,6 +5289,7 @@ class TikoConfig {
       teamNested: sec['team_nested'] == true,
       teamVerifyConcurrent: sec['team_verify_concurrent'] == true,
       planExecute: sec['plan_execute'] == true,
+      teamLedger: sec['team_ledger'] == true,
       maxActivationsPerSession:
           intVal(sec['max_activations_per_session'], 8, min: 1, max: 64),
       cooldownSec: intVal(sec['cooldown_sec'], 300, min: 0, max: 86400),

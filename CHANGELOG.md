@@ -13,6 +13,14 @@ wajib.
 
 ### Added
 
+- **Buku besar tim lanjutan (docs/87, semua default off)**: menutup backlog
+  docs/85 §2.3 — persistensi lintas-run (`agent.team_ledger_persist`: JSON
+  atomik di dataDir + seed `[run sebelumnya]` bounded, fail-open terhadap
+  store korup), kurasi blok buku besar via LLM murah sebelum prompt re-plan
+  (`agent.team_ledger_curate`, gagal → blok mentah, event
+  `team.ledger_curated`), dan `team_ledger` sebagai kandidat auto-tune
+  (`autotune.team_ledger`, heuristik sinyal sama dengan team_replan,
+  operator selalu menang). 10 test baru.
 - **Balasan suara per-channel (docs/86, default off `voice.reply_voice`)**:
   menutup sisa gap voice docs/23 §5b.6 untuk Telegram — chat yang pesan
   terakhirnya suara/audio kini menerima balasan sebagai audio (`sendAudio`)
