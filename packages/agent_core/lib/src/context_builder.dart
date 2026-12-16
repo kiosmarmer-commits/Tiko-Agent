@@ -2,6 +2,7 @@ import 'context_expander.dart';
 import 'interfaces.dart';
 import 'models.dart';
 import 'skills.dart';
+import 'skill_semantic.dart';
 import 'feedback.dart';
 
 /// Builds the prompt context for one turn.
@@ -55,6 +56,7 @@ class ContextBuilder {
     this.memory,
     this.skillDescriptions = const [],
     this.skillRegistry,
+    this.skillSemanticMatcher,
     this.feedbackStore,
     this.sessions,
     this.expander,
@@ -66,6 +68,11 @@ class ContextBuilder {
   final MemoryStore? memory;
   final List<String> skillDescriptions;
   final SkillRegistry? skillRegistry;
+
+  /// docs/104: matcher semantik opsional (knob `agent.skill_semantic`,
+  /// default off) — fallback [SkillRegistry.match] bila substring trigger
+  /// tidak cocok; query diparafrase tetap menemukan skill.
+  final SkillSemanticMatcher? skillSemanticMatcher;
   final FeedbackStore? feedbackStore;
 
   /// Persistent history; when null every turn starts without prior messages.
@@ -160,9 +167,25 @@ class ContextBuilder {
     final tools = route.needTools ? _availableTools : <ToolSpec>[];
 
     final sys = StringBuffer(systemPrompt);
-    if (skillDescriptions.isNotEmpty) {
-      sys.writeln('\n\nSkills tersedia:');
-      for (final s in skillDescriptions) {
+    // docs/104: daftar skill tersedia — bila host tidak menyuntik
+    // [skillDescriptions], turunkan dari registry (skill aktif, tanpa yang
+    // `disable_model_invocation` — deskripsinya memang disembunyikan dari
+    // model). Ini membuat model bisa MEMILIH skill secara sadar, bukan
+    // hanya mewarisi inject trigger yang kebetulan cocok.
+    var menuDescriptions = skillDescriptions;
+    if (menuDescriptions.isEmpty) {
+      menuDescriptions = [
+        for (final s in skillRegistry?.active ?? const <Skill>[])
+          if (!s.disableModelInvocation) s.promptDescription,
+      ];
+    }
+    if (menuDescriptions.isNotEmpty) {
+      sys.writeln(
+        '\n\nSkills tersedia (muat isi skill dengan tool `use_skill` '
+        '{slug}; skill bertanda context=fork disarankan lewat '
+        '`spawn_subagent` arg `skills`):',
+      );
+      for (final s in menuDescriptions) {
         sys.writeln(
           skillDescMaxChars > 0
               ? '- ${compressDescription(s, skillDescMaxChars)}'
@@ -170,7 +193,30 @@ class ContextBuilder {
         );
       }
     }
-    final matched = skillRegistry?.match(m.text) ?? [];
+    var matched = skillRegistry?.match(m.text) ?? [];
+    // docs/104: fallback semantik (opt-in) — hanya bila tidak ada trigger
+    // substring yang cocok. Skill draft/retired/disable-model-invocation
+    // tidak pernah di-inject (aturan sama dengan jalur trigger).
+    if (matched.isEmpty) {
+      final semantic = skillSemanticMatcher;
+      if (semantic != null) {
+        try {
+          matched = await semantic.match(
+            m.text,
+            [
+              for (final s in skillRegistry?.active ?? const <Skill>[])
+                if (!s.disableModelInvocation &&
+                    s.status != SkillStatus.draft &&
+                    s.status != SkillStatus.retired)
+                  s,
+            ],
+          );
+        } catch (_) {
+          // best-effort: kegagalan matching tidak boleh menggagalkan turn.
+          matched = [];
+        }
+      }
+    }
     for (final sk in matched) {
       if (sk.status == SkillStatus.draft) continue;
       sys.writeln('\n\n[Skill:${sk.slug}]\n${sk.body}');

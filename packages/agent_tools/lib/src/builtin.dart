@@ -19,6 +19,7 @@ import 'sandbox.dart';
 import 'readability.dart';
 import 'browser_tool.dart';
 import 'skill_bundle.dart';
+import 'skill_loader.dart';
 import 'image_generation.dart';
 import 'video_generation.dart';
 import 'vision.dart';
@@ -127,6 +128,7 @@ List<Tool> createBuiltinTools({
       headless: true,
     ),
     if (bundleManager != null) SkillBundleTool(bundleManager),
+    if (skillRegistry != null) SkillLoaderTool(skillRegistry),
     if (enableWebSearch)
       WebSearchTool(
         searxngBaseUrl: searxngBaseUrl,
