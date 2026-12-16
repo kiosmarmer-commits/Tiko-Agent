@@ -229,36 +229,42 @@ class _SkeletonListViewState extends State<SkeletonListView>
       container: true,
       label: StatusLabels.of(context).loading,
       child: ExcludeSemantics(
-        child: Column(
-          children: [
-            for (var i = 0; i < widget.rows; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                child: SizedBox(
-                  height: widget.rowHeight,
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) {
-                      final t = reducedMotion ? 0.25 : _controller.value;
-                      return DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          gradient: LinearGradient(
-                            begin: Alignment(-1 + 2 * t, 0),
-                            end: Alignment(0 + 2 * t, 0),
-                            colors: [base, highlight, base],
-                            stops: const [0.0, 0.5, 1.0],
+        // Kolom skeleton dipagasi SingleChildScrollView non-interaktif:
+        // jumlah baris bisa melebihi tinggi viewport kecil (mis. 8 baris
+        // di panel pendek) — tanpa ini RenderFlex overflow saat layout.
+        child: SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              for (var i = 0; i < widget.rows; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: SizedBox(
+                    height: widget.rowHeight,
+                    child: AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, _) {
+                        final t = reducedMotion ? 0.25 : _controller.value;
+                        return DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            gradient: LinearGradient(
+                              begin: Alignment(-1 + 2 * t, 0),
+                              end: Alignment(0 + 2 * t, 0),
+                              colors: [base, highlight, base],
+                              stops: const [0.0, 0.5, 1.0],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -29,6 +29,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'ui/link_launcher.dart';
 import 'l10n/loc.dart';
 import 'ui/result_snack.dart';
+import 'ui/route_fade.dart';
 import 'ui/shortcut_cheatsheet.dart';
 import 'ui/bot_manager_view.dart';
 import 'ui/provider_manager_view.dart';

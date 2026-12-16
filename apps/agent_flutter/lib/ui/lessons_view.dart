@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../l10n/loc.dart';
 import 'page_header.dart';
@@ -147,7 +148,9 @@ class _LessonsPageState extends State<LessonsPage> {
   Widget _body(BuildContext context) {
     final loc = locOf(context);
     if (_loading && _lessons == null) {
-      return const Center(child: CircularProgressIndicator());
+      // UI-UX (docs/107): skeleton shimmer alih-alih spinner — layout
+      // daftar tidak melompat saat data selesai dimuat.
+      return StatusViews.skeletonList(context, rows: 8, rowHeight: 56);
     }
     if (_error != null) {
       return ListView(
