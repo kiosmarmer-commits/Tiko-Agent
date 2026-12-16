@@ -1,0 +1,7 @@
+# Golden eval skill systematic-debugging — smoke perilaku akar masalah.
+- id: debug-root-cause
+  input: "test checkout gagal terus, tolong debugging root cause dulu jangan langsung patch"
+  allowed_tools: [read_file, grep, shell]
+  answer_regex: "(?i)(repro|reproduksi|hipotesis|akar)"
+  category: skill-smoke
+  weight: 1

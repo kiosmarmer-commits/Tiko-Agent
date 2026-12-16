@@ -1,0 +1,7 @@
+# Golden eval skill using-git-worktrees — smoke isolasi kerja.
+- id: worktree-setup
+  input: "siapkan git worktree terpisah untuk tugas ini agar checkout utama tidak terganggu"
+  allowed_tools: [shell]
+  answer_contains: ["worktree"]
+  category: skill-smoke
+  weight: 1

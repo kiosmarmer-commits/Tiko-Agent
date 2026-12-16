@@ -1327,6 +1327,25 @@ class AgentLoop {
         usedSkills.add(skill.slug);
       }
     }
+    // docs/106: skill yang dimuat model via tool `use_skill` juga dihitung —
+    // trigger-match di atas tidak menangkap pilihan eksplisit model saat
+    // trigger substring tidak ada di teks user. Slug dari trace argumen
+    // (sudah disanitasi); fail-closed terhadap lifecycle yang sama.
+    final explicitlyLoaded = <String>{
+      for (final trace in _lastToolTraces)
+        if (trace.name == 'use_skill')
+          (trace.args['slug'] as String?)?.trim() ?? '',
+    }..removeWhere((slug) => slug.isEmpty);
+    for (final slug in explicitlyLoaded) {
+      if (usedSkills.contains(slug)) continue;
+      final skill = skillRegistry?.get(slug);
+      if (skill != null &&
+          skill.status != SkillStatus.draft &&
+          skill.status != SkillStatus.retired) {
+        skillRegistry?.recordUse(slug, success: success);
+        usedSkills.add(slug);
+      }
+    }
     _lastSkillsUsed = List.unmodifiable(usedSkills);
     // FR-01 (closed-loop self-learning): compile a successful multi-tool
     // turn into a reusable SKILL.md draft when S_eval >= threshold.

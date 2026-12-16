@@ -64,6 +64,7 @@ export 'src/edit_loop_guard.dart';
 export 'src/budget_guard.dart';
 export 'src/skills.dart';
 export 'src/skill_semantic.dart';
+export 'src/skill_hub_catalog.dart';
 export 'src/learn.dart';
 export 'src/feedback.dart';
 export 'src/golden.dart';

@@ -1,0 +1,7 @@
+# Golden eval skill pr-review — smoke temuan actionable.
+- id: pr-findings
+  input: "lakukan review pr ini: perubahan parser untuk dukung konfigurasi yaml"
+  allowed_tools: [read_file, shell]
+  answer_regex: "(?i)(temuan|blocker|file|saran)"
+  category: skill-smoke
+  weight: 1

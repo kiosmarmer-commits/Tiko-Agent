@@ -1,0 +1,7 @@
+# Golden eval skill executing-plans — smoke eksekusi per langkah.
+- id: execute-step
+  input: "jalankan rencana implementasi di file plan mulai langkah pertama, verifikasi tiap langkah"
+  allowed_tools: [read_file, write_file, shell]
+  answer_regex: "(?i)(langkah|verifikasi)"
+  category: skill-smoke
+  weight: 1

@@ -154,6 +154,7 @@ Direct (tanpa LLM):
 Skills:
   skills list|scan|evaluate|approve|rollback|feedback
   skills distill <package.json> [--profile name]
+  skills hub catalog [query]  katalog kureasi offline (tanpa server)
   offline status|enqueue|drain
 
 Session:
@@ -1384,6 +1385,35 @@ Future<void> main(List<String> argv) async {
           exitCode = 1;
         }
       } else if (args.first == 'hub') {
+        // docs/106: katalog kureasi offline — bekerja tanpa
+        // TIKO_SKILLS_HUB_URL (tanpa network, dibundel di repo).
+        if (args.length > 1 && args[1] == 'catalog') {
+          final catalogPath = p.join(skillsDir, 'hub_catalog.yaml');
+          if (!File(catalogPath).existsSync()) {
+            stderr.writeln('katalog tidak ditemukan: $catalogPath');
+            exitCode = 1;
+            return;
+          }
+          try {
+            final query =
+                args.length > 2 ? args.sublist(2).join(' ') : '';
+            final entries = loadHubCatalog(catalogPath)
+                .where((e) => e.matches(query))
+                .toList();
+            if (entries.isEmpty) {
+              stdout.writeln('(tidak ada skill cocok)');
+              return;
+            }
+            for (final e in entries) {
+              stdout.writeln('${e.slug}\t${e.category}\t'
+                  '${e.name}: ${e.description}\t${e.source}');
+            }
+          } on FormatException catch (error) {
+            stderr.writeln('katalog tidak valid: ${error.message}');
+            exitCode = 1;
+          }
+          return;
+        }
         final hubUrl = Platform.environment['TIKO_SKILLS_HUB_URL']?.trim() ?? '';
         if (hubUrl.isEmpty) {
           stderr.writeln('TIKO_SKILLS_HUB_URL belum diset; hub nonaktif.');

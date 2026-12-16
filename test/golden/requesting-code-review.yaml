@@ -1,0 +1,7 @@
+# Golden eval skill requesting-code-review — smoke konteks review.
+- id: review-request
+  input: "minta review perubahan untuk perubahan branch ini sebelum merge, sertakan konteks dan area berisiko"
+  allowed_tools: [shell]
+  answer_regex: "(?i)(diff|review|risiko)"
+  category: skill-smoke
+  weight: 1

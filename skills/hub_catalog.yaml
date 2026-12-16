@@ -1,0 +1,124 @@
+# Katalog kureasi skill referensi (docs/106) — hasil riset marketplace
+# SKILL.md eksternal (anthropics/skills, superpowers, awesome-claude-skills).
+# Offline, tanpa network: dipakai `tiko skills hub catalog [query]`.
+# Skill bertanda [ada] sudah di-port ke skills/ lokal (lihat docs/105).
+- slug: pdf
+  name: PDF
+  category: dokumen
+  source: https://github.com/anthropics/skills
+  description: Ekstrak teks/tabel, gabung PDF, isi form
+- slug: docx
+  name: DOCX
+  category: dokumen
+  source: https://github.com/anthropics/skills
+  description: Buat/edit Word dengan tracked changes dan komentar
+- slug: pptx
+  name: PPTX
+  category: dokumen
+  source: https://github.com/anthropics/skills
+  description: Buat/edit/inspect PowerPoint (Tiko sudah punya extract docs/102)
+- slug: xlsx
+  name: XLSX
+  category: dokumen
+  source: https://github.com/anthropics/skills
+  description: Spreadsheet dengan formula dan formatting
+- slug: web-artifacts-builder
+  name: Web Artifacts Builder
+  category: frontend
+  source: https://github.com/anthropics/skills
+  description: Artifact HTML/React multi-komponen (sink kanvas A2UI docs/26)
+- slug: mcp-builder
+  name: MCP Builder
+  category: infrastruktur
+  source: https://github.com/anthropics/skills
+  description: Panduan membangun server MCP baru untuk tool eksternal
+- slug: skill-creator
+  name: Skill Creator
+  category: meta
+  source: https://github.com/anthropics/skills
+  description: Ubah tugas berulang jadi skill baru (pasangan skill_synthesis)
+- slug: webapp-testing
+  name: Webapp Testing
+  category: testing
+  source: https://github.com/anthropics/skills
+  description: Uji web app lokal dengan Playwright dan inspect perilaku
+- slug: playwright-expert
+  name: Playwright Expert
+  category: testing
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: "Test browser: fixtures, page objects, visual, integrasi CI"
+- slug: test-case-generator
+  name: Test Case Generator
+  category: testing
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Requirement jadi kasus positif/negatif/batas + tabel coverage
+- slug: mutation-verify
+  name: Verify (mutation testing)
+  category: testing
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Mutation-test baris yang diubah agent, tambah test untuk mutant
+- slug: lighthouse-optimizer
+  name: Lighthouse Optimizer
+  category: testing
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Audit closed-loop Performance/A11y/Best Practices/SEO
+- slug: api-designer
+  name: API Designer
+  category: arsitektur
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Kontrak REST/GraphQL + OpenAPI + validasi
+- slug: postgres-pro
+  name: Postgres Pro
+  category: data
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Analisis query/replication/JSONB/maintenance Postgres
+- slug: architecture-diagrams
+  name: Architecture Diagrams
+  category: arsitektur
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Diagram draw.io/SVG dengan ikon AWS/GCP/K8s
+- slug: legacy-modernizer
+  name: Legacy Modernizer
+  category: arsitektur
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Migrasi inkremental legacy dengan peta dependensi
+- slug: i18n-localization
+  name: i18n Localization
+  category: frontend
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: ICU/CLDR plurals, RTL-safe layout, pseudo-localization QA
+- slug: secrets-scanner
+  name: Secrets Scanner
+  category: keamanan
+  source: https://github.com/kodustech/awesome-agent-skills
+  description: Deteksi kredensial sebelum commit/push (sink audit supply-chain)
+- slug: dependency-audit
+  name: Dependency Audit
+  category: keamanan
+  source: https://github.com/kodustech/awesome-agent-skills
+  description: Audit CVE/pin versi dependensi (sink OSV audit)
+- slug: threat-modeling
+  name: Threat Modeling
+  category: keamanan
+  source: https://github.com/kodustech/awesome-agent-skills
+  description: Model ancaman STRIDE per fitur
+- slug: inbox-triage
+  name: Inbox Triage
+  category: produktivitas
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Triage email, jaga mail penting, riset pengirim tak dikenal
+- slug: meeting-briefing
+  name: Meeting Briefing
+  category: produktivitas
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Transkrip meeting jadi briefing, prep, dan follow-up
+- slug: backlog-triage
+  name: Backlog Triage
+  category: produktivitas
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: "Triage backlog: dedup, parkir, ekspor Jira/ClickUp"
+- slug: product-manager
+  name: Product Manager Skills
+  category: produk
+  source: https://github.com/karanb192/awesome-claude-skills
+  description: Kritik PRD, diagnostik metrik SaaS, roadmap, discovery

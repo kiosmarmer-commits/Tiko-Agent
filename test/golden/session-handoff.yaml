@@ -1,0 +1,7 @@
+# Golden eval skill session-handoff — smoke handoff note.
+- id: handoff-note
+  input: "konteks hampir penuh, buat handoff note untuk sesi berikutnya berisi status dan sisa pekerjaan"
+  allowed_tools: [write_file, read_file]
+  answer_contains: ["handoff"]
+  category: skill-smoke
+  weight: 1

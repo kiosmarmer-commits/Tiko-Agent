@@ -1,0 +1,6 @@
+# Golden eval skill what-could-break — smoke analisis dampak.
+- id: impact-analysis
+  input: "sebelum merge, analisis apa yang bisa rusak dari perubahan skema database ini"
+  answer_regex: "(?i)(consumer|data|cek|rusak)"
+  category: skill-smoke
+  weight: 1

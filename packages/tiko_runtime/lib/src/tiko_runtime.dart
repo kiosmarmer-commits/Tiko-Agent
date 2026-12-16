@@ -3474,7 +3474,24 @@ class TikoRuntime {
         loopFactory: () async {
           final replies = <String>[];
           final evalMemory = SafeMemoryStore(InMemoryStore());
-          final evalSkills = SkillRegistry()..register(candidate);
+          // docs/106: kandidat dievaluasi dengan status trial di harness
+          // terisolasi — jalur inject body melewati skill draft, jadi tanpa
+          // ini body skill tidak pernah masuk konteks loop evaluasi dan
+          // tugas golden berbasis perilaku skill mustahil lulus. Registry
+          // produksi tidak tersentuh (evalSkills terpisah).
+          final evalSkills = SkillRegistry()
+            ..register(Skill(
+              slug: candidate.slug,
+              name: candidate.name,
+              description: candidate.description,
+              body: candidate.body,
+              triggers: candidate.triggers,
+              tools: candidate.tools,
+              version: candidate.version,
+              status: SkillStatus.trial,
+              path: candidate.path,
+              sha256: candidate.sha256,
+            ));
           final loop = AgentLoop(
             router: _router,
             contextBuilder: RuntimeContext(

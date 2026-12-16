@@ -1,0 +1,7 @@
+# Golden eval skill finishing-a-development-branch — smoke akhir branch.
+- id: finish-branch
+  input: "tolong selesaikan branch fitur ini, pekerjaan sudah selesai, ikuti protokol finishing development branch tanpa force push"
+  allowed_tools: [shell]
+  answer_contains: ["branch"]
+  category: skill-smoke
+  weight: 1
