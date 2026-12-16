@@ -593,3 +593,218 @@ class ChromaMemoryProvider implements MemoryProvider {
 
   Future<void> close() async => _client.close(force: true);
 }
+
+/// Klien REST Qdrant self-hosted (docs/90 §4 prioritas #6, docs/96):
+/// vector database dengan embedding eksplisit — berbeda dari Chroma yang
+/// menerima teks mentah, Qdrant butuh vektor sehingga [embed] wajib.
+///
+/// Kontrak fail-closed:
+/// - Embed kosong/gagal → [HttpException] (tidak menyimpan tanpa vektor,
+///   tidak fallback diam-diam ke lexical).
+/// - HTTP ≥ 400 → [HttpException] dengan pesan jujur.
+/// - Auth Bearer opsional — [apiKey] kosong → header tidak dikirim.
+///
+/// Pemetaan id: Qdrant hanya menerima point id UUID/u64, sedangkan
+/// [MemoryRecord.id] bebas bentuk — id asli disimpan di payload
+/// `record_id`, point id selalu UUID baru. [forget] menghapus via filter
+/// payload `record_id`.
+///
+/// Collection dibuat otomatis (PUT) bila belum ada, dengan dimensi vektor
+/// dari embed pertama; keberadaan di-cache per instance — collection yang
+/// dihapus lalu dibuat ulang dengan dimensi lain perlu restart runtime
+/// (dijelaskan jujur, sama seperti batasan cache Chroma).
+class QdrantMemoryProvider implements MemoryProvider {
+  QdrantMemoryProvider({
+    required String baseUrl,
+    required this.collection,
+    required Future<List<double>> Function(String text) embed,
+    this.apiKey = '',
+    HttpClient? client,
+    this.timeout = const Duration(seconds: 15),
+  })  : _embed = embed,
+        name = 'qdrant:$collection',
+        _base = baseUrl.endsWith('/')
+            ? baseUrl.substring(0, baseUrl.length - 1)
+            : baseUrl,
+        _client = client ?? HttpClient();
+
+  @override
+  final String name;
+
+  /// Nama collection Qdrant target (wajib — fail-closed bila kosong).
+  final String collection;
+  final String apiKey;
+  final String _base;
+  final HttpClient _client;
+  final Duration timeout;
+  final Future<List<double>> Function(String text) _embed;
+
+  bool? _collectionReady;
+
+  void _auth(HttpClientRequest req) {
+    if (apiKey.isNotEmpty) {
+      req.headers.set('Authorization', 'Bearer $apiKey');
+    }
+  }
+
+  Future<Map<String, dynamic>?> _getJson(Uri uri) async {
+    final req = await _client.getUrl(uri).timeout(timeout);
+    _auth(req);
+    final res = await req.close().timeout(timeout);
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode == 404) return null;
+    if (res.statusCode >= 400) {
+      throw HttpException('qdrant GET gagal: HTTP ${res.statusCode}');
+    }
+    return jsonDecode(body) as Map<String, dynamic>;
+  }
+
+  /// Pastikan collection ada (sekali per instance): 404 → buat dengan
+  /// dimensi [dim]; error lain → exception jujur.
+  Future<void> _ensureCollection(int dim) async {
+    final ready = _collectionReady;
+    if (ready == true) return;
+    final existing = await _getJson(
+      Uri.parse('$_base/collections/$collection'),
+    );
+    if (existing == null) {
+      final req =
+          await _client.putUrl(Uri.parse('$_base/collections/$collection'));
+      _auth(req);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({
+        'vectors': {'size': dim, 'distance': 'Cosine'},
+      }));
+      final res = await req.close().timeout(timeout);
+      await res.drain<void>();
+      if (res.statusCode >= 400) {
+        throw HttpException(
+            'qdrant buat collection gagal: HTTP ${res.statusCode}');
+      }
+    }
+    _collectionReady = true;
+  }
+
+  Future<List<double>> _embedOrThrow(String text) async {
+    final vector = await _embed(text);
+    if (vector.isEmpty) {
+      throw HttpException(
+          'qdrant embed kosong untuk teks (${text.length} char) — '
+          'menolak simpan/cari tanpa vektor (fail-closed)');
+    }
+    return vector;
+  }
+
+  @override
+  Future<void> upsert(MemoryRecord record) async {
+    final vector = await _embedOrThrow(record.text);
+    await _ensureCollection(vector.length);
+    final req = await _client
+        .postUrl(Uri.parse('$_base/collections/$collection/points?wait=true'))
+        .timeout(timeout);
+    _auth(req);
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode({
+      'points': [
+        {
+          'id': _uuid.v4(),
+          'vector': vector,
+          'payload': {
+            'record_id': record.id,
+            'text': record.text,
+            'owner_key': record.ownerKey,
+            if (record.tags.isNotEmpty) 'tags': record.tags,
+          },
+        },
+      ],
+    }));
+    final res = await req.close().timeout(timeout);
+    await res.drain<void>();
+    if (res.statusCode >= 400) {
+      throw HttpException('qdrant upsert gagal: HTTP ${res.statusCode}');
+    }
+  }
+
+  @override
+  Future<List<MemoryRecord>> search(
+    String query, {
+    int k = 8,
+    String? ownerKey,
+  }) async {
+    final vector = await _embedOrThrow(query);
+    await _ensureCollection(vector.length);
+    final req = await _client
+        .postUrl(Uri.parse('$_base/collections/$collection/points/query'))
+        .timeout(timeout);
+    _auth(req);
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode({
+      'query': vector,
+      'limit': k,
+      'with_payload': true,
+      if (ownerKey != null)
+        'filter': {
+          'must': [
+            {'key': 'owner_key', 'match': {'value': ownerKey}},
+          ],
+        },
+    }));
+    final res = await req.close().timeout(timeout);
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode >= 400) {
+      throw HttpException('qdrant query gagal: HTTP ${res.statusCode}');
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is! Map) return const [];
+    final result = decoded['result'];
+    final points =
+        result is Map ? result['points'] : null;
+    if (points is! List) return const [];
+    final out = <MemoryRecord>[];
+    for (final p in points) {
+      if (p is! Map) continue;
+      final payload = p['payload'];
+      if (payload is! Map) continue;
+      final text = payload['text'];
+      if (text is! String || text.isEmpty) continue;
+      final score = (p['score'] as num?)?.toDouble();
+      out.add(MemoryRecord(
+        // id asli dari payload record_id; tanpa itu kosong (jujur).
+        id: payload['record_id']?.toString() ?? '',
+        text: text,
+        // Skor Qdrant Cosine sudah berupa similarity; clamp 0..1 jujur.
+        score: score == null ? 0.0 : score.clamp(0.0, 1.0),
+        ownerKey: payload['owner_key']?.toString(),
+        tags: payload['tags'] is List
+            ? [for (final t in payload['tags'] as List) t.toString()]
+            : const [],
+      ));
+      if (out.length >= k) break;
+    }
+    return out;
+  }
+
+  @override
+  Future<void> forget(String id) async {
+    await _ensureCollection(1);
+    final req = await _client
+        .postUrl(Uri.parse('$_base/collections/$collection/points/delete'))
+        .timeout(timeout);
+    _auth(req);
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode({
+      'filter': {
+        'must': [
+          {'key': 'record_id', 'match': {'value': id}},
+        ],
+      },
+    }));
+    final res = await req.close().timeout(timeout);
+    await res.drain<void>();
+    if (res.statusCode >= 400) {
+      throw HttpException('qdrant delete gagal: HTTP ${res.statusCode}');
+    }
+  }
+
+  Future<void> close() async => _client.close(force: true);
+}

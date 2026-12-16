@@ -276,7 +276,7 @@ class ExternalMemoryProviderConfig {
 
   /// Optional provider id used in merged results and metrics. For `mem0`
   /// it doubles as the default user_id; for `honcho` as the session id;
-  /// for `chroma` it is wajib and names the target collection.
+  /// for `chroma`/`qdrant` it is wajib and names the target collection.
   final String? name;
 
   /// SecretRef `env:NAME`; null means the endpoint needs no auth.
@@ -5853,27 +5853,27 @@ class TikoConfig {
         'supermemory',
         'hindsight',
         'chroma',
+        'qdrant',
       }.contains(kind)) {
         issues.add(ConfigIssue(
           'memory.external_providers[$i].kind',
-          'harus salah satu dari: http, mem0, honcho, supermemory, hindsight, chroma',
+          'harus salah satu dari: http, mem0, honcho, supermemory, hindsight, chroma, qdrant',
         ));
         continue;
       }
       final baseUrl = entry['base_url'];
       // best-effort: mem0/honcho/supermemory punya default hosted; chroma
-      // self-hosted saja sehingga base_url wajib.
+      // dan qdrant self-hosted saja sehingga base_url wajib.
       final needsBaseUrl =
-          kind == 'http' || kind == 'hindsight' || kind == 'chroma';
+          kind == 'http' || kind == 'hindsight' || kind == 'chroma' ||
+              kind == 'qdrant';
       final hasBaseUrl = baseUrl is String && baseUrl.trim().isNotEmpty;
       if (needsBaseUrl && !hasBaseUrl) {
         issues.add(ConfigIssue(
           'memory.external_providers[$i].base_url',
-          needsBaseUrl && kind != 'chroma'
+          needsBaseUrl && kind != 'chroma' && kind != 'qdrant'
               ? 'harus berupa string yang tidak kosong'
-              : kind == 'chroma'
-                  ? 'harus berupa string (chroma self-hosted, tanpa default)'
-                  : 'harus berupa string (opsional untuk kind mem0/honcho/supermemory)',
+              : 'harus berupa string (chroma/qdrant self-hosted, tanpa default)',
         ));
         continue;
       }
@@ -5884,15 +5884,30 @@ class TikoConfig {
           'harus berupa string',
         ));
       }
-      // best-effort: untuk chroma, name berarti nama collection — wajib ada
-      // supaya tidak menulis ke collection yang salah (fail-closed).
-      if (kind == 'chroma' &&
+      // best-effort: untuk chroma/qdrant, name berarti nama collection —
+      // wajib ada supaya tidak menulis ke collection yang salah (fail-closed).
+      if ((kind == 'chroma' || kind == 'qdrant') &&
           !(nameValue is String && nameValue.trim().isNotEmpty)) {
         issues.add(ConfigIssue(
           'memory.external_providers[$i].name',
-          'wajib untuk kind chroma (nama collection tujuan)',
+          'wajib untuk kind $kind (nama collection tujuan)',
         ));
         continue;
+      }
+      // best-effort: qdrant butuh vektor — wajib ada embedder aktif
+      // (`memory.embed.enabled: true`); tanpa itu provider tidak bisa
+      // bekerja dan lebih jujur ditolak saat parse (fail-closed).
+      if (kind == 'qdrant') {
+        final embed = sec['embed'];
+        final embedEnabled = embed is YamlMap && embed['enabled'] == true;
+        if (!embedEnabled) {
+          issues.add(ConfigIssue(
+            'memory.external_providers[$i].kind',
+            "kind qdrant membutuhkan memory.embed.enabled: true (provider "
+                "butuh vektor embedding)",
+          ));
+          continue;
+        }
       }
       final keyValue = entry['api_key'];
       if (keyValue != null && keyValue is! String) {

@@ -337,6 +337,50 @@ providers:
           'memory.external_providers[0].name');
     });
 
+    test('memory.external_providers kind qdrant: butuh embed aktif + name', () {
+      final (cfg, issues) = TikoConfig.parse('''
+memory:
+  embed:
+    enabled: true
+  external_providers:
+    - kind: qdrant
+      base_url: "http://127.0.0.1:6333"
+      name: tiko_vectors
+      api_key: "env:QDRANT_API_KEY"
+providers:
+  default_chat: mock
+  chat:
+    mock:
+      type: mock
+''');
+      expect(issues, isEmpty);
+      expect(cfg.memoryProviders, hasLength(1));
+      expect(cfg.memoryProviders[0].kind, 'qdrant');
+      expect(cfg.memoryProviders[0].baseUrl, 'http://127.0.0.1:6333');
+      expect(cfg.memoryProviders[0].name, 'tiko_vectors');
+      expect(cfg.memoryProviders[0].apiKeyRef, 'env:QDRANT_API_KEY');
+    });
+
+    test('memory.external_providers kind qdrant tanpa memory.embed ditolak',
+        () {
+      final (cfg, issues) = TikoConfig.parse('''
+memory:
+  external_providers:
+    - kind: qdrant
+      base_url: "http://127.0.0.1:6333"
+      name: tiko_vectors
+providers:
+  default_chat: mock
+  chat:
+    mock:
+      type: mock
+''');
+      expect(cfg.memoryProviders, isEmpty);
+      expect(issues, hasLength(1));
+      expect(issues.single.path, 'memory.external_providers[0].kind');
+      expect(issues.single.message, contains('memory.embed.enabled'));
+    });
+
     test('request_timeout_sec -> requestTimeout Duration', () {
       final p = _buildWithEnv('''
 providers:

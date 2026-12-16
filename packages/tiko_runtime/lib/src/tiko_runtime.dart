@@ -1310,6 +1310,17 @@ class TikoRuntime {
               collection: c.name!,
               apiKey: TikoConfig.resolveSecretRef(c.apiKeyRef, env: effectiveEnv) ?? '',
             ),
+          'qdrant' => QdrantMemoryProvider(
+              // best-effort: validasi config menjamin name (collection) ada
+              // dan memory.embed.enabled. Defense-in-depth: bila embedder
+              // tetap null, fallback vektor kosong membuat provider melempar
+              // HttpException fail-closed di _embedOrThrow, bukan data tanpa
+              // vektor.
+              baseUrl: c.baseUrl,
+              collection: c.name!,
+              embed: embedder ?? (_) async => const [],
+              apiKey: TikoConfig.resolveSecretRef(c.apiKeyRef, env: effectiveEnv) ?? '',
+            ),
           _ => HttpMemoryProvider(
               config: HttpMemoryProviderConfig(
                 baseUrl: c.baseUrl,

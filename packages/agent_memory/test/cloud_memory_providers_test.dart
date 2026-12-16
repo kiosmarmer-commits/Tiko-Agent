@@ -13,6 +13,9 @@ void main() {
   final supermemoryStore = <String, Map<String, dynamic>>{};
   final hindsightStore = <String, Map<String, dynamic>>{};
   final chromaStore = <String, String>{};
+  final qdrantStore = <String, Map<String, dynamic>>{};
+  var qdrantCollectionExists = false;
+  String? lastQdrantAuth;
   String? lastMem0Auth;
   String? lastChromaAuth;
 
@@ -22,8 +25,11 @@ void main() {
     supermemoryStore.clear();
     hindsightStore.clear();
     chromaStore.clear();
+    qdrantStore.clear();
+    qdrantCollectionExists = false;
     lastMem0Auth = null;
     lastChromaAuth = null;
+    lastQdrantAuth = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     base = 'http://127.0.0.1:${server.port}';
     server.listen((req) async {
@@ -195,6 +201,71 @@ void main() {
         await req.response.close();
         return;
       }
+      const qdrantPrefix = '/collections/vectors';
+      if (req.uri.path == qdrantPrefix && req.method == 'GET') {
+        lastQdrantAuth = req.headers.value('authorization');
+        req.response.statusCode = qdrantCollectionExists ? 200 : 404;
+        req.response.write(jsonEncode(qdrantCollectionExists
+            ? {
+                'result': {'status': 'green'},
+              }
+            : {'status': 'error'}));
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == qdrantPrefix && req.method == 'PUT') {
+        qdrantCollectionExists = true;
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '$qdrantPrefix/points' &&
+          req.method == 'POST' &&
+          req.uri.queryParameters['wait'] == 'true') {
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        for (final p in (json['points'] as List)) {
+          final point = p as Map<String, dynamic>;
+          qdrantStore[point['id'] as String] =
+              point['payload'] as Map<String, dynamic>;
+        }
+        req.response.write(jsonEncode({
+          'result': {'status': 'completed'},
+        }));
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '$qdrantPrefix/points/query' &&
+          req.method == 'POST') {
+        lastQdrantAuth = req.headers.value('authorization');
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        final limit = json['limit'] as int? ?? 8;
+        req.response.write(jsonEncode({
+          'result': {
+            'points': [
+              for (final e in qdrantStore.entries.take(limit))
+                {
+                  'id': e.key,
+                  'score': 0.87,
+                  'payload': e.value,
+                },
+            ],
+          },
+        }));
+        await req.response.close();
+        return;
+      }
+      if (req.uri.path == '$qdrantPrefix/points/delete' &&
+          req.method == 'POST') {
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        final must = (json['filter'] as Map)['must'] as List;
+        final target = ((must.first as Map)['match'] as Map)['value'] as String;
+        qdrantStore
+            .removeWhere((_, payload) => payload['record_id'] == target);
+        req.response.write(jsonEncode({
+          'result': {'status': 'completed'},
+        }));
+        await req.response.close();
+        return;
+      }
       req.response.statusCode = 404;
       await req.response.close();
     });
@@ -361,6 +432,49 @@ void main() {
     );
     await expectLater(
       provider.upsert(const MemoryRecord(id: 'c9', text: 'apa pun')),
+      throwsA(isA<HttpException>()),
+    );
+    await provider.close();
+  });
+
+  test('QdrantMemoryProvider round-trip: 404 → buat collection → upsert/query/delete',
+      () async {
+    final provider = QdrantMemoryProvider(
+      baseUrl: base,
+      collection: 'vectors',
+      embed: (text) async => [1.0, 0.5, text.length / 100],
+      apiKey: 'test-key',
+    );
+    await provider.upsert(const MemoryRecord(
+      id: 'r7',
+      text: 'fakta vektor qdrant',
+      ownerKey: 'user-9',
+    ));
+    expect(qdrantCollectionExists, isTrue,
+        reason: 'collection otomatis dibuat saat 404');
+    expect(lastQdrantAuth, 'Bearer test-key');
+    expect(qdrantStore, hasLength(1));
+    expect(qdrantStore.values.first['record_id'], 'r7');
+
+    final hits = await provider.search('fakta vektor', k: 5);
+    expect(hits, hasLength(1));
+    expect(hits.first.id, 'r7');
+    expect(hits.first.text, 'fakta vektor qdrant');
+    expect(hits.first.score, closeTo(0.87, 1e-9));
+
+    await provider.forget('r7');
+    expect(qdrantStore, isEmpty);
+    await provider.close();
+  });
+
+  test('QdrantMemoryProvider embed kosong ditolak (fail-closed)', () async {
+    final provider = QdrantMemoryProvider(
+      baseUrl: base,
+      collection: 'vectors',
+      embed: (_) async => const [],
+    );
+    await expectLater(
+      provider.upsert(const MemoryRecord(id: 'r8', text: 'apa pun')),
       throwsA(isA<HttpException>()),
     );
     await provider.close();

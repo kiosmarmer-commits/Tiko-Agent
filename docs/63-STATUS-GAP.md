@@ -67,7 +67,9 @@ default.
   arXiv 2512.13564 selesai (docs/70 §3); konsolidasi gaya Mem0 tetap
   sebagai provider cloud (`agent_memory`) — kini ditambah provider
   **Chroma self-hosted** (REST v2, fail-closed) dan Mem0 OSS tanpa auth
-  (docs/93); Qdrant didefer karena butuh embedding sisi klien. Retrieval
+  (docs/93); sisa Qdrant kini juga **implemented** (docs/96: kind `qdrant`
+  dengan embedder wajib `memory.embed`, fail-closed) — prioritas #6 docs/90
+  tuntas. Retrieval
   multi-hop kini
   **ter-wiring** (docs/79: tool opt-in `memory_multihop`, EntityGraph
   HippoRAG deterministik di atas fakta aktif); runbook LongMemEval lengkap
