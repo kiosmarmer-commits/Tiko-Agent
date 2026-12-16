@@ -960,6 +960,10 @@ class TikoRuntime {
           'conditional_rules': config.routingRules.length,
           'conditional_matches': _conditionalMatches,
           'weighted_picks': _routerInstance?.weightedPickSnapshot() ?? const {},
+          // Semantic router (docs/102) — status knob + jumlah match bebas-konten.
+          'semantic': config.routingSemantic,
+          'semantic_routes': config.routingSemanticRoutes.length,
+          'semantic_matches': _semanticMatches,
         },
       };
 
