@@ -28,6 +28,13 @@ abstract final class TikoMotion {
   static const Curve easeIn = Curves.easeIn;
 }
 
+/// UI-UX (docs/108): splash factory hormat reduce motion. InkSparkle
+/// (default tema) tidak otomatis berhenti saat reduce-motion aktif —
+/// pilih NoSplash bila preferensi gerak minimal terdeteksi. Feedback
+/// tekan tidak hilang: highlight dan tap state Material tetap bekerja.
+InteractiveInkFeatureFactory tikoSplashFor(bool reduceMotion) =>
+    reduceMotion ? NoSplash.splashFactory : InkSparkle.splashFactory;
+
 double _contrastRatio(Color first, Color second) {
   final firstLuminance = first.computeLuminance();
   final secondLuminance = second.computeLuminance();
