@@ -17,6 +17,7 @@
 | Enterprise | `azure` | Azure OpenAI (`azure_openai.dart`) |
 | Enterprise | `bedrock` | **AWS Bedrock native** (`bedrock_provider.dart`) |
 | Enterprise | `llamacpp` | Adapter `llama-server` lokal OpenAI-compat (hasil training T2, tanpa API key) |
+| Lokal preset | `lmstudio`, `vllm`, `jan`, `gpt4all`, `localai`, `sglang`, `mlx_lm` | Preset server lokal OpenAI-compat — `base_url` default otomatis, `model` diisi user (docs/97) |
 | Cloud populer | `mistral`, `minimax`, `openrouter`, `deepseek`, `fireworks`, `novita`, `kimi`, `zai`, `alibaba`, `xiaomi_mimo` | Adapter HTTP native per vendor (API key via `env:VAR`) |
 | Cloud alternatif | `arcee`, `gmi`, `nebius`, `nous_portal`, `ai_gateway`, `langchain_gateway` | Gateway/router LLM pihak ketiga |
 | Katalog preset | `kilocode`, `tokenhub`, `tokenplan`, `ramprouter`, `opencode_zen`, `opencode_go`, `commandcode`, `actual` | Preset OpenAI-compat (PR #112) |
