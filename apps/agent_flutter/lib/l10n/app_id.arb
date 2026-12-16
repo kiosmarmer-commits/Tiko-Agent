@@ -2428,6 +2428,8 @@
   "chatToolStillRunning": "masih berjalan — cek lagi sesaat",
   "@chatToolStillRunning": {},
   "chatToolElapsed": "\"{tool}\" berjalan {seconds} dtk",
+  "chatMcpServer": "server MCP {id}",
+  "@chatMcpServer": {},
   "@chatToolElapsed": {},
   "@chatWorkingSummary": {},
   "railConversations": "Percakapan",

@@ -1259,6 +1259,8 @@
   "chatToolStillRunning": "still running — check again in a moment",
   "@chatToolStillRunning": {},
   "chatToolElapsed": "\"{tool}\" running {seconds} s",
+  "chatMcpServer": "MCP server {id}",
+  "@chatMcpServer": {},
   "@chatToolElapsed": {},
   "@chatWorkingSummary": {},
   "railConversations": "Conversations",

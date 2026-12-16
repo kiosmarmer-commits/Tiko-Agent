@@ -194,6 +194,54 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                           color: context.simpulMuted,
                         ),
                       ),
+                    // UI-UX (docs/110): chip server MCP saat tool MCP
+                    // berjalan — id nyata dari nama tool (bukan simulasi),
+                    // dot statis berwarna aksen. Crossfade antar server.
+                    AnimatedSwitcher(
+                      duration:
+                          reduceMotion ? Duration.zero : TikoMotion.durationSm,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: child,
+                      ),
+                      child: chat.activeMcpServer == null
+                          ? const SizedBox.shrink(
+                              key: ValueKey('strip-mcp-server-none'))
+                          : Container(
+                              key: ValueKey(
+                                  'strip-mcp-server-${chat.activeMcpServer}'),
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: context.simpulSurfaceHover,
+                                borderRadius: BorderRadius.circular(999),
+                                border:
+                                    Border.all(color: context.simpulBorder),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: context.simpulAccent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    loc.chatMcpServer(chat.activeMcpServer!),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: context.simpulMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
                     // Laporan Grok: detail dilipat — satu toggle kecil.
                     if (hasSummary)
                       IconButton(
@@ -353,6 +401,36 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                             style: TikoTheme.mono.copyWith(
                               fontSize: 10,
                               color: context.simpulMuted,
+                            ),
+                          ),
+                        // UI-UX (docs/110): sublabel server MCP pada
+                        // ringkasan — dot sukses/error dari is_error nyata.
+                        if (mcpServerIdFromToolName('${t['name']}')
+                            case final String mcpServer)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: t['is_error'] == true
+                                        ? context.simpulDanger
+                                        : context.simpulSuccess,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  loc.chatMcpServer(mcpServer),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: context.simpulMuted,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                       ],
