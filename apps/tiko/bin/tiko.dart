@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 import 'package:tiko_runtime/tiko_runtime.dart' hide LongMemEvalQuestion;
 import 'package:tiko_tui/tiko_tui.dart';
 import 'package:tiko/batch_cli.dart';
+import 'package:tiko/eval_memory_cli.dart';
 import 'package:tiko/settings_menu.dart';
 import 'package:tiko/setup_wizard.dart';
 import 'package:tiko/credential_cli.dart';
@@ -176,9 +177,12 @@ Evaluation:
   eval mcp <corpus.json> [--server ID]
                              M2: korpus eval MCP terprogram di atas klien
                              produksi (verifikasi path JSON; exit 1 saat gagal)
-  eval memory --questions q.jsonl [--topk N]
+  eval memory --questions q.jsonl [--topk N] [--seed-facts f.jsonl]
                              GAP-6: subset LongMemEval-style atas memori
-                             runtime + provider aktif (laporan JSON di eval/)
+                             runtime + provider aktif (laporan JSON di
+                             eval/); --seed-facts menanam fakta diketahui
+                             (JSONL {text,kind,importance}) agar eval
+                             mandiri dan dapat direproduksi (docs/95)
   eval distill (--trajectory t.jsonl | --dir folder) --out d.jsonl
                [--min-pairs N] [--val-ratio R --val-out v.jsonl]
                | --validate d.jsonl
@@ -1814,10 +1818,18 @@ Future<void> main(List<String> argv) async {
         }
         return;
       }
-      // GAP-6 (docs/42, docs/88): `eval memory` — subset LongMemEval-style
-      // via runLongMemEval (retrieval memori + jawaban terbatas-konteks +
-      // pencocokan normalisasi). Butuh provider LLM aktif (fail-closed).
-      if (args.isNotEmpty && args.first == 'memory') {
+      // GAP-6 (docs/42, docs/88, docs/95): `eval memory --questions` —
+      // subset LongMemEval-style via runLongMemEval (retrieval memori +
+      // jawaban terbatas-konteks + pencocokan normalisasi). Butuh provider
+      // LLM aktif (fail-closed). `--seed-facts` menanam fakta yang
+      // diketahui agar eval mandiri dan dapat direproduksi (docs/95 §2).
+      // Mode `--fixture` (harness bi-temporal deterministik) ditangani
+      // handler terpisah di bawah — jangan mencegatnya di sini (bug lama:
+      // branch ini selalu return sehingga `--fixture` mati).
+      if (args.isNotEmpty &&
+          args.first == 'memory' &&
+          (optValue(args.skip(1).toList(), '--questions')?.trim().isNotEmpty ??
+              false)) {
         final memArgs = args.skip(1).toList();
         final questionsPath = optValue(memArgs, '--questions');
         if (questionsPath == null || questionsPath.trim().isEmpty) {
@@ -1825,6 +1837,7 @@ Future<void> main(List<String> argv) async {
           exitCode = 2;
           return;
         }
+        final seedPath = optValue(memArgs, '--seed-facts');
         final topK =
             (int.tryParse(optValue(memArgs, '--topk') ?? '') ?? 8)
                 .clamp(1, 32);
@@ -1834,6 +1847,27 @@ Future<void> main(List<String> argv) async {
               'eval memory butuh provider LLM aktif (provider kosong/tidak sehat)');
           exitCode = 3;
           return;
+        }
+        LongMemEvalSeedReport? seedReport;
+        if (seedPath != null && seedPath.trim().isNotEmpty) {
+          try {
+            seedReport = await seedLongMemEvalFacts(
+              memory: rt.memory,
+              factsPath: seedPath.trim(),
+            );
+          } on FileSystemException catch (error) {
+            stderr.writeln('eval memory --seed-facts: ${error.message}');
+            exitCode = 2;
+            return;
+          }
+          if (seedReport.seeded == 0) {
+            stderr.writeln(
+                'eval memory: tidak ada fakta ter-seed (corrupt='
+                '${seedReport.corrupt}, failed=${seedReport.failed}) — '
+                'eval tanpa seed tidak bermakna, gagal-closed');
+            exitCode = 3;
+            return;
+          }
         }
         final questions = <LongMemEvalQuestion>[];
         for (final line in File(questionsPath.trim()).readAsLinesSync()) {
@@ -1859,10 +1893,14 @@ Future<void> main(List<String> argv) async {
             artifactDir.path,
             'longmemeval-'
             '${DateTime.now().toUtc().millisecondsSinceEpoch}.json');
+        final artifactJson = <String, dynamic>{
+          ...result.toJson(),
+          if (seedReport != null) 'seed': seedReport.toJson(),
+        };
         File(artifact).writeAsStringSync(
-            const JsonEncoder.withIndent('  ').convert(result.toJson()));
+            const JsonEncoder.withIndent('  ').convert(artifactJson));
         emit(
-            result.toJson(),
+            artifactJson,
             'eval memory (LongMemEval subset): ${result.correct}/'
             '${result.total} benar, laporan di $artifact');
         return;
@@ -2117,7 +2155,10 @@ Future<void> main(List<String> argv) async {
         String? opt(String key) => optValue(memArgs, key);
         final fixturePath = opt('--fixture');
         if (fixturePath == null || fixturePath.trim().isEmpty) {
-          stderr.writeln('eval memory membutuhkan --fixture <file.json>');
+          stderr.writeln(
+              'eval memory membutuhkan --questions <file.jsonl> (mode LLM + '
+              'memori runtime, docs/88) ATAU --fixture <file.json> (mode '
+              'temporal deterministik, docs/24)');
           exitCode = 2;
           return;
         }

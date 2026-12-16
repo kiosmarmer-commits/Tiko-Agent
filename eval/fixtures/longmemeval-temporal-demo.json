@@ -1,0 +1,54 @@
+{
+  "sessions": [
+    {
+      "id": "s1",
+      "at": "2026-11-01T09:00:00Z",
+      "facts": [
+        "Pengguna bekerja di PT Lama sebagai analis data.",
+        "Pengguna tinggal di Bandung.",
+        "Pengguna memakai laptop ThinkPad T14."
+      ]
+    },
+    {
+      "id": "s2",
+      "at": "2026-12-01T09:00:00Z",
+      "facts": [
+        "Pengguna pindah bekerja ke PT Baru sebagai engineer.",
+        "Pengguna mengadopsi kucing bernama Mochi."
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "tq-1",
+      "type": "knowledge_update",
+      "question": "di mana pengguna bekerja sekarang",
+      "expect_terms": ["PT Baru"],
+      "forbid_terms": ["PT Lama"],
+      "description": "fakta lama ter-supersede; jawaban harus PT Baru"
+    },
+    {
+      "id": "tq-2",
+      "type": "temporal_reasoning",
+      "question": "di mana pengguna bekerja pada awal November 2026",
+      "queried_at": "2026-11-05T09:00:00Z",
+      "expect_terms": ["PT Lama"],
+      "forbid_terms": ["PT Baru"],
+      "description": "point-in-time: pada November jawabannya PT Lama"
+    },
+    {
+      "id": "tq-3",
+      "type": "single_session_user",
+      "question": "pengguna tinggal di kota apa",
+      "expect_terms": ["Bandung"],
+      "description": "fakta tunggal lintas sesi"
+    },
+    {
+      "id": "tq-4",
+      "type": "abstention",
+      "question": "berapa gaji bulanan pengguna",
+      "expect_abstain": true,
+      "description": "tidak pernah dibahas — memori harus abstain"
+    }
+  ]
+}

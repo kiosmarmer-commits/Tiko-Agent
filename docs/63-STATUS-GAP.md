@@ -36,7 +36,7 @@ default.
 - [x] Eval keamanan content-plane sebagai gate (docs/65: `tiko eval suite --security`, gate 100% deterministik) — tool-plane deterministik (docs/65 §2) dan tool-plane via agent loop penuh (docs/72: 7 kasus deny/allow, gate gabungan 3 plane) selesai.
 - [x] Routing lanjutan gaya Portkey (docs/67: `routing.weighted_loadbalance`, `routing.rules`, `agent.retry_status_codes` — semua default off) — pengukuran distribusi trafik & dampak retry di staging belum.
 - [x] Semantic cache jawaban + guardrail jalur cascade (docs/68: `cascade.answer_cache` — dormant tanpa `memory.embed`; `cascade.guardrails` — PromptGuard input/output) — pengukuran hit-rate & latensi di staging belum; agent loop sengaja tidak di-cache.
-- [ ] Jalankan subset LongMemEval via `runLongMemEval`; catat angka di docs/24 (GAP-6).
+- [ ] Jalankan subset LongMemEval via `runLongMemEval`; catat angka di docs/24 (GAP-6). *(Kemajuan docs/95: kedua mode `eval memory` hidup — bug dispatch yang mematikan `--fixture` diperbaiki, `--seed-facts` menambah reproduktibilitas, baseline harness deterministik 50% tercatat di docs/24 §5; angka mode LLM/memori produksi diisi operator di host.)*
 - [ ] Bangun dataset distilasi pertama dari trajectory produksi (`distillTrajectories`, GAP-7). *(Kemajuan docs/94: tooling lengkap — `tiko eval distill --dir` + gerbang `--min-pairs` fail-closed + split train/val deterministik + `--validate`; dataset nyatanya sendiri dijalankan di host mengikuti runbook docs/94 §2 karena trajectory produksi tidak pernah ada di sandbox.)*
 - [ ] Baseline token: `tiko token-baseline` + `tiko bench` pada beban kerja representatif (docs/25 §R1). *(Kemajuan docs/89 §5: `tiko token-baseline` dijalankan deterministik — 175 tools ≈ 23.865 token, rata-rata 136/tool; `tiko bench` end-to-end butuh provider LLM aktif, belum dijalankan.)*
 
@@ -70,8 +70,10 @@ default.
   (docs/93); Qdrant didefer karena butuh embedding sisi klien. Retrieval
   multi-hop kini
   **ter-wiring** (docs/79: tool opt-in `memory_multihop`, EntityGraph
-  HippoRAG deterministik di atas fakta aktif); sisa: eval LongMemEval
-  angka (GAP-6).
+  HippoRAG deterministik di atas fakta aktif); runbook LongMemEval lengkap
+  (docs/95 — kedua mode `eval memory` hidup, `--seed-facts`, fixture demo,
+  baseline harness 50% tercatat docs/24 §5); sisa: angka mode LLM/memori
+  produksi di host.
 - Workflow memory dari trajectory sukses (arXiv 2409.07429) sebagai
   ekstensi `tiko skills distill` — **sudah implemented** sejak docs/32
   (`packages/agent_core/lib/src/skill_distill.dart`, CLI `tiko skills

@@ -1,0 +1,10 @@
+{"id": "lm-01", "question": "Siapa pemimpin Proyek Alpha?", "answer": "Rina"}
+{"id": "lm-02", "question": "Di region mana server produksi Tiko berjalan?", "answer": "asia-southeast"}
+{"id": "lm-03", "question": "Berapa budget bulanan tim data?", "answer": "50 juta rupiah"}
+{"id": "lm-04", "question": "Kapan rilis v2.0 dijadwalkan?", "answer": "15 maret 2026"}
+{"id": "lm-05", "question": "Tools apa yang dipakai tim QA untuk regresi UI?", "answer": "playwright"}
+{"id": "lm-06", "question": "Jam buka kantor cabang Bandung?", "answer": "8 pagi"}
+{"id": "lm-07", "question": "Siapa vendor pembayaran utama?", "answer": "midtrans"}
+{"id": "lm-08", "question": "Kapan rapat semua-hands diadakan?", "answer": "kamis"}
+{"id": "lm-09", "question": "Di mana dokumentasi API internal dihosting?", "answer": "wiki.internal.tiko.dev"}
+{"id": "lm-10", "question": "Apa bahasa pemrograman utama backend Tiko?", "answer": "dart"}
