@@ -1600,6 +1600,8 @@ class TikoConfig {
     this.toolSubsetK = 20,
     this.toolDescMaxChars = 0,
     this.skillDescMaxChars = 0,
+    this.skillSemantic = false,
+    this.skillSemanticThreshold = 0.82,
     this.teamMaxSlotChars = 0,
     this.teamReplanMax = 0,
     this.teamMailbox = false,
@@ -2394,6 +2396,16 @@ class TikoConfig {
   /// blok "Skills tersedia" (`agent.skill_desc_max_chars`).
   /// 0 (default) = off.
   final int skillDescMaxChars;
+
+  /// docs/104: matching semantik skill (`agent.skill_semantic`, default
+  /// off) — fallback [SkillRegistry.match] via kosinus embedder bila tidak
+  /// ada trigger substring yang cocok; butuh embedder aktif
+  /// (`memory.embed` atau fallback hashing offline).
+  final bool skillSemantic;
+
+  /// docs/104: ambang kosinus matching semantik skill
+  /// (`agent.skill_semantic_threshold`, default 0.82; di-clamp 0.5..0.99).
+  final double skillSemanticThreshold;
   /// Token-efficiency (docs/51): batas karakter per slot blackboard tim
   /// (`agent.team_max_slot_chars`). 0 (default) = off — output node penuh
   /// masuk konteks node hilir seperti sebelumnya. > 0 → slot besar jadi
@@ -4026,6 +4038,15 @@ class TikoConfig {
       toolSubsetK: intOf(agent['tool_subset_k'], 20),
       toolDescMaxChars: intOf(agent['tool_desc_max_chars'], 0),
       skillDescMaxChars: intOf(agent['skill_desc_max_chars'], 0),
+      skillSemantic: agent['skill_semantic'] is bool
+          ? agent['skill_semantic'] as bool
+          : false,
+      skillSemanticThreshold: () {
+        final raw = agent['skill_semantic_threshold'];
+        return raw is num && raw >= 0 && raw <= 1
+            ? raw.toDouble()
+            : 0.82;
+      }(),
       teamMaxSlotChars: intOf(agent['team_max_slot_chars'], 0),
       teamReplanMax: _teamReplanMax(agent['team_replan_max']),
       teamMailbox: agent['team_mailbox'] is! bool

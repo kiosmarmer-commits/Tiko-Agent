@@ -1054,6 +1054,19 @@ class TikoRuntime {
   /// tool_search; null → tool_search murni lexical (fail-closed).
   final Future<List<double>> Function(String text)? embedder;
 
+  /// docs/104 — matcher semantik skill (knob `agent.skill_semantic`,
+  /// default off): hanya aktif bila knob on DAN embedder tersedia;
+  /// null → fallback semantik dorman (matching trigger substring saja).
+  SkillSemanticMatcher? get _skillSemanticMatcher {
+    if (!config.skillSemantic) return null;
+    final embed = embedder;
+    if (embed == null) return null;
+    return SkillSemanticMatcher(
+      embed: (text) async => embed(text),
+      threshold: config.skillSemanticThreshold,
+    );
+  }
+
   /// A2UI surface bridge (Fase E): state + store + event surface.* dan
   /// validasi aksi anti-replay untuk POST /v1/ui/actions.
   late final A2uiToolBridge a2ui;
@@ -5315,6 +5328,7 @@ class TikoRuntime {
           memory: memory,
           sessions: sessions,
           skillRegistry: skills,
+          skillSemanticMatcher: _skillSemanticMatcher,
           expander: ContextExpander(workspaceRoot: workspace),
           toolFilter: toolFilter,
           // P1-2: Use the explicit personaPrompt parameter if provided,

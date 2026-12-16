@@ -342,6 +342,7 @@ class RuntimeContext extends ContextBuilder {
     required super.memory,
     super.sessions,
     super.skillRegistry,
+    super.skillSemanticMatcher,
     super.expander,
     this.toolFilter,
     this.personaPrompt,

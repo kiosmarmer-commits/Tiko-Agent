@@ -126,6 +126,7 @@ export 'src/render_ui_tool.dart';
 export 'src/render_a2ui_tool.dart';
 export 'src/script_repair.dart';
 export 'src/skill_local_install.dart';
+export 'src/skill_loader.dart';
 export 'src/termux_tool.dart';
 export 'src/file_safety.dart';
 export 'src/lightpanda_browser_tool.dart';
