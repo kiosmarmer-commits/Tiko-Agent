@@ -12,6 +12,7 @@
 library;
 
 import 'context_builder.dart';
+import 'tiktoken.dart';
 import 'usage_anchor.dart';
 
 class ContextBreakdownResult {
@@ -78,25 +79,33 @@ class ContextBreakdown {
     int imageCost = defaultImageTokenCost,
   }) {
     final systemPromptTokens = _textTokens(ctx.systemPrompt);
-    var toolChars = 0;
+    final toolSpecText = StringBuffer();
     for (final t in ctx.tools) {
-      toolChars += '${t.name}${t.description}'.length;
-      toolChars += '${t.inputSchema}'.length;
+      toolSpecText
+        ..write(t.name)
+        ..write(t.description)
+        ..write(t.inputSchema);
     }
-    final toolDefinitionsTokens = toolChars ~/ 4;
-    var conversationChars = 0;
+    final toolDefinitionsTokens = TokenCounter.count(toolSpecText.toString());
+    final conversationText = StringBuffer();
     var imageCount = 0;
     for (final m in ctx.messages) {
-      conversationChars += m.content.length;
+      conversationText.write(m.content);
       if (m.toolCalls != null) {
         for (final c in m.toolCalls!) {
-          conversationChars += c.name.length + c.id.length;
-          c.args.forEach((k, v) => conversationChars += k.length + '$v'.length);
+          conversationText
+            ..write(c.name)
+            ..write(c.id);
+          c.args.forEach((k, v) {
+            conversationText
+              ..write(k)
+              ..write('$v');
+          });
         }
       }
       imageCount += m.images?.length ?? 0;
     }
-    final conversationTokens = conversationChars ~/ 4;
+    final conversationTokens = TokenCounter.count(conversationText.toString());
     final imageTokens = imageCount * imageCost;
     final estimateTotal =
         systemPromptTokens + toolDefinitionsTokens + conversationTokens + imageTokens;
@@ -125,7 +134,7 @@ class ContextBreakdown {
     );
   }
 
-  static int _textTokens(String text) => text.length ~/ 4;
+  static int _textTokens(String text) => TokenCounter.count(text);
 
   /// Render baris `/context` — kategori opsional nol-token dihilangkan,
   /// `conversation` selalu tampil (Hermes `_ALWAYS_REPORTED`).

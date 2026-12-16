@@ -2,6 +2,7 @@ import 'compaction_events.dart';
 import 'interfaces.dart';
 import 'context_builder.dart';
 import 'models.dart';
+import 'tiktoken.dart';
 
 /// Statistik satu kali kandidat kompresi konteks diperiksa. [compacted] true
 /// berarti riwayat benar-benar dipangkas; false berarti ctx dilewati apa
@@ -296,6 +297,7 @@ class Compactor {
     var prunedCount = 0;
     final prunedByTool = <String, int>{};
     final charsBefore = messages.fold<int>(0, (s, m) => s + m.content.length);
+    final tokensBeforePrune = messages.fold<int>(0, (s, m) => s + TokenCounter.count(m.content));
     final next = List<ChatMessage>.from(messages);
     for (final i in prunable) {
       final m = next[i];
@@ -319,6 +321,7 @@ class Compactor {
     }
     if (prunedCount == 0) return ctx;
     final charsAfter = next.fold<int>(0, (s, m) => s + m.content.length);
+    final tokensAfterPrune = next.fold<int>(0, (s, m) => s + TokenCounter.count(m.content));
     final stats = ToolResultPruneStats(
       pruned: true,
       pruneCount: prunedCount,
@@ -333,8 +336,8 @@ class Compactor {
         trigger: 'turn_start_threshold',
         method: 'deterministic_prune',
         outcome: 'committed',
-        tokensBefore: charsBefore ~/ 4,
-        tokensAfter: charsAfter ~/ 4,
+        tokensBefore: tokensBeforePrune,
+        tokensAfter: tokensAfterPrune,
         messagesBefore: messages.length,
         messagesAfter: next.length,
         durationMs: watch.elapsedMilliseconds,
@@ -408,8 +411,8 @@ class Compactor {
     String trigger = 'turn_start_threshold',
   }) async {
     if (!enabled) return ctx;
-    final chars = ctx.messages.fold<int>(0, (s, m) => s + m.content.length);
-    final estTokensBefore = chars ~/ 4;
+    final estTokensBefore =
+        ctx.messages.fold<int>(0, (s, m) => s + TokenCounter.count(m.content));
     // `force` (Hermes `conversation_compression_manual.py`): kompresi manual
     // /compact melewati ambang otomatis — user meminta, kompaksi jalan.
     if (!force && estTokensBefore < maxSoftTokens * thresholdRatio) return ctx;
@@ -488,7 +491,7 @@ class Compactor {
     if (clearAtLeastTokens > 0) {
       final summaryBudget = summarizer != null
           ? 800
-          : _naiveSummary(dropped).length ~/ 4;
+          : TokenCounter.count(_naiveSummary(dropped));
       final savings = _estTokens(dropped) - summaryBudget;
       if (savings < clearAtLeastTokens) {
         emitSkipped('clear_at_least');
@@ -510,7 +513,7 @@ class Compactor {
         : '$summary\nFile/path terakhir yang disentuh (dipulihkan otomatis): '
             '${recoveredPaths.join(', ')}';
     final retained = [...rules, ...keep];
-    final estTokensAfter = summaryText.length ~/ 4 + _estTokens(retained);
+    final estTokensAfter = TokenCounter.count(summaryText) + _estTokens(retained);
 
     final compacted = <ChatMessage>[
       ChatMessage(
@@ -616,7 +619,7 @@ class Compactor {
   }
 
   int _estTokens(List<ChatMessage> messages) =>
-      messages.fold<int>(0, (s, m) => s + m.content.length ~/ 4);
+      messages.fold<int>(0, (s, m) => s + TokenCounter.count(m.content));
 
   /// Pola path file/direktori untuk recovery (R6): absolut, relatif ber-folder,
   /// atau ~/ — cukup deterministic untuk heuristik re-inject, bukan parser

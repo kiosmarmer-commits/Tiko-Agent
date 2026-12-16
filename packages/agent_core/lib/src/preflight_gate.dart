@@ -18,6 +18,7 @@
 import 'compactor.dart';
 import 'context_builder.dart';
 import 'interfaces.dart';
+import 'tiktoken.dart';
 import 'usage_anchor.dart';
 
 /// Gerbang pra-API untuk satu turn; state `lastPressure` di-reset tiap
@@ -65,24 +66,36 @@ class PreflightGate {
       );
       if (anchored != null) return anchored;
     }
-    var chars = ctx.systemPrompt.length;
+    var tokens = TokenCounter.count(ctx.systemPrompt);
     for (final m in ctx.messages) {
-      chars += m.content.length;
+      tokens += TokenCounter.count(m.content);
       if (m.images != null) {
-        chars += m.images!.length * imageCost * 4;
+        tokens += m.images!.length * imageCost;
       }
       if (m.toolCalls != null) {
+        final callText = StringBuffer();
         for (final c in m.toolCalls!) {
-          chars += c.name.length + c.id.length;
-          c.args.forEach((k, v) => chars += k.length + '$v'.length);
+          callText
+            ..write(c.name)
+            ..write(c.id);
+          c.args.forEach((k, v) {
+            callText
+              ..write(k)
+              ..write('$v');
+          });
         }
+        tokens += TokenCounter.count(callText.toString());
       }
     }
+    final toolText = StringBuffer();
     for (final t in ctx.tools) {
-      chars += '${t.name}${t.description}'.length;
-      chars += '${t.inputSchema}'.length;
+      toolText
+        ..write(t.name)
+        ..write(t.description)
+        ..write(t.inputSchema);
     }
-    return chars ~/ 4;
+    tokens += TokenCounter.count(toolText.toString());
+    return tokens;
   }
 
   /// Ambang kompresor yang sama dipakai [Compactor.maybeCompact].

@@ -1126,6 +1126,17 @@ class TikoRuntime {
     final dataDir = abs(cfg.dataDir);
     await Directory(dataDir).create(recursive: true);
 
+    // docs/99 — tokenizer BPE (tiktoken): muat vocab bila tersedia
+    // (env `TIKO_TOKENIZER_FILE` atau `data/tokenizer/cl100k_base.tiktoken`).
+    // Fail-open: tanpa file, semua pemakaian token tetap heuristik chars~/4.
+    final tokenizerPath = (env ?? Platform.environment)['TIKO_TOKENIZER_FILE'] ??
+        p.join(dataDir, 'tokenizer', 'cl100k_base.tiktoken');
+    try {
+      await TokenCounter.tryLoad(tokenizerPath);
+    } catch (_) {
+      // best-effort
+    }
+
     // gateway.env (hasil `tiko setup --interactive`) dimuat otomatis agar
     // SecretRef `env:VAR` resolves tanpa perlu `source` manual. Environment
     // proses (shell/export atau param [env]) tetap menang.

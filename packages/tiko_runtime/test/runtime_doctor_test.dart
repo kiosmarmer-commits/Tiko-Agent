@@ -79,6 +79,11 @@ void main() {
     final checks = await runtime.doctor(localProbe: () async => const []);
     final env = checks.firstWhere((check) => check.name == 'env_manifest');
     expect(env.status, CheckStatus.ok);
+
+    // docs/99 — check tokenizer baru: heuristik bila vocab belum dipasang.
+    final tokenizer = checks.firstWhere((check) => check.name == 'tokenizer');
+    expect(tokenizer.status, CheckStatus.warn);
+    expect(tokenizer.detail, contains('heuristik'));
   });
 
   test('doctor: tanpa provider + server lokal terdeteksi → saran tiko setup (docs/98)', () async {
