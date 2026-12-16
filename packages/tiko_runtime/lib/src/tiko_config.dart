@@ -1662,6 +1662,7 @@ class TikoConfig {
     this.cascadeAnswerCacheTtlMinutes = 60,
     this.cascadeGuardrails = false,
     this.agentNlToSql = false,
+    this.agentRagDedup = false,
     this.agentErrorRecall = true,
     this.agentInteroception = true,
     this.agentSubgoalContract = true,
@@ -2310,6 +2311,13 @@ class TikoConfig {
   /// auxiliar lalu eksekusi via db_search (allowlist `db_search_paths`
   /// tetap berlaku). Menambah biaya satu panggilan LLM per pemanggilan.
   final bool agentNlToSql;
+
+  /// Dedup near-duplicate dokumen RAG (docs/103, `agent.rag_dedup`,
+  /// default false): MinHash+LSH datasketch-parity — dokumen yang hampir
+  /// identik dengan dokumen terdaftar dilewati saat ingest (hemat storage,
+  /// cegah bias retrieval). Fail-open: dokumen pendek tidak pernah dianggap
+  /// duplikat.
+  final bool agentRagDedup;
 
   /// Fase F3 — auto-recall error memory (`agent.error_recall`, default true):
   /// ContextBuilder menarik maks 3 kecocokan dari ErrorMemoryStore per turn
@@ -4225,6 +4233,9 @@ class TikoConfig {
       agentNlToSql:
           root['agent'] is YamlMap &&
               (root['agent'] as YamlMap)['nl_to_sql'] == true,
+      agentRagDedup:
+          root['agent'] is YamlMap &&
+              (root['agent'] as YamlMap)['rag_dedup'] == true,
       agentErrorRecall: root['agent'] is YamlMap
           ? (root['agent'] as YamlMap)['error_recall'] != false
           : true,

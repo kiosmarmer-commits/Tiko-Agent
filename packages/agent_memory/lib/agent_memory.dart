@@ -2,6 +2,8 @@ library;
 
 export 'src/in_memory_store.dart';
 export 'src/entity_graph.dart';
+export 'src/langextract.dart';
+export 'src/minhash_dedup.dart';
 export 'src/vector_index.dart';
 export 'src/native_blas.dart';
 export 'src/persistent_store.dart';

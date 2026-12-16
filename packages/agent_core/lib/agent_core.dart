@@ -54,6 +54,8 @@ export 'src/conditional_routing.dart';
 export 'src/llm_response_cache.dart';
 export 'src/prompt_compressor.dart';
 export 'src/semantic_router.dart';
+export 'src/bootstrap_few_shot.dart';
+export 'src/role_play.dart';
 export 'src/router_eval.dart';
 export 'src/loop_detector.dart';
 export 'src/retry_strategy.dart';

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+import 'langextract.dart';
+
 /// F29 — memori graf entitas ala HippoRAG (arXiv 2405.14831) untuk
 /// retrieval **multi-hop** di atas fakta teks biasa.
 ///
@@ -394,5 +396,26 @@ class EntityGraphMemory {
     }
     _dirty = true;
     save();
+  }
+
+  /// Ingest teks bebas ala langextract (docs/103): teks dipecah per
+  /// kalimat ter-grounding ([extractGroundedEntities]), kalimat dengan
+  /// **>= 2 entitas** diindeks sebagai fakta id `<source>#<sentenceId>`
+  /// (relasi ko-okurensi butuh dua simpul). Return jumlah fakta
+  /// terindeks. Idempoten per source (fakta sama id-nya sama).
+  int ingestText(String text, {String source = 'text'}) {
+    var n = 0;
+    for (final s in groundedSentences(text)) {
+      final entities = extractGroundedEntities(s.text);
+      if (entities.length < 2) continue;
+      final fact = Fact(
+        id: '${source}#${s.id}',
+        text: s.text,
+        kind: 'fact',
+      );
+      if (indexFact(fact).length >= 2) n++;
+    }
+    if (_dirty) save();
+    return n;
   }
 }
