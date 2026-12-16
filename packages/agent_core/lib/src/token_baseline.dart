@@ -13,6 +13,7 @@ library;
 import 'dart:convert';
 
 import 'models.dart';
+import 'tiktoken.dart';
 
 /// Estimasi token untuk satu tool dalam payload tools/list.
 class ToolTokenEntry {
@@ -73,7 +74,7 @@ class ToolTokenBaseline {
 
   /// Payload tools yang dikirim ke model: name + description + inputSchema.
   static int estimateTokens(ToolSpec spec) =>
-      jsonEncode(spec.toJson()).length ~/ 4;
+      TokenCounter.count(jsonEncode(spec.toJson()));
 
   /// Ukur sekumpulan [specs]. Hasil stabil (urut abjad) agar bisa
   /// disnapshot/diff antar-commit.
@@ -86,9 +87,10 @@ class ToolTokenBaseline {
     var totalChars = 0;
     var totalTokens = 0;
     for (final spec in sorted) {
-      final chars = jsonEncode(spec.toJson()).length;
+      final payload = jsonEncode(spec.toJson());
+      final chars = payload.length;
       totalChars += chars;
-      final tokens = chars ~/ 4;
+      final tokens = TokenCounter.count(payload);
       totalTokens += tokens;
       entries.add(
         ToolTokenEntry(name: spec.name, tokens: tokens, chars: chars),

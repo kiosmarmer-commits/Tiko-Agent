@@ -9,6 +9,7 @@ import 'compaction_events.dart';
 import 'context_builder.dart';
 import 'interfaces.dart';
 import 'models.dart';
+import 'tiktoken.dart';
 
 /// Prefix ringkasan — identik dengan [Compactor._summaryPrefix] agar marker
 /// dikenali sebagai pesan ringkasan (bukan pesan aturan) di kompresi batch.
@@ -104,7 +105,7 @@ class MicroCompactor {
     return body;
   }
 
-  int _estTokens(String s) => s.length ~/ 4;
+  int _estTokens(String s) => TokenCounter.count(s);
 
   /// Satu pass micro-compaction atas [ctx]. Return ctx baru bila ada exchange
   /// yang diserap; ctx asli bila tidak ada perubahan (fail-open).
@@ -144,6 +145,7 @@ class MicroCompactor {
     final absorbed = <int>{};
     var exchangeCount = 0;
     var absorbedChars = 0;
+    var absorbedTokensBefore = 0;
     var usedLlm = false;
     var cursor = _cursor;
     while (cursor < tailStart) {
@@ -161,6 +163,7 @@ class MicroCompactor {
       for (var i = start; i < end; i++) {
         absorbed.add(i);
         absorbedChars += messages[i].content.length;
+        absorbedTokensBefore += TokenCounter.count(messages[i].content);
       }
       exchangeCount++;
       usedLlm = usedLlm || summarizer != null;
@@ -171,7 +174,8 @@ class MicroCompactor {
       return ctx;
     }
 
-    final tokensBefore = messages.fold<int>(0, (s, m) => s + m.content.length) ~/ 4;
+    final tokensBefore =
+        messages.fold<int>(0, (s, m) => s + TokenCounter.count(m.content));
     final outLen = messages.length - absorbed.length + 1;
     try {
       onCompactionEvent?.call(CompactionEvent(
@@ -180,7 +184,8 @@ class MicroCompactor {
         method: usedLlm ? 'llm_summary' : 'deterministic_fallback',
         outcome: 'committed',
         tokensBefore: tokensBefore,
-        tokensAfter: (tokensBefore - absorbedChars ~/ 4) + _rollingSummary.length ~/ 4,
+        tokensAfter:
+            (tokensBefore - absorbedTokensBefore) + TokenCounter.count(_rollingSummary),
         messagesBefore: messages.length,
         messagesAfter: outLen,
         durationMs: 0,

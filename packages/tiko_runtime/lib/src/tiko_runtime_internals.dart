@@ -238,6 +238,21 @@ extension TikoRuntimeDoctor on TikoRuntime {
       }
     }
 
+    // docs/99 — status tokenizer: BPE presisi vs heuristik chars~/4.
+    TokenCounter.bpeActive
+        ? out.add(DoctorCheck(
+            'tokenizer',
+            CheckStatus.ok,
+            'BPE cl100k aktif (${TokenCounter.source})',
+          ))
+        : out.add(const DoctorCheck(
+            'tokenizer',
+            CheckStatus.warn,
+            'heuristik chars~/4 — letakkan vocab di data/tokenizer/'
+                'cl100k_base.tiktoken (unduh sekali dari OpenAI) atau set '
+                'env TIKO_TOKENIZER_FILE',
+          ));
+
     // Fase F8.4 — toolchain registry: ketersediaan interpreter/compiler 100
     // bahasa + arah provisioning (apt atau manual) untuk `tiko doctor --fix`.
     final toolchains = toolchainPlan ?? buildToolchainPlan();

@@ -27,6 +27,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'models.dart';
+import 'tiktoken.dart';
 
 /// Harga token per-gambar default sebelum kalibrasi dari usage nyata
 /// (Hermes `image_token_cost.DEFAULT_IMAGE_TOKEN_COST`).
@@ -38,15 +39,23 @@ int estimateMessageTokensRough(
   ChatMessage m, {
   int imageCost = defaultImageTokenCost,
 }) {
-  var chars = m.content.length;
+  var tokens = TokenCounter.count(m.content);
   final calls = m.toolCalls;
   if (calls != null) {
+    final callText = StringBuffer();
     for (final c in calls) {
-      chars += c.name.length + c.id.length;
-      c.args.forEach((k, v) => chars += k.length + '$v'.length);
+      callText
+        ..write(c.name)
+        ..write(c.id);
+      c.args.forEach((k, v) {
+        callText
+          ..write(k)
+          ..write('$v');
+      });
     }
+    tokens += TokenCounter.count(callText.toString());
   }
-  return chars ~/ 4 + (m.images?.length ?? 0) * imageCost;
+  return tokens + (m.images?.length ?? 0) * imageCost;
 }
 
 /// Estimasi kasar token daftar pesan (pra-flight saja).
