@@ -320,6 +320,34 @@ const Map<String, ProviderPreset> providerPresets = {
     baseUrl: 'http://127.0.0.1:8000/v1',
     contextLength: 32768,
   ),
+  // Server lokal OpenAI-compat populer (docs/97). Semuanya tanpa
+  // defaultModel — model tergantung apa yang diunduh/di-serve user, jadi
+  // config wajib mengisi `model` (fail-closed oleh validasi provider).
+  'jan': ProviderPreset(
+    id: 'jan',
+    baseUrl: 'http://127.0.0.1:1337/v1',
+    contextLength: 32768,
+  ),
+  'gpt4all': ProviderPreset(
+    id: 'gpt4all',
+    baseUrl: 'http://127.0.0.1:4891/v1',
+    contextLength: 8192,
+  ),
+  'localai': ProviderPreset(
+    id: 'localai',
+    baseUrl: 'http://127.0.0.1:8080/v1',
+    contextLength: 32768,
+  ),
+  'sglang': ProviderPreset(
+    id: 'sglang',
+    baseUrl: 'http://127.0.0.1:30000/v1',
+    contextLength: 32768,
+  ),
+  'mlx_lm': ProviderPreset(
+    id: 'mlx_lm',
+    baseUrl: 'http://127.0.0.1:8080/v1',
+    contextLength: 32768,
+  ),
 };
 
 /// Looks up a preset by id (case-insensitive, `-`/`_` equivalent).

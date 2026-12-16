@@ -26,8 +26,28 @@ void main() {
       expect(findProviderPreset(''), isNull);
     });
 
+    test('preset lokal OpenAI-compat tersedia (docs/97)', () {
+      const expected = <String, String>{
+        'jan': 'http://127.0.0.1:1337/v1',
+        'gpt4all': 'http://127.0.0.1:4891/v1',
+        'localai': 'http://127.0.0.1:8080/v1',
+        'sglang': 'http://127.0.0.1:30000/v1',
+        'mlx_lm': 'http://127.0.0.1:8080/v1',
+      };
+      expected.forEach((id, baseUrl) {
+        final preset = findProviderPreset(id);
+        expect(preset, isNotNull, reason: 'preset $id harus ada');
+        expect(preset!.baseUrl, baseUrl);
+        expect(preset.transport, 'chat_completions');
+        expect(preset.defaultModel, isNull,
+            reason: 'preset lokal tanpa model default — model diisi user');
+      });
+      // alias dash-underscore sama seperti preset lain
+      expect(findProviderPreset('mlx-lm')!.id, 'mlx_lm');
+    });
+
     test('catalog mencakup 30+ preset', () {
-      expect(providerPresets.length, greaterThanOrEqualTo(30));
+      expect(providerPresets.length, greaterThanOrEqualTo(35));
     });
   });
 
