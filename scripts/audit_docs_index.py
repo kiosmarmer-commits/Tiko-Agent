@@ -22,8 +22,8 @@ import os
 import re
 import sys
 
-NUMBERED = re.compile(r'^\d{2}-.+\.md$')
-REFERENCE = re.compile(r'\b\d{2}-[A-Za-z0-9._-]+\.md\b')
+NUMBERED = re.compile(r'^\d{2,3}-.+\.md$')
+REFERENCE = re.compile(r'\b\d{2,3}-[A-Za-z0-9._-]+\.md\b')
 TABLE_ROW = re.compile(r'^\s*\|')
 INDEX_NAME = '00-INDEX.md'
 EXCLUDE_DIRS = {'.git', 'build', '__pycache__'}
