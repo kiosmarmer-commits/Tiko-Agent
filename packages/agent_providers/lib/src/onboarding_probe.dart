@@ -244,10 +244,121 @@ abstract final class OnboardingProbe {
   static String _trimSlash(String value) =>
       value.endsWith('/') ? value.substring(0, value.length - 1) : value;
 
-  /// Rekomendasi mode keamanan: runtime lokal (mock / Ollama) aman untuk
-  /// `auto`; endpoint cloud (API key dikirim keluar) lebih bijak `guided`.
+
+
+  /// Endpoint lokal baku — port default resmi tiap server (docs/98 §2).
+  /// Port 8080 dipakai bersama llama-server/LocalAI/MLX-LM; dipetakan ke
+  /// `localai` dengan [LocalEndpoint.note] ambigu — wizard tetap menyarankan
+  /// penyesuaian `type`/`base_url` bila servernya ternyata yang lain.
+  static const List<LocalEndpoint> localEndpoints = [
+    LocalEndpoint(
+      type: 'ollama_native',
+      label: 'Ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+    ),
+    LocalEndpoint(
+      type: 'lmstudio',
+      label: 'LM Studio',
+      baseUrl: 'http://127.0.0.1:1234/v1',
+    ),
+    LocalEndpoint(
+      type: 'jan',
+      label: 'Jan',
+      baseUrl: 'http://127.0.0.1:1337/v1',
+    ),
+    LocalEndpoint(
+      type: 'gpt4all',
+      label: 'GPT4All',
+      baseUrl: 'http://127.0.0.1:4891/v1',
+    ),
+    LocalEndpoint(
+      type: 'vllm',
+      label: 'vLLM',
+      baseUrl: 'http://127.0.0.1:8000/v1',
+    ),
+    LocalEndpoint(
+      type: 'sglang',
+      label: 'SGLang',
+      baseUrl: 'http://127.0.0.1:30000/v1',
+    ),
+    LocalEndpoint(
+      type: 'localai',
+      label: 'LocalAI',
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      note: 'port 8080 juga dipakai llama-server/MLX-LM — '
+          'sesuaikan type bila servernya berbeda',
+    ),
+  ];
+
+  /// Deteksi semua server lokal yang sedang berjalan: probe paralel ke
+  /// [localEndpoints], hanya yang merespons yang dikembalikan (fail-open
+  /// per endpoint via [OnboardingProbe.probe] — tidak pernah throw).
+  /// Dipakai wizard onboarding (kandidat otomatis) dan `tiko doctor`
+  /// (saran saat belum ada provider). HTTP di-inject agar testable.
+  static Future<List<(OnboardingSuggestion, List<String>)>> probeLocalServers({
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    final outcomes = await Future.wait([
+      for (final endpoint in localEndpoints)
+        probe(
+          providerType: endpoint.type,
+          baseUrl: endpoint.baseUrl,
+          client: client,
+          timeout: timeout,
+        ).then((outcome) => (endpoint, outcome)),
+    ]);
+    final found = <(OnboardingSuggestion, List<String>)>[];
+    for (final (endpoint, outcome) in outcomes) {
+      if (!outcome.ok) continue;
+      found.add((
+        OnboardingSuggestion(
+          providerType: endpoint.type,
+          label: endpoint.label,
+          reason: 'endpoint ${endpoint.baseUrl} merespons'
+              '${endpoint.note == null ? '' : ' — ${endpoint.note}'}',
+        ),
+        outcome.models,
+      ));
+    }
+    return found;
+  }
+
+  /// Rekomendasi mode keamanan: runtime lokal (mock / Ollama / preset lokal
+  /// docs/97 — tidak ada data keluar jaringan) aman untuk `auto`; endpoint
+  /// cloud (API key dikirim keluar) lebih bijak `guided`.
   static String recommendSecurityMode(String providerType) =>
-      (providerType == 'mock' || providerType == 'ollama_native' || providerType == 'ollama')
+      const {
+        'mock',
+        'ollama',
+        'ollama_native',
+        'llamacpp',
+        'lmstudio',
+        'vllm',
+        'jan',
+        'gpt4all',
+        'localai',
+        'sglang',
+        'mlx_lm',
+      }.contains(providerType)
           ? 'auto'
           : 'guided';
+}
+
+/// Satu endpoint server lokal baku untuk [OnboardingProbe.probeLocalServers]:
+/// daftar port default resmi tiap server (docs/97/98).
+class LocalEndpoint {
+  const LocalEndpoint({
+    required this.type,
+    required this.label,
+    required this.baseUrl,
+    this.note,
+  });
+
+  final String type;
+  final String label;
+  final String baseUrl;
+
+  /// Catatan ambigu (mis. port 8080 dipakai bersama tiga server).
+  final String? note;
 }

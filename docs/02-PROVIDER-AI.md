@@ -25,6 +25,8 @@
 
 Semua adapter HTTP mewarisi lapisan yang sama: circuit breaker, bounded error body, retry/backoff, usage token, dan image passthrough untuk provider vision (docs/12 fase 7–9). Daftar ringkas adapter juga tampil via `tiko models`/ModelDiscovery (OpenAI-compat `GET {base}/models`, Ollama `/api/tags`).
 
+Wizard `tiko setup` dan `tiko doctor` mendeteksi server lokal yang menyala via `OnboardingProbe.probeLocalServers` (7 endpoint baku: Ollama 11434, LM Studio 1234, Jan 1337, GPT4All 4891, vLLM 8000, SGLang 30000, LocalAI/llama-server/MLX-LM 8080) — tipe lokal ber-preset tidak memerlukan API key (docs/98).
+
 Adapter HTTP ada di `packages/agent_providers`; dependency langsung package tersebut adalah `http`, bukan `openai_dart`, `ollama_dart`, `anthropic_sdk_dart`, atau `googleai_dart`. Jangan menambahkan SDK ke registri dependency sebagai dependency runtime tanpa mengubah manifest.
 
 `providers.default_chat` harus menunjuk ke provider yang didefinisikan dan enabled. Template `config/agent.yaml` menggunakan `mock` agar setup awal tidak membutuhkan API key atau server lokal.

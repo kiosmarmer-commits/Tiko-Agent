@@ -31,6 +31,7 @@ void main() {
       probe: ({required providerType, baseUrl, apiKey}) async =>
           const ProbeOutcome(ok: true, detail: 'ok', probed: false),
       probeOllama: () async => null,
+      probeLocalServers: () async => const [],
       checkDependencies: (commands) async => [
         for (final command in commands)
           DependencyReport(command: command, found: command == 'git'),
@@ -58,9 +59,51 @@ void main() {
       expect(File(path.join(dataDir(), 'gateway.env')).existsSync(), isTrue);
     });
 
-    test('env OPENAI_API_KEY terdeteksi: pakai dari environment, model live',
+    test('server lokal terdeteksi (LM Studio): tanpa API key, security auto (docs/98)',
         () async {
       final out = StringBuffer();
+      final code = await runSetupWizard(
+        configPath: configPath(),
+        force: false,
+        prompts: scripted(['', '', '', '', '', '', '', '', '', 'y'], out),
+        environment: const {},
+        deps: SetupWizardDeps(
+          probe: ({required providerType, baseUrl, apiKey}) async {
+            return const ProbeOutcome(
+              ok: true,
+              detail: 'endpoint merespons — 1 model',
+              models: ['m-lokal'],
+            );
+          },
+          probeOllama: () async => null,
+          probeLocalServers: () async => [
+            (
+              const OnboardingSuggestion(
+                providerType: 'lmstudio',
+                label: 'LM Studio',
+                reason: 'endpoint http://127.0.0.1:1234/v1 merespons',
+              ),
+              ['m-lokal'],
+            ),
+          ],
+          checkDependencies: (commands) async => [
+            for (final c in commands) DependencyReport(command: c, found: true),
+          ],
+        ),
+        out: out,
+      );
+      expect(code, 0, reason: out.toString());
+      final config = File(configPath()).readAsStringSync();
+      expect(config, contains('type: "lmstudio"'));
+      expect(config, contains('model: "m-lokal"'));
+      expect(config, isNot(contains('api_key')));
+      expect(config, contains('mode: "auto"'));
+      expect(out.toString(), contains('LM Studio (lmstudio)'));
+      expect(envBody(), isNot(contains('API_KEY')));
+    });
+
+    test('env OPENAI_API_KEY terdeteksi: pakai dari environment, model live',
+        () async {      final out = StringBuffer();
       String? probedKey;
       final code = await runSetupWizard(
         configPath: configPath(),
@@ -80,6 +123,7 @@ void main() {
             );
           },
           probeOllama: () async => null,
+          probeLocalServers: () async => const [],
           checkDependencies: (commands) async =>
               [for (final c in commands) DependencyReport(command: c, found: true)],
         ),
@@ -117,6 +161,7 @@ void main() {
                 detail: 'HTTP 401 — periksa API key provider ini',
               ),
           probeOllama: () async => null,
+          probeLocalServers: () async => const [],
           checkDependencies: (commands) async =>
               [for (final c in commands) DependencyReport(command: c, found: false)],
         ),
@@ -145,6 +190,7 @@ void main() {
                 detail: 'timeout menghubungi OpenAI',
               ),
           probeOllama: () async => null,
+          probeLocalServers: () async => const [],
           checkDependencies: (commands) async =>
               [for (final c in commands) DependencyReport(command: c, found: true)],
         ),

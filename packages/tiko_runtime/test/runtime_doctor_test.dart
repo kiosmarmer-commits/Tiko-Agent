@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:agent_providers/agent_providers.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
 void main() {
@@ -26,7 +27,7 @@ void main() {
     addTearDown(runtime.approvals.close);
     addTearDown(runtime.events.close);
 
-    final checks = await runtime.doctor();
+    final checks = await runtime.doctor(localProbe: () async => const []);
     final names = checks.map((check) => check.name).toSet();
 
     expect(checks.any((check) => check.name.startsWith('config ')), isTrue);
@@ -59,7 +60,7 @@ void main() {
     addTearDown(runtime.approvals.close);
     addTearDown(runtime.events.close);
 
-    final checks = await runtime.doctor();
+    final checks = await runtime.doctor(localProbe: () async => const []);
     final env = checks.firstWhere((check) => check.name == 'env_manifest');
     expect(env.status, CheckStatus.warn);
     expect(env.detail, contains('biner-tidak-ada-doctor-xyz'));
@@ -75,8 +76,36 @@ void main() {
     addTearDown(runtime.approvals.close);
     addTearDown(runtime.events.close);
 
-    final checks = await runtime.doctor();
+    final checks = await runtime.doctor(localProbe: () async => const []);
     final env = checks.firstWhere((check) => check.name == 'env_manifest');
     expect(env.status, CheckStatus.ok);
+  });
+
+  test('doctor: tanpa provider + server lokal terdeteksi → saran tiko setup (docs/98)', () async {
+    final temp = await Directory.systemTemp.createTemp('tiko_doctor_local_');
+    addTearDown(() => temp.delete(recursive: true));
+    final config = File('${temp.path}/broken.yaml');
+    await config.writeAsString('workspace: .\nstorage: [this is not valid: yaml');
+
+    final runtime = await TikoRuntime.create(configPath: config.path, allowInvalidConfig: true);
+    addTearDown(runtime.approvals.close);
+    addTearDown(runtime.events.close);
+
+    final checks = await runtime.doctor(
+      localProbe: () async => [
+        (
+          const OnboardingSuggestion(
+            providerType: 'lmstudio',
+            label: 'LM Studio',
+            reason: 'endpoint http://127.0.0.1:1234/v1 merespons',
+          ),
+          ['qwen2.5-7b-instruct'],
+        ),
+      ],
+    );
+    final provider = checks.firstWhere((check) => check.name == 'provider');
+    expect(provider.status, CheckStatus.warn);
+    expect(provider.detail, contains('LM Studio (lmstudio)'));
+    expect(provider.detail, contains('tiko setup'));
   });
 }
