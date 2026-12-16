@@ -14,21 +14,32 @@ typedef SetupProbeFn = Future<ProbeOutcome> Function({
 typedef SetupLocalOllamaFn =
     Future<(OnboardingSuggestion, List<String>)?> Function();
 
+typedef SetupLocalServersFn =
+    Future<List<(OnboardingSuggestion, List<String>)>> Function();
+
 typedef SetupCheckDepsFn =
     Future<List<DependencyReport>> Function(List<String> commands);
 
 /// Depedensi eksternal wizard onboarding agar alur jaringan/process dapat
 /// di-mock penuh di test. Bawaan menjalankan probe + `which` sungguhan.
 class SetupWizardDeps {
-  const SetupWizardDeps({this.probe, this.probeOllama, this.checkDependencies});
+  const SetupWizardDeps({
+    this.probe,
+    this.probeOllama,
+    this.probeLocalServers,
+    this.checkDependencies,
+  });
 
   final SetupProbeFn? probe;
   final SetupLocalOllamaFn? probeOllama;
+  final SetupLocalServersFn? probeLocalServers;
   final SetupCheckDepsFn? checkDependencies;
 
   SetupProbeFn get resolveProbe => probe ?? _defaultProbe;
   SetupLocalOllamaFn get resolveProbeOllama =>
       probeOllama ?? OnboardingProbe.probeLocalOllama;
+  SetupLocalServersFn get resolveProbeLocalServers =>
+      probeLocalServers ?? OnboardingProbe.probeLocalServers;
   SetupCheckDepsFn get resolveCheckDependencies =>
       checkDependencies ?? OnboardingAssist.checkDependencies;
 
@@ -101,11 +112,21 @@ Future<int> runSetupWizard({
       env,
     );
 
-    final needsKey = !const {
+    // Tipe tanpa API key: mock + semua runtime lokal (docs/97/98).
+    const keylessTypes = {
       'mock',
       'ollama',
       'ollama_native',
-    }.contains(providerType);
+      'llamacpp',
+      'lmstudio',
+      'vllm',
+      'jan',
+      'gpt4all',
+      'localai',
+      'sglang',
+      'mlx_lm',
+    };
+    final needsKey = !keylessTypes.contains(providerType);
 
     final collected = <String, String>{};
     String? baseUrl;
@@ -134,11 +155,21 @@ Future<int> runSetupWizard({
             await runner.prompt('API key ($keyVar)', required: true);
         apiKeyForProbe = collected[keyVar]!;
       }
+    } else if (providerType != 'mock' &&
+        providerType != 'ollama' &&
+        providerType != 'ollama_native') {
+      // Server lokal ber-preset (docs/97): base_url opsional — default
+      // sudah benar dari preset; tanpa API key.
+      final defaultBase = OnboardingProbe.defaultBaseUrl(providerType);
+      final rawBase = await runner.prompt(
+        'base_url (kosongkan untuk default preset [$defaultBase])',
+      );
+      baseUrl = rawBase.trim().isEmpty ? null : rawBase.trim();
     }
 
     // Step 2 — test connection (sekaligus live model discovery).
     var probed = const ProbeOutcome(ok: true, detail: '', probed: false);
-    if (needsKey || providerType == 'ollama' || providerType == 'ollama_native') {
+    if (providerType != 'mock') {
       while (true) {
         say('Menguji koneksi $providerType…');
         probed = await deps.resolveProbe(
@@ -397,6 +428,12 @@ Future<(String, String?)> _pickProvider(
   }
   final ollama = await deps.resolveProbeOllama();
   if (ollama != null) add(ollama.$1);
+  // Deteksi server lokal lain (LM Studio, Jan, GPT4All, vLLM, SGLang,
+  // LocalAI/llama-server/MLX-LM — docs/97/98). Dedupe oleh add() menjaga
+  // hasil probeOllama menang untuk tipe yang sama.
+  for (final (suggestion, _) in await deps.resolveProbeLocalServers()) {
+    add(suggestion);
+  }
   add(const OnboardingSuggestion(
     providerType: 'mock',
     label: 'Mock (tanpa jaringan)',

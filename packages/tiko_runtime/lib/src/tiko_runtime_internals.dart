@@ -8,6 +8,7 @@ extension TikoRuntimeDoctor on TikoRuntime {
     int? apiPort,
     LockInfo? lock,
     ToolchainPlan? toolchainPlan,
+    Future<List<(OnboardingSuggestion, List<String>)>> Function()? localProbe,
   }) async {
     final out = <DoctorCheck>[];
 
@@ -188,11 +189,27 @@ extension TikoRuntimeDoctor on TikoRuntime {
     }
 
     if (config.providers.isEmpty) {
-      out.add(const DoctorCheck(
-        'provider',
-        CheckStatus.fail,
-        'tidak ada provider yang terkonfigurasi',
-      ));
+      // docs/98 — bila belum ada provider, coba deteksi server lokal yang
+      // sedang jalan agar saran actionable (`tiko setup`). Fail-open:
+      // deteksi gagal tetap dilaporkan sebagai provider kosong biasa.
+      final detected = await (localProbe ?? OnboardingProbe.probeLocalServers)();
+      if (detected.isEmpty) {
+        out.add(const DoctorCheck(
+          'provider',
+          CheckStatus.fail,
+          'tidak ada provider yang terkonfigurasi',
+        ));
+      } else {
+        out.add(DoctorCheck(
+          'provider',
+          CheckStatus.warn,
+          'belum ada provider — server lokal terdeteksi: '
+              '${[
+                for (final (suggestion, _) in detected)
+                  '${suggestion.label} (${suggestion.providerType})',
+              ].join(', ')} — jalankan `tiko setup` untuk memakainya',
+        ));
+      }
     } else {
       for (final provider in config.providers.values) {
         if (!provider.enabled) {

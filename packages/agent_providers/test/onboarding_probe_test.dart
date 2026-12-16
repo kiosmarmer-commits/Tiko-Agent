@@ -148,6 +148,76 @@ void main() {
       expect(local, isNull);
     });
 
+    test('probeLocalServers: hanya endpoint yang merespons (docs/98)', () async {
+      final hitUris = <String>[];
+      final client = MockClient((req) async {
+        hitUris.add(req.url.toString());
+        final port = req.url.port;
+        if (port == 1234) {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'id': 'qwen2.5-7b-instruct'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (port == 11434) {
+          return http.Response(
+            jsonEncode({
+              'models': [
+                {'name': 'qwen2.5:3b'},
+              ],
+            }),
+            200,
+          );
+        }
+        throw const SocketException('koneksi ditolak');
+      });
+      final found = await OnboardingProbe.probeLocalServers(client: client);
+
+      expect(hitUris.length, OnboardingProbe.localEndpoints.length);
+      expect(hitUris, contains('http://127.0.0.1:11434/api/tags'));
+      expect(hitUris, contains('http://127.0.0.1:1234/v1/models'));
+      expect(hitUris, contains('http://127.0.0.1:30000/v1/models'));
+      expect(found.length, 2);
+      final types = found.map((f) => f.$1.providerType).toSet();
+      expect(types, {'ollama_native', 'lmstudio'});
+      final lm = found.firstWhere((f) => f.$1.providerType == 'lmstudio');
+      expect(lm.$2, ['qwen2.5-7b-instruct']);
+      expect(lm.$1.reason, contains('merespons'));
+    });
+
+    test('probeLocalServers: semua mati → kosong tanpa throw', () async {
+      final client = MockClient(
+        (req) async => throw const SocketException('koneksi ditolak'),
+      );
+      final found = await OnboardingProbe.probeLocalServers(client: client);
+      expect(found, isEmpty);
+    });
+
+    test('probeLocalServers: port 8080 membawa catatan ambigu', () async {
+      final client = MockClient((req) async {
+        if (req.url.port == 8080) {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'id': 'ggml-model'},
+              ],
+            }),
+            200,
+          );
+        }
+        throw const SocketException('koneksi ditolak');
+      });
+      final found = await OnboardingProbe.probeLocalServers(client: client);
+      expect(found.length, 1);
+      expect(found.first.$1.providerType, 'localai');
+      expect(found.first.$1.reason, contains('8080'));
+      expect(found.first.$1.reason, contains('MLX-LM'));
+    });
+
     test('koneksinya error → gagal fail-open dengan detail', () async {
       final client = MockClient(
         (req) async => throw const SocketException('koneksi ditolak'),
