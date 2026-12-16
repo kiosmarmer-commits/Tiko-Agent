@@ -1460,6 +1460,17 @@ class _AgentAppState extends State<AgentApp> {
                       settings.uiDensity == TikoUiDensity.compact
                           ? MaterialTapTargetSize.shrinkWrap
                           : MaterialTapTargetSize.padded,
+                  // UI-UX (docs/108): splash beranimasi (InkSparkle) tidak
+                  // otomatis hormat reduce motion — ganti NoSplash saat
+                  // preferensi gerak minimal aktif (highlight tetap ada).
+                  splashFactory: tikoSplashFor(
+                    MediaQuery.of(context).disableAnimations ||
+                        WidgetsBinding
+                            .instance
+                            .platformDispatcher
+                            .accessibilityFeatures
+                            .reduceMotion,
+                  ),
                 ),
                 child: MediaQuery(
                   data: MediaQuery.of(context).copyWith(

@@ -1943,8 +1943,18 @@ class _ComposerState extends State<_Composer> {
                                 LogicalKeyboardKey.enter,
                                 shift: true,
                               ): _insertNewline,
+                              // UI-UX (docs/108): Enter keypad angka juga
+                              // submit (dan Shift+numpad Enter newline),
+                              // konsisten dengan Enter utama.
+                              SingleActivator(
+                                LogicalKeyboardKey.numpadEnter,
+                                shift: true,
+                              ): _insertNewline,
                               SingleActivator(LogicalKeyboardKey.enter): () =>
                                   _submit(c.text),
+                              SingleActivator(
+                                LogicalKeyboardKey.numpadEnter,
+                              ): () => _submit(c.text),
                               SingleActivator(
                                 LogicalKeyboardKey.enter,
                                 control: true,

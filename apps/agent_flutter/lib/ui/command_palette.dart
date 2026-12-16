@@ -16,13 +16,39 @@ class PaletteAction {
 /// Opens a fuzzy-filtered command palette overlay (FR-44, Obsidian-style
 /// Ctrl+K). Actions are filtered by case-insensitive substring, best match
 /// first, and Enter/Tab runs the selected action; Escape closes.
+/// UI-UX (docs/108): masuk dengan fade + scale kecil (dari 0.96) — dan
+/// langsung tampil bila reduce motion aktif.
 Future<void> showCommandPalette(
   BuildContext context,
   List<PaletteAction> actions,
 ) {
-  return showDialog<void>(
+  final reduceMotion =
+      MediaQuery.of(context).disableAnimations ||
+      WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .reduceMotion;
+  return showGeneralDialog<void>(
     context: context,
-    builder: (_) => _CommandPaletteDialog(actions: actions),
+    barrierDismissible: true,
+    barrierLabel: 'Command palette',
+    pageBuilder: (dialogContext, _, __) =>
+        _CommandPaletteDialog(actions: actions),
+    transitionBuilder: (dialogContext, animation, _, child) {
+      if (reduceMotion) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: TikoMotion.easeOut,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 

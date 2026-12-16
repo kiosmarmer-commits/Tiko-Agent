@@ -866,7 +866,7 @@ class MarkdownLinkScope extends InheritedWidget {
       onOpenLink != oldWidget.onOpenLink;
 }
 
-class TikoMarkdownView extends StatelessWidget {
+class TikoMarkdownView extends StatefulWidget {
   const TikoMarkdownView({super.key, required this.text, this.highlightQuery});
 
   final String text;
@@ -877,11 +877,37 @@ class TikoMarkdownView extends StatelessWidget {
   final String? highlightQuery;
 
   @override
+  State<TikoMarkdownView> createState() => _TikoMarkdownViewState();
+}
+
+/// UI-UX (docs/108): memo parse per-state. Saat streaming, setiap delta
+/// memicu rebuild semua pesan terlihat di list — tanpa memo, teks pesan
+/// yang sudah stabil di-parse ulang tiap delta. Cache `text+query →
+/// blocks` membuat pesan stabil tidak di-parse ulang; pesan yang sedang
+/// mengalir tetap di-parse (teks berubah). API publik tidak berubah.
+class _TikoMarkdownViewState extends State<TikoMarkdownView> {
+  String? _cachedText;
+  String? _cachedQuery;
+  List<MarkdownBlock>? _cachedBlocks;
+
+  List<MarkdownBlock> _parseBlocks() {
+    final query = widget.highlightQuery?.trim() ?? '';
+    if (widget.text == _cachedText && query == _cachedQuery) {
+      return _cachedBlocks!;
+    }
+    final blocks = parseMarkdownBlocks(widget.text);
+    _cachedText = widget.text;
+    _cachedQuery = query;
+    _cachedBlocks = blocks;
+    return blocks;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final base = theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14);
-    final blocks = parseMarkdownBlocks(text);
-    final query = highlightQuery?.trim() ?? '';
+    final blocks = _parseBlocks();
+    final query = widget.highlightQuery?.trim() ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
