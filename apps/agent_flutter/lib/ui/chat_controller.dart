@@ -8,6 +8,20 @@ import '../data/agent_repository.dart';
 import '../data/api_error.dart';
 import 'draft_store.dart';
 
+/// best-effort: derivasi id server MCP dari nama tool daemon
+/// `mcp_<serverId>_<suffix>` (registry_mcp.dart memakai pola ini). Id server
+/// dan nama tool sama-sama boleh mengandung underscore, jadi heuristik ini
+/// mengambil segmen sampai underscore pertama — id yang mengandung
+/// underscore bisa terpotong. Null bila nama bukan tool MCP (fail-open:
+/// chip server tidak ditampilkan).
+String? mcpServerIdFromToolName(String name) {
+  if (!name.startsWith('mcp_')) return null;
+  final rest = name.substring(4);
+  final idx = rest.indexOf('_');
+  if (idx <= 0) return null;
+  return rest.substring(0, idx);
+}
+
 class ChatMessageVm {
   ChatMessageVm({required this.role, required this.text, DateTime? at})
     : at = at ?? DateTime.now();
@@ -140,6 +154,12 @@ class ChatController extends ChangeNotifier {
       _toolCallSince[key] = value;
     }
   }
+
+  /// UI-UX (docs/110): id server MCP dari tool aktif — dipakai strip untuk
+  /// chip "server `<id>`" (data nyata dari nama frame `chat.toolStart`,
+  /// bukan simulasi). Null bila tool aktif bukan MCP.
+  String? get activeMcpServer =>
+      activeTool == null ? null : mcpServerIdFromToolName(activeTool!);
   
     /// P2 (UX agent): waktu mulai turn aktif — sumber timer elapsed strip
     /// (tunggu ter-ukur terasa lebih pendek; Myers, CHI 1985).
