@@ -263,26 +263,44 @@ class _SidebarState extends State<_Sidebar> {
                   // AppRouteInfo.section yang cocok (GUI-P2-01) — sebelumnya
                   // semua section memakai filter yang sama sehingga setiap
                   // route sistem dirender enam kali (widget duplikat).
-                  if (toolsExpanded) ...[
-                    for (final section in const [
-                      'Workspace',
-                      'Agents',
-                      'Knowledge',
-                      'Connections',
-                      'Control',
-                      'Settings',
-                    ])
-                      _section(
-                        context,
-                        loc,
-                        section,
-                        widget.entries,
-                        filter: (e) =>
-                            e.section == section &&
-                            !workRoutes.contains(e.route) &&
-                            !memoryRoutes.contains(e.route),
-                      ),
-                  ],
+                  // UI-UX (docs/107): lipatan "Sistem" membuka dengan
+                  // animasi ukuran (AnimatedSize) alih-alih muncul
+                  // seketika. Child aktif dibangun kondisional — bukan
+                  // AnimatedCrossFade, karena itu tetap membangun kedua
+                  // anak (konten terlipat tetap ada di tree). Reduce
+                  // motion → durasi nol, konten langsung tampil.
+                  AnimatedSize(
+                    duration: prefersReducedMotion(context)
+                        ? Duration.zero
+                        : TikoMotion.durationSm,
+                    curve: TikoMotion.easeOut,
+                    alignment: Alignment.topCenter,
+                    child: !toolsExpanded
+                        ? const SizedBox(width: double.infinity)
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final section in const [
+                                'Workspace',
+                                'Agents',
+                                'Knowledge',
+                                'Connections',
+                                'Control',
+                                'Settings',
+                              ])
+                                _section(
+                                  context,
+                                  loc,
+                                  section,
+                                  widget.entries,
+                                  filter: (e) =>
+                                      e.section == section &&
+                                      !workRoutes.contains(e.route) &&
+                                      !memoryRoutes.contains(e.route),
+                                ),
+                            ],
+                          ),
+                  ),
                 ],
               ),
             ),

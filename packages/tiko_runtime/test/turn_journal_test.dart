@@ -45,10 +45,13 @@ void main() {
     expect(j.unfinished(), isEmpty);
     final recent = j.recent();
     expect(recent, hasLength(2));
-    // Entri bebas-konten: tidak ada isi argumen di file.
+    // Entri bebas-konten: tidak ada isi argumen di file. Asersi menyasar
+    // nilai/kunci JSON ("ls"/"cmd" berkutip) — substring polos bisa positif
+    // palsu karena field `id` jurnal memakai base36 dari hashCode (yang
+    // dirandomkan per proses Dart) sehingga bisa kebetulan memuat "ls".
     final raw = File(journalPath()).readAsStringSync();
-    expect(raw.contains('ls'), isFalse);
-    expect(raw.contains('cmd'), isFalse);
+    expect(raw.contains('"ls"'), isFalse);
+    expect(raw.contains('"cmd"'), isFalse);
   });
 
   test('JU-2: begin tanpa end terdeteksi unfinished (simulasi crash)', () {

@@ -1495,7 +1495,11 @@ class _AgentAppState extends State<AgentApp> {
                   onSelectSession: _openSessionFromPane,
                   child: AnimatedBuilder(
                     animation: chat,
-                    builder: (context, _) => _body(wide: true),
+                    // UI-UX (docs/107): transisi fade antar halaman shell.
+                    builder: (context, _) => RouteFadeSwitcher(
+                      routeKey: mobileMoreOpen ? 'more' : route,
+                      child: _body(wide: true),
+                    ),
                   ),
                 )
               : MobileShell(
@@ -1512,7 +1516,10 @@ class _AgentAppState extends State<AgentApp> {
                   entries: routes,
                   child: AnimatedBuilder(
                     animation: chat,
-                    builder: (context, _) => _body(wide: false),
+                    builder: (context, _) => RouteFadeSwitcher(
+                      routeKey: mobileMoreOpen ? 'more' : route,
+                      child: _body(wide: false),
+                    ),
                   ),
                 ),
         ),
