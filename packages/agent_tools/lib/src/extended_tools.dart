@@ -147,8 +147,9 @@ class DocExtractTool implements Tool {
         name: 'doc_extract',
         description:
             'Ekstrak teks dari dokumen di workspace: PDF (stream '
-            'FlateDecode + operator Tj/TJ), DOCX (word/document.xml), dan '
-            'XLSX (sharedStrings + sheets). File terenkripsi atau teks '
+            'FlateDecode + operator Tj/TJ), DOCX (word/document.xml), '
+            'XLSX (sharedStrings + sheets), PPTX (ppt/slides/*.xml per '
+            'slide), dan HTML (→ Markdown). File terenkripsi atau teks '
             'berbasis CID font → error jujur, bukan hasil kosong.',
         inputSchema: {
           'type': 'object',
@@ -203,12 +204,20 @@ class DocExtractTool implements Tool {
         case '.xlsx':
           text = extractXlsxText(f.readAsBytesSync());
           break;
+        case '.pptx':
+          text = extractPptxText(f.readAsBytesSync());
+          break;
+        case '.html':
+        case '.htm':
+          text = extractHtmlText(
+              utf8.decode(f.readAsBytesSync(), allowMalformed: true));
+          break;
         default:
           return ToolResult(
             callId: '',
             content:
                 'error: ekstensi $ext tidak didukung (gunakan .pdf, .docx, '
-                '.xlsx)',
+                '.xlsx, .pptx, .html)',
             isError: true,
           );
       }
@@ -453,6 +462,164 @@ String extractXlsxText(Uint8List bytes) {
   final text = out.toString().trim();
   if (text.isEmpty) {
     throw const DocExtractException('XLSX: tidak ada nilai sel');
+  }
+  return text;
+}
+
+/// PPTX (docs/102, parity markitdown): teks `<a:t>` per slide
+/// (ppt/slides/slideN.xml), diurutkan numerik per nomor slide.
+String extractPptxText(Uint8List bytes) {
+  final entries = _zipEntries(bytes, 'pptx');
+  final slideNames = entries.keys
+      .where((k) =>
+          k.startsWith('ppt/slides/slide') &&
+          k.endsWith('.xml'))
+      .toList();
+  if (slideNames.isEmpty) {
+    throw const DocExtractException('PPTX: tidak ada slide');
+  }
+  int slideNumber(String name) {
+    final m = RegExp(r'slide(\d+)\.xml$').firstMatch(name);
+    return m == null ? 0 : int.tryParse(m.group(1)!) ?? 0;
+  }
+
+  slideNames.sort((a, b) => slideNumber(a).compareTo(slideNumber(b)));
+  final out = StringBuffer();
+  for (final name in slideNames) {
+    final xml = utf8.decode(entries[name]!, allowMalformed: true);
+    final runs = <String>[];
+    for (final m in RegExp(r'<a:t[^>]*>(.*?)</a:t>', dotAll: true)
+        .allMatches(xml)) {
+      final t = _xmlUnescape(m[1] ?? '');
+      if (t.trim().isNotEmpty) runs.add(t);
+    }
+    if (runs.isEmpty) continue;
+    out.writeln('## Slide ${slideNumber(name)}');
+    out.writeln(runs.join('\n'));
+  }
+  final text = out.toString().trim();
+  if (text.isEmpty) {
+    throw const DocExtractException('PPTX: tidak ada teks slide');
+  }
+  return text;
+}
+
+/// HTML → Markdown (docs/102, parity markitdown): heading, paragraf,
+/// list, blockquote, code block, line break. `<script>`/`<style>` dilewati.
+/// Deterministik, tanpa dependensi baru (package `html` sudah dipakai
+/// `HtmlSelectTool`).
+String extractHtmlText(String html) {
+  final doc = html_parser.parse(html);
+  doc.querySelectorAll('script, style, noscript, template').forEach((e) {
+    e.remove();
+  });
+  final body = doc.body ?? doc.documentElement;
+  if (body == null) {
+    throw const DocExtractException('HTML: tidak ada elemen body');
+  }
+  final out = StringBuffer();
+  void walk(html_dom.Node node, {int listDepth = 0}) {
+    if (node is html_dom.Text) {
+      final t = node.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (t.isEmpty) return;
+      // Spasi hanya antara karakter alfanumerik — tanda baca menempel ke
+      // kata sebelumnya ("pertama." bukan "pertama .").
+      final cur = out.toString();
+      final prev = cur.isEmpty ? '' : cur[cur.length - 1];
+      final isAlnum = RegExp(r'[A-Za-z0-9]');
+      if (cur.isNotEmpty &&
+          !cur.endsWith('\n') &&
+          (isAlnum.hasMatch(prev) || prev == '#' || prev == '>') &&
+          isAlnum.hasMatch(t[0])) {
+        out.write(' ');
+      }
+      out.write(t);
+      return;
+    }
+    if (node is! html_dom.Element) return;
+    final tag = node.localName?.toLowerCase() ?? '';
+    switch (tag) {
+      case 'h1':
+      case 'h2':
+      case 'h3':
+      case 'h4':
+      case 'h5':
+      case 'h6':
+        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
+        out.write('#' * int.parse(tag.substring(1)));
+        for (final c in node.nodes) {
+          walk(c, listDepth: listDepth);
+        }
+        out.writeln();
+      case 'p':
+      case 'div':
+      case 'section':
+      case 'article':
+        for (final c in node.nodes) {
+          walk(c, listDepth: listDepth);
+        }
+        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
+      case 'br':
+        out.writeln();
+      case 'blockquote':
+        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
+        out.write('> ');
+        for (final c in node.nodes) {
+          walk(c, listDepth: listDepth);
+        }
+        out.writeln();
+      case 'pre':
+        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
+        out.writeln('```');
+        out.writeln(node.text.trim());
+        out.writeln('```');
+      case 'code':
+        out.write('`${node.text.trim()}`');
+      case 'ul':
+      case 'ol':
+        for (final li in node.children) {
+          if ((li.localName ?? '').toLowerCase() != 'li') continue;
+          out.write('${'  ' * listDepth}- ');
+          walk(li, listDepth: listDepth + 1);
+          if (!out.toString().endsWith('\n')) out.writeln();
+        }
+      case 'li':
+        for (final c in node.nodes) {
+          walk(c, listDepth: listDepth);
+        }
+      case 'td':
+      case 'th':
+        for (final c in node.nodes) {
+          walk(c, listDepth: listDepth);
+        }
+        out.write(' | ');
+      case 'tr':
+        for (final c in node.nodes) {
+          walk(c, listDepth: listDepth);
+        }
+        if (!out.toString().endsWith('\n')) out.writeln();
+      case 'img':
+      case 'hr':
+        break;
+      default:
+        for (final c in node.nodes) {
+          walk(c, listDepth: listDepth);
+        }
+    }
+  }
+
+  for (final c in body.nodes) {
+    walk(c);
+  }
+  final text = out
+      .toString()
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .split('\n')
+      .map((l) => l.trimRight())
+      .join('\n')
+      .trim();
+  if (text.isEmpty) {
+    throw const DocExtractException('HTML: tidak ada konten teks');
   }
   return text;
 }

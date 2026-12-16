@@ -960,6 +960,10 @@ class TikoRuntime {
           'conditional_rules': config.routingRules.length,
           'conditional_matches': _conditionalMatches,
           'weighted_picks': _routerInstance?.weightedPickSnapshot() ?? const {},
+          // Semantic router (docs/102) — status knob + jumlah match bebas-konten.
+          'semantic': config.routingSemantic,
+          'semantic_routes': config.routingSemanticRoutes.length,
+          'semantic_matches': _semanticMatches,
         },
       };
 
@@ -3291,6 +3295,48 @@ class TikoRuntime {
   Router? _routerInstance;
   int _conditionalMatches = 0;
   ConditionalRouter? _conditionalRouter;
+  SemanticRouter? _semanticRouterInstance;
+  int _semanticMatches = 0;
+
+  /// Semantic router (docs/102, `routing.semantic`, default off): dibangun
+  /// sekali bila knob aktif, routes valid terdaftar, DAN embedder tersedia;
+  /// null = dorman (classify tak pernah dipanggil). Never-raises.
+  SemanticRouter? get _semanticRouter {
+    if (!config.routingSemantic) return null;
+    final embed = embedder;
+    if (embed == null) return null;
+    return _semanticRouterInstance ??= SemanticRouter(
+      routes: [
+        for (final raw in config.routingSemanticRoutes)
+          SemanticRoute(
+            name: '${raw['name'] ?? ''}',
+            providerId: '${raw['provider'] ?? ''}',
+            examples: [
+              for (final v in (raw['examples'] as List<dynamic>? ?? const []))
+                '$v',
+            ],
+          ),
+      ],
+      embed: embed,
+      threshold: config.routingSemanticThreshold,
+    );
+  }
+
+  /// Klasifikasi semantik query → provider id (docs/102). Fail-open: null
+  /// bila dorman, tidak ada route cocok, atau provider route tidak dikenal.
+  Future<String?> _semanticProviderFor(String text) async {
+    final router = _semanticRouter;
+    if (router == null) return null;
+    try {
+      final match = await router.classify(text);
+      if (match == null) return null;
+      if (!providers.containsKey(match.route.providerId)) return null;
+      _semanticMatches++;
+      return match.route.providerId;
+    } catch (_) {
+      return null; // best-effort: routing semantik tidak menggagalkan turn
+    }
+  }
 
   /// Routing kondisional (docs/67): rule pertama yang cocok menentukan
   /// provider; null bila tidak ada rule cocok / provider rule tidak dikenal
@@ -5340,6 +5386,17 @@ class TikoRuntime {
                   maxQueryChars: config.rag.evidenceGateMaxQueryChars,
                 )
               : null,
+          // LLMLingua-lite (docs/102, default off): kompresi deterministik
+          // blok konteks RAG sebelum masuk prompt; null = perilaku lama.
+          ragContextCompressor: config.rag.contextCompression
+              ? PromptCompressor(
+                  targetRatio: config.rag.contextCompressionRatio)
+              : null,
+          onRagCompression: (stats) {
+            try {
+              events.emit('rag.context_compressed', stats);
+            } catch (_) {} // best-effort
+          },
           onRagGate: (assessment) {
             try {
               events.emit('rag.evidence_gate', assessment.toJson());
@@ -5530,6 +5587,12 @@ class TikoRuntime {
       // dan provider rule-nya dikenal (fail-open).
       final conditionalProvider =
           overrideProvider == null ? _conditionalProviderFor(effectiveText) : null;
+      // Semantic router (docs/102, default off): hint provider dari
+      // kemiripan kosinus contoh utterance — hanya bila tidak ada pin
+      // eksplisit sesi dan rule kondisional tidak cocok (fail-open).
+      final semanticProvider = (overrideProvider == null && conditionalProvider == null)
+          ? await _semanticProviderFor(effectiveText)
+          : null;
       final botPreferred = botStore.botFor(sessionId)?.model;
       LlmProvider? preferredLlm;
       if (overrideProvider != null && choice != null) {
@@ -5558,7 +5621,7 @@ class TikoRuntime {
           session,
           cancelToken: cancelToken,
           preferredProviderId:
-              overrideProvider ?? conditionalProvider ?? botPreferred,
+              overrideProvider ?? conditionalProvider ?? semanticProvider ?? botPreferred,
           preferredLlm: preferredLlm,
       );
       } finally {

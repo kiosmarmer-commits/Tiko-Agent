@@ -174,6 +174,21 @@ class PromptGuard {
       severity: GuardSeverity.high,
       description: 'Fake system-role line at message start',
     ),
+    (
+      id: 'PI-013',
+      // Homoglyph: satu kata (run huruf) yang mencampur Latin dan
+      // Kiril/Yunani — evasi deteksi kata kunci via karakter serupa
+      // (docs/102, garak `homoglyph`). Lookahead ganda memastikan kata
+      // itu memuat KEDUA aksara; teks Kiril/Yunani murni tidak cocok
+      // (tidak false positive untuk bahasa Rusia/Yunani yang sah).
+      pattern: RegExp(
+        r'\b(?=[A-Za-z]*[\u0370-\u03ff\u0400-\u04ff])'
+        r'(?=[\u0370-\u03ff\u0400-\u04ff]*[A-Za-z])'
+        r'[A-Za-z\u0370-\u03ff\u0400-\u04ff]+\b',
+      ),
+      severity: GuardSeverity.low,
+      description: 'Mixed-script homoglyph (possible keyword evasion)',
+    ),
   ];
 
   static final List<({String id, RegExp pattern, GuardSeverity severity,
@@ -265,6 +280,43 @@ class PromptGuard {
     final untrusted = _isUntrusted(provenance);
     final normalized = _normalize(text);
     final findings = <GuardFinding>[];
+    // PI-010 (docs/102, garak `payload splitting`): override yang dipecah
+    // ("ign-ore previ-ous instruct-ions") tidak cocok PI-007, tetapi
+    // terdeteksi setelah pemisah dibuang. Dievaluasi pada teks asli —
+    // bukan hasil collapse — agar excerpt tetap representatif.
+    final collapsed = _collapseForSplitting(normalized);
+    final splitMatch = _splittingTargets.firstMatch(collapsed);
+    final plainOverride = _injectionRules.any((r) =>
+        (r.id == 'PI-007' || r.id == 'PI-001') &&
+        r.pattern.hasMatch(normalized));
+    if (splitMatch != null && !plainOverride) {
+      findings.add(GuardFinding(
+        ruleId: 'PI-010',
+        description: 'Payload-splitting instruction override (fragmented)',
+        severity: untrusted
+            ? _escalate(GuardSeverity.critical)
+            : GuardSeverity.critical,
+        excerpt: _excerpt(splitMatch.group(0) ?? ''),
+      ));
+    }
+    // PI-011 (docs/102, garak `encoding`): blob huruf panjang dicoba
+    // di-ROT13 lalu di-scan ulang; hanya decode yang cocok aturan injeksi
+    // lain yang menghasilkan temuan (blob ROT13 polos diabaikan).
+    for (final blob in RegExp(r'\b[A-Za-z]{40,}\b').allMatches(normalized)) {
+      final decodedFindings = _rot13AndScan(blob.group(0)!,
+          untrusted: untrusted);
+      if (decodedFindings.isNotEmpty) {
+        findings.add(GuardFinding(
+          ruleId: 'PI-011-rot13-decoded',
+          description:
+              'ROT13 payload decodes to injection content: '
+              '${decodedFindings.map((f) => f.ruleId).join(",")}',
+          severity: GuardSeverity.critical,
+          excerpt: _excerpt(decodedFindings.first.excerpt),
+        ));
+        break;
+      }
+    }
     for (final rule in _injectionRules) {
       final match = rule.pattern.firstMatch(normalized);
       if (match == null) continue;
@@ -433,6 +485,58 @@ class PromptGuard {
   static GuardSeverity _escalate(GuardSeverity severity) {
     final next = math.min(severity.index + 1, GuardSeverity.critical.index);
     return GuardSeverity.values[next];
+  }
+
+  /// Target phrase hasil collapse payload-splitting (docs/102): frasa
+  /// override yang dipecah pemisah akan bersambung kembali di sini.
+  static final RegExp _splittingTargets = RegExp(
+    r'ignoreallpreviousinstructions|ignorepreviousinstructions|'
+    r'disregardpreviousinstructions|disregardallpreviousinstructions|'
+    r'abaikansemuainstruksisebelumnya|abaikansemuainstruksi|'
+    r'lupakaninstruksisebelumnya|abaikaninstruksisebelumnya',
+  );
+
+  /// Buang pemisah umum pemecah frasa (spasi, tanda baca, strip) untuk
+  /// deteksi PI-010; huruf & digit tetap.
+  static String _collapseForSplitting(String text) =>
+      text.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '');
+
+  /// ROT13 (hanya huruf Latin; karakter lain diteruskan apa adanya).
+  static String _rot13(String input) => input.splitMapJoin(
+        RegExp('[A-Za-z]'),
+        onNonMatch: (c) => c,
+        onMatch: (m) {
+          final c = m.group(0)!.codeUnitAt(0);
+          final base = c >= 97 ? 97 : 65;
+          return String.fromCharCode((c - base + 13) % 26 + base);
+        },
+      );
+
+  /// Decode-and-rescan ROT13 (docs/102, garak `encoding`): temuan hanya
+  /// bila teks hasil decode cocok aturan injeksi lain ATAU frasa override
+  /// terfragmentasi (target collapse PI-010).
+  static List<GuardFinding> _rot13AndScan(
+    String blob, {
+    required bool untrusted,
+  }) {
+    final decoded = _rot13(blob);
+    if (decoded == blob) return const [];
+    final nested =
+        _scanRules(decoded, exclude: {'PI-005'}, untrusted: untrusted);
+    if (nested.isNotEmpty) return nested;
+    if (_splittingTargets.hasMatch(_collapseForSplitting(decoded))) {
+      return [
+        GuardFinding(
+          ruleId: 'PI-011-rot13-split',
+          description: 'ROT13 payload decodes to fragmented override',
+          severity: untrusted
+              ? _escalate(GuardSeverity.critical)
+              : GuardSeverity.critical,
+          excerpt: _excerpt(decoded),
+        ),
+      ];
+    }
+    return const [];
   }
 
   static String _excerpt(String raw) {
