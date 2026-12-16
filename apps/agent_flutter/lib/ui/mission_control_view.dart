@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n/loc.dart';
 import 'page_header.dart';
+import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Daftar state run/node yang dianggap aktif (boleh dibatalkan).
@@ -306,7 +307,12 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // UI-UX (docs/109): warna pill status melunak via AnimatedContainer
+    // saat polling mengubah status (bukan lompat).
+    return AnimatedContainer(
+      duration:
+          prefersReducedMotion(context) ? Duration.zero : TikoMotion.durationSm,
+      curve: TikoMotion.easeOut,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: _statusColor(context, status).withValues(alpha: 0.12),

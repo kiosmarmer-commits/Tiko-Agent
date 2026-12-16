@@ -173,6 +173,27 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                         ),
                       ),
                     ),
+                    // UI-UX (docs/109): detik per-tool yang sedang berjalan —
+                    // durasi ms baru muncul setelah selesai; tanpa ini tool
+                    // yang menggantung tak bisa dibedakan dari yang normal.
+                    if (chat.activityPhase == AgentActivityPhase.tool &&
+                        tool != null &&
+                        chat.activeToolSince != null)
+                      Text(
+                        loc.chatToolElapsed(
+                          _friendlyToolName(tool),
+                          DateTime.now()
+                              .difference(chat.activeToolSince!)
+                              .inSeconds,
+                        ),
+                        key: const Key('strip-tool-elapsed'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: context.simpulMuted,
+                        ),
+                      ),
                     // Laporan Grok: detail dilipat — satu toggle kecil.
                     if (hasSummary)
                       IconButton(
@@ -244,6 +265,25 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
         tilePadding: const EdgeInsets.symmetric(horizontal: 16),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         dense: true,
+        // UI-UX (docs/109): penutup turn — ikon hasil (✓ sukses / ✗ error)
+        // morph halus via AnimatedSwitcher, melengkapi loop umpan balik.
+        leading: AnimatedSwitcher(
+          duration: prefersReducedMotion(context)
+              ? Duration.zero
+              : TikoMotion.durationSm,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: animation, child: child),
+          ),
+          child: Icon(
+            errCount > 0 ? Icons.error_outline : Icons.check_circle_outline,
+            key: ValueKey(errCount > 0),
+            size: 16,
+            color: errCount > 0
+                ? Theme.of(context).colorScheme.error
+                : context.simpulSuccess,
+          ),
+        ),
         title: Text(
           '${loc.turnSummaryTitle(
             chat.lastTurnTrace
@@ -339,9 +379,29 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
     ChatController chat,
     bool reduceMotion,
   ) {
+    final toolElapsed = chat.activeToolSince == null
+        ? 0
+        : DateTime.now().difference(chat.activeToolSince!).inSeconds;
     final detail = <Widget>[
       _buildProgressAugmentation(context, loc, chat, reduceMotion),
       _buildStepLine(context, loc, chat),
+      // UI-UX (docs/109): hint jujur untuk tool lari lama (>10 dtk) —
+      // membedakan "berjalan normal" dari "hang" tanpa mengklaim output.
+      if (chat.activityPhase == AgentActivityPhase.tool && toolElapsed >= 10)
+        Padding(
+          padding: const EdgeInsets.only(left: 26, right: 8, bottom: 2),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              loc.chatToolStillRunning,
+              style: TextStyle(
+                fontSize: 10,
+                fontStyle: FontStyle.italic,
+                color: context.simpulMuted,
+              ),
+            ),
+          ),
+        ),
     ];
     if (chat.lastTurnTrace.isNotEmpty) {
       detail.add(
