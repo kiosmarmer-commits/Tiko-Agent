@@ -371,6 +371,8 @@ class RuntimeContext extends ContextBuilder {
     this.toolSubsetK = 20,
     this.selfRagGate,
     this.onRagGate,
+    this.ragContextCompressor,
+    this.onRagCompression,
     this.extraTools = const [],
     this.toolDescMaxChars = 0,
     super.skillDescMaxChars,
@@ -458,9 +460,18 @@ class RuntimeContext extends ContextBuilder {
   /// (semua hasil retrieval langsung masuk prompt).
   final SelfRagController? selfRagGate;
 
+  /// LLMLingua-lite (docs/102, `rag.context_compression`, default off):
+  /// kompresor deterministik untuk blok konteks RAG sebelum masuk prompt;
+  /// null = perilaku lama (konteks apa adanya).
+  final PromptCompressor? ragContextCompressor;
+
   /// Telemetry keputusan gate (never-raises di pemanggil); payload bebas-konten
   /// dari [SelfRagAssessment.toJson].
   final void Function(SelfRagAssessment assessment)? onRagGate;
+
+  /// Telemetry kompresi konteks RAG (docs/102, never-raises di pemanggil);
+  /// payload bebas-konten dari [PromptCompressionResult.toJson].
+  final void Function(Map<String, dynamic> stats)? onRagCompression;
 
   /// Token-efficiency (docs/51): tool tambahan per-turn yang disuntik host
   /// (mis. `team_slot_read` blackboard tim). Spes-nya selalu dikirim saat
@@ -675,8 +686,24 @@ class RuntimeContext extends ContextBuilder {
           if (!assessment.accepted) return blocks.join('\n\n');
         }
         if (result.context.isNotEmpty) {
+          // LLMLingua-lite (docs/102, default off): kompresi deterministik
+          // blok konteks RAG (segment-dropping skor kepentingan leksikal);
+          // fail-open — hasil kosong/deganerate → konteks asli.
+          var contextBlock = result.context;
+          final compressor = ragContextCompressor;
+          if (compressor != null) {
+            try {
+              final compressed = compressor.compress(contextBlock);
+              if (compressed.applied && compressed.text.trim().isNotEmpty) {
+                contextBlock = compressed.text;
+                try {
+                  onRagCompression?.call(compressed.toJson());
+                } catch (_) {} // best-effort
+              }
+            } catch (_) {} // best-effort
+          }
           blocks.add(
-            'Konteks relevan dari indeks dokumen:\n${result.context}\n'
+            'Konteks relevan dari indeks dokumen:\n$contextBlock\n'
             'Sumber: ${result.citations.join(', ')}',
           );
         }

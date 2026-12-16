@@ -756,6 +756,8 @@ class RagConfig {
     this.evidenceGate = true,
     this.evidenceGateMinCoverage = 0.25,
     this.evidenceGateMaxQueryChars = 1000,
+    this.contextCompression = false,
+    this.contextCompressionRatio = 0.6,
   });
 
   /// Gerbang Self-RAG aktif; `false` mengembalikan perilaku lama
@@ -767,6 +769,17 @@ class RagConfig {
 
   /// Query lebih panjang dari ini dianggap bukan query knowledge (ditolak).
   final int evidenceGateMaxQueryChars;
+
+  /// LLMLingua-lite (docs/102, `rag.context_compression`, default false):
+  /// blok konteks RAG dikompresi deterministik (segment-dropping skor
+  /// kepentingan leksikal) sebelum masuk prompt. Fail-open: hasil kosong →
+  /// teks asli.
+  final bool contextCompression;
+
+  /// Rasio target panjang konteks terkompresi (docs/102,
+  /// `rag.context_compression_ratio`, 0..1, default 0.6; di-clamp 0.1..0.9
+  /// oleh [PromptCompressor]).
+  final double contextCompressionRatio;
 }
 
 /// Fase 30 — ToT/LATS bounded deep-solve (audit 2026-11-28 §6.5, "adopt
@@ -1640,6 +1653,9 @@ class TikoConfig {
     this.cascadeExpensive = '',
     this.routingWeightedLoadbalance = false,
     this.routingRules = const [],
+    this.routingSemantic = false,
+    this.routingSemanticThreshold = 0.82,
+    this.routingSemanticRoutes = const [],
     this.agentRetryStatusCodes = const [],
     this.cascadeAnswerCache = false,
     this.cascadeAnswerCacheThreshold = 0.95,
@@ -2249,6 +2265,21 @@ class TikoConfig {
   /// berurutan (sudah divalidasi saat parse — rule invalid dibuang dengan
   /// ConfigIssue non-fatal). Kosong = off (perilaku router biasa).
   final List<Map<String, Object?>> routingRules;
+
+  /// Semantic router (docs/102, `routing.semantic`, default false):
+  /// query diarahkan ke provider berdasarkan kemiripan kosinus terhadap
+  /// contoh utterance per route (`routing.semantic_routes`). Dormant tanpa
+  /// embedder (`memory.embed`) — classify selalu null (fail-open).
+  final bool routingSemantic;
+
+  /// Ambang kosinus semantic router (docs/102, `routing.semantic_threshold`,
+  /// 0..1, default 0.82; di-clamp 0.5..0.99 oleh [SemanticRouter]).
+  final double routingSemanticThreshold;
+
+  /// Daftar route semantic (docs/102, `routing.semantic_routes`): map
+  /// `{name, provider, examples: [...]}` (sudah divalidasi saat parse —
+  /// route invalid dibuang dengan ConfigIssue non-fatal).
+  final List<Map<String, Object?>> routingSemanticRoutes;
 
   /// Kode status HTTP tambahan yang di-retry di provider sama sebelum
   /// fallback (docs/67, `agent.retry_status_codes`; default kosong = off).
@@ -4148,6 +4179,22 @@ class TikoConfig {
       routingWeightedLoadbalance:
           root['routing'] is YamlMap &&
               (root['routing'] as YamlMap)['weighted_loadbalance'] == true,
+      routingSemantic:
+          root['routing'] is YamlMap &&
+              (root['routing'] as YamlMap)['semantic'] == true,
+      routingSemanticThreshold: () {
+        if (root['routing'] is! YamlMap) return 0.82;
+        final raw =
+            (root['routing'] as YamlMap)['semantic_threshold'];
+        if (raw is num && raw > 0 && raw <= 1) return raw.toDouble();
+        return 0.82;
+      }(),
+      routingSemanticRoutes: _parseSemanticRoutes(
+        root['routing'] is YamlMap
+            ? (root['routing'] as YamlMap)['semantic_routes']
+            : null,
+        issues,
+      ),
       routingRules: _parseRoutingRules(
         root['routing'] is YamlMap
             ? (root['routing'] as YamlMap)['rules']
@@ -4513,8 +4560,53 @@ class TikoConfig {
   /// weight/cost): `provider` wajib string tak-kosong; `contains` daftar
   /// string; `regex` string (kevalidan dicek ConditionalRule saat match);
   /// `min_len`/`max_len` int >= 0; `id` string opsional.
-  static List<Map<String, Object?>> _parseRoutingRules(
+  /// Parser route semantic (docs/102, `routing.semantic_routes`): map
+  /// `{name, provider, examples}` — name/provider/examples non-kosong;
+  /// route invalid dibuang dengan ConfigIssue non-fatal (fail-open).
+  static List<Map<String, Object?>> _parseSemanticRoutes(
     Object? raw,
+    List<ConfigIssue> issues,
+  ) {
+    if (raw == null) return const [];
+    if (raw is! YamlList) {
+      issues.add(const ConfigIssue(
+          'routing.semantic_routes',
+          'harus berupa daftar route (YAML list)',
+          fatal: false));
+      return const [];
+    }
+    final out = <Map<String, Object?>>[];
+    var index = 0;
+    for (final item in raw) {
+      final key = 'routing.semantic_routes[$index]';
+      index++;
+      if (item is! YamlMap) {
+        issues.add(ConfigIssue(key, 'route harus berupa map', fatal: false));
+        continue;
+      }
+      final name = '${item['name'] ?? ''}'.trim();
+      final provider = '${item['provider'] ?? ''}'.trim();
+      final examples = <String>[
+        if (item['examples'] is YamlList)
+          for (final v in item['examples'] as YamlList)
+            if ('${v}'.trim().isNotEmpty) '${v}'.trim(),
+      ];
+      if (name.isEmpty || provider.isEmpty || examples.isEmpty) {
+        issues.add(ConfigIssue(
+            key, 'butuh `name`, `provider`, dan `examples` non-kosong',
+            fatal: false));
+        continue;
+      }
+      out.add({
+        'name': name,
+        'provider': provider,
+        'examples': examples,
+      });
+    }
+    return out;
+  }
+
+  static List<Map<String, Object?>> _parseRoutingRules(    Object? raw,
     List<ConfigIssue> issues,
   ) {
     if (raw == null) return const [];
@@ -5687,6 +5779,12 @@ class TikoConfig {
       evidenceGateMinCoverage: coverage,
       evidenceGateMaxQueryChars:
           intVal(sec['evidence_gate_max_query_chars'], 1000, min: 1),
+      contextCompression: boolVal(sec['context_compression'], false),
+      contextCompressionRatio: () {
+        final raw = sec['context_compression_ratio'];
+        if (raw is num && raw > 0 && raw <= 1) return raw.toDouble();
+        return 0.6;
+      }(),
     );
   }
 
