@@ -48,3 +48,4 @@ export 'src/ramprouter_provider.dart';
 export 'src/langchain_gateway_provider.dart';
 export 'src/moa_provider.dart';
 export 'src/huggingface_provider.dart';
+export 'src/structured_output.dart';

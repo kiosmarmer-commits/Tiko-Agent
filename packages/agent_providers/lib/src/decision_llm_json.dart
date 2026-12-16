@@ -1,13 +1,17 @@
-import 'dart:convert';
-
 import 'package:agent_core/agent_core.dart';
+
+import 'structured_output.dart';
 
 /// Fallback DecisionProvider: ask an LlmProvider to answer typed questions as JSON.
 class LlmJsonDecisionProvider implements DecisionProvider {
-  LlmJsonDecisionProvider(this.llm, {this.model});
+  LlmJsonDecisionProvider(this.llm, {this.model, this.maxAttempts = 2});
 
   final LlmProvider llm;
   final String? model;
+
+  /// docs/100 — siklus perbaikan ala instructor: attempt kedua dikirim
+  /// dengan repair hint berisi error validasi eksak.
+  final int maxAttempts;
 
   @override
   Future<DecisionResult> decide(
@@ -44,31 +48,88 @@ $schemaHint
 }
 ''';
 
-    final req = ChatRequest(
-      messages: [
+    Future<String> call(String? repairHint) async {
+      final messages = <ChatMessage>[
         const ChatMessage(role: 'system', content: 'Output JSON only.'),
         ChatMessage(role: 'user', content: prompt),
-      ],
-      stream: false,
-      model: model,
-      temperature: 0,
+        if (repairHint != null)
+          ChatMessage(role: 'user', content: repairHint),
+      ];
+      final req = ChatRequest(
+        messages: messages,
+        stream: false,
+        model: model,
+        temperature: 0,
+      );
+      final buf = StringBuffer();
+      await for (final e in llm.chat(req)) {
+        if (e is LlmTextDelta) buf.write(e.delta);
+        if (e is LlmError) throw StateError(e.message);
+      }
+      return buf.toString();
+    }
+
+    final result = await StructuredOutput.requestJson(
+      call: call,
+      validate: (json) => _validateAnswers(json, questions),
+      maxAttempts: maxAttempts,
     );
+    return DecisionResult.fromJson(result.json);
+  }
 
-    final buf = StringBuffer();
-    await for (final e in llm.chat(req)) {
-      if (e is LlmTextDelta) buf.write(e.delta);
-      if (e is LlmError) throw StateError(e.message);
+  /// Validasi ter-tipe ala instructor: struktur `answers`, tipe pertanyaan,
+  /// rentang nilai, dan opsi pilihan — pesan error eksak untuk repair hint.
+  static String? _validateAnswers(
+    Map<String, dynamic> json,
+    Map<String, Question> questions,
+  ) {
+    final raw = json['answers'];
+    if (raw is! Map<String, dynamic>) {
+      return 'field "answers" harus berupa objek jawaban';
     }
-
-    var text = buf.toString().trim();
-    // strip optional fences
-    if (text.startsWith('```')) {
-      text = text.replaceFirst(RegExp(r'^```(?:json)?\s*'), '');
-      text = text.replaceFirst(RegExp(r'\s*```$'), '');
+    for (final entry in questions.entries) {
+      final key = entry.key;
+      final q = entry.value;
+      final ans = raw[key];
+      if (ans is! Map<String, dynamic>) {
+        return 'jawaban "$key" hilang atau bukan objek';
+      }
+      final confidence = (ans['confidence'] as num?)?.toDouble();
+      if (confidence != null && (confidence < 0 || confidence > 1)) {
+        return '"confidence" untuk "$key" harus di rentang 0-1';
+      }
+      if (q is NoulQuestion) {
+        final noul = (ans['noul'] as num?)?.toDouble() ??
+            (ans['probabilities'] is Map
+                ? (ans['probabilities']['yes'] as num?)?.toDouble()
+                : null);
+        if (noul == null) {
+          return 'jawaban "$key" butuh "noul" (angka 0-1)';
+        }
+        if (noul < 0 || noul > 1) {
+          return '"noul" untuk "$key" harus di rentang 0-1 (dapat: $noul)';
+        }
+      } else if (q is ChoiceQuestion) {
+        final choice = ans['choice'];
+        if (choice is! String || choice.isEmpty) {
+          return 'jawaban "$key" butuh "choice" (string)';
+        }
+        if (!q.options.contains(choice)) {
+          return '"choice" untuk "$key" harus salah satu dari '
+              '${q.options} (dapat: "$choice")';
+        }
+      } else if (q is ScoreQuestion) {
+        final score = (ans['score'] as num?)?.toDouble();
+        if (score == null) {
+          return 'jawaban "$key" butuh "score" (angka)';
+        }
+        if (score < q.min || score > q.max) {
+          return '"score" untuk "$key" harus di rentang '
+              '${q.min}-${q.max} (dapat: $score)';
+        }
+      }
     }
-
-    final json = jsonDecode(text) as Map<String, dynamic>;
-    return DecisionResult.fromJson(json);
+    return null;
   }
 }
 
