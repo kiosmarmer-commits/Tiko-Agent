@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'rag_pipeline.dart';
+import 'ragas_metrics.dart';
 import 'self_rag_controller.dart';
 
 /// EVAL-01 (audit 2026-11-28 §9.4) — benchmark RAG deterministik dengan
@@ -14,6 +15,8 @@ class RagBenchmarkCase {
   const RagBenchmarkCase({
     required this.query,
     required this.relevantDocIds,
+    this.answer,
+    this.groundTruth,
     this.description,
   });
 
@@ -24,6 +27,8 @@ class RagBenchmarkCase {
           for (final v in json['relevant_doc_ids'] as List? ?? const [])
             if (v is String) v,
         ],
+        answer: json['answer'] as String?,
+        groundTruth: json['ground_truth'] as String?,
         description: json['description'] as String?,
       );
 
@@ -33,6 +38,14 @@ class RagBenchmarkCase {
   /// docId yang dianggap relevan; KOSONG = kasus distraktor — diharapkan
   /// tidak mengembalikan hit relevan dan evidence gate menolak.
   final List<String> relevantDocIds;
+
+  /// Jawaban sistem untuk metrik ragas (docs/101); opsional — bila [answer]
+  /// dan [groundTruth] keduanya terisi, benchmark juga menghitung skor
+  /// ragas deterministik untuk kasus ini.
+  final String? answer;
+
+  /// Jawaban referensi (ground truth) untuk metrik ragas; opsional.
+  final String? groundTruth;
   final String? description;
 }
 
@@ -46,6 +59,7 @@ class RagBenchmarkReport {
     required this.gateAcceptedRelevant,
     required this.gateRejectedDistractor,
     required this.perCase,
+    this.ragas,
   });
 
   final int totalCases;
@@ -66,6 +80,10 @@ class RagBenchmarkReport {
 
   final List<Map<String, dynamic>> perCase;
 
+  /// Agregat metrik ragas (docs/101) — null bila tidak ada kasus dengan
+  /// `answer` + `ground_truth` lengkap (additive, fixture lama tetap valid).
+  final RagasAggregate? ragas;
+
   Map<String, dynamic> toJson() => {
         'total_cases': totalCases,
         'relevant_cases': relevantCases,
@@ -74,6 +92,7 @@ class RagBenchmarkReport {
         'recall_at_k': recallAtK,
         'gate_accepted_relevant': gateAcceptedRelevant,
         'gate_rejected_distractor': gateRejectedDistractor,
+        if (ragas != null) 'ragas': ragas!.toJson(),
         'per_case': perCase,
       };
 }
@@ -108,10 +127,15 @@ class RagBenchmark {
   const RagBenchmark({
     this.k = 4,
     this.gate = const SelfRagController(),
+    this.ragasEvaluator = const RagasEvaluator(),
   });
 
   final int k;
   final SelfRagController gate;
+
+  /// Evaluator metrik ragas deterministik (docs/101) untuk kasus yang
+  /// melengkapi `answer` + `ground_truth`.
+  final RagasEvaluator ragasEvaluator;
 
   /// Menjalankan benchmark di atas [pipeline]. Pipeline diasumsikan sudah
   /// berisi korpus (mis. dari [RagBenchmarkFixture.documents]).
@@ -126,6 +150,7 @@ class RagBenchmark {
     var gateAccepted = 0;
     var gateRejected = 0;
     final perCase = <Map<String, dynamic>>[];
+    final ragasScores = <RagasScore>[];
 
     for (final c in cases) {
       final result = await pipeline.retrieve(c.query, k: k);
@@ -153,6 +178,21 @@ class RagBenchmark {
         recallSum += recall;
         if (assessment.accepted) gateAccepted++;
       }
+      // Metrik ragas (docs/101): hanya bila jawaban + ground truth lengkap
+      // — additive, fixture tanpa kedua field tetap berjalan tanpa ragas.
+      RagasScore? caseRagas;
+      if (c.answer != null &&
+          c.answer!.isNotEmpty &&
+          c.groundTruth != null &&
+          c.groundTruth!.isNotEmpty) {
+        caseRagas = ragasEvaluator.score(RagasCase(
+          question: c.query,
+          answer: c.answer!,
+          groundTruth: c.groundTruth!,
+          contexts: [for (final h in result.hits) h.chunk.text],
+        ));
+        ragasScores.add(caseRagas);
+      }
       perCase.add({
         'query': c.query,
         'relevant_doc_ids': c.relevantDocIds,
@@ -160,6 +200,7 @@ class RagBenchmark {
         'precision': precision,
         'recall': recall,
         'gate': assessment.status,
+        if (caseRagas != null) 'ragas': caseRagas.toJson(),
         if (c.description != null) 'description': c.description,
       });
     }
@@ -174,6 +215,7 @@ class RagBenchmark {
           relevantCount == 0 ? 0 : gateAccepted / relevantCount,
       gateRejectedDistractor:
           distractorCount == 0 ? 0 : gateRejected / distractorCount,
+      ragas: RagasAggregate.of(ragasScores),
       perCase: perCase,
     );
   }
