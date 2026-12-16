@@ -17,6 +17,7 @@ export 'src/safe_memory_store.dart';
 export 'src/rag_pipeline.dart';
 export 'src/self_rag_controller.dart';
 export 'src/rag_benchmark.dart';
+export 'src/ragas_metrics.dart';
 export 'src/memory_layers.dart';
 export 'src/context_pager.dart';
 export 'src/curated_memory.dart';

@@ -1200,6 +1200,14 @@ class BenchmarkSuiteReport {
           if (rag != null) 'rag_gate_accepted_relevant': rag!.gateAcceptedRelevant,
           if (rag != null)
             'rag_gate_rejected_distractor': rag!.gateRejectedDistractor,
+          if (rag?.ragas != null)
+            'ragas_faithfulness': rag!.ragas!.faithfulness,
+          if (rag?.ragas != null)
+            'ragas_answer_relevancy': rag!.ragas!.answerRelevancy,
+          if (rag?.ragas != null)
+            'ragas_context_precision': rag!.ragas!.contextPrecision,
+          if (rag?.ragas != null)
+            'ragas_context_recall': rag!.ragas!.contextRecall,
           if (gaiaScore != null) 'gaia_score': gaiaScore,
           if (tau2 != null) 'tau2_action_match_rate': tau2!['action_match_rate'],
           if (tau2 != null) 'tau2_answer_match_rate': tau2!['answer_match_rate'],
