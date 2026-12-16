@@ -1,3 +1,4 @@
+---
 name: agent-ops
 description: Tool operasional agen berbasis riset eksternal — guardrail pre-flight, validasi pasca-aksi (GoEx), harness evaluasi tool stateful (BFCL/τ²), self-editing memory (MemGPT/Mem0), klien A2A, dan laporan pemakaian.
 triggers: ["guardrail", "validasi aksi", "evaluasi tool", "uji tool", "lupa memori", "hapus memori", "perbarui memori", "biaya", "usage", "delegasi", "a2a"]
