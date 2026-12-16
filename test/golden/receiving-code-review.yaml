@@ -1,0 +1,6 @@
+# Golden eval skill receiving-code-review — smoke evaluasi komentar.
+- id: review-response
+  input: "reviewer memberi komentar: hindari mutasi global di fungsi init. proses feedback review ini"
+  answer_contains: ["komentar"]
+  category: skill-smoke
+  weight: 1

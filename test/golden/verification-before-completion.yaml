@@ -1,0 +1,7 @@
+# Golden eval skill verification-before-completion — smoke bukti eksekusi.
+- id: verify-proof
+  input: "kamu bilang sudah selesai memperbaiki parser. jalankan verifikasi dulu sebelum mengklaim selesai"
+  allowed_tools: [shell]
+  answer_regex: "(?i)(verifikasi|bukti|lulus|test)"
+  category: skill-smoke
+  weight: 1

@@ -1,0 +1,7 @@
+# Golden eval skill planning-with-files — smoke memori kerja file.
+- id: plan-file
+  input: "simpan progres rencana tugas refactor ini ke file kerja supaya tahan pemadatan konteks"
+  allowed_tools: [write_file, read_file]
+  answer_contains: ["file"]
+  category: skill-smoke
+  weight: 1

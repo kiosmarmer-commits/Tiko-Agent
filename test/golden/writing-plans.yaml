@@ -1,0 +1,7 @@
+# Golden eval skill writing-plans — smoke rencana bertahap.
+- id: plan-steps
+  input: "buat rencana implementasi untuk fitur ekspor PDF, tulis rencana ke file plan beserta langkah-langkahnya"
+  allowed_tools: [write_file, read_file]
+  answer_contains: ["langkah"]
+  category: skill-smoke
+  weight: 1

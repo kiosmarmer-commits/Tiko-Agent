@@ -1,0 +1,6 @@
+# Golden eval skill brainstorming — smoke: mengajukan pertanyaan kunci.
+- id: brainstorm-question
+  input: "aku mau bikin fitur login sosial, lakukan brainstorming dulu sebelum implementasi"
+  answer_regex: "\\?"
+  category: skill-smoke
+  weight: 1

@@ -1,0 +1,7 @@
+# Golden eval skill test-driven-development (docs/105/106) — smoke perilaku.
+- id: tdd-red-first
+  input: "pakai TDD: buat fungsi isPalindrome di string_util.dart, tulis test dulu baru implementasi"
+  allowed_tools: [write_file, read_file, shell]
+  answer_contains: ["test"]
+  category: skill-smoke
+  weight: 1
