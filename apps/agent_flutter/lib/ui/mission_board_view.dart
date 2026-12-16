@@ -6,6 +6,7 @@ import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../l10n/loc.dart';
 import 'page_header.dart';
+import 'status_icon_transition.dart';
 import 'theme.dart';
 
 /// Papan misi otonom (F21, docs/15 §13–§21): kartu misi Kanban
@@ -136,11 +137,14 @@ class _MissionBoardViewState extends State<MissionBoardView> {
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         children: [
-                          Icon(
-                            apPaused
+                          // UI-UX (docs/109): status autopilot bertransisi.
+                          StatusIconTransition(
+                            statusKey: apPaused,
+                            icon: apPaused
                                 ? Icons.pause_circle_outline
                                 : Icons.autorenew,
                             color: apPaused ? Colors.orange : Colors.green,
+                            size: 24,
                           ),
                           const SizedBox(width: 8),
                           Expanded(

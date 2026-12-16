@@ -123,6 +123,23 @@ class ChatController extends ChangeNotifier {
   int _legacyToolCallId = 0;
   int get activeToolCount => _activeToolCalls.length;
   bool stopRequested = false;
+
+  /// UI-UX (docs/109): waktu mulai tool aktif terakhir — sumber detik
+  /// per-tool di strip (durasi ms hanya muncul setelah tool selesai; tanpa
+  /// ini tool yang menggantung tidak bisa dibedakan dari yang normal).
+  /// Map per callId mendukung tool paralel: chip menampilkan tool terbaru.
+  final Map<String, DateTime> _toolCallSince = {};
+  DateTime? get activeToolSince =>
+      _toolCallSince.values.isEmpty ? null : _toolCallSince.values.last;
+
+  /// Test-only: geser waktu mulai tool aktif — simulasi tool yang berjalan
+  /// lama tanpa menunggu nyata di widget test.
+  @visibleForTesting
+  void debugAdjustToolSinceForTest(DateTime value) {
+    for (final key in _toolCallSince.keys.toList()) {
+      _toolCallSince[key] = value;
+    }
+  }
   
     /// P2 (UX agent): waktu mulai turn aktif — sumber timer elapsed strip
     /// (tunggu ter-ukur terasa lebih pendek; Myers, CHI 1985).
@@ -297,6 +314,7 @@ class ChatController extends ChangeNotifier {
     final aiIndex = messages.length - 1;
     activeTool = null;
     _activeToolCalls.clear();
+    _toolCallSince.clear();
     stopRequested = false;
     lastTurnTrace.clear();
     lastTurnUsage = null;
@@ -347,6 +365,7 @@ class ChatController extends ChangeNotifier {
               : eventCallId;
             _activeToolCalls[callId] = toolName;
             activeTool = toolName;
+            _toolCallSince[callId] = DateTime.now();
             activityPhase = AgentActivityPhase.tool;
             lastTurnTrace.add({
               'call_id': callId,
@@ -388,7 +407,10 @@ class ChatController extends ChangeNotifier {
             final activeCallId = runningIndex < 0
                 ? callId
                 : lastTurnTrace[runningIndex]['call_id'] as String?;
-            if (activeCallId != null) _activeToolCalls.remove(activeCallId);
+            if (activeCallId != null) {
+              _activeToolCalls.remove(activeCallId);
+              _toolCallSince.remove(activeCallId);
+            }
             activeTool = _activeToolCalls.isEmpty
                 ? null
                 : _activeToolCalls.values.last;
@@ -502,6 +524,7 @@ class ChatController extends ChangeNotifier {
             if (!failed && !stopRequested) _stashVariant(aiIndex);
             _applyTurnFiles(aiIndex);
             _activeToolCalls.clear();
+    _toolCallSince.clear();
             activeTool = null;
             if (!failed) retryText = null;
             notifyListeners();
@@ -566,6 +589,7 @@ class ChatController extends ChangeNotifier {
       busy = false; busySince = null; activeProgressDone = null; activeProgressTotal = null; _deltaFlushTimer?.cancel(); _deltaFlushTimer = null; _deltaBuffer.clear();
       _activeSessionKey = null;
       _activeToolCalls.clear();
+    _toolCallSince.clear();
       activeTool = null;
       _pendingVariants = null;
       // Draft hanya dibersihkan bila masih persis teks yang dikirim: teks
@@ -717,6 +741,7 @@ class ChatController extends ChangeNotifier {
     messages.clear();
     lastTurnTrace.clear();
     _activeToolCalls.clear();
+    _toolCallSince.clear();
     activeTool = null;
     activityPhase = AgentActivityPhase.idle;
     retryText = null;

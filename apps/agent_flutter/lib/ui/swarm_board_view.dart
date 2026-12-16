@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/loc.dart';
 import 'page_header.dart';
+import 'status_icon_transition.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Papan Swarm (lintas proses): render `GET /v1/swarm/snapshot` — snapshot
@@ -137,8 +138,9 @@ class _SwarmRunCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  _statusIcon(status),
+                StatusIconTransition(
+                  statusKey: status,
+                  icon: _statusIcon(status),
                   color: _statusColor(context, status),
                   size: 20,
                 ),
@@ -225,9 +227,10 @@ class _SwarmNodeTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            _statusIcon(status),
-            size: 16,
+          // UI-UX (docs/109): ganti status antar-poll bertransisi, bukan lompat.
+          StatusIconTransition(
+            statusKey: status,
+            icon: _statusIcon(status),
             color: _statusColor(context, status),
           ),
           const SizedBox(width: 8),
