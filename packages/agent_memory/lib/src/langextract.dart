@@ -99,7 +99,7 @@ List<GroundedSentence> groundedSentences(String text) {
 List<GroundedEntity> extractGroundedEntities(String text) {
   final out = <GroundedEntity>[];
   final capitalized = RegExp(r'\b[A-Z][A-Za-z0-9]*(?:[ \u00a0]+[A-Z][A-Za-z0-9]*)*\b');
-  final quoted = RegExp('\"([^\"]{2,80})\"|\'([^\']{2,80})\'');
+  final quoted = RegExp('"([^"]{2,80})"|\'([^\']{2,80})\'');
   for (final s in groundedSentences(text)) {
     for (final m in capitalized.allMatches(s.text)) {
       final entity = m.group(0)!;
