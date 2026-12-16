@@ -18,6 +18,7 @@ import 'package:tiko/setup_wizard.dart';
 import 'package:tiko/credential_cli.dart';
 import 'package:tiko/eval_mcp_cli.dart';
 import 'package:tiko/eval_distill_cli.dart';
+import 'package:tiko/eval_optimize_cli.dart';
 import 'package:tiko/profile_cli.dart';
 import 'package:tiko/tiko_cli.dart';
 import 'package:tiko/self_update.dart';
@@ -242,6 +243,17 @@ Evaluation:
                              pencocokan string); gerbang kontaminasi
                              release_date >= cutoff; 4 skenario
                              generation/self_repair/execution/test_prediction
+  eval prompt-optimize --cases c.jsonl [--max-demos N] [--threshold F]
+               [--instruction S] [--scorer contains|exact] [--out report.json]
+                             DSPy-style bootstrap few-shot (docs/103): baseline
+                             zero-shot → demo few-shot dari kasus yang lolos
+                             threshold → prompt terkompilasi → skor ulang;
+                             scorer contains (default) atau exact
+  eval roleplay --task T [--max-turns N] [--a-name N --a-prompt P]
+               [--b-name N --b-prompt P] [--out transcript.json]
+                             CAMEL-style role-play dua persona (docs/103):
+                             task-setting & task-executing berdialog
+                             bergantian sampai stop phrase TASK DONE
 
 Orkestrasi (P1.2, docs/23 §4 item 8):
   plan "<goal>" [--max-steps N] [--resume]
@@ -1733,6 +1745,108 @@ Future<void> main(List<String> argv) async {
         } on FormatException catch (error) {
           stderr.writeln('korpus eval tidak valid: ${error.message}');
           exitCode = 2;
+        } on FileSystemException catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        }
+        return;
+      }
+      // docs/103: `eval prompt-optimize` — DSPy bootstrap few-shot di atas
+      // runtime produksi (baseline zero-shot vs prompt terkompilasi).
+      if (args.isNotEmpty && args.first == 'prompt-optimize') {
+        final optArgs = args.skip(1).toList();
+        final casesPath = optValue(optArgs, '--cases');
+        if (casesPath == null || casesPath.trim().isEmpty) {
+          stderr.writeln(
+              'eval prompt-optimize membutuhkan --cases <cases.jsonl>');
+          exitCode = 2;
+          return;
+        }
+        final maxDemos =
+            int.tryParse(optValue(optArgs, '--max-demos') ?? '') ?? 3;
+        final threshold =
+            double.tryParse(optValue(optArgs, '--threshold') ?? '') ?? 0.8;
+        final instruction = optValue(optArgs, '--instruction') ?? '';
+        final scorerName = optValue(optArgs, '--scorer') ?? 'contains';
+        final outPath = optValue(optArgs, '--out');
+        try {
+          final cases = await readFewShotCases(casesPath);
+          final report = await runEvalPromptOptimize(
+            rt: rt,
+            cases: cases,
+            config: BootstrapFewShotConfig(
+              maxDemos: maxDemos,
+              demoThreshold: threshold,
+              instruction: instruction,
+            ),
+            scorerName: scorerName,
+            outPath: outPath,
+          );
+          emit(
+            report,
+            'eval prompt-optimize: baseline ${(report['baseline_score'] as double).toStringAsFixed(3)} '
+                '→ optimized ${(report['optimized_score'] as double).toStringAsFixed(3)} '
+                '(demos: ${(report['demos'] as List).length}, improved: ${report['improved']})',
+          );
+        } on ArgumentError catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        } on FileSystemException catch (error) {
+          stderr.writeln(error.message);
+          exitCode = 2;
+        }
+        return;
+      }
+      // docs/103: `eval roleplay` — sesi CAMEL dua persona lewat runtime.
+      if (args.isNotEmpty && args.first == 'roleplay') {
+        final rpArgs = args.skip(1).toList();
+        // best-effort: --task bisa multi-kata tanpa kutip via sisa argumen.
+        final taskIdx = rpArgs.indexOf('--task');
+        var task = '';
+        if (taskIdx >= 0 && taskIdx + 1 < rpArgs.length) {
+          task = rpArgs
+              .sublist(taskIdx + 1)
+              .takeWhile((a) => !a.startsWith('--'))
+              .join(' ')
+              .trim();
+        }
+        if (task.isEmpty) {
+          stderr.writeln('eval roleplay membutuhkan --task <teks tugas>');
+          exitCode = 2;
+          return;
+        }
+        final maxTurns =
+            int.tryParse(optValue(rpArgs, '--max-turns') ?? '') ?? 12;
+        if (maxTurns < 2 || maxTurns > 30) {
+          stderr.writeln('--max-turns harus di rentang 2..30');
+          exitCode = 2;
+          return;
+        }
+        final outPath = optValue(rpArgs, '--out');
+        try {
+          final report = await runEvalRoleplay(
+            rt: rt,
+            task: task,
+            settingPersona: RolePlayPersona(
+              name: optValue(rpArgs, '--a-name')?.trim().isNotEmpty == true
+                  ? optValue(rpArgs, '--a-name')!.trim()
+                  : 'task-setting',
+              systemPrompt: optValue(rpArgs, '--a-prompt') ?? '',
+            ),
+            executingPersona: RolePlayPersona(
+              name: optValue(rpArgs, '--b-name')?.trim().isNotEmpty == true
+                  ? optValue(rpArgs, '--b-name')!.trim()
+                  : 'task-executing',
+              systemPrompt: optValue(rpArgs, '--b-prompt') ?? '',
+            ),
+            config: RolePlayConfig(maxTurns: maxTurns),
+            outPath: outPath,
+          );
+          emit(
+            report,
+            'eval roleplay: ${report['completed'] == true ? 'selesai' : 'berhenti'} '
+                '(${(report['turns'] as List).length} turn, reason: ${report['stop_reason']})',
+          );
         } on FileSystemException catch (error) {
           stderr.writeln(error.message);
           exitCode = 2;

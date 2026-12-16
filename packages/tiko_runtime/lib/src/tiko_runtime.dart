@@ -1363,6 +1363,9 @@ class TikoRuntime {
       lexical: ragFts,
       embedder: embedder,
       vectorCache: ragVectorCache,
+      // Dedup near-duplicate (docs/103, `agent.rag_dedup`, default off):
+      // dokumen hampir identik dilewati saat ingest (MinHash+LSH).
+      dedup: cfg.agentRagDedup ? MinHashDedup() : null,
     );
     // RAG-01 (audit 2026-11-28 §6.1): rehidrasi metadata chunk dari FTS yang
     // baru dimuat disk sehingga retrieve() tidak kosong pasca-restart.

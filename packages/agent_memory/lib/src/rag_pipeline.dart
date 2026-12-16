@@ -5,6 +5,7 @@ import 'package:agent_core/agent_core.dart';
 
 import 'chunk_vector_cache.dart';
 import 'fts_index.dart';
+import 'minhash_dedup.dart';
 
 import 'sqlite_vec_index.dart';
 import 'vector_index.dart';
@@ -274,6 +275,7 @@ class RagPipeline {
     this.onEmbedError,
     this.hypothesizer,
     this.vectorCache,
+    this.dedup,
   }) : assert(maxConcurrency >= 1 && maxConcurrency <= 16);
 
   final VectorIndex dense;
@@ -281,6 +283,15 @@ class RagPipeline {
   final RagEmbedder? embedder;
   final RagChunker chunker;
   final QueryExpander expander;
+
+  /// Dedup near-duplicate MinHash+LSH (docs/103, datasketch parity);
+  /// null = off (perilaku lama). Saat aktif, dokumen yang hampir identik
+  /// dengan dokumen terdaftar dilewati saat ingest.
+  final MinHashDedup? dedup;
+
+  /// Alasan skip dedup terakhir (bebas-konten: id dokumen kembar + skor);
+  /// null bila ingest terakhir tidak melewati dedup.
+  MinHashResult? lastDedupSkip;
 
   /// Batas konkurensi fan-out (embed/variant). 1 = sekuensial.
   final int maxConcurrency;
@@ -371,6 +382,18 @@ class RagPipeline {
     String text, {
     Map<String, Object?> meta = const {},
   }) async {
+    // Dedup near-duplicate (docs/103, datasketch parity; default off —
+    // null = perilaku lama): dokumen yang hampir identik dengan dokumen
+    // terdaftar dilewati seluruhnya (return kosong, jujur, tanpa chunk).
+    final dedup = this.dedup;
+    if (dedup != null) {
+      final dup = dedup.findDuplicate(text);
+      if (dup.isDuplicate) {
+        lastDedupSkip = dup;
+        return const [];
+      }
+      dedup.add(docId, text);
+    }
     final chunks = chunker.chunk(docId, text, meta: meta);
     final embed = embedder;
     final vectors = embed == null
