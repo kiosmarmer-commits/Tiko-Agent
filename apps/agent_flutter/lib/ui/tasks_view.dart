@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -46,10 +47,10 @@ class TaskBoardPage extends StatelessWidget {
           online: online,
           trailing: onRefresh == null
               ? null
-              : IconButton(
+              : RefreshIconButton(
                   tooltip: loc.reloadTooltip,
                   onPressed: onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: loading,
                 ),
         ),
         if (surfaceSection != null) surfaceSection!,

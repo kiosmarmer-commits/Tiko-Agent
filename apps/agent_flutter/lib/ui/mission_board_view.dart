@@ -7,6 +7,7 @@ import 'package:tiko_widgets/tiko_widgets.dart';
 import '../l10n/loc.dart';
 import 'page_header.dart';
 import 'status_icon_transition.dart';
+import 'refresh_icon_button.dart';
 import 'theme.dart';
 
 /// Papan misi otonom (F21, docs/15 §13–§21): kartu misi Kanban
@@ -111,10 +112,10 @@ class _MissionBoardViewState extends State<MissionBoardView> {
           online: widget.online,
           trailing: widget.onRefresh == null
               ? null
-              : IconButton(
+              : RefreshIconButton(
                   tooltip: 'Muat ulang',
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
         ),
         if (widget.loading) StatusViews.loadingBanner(context),

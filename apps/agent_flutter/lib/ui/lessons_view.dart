@@ -3,6 +3,7 @@ import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../l10n/loc.dart';
 import 'page_header.dart';
+import 'refresh_icon_button.dart';
 import 'theme.dart';
 
 /// docs/77 — halaman Lessons (paritas `/lessons [distill]` TUI):
@@ -109,11 +110,11 @@ class _LessonsPageState extends State<LessonsPage> {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                IconButton(
+                RefreshIconButton(
                   key: const Key('lessons-refresh'),
                   tooltip: loc.lessonsPageTitle,
                   onPressed: _loading ? null : _load,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: _loading,
                 ),
                 FilledButton.icon(
                   key: const Key('lessons-distill'),

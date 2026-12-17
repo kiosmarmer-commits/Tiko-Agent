@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'refresh_icon_button.dart';
 
 import 'package:flutter/material.dart';
 
@@ -102,10 +103,10 @@ class _AutomationPageState extends State<AutomationPage> {
                   icon: const Icon(Icons.add),
                 ),
               if (widget.onRefresh != null)
-                IconButton(
+                RefreshIconButton(
                   tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
             ],
           ),

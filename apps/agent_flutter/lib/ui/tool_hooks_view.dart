@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -136,11 +137,11 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
                   icon: const Icon(Icons.add),
                 ),
               if (widget.onRefresh != null)
-                IconButton(
+                RefreshIconButton(
                   key: const Key('tool-hooks-refresh'),
                   tooltip: 'Muat ulang',
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
             ],
           ),

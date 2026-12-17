@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'refresh_icon_button.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -99,9 +100,11 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                       setState(() => _sessionFilter = value ?? ''),
                 ),
               if (widget.onRefresh != null)
-                IconButton(
-                    tooltip: loc.reloadTooltip,
-                    onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
+                RefreshIconButton(
+                  tooltip: loc.reloadTooltip,
+                  onPressed: widget.onRefresh,
+                  refreshing: widget.loading,
+                ),
             ],
           ),
         ),

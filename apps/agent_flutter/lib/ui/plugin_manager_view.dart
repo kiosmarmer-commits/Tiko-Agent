@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -243,10 +244,10 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onRefresh != null)
-                IconButton(
+                RefreshIconButton(
                   tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
             ],
           ),

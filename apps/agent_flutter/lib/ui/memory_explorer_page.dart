@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -250,12 +251,12 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
             online: widget.online,
             trailing: widget.onRefresh == null
                 ? null
-                : IconButton(
-                    key: const Key('btn-refresh-memory'),
-                    tooltip: 'Muat ulang',
-                    onPressed: widget.onRefresh,
-                    icon: const Icon(Icons.refresh),
-                  ),
+                : RefreshIconButton(
+                  key: const Key('btn-refresh-memory'),
+                  tooltip: 'Muat ulang',
+                  onPressed: widget.onRefresh,
+                  refreshing: widget.loading,
+                ),
           ),
           if (widget.loading) StatusViews.loadingBanner(context),
           if (widget.error != null)

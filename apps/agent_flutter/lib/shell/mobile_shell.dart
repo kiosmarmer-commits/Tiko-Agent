@@ -56,7 +56,8 @@ class MobileShell extends StatelessWidget {
           destinations: [
             for (final entry in primary)
               NavigationDestination(
-                icon: _navIcon(entry, pendingApprovals),
+                icon: _navIcon(
+                    entry, pendingApprovals, prefersReducedMotion(context)),
                 label: routeLabel(loc, entry.route),
               ),
             NavigationDestination(
@@ -86,10 +87,23 @@ class MobileShell extends StatelessWidget {
     );
   }
 
-  static Widget _navIcon(AppRouteInfo entry, int pendingApprovals) {
+  static Widget _navIcon(
+      AppRouteInfo entry, int pendingApprovals, bool reduceMotion) {
     final icon = Icon(entry.icon);
     if (entry.route == AppRoute.approvals && pendingApprovals > 0) {
-      return Badge(label: Text('$pendingApprovals'), child: icon);
+      // UI-UX (docs/111): angka badge crossfade saat berubah — paritas
+      // dengan rail desktop; reduce motion → tanpa transisi.
+      return Badge(
+        label: AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: animation, child: child),
+          ),
+          child: Text('$pendingApprovals', key: ValueKey(pendingApprovals)),
+        ),
+        child: icon,
+      );
     }
     return icon;
   }

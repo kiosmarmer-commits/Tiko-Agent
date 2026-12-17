@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -84,9 +85,11 @@ class _AuditPageState extends State<AuditPage> {
                     tooltip: loc.searchTooltip,
                     onPressed: _submit, icon: const Icon(Icons.search)),
               if (widget.onRefresh != null)
-                IconButton(
-                    tooltip: loc.reloadTooltip,
-                    onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
+                RefreshIconButton(
+                  tooltip: loc.reloadTooltip,
+                  onPressed: widget.onRefresh,
+                  refreshing: widget.loading,
+                ),
             ],
           ),
         ),

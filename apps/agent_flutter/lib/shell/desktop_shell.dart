@@ -477,7 +477,22 @@ class _SidebarState extends State<_Sidebar> {
   Widget _icon(AppRouteInfo entry) {
     final icon = Icon(entry.icon, size: 19);
     if (entry.route == AppRoute.approvals && widget.pendingApprovals > 0) {
-      return Badge(label: Text('${widget.pendingApprovals}'), child: icon);
+      // UI-UX (docs/111): angka badge crossfade saat berubah (muncul/hilang
+      // tetap seketika — kehadiran badge adalah sinyal, bukan dekorasi).
+      return Badge(
+        label: AnimatedSwitcher(
+          duration: prefersReducedMotion(context)
+              ? Duration.zero
+              : TikoMotion.durationSm,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: animation, child: child),
+          ),
+          child: Text('${widget.pendingApprovals}',
+              key: ValueKey(widget.pendingApprovals)),
+        ),
+        child: icon,
+      );
     }
     return icon;
   }

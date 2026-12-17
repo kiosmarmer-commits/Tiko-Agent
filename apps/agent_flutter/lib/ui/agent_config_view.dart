@@ -4,6 +4,7 @@ import 'package:tiko_widgets/tiko_widgets.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/loc.dart';
 import 'page_header.dart';
+import 'refresh_icon_button.dart';
 import 'theme.dart';
 
 /// Pengaturan algoritma agent (fase 56 fase B): render snapshot whitelist
@@ -127,11 +128,11 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
           online: widget.online,
           trailing: (widget.onRefresh == null)
               ? null
-              : IconButton(
+              : RefreshIconButton(
                   key: const Key('agent-config-refresh'),
                   tooltip: loc.agentConfigRefreshTooltip,
-                  icon: const Icon(Icons.refresh_outlined),
                   onPressed: widget.loading ? null : widget.onRefresh,
+                  refreshing: widget.loading,
                 ),
         ),
         if (widget.error != null)

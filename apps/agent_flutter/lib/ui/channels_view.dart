@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -51,10 +52,10 @@ class ChannelsPage extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (onRefresh != null)
-                IconButton(
+                RefreshIconButton(
                   tooltip: loc.reloadTooltip,
                   onPressed: onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: loading,
                 ),
             ],
           ),

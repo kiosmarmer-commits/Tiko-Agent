@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -194,11 +195,11 @@ class _HooksPageState extends State<HooksPage> {
                   icon: const Icon(Icons.add),
                 ),
               if (widget.onRefresh != null)
-                IconButton(
+                RefreshIconButton(
                   key: const Key('hooks-refresh'),
                   tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
             ],
           ),
