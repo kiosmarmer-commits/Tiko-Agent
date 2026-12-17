@@ -483,6 +483,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
     final tab = tabs[i];
     final name = tab.path.split('/').last;
     final active = i == activeTab;
+    final loc = locOf(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
       child: Material(
@@ -508,9 +509,26 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
                       ),
                     ),
                   ),
-                GestureDetector(
-                  onTap: () => _closeTab(i),
-                  child: const Icon(Icons.close_outlined, size: 14),
+                // docs/118: tombol tutup tab kini punya tooltip + Semantics
+                // (button) + target sentuh yang diperluas — sebelumnya
+                // GestureDetector ikon 14px tanpa label aksesibilitas.
+                Tooltip(
+                  message: loc.closeTabTooltip,
+                  child: Semantics(
+                    button: true,
+                    label: loc.closeTabTooltip,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _closeTab(i),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 6,
+                        ),
+                        child: Icon(Icons.close_outlined, size: 14),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

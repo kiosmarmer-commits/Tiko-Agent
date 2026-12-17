@@ -2557,6 +2557,8 @@
   "capabilityTitle": "Status kapabilitas",
   "capabilityDegradedBadge": "menurun",
   "capabilityEmpty": "Data kapabilitas belum tersedia.",
+  "capabilityNoGroups": "Belum ada grup kapabilitas yang dilaporkan daemon",
+  "closeTabTooltip": "Tutup tab",
   "capabilityLevelAvailable": "tersedia",
   "capabilityLevelConfigured": "terkonfigurasi",
   "capabilityLevelConnected": "terhubung",

@@ -74,6 +74,14 @@ class CapabilityStatusSection extends StatelessWidget {
             loc.capabilityEmpty,
             style: TextStyle(color: context.simpulMuted, fontSize: 12),
           )
+        // docs/118: snapshot ada tapi kosong sebelumnya merender kolom
+        // tanpa isi; kini diberi pesan muted agar pengguna tidak melihat
+        // blok kosong tanpa konteks.
+        else if (snapshot.groups.isEmpty)
+          Text(
+            loc.capabilityNoGroups,
+            style: TextStyle(color: context.simpulMuted, fontSize: 12),
+          )
         else
           Column(
             children: [

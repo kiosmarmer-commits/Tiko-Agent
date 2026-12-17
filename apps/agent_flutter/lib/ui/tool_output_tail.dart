@@ -22,6 +22,9 @@ class ToolOutputTail extends StatefulWidget {
 
 class _ToolOutputTailState extends State<ToolOutputTail> {
   bool _expanded = false;
+  bool _focusHighlighted = false;
+
+  void _toggle() => setState(() => _expanded = !_expanded);
 
   @override
   Widget build(BuildContext context) {
@@ -31,21 +34,47 @@ class _ToolOutputTailState extends State<ToolOutputTail> {
       label: loc.toolOutputLabel,
       expanded: _expanded,
       button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _expanded = !_expanded),
-        child: AnimatedCrossFade(
-          duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
-          firstChild: Text(
-            widget.tail,
-            maxLines: widget.compact ? 1 : 2,
-            overflow: TextOverflow.ellipsis,
-            style: _mono(context),
+      // docs/118: teks lipat kini bisa diaktifkan dari keyboard (Enter/Spasi)
+      // via FocusableActionDetector — sebelumnya hanya GestureDetector yang
+      // tidak menerima fokus; sorot fokus diberi outline tipis token aksen.
+      child: FocusableActionDetector(
+        actions: {
+          ActivateIntent:
+              CallbackAction<ActivateIntent>(onInvoke: (_) => _toggle()),
+        },
+        onShowFocusHighlight: (highlighted) =>
+            setState(() => _focusHighlighted = highlighted),
+        mouseCursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggle,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: _focusHighlighted
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
+                    : Colors.transparent,
+                width: 1,
+              ),
+            ),
+            padding: _focusHighlighted
+                ? const EdgeInsets.all(3)
+                : const EdgeInsets.all(4),
+            child: AnimatedCrossFade(
+              duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
+              firstChild: Text(
+                widget.tail,
+                maxLines: widget.compact ? 1 : 2,
+                overflow: TextOverflow.ellipsis,
+                style: _mono(context),
+              ),
+              secondChild: SelectableText(widget.tail, style: _mono(context)),
+              crossFadeState: _expanded
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+            ),
           ),
-          secondChild: SelectableText(widget.tail, style: _mono(context)),
-          crossFadeState: _expanded
-              ? CrossFadeState.showSecond
-              : CrossFadeState.showFirst,
         ),
       ),
     );
