@@ -1,3 +1,4 @@
+import 'result_snack.dart';
 import 'package:flutter/material.dart';
 import 'refresh_icon_button.dart';
 
@@ -151,9 +152,6 @@ class _BotsPageState extends State<BotsPage> {
   }
 
   Future<void> _openCreateDialog(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
     final created = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -162,26 +160,15 @@ class _BotsPageState extends State<BotsPage> {
     if (created == null || widget.onCreate == null) return;
     try {
       await widget.onCreate!(created);
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: okColor,
-          content: Text(loc.botCreated(created['id'] as String)),
-        ),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: true, message: loc.botCreated(created['id'] as String));
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failColor,
-          content: Text(loc.botCreateFailed('$e')),
-        ),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.botCreateFailed('$e'));
     }
   }
 
   Future<void> _openEditDialog(BuildContext context, BotProfileItem bot) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
     final updated = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -190,19 +177,11 @@ class _BotsPageState extends State<BotsPage> {
     if (updated == null || widget.onUpdate == null) return;
     try {
       await widget.onUpdate!(bot.id, updated);
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: okColor,
-          content: Text(loc.botUpdated(bot.id)),
-        ),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: true, message: loc.botUpdated(bot.id));
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failColor,
-          content: Text(loc.botUpdateFailed(bot.id, '$e')),
-        ),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.botUpdateFailed(bot.id, '$e'));
     }
   }
 
@@ -238,12 +217,8 @@ class _BotsPageState extends State<BotsPage> {
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failColor,
-          content: Text(loc.botDeleteFailed(bot.id, '$e')),
-        ),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.botDeleteFailed(bot.id, '$e'));
     }
   }
 

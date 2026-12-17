@@ -1289,6 +1289,8 @@
   "@errorRateLimited": {},
   "errorServer": "Internal daemon error",
   "@errorServer": {},
+  "settingsSubtitle": "Preferences, daemon connection, and backups — stored per device",
+  "@settingsSubtitle": {},
   "mcpHealthSummaryReady": "{ready} ready",
   "@mcpHealthSummaryReady": {},
   "mcpHealthSummaryFailed": "{failed} failed",

@@ -1,3 +1,4 @@
+import 'result_snack.dart';
 import 'dart:convert';
 import 'refresh_icon_button.dart';
 
@@ -55,23 +56,16 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     final callback = widget.onAddFeed;
     final url = _urlController.text.trim();
     if (callback == null || url.isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
     setState(() => _adding = true);
     try {
       await callback(url);
       _urlController.clear();
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.feedAdded),
-      ));
+      if (!mounted) return;
+      showStatusSnack(context, ok: true, message: loc.feedAdded);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.feedAddFailed('$e')),
-      ));
+      if (!mounted) return;
+      showStatusSnack(context, ok: false, message: loc.feedAddFailed('$e'));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -80,9 +74,6 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
   Future<void> _deleteFeed(BuildContext context, String id, String url) async {
     final callback = widget.onDeleteFeed;
     if (callback == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -104,24 +95,17 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     if (confirmed != true) return;
     try {
       await callback(id);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.feedDeleted),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: true, message: loc.feedDeleted);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.feedDeleteFailed('$e')),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.feedDeleteFailed('$e'));
     }
   }
 
   Future<void> _checkFeed(BuildContext context, String id) async {
     final callback = widget.onCheckFeed;
     if (callback == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
     setState(() => _checkingId = id);
     try {
@@ -138,17 +122,13 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
       } catch (_) {
         // best-effort: konten tidak selalu JSON
       }
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(newCount > 0
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: true, message: newCount > 0
             ? loc.feedCheckResult(newCount)
-            : loc.feedCheckNoNew),
-      ));
+            : loc.feedCheckNoNew);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.feedCheckFailed('$e')),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.feedCheckFailed('$e'));
     } finally {
       if (mounted) setState(() => _checkingId = '');
     }

@@ -1,3 +1,4 @@
+import 'result_snack.dart';
 import 'package:flutter/material.dart';
 import 'refresh_icon_button.dart';
 
@@ -45,9 +46,6 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
     final callback = widget.onDelete;
     if (callback == null) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -68,17 +66,11 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
     if (confirmed != true) return;
     try {
       await callback(index);
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(loc.toolHookDeleted(index)),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: true, message: loc.toolHookDeleted(index));
     } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.toolHookDeleteFailed(index, '$e')),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.toolHookDeleteFailed(index, '$e'));
     }
   }
 
@@ -88,9 +80,6 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
         index == null ? widget.onAdd : (b) => widget.onUpdate!(index, b);
     if (callback == null) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final rule = await showDialog<ToolHookRuleInfo>(
       context: context,
       builder: (_) => _ToolHookFormDialog(existing: existing),
@@ -98,19 +87,13 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
     if (rule == null) return;
     try {
       await callback(rule.toPayload());
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: okColor,
-        content: Text(index == null
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: true, message: index == null
             ? loc.toolHookAdded(rule.tool)
-            : loc.toolHookUpdated(index)),
-      ));
+            : loc.toolHookUpdated(index));
     } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.toolHookSaveFailed('$e')),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.toolHookSaveFailed('$e'));
     }
   }
 

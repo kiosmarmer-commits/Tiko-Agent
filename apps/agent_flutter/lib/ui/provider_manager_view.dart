@@ -1,3 +1,4 @@
+import 'result_snack.dart';
 import 'package:flutter/material.dart';
 import 'refresh_icon_button.dart';
 
@@ -109,7 +110,6 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     if (upsert == null || test == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final presets = _config?.presets ?? const <ProviderPresetInfo>[];
     final body = await showProviderConfigWizard(
       context,
@@ -137,9 +137,8 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(backgroundColor: failColor, content: Text('$e')),
-      );
+      if (!mounted) return;
+      showStatusSnack(context, ok: false, message: '$e');
     }
   }
 
@@ -161,9 +160,6 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final loc = locOf(context);
     final reload = widget.onReloadProviders;
     if (reload == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     setState(() => _configLoading = true);
     try {
       final result = await reload();
@@ -171,19 +167,11 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
           ? (result['providers'] as List).length
           : 0;
       await _reloadConfig();
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: okColor,
-          content: Text(loc.providerReloaded(count)),
-        ),
-      );
+      if (!mounted) return;
+      showStatusSnack(context, ok: true, message: loc.providerReloaded(count));
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failColor,
-          content: Text(loc.providerReloadFailed('$e')),
-        ),
-      );
+      if (!mounted) return;
+      showStatusSnack(context, ok: false, message: loc.providerReloadFailed('$e'));
     } finally {
       if (mounted) setState(() => _configLoading = false);
     }
@@ -195,7 +183,6 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     if (deleter == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -231,9 +218,8 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(backgroundColor: failColor, content: Text('$e')),
-      );
+      if (!mounted) return;
+      showStatusSnack(context, ok: false, message: '$e');
     }
   }
 
@@ -598,12 +584,8 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failColor,
-          content: Text(loc.setProviderFailed(session, e.toString())),
-        ),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.setProviderFailed(session, e.toString()));
     }
   }
 
@@ -627,12 +609,8 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failColor,
-          content: Text(loc.resetProviderFailed(sessionId, e.toString())),
-        ),
-      );
+      if (!mounted) return;
+      showStatusSnack(context, ok: false, message: loc.resetProviderFailed(sessionId, e.toString()));
     }
   }
 }
