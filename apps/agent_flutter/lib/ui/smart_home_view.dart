@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'refresh_icon_button.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -169,11 +170,11 @@ class _SmartHomePageState extends State<SmartHomePage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                tooltip: loc.reloadTooltip,
-                onPressed: _loading ? null : _refresh,
-                icon: const Icon(Icons.refresh),
-              ),
+              RefreshIconButton(
+                  tooltip: loc.reloadTooltip,
+                  onPressed: _loading ? null : _refresh,
+                  refreshing: _loading,
+                ),
             ],
           ),
         ),

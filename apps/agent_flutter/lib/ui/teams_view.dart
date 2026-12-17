@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -266,10 +267,10 @@ class _TeamsPageState extends State<TeamsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.onRefresh != null)
-                IconButton(
+                RefreshIconButton(
                   tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
               if (widget.onCreate != null)
                 FilledButton.icon(

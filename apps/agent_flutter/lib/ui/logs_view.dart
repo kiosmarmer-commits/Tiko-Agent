@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -112,14 +113,14 @@ class _LogsPageState extends State<LogsPage> {
           title: 'Logs',
           subtitle: loc.logsSubtitle(widget.logs.length),
           online: widget.online,
-          trailing: IconButton(
-            tooltip: loc.reloadTooltip,
-            onPressed: () async {
+          trailing: RefreshIconButton(
+                  tooltip: loc.reloadTooltip,
+                  onPressed: () async {
               await widget.onRefresh();
               if (mounted && selected != null) load(selected!);
             },
-            icon: const Icon(Icons.refresh),
-          ),
+                  refreshing: widget.loading,
+                ),
         ),
         if (widget.error != null)
           StatusViews.errorBanner(

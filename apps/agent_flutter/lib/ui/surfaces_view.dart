@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../data/models.dart';
@@ -48,10 +49,10 @@ class SurfacesPage extends StatelessWidget {
           online: online,
           trailing: onRefresh == null
               ? null
-              : IconButton(
+              : RefreshIconButton(
                   tooltip: loc.reloadTooltip,
                   onPressed: onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: loading,
                 ),
         ),
         if (catalogs != null && catalogs!.isNotEmpty)
@@ -203,6 +204,7 @@ class _SurfaceDetailSheet extends StatefulWidget {
 class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
   Map<String, dynamic>? record;
   String? error;
+  bool _loading = false;
 
   @override
   void initState() {
@@ -211,7 +213,10 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
   }
 
   Future<void> _load() async {
-    setState(() => error = null);
+    setState(() {
+      error = null;
+      _loading = true;
+    });
     try {
       final doc = await widget.loader(widget.surfaceId);
       if (doc == null) {
@@ -225,6 +230,8 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
       if (mounted) setState(() => record = doc);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -264,11 +271,11 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
                 ),
               ),
             ),
-            IconButton(
-              tooltip: loc.reloadTooltip,
-              onPressed: _load,
-              icon: const Icon(Icons.refresh),
-            ),
+            RefreshIconButton(
+                  tooltip: loc.reloadTooltip,
+                  onPressed: _load,
+                  refreshing: _loading,
+                ),
             IconButton(
               tooltip: loc.closeButton,
               onPressed: () => Navigator.pop(context),

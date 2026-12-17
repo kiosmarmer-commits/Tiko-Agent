@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n/loc.dart';
 import 'page_header.dart';
+import 'refresh_icon_button.dart';
 import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -139,10 +140,10 @@ class _MissionControlViewState extends State<MissionControlView> {
           online: widget.online,
           trailing: widget.onRefresh == null
               ? null
-              : IconButton(
+              : RefreshIconButton(
                   tooltip: loc.reloadTooltip,
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
         ),
         if (widget.loading) StatusViews.loadingBanner(context),

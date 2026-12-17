@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
+import 'refresh_icon_button.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Run-inspector (GUI-P2-04): snapshot turn agent aktif + riwayat terbaru
@@ -53,9 +54,11 @@ class RunsPage extends StatelessWidget {
           online: online,
           trailing: onRefresh == null
               ? null
-              : IconButton(
+              : RefreshIconButton(
                   tooltip: loc.reloadTooltip,
-                  onPressed: onRefresh, icon: const Icon(Icons.refresh)),
+                  onPressed: onRefresh,
+                  refreshing: loading,
+                ),
         ),
         if (surfaceSection != null) surfaceSection!,
         if (loading) StatusViews.loadingBanner(context),
@@ -250,17 +253,33 @@ class _RunTile extends StatelessWidget {
       leading: run.subagent
           ? const Icon(Icons.account_tree_outlined)
           : const Icon(Icons.play_circle_outline),
-      trailing: Container(
+      // UI-UX (docs/111): badge status beranimasi — polling runs membuat
+      // RUNNING→DONE/ERROR berganti seketika; warna & label kini transisi.
+      trailing: AnimatedContainer(
+        duration: prefersReducedMotion(context)
+            ? Duration.zero
+            : TikoMotion.durationSm,
+        curve: TikoMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: badgeColor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(badgeText,
-            style: TextStyle(
-                color: badgeColor,
-                fontSize: 10,
-                fontWeight: FontWeight.w700)),
+        child: AnimatedSwitcher(
+          duration: prefersReducedMotion(context)
+              ? Duration.zero
+              : TikoMotion.durationSm,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: child,
+          ),
+          child: Text(badgeText,
+              key: ValueKey(badgeText),
+              style: TextStyle(
+                  color: badgeColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700)),
+        ),
       ),
       children: [
         Align(

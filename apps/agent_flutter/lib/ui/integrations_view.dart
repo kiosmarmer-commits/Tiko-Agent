@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'refresh_icon_button.dart';
 
 import 'package:flutter/material.dart';
 
@@ -173,11 +174,11 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
             title: loc.integrationsTitle,
             subtitle: loc.integrationsSubtitle,
             online: widget.online,
-            trailing: IconButton(
-              tooltip: loc.refreshLabel,
-              onPressed: widget.onRefresh,
-              icon: const Icon(Icons.refresh),
-            ),
+            trailing: RefreshIconButton(
+                  tooltip: loc.refreshLabel,
+                  onPressed: widget.onRefresh,
+                  refreshing: widget.loading,
+                ),
           ),
           Expanded(
             child: widget.loading

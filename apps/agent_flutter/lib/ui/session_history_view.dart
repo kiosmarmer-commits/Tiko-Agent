@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'page_header.dart';
+import 'refresh_icon_button.dart';
 import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -231,10 +232,10 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(loc.newChatButton),
                   ),
-                IconButton(
+                RefreshIconButton(
                   tooltip: loc.refreshHistoryTooltip,
                   onPressed: widget.onRefresh,
-                  icon: const Icon(Icons.refresh),
+                  refreshing: widget.loading,
                 ),
               ],
             ),

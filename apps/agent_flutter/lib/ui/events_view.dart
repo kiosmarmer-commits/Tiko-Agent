@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -37,9 +38,11 @@ class EventsPage extends StatelessWidget {
           subtitle: loc.eventsSubtitle(events.length),
           online: online,
           trailing:
-              onRefresh == null ? null : IconButton(
+              onRefresh == null ? null : RefreshIconButton(
                   tooltip: loc.reloadTooltip,
-                  onPressed: onRefresh, icon: const Icon(Icons.refresh)),
+                  onPressed: onRefresh,
+                  refreshing: loading,
+                ),
         ),
         if (loading) StatusViews.loadingBanner(context),
         if (error != null)
@@ -59,14 +62,25 @@ class EventsPage extends StatelessWidget {
                   itemCount: newestFirst.length,
                   itemBuilder: (context, i) {
                     final event = newestFirst[i];
+                    // UI-UX (docs/111): ikon per kategori event — data
+                    // `event.type` nyata; sebelumnya semua event memakai
+                    // ikon bolt yang sama sehingga jenis kejadian tak
+                    // terbedakan sekilas.
+                    final type = event.type;
+                    final (icon, iconColor) = type.startsWith('approval.')
+                        ? (Icons.shield_outlined, context.simpulWarn)
+                        : type.contains('error') || type.contains('fail')
+                            ? (Icons.error_outline, context.simpulDanger)
+                            : type.startsWith('mcp')
+                                ? (Icons.cable_outlined, context.simpulAccent)
+                                : type.startsWith('tool')
+                                    ? (Icons.handyman_outlined,
+                                        context.simpulAccent)
+                                    : (Icons.bolt_outlined,
+                                        context.simpulAccent);
                     return ListTile(
                       dense: true,
-                      leading: Icon(
-                        Icons.bolt_outlined,
-                        color: event.type.startsWith('approval.')
-                            ? context.simpulWarn
-                            : context.simpulAccent,
-                      ),
+                      leading: Icon(icon, color: iconColor),
                       title: Text(event.type,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(event.at,

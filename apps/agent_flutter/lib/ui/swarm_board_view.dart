@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../l10n/loc.dart';
 import 'page_header.dart';
@@ -45,11 +46,11 @@ class SwarmBoardView extends StatelessWidget {
           title: loc.swarmBoardTitle,
           subtitle: loc.swarmBoardSubtitle(runs.length),
           online: online,
-          trailing: IconButton(
-            tooltip: loc.reloadTooltip,
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
+          trailing: RefreshIconButton(
+                  tooltip: loc.reloadTooltip,
+                  onPressed: onRefresh,
+                  refreshing: loading,
+                ),
         ),
         if (loading) StatusViews.loadingBanner(context),
         if (error != null)

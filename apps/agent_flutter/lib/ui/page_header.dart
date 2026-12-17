@@ -65,42 +65,55 @@ class PageHeader extends StatelessWidget {
               final label = online
                   ? (loc?.statusOnline ?? 'Online')
                   : (loc?.statusOffline ?? 'Offline');
-              final status = Container(
+              final statusColor =
+                  online ? context.simpulSuccess : context.simpulDanger;
+              // UI-UX (docs/111): pill status koneksi beranimasi — warna
+              // pill & dot melunak 160 ms, label crossfade. Sebelumnya
+              // perubahan online↔offline terjadi seketika di SEMUA halaman.
+              final reduceMotion = prefersReducedMotion(context);
+              final status = AnimatedContainer(
+                duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
+                curve: TikoMotion.easeOut,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 9,
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: (online ? context.simpulSuccess : context.simpulDanger)
-                      .withValues(alpha: 0.12),
+                  color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(SimpulTheme.radiusPill),
-                  border: Border.all(
-                    color: online ? context.simpulSuccess : context.simpulDanger,
-                  ),
+                  border: Border.all(color: statusColor),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
+                    AnimatedContainer(
+                      duration:
+                          reduceMotion ? Duration.zero : TikoMotion.durationSm,
+                      curve: TikoMotion.easeOut,
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: online
-                            ? context.simpulSuccess
-                            : context.simpulDanger,
+                        color: statusColor,
                       ),
                     ),
                     if (constraints.maxWidth >= 70) ...[
                       const SizedBox(width: 6),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: online
-                              ? context.simpulSuccess
-                              : context.simpulDanger,
+                      AnimatedSwitcher(
+                        duration:
+                            reduceMotion ? Duration.zero : TikoMotion.durationSm,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        ),
+                        child: Text(
+                          label,
+                          key: ValueKey(online),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: statusColor,
+                          ),
                         ),
                       ),
                     ],

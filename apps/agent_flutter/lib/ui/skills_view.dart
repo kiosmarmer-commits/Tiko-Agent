@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
 import '../l10n/loc.dart';
@@ -75,9 +76,11 @@ class _SkillsPageState extends State<SkillsPage> {
           online: widget.online,
           trailing: widget.onRefresh == null
               ? null
-              : IconButton(
+              : RefreshIconButton(
                   tooltip: loc.reloadTooltip,
-                  onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
+                  onPressed: widget.onRefresh,
+                  refreshing: widget.loading,
+                ),
         ),
         if (widget.surfaceSection != null) widget.surfaceSection!,
         if (widget.loading) StatusViews.loadingBanner(context),

@@ -9,6 +9,7 @@ import 'estop_card.dart';
 import 'info_card.dart';
 import 'insights_card.dart';
 import 'page_header.dart';
+import 'refresh_icon_button.dart';
 import 'theme.dart';
 
 /// GUI-P4/P1.5: halaman dashboard diekstrak dari main.dart agar file induk
@@ -101,11 +102,11 @@ class DashboardPage extends StatelessWidget {
           title: loc.dashboardTitle,
           subtitle: online ? loc.chatStatusOnline : loc.chatStatusOffline,
           online: online,
-          trailing: IconButton(
-            tooltip: loc.reloadTooltip,
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
+          trailing: RefreshIconButton(
+                  tooltip: loc.reloadTooltip,
+                  onPressed: onRefresh,
+                  refreshing: loading,
+                ),
         ),
         if (showStarterCard) _StarterCard(
           onChat: onStarterChat,

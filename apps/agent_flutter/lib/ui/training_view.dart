@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'refresh_icon_button.dart';
 
 import 'package:flutter/material.dart';
 
@@ -221,12 +222,12 @@ class _TrainingPageState extends State<TrainingPage> {
                   '${config['format'] ?? 'messages'}',
                 ),
           online: widget.online,
-          trailing: IconButton(
-            key: const Key('training-refresh'),
-            tooltip: loc.reloadTooltip,
-            onPressed: widget.onRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
+          trailing: RefreshIconButton(
+                  key: const Key('training-refresh'),
+                  tooltip: loc.reloadTooltip,
+                  onPressed: widget.onRefresh,
+                  refreshing: widget.loading,
+                ),
         ),
         if (widget.loading) StatusViews.loadingBanner(context),
         if (widget.error != null)
