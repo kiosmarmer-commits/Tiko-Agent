@@ -6002,7 +6002,9 @@ class HttpApiServer {
           '"error":"internal response encode error","retryable":true}',
         );
         req.response.close();
-      } catch (_) {}
+      } catch (_) {
+        // best-effort — response sekunder sudah tidak bisa diselamatkan.
+      }
     }
   }
 
