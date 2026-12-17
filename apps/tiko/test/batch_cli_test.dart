@@ -95,6 +95,12 @@ void main() {
     test('nilai di ujung hilang → null', () {
       expect(optValue(['--label'], '--label'), isNull);
     });
+
+    test('flag lain tidak tertelan sebagai nilai', () {
+      expect(optValue(['--rag', '--security'], '--rag'), isNull);
+      expect(optValue(['--label', '--out', 'y'], '--label'), isNull);
+      expect(optValue(['--label', '--out', 'y'], '--out'), 'y');
+    });
   });
 
   group('runBatch', () {

@@ -62,11 +62,15 @@ List<BatchTaskSpec> parseBatchTasksJsonl(String source) {
   return tasks;
 }
 
-/// Baca nilai opsi `--nama NILAI` (kemunculan pertama).
+/// Baca nilai opsi `--nama NILAI` (kemunculan pertama). Token berikutnya
+/// yang berupa flag lain (`--...`) bukan nilai — return null agar flag
+/// tidak tertelan sebagai path/label (mis. `--rag --security`).
 String? optValue(List<String> args, String name) {
   final i = args.indexOf(name);
   if (i < 0 || i + 1 >= args.length) return null;
-  return args[i + 1];
+  final value = args[i + 1];
+  if (value.startsWith('--')) return null;
+  return value;
 }
 
 /// Cek opsi boolean `--nama`.
