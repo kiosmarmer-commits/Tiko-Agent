@@ -64,7 +64,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.tap(find.byIcon(Icons.close_outlined).last);
       await tester.pump();
       expect(find.text('b.md'), findsNothing);
       expect(find.widgetWithText(TextField, 'diubah'), findsOneWidget);

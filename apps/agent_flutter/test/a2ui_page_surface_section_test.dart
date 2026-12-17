@@ -158,7 +158,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('Tasks'), findsOneWidget);
+    expect(find.text('Tugas'), findsOneWidget);
     expect(find.text('page.tasks.panel'), findsOneWidget);
     expect(find.text('ranikan README'.replaceFirst('ranikan', 'rapikan')),
         findsOneWidget);

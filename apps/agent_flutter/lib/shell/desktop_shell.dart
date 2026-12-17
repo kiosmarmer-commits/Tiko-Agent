@@ -25,6 +25,8 @@ class DesktopShell extends StatelessWidget {
     this.currentSession = '',
     this.onNewChat,
     this.onSelectSession,
+    this.collapsed = false,
+    this.onToggleRail,
   });
 
   final AppRoute selected;
@@ -47,12 +49,19 @@ class DesktopShell extends StatelessWidget {
   final VoidCallback? onNewChat;
   final ValueChanged<String>? onSelectSession;
 
+  /// UI-UX (docs/114): rail diciutkan (72 px, ikon saja) — memberi ruang
+  /// konten lebih besar di layar sempit. State disimpan di settings.
+  final bool collapsed;
+
+  /// Null = tombol ciutkan/bentangkan disembunyikan.
+  final VoidCallback? onToggleRail;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         SizedBox(
-          width: 248,
+          width: collapsed ? 72 : 248,
           child: _Sidebar(
             entries: entries,
             selected: selected,
@@ -62,6 +71,8 @@ class DesktopShell extends StatelessWidget {
             currentSession: currentSession,
             onNewChat: onNewChat,
             onSelectSession: onSelectSession,
+            collapsed: collapsed,
+            onToggleRail: onToggleRail,
           ),
         ),
         VerticalDivider(width: 1, color: context.simpulBorder),
@@ -81,6 +92,8 @@ class _Sidebar extends StatefulWidget {
     required this.currentSession,
     this.onNewChat,
     this.onSelectSession,
+    this.collapsed = false,
+    this.onToggleRail,
   });
 
   final List<AppRouteInfo> entries;
@@ -91,6 +104,8 @@ class _Sidebar extends StatefulWidget {
   final String currentSession;
   final VoidCallback? onNewChat;
   final ValueChanged<String>? onSelectSession;
+  final bool collapsed;
+  final VoidCallback? onToggleRail;
 
   @override
   State<_Sidebar> createState() => _SidebarState();
@@ -137,6 +152,7 @@ class _SidebarState extends State<_Sidebar> {
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
+    if (widget.collapsed) return _buildIconRail(context, loc);
     final work = widget.entries
         .where((entry) => workRoutes.contains(entry.route))
         .toList();
@@ -186,6 +202,13 @@ class _SidebarState extends State<_Sidebar> {
                     ],
                   ),
                 ),
+                if (widget.onToggleRail != null)
+                  IconButton(
+                    key: const Key('btn-rail-collapse'),
+                    tooltip: loc.railCollapseTooltip,
+                    onPressed: widget.onToggleRail,
+                    icon: const Icon(Icons.chevron_left, size: 18),
+                  ),
               ],
             ),
           ),
@@ -208,7 +231,7 @@ class _SidebarState extends State<_Sidebar> {
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: loc.railSearchHint,
-                  prefixIcon: const Icon(Icons.search, size: 18),
+                  prefixIcon: const Icon(Icons.search_outlined, size: 18),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -471,6 +494,68 @@ class _SidebarState extends State<_Sidebar> {
             onTap: () => widget.onSelect(entry.route),
           ),
       ],
+    );
+  }
+
+  /// UI-UX (docs/114): mode ciutkan — ikon saja (72 px), tooltip + Semantics
+  /// tetap lengkap. Daftar percakapan & pencarian sengaja disembunyikan
+  /// (butuh lebar); bentangkan untuk mengaksesnya.
+  Widget _buildIconRail(BuildContext context, AppLocalizations loc) {
+    return Material(
+      color: context.simpulPanel,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: context.simpulSurfaceHover,
+                borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
+                border: Border.all(color: context.simpulBorder),
+              ),
+              child: const Center(child: TikoMark(size: 20)),
+            ),
+          ),
+          if (widget.onNewChat != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: IconButton(
+                key: const Key('btn-rail-new-chat-collapsed'),
+                tooltip: loc.railNewChat,
+                onPressed: widget.onNewChat,
+                icon: const Icon(Icons.add_comment_outlined, size: 18),
+              ),
+            ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  for (final entry in widget.entries)
+                    Tooltip(
+                      message: entry.navigationLabel,
+                      child: ListTile(
+                        dense: true,
+                        selected: entry.route == widget.selected,
+                        title: _icon(entry),
+                        onTap: () => widget.onSelect(entry.route),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.onToggleRail != null)
+            IconButton(
+              key: const Key('btn-rail-expand'),
+              tooltip: loc.railExpandTooltip,
+              onPressed: widget.onToggleRail,
+              icon: const Icon(Icons.chevron_right, size: 18),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
     );
   }
 

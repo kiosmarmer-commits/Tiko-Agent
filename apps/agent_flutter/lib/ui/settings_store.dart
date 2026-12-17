@@ -21,6 +21,7 @@ class AppSettings {
     this.powerSaver = false,
     this.multiPane = false,
     this.advancedMode = false,
+    this.railCollapsed = false,
     this.voiceReply = false,
     this.showStarterCard = true,
     this.language = 'id',
@@ -52,6 +53,9 @@ class AppSettings {
   /// berubah menjadi false (Simple) agar pengguna baru melihat UI yang
   /// lebih ringkas; pengguna lama tetap di Advanced karena nilai tersimpan.
   final bool advancedMode;
+
+  /// UI-UX (docs/114): rail desktop diciutkan menjadi icon-rail 72 px.
+  final bool railCollapsed;
 
   /// UIUX-NEWUSER: kartu "Mulai di sini" di Dashboard. Default true agar
   /// pengguna baru langsung melihat tiga CTA (Chat / Provider / Bantuan);
@@ -105,6 +109,7 @@ class AppSettings {
   static const _kPowerSaver = 'ui.powerSaver';
   static const _kMultiPane = 'ui.multiPane';
   static const _kAdvancedMode = 'ui.advancedMode';
+  static const _kRailCollapsed = 'ui.railCollapsed';
   static const _kVoiceReply = 'ui.voiceReply';
   static const _kShowStarterCard = 'ui.showStarterCard';
   static const _kLanguage = 'ui.language';
@@ -143,6 +148,7 @@ class AppSettings {
     bool? powerSaver,
     bool? multiPane,
     bool? advancedMode,
+    bool? railCollapsed,
     bool? voiceReply,
     bool? showStarterCard,
     String? language,
@@ -162,6 +168,7 @@ class AppSettings {
       powerSaver: powerSaver ?? this.powerSaver,
       multiPane: multiPane ?? this.multiPane,
       advancedMode: advancedMode ?? this.advancedMode,
+      railCollapsed: railCollapsed ?? this.railCollapsed,
       voiceReply: voiceReply ?? this.voiceReply,
       showStarterCard: showStarterCard ?? this.showStarterCard,
       language: language ?? this.language,
@@ -199,6 +206,7 @@ class AppSettings {
       powerSaver: prefs.getBool(_kPowerSaver) ?? false,
       multiPane: prefs.getBool(_kMultiPane) ?? false,
       advancedMode: prefs.getBool(_kAdvancedMode) ?? false,
+      railCollapsed: prefs.getBool(_kRailCollapsed) ?? false,
       voiceReply: prefs.getBool(_kVoiceReply) ?? false,
       showStarterCard: prefs.getBool(_kShowStarterCard) ?? true,
       language: prefs.getString(_kLanguage) ?? 'id',
@@ -223,6 +231,7 @@ class AppSettings {
     await prefs.setBool(_kPowerSaver, powerSaver);
     await prefs.setBool(_kMultiPane, multiPane);
     await prefs.setBool(_kAdvancedMode, advancedMode);
+    await prefs.setBool(_kRailCollapsed, railCollapsed);
     await prefs.setBool(_kVoiceReply, voiceReply);
     await prefs.setBool(_kShowStarterCard, showStarterCard);
     await prefs.setString(_kLanguage, language);

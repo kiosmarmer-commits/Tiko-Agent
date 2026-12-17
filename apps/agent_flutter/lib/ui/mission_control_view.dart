@@ -372,7 +372,7 @@ class _NodeTile extends StatelessWidget {
         children: [
           Icon(
             switch (status) {
-              'ok' => Icons.check_circle,
+              'ok' => Icons.check_circle_outlined,
               'failed' => Icons.cancel,
               'running' => Icons.autorenew,
               'cancelled' => Icons.stop_circle_outlined,

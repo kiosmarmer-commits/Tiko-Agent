@@ -78,7 +78,7 @@ void main() {
     )));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
     await tester.pump();
 
     expect(refreshed, 1);
@@ -97,7 +97,7 @@ void main() {
     )));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_outlined));
     await tester.pumpAndSettle();
 
     expect(find.text('Buat bot baru'), findsOneWidget);
@@ -141,8 +141,8 @@ void main() {
     )));
     await tester.pump();
 
-    expect(find.byIcon(Icons.link), findsNWidgets(2));
-    await tester.tap(find.byIcon(Icons.link).first);
+    expect(find.byIcon(Icons.link_outlined), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.link_outlined).first);
     await tester.pumpAndSettle();
 
     expect(find.text('ter-bind ke bot ini'), findsOneWidget);

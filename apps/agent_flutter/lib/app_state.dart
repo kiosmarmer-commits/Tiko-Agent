@@ -1504,6 +1504,13 @@ class _AgentAppState extends State<AgentApp> {
                   currentSession: sessionKey,
                   onNewChat: _newChatSession,
                   onSelectSession: _openSessionFromPane,
+                  // UI-UX (docs/114): icon-rail 72 px, tersimpan di settings.
+                  collapsed: settings.railCollapsed,
+                  onToggleRail: () => unawaited(
+                    _applySettings(
+                      settings.copyWith(railCollapsed: !settings.railCollapsed),
+                    ),
+                  ),
                   child: AnimatedBuilder(
                     animation: chat,
                     // UI-UX (docs/107): transisi fade antar halaman shell.
@@ -1981,6 +1988,7 @@ class _AgentAppState extends State<AgentApp> {
           loading: loadingAdmin,
           error: adminError,
           onRefresh: refreshAdmin,
+          onOpenChat: () => _selectRoute(AppRoute.chat),
         );
       case AppRoute.logs:
         return LogsPage(

@@ -870,7 +870,7 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
                       hintText: loc.jumpHint,
                       isDense: true,
                       border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const Icon(Icons.search_outlined),
                     ),
                     onSubmitted: (_) => _jumpToSearch(),
                   ),

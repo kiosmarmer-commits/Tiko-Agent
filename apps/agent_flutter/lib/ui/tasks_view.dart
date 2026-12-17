@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
+import '../app/app_routes.dart';
+import '../app/route_labels.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
@@ -42,7 +44,7 @@ class TaskBoardPage extends StatelessWidget {
     return Column(
       children: [
         PageHeader(
-          title: 'Tasks',
+          title: routeLabel(loc, AppRoute.tasks),
           subtitle: loc.tasksSubtitle(tasks.length),
           online: online,
           trailing: onRefresh == null
@@ -91,6 +93,20 @@ class _KanbanColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
+    // UI-UX (docs/113): header kolom berlabel terlokalisasi + warna status
+    // (identitas kolom, bukan transisi status — warna statis).
+    final headerColor = switch (state) {
+      'doing' => context.simpulAccent,
+      'done' => context.simpulSuccess,
+      'failed' => context.simpulDanger,
+      _ => context.simpulMuted,
+    };
+    final headerLabel = switch (state) {
+      'backlog' => loc.kanbanBacklog,
+      'doing' => loc.kanbanDoing,
+      'done' => loc.kanbanDone,
+      _ => loc.kanbanFailed,
+    };
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -102,8 +118,12 @@ class _KanbanColumn extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '$state (${tasks.length})',
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            '$headerLabel (${tasks.length})',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: headerColor,
+            ),
           ),
           const SizedBox(height: 8),
           Expanded(

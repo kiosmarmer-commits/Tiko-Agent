@@ -170,6 +170,7 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                         style: TextStyle(
                           fontSize: 12,
                           color: context.simpulMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -192,6 +193,7 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                         style: TextStyle(
                           fontSize: 10,
                           color: context.simpulMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     // UI-UX (docs/110): chip server MCP saat tool MCP
@@ -514,6 +516,7 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                         style: TextStyle(
                           fontSize: 10,
                           color: context.simpulMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                       // Rekomendasi: durasi per tool di detail.

@@ -303,7 +303,7 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
                   decoration: InputDecoration(
                     labelText: loc.mcpMarketSearchLabel,
                     hintText: 'github, filesystem, sqlite',
-                    prefixIcon: const Icon(Icons.search),
+                    prefixIcon: const Icon(Icons.search_outlined),
                   ),
                 ),
               ),

@@ -203,7 +203,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                     true,
                   ),
                   icon: Icon(
-                    Icons.check_circle,
+                    Icons.check_circle_outlined,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
@@ -254,7 +254,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
           trailing: IconButton(
             tooltip: loc.reloadTooltip,
             onPressed: widget.onRefresh,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_outlined),
           ),
         ),
         Expanded(
@@ -303,7 +303,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                                     tooltip: loc.allow,
                                     onPressed: () => widget.onDecide(a.id, true),
                                     icon: Icon(
-                                      Icons.check_circle,
+                                      Icons.check_circle_outlined,
                                       color: context.simpulAccent,
                                     ),
                                   ),
@@ -579,7 +579,7 @@ class _MorePageState extends State<MorePage> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: loc.searchMenuHint,
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_outlined),
               suffixIcon: _query.isEmpty
                   ? null
                   : IconButton(
@@ -588,7 +588,7 @@ class _MorePageState extends State<MorePage> {
                         _searchController.clear();
                         setState(() => _query = '');
                       },
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close_outlined),
                     ),
             ),
           ),

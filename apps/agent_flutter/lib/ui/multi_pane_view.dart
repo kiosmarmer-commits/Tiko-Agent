@@ -51,7 +51,7 @@ class SessionsPane extends StatelessWidget {
               if (onRefresh != null)
                 IconButton(
                   onPressed: onRefresh,
-                  icon: const Icon(Icons.refresh, size: 20),
+                  icon: const Icon(Icons.refresh_outlined, size: 20),
                   tooltip: loc.reloadSessionsTooltip,
                 ),
             ],
@@ -167,7 +167,7 @@ class _InspectorPaneState extends State<InspectorPane> {
               if (_showRuns && widget.onLoadRuns != null)
                 IconButton(
                   onPressed: widget.onLoadRuns,
-                  icon: const Icon(Icons.refresh, size: 20),
+                  icon: const Icon(Icons.refresh_outlined, size: 20),
                   tooltip: loc.reloadRunsTooltip,
                 ),
               ToggleButtons(
@@ -199,7 +199,7 @@ class _InspectorPaneState extends State<InspectorPane> {
               if (widget.onClose != null)
                 IconButton(
                   onPressed: widget.onClose,
-                  icon: const Icon(Icons.close, size: 20),
+                  icon: const Icon(Icons.close_outlined, size: 20),
                   tooltip: loc.closeInspector,
                 ),
             ],

@@ -180,7 +180,7 @@ class EstopCard extends StatelessWidget {
                       child: ScaleTransition(scale: animation, child: child),
                     ),
                     child: Icon(
-                      engaged ? Icons.play_arrow : Icons.report,
+                      engaged ? Icons.play_arrow_outlined : Icons.report,
                       key: ValueKey(engaged),
                       size: 18,
                     ),

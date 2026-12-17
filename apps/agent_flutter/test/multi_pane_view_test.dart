@@ -78,7 +78,7 @@ void main() {
     );
 
     expect(find.text('RUNNING'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
     expect(refreshed, 1);
   });
 
@@ -133,7 +133,7 @@ void main() {
     );
 
     expect(find.text('Belum ada snapshot — tekan muat ulang.'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Icons.close_outlined));
     expect(closed, isTrue);
   });
 }

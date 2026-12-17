@@ -97,7 +97,7 @@ class A2uiPageSurfaceSection extends StatelessWidget {
                   key: const Key('btn-page-surface-refresh'),
                   tooltip: locOf(context).a2uiSurfaceRefreshTooltip,
                   onPressed: onRefresh,
-                  icon: const Icon(Icons.refresh, size: 18),
+                  icon: const Icon(Icons.refresh_outlined, size: 18),
                 ),
               if (onOpenManager != null)
                 TextButton(

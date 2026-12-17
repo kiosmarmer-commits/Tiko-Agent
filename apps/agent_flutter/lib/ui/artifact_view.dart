@@ -429,7 +429,7 @@ class _PreviewCard extends StatelessWidget {
                 ),
               IconButton(
                   tooltip: 'Tutup pratinjau',
-                  onPressed: onClose, icon: const Icon(Icons.close, size: 18)),
+                  onPressed: onClose, icon: const Icon(Icons.close_outlined, size: 18)),
             ],
           ),
           const SizedBox(height: 4),

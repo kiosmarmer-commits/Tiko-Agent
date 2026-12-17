@@ -485,7 +485,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
               key: const Key('btn-add-layer'),
               heroTag: 'btn-add-layer',
               onPressed: _addLayer,
-              child: const Icon(Icons.add),
+              child: const Icon(Icons.add_outlined),
             ),
           ),
       ],

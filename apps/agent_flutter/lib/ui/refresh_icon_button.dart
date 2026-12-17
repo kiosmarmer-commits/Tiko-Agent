@@ -44,7 +44,7 @@ class RefreshIconButton extends StatelessWidget {
                 child: const CircularProgressIndicator(strokeWidth: 2),
               )
             : Icon(
-                Icons.refresh,
+                Icons.refresh_outlined,
                 key: const ValueKey('refresh-icon'),
                 size: iconSize,
               ),

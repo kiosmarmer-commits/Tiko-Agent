@@ -239,7 +239,7 @@ class _EnvChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            set ? Icons.check_circle : Icons.radio_button_unchecked,
+            set ? Icons.check_circle_outlined : Icons.radio_button_unchecked,
             size: 12,
             color: color,
           ),
@@ -384,7 +384,7 @@ class _ChannelEnvDialogState extends State<_ChannelEnvDialog> {
                                 )
                               : (widget.channel.envSet[name] ?? false)
                               ? Icon(
-                                  Icons.check_circle,
+                                  Icons.check_circle_outlined,
                                   size: 18,
                                   color: context.simpulSuccess,
                                 )

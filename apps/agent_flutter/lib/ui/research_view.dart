@@ -169,7 +169,7 @@ class _ResearchPageState extends State<ResearchPage> {
                 FilledButton.icon(
                   key: const Key('research-start-btn'),
                   onPressed: _openStartDialog,
-                  icon: const Icon(Icons.play_arrow),
+                  icon: const Icon(Icons.play_arrow_outlined),
                   label: Text(loc.researchStartButton),
                 ),
             ],

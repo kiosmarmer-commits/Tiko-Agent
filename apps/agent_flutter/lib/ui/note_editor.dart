@@ -510,7 +510,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
                   ),
                 GestureDetector(
                   onTap: () => _closeTab(i),
-                  child: const Icon(Icons.close, size: 14),
+                  child: const Icon(Icons.close_outlined, size: 14),
                 ),
               ],
             ),
@@ -564,7 +564,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
           ),
           IconButton(
             tooltip: loc.tooltipPalette,
-            icon: const Icon(Icons.search),
+            icon: const Icon(Icons.search_outlined),
             onPressed: _openPalette,
           ),
           IconButton(
@@ -792,7 +792,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
         for (final source in backlinks)
           ListTile(
             dense: true,
-            leading: const Icon(Icons.link, size: 16),
+            leading: const Icon(Icons.link_outlined, size: 16),
             title: Text(source, style: const TextStyle(fontSize: 12)),
             onTap: () => _openPath(source),
           ),
@@ -808,7 +808,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
           ListTile(
             dense: true,
             leading: Icon(
-              link.resolved ? Icons.link : Icons.link_off,
+              link.resolved ? Icons.link_outlined : Icons.link_off,
               size: 16,
               color: link.resolved ? null : context.simpulDanger,
             ),

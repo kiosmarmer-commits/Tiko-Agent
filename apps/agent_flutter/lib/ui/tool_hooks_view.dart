@@ -134,7 +134,7 @@ class _ToolHooksPageState extends State<ToolHooksPage> {
                   key: const Key('tool-hooks-add'),
                   tooltip: 'Tambah tool hook',
                   onPressed: () => _openForm(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_outlined),
                 ),
               if (widget.onRefresh != null)
                 RefreshIconButton(

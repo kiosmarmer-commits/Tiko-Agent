@@ -212,7 +212,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                       selectedIds.clear();
                     }),
                     icon: Icon(
-                      selectingNow ? Icons.close : Icons.checklist,
+                      selectingNow ? Icons.close_outlined : Icons.checklist,
                     ),
                   ),
                 if (selectingNow && selectedIds.isNotEmpty)
@@ -229,7 +229,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                   FilledButton.icon(
                     key: const Key('btn-history-new-chat'),
                     onPressed: widget.onNewChat,
-                    icon: const Icon(Icons.add, size: 18),
+                    icon: const Icon(Icons.add_outlined, size: 18),
                     label: Text(loc.newChatButton),
                   ),
                 RefreshIconButton(
@@ -253,7 +253,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
             onSubmitted: (value) => unawaited(_runMessageSearch(value)),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: Icon(Icons.search_outlined),
               hintText: widget.onSearchMessages == null
                   ? loc.searchHistoryHint
                   : loc.searchMessagesHint,
@@ -270,7 +270,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                           _messageSearchError = null;
                         });
                       },
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close_outlined),
                     ),
             ),
           ),

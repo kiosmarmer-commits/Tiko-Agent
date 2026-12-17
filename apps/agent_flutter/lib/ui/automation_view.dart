@@ -100,7 +100,7 @@ class _AutomationPageState extends State<AutomationPage> {
                 IconButton(
                   tooltip: loc.createJobTooltip,
                   onPressed: () => _showCreateDialog(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_outlined),
                 ),
               if (widget.onRefresh != null)
                 RefreshIconButton(
@@ -462,7 +462,7 @@ class _JobCard extends StatelessWidget {
               if (onRunNow != null)
                 TextButton.icon(
                   onPressed: busy ? null : onRunNow,
-                  icon: const Icon(Icons.play_arrow, size: 18),
+                  icon: const Icon(Icons.play_arrow_outlined, size: 18),
                   label: Text(locOf(context).runNow),
                 ),
               const Spacer(),

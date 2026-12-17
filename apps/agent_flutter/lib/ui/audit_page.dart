@@ -83,7 +83,7 @@ class _AuditPageState extends State<AuditPage> {
               if (widget.onQuery != null)
                 IconButton(
                     tooltip: loc.searchTooltip,
-                    onPressed: _submit, icon: const Icon(Icons.search)),
+                    onPressed: _submit, icon: const Icon(Icons.search_outlined)),
               if (widget.onRefresh != null)
                 RefreshIconButton(
                   tooltip: loc.reloadTooltip,

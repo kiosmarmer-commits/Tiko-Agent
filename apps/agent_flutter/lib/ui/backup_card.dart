@@ -246,7 +246,7 @@ class _BackupCardState extends State<BackupCard> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(Icons.check_circle,
+                Icon(Icons.check_circle_outlined,
                     size: 14, color: context.simpulSuccess),
                 const SizedBox(width: 4),
                 Expanded(

@@ -95,7 +95,7 @@ class _SkillsPageState extends State<SkillsPage> {
           child: TextField(
             decoration: InputDecoration(
               isDense: true,
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_outlined),
               hintText: loc.filterSkillsHint,
               border: const OutlineInputBorder(),
             ),

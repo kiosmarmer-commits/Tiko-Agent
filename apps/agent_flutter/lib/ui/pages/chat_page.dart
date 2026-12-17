@@ -652,7 +652,7 @@ class _ChatPageState extends State<ChatPage> {
               IconButton(
                 key: const Key('btn-chat-search'),
                 tooltip: loc.chatSearchTooltip,
-                icon: Icon(_searchOpen ? Icons.search_off : Icons.search),
+                icon: Icon(_searchOpen ? Icons.search_off : Icons.search_outlined),
                 onPressed: () => setState(() {
                   _searchOpen = !_searchOpen;
                   if (!_searchOpen) _searchQuery = '';
@@ -678,7 +678,7 @@ class _ChatPageState extends State<ChatPage> {
                       ? loc.closeFilesPanel
                       : loc.openFilesPanel,
                   icon: Icon(
-                    _filesOpen ? Icons.close : Icons.folder_open_outlined,
+                    _filesOpen ? Icons.close_outlined : Icons.folder_open_outlined,
                   ),
                   onPressed: _toggleFilesPane,
                 ),
@@ -945,7 +945,7 @@ class _ChatPageState extends State<ChatPage> {
             OutlinedButton.icon(
               key: const Key('btn-check-online'),
               onPressed: () => unawaited(chat.checkOnline()),
-              icon: const Icon(Icons.refresh, size: 16),
+              icon: const Icon(Icons.refresh_outlined, size: 16),
               label: Text(loc.checkConnection),
             ),
           ],
@@ -1072,7 +1072,7 @@ class _ChatPageState extends State<ChatPage> {
           onPressed: chat.retryText == null
               ? null
               : () => unawaited(chat.retryLast(sessionKey: widget.sessionKey)),
-          icon: const Icon(Icons.refresh),
+          icon: const Icon(Icons.refresh_outlined),
         ),
       if (isAssistant &&
           !isPlaceholder &&
@@ -1686,7 +1686,7 @@ class _ComposerState extends State<_Composer> {
   IconData _refIcon(String kind) => switch (kind) {
     'file' => Icons.insert_drive_file_outlined,
     'dir' => Icons.folder_outlined,
-    'url' => Icons.link,
+    'url' => Icons.link_outlined,
     _ => Icons.merge,
   };
 
@@ -2290,7 +2290,7 @@ class _WorkspaceAttachDialogState extends State<_WorkspaceAttachDialog> {
                 suffixIcon: IconButton(
                   key: const Key('btn-attach-workspace-reload'),
                   tooltip: loc.checkConnection,
-                  icon: const Icon(Icons.refresh, size: 18),
+                  icon: const Icon(Icons.refresh_outlined, size: 18),
                   onPressed: _reload,
                 ),
               ),
