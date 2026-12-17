@@ -2361,6 +2361,14 @@ Future<void> main(List<String> argv) async {
             'eval memory: ${report.correct}/${report.totalQuestions} benar '
                 '(akurasi ${accuracyPct.toStringAsFixed(1)}%)',
           );
+        } on FileSystemException catch (error) {
+          stderr.writeln('fixture eval memory tidak bisa dibaca: '
+              '${error.path ?? fixturePath} (${error.message.trim()})');
+          exitCode = 2;
+        } on FormatException catch (error) {
+          stderr.writeln('fixture eval memory bukan JSON valid: '
+              '${error.message}');
+          exitCode = 2;
         } on ArgumentError catch (error) {
           stderr.writeln(error.message);
           exitCode = 2;
