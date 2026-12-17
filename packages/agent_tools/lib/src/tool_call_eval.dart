@@ -275,9 +275,11 @@ bool _sameNameMultiset(List<ToolInvocation> a, List<ToolInvocation> b) {
   return namesA.join('|') == namesB.join('|');
 }
 
-/// Heuristic caller deterministik (tanpa LLM): cocokkan keyword pertanyaan ke
-/// nama tool + ekstrak argumen trivial. Dipakai sebagai baseline CI agar
-/// benchmark tetap bisa dijalankan tanpa kredensial provider.
+/// Heuristic caller deterministik (tanpa LLM): cocokkan keyword pertanyaan
+/// ke nama tool. Argumen TIDAK diekstrak (selalu kosong) — baseline ini
+/// hanya mengukur pemilihan nama tool; kasus dengan argumen wajib pasti
+/// gagal exact match. Dipakai sebagai baseline CI agar benchmark tetap bisa
+/// dijalankan tanpa kredensial provider.
 class HeuristicToolCallCaller {
   const HeuristicToolCallCaller();
 
@@ -295,10 +297,6 @@ class HeuristicToolCallCaller {
       var score = 0;
       for (final token in tokens) {
         if (q.contains(token)) score++;
-      }
-      final desc = (tool['description'] as String? ?? '').toLowerCase();
-      for (final token in tokens) {
-        if (desc.contains(token)) continue;
       }
       if (score > bestScore) {
         bestScore = score;
