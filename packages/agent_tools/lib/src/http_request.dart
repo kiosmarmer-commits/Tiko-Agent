@@ -90,35 +90,97 @@ class HttpRequestTool implements Tool {
     final body = args['body'] as String?;
     final client = _client ?? IOClient(_ssrf.pinnedHttpClient());
     try {
-      late http.Response res;
-      switch (method) {
-        case 'POST':
-          res = await client
-              .post(uri, headers: headers, body: body)
-              .timeout(const Duration(seconds: 25));
-          break;
-        case 'PUT':
-          res = await client
-              .put(uri, headers: headers, body: body)
-              .timeout(const Duration(seconds: 25));
-          break;
-        case 'DELETE':
-          res = await client
-              .delete(uri, headers: headers)
-              .timeout(const Duration(seconds: 25));
-          break;
-        default:
-          res = await client
-              .get(uri, headers: headers)
-              .timeout(const Duration(seconds: 25));
+      // Redirect ditangani manual agar tiap hop divalidasi ulang
+      // (SSRF + allowlist); client auto-redirect hanya memvalidasi URL awal.
+      var current = uri;
+      var currentMethod = method;
+      var currentBody = body;
+      http.Response? res;
+      for (var hop = 0; hop <= _ssrf.maxRedirects; hop++) {
+        final blockHop = await _ssrf.checkUrl(current.toString());
+        if (blockHop != null) {
+          return ToolResult(
+            callId: '',
+            content: 'SSRF blocked${hop > 0 ? ' on redirect' : ''}: $blockHop',
+            isError: true,
+          );
+        }
+        if (domainAllowlist.isNotEmpty) {
+          final host = current.host.toLowerCase();
+          final ok = domainAllowlist.any((d) {
+            final dd = d.toLowerCase();
+            return host == dd || host.endsWith('.$dd');
+          });
+          if (!ok) {
+            return ToolResult(
+              callId: '',
+              content:
+                  'Domain tidak di allowlist${hop > 0 ? ' (redirect)' : ''}: $host',
+              isError: true,
+            );
+          }
+        }
+        final req = http.Request(currentMethod, current)
+          ..followRedirects = false
+          ..maxRedirects = 0
+          ..headers.addAll(headers);
+        if (currentBody != null &&
+            (currentMethod == 'POST' ||
+                currentMethod == 'PUT' ||
+                currentMethod == 'PATCH')) {
+          req.body = currentBody;
+        }
+        final streamed =
+            await client.send(req).timeout(const Duration(seconds: 25));
+        res = await http.Response.fromStream(streamed)
+            .timeout(const Duration(seconds: 25));
+        if (res.statusCode >= 300 && res.statusCode < 400) {
+          final loc = res.headers['location'];
+          if (loc == null || loc.isEmpty) break;
+          final next = current.resolve(loc);
+          if (next.scheme != 'http' && next.scheme != 'https') {
+            return ToolResult(
+              callId: '',
+              content:
+                  'Redirect ke skema tidak diizinkan: ${next.scheme}',
+              isError: true,
+            );
+          }
+          if (res.statusCode == 301 ||
+              res.statusCode == 302 ||
+              res.statusCode == 303) {
+            currentMethod = 'GET';
+            currentBody = null;
+            headers.remove('content-length');
+          }
+          current = next;
+          continue;
+        }
+        break;
       }
-      var content = res.body;
+      final response = res;
+      if (response == null) {
+        return const ToolResult(
+          callId: '',
+          content: 'http_request error: tidak ada respons',
+          isError: true,
+        );
+      }
+      if (response.statusCode >= 300 && response.statusCode < 400) {
+        return ToolResult(
+          callId: '',
+          content:
+              'http_request error: terlalu banyak redirect (maks ${_ssrf.maxRedirects})',
+          isError: true,
+        );
+      }
+      var content = response.body;
       if (content.length > 40000) content = '${content.substring(0, 40000)}…';
       // Taint is applied by host when wrapping; mark clearly
       return ToolResult(
         callId: '',
         content:
-            '<untrusted_data source="http_request">\nHTTP ${res.statusCode}\n$content\n</untrusted_data>',
+            '<untrusted_data source="http_request">\nHTTP ${response.statusCode}\n$content\n</untrusted_data>',
       );
     } catch (e) {
       return ToolResult(
