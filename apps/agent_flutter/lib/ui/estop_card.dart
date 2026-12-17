@@ -79,7 +79,8 @@ class EstopCard extends StatelessWidget {
       );
       if (confirmed != true) return;
     }
-    final ok = await onToggle?.call(
+    final ok =
+        await onToggle?.call(
           engage,
           reason == null || reason.trim().isEmpty ? null : reason.trim(),
         ) ??
@@ -97,6 +98,9 @@ class EstopCard extends StatelessWidget {
     final loc = locOf(context);
     final engaged = snapshot?.engaged ?? false;
     final color = engaged ? context.simpulDanger : context.simpulSuccess;
+    // UI-UX (docs/112): perubahan state keselamatan engaged↔released
+    // melunak 200 ms (ikon morph + warna) — sebelumnya melompat seketika.
+    final reduceMotion = prefersReducedMotion(context);
     return InfoCard(
       title: loc.estopCardTitle,
       child: Column(
@@ -105,21 +109,34 @@ class EstopCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                engaged ? Icons.report : Icons.verified_outlined,
-                size: 18,
-                color: color,
+              AnimatedSwitcher(
+                duration: reduceMotion ? Duration.zero : TikoMotion.durationMd,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(scale: animation, child: child),
+                ),
+                child: Icon(
+                  engaged ? Icons.report : Icons.verified_outlined,
+                  key: ValueKey(engaged),
+                  size: 18,
+                  color: color,
+                ),
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  engaged ? loc.estopEngaged : loc.estopReleased,
+                child: AnimatedDefaultTextStyle(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : TikoMotion.durationMd,
+                  curve: TikoMotion.easeOut,
                   style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                  child: Text(engaged ? loc.estopEngaged : loc.estopReleased),
                 ),
               ),
             ],
           ),
-          if (engaged && snapshot?.reason != null &&
+          if (engaged &&
+              snapshot?.reason != null &&
               snapshot!.reason!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
@@ -153,16 +170,24 @@ class EstopCard extends StatelessWidget {
                   onPressed: onToggle == null
                       ? null
                       : () => _toggle(context, !engaged),
-                  style: FilledButton.styleFrom(
-                    foregroundColor: color,
+                  style: FilledButton.styleFrom(foregroundColor: color),
+                  icon: AnimatedSwitcher(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : TikoMotion.durationMd,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: animation, child: child),
+                    ),
+                    child: Icon(
+                      engaged ? Icons.play_arrow : Icons.report,
+                      key: ValueKey(engaged),
+                      size: 18,
+                    ),
                   ),
-                  icon: Icon(
-                    engaged ? Icons.play_arrow : Icons.report,
-                    size: 18,
+                  label: Text(
+                    engaged ? loc.estopReleaseButton : loc.estopEngageButton,
                   ),
-                  label: Text(engaged
-                      ? loc.estopReleaseButton
-                      : loc.estopEngageButton),
                 ),
         ],
       ),

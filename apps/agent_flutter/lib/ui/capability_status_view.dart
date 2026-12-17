@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../data/models.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -82,14 +83,12 @@ class CapabilityStatusSection extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 10,
-                        height: 10,
+                      // UI-UX (docs/112): dot status beranimasi — warna
+                      // melunak saat snapshot kapabilitas berubah.
+                      StatusDot(
+                        color: _statusColor(context, group.status),
+                        size: 10,
                         margin: const EdgeInsets.only(top: 4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _statusColor(context, group.status),
-                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(

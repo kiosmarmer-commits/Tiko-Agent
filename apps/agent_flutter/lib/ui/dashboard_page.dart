@@ -18,7 +18,8 @@ import 'theme.dart';
 
 // ——— Dashboard ———
 class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key,
+  const DashboardPage({
+    super.key,
     required this.status,
     required this.caps,
     required this.capabilitySnapshot,
@@ -103,36 +104,39 @@ class DashboardPage extends StatelessWidget {
           subtitle: online ? loc.chatStatusOnline : loc.chatStatusOffline,
           online: online,
           trailing: RefreshIconButton(
-                  tooltip: loc.reloadTooltip,
-                  onPressed: onRefresh,
-                  refreshing: loading,
-                ),
+            tooltip: loc.reloadTooltip,
+            onPressed: onRefresh,
+            refreshing: loading,
+          ),
         ),
-        if (showStarterCard) _StarterCard(
-          onChat: onStarterChat,
-          onProvider: onStarterProvider,
-          onHelp: onStarterHelp,
-          onDismiss: onDismissStarterCard,
-        ),
+        if (showStarterCard)
+          _StarterCard(
+            onChat: onStarterChat,
+            onProvider: onStarterProvider,
+            onHelp: onStarterHelp,
+            onDismiss: onDismissStarterCard,
+          ),
         AnimatedSwitcher(
+          // UI-UX (docs/112): durasi dari token TikoMotion (sebelumnya
+          // 180 ms raw).
           duration: prefersReducedMotion(context)
               ? Duration.zero
-              : const Duration(milliseconds: 180),
+              : TikoMotion.durationSm,
           child: loading
               ? KeyedSubtree(
                   key: const ValueKey('dash-loading'),
                   child: StatusViews.loadingBanner(context),
                 )
               : error != null
-                  ? KeyedSubtree(
-                      key: const ValueKey('dash-error'),
-                      child: StatusViews.errorBanner(
-                        context,
-                        error!,
-                        onRetry: onRefresh,
-                      ),
-                    )
-                  : const SizedBox.shrink(key: ValueKey('dash-idle')),
+              ? KeyedSubtree(
+                  key: const ValueKey('dash-error'),
+                  child: StatusViews.errorBanner(
+                    context,
+                    error!,
+                    onRetry: onRefresh,
+                  ),
+                )
+              : const SizedBox.shrink(key: ValueKey('dash-idle')),
         ),
         Expanded(
           child: ListView(
@@ -156,29 +160,46 @@ class DashboardPage extends StatelessWidget {
                   InfoCard(
                     title: loc.capabilityTitle,
                     child: CapabilityStatusSection(
-                        snapshot: capabilitySnapshot),
+                      snapshot: capabilitySnapshot,
+                    ),
                   ),
                   InfoCard(
                     title: loc.routingCard,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(loc.routingDefaultProvider(routing.defaultProvider)),
+                        Text(
+                          loc.routingDefaultProvider(routing.defaultProvider),
+                        ),
                         for (final tier in const ['1', '2', '3'])
-                          Text(loc.routingTierMapping(tier, routing.providerForTier(tier))),
+                          Text(
+                            loc.routingTierMapping(
+                              tier,
+                              routing.providerForTier(tier),
+                            ),
+                          ),
                         if (routing.health.isEmpty)
                           Text(
                             loc.noHealthData,
                             style: TextStyle(color: context.simpulMuted),
                           ),
                         for (final e in routing.health.entries)
-                          Text(
-                            '${e.key}: ${e.value['open'] == true ? loc.circuitOpen : loc.healthy}'
-                            ' (${loc.failuresCount((e.value['failures'] ?? 0) as int)})',
+                          // UI-UX (docs/112): warna baris health
+                          // open↔healthy melunak via AnimatedDefaultTextStyle
+                          // alih-alih melompat seketika.
+                          AnimatedDefaultTextStyle(
+                            duration: prefersReducedMotion(context)
+                                ? Duration.zero
+                                : TikoMotion.durationSm,
+                            curve: TikoMotion.easeOut,
                             style: TextStyle(
                               color: e.value['open'] == true
                                   ? context.simpulDanger
                                   : context.simpulMuted,
+                            ),
+                            child: Text(
+                              '${e.key}: ${e.value['open'] == true ? loc.circuitOpen : loc.healthy}'
+                              ' (${loc.failuresCount((e.value['failures'] ?? 0) as int)})',
                             ),
                           ),
                       ],
@@ -219,8 +240,7 @@ class DashboardPage extends StatelessWidget {
                     days: insightsDays,
                     loading: insightsLoading,
                     error: insightsError,
-                    onDaysChanged: (days) =>
-                        onLoadInsights?.call(days: days),
+                    onDaysChanged: (days) => onLoadInsights?.call(days: days),
                     onRefresh: () async {
                       await onLoadInsights?.call();
                     },
@@ -233,17 +253,16 @@ class DashboardPage extends StatelessWidget {
                             style: TextStyle(color: context.simpulMuted),
                           )
                         : digestError != null
-                            ? Text(
-                                digestError!,
-                                style:
-                                    TextStyle(color: context.simpulDanger),
-                              )
-                            : Text(
-                                (digestText == null || digestText!.isEmpty)
-                                    ? loc.digestEmpty
-                                    : digestText!,
-                                style: const TextStyle(height: 1.4),
-                              ),
+                        ? Text(
+                            digestError!,
+                            style: TextStyle(color: context.simpulDanger),
+                          )
+                        : Text(
+                            (digestText == null || digestText!.isEmpty)
+                                ? loc.digestEmpty
+                                : digestText!,
+                            style: const TextStyle(height: 1.4),
+                          ),
                   ),
                   InfoCard(
                     title: loc.approvalsCard,
@@ -355,10 +374,7 @@ class _StarterCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  loc.starterCardBody,
-                  style: const TextStyle(fontSize: 12),
-                ),
+                Text(loc.starterCardBody, style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
