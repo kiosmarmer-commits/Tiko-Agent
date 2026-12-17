@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 import '../l10n/loc.dart';
+import '../ui/api_error_present.dart';
 import 'page_header.dart';
 import 'refresh_icon_button.dart';
 import 'theme.dart';
@@ -60,7 +61,7 @@ class _LessonsPageState extends State<LessonsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '$e';
+        _error = describeApiError(locOf(context), e);
         _loading = false;
       });
     }
@@ -89,7 +90,7 @@ class _LessonsPageState extends State<LessonsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '$e';
+        _error = describeApiError(locOf(context), e);
         _distilling = false;
       });
     }

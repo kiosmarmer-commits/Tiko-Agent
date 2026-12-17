@@ -7,6 +7,7 @@ import '../agent_api_client.dart' show ChatAttachmentPayload;
 import '../data/agent_repository.dart';
 import '../data/api_error.dart';
 import 'draft_store.dart';
+import 'api_error_present.dart';
 
 /// best-effort: derivasi id server MCP dari nama tool daemon
 /// `mcp_<serverId>_<suffix>` (registry_mcp.dart memakai pola ini). Id server
@@ -583,7 +584,9 @@ class ChatController extends ChangeNotifier {
       // Do not replay the same prompt over HTTP after a WebSocket failure:
       // the server may already have accepted it and started side effects.
       // The user can explicitly retry after checking the session state.
-      messages[aiIndex]['text'] = labels.failed(e);
+      // ChatLabels bukan AppLocalizations — mapper fallback ke locale
+      // template (id), konsisten dengan fallback locOf.
+      messages[aiIndex]['text'] = labels.failed(describeApiError(null, e));
       messages[aiIndex]
         ..remove('pending')
         ..['error'] = '1';

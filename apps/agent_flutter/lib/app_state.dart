@@ -5,6 +5,10 @@ part of 'main.dart';
 /// tiko_runtime agar file induk tetap mudah dirawat.
 
 class _AgentAppState extends State<AgentApp> {
+  /// docs/116: pesan error yang bisa ditindaklanjuti per kode API —
+  /// menggantikan `e.toString()` teknis di semua loader halaman.
+  String _describeApiError(Object e) => describeApiError(_locOf(context), e);
+
   late String baseUrl;
   late String token;
   late AppSettings settings = widget.initialSettings;
@@ -261,7 +265,7 @@ class _AgentAppState extends State<AgentApp> {
       }
     } catch (e) {
       if (mounted && generation == adminRefreshGeneration) {
-        setState(() => adminError = e.toString());
+        setState(() => adminError = _describeApiError(e));
       }
     } finally {
       if (generation == adminRefreshGeneration) {
@@ -290,7 +294,7 @@ class _AgentAppState extends State<AgentApp> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        integrationsError = e.toString();
+        integrationsError = _describeApiError(e);
         loadingIntegrations = false;
       });
     }
@@ -313,7 +317,7 @@ class _AgentAppState extends State<AgentApp> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        agentConfigError = e.toString();
+        agentConfigError = _describeApiError(e);
         loadingAgentConfig = false;
       });
     }
@@ -336,7 +340,7 @@ class _AgentAppState extends State<AgentApp> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        digestError = e.toString();
+        digestError = _describeApiError(e);
         loadingDigest = false;
       });
     }
@@ -449,7 +453,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => auditResult = result);
     } catch (e) {
-      if (mounted) setState(() => auditError = e.toString());
+      if (mounted) setState(() => auditError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => auditLoading = false);
     }
@@ -468,7 +472,7 @@ class _AgentAppState extends State<AgentApp> {
         artifactsDir = dir;
       });
     } catch (e) {
-      if (mounted) setState(() => artifactsError = e.toString());
+      if (mounted) setState(() => artifactsError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => loadingArtifacts = false);
     }
@@ -591,7 +595,7 @@ class _AgentAppState extends State<AgentApp> {
         setState(() => artifactDiff = null);
       }
     } catch (e) {
-      if (mounted) setState(() => artifactsError = e.toString());
+      if (mounted) setState(() => artifactsError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => loadingArtifacts = false);
     }
@@ -623,7 +627,7 @@ class _AgentAppState extends State<AgentApp> {
         ragSources = results[2] as RagSourcesInfo;
       });
     } catch (e) {
-      if (mounted) setState(() => memoryExplorerError = e.toString());
+      if (mounted) setState(() => memoryExplorerError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => memoryExplorerLoading = false);
     }
@@ -636,7 +640,7 @@ class _AgentAppState extends State<AgentApp> {
       setState(() => curatedMemoryInfo = info);
       return null;
     } catch (e) {
-      return e.toString();
+      return _describeApiError(e);
     }
   }
 
@@ -646,7 +650,7 @@ class _AgentAppState extends State<AgentApp> {
       await _loadMemoryExplorer();
       return null;
     } catch (e) {
-      return e.toString();
+      return _describeApiError(e);
     }
   }
 
@@ -660,7 +664,7 @@ class _AgentAppState extends State<AgentApp> {
       await _loadMemoryExplorer();
       return null;
     } catch (e) {
-      return e.toString();
+      return _describeApiError(e);
     }
   }
 
@@ -675,7 +679,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => trainingStatus = snapshot);
     } catch (e) {
-      if (mounted) setState(() => trainingError = e.toString());
+      if (mounted) setState(() => trainingError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => loadingTraining = false);
     }
@@ -696,7 +700,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => runsSnapshot = snapshot);
     } catch (e) {
-      if (mounted) setState(() => runsError = e.toString());
+      if (mounted) setState(() => runsError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => runsLoading = false);
     }
@@ -724,7 +728,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => missionSnapshot = runs);
     } catch (e) {
-      if (mounted) setState(() => missionError = e.toString());
+      if (mounted) setState(() => missionError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => missionLoading = false);
     }
@@ -748,7 +752,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => researchSnapshot = runs);
     } catch (e) {
-      if (mounted) setState(() => researchError = e.toString());
+      if (mounted) setState(() => researchError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => researchLoading = false);
     }
@@ -786,7 +790,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => teamsSnapshot = teams);
     } catch (e) {
-      if (mounted) setState(() => teamsError = e.toString());
+      if (mounted) setState(() => teamsError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => teamsLoading = false);
     }
@@ -802,7 +806,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => swarmSnapshot = snapshot);
     } catch (e) {
-      if (mounted) setState(() => swarmError = e.toString());
+      if (mounted) setState(() => swarmError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => swarmLoading = false);
     }
@@ -897,7 +901,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => estopSnapshot = snapshot);
     } catch (e) {
-      if (mounted) setState(() => estopError = e.toString());
+      if (mounted) setState(() => estopError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => estopLoading = false);
     }
@@ -927,7 +931,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => insightsReport = report);
     } catch (e) {
-      if (mounted) setState(() => insightsError = e.toString());
+      if (mounted) setState(() => insightsError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => insightsLoading = false);
     }
@@ -1017,7 +1021,7 @@ class _AgentAppState extends State<AgentApp> {
         missionBoardRetention = retention.isEmpty ? null : retention;
       });
     } catch (e) {
-      if (mounted) setState(() => missionBoardError = e.toString());
+      if (mounted) setState(() => missionBoardError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => missionBoardLoading = false);
     }
@@ -1066,7 +1070,7 @@ class _AgentAppState extends State<AgentApp> {
       if (!mounted) return;
       setState(() => surfacesSnapshot = list);
     } catch (e) {
-      if (mounted) setState(() => surfacesError = e.toString());
+      if (mounted) setState(() => surfacesError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => surfacesLoading = false);
     }

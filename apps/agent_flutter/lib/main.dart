@@ -22,6 +22,7 @@ import 'shell/desktop_shell.dart';
 import 'shell/mobile_shell.dart';
 import 'ui/chat_controller.dart';
 import 'ui/command_palette.dart';
+import 'ui/api_error_present.dart';
 import 'ui/draft_store.dart';
 import 'ui/global_shortcuts.dart';
 import 'ui/logs_view.dart';
