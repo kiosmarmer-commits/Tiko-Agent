@@ -142,10 +142,18 @@ void main() {
   });
 
   test('serve process speaks MCP over stdio', () async {
+    final cwd = Directory.current.path;
+    final script = [
+      'bin/simpul.dart',
+      'apps/simpul/bin/simpul.dart',
+    ].firstWhere(
+      (c) => File('$cwd/$c').existsSync(),
+      orElse: () => 'apps/simpul/bin/simpul.dart',
+    );
     final process = await Process.start(
       Platform.resolvedExecutable,
-      ['run', 'apps/simpul/bin/simpul.dart', 'serve', vault],
-      workingDirectory: Directory.current.path,
+      ['run', script, 'serve', vault],
+      workingDirectory: cwd,
     );
     final lines = process.stdout
         .transform(utf8.decoder)
