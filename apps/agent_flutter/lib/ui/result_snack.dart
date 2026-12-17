@@ -34,11 +34,15 @@ void showStatusSnack(
   required String message,
   String? actionLabel,
   VoidCallback? onAction,
+  Key? key,
+  Duration? duration,
 }) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
+        key: key,
+        duration: duration ?? const Duration(milliseconds: 4000),
         backgroundColor: ok ? context.simpulSuccess : context.simpulDanger,
         content: Text(message),
         action: actionLabel == null || onAction == null

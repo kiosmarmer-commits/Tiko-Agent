@@ -108,8 +108,6 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final upsert = widget.onUpsertProviderConfig;
     final test = widget.onTestProvider;
     if (upsert == null || test == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
     final presets = _config?.presets ?? const <ProviderPresetInfo>[];
     final body = await showProviderConfigWizard(
       context,
@@ -126,15 +124,13 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
           ? result['revision'] as int
           : 0;
       final hotApplied = await _tryHotReload();
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: hotApplied ? okColor : null,
-          content: Text(
-            hotApplied
-                ? loc.providerConfigSavedHot(id)
-                : loc.providerConfigSaved(id, revision),
-          ),
-        ),
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: true,
+        message: hotApplied
+            ? loc.providerConfigSavedHot(id)
+            : loc.providerConfigSaved(id, revision),
       );
     } catch (e) {
       if (!mounted) return;
@@ -181,8 +177,6 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final loc = locOf(context);
     final deleter = widget.onDeleteProviderConfig;
     if (deleter == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -207,15 +201,13 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
       await _reloadConfig();
       final id = '${result['id'] ?? entry.id}';
       final hotApplied = await _tryHotReload();
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: hotApplied ? okColor : null,
-          content: Text(
-            hotApplied
-                ? loc.providerConfigDeletedHot(id)
-                : loc.providerConfigDeleted(id),
-          ),
-        ),
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: true,
+        message: hotApplied
+            ? loc.providerConfigDeletedHot(id)
+            : loc.providerConfigDeleted(id),
       );
     } catch (e) {
       if (!mounted) return;
@@ -492,9 +484,6 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     if (snapshot == null) return;
     final setter = widget.onSetSessionProvider;
     if (setter == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
 
     final sessionController = TextEditingController(
       text:
@@ -571,17 +560,15 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final (session, arg) = result;
     try {
       final ok = await setter(session, arg);
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: ok ? okColor : failColor,
-          content: Text(
-            ok
-                ? (arg == 'default'
-                      ? loc.sessionResetToast(session)
-                      : loc.sessionProviderToast(session, arg))
-                : loc.unknownProviderToast(arg),
-          ),
-        ),
+      if (!context.mounted) return;
+      showStatusSnack(
+        context,
+        ok: ok,
+        message: ok
+            ? (arg == 'default'
+                  ? loc.sessionResetToast(session)
+                  : loc.sessionProviderToast(session, arg))
+            : loc.unknownProviderToast(arg),
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -593,20 +580,15 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     final loc = locOf(context);
     final setter = widget.onSetSessionProvider;
     if (setter == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     try {
       final ok = await setter(sessionId, arg);
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: ok ? okColor : failColor,
-          content: Text(
-            ok
-                ? loc.sessionResetToast(sessionId)
-                : loc.resetFailedToast(sessionId),
-          ),
-        ),
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: ok,
+        message: ok
+            ? loc.sessionResetToast(sessionId)
+            : loc.resetFailedToast(sessionId),
       );
     } catch (e) {
       if (!mounted) return;

@@ -8,6 +8,7 @@ import '../ui/theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 import 'page_header.dart';
+import 'result_snack.dart';
 
 /// Training pipeline AI lokal (T0–T5, docs/21) di GUI: status consent,
 /// grant/revoke scope, build dataset, review kandidat workflow terinduksi
@@ -82,11 +83,7 @@ class _TrainingPageState extends State<TrainingPage> {
   bool _allowed(String scope) => _scopes?[scope] == true;
 
   void _toast(bool ok, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      backgroundColor:
-          ok ? context.simpulSuccess : context.simpulDanger,
-      content: Text(message),
-    ));
+    showStatusSnack(context, ok: ok, message: message);
   }
 
   Future<void> _run(Future<void> Function() op) async {

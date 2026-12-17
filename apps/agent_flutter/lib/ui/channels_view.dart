@@ -6,6 +6,7 @@ import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
+import 'result_snack.dart';
 
 /// Channels setup (GUI-P1-07 + GUI-P2): status channel gateway aktif + nama
 /// variabel env yang mengonfigurasinya, plus form kredensial per channel —
@@ -195,10 +196,10 @@ class _ChannelCard extends StatelessWidget {
       onSetEnv: onSetEnv!,
     );
     if (result != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(locOf(context).channelEnvSaved(channel.channel)),
-        ),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: locOf(context).channelEnvSaved(channel.channel),
       );
     }
   }

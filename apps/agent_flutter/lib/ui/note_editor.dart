@@ -205,9 +205,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       await noteEditor.save();
       setState(() => dirty = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.savedToast)),
-        );
+        showStatusSnack(context, ok: true, message: loc.savedToast);
       }
     } catch (e) {
       if (mounted) {
@@ -292,9 +290,7 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       final templates = await TemplateStore.listTemplates(Directory(vault));
       if (templates.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(loc.noTemplates),
-          ));
+          showStatusSnack(context, ok: false, message: loc.noTemplates);
         }
         return;
       }
@@ -346,9 +342,11 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
           '${Directory(vault).path}${Platform.pathSeparator}$fileName');
       if (await target.exists()) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(loc.noteExists(fileName)),
-          ));
+          showStatusSnack(
+            context,
+            ok: false,
+            message: loc.noteExists(fileName),
+          );
         }
         return;
       }
@@ -362,14 +360,18 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       await tmp.writeAsString(rendered);
       await tmp.rename(target.path);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(loc.noteCreated(fileName)),
-      ));
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.noteCreated(fileName),
+      );
       _openPath(fileName);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.noteCreateFailed(e.toString()))),
+        showStatusSnack(
+          context,
+          ok: false,
+          message: loc.noteCreateFailed(e.toString()),
         );
       }
     }
@@ -388,14 +390,18 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
       await target.parent.create(recursive: true);
       await target.writeAsString(html);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.htmlSaved(outPath))),
+        showStatusSnack(
+          context,
+          ok: true,
+          message: loc.htmlSaved(outPath),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.exportFailed(e.toString()))),
+        showStatusSnack(
+          context,
+          ok: false,
+          message: loc.exportFailed(e.toString()),
         );
       }
     }
@@ -447,8 +453,10 @@ class _SimpulNoteEditorPageState extends State<SimpulNoteEditorPage> {
         await tab.save();
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(loc.saveFailed(e.toString()))),
+          showStatusSnack(
+            context,
+            ok: false,
+            message: loc.saveFailed(e.toString()),
           );
         }
         return;

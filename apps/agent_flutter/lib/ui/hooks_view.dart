@@ -51,9 +51,6 @@ class _HooksPageState extends State<HooksPage> {
   Future<void> _test(BuildContext context, int index) async {
     final callback = widget.onTest;
     if (callback == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
     setState(() => _testingIndex = index);
     try {
@@ -64,16 +61,13 @@ class _HooksPageState extends State<HooksPage> {
           .where((r) => r['ok'] != true)
           .map((r) => '${r['target']}: ${r['error']}')
           .toList();
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failed.isEmpty ? okColor : failColor,
-          content: Text(
-            failed.isEmpty
-                ? loc.hooksTestSuccess(index, results.length)
-                : loc.hooksTestFailed(index, failed.join('; ')),
-          ),
-        ),
+      if (!context.mounted) return;
+      showStatusSnack(
+        context,
+        ok: failed.isEmpty,
+        message: failed.isEmpty
+            ? loc.hooksTestSuccess(index, results.length)
+            : loc.hooksTestFailed(index, failed.join('; ')),
       );
     } catch (e) {
       if (!context.mounted) return;

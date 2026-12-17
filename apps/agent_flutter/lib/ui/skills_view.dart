@@ -141,25 +141,22 @@ class _SkillsPageState extends State<SkillsPage> {
       _ => null,
     };
     if (callback == null) return;
-    final messenger = ScaffoldMessenger.of(context);
     final loc = locOf(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     try {
       final outcome = await callback(skill.slug);
       await widget.onLoadHistory?.call(skill.slug);
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: outcome.ok ? okColor : failColor,
-        content: Text(
-          outcome.ok
-              ? loc.actionOkToast(
-                  skill.slug,
-                  outcome.stage,
-                  outcome.message.isEmpty ? '' : ' \u2014 ${outcome.message}',
-                )
-              : loc.actionFailToast(skill.slug, outcome.message),
-        ),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(
+        context,
+        ok: outcome.ok,
+        message: outcome.ok
+            ? loc.actionOkToast(
+                skill.slug,
+                outcome.stage,
+                outcome.message.isEmpty ? '' : ' \u2014 ${outcome.message}',
+              )
+            : loc.actionFailToast(skill.slug, outcome.message),
+      );
     } catch (e) {
       if (!context.mounted) return;
       showStatusSnack(context, ok: false, message: loc.lifecycleActionFailed(action, skill.slug, e.toString()));
@@ -168,7 +165,6 @@ class _SkillsPageState extends State<SkillsPage> {
 
   Future<void> _editTools(BuildContext context, SkillItem skill) async {
     final controller = TextEditingController(text: skill.tools.join(', '));
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -200,11 +196,14 @@ class _SkillsPageState extends State<SkillsPage> {
       for (final t in controller.text.split(',')) t.trim(),
     ]..removeWhere((t) => t.isEmpty);
     final saved = await widget.onUpdateTools!(skill.slug, tools);
-    messenger.showSnackBar(SnackBar(
-      content: Text(saved
+    if (!context.mounted) return;
+    showStatusSnack(
+      context,
+      ok: saved,
+      message: saved
           ? 'Izin tools ${skill.slug} diperbarui (${tools.length} tool)'
-          : 'Gagal memperbarui izin tools ${skill.slug}'),
-    ));
+          : 'Gagal memperbarui izin tools ${skill.slug}',
+    );
   }
 
   Future<void> _openDetail(BuildContext context, SkillItem skill) async {

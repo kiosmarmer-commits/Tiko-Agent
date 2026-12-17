@@ -10,6 +10,7 @@ import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
+import 'result_snack.dart';
 
 /// Artifacts browser & diff viewer (GUI-P2-04, read-only): daftar file
 /// workspace, preview isi teks, dan diff versus `.bak` — semua via API
@@ -374,11 +375,11 @@ class _PreviewCard extends StatelessWidget {
                       ClipboardData(text: content.content),
                     );
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(locOf(context).fileCopied),
-                          duration: const Duration(seconds: 1),
-                        ),
+                      showStatusSnack(
+                        context,
+                        ok: true,
+                        message: locOf(context).fileCopied,
+                        duration: const Duration(seconds: 1),
                       );
                     }
                   },

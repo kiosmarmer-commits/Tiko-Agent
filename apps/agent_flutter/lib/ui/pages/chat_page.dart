@@ -263,22 +263,19 @@ class _ChatPageState extends State<ChatPage> {
     }
     if (!mounted) return;
     setState(() => _feedbackSent = positive);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          positive
-              ? locOf(context).feedbackSentGood
-              : locOf(context).feedbackSentBad,
-        ),
-        duration: const Duration(seconds: 1),
-      ),
+    showStatusSnack(
+      context,
+      ok: positive,
+      duration: const Duration(seconds: 1),
+      message: positive
+          ? locOf(context).feedbackSentGood
+          : locOf(context).feedbackSentBad,
     );
   }
 
   /// Ekspor percakapan aktif (markdown) langsung dari header chat — pola
   /// sama dengan ekspor di halaman Sessions: dialog pratinjau + salin.
   Future<void> _exportCurrentSession() async {
-    final messenger = ScaffoldMessenger.of(context);
     final loc = AppLocalizations.of(context)!;
     try {
       final content = await widget.chat.repo.exportSession(
@@ -314,8 +311,11 @@ class _ChatPageState extends State<ChatPage> {
         ),
       );
     } catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(loc.exportFailed('$error'))),
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.exportFailed('$error'),
       );
     }
   }
@@ -323,11 +323,11 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _copyMessage(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context)!.copiedMessage),
-        duration: const Duration(seconds: 1),
-      ),
+    showStatusSnack(
+      context,
+      ok: true,
+      duration: const Duration(seconds: 1),
+      message: AppLocalizations.of(context)!.copiedMessage,
     );
   }
 
@@ -376,8 +376,10 @@ class _ChatPageState extends State<ChatPage> {
     unawaited(
       voice.speak(text).catchError((Object error) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(locOf(context).ttsUnavailable('$error'))),
+        showStatusSnack(
+          context,
+          ok: false,
+          message: locOf(context).ttsUnavailable('$error'),
         );
       }),
     );
@@ -1749,15 +1751,11 @@ class _ComposerState extends State<_Composer> {
       );
     } on AttachmentPickerException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
+        showStatusSnack(context, ok: false, message: '$e');
       }
     } on UnsupportedError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${e.message}')));
+        showStatusSnack(context, ok: false, message: '${e.message}');
       }
     }
   }
@@ -1778,8 +1776,10 @@ class _ComposerState extends State<_Composer> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(locOf(context).voiceUnavailable('$error'))),
+        showStatusSnack(
+          context,
+          ok: false,
+          message: locOf(context).voiceUnavailable('$error'),
         );
       }
     }

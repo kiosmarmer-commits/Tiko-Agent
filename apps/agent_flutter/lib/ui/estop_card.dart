@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../l10n/loc.dart';
 import 'info_card.dart';
 import 'theme.dart';
+import 'result_snack.dart';
 
 /// Kartu ESTOP runtime (GUI-P4): status engage/release + tombol toggle.
 /// Engage meminta alasan (opsional), release konfirmasi dulu.
@@ -87,8 +88,10 @@ class EstopCard extends StatelessWidget {
         false;
     if (!context.mounted) return;
     final loc2 = locOf(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? loc2.estopToggled : loc2.estopToggleFailed)),
+    showStatusSnack(
+      context,
+      ok: ok,
+      message: ok ? loc2.estopToggled : loc2.estopToggleFailed,
     );
     await onRefresh?.call();
   }

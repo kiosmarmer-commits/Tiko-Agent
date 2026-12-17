@@ -186,9 +186,6 @@ class _BotsPageState extends State<BotsPage> {
   }
 
   Future<void> _confirmDelete(BuildContext context, BotProfileItem bot) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -210,11 +207,11 @@ class _BotsPageState extends State<BotsPage> {
     if (confirmed != true || widget.onDelete == null) return;
     try {
       final ok = await widget.onDelete!(bot.id);
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: ok ? okColor : failColor,
-          content: Text(ok ? loc.botDeleted(bot.id) : loc.botNotFound(bot.id)),
-        ),
+      if (!context.mounted) return;
+      showStatusSnack(
+        context,
+        ok: ok,
+        message: ok ? loc.botDeleted(bot.id) : loc.botNotFound(bot.id),
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -318,23 +315,17 @@ class _BotsPageState extends State<BotsPage> {
     required bool bind,
     required bool ok,
   }) {
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     final loc = locOf(context);
-    messenger.showSnackBar(
-      SnackBar(
-        backgroundColor: ok ? okColor : failColor,
-        content: Text(
-          ok
-              ? (bind
-                    ? loc.boundReport(session, botId)
-                    : loc.unboundReport(session, botId))
-              : (bind
-                    ? loc.bindFailed(session, botId)
-                    : loc.unbindFailed(session, botId)),
-        ),
-      ),
+    showStatusSnack(
+      context,
+      ok: ok,
+      message: ok
+          ? (bind
+                ? loc.boundReport(session, botId)
+                : loc.unboundReport(session, botId))
+          : (bind
+                ? loc.bindFailed(session, botId)
+                : loc.unbindFailed(session, botId)),
     );
   }
 }

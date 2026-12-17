@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/loc.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
+import 'result_snack.dart';
 
 /// MCP Marketplace: pencarian read-only di registry resmi
 /// (`GET /v1/mcp/registry/search`) + preview config (`POST
@@ -135,8 +136,10 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
                     if (a.trim().isNotEmpty) a.trim(),
                 ];
                 if (allowList.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(loc.mcpMarketAllowRequired)),
+                  showStatusSnack(
+                    context,
+                    ok: false,
+                    message: loc.mcpMarketAllowRequired,
                   );
                   return;
                 }
@@ -156,8 +159,10 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
     ];
     if (allow.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.mcpMarketAllowRequired)),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.mcpMarketAllowRequired,
       );
       return;
     }
@@ -173,8 +178,10 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
     if (!mounted) return;
     setState(() => _installing = false);
     if (previewError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.mcpMarketPreviewFailed(previewError))),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.mcpMarketPreviewFailed(previewError),
       );
       return;
     }
@@ -192,12 +199,10 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
     final entry = preview['entry'];
     final configId = '${preview['config_id'] ?? ''}';
     if (entry is! Map<String, dynamic> || configId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            loc.mcpMarketPreviewFailed('${preview['snippet'] ?? '-'}'),
-          ),
-        ),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.mcpMarketPreviewFailed('${preview['snippet'] ?? '-'}'),
       );
       return;
     }
@@ -267,13 +272,17 @@ class _McpMarketplaceViewState extends State<McpMarketplaceView> {
         'enabled': true,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.mcpMarketInstalled(configId))),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.mcpMarketInstalled(configId),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.mcpMarketInstallFailed(configId, '$e'))),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.mcpMarketInstallFailed(configId, '$e'),
       );
     } finally {
       if (mounted) setState(() => _installing = false);

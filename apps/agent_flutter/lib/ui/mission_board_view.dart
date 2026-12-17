@@ -9,6 +9,7 @@ import 'page_header.dart';
 import 'status_icon_transition.dart';
 import 'refresh_icon_button.dart';
 import 'theme.dart';
+import 'result_snack.dart';
 
 /// Papan misi otonom (F21, docs/15 §13–§21): kartu misi Kanban
 /// (`GET /v1/tasks` difilter judul `Misi: `), panel autopilot
@@ -67,10 +68,10 @@ class _MissionBoardViewState extends State<MissionBoardView> {
     final ok = await action();
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(
-              ok ? okLabel : locOf(context).missionActionFailed)),
+    showStatusSnack(
+      context,
+      ok: ok,
+      message: ok ? okLabel : locOf(context).missionActionFailed,
     );
     unawaited(Future<void>.sync(() => widget.onRefresh?.call()));
   }
