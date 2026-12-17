@@ -1,3 +1,4 @@
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
 
@@ -2493,6 +2494,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get channelsSubtitleEmpty => 'Status channel gateway';
 
   @override
+  String get eventsEmptyHint => 'Event muncul saat agent sedang bekerja';
+
+  @override
   String channelsSubtitle(int total, int active) {
     return '$total channel · $active aktif · setup via env + restart';
   }
@@ -2549,6 +2553,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get kanbanEmpty => '(kosong)';
+
+  @override
+  String get kanbanBacklog => 'Belum dikerjakan';
+
+  @override
+  String get kanbanDoing => 'Dikerjakan';
+
+  @override
+  String get kanbanDone => 'Selesai';
+
+  @override
+  String get kanbanFailed => 'Gagal';
 
   @override
   String claimedBy(String who) {
@@ -2657,7 +2673,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatTyping => 'Menulis…';
 
   @override
-  String chatElapsed(int seconds) {
+  String chatElapsed(Object seconds) {
     return '$seconds dtk';
   }
 
@@ -2665,43 +2681,109 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatStepThinking => 'Sedang berpikir…';
 
   @override
-  String chatStepReadFiles(int count) {
+  String chatStepReadFiles(Object count) {
     return '$count file dibaca';
   }
 
   @override
-  String chatStepWriteFiles(int count) {
+  String chatStepWriteFiles(Object count) {
     return '$count file ditulis';
   }
 
   @override
-  String chatStepWebSearch(int count) {
+  String chatStepWebSearch(Object count) {
     return '$count pencarian web';
   }
 
   @override
-  String chatStepShell(int count) {
+  String chatStepShell(Object count) {
     return '$count perintah dijalankan';
   }
 
   @override
-  String chatStepMemory(int count) {
+  String chatStepMemory(Object count) {
     return '$count akses memori';
   }
 
   @override
-  String chatStepMcp(int count) {
+  String chatStepMcp(Object count) {
     return '$count panggilan MCP';
   }
 
   @override
-  String chatProgressRatio(int done, int total) {
+  String chatProgressRatio(Object done, Object total) {
     return '$done/$total langkah';
   }
 
   @override
-  String chatWorkingSummary(int seconds, int count) {
+  String chatWorkingSummary(Object count, Object seconds) {
     return 'Bekerja $seconds dtk · $count alat';
+  }
+
+  @override
+  String get chatTurnFinished => 'Turn selesai';
+
+  @override
+  String get chatToolStillRunning => 'masih berjalan — cek lagi sesaat';
+
+  @override
+  String chatToolElapsed(Object seconds, Object tool) {
+    return '\"$tool\" berjalan $seconds dtk';
+  }
+
+  @override
+  String chatMcpServer(Object id) {
+    return 'server MCP $id';
+  }
+
+  @override
+  String get toolOutputLabel => 'Output tool (ekor tersanitasi)';
+
+  @override
+  String get errorNetwork =>
+      'Tidak bisa terhubung ke daemon — pastikan daemon berjalan';
+
+  @override
+  String get errorTimeout =>
+      'Waktu tunggu habis — daemon mungkin sibuk; coba lagi';
+
+  @override
+  String get errorUnauthorized => 'Token daemon tidak valid atau kadaluarsa';
+
+  @override
+  String get errorForbidden => 'Akses ditolak daemon';
+
+  @override
+  String get errorNotFound =>
+      'Endpoint tidak ditemukan — versi daemon mungkin lebih lama';
+
+  @override
+  String get errorNotImplemented => 'Fitur belum tersedia di versi daemon ini';
+
+  @override
+  String get errorRateLimited =>
+      'Dibatasi daemon — tunggu sebentar lalu coba lagi';
+
+  @override
+  String get errorServer => 'Kesalahan internal daemon';
+
+  @override
+  String get settingsSubtitle =>
+      'Preferensi aplikasi, koneksi daemon, dan backup — tersimpan per perangkat';
+
+  @override
+  String mcpHealthSummaryReady(Object ready) {
+    return '$ready siap';
+  }
+
+  @override
+  String mcpHealthSummaryFailed(Object failed) {
+    return '$failed gagal';
+  }
+
+  @override
+  String mcpHealthSummaryOther(Object other) {
+    return '$other nonaktif';
   }
 
   @override
@@ -2709,6 +2791,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get railNewChat => 'Percakapan baru';
+
+  @override
+  String get railCollapseTooltip => 'Ciutkan sidebar';
+
+  @override
+  String get railExpandTooltip => 'Bentangkan sidebar';
 
   @override
   String get railSearchHint => 'Cari percakapan';
@@ -2796,6 +2884,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get capabilityEmpty => 'Data kapabilitas belum tersedia.';
+
+  @override
+  String get capabilityNoGroups =>
+      'Belum ada grup kapabilitas yang dilaporkan daemon';
+
+  @override
+  String get closeTabTooltip => 'Tutup tab';
 
   @override
   String get capabilityLevelAvailable => 'tersedia';
@@ -3051,23 +3146,60 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get navRouteSkills => 'Skill';
+
+  @override
   String get navRouteListingDraft => 'Draft listing';
-  String get listingDraftSubtitle => 'Buat paket listing produk untuk 9 marketplace/media sosial — posting manual via tautan (patuh ToS).';
+
+  @override
+  String get listingDraftSubtitle =>
+      'Buat paket listing produk untuk 9 marketplace/media sosial — posting manual via tautan (patuh ToS).';
+
+  @override
   String get listingDraftSubmitting => 'Membuat paket listing…';
+
+  @override
   String get listingDraftPriceInvalid => 'Harga wajib angka >= 0';
+
+  @override
   String get listingDraftName => 'Nama produk';
+
+  @override
   String get listingDraftNameRequired => 'Nama produk wajib diisi';
+
+  @override
   String get listingDraftPrice => 'Harga';
+
+  @override
   String get listingDraftCurrency => 'Mata uang';
+
+  @override
   String get listingDraftCondition => 'Kondisi';
+
+  @override
   String get listingDraftPlatforms => 'Platform';
+
+  @override
   String get listingDraftTags => 'Tag (pisah koma)';
+
+  @override
   String get listingDraftTagsHint => 'handmade, kayu, dekorasi';
+
+  @override
   String get listingDraftLocation => 'Lokasi';
+
+  @override
   String get listingDraftCategory => 'Kategori';
+
+  @override
   String get listingDraftDescription => 'Deskripsi tambahan';
+
+  @override
   String get listingDraftSubmit => 'Buat draft listing';
+
+  @override
   String get listingDraftResultTitle => 'Paket siap posting untuk';
+
+  @override
   String get listingDraftOpenDeepLink => 'Buka form posting';
 
   @override
@@ -4516,23 +4648,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String uiuxAlwaysAllowSession(String tool) {
-    return 'Selalu izinkan "$tool" di sesi ini';
+    return 'Selalu izinkan \"$tool\" di sesi ini';
   }
 
   @override
   String uiuxSessionAllowApplied(String tool) {
-    return '"$tool" otomatis disetujui untuk sesi ini';
+    return '\"$tool\" otomatis disetujui untuk sesi ini';
   }
 
   @override
-  @override
-  String get navRouteSwarm => 'Papan Swarm';
-
-  @override
-  String get navRouteMcpMarketplace => 'Marketplace MCP';
-
   String get uiuxApprovalKeysHint =>
       'Keyboard: Y setujui · N tolak (request teratas)';
+
   @override
   String get swarmBoardTitle => 'Papan Swarm';
 
@@ -4542,7 +4669,8 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get swarmBoardEmpty => 'Belum ada run swarm. Jalankan tim bot untuk memulai.';
+  String get swarmBoardEmpty =>
+      'Belum ada run swarm. Jalankan tim bot untuk memulai.';
 
   @override
   String get swarmBoardEmptyLoading => 'Memuat papan swarm…';
@@ -4556,7 +4684,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get mcpMarketTitle => 'MCP Marketplace';
 
   @override
-  String get mcpMarketSubtitle => 'Cari dan pasang server MCP dari registry resmi';
+  String get mcpMarketSubtitle =>
+      'Cari dan pasang server MCP dari registry resmi';
 
   @override
   String get mcpMarketSearchLabel => 'Kata kunci pencarian';
@@ -4612,25 +4741,24 @@ class AppLocalizationsId extends AppLocalizations {
   String mcpMarketInstallFailed(String id, String error) {
     return 'Gagal memasang $id: $error';
   }
-  @override
-  String get plansSectionTitle {
-    return 'Rencana menunggu persetujuan';
-  }
 
   @override
-  String get plansEmpty {
-    return 'Tidak ada rencana yang menunggu persetujuan.';
-  }
+  String get navRouteSwarm => 'Papan Swarm';
 
   @override
-  String get planApprove {
-    return 'Setujui rencana';
-  }
+  String get navRouteMcpMarketplace => 'Marketplace MCP';
 
   @override
-  String get planReject {
-    return 'Tolak rencana';
-  }
+  String get plansSectionTitle => 'Rencana menunggu persetujuan';
+
+  @override
+  String get plansEmpty => 'Tidak ada rencana yang menunggu persetujuan.';
+
+  @override
+  String get planApprove => 'Setujui rencana';
+
+  @override
+  String get planReject => 'Tolak rencana';
 
   @override
   String planStale(String id) {
@@ -4643,44 +4771,28 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get autonomyCardTitle {
-    return 'Status otonomi';
-  }
+  String get autonomyCardTitle => 'Status otonomi';
 
   @override
-  String get autonomyProfileLabel {
-    return 'Profil';
-  }
+  String get autonomyProfileLabel => 'Profil';
 
   @override
-  String get autonomyGodmodeLabel {
-    return 'Godmode';
-  }
+  String get autonomyGodmodeLabel => 'Godmode';
 
   @override
-  String get autonomyPermissionModeLabel {
-    return 'Mode izin';
-  }
+  String get autonomyPermissionModeLabel => 'Mode izin';
 
   @override
-  String get autonomyReportChannelLabel {
-    return 'Kanal laporan';
-  }
+  String get autonomyReportChannelLabel => 'Kanal laporan';
 
   @override
-  String get autonomyActive {
-    return 'aktif';
-  }
+  String get autonomyActive => 'aktif';
 
   @override
-  String get autonomyOff {
-    return 'off';
-  }
+  String get autonomyOff => 'off';
 
   @override
-  String get missionReportsTitle {
-    return 'Laporan otonom terbaru';
-  }
+  String get missionReportsTitle => 'Laporan otonom terbaru';
 
   @override
   String missionReportItem(String at) {
@@ -4688,120 +4800,87 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get onboardingFirstMessage {
-    return 'Kirim pesan pertama';
-  }
+  String get onboardingFirstMessage => 'Kirim pesan pertama';
 
   @override
-  String get onboardingIntroPrompt {
-    return 'Halo! Perkenalkan dirimu dan jelaskan singkat apa yang bisa kamu lakukan untuk saya.';
-  }
+  String get onboardingIntroPrompt =>
+      'Halo! Perkenalkan dirimu dan jelaskan singkat apa yang bisa kamu lakukan untuk saya.';
 
   @override
-  String get onboardingProviderDemo {
-    return 'Lewati — coba tanpa API key (mode demo)';
-  }
+  String get onboardingProviderDemo =>
+      'Lewati — coba tanpa API key (mode demo)';
 
   @override
-  String get starterDemoNoKey {
-    return 'Jalankan mode demo tanpa API key — tunjukkan contoh apa yang bisa kamu lakukan.';
-  }
+  String get starterDemoNoKey =>
+      'Jalankan mode demo tanpa API key — tunjukkan contoh apa yang bisa kamu lakukan.';
 
   @override
-  String get starterWebPrompt {
-    return 'Cari berita AI terbaru di web, lalu rangkum dalam 5 poin.';
-  }
+  String get starterWebPrompt =>
+      'Cari berita AI terbaru di web, lalu rangkum dalam 5 poin.';
 
   @override
-  String get starterMemoryPrompt {
-    return 'Apa yang kamu ingat dari percakapan kita sebelumnya?';
-  }
+  String get starterMemoryPrompt =>
+      'Apa yang kamu ingat dari percakapan kita sebelumnya?';
 
   @override
-  String get starterSchedulePrompt {
-    return 'Buatkan pengingat harian jam 09.00 untuk cek email.';
-  }
+  String get starterSchedulePrompt =>
+      'Buatkan pengingat harian jam 09.00 untuk cek email.';
 
   @override
-  String get starterCapabilitiesPrompt {
-    return 'Apa saja yang bisa kamu lakukan? Sebutkan 5 contoh singkat.';
-  }
+  String get starterCapabilitiesPrompt =>
+      'Apa saja yang bisa kamu lakukan? Sebutkan 5 contoh singkat.';
 
   @override
-  String get attachWorkspaceTitle {
-    return 'Lampirkan file dari workspace';
-  }
+  String get attachWorkspaceTitle => 'Lampirkan file dari workspace';
 
   @override
-  String get attachWorkspaceHint {
-    return 'Ketik awalan path untuk mencari, lalu pilih file (disisipkan sebagai @file:)';
-  }
+  String get attachWorkspaceHint =>
+      'Ketik awalan path untuk mencari, lalu pilih file (disisipkan sebagai @file:)';
 
   @override
-  String get attachWorkspaceEmpty {
-    return 'Tidak ada file yang cocok';
-  }
+  String get attachWorkspaceEmpty => 'Tidak ada file yang cocok';
 
   @override
-  String get starterCardTitle {
-    return 'Mulai di sini';
-  }
+  String get starterCardTitle => 'Mulai di sini';
 
   @override
-  String get starterCardBody {
-    return 'Tiga langkah cepat: mulai chat, hubungkan provider AI, atau pelajari pintasan.';
-  }
+  String get starterCardBody =>
+      'Tiga langkah cepat: mulai chat, hubungkan provider AI, atau pelajari pintasan.';
 
   @override
-  String get starterCardChat {
-    return 'Buka Chat';
-  }
+  String get starterCardChat => 'Buka Chat';
 
   @override
-  String get starterCardProvider {
-    return 'Hubungkan provider AI';
-  }
+  String get starterCardProvider => 'Hubungkan provider AI';
 
   @override
-  String get starterCardHelp {
-    return 'Pintasan & bantuan';
-  }
+  String get starterCardHelp => 'Pintasan & bantuan';
 
   @override
-  String get starterCardDismiss {
-    return 'Jangan tampilkan lagi';
-  }
+  String get starterCardDismiss => 'Jangan tampilkan lagi';
 
   @override
-  String get openLogs {
-    return 'Buka log';
-  }
+  String get openLogs => 'Buka log';
 
   @override
-  String get tooltipAutonomyProfile {
-    return 'Profil otonomi: autopilot menjalankan misi otomatis; off berarti setiap aksi berisiko butuh persetujuan Anda.';
-  }
+  String get tooltipAutonomyProfile =>
+      'Profil otonomi: autopilot menjalankan misi otomatis; off berarti setiap aksi berisiko butuh persetujuan Anda.';
 
   @override
-  String get tooltipAutonomyGodmode {
-    return 'Godmode melewati persetujuan untuk semua tool — hanya untuk lingkungan terisolasi.';
-  }
+  String get tooltipAutonomyGodmode =>
+      'Godmode melewati persetujuan untuk semua tool — hanya untuk lingkungan terisolasi.';
 
   @override
-  String get tooltipAutonomyPermissionMode {
-    return 'Mode izin efektif saat ini (auto/guided/ask/deny).';
-  }
+  String get tooltipAutonomyPermissionMode =>
+      'Mode izin efektif saat ini (auto/guided/ask/deny).';
 
   @override
-  String get tooltipAutonomyReportChannel {
-    return 'Kanal tujuan laporan hasil misi otonom.';
-  }
+  String get tooltipAutonomyReportChannel =>
+      'Kanal tujuan laporan hasil misi otonom.';
 
   @override
-  String get tooltipMissionReports {
-    return 'Hasil misi otonom terbaru; isi lengkap tersedia di halaman Events dan log.';
-  }
-
+  String get tooltipMissionReports =>
+      'Hasil misi otonom terbaru; isi lengkap tersedia di halaman Events dan log.';
 
   @override
   String get navRouteLessons => 'Lessons';
@@ -4810,10 +4889,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get lessonsPageTitle => 'Pelajaran refleksi';
 
   @override
-  String get lessonsSubtitle => 'Pelajaran dari loop refleksi; distilasi menjadi draft skill (docs/77).';
+  String get lessonsSubtitle =>
+      'Pelajaran dari loop refleksi; distilasi menjadi draft skill (docs/77).';
 
   @override
-  String get lessonsEmpty => 'Belum ada pelajaran refleksi (butuh sesi interaksi).';
+  String get lessonsEmpty =>
+      'Belum ada pelajaran refleksi (butuh sesi interaksi).';
 
   @override
   String get lessonsError => 'Gagal memuat pelajaran';
@@ -4834,7 +4915,6 @@ class AppLocalizationsId extends AppLocalizations {
     return 'Distilasi selesai: $summary';
   }
 
-
   @override
   String insightsCacheHitRateLine(String rate) {
     return 'Cache prompt: hit-rate $rate%';
@@ -4844,5 +4924,4 @@ class AppLocalizationsId extends AppLocalizations {
   String insightsToolCacheLine(int hits, int misses, int entries) {
     return 'Cache tool: $hits hit · $misses miss · $entries entri';
   }
-
 }

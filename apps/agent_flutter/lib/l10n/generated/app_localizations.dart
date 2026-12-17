@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -4208,6 +4205,12 @@ abstract class AppLocalizations {
   /// **'Status channel gateway'**
   String get channelsSubtitleEmpty;
 
+  /// No description provided for @eventsEmptyHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Event muncul saat agent sedang bekerja'**
+  String get eventsEmptyHint;
+
   /// No description provided for @channelsSubtitle.
   ///
   /// In id, this message translates to:
@@ -4309,6 +4312,30 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'(kosong)'**
   String get kanbanEmpty;
+
+  /// No description provided for @kanbanBacklog.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum dikerjakan'**
+  String get kanbanBacklog;
+
+  /// No description provided for @kanbanDoing.
+  ///
+  /// In id, this message translates to:
+  /// **'Dikerjakan'**
+  String get kanbanDoing;
+
+  /// No description provided for @kanbanDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesai'**
+  String get kanbanDone;
+
+  /// No description provided for @kanbanFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal'**
+  String get kanbanFailed;
 
   /// No description provided for @claimedBy.
   ///
@@ -4480,128 +4507,242 @@ abstract class AppLocalizations {
 
   /// No description provided for @chatElapsed.
   ///
-  /// In en, this message translates to:
-  /// **'{seconds} s'**
-  String chatElapsed(int seconds);
+  /// In id, this message translates to:
+  /// **'{seconds} dtk'**
+  String chatElapsed(Object seconds);
 
   /// No description provided for @chatStepThinking.
   ///
-  /// In en, this message translates to:
-  /// **'Thinking…'**
+  /// In id, this message translates to:
+  /// **'Sedang berpikir…'**
   String get chatStepThinking;
 
   /// No description provided for @chatStepReadFiles.
   ///
-  /// In en, this message translates to:
-  /// **'{count} file(s) read'**
-  String chatStepReadFiles(int count);
+  /// In id, this message translates to:
+  /// **'{count} file dibaca'**
+  String chatStepReadFiles(Object count);
 
   /// No description provided for @chatStepWriteFiles.
   ///
-  /// In en, this message translates to:
-  /// **'{count} file(s) written'**
-  String chatStepWriteFiles(int count);
+  /// In id, this message translates to:
+  /// **'{count} file ditulis'**
+  String chatStepWriteFiles(Object count);
 
   /// No description provided for @chatStepWebSearch.
   ///
-  /// In en, this message translates to:
-  /// **'{count} web search(es)'**
-  String chatStepWebSearch(int count);
+  /// In id, this message translates to:
+  /// **'{count} pencarian web'**
+  String chatStepWebSearch(Object count);
 
   /// No description provided for @chatStepShell.
   ///
-  /// In en, this message translates to:
-  /// **'{count} command(s) run'**
-  String chatStepShell(int count);
+  /// In id, this message translates to:
+  /// **'{count} perintah dijalankan'**
+  String chatStepShell(Object count);
 
   /// No description provided for @chatStepMemory.
   ///
-  /// In en, this message translates to:
-  /// **'{count} memory access(es)'**
-  String chatStepMemory(int count);
+  /// In id, this message translates to:
+  /// **'{count} akses memori'**
+  String chatStepMemory(Object count);
 
   /// No description provided for @chatStepMcp.
   ///
-  /// In en, this message translates to:
-  /// **'{count} MCP call(s)'**
-  String chatStepMcp(int count);
+  /// In id, this message translates to:
+  /// **'{count} panggilan MCP'**
+  String chatStepMcp(Object count);
 
   /// No description provided for @chatProgressRatio.
   ///
-  /// In en, this message translates to:
-  /// **'{done}/{total} steps'**
-  String chatProgressRatio(int done, int total);
+  /// In id, this message translates to:
+  /// **'{done}/{total} langkah'**
+  String chatProgressRatio(Object done, Object total);
 
   /// No description provided for @chatWorkingSummary.
   ///
-  /// In en, this message translates to:
-  /// **'Working {seconds} s · {count} tool(s)'**
-  String chatWorkingSummary(int seconds, int count);
+  /// In id, this message translates to:
+  /// **'Bekerja {seconds} dtk · {count} alat'**
+  String chatWorkingSummary(Object count, Object seconds);
+
+  /// No description provided for @chatTurnFinished.
+  ///
+  /// In id, this message translates to:
+  /// **'Turn selesai'**
+  String get chatTurnFinished;
+
+  /// No description provided for @chatToolStillRunning.
+  ///
+  /// In id, this message translates to:
+  /// **'masih berjalan — cek lagi sesaat'**
+  String get chatToolStillRunning;
+
+  /// No description provided for @chatToolElapsed.
+  ///
+  /// In id, this message translates to:
+  /// **'\"{tool}\" berjalan {seconds} dtk'**
+  String chatToolElapsed(Object seconds, Object tool);
+
+  /// No description provided for @chatMcpServer.
+  ///
+  /// In id, this message translates to:
+  /// **'server MCP {id}'**
+  String chatMcpServer(Object id);
+
+  /// No description provided for @toolOutputLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Output tool (ekor tersanitasi)'**
+  String get toolOutputLabel;
+
+  /// No description provided for @errorNetwork.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak bisa terhubung ke daemon — pastikan daemon berjalan'**
+  String get errorNetwork;
+
+  /// No description provided for @errorTimeout.
+  ///
+  /// In id, this message translates to:
+  /// **'Waktu tunggu habis — daemon mungkin sibuk; coba lagi'**
+  String get errorTimeout;
+
+  /// No description provided for @errorUnauthorized.
+  ///
+  /// In id, this message translates to:
+  /// **'Token daemon tidak valid atau kadaluarsa'**
+  String get errorUnauthorized;
+
+  /// No description provided for @errorForbidden.
+  ///
+  /// In id, this message translates to:
+  /// **'Akses ditolak daemon'**
+  String get errorForbidden;
+
+  /// No description provided for @errorNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Endpoint tidak ditemukan — versi daemon mungkin lebih lama'**
+  String get errorNotFound;
+
+  /// No description provided for @errorNotImplemented.
+  ///
+  /// In id, this message translates to:
+  /// **'Fitur belum tersedia di versi daemon ini'**
+  String get errorNotImplemented;
+
+  /// No description provided for @errorRateLimited.
+  ///
+  /// In id, this message translates to:
+  /// **'Dibatasi daemon — tunggu sebentar lalu coba lagi'**
+  String get errorRateLimited;
+
+  /// No description provided for @errorServer.
+  ///
+  /// In id, this message translates to:
+  /// **'Kesalahan internal daemon'**
+  String get errorServer;
+
+  /// No description provided for @settingsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Preferensi aplikasi, koneksi daemon, dan backup — tersimpan per perangkat'**
+  String get settingsSubtitle;
+
+  /// No description provided for @mcpHealthSummaryReady.
+  ///
+  /// In id, this message translates to:
+  /// **'{ready} siap'**
+  String mcpHealthSummaryReady(Object ready);
+
+  /// No description provided for @mcpHealthSummaryFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'{failed} gagal'**
+  String mcpHealthSummaryFailed(Object failed);
+
+  /// No description provided for @mcpHealthSummaryOther.
+  ///
+  /// In id, this message translates to:
+  /// **'{other} nonaktif'**
+  String mcpHealthSummaryOther(Object other);
 
   /// No description provided for @railConversations.
   ///
-  /// In en, this message translates to:
-  /// **'Conversations'**
+  /// In id, this message translates to:
+  /// **'Percakapan'**
   String get railConversations;
 
   /// No description provided for @railNewChat.
   ///
-  /// In en, this message translates to:
-  /// **'New chat'**
+  /// In id, this message translates to:
+  /// **'Percakapan baru'**
   String get railNewChat;
+
+  /// No description provided for @railCollapseTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Ciutkan sidebar'**
+  String get railCollapseTooltip;
+
+  /// No description provided for @railExpandTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Bentangkan sidebar'**
+  String get railExpandTooltip;
 
   /// No description provided for @railSearchHint.
   ///
-  /// In en, this message translates to:
-  /// **'Search conversations'**
+  /// In id, this message translates to:
+  /// **'Cari percakapan'**
   String get railSearchHint;
 
   /// No description provided for @railToday.
   ///
-  /// In en, this message translates to:
-  /// **'Today'**
+  /// In id, this message translates to:
+  /// **'Hari ini'**
   String get railToday;
 
   /// No description provided for @railYesterday.
   ///
-  /// In en, this message translates to:
-  /// **'Yesterday'**
+  /// In id, this message translates to:
+  /// **'Kemarin'**
   String get railYesterday;
 
   /// No description provided for @railOlder.
   ///
-  /// In en, this message translates to:
-  /// **'Older'**
+  /// In id, this message translates to:
+  /// **'Lebih lama'**
   String get railOlder;
 
   /// No description provided for @railWork.
   ///
-  /// In en, this message translates to:
-  /// **'Work'**
+  /// In id, this message translates to:
+  /// **'Kerja'**
   String get railWork;
 
   /// No description provided for @railMemory.
   ///
-  /// In en, this message translates to:
-  /// **'Memory'**
+  /// In id, this message translates to:
+  /// **'Memori'**
   String get railMemory;
 
   /// No description provided for @railNoResults.
   ///
-  /// In en, this message translates to:
-  /// **'No matching conversations'**
+  /// In id, this message translates to:
+  /// **'Tidak ada utas yang cocok'**
   String get railNoResults;
 
   /// No description provided for @stripDetailShow.
   ///
-  /// In en, this message translates to:
-  /// **'Details'**
+  /// In id, this message translates to:
+  /// **'Detail'**
   String get stripDetailShow;
 
   /// No description provided for @stripDetailHide.
   ///
-  /// In en, this message translates to:
-  /// **'Hide details'**
+  /// In id, this message translates to:
+  /// **'Tutup detail'**
   String get stripDetailHide;
 
   /// No description provided for @chatComposing.
@@ -4699,6 +4840,18 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Data kapabilitas belum tersedia.'**
   String get capabilityEmpty;
+
+  /// No description provided for @capabilityNoGroups.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada grup kapabilitas yang dilaporkan daemon'**
+  String get capabilityNoGroups;
+
+  /// No description provided for @closeTabTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Tutup tab'**
+  String get closeTabTooltip;
 
   /// No description provided for @capabilityLevelAvailable.
   ///
@@ -5133,57 +5286,111 @@ abstract class AppLocalizations {
   String get navRouteSkills;
 
   /// No description provided for @navRouteListingDraft.
+  ///
+  /// In id, this message translates to:
+  /// **'Draft listing'**
   String get navRouteListingDraft;
 
   /// No description provided for @listingDraftSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat paket listing produk untuk 9 marketplace/media sosial — posting manual via tautan (patuh ToS).'**
   String get listingDraftSubtitle;
 
   /// No description provided for @listingDraftSubmitting.
+  ///
+  /// In id, this message translates to:
+  /// **'Membuat paket listing…'**
   String get listingDraftSubmitting;
 
   /// No description provided for @listingDraftPriceInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Harga wajib angka >= 0'**
   String get listingDraftPriceInvalid;
 
   /// No description provided for @listingDraftName.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama produk'**
   String get listingDraftName;
 
   /// No description provided for @listingDraftNameRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama produk wajib diisi'**
   String get listingDraftNameRequired;
 
   /// No description provided for @listingDraftPrice.
+  ///
+  /// In id, this message translates to:
+  /// **'Harga'**
   String get listingDraftPrice;
 
   /// No description provided for @listingDraftCurrency.
+  ///
+  /// In id, this message translates to:
+  /// **'Mata uang'**
   String get listingDraftCurrency;
 
   /// No description provided for @listingDraftCondition.
+  ///
+  /// In id, this message translates to:
+  /// **'Kondisi'**
   String get listingDraftCondition;
 
   /// No description provided for @listingDraftPlatforms.
+  ///
+  /// In id, this message translates to:
+  /// **'Platform'**
   String get listingDraftPlatforms;
 
   /// No description provided for @listingDraftTags.
+  ///
+  /// In id, this message translates to:
+  /// **'Tag (pisah koma)'**
   String get listingDraftTags;
 
   /// No description provided for @listingDraftTagsHint.
+  ///
+  /// In id, this message translates to:
+  /// **'handmade, kayu, dekorasi'**
   String get listingDraftTagsHint;
 
   /// No description provided for @listingDraftLocation.
+  ///
+  /// In id, this message translates to:
+  /// **'Lokasi'**
   String get listingDraftLocation;
 
   /// No description provided for @listingDraftCategory.
+  ///
+  /// In id, this message translates to:
+  /// **'Kategori'**
   String get listingDraftCategory;
 
   /// No description provided for @listingDraftDescription.
+  ///
+  /// In id, this message translates to:
+  /// **'Deskripsi tambahan'**
   String get listingDraftDescription;
 
   /// No description provided for @listingDraftSubmit.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat draft listing'**
   String get listingDraftSubmit;
 
   /// No description provided for @listingDraftResultTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Paket siap posting untuk'**
   String get listingDraftResultTitle;
 
   /// No description provided for @listingDraftOpenDeepLink.
+  ///
+  /// In id, this message translates to:
+  /// **'Buka form posting'**
   String get listingDraftOpenDeepLink;
 
   /// No description provided for @navRouteTraining.
@@ -7572,16 +7779,16 @@ abstract class AppLocalizations {
   /// **'Perilaku'**
   String get uiuxSectionBehavior;
 
-  /// No description provided for @uiuxAlwaysAllowSession.
+  /// UIUX-41: migrasi UiuxLabels ke ARB.
   ///
   /// In id, this message translates to:
-  /// **'Selalu izinkan "{tool}" di sesi ini'**
+  /// **'Selalu izinkan \"{tool}\" di sesi ini'**
   String uiuxAlwaysAllowSession(String tool);
 
-  /// No description provided for @uiuxSessionAllowApplied.
+  /// UIUX-41: migrasi UiuxLabels ke ARB.
   ///
   /// In id, this message translates to:
-  /// **'"{tool}" otomatis disetujui untuk sesi ini'**
+  /// **'\"{tool}\" otomatis disetujui untuk sesi ini'**
   String uiuxSessionAllowApplied(String tool);
 
   /// No description provided for @uiuxApprovalKeysHint.
@@ -7589,18 +7796,6 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Keyboard: Y setujui · N tolak (request teratas)'**
   String get uiuxApprovalKeysHint;
-
-  /// No description provided for @navRouteSwarm.
-  ///
-  /// In id, this message translates to:
-  /// **'Papan Swarm'**
-  String get navRouteSwarm;
-
-  /// No description provided for @navRouteMcpMarketplace.
-  ///
-  /// In id, this message translates to:
-  /// **'Marketplace MCP'**
-  String get navRouteMcpMarketplace;
 
   /// No description provided for @swarmBoardTitle.
   ///
@@ -7734,6 +7929,18 @@ abstract class AppLocalizations {
   /// **'Gagal memasang {id}: {error}'**
   String mcpMarketInstallFailed(String id, String error);
 
+  /// No description provided for @navRouteSwarm.
+  ///
+  /// In id, this message translates to:
+  /// **'Papan Swarm'**
+  String get navRouteSwarm;
+
+  /// No description provided for @navRouteMcpMarketplace.
+  ///
+  /// In id, this message translates to:
+  /// **'Marketplace MCP'**
+  String get navRouteMcpMarketplace;
+
   /// No description provided for @plansSectionTitle.
   ///
   /// In id, this message translates to:
@@ -7845,7 +8052,7 @@ abstract class AppLocalizations {
   /// No description provided for @starterDemoNoKey.
   ///
   /// In id, this message translates to:
-  /// **'Coba tanpa API key (mode demo)'**
+  /// **'Jalankan mode demo tanpa API key — tunjukkan contoh apa yang bisa kamu lakukan.'**
   String get starterDemoNoKey;
 
   /// No description provided for @starterWebPrompt.
@@ -7963,36 +8170,69 @@ abstract class AppLocalizations {
   String get tooltipMissionReports;
 
   /// No description provided for @navRouteLessons.
+  ///
+  /// In id, this message translates to:
+  /// **'Lessons'**
   String get navRouteLessons;
 
   /// No description provided for @lessonsPageTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pelajaran refleksi'**
   String get lessonsPageTitle;
 
   /// No description provided for @lessonsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pelajaran dari loop refleksi; distilasi menjadi draft skill (docs/77).'**
   String get lessonsSubtitle;
 
   /// No description provided for @lessonsEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada pelajaran refleksi (butuh sesi interaksi).'**
   String get lessonsEmpty;
 
   /// No description provided for @lessonsError.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal memuat pelajaran'**
   String get lessonsError;
 
   /// No description provided for @lessonsDistillButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Distilasi ke skill'**
   String get lessonsDistillButton;
 
   /// No description provided for @lessonsDistilling.
+  ///
+  /// In id, this message translates to:
+  /// **'Mendistilasi…'**
   String get lessonsDistilling;
 
   /// No description provided for @lessonsItemLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{id} [{kind}] diperkuat {count}x'**
   String lessonsItemLine(String id, String kind, int count);
 
   /// No description provided for @lessonsDistillDone.
+  ///
+  /// In id, this message translates to:
+  /// **'Distilasi selesai: {summary}'**
   String lessonsDistillDone(String summary);
 
   /// No description provided for @insightsCacheHitRateLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Cache prompt: hit-rate {rate}%'**
   String insightsCacheHitRateLine(String rate);
 
   /// No description provided for @insightsToolCacheLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Cache tool: {hits} hit · {misses} miss · {entries} entri'**
   String insightsToolCacheLine(int hits, int misses, int entries);
 }
 

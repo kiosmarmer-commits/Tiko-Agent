@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:agent_core/agent_core.dart';
+import 'package:agent_memory/agent_memory.dart' show ensureSqliteLoader;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' hide Session;
 
@@ -66,6 +67,7 @@ class DbSearchTool implements Tool {
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
+    ensureSqliteLoader();
     final dbPathRaw = (args['db_path'] as String?)?.trim() ?? '';
     if (dbPathRaw.isEmpty) {
       return const ToolResult(

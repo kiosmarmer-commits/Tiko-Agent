@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart' hide Session;
 import 'package:uuid/uuid.dart';
 
 import 'drift_schema.dart';
+import 'sqlite_loader.dart';
 import 'sqlite_vec_index.dart';
 
 /// SQLite + FTS5 MemoryStore (AGD-04). Falls back if native lib missing.
@@ -35,6 +36,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
     Future<List<double>> Function(String text)? embedder,
   }) async {
     try {
+      ensureSqliteLoader();
       await File(dbPath).parent.create(recursive: true);
       final db = sqlite3.open(dbPath);
       final store = SqliteMemoryStore._(

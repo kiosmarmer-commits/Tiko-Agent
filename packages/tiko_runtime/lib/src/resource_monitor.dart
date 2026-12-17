@@ -78,6 +78,7 @@ class ResourceMonitor {
       // probe common lib names
       for (final lib in [
         'libsqlite3.so',
+        'libsqlite3.so.0',
         '/system/lib64/libsqlite3.so',
         '${Platform.environment['PREFIX'] ?? ''}/lib/libsqlite3.so',
       ]) {
