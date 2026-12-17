@@ -11,6 +11,7 @@ export 'src/fts_index.dart';
 export 'src/chunk_vector_cache.dart';
 export 'src/raptor_tree.dart';
 export 'src/sqlite_store.dart';
+export 'src/sqlite_loader.dart';
 export 'src/archive.dart';
 export 'src/drift_schema.dart';
 export 'src/sqlite_vec_index.dart';
