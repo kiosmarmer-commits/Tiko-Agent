@@ -133,7 +133,7 @@ class _LogsPageState extends State<LogsPage> {
           child: TextField(
             decoration: InputDecoration(
               isDense: true,
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_outlined),
               hintText: loc.logsSearchHint,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),

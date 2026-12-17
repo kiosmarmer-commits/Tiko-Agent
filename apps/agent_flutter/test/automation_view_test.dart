@@ -132,7 +132,7 @@ void main() {
     )));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_outlined));
     await tester.pumpAndSettle();
 
     await tester.enterText(

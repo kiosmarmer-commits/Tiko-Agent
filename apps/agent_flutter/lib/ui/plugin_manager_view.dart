@@ -352,7 +352,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                             : FilledButton.tonalIcon(
                                 key: const Key('mcp-config-add'),
                                 onPressed: () => _openMcpWizard(),
-                                icon: const Icon(Icons.add, size: 18),
+                                icon: const Icon(Icons.add_outlined, size: 18),
                                 label: Text(loc.mcpConfigAdd),
                               ),
                         child: _mcpConfigUnavailable

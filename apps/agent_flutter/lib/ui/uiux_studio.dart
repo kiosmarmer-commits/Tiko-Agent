@@ -181,7 +181,7 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
               ),
               OutlinedButton.icon(
                 onPressed: () {},
-                icon: const Icon(Icons.refresh, size: 16),
+                icon: const Icon(Icons.refresh_outlined, size: 16),
                 label: Text(labels.close),
               ),
               TextButton(onPressed: () {}, child: Text(labels.close)),

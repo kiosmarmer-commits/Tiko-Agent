@@ -149,7 +149,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Belum ada data keamanan.'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
     expect(refresh, 1);
   });
 }

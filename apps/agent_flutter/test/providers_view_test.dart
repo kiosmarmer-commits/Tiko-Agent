@@ -81,7 +81,7 @@ void main() {
     )));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
     await tester.pump();
 
     expect(refreshed, 1);
@@ -102,7 +102,7 @@ void main() {
     )));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_outlined));
     await tester.pumpAndSettle();
 
     expect(find.text('Set override sesi'), findsOneWidget);

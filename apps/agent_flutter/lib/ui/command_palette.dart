@@ -112,7 +112,7 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: loc.paletteHint,
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search_outlined),
                   isDense: true,
                   border: const OutlineInputBorder(),
                 ),

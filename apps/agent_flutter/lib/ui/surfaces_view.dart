@@ -279,7 +279,7 @@ class _SurfaceDetailSheetState extends State<_SurfaceDetailSheet> {
             IconButton(
               tooltip: loc.closeButton,
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
+              icon: const Icon(Icons.close_outlined),
             ),
           ],
         ),

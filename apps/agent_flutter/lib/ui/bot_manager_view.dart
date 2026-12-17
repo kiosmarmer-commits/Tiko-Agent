@@ -87,7 +87,7 @@ class _BotsPageState extends State<BotsPage> {
                 IconButton(
                   tooltip: loc.createBotTooltip,
                   onPressed: () => _openCreateDialog(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_outlined),
                 ),
               if (widget.onRefresh != null)
                 RefreshIconButton(
@@ -111,7 +111,7 @@ class _BotsPageState extends State<BotsPage> {
           child: TextField(
             decoration: InputDecoration(
               isDense: true,
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_outlined),
               hintText: loc.filterBotsHint,
               border: const OutlineInputBorder(),
             ),
@@ -272,7 +272,7 @@ class _BotsPageState extends State<BotsPage> {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   boundToThis
-                      ? Icons.link
+                      ? Icons.link_outlined
                       : boundBot != null
                       ? Icons.link_off
                       : Icons.circle_outlined,
@@ -445,7 +445,7 @@ class _BotCard extends StatelessWidget {
               IconButton(
                 tooltip: loc.bindingsTooltip,
                 onPressed: onBindings,
-                icon: const Icon(Icons.link, size: 18),
+                icon: const Icon(Icons.link_outlined, size: 18),
               ),
               IconButton(
                 tooltip: loc.editProfileTooltip,

@@ -276,7 +276,7 @@ class _TeamsPageState extends State<TeamsPage> {
                 FilledButton.icon(
                   key: const Key('team-create-btn'),
                   onPressed: () => _openEditor(),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_outlined),
                   label: Text(loc.teamsCreateButton),
                 ),
             ],

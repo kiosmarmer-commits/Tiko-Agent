@@ -67,7 +67,7 @@ void main() {
     )));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
     await tester.pump();
 
     expect(refreshed, 1);

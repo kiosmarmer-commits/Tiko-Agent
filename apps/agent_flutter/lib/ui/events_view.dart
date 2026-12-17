@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'refresh_icon_button.dart';
 
 import '../data/models.dart';
+import '../app/app_routes.dart';
+import '../app/route_labels.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
@@ -19,6 +21,7 @@ class EventsPage extends StatelessWidget {
     required this.loading,
     this.error,
     this.onRefresh,
+    this.onOpenChat,
   });
 
   final List<RuntimeEvent> events;
@@ -27,6 +30,9 @@ class EventsPage extends StatelessWidget {
   final String? error;
   final Future<void> Function()? onRefresh;
 
+  /// UI-UX (docs/114): CTA empty state — buka Chat saat feed kosong.
+  final VoidCallback? onOpenChat;
+
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
@@ -34,7 +40,7 @@ class EventsPage extends StatelessWidget {
     return Column(
       children: [
         PageHeader(
-          title: 'Events',
+          title: routeLabel(loc, AppRoute.events),
           subtitle: loc.eventsSubtitle(events.length),
           online: online,
           trailing:
@@ -56,7 +62,22 @@ class EventsPage extends StatelessWidget {
         ),
         Expanded(
           child: newestFirst.isEmpty
-              ? StatusViews.empty(context, message: loc.noEvents)
+              // UI-UX (docs/114): empty state mengajak aksi nyata — hint
+              // konteks + tombol buka Chat (callback nyata, bukan dekoratif).
+              ? StatusViews.empty(
+                  context,
+                  message: loc.noEvents,
+                  detail: loc.eventsEmptyHint,
+                  action: onOpenChat == null
+                      ? null
+                      : OutlinedButton.icon(
+                          key: const Key('btn-events-open-chat'),
+                          onPressed: onOpenChat,
+                          icon:
+                              const Icon(Icons.chat_bubble_outline, size: 16),
+                          label: Text(loc.navRouteChat),
+                        ),
+                )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 16),
                   itemCount: newestFirst.length,

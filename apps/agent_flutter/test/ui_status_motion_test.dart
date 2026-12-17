@@ -63,7 +63,7 @@ void main() {
         tooltip: 'Muat ulang',
       )));
       await tester.pump();
-      expect(find.byIcon(Icons.refresh), findsOneWidget);
+      expect(find.byIcon(Icons.refresh_outlined), findsOneWidget);
       expect(find.byKey(const ValueKey('refresh-spin')), findsNothing);
 
       await tester.pumpWidget(_wrapL10n(const RefreshIconButton(

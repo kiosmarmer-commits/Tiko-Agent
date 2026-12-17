@@ -231,7 +231,7 @@ class _SimpulNoteChatPanelState extends State<SimpulNoteChatPanel> {
                     visualDensity: SimpulTheme.denseControls,
                     iconSize: 18,
                     isSelected: paused,
-                    selectedIcon: const Icon(Icons.play_arrow),
+                    selectedIcon: const Icon(Icons.play_arrow_outlined),
                     icon: const Icon(Icons.pause),
                     onPressed: () => setState(() => paused = !paused),
                   ),

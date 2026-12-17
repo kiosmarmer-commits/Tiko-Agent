@@ -26,9 +26,11 @@ void main() {
       ));
       await tester.pump();
 
-      for (final state in kKanbanStates) {
-        expect(find.textContaining('$state ('), findsOneWidget);
-      }
+      // UI-UX (docs/113): header kolom terlokalisasi (fallback locale id).
+      expect(find.textContaining('Belum dikerjakan ('), findsOneWidget);
+      expect(find.textContaining('Dikerjakan ('), findsOneWidget);
+      expect(find.textContaining('Selesai ('), findsOneWidget);
+      expect(find.textContaining('Gagal ('), findsOneWidget);
       expect(find.text('rapikan README'), findsOneWidget);
       expect(find.text('ubah CI'), findsOneWidget);
       expect(find.text('gagal deploy'), findsOneWidget);

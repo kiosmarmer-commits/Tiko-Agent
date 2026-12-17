@@ -537,7 +537,7 @@ class _TrainingPageState extends State<TrainingPage> {
       key: Key('training-scope-$scope'),
       label: Text(scope),
       avatar: Icon(
-        allowed ? Icons.check_circle : Icons.block,
+        allowed ? Icons.check_circle_outlined : Icons.block,
         size: 18,
         color: allowed ? context.simpulSuccess : context.simpulMuted,
       ),

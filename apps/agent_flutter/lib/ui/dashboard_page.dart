@@ -148,13 +148,32 @@ class DashboardPage extends StatelessWidget {
                 children: [
                   InfoCard(
                     title: loc.runtimeCard,
-                    child: Text(
-                      'provider: ${status?['provider'] ?? caps?['provider'] ?? '—'}\n'
-                      'memory: ${status?['memory'] ?? caps?['memory'] ?? '—'}\n'
-                      'profile: ${status?['resource_profile'] ?? caps?['resource_profile'] ?? '—'}\n'
-                      'safe: ${status?['safe_mode'] ?? '—'}\n'
-                      'sandbox: ${status?['sandbox'] ?? caps?['sandbox'] ?? '—'}',
-                      style: const TextStyle(height: 1.5),
+                    // UI-UX (docs/113): baris key-value (kunci API mono
+                    // muted, nilai mono) — sebelumnya satu blok teks mentah.
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _KeyValueRow(
+                          'provider',
+                          '${status?['provider'] ?? caps?['provider'] ?? '—'}',
+                        ),
+                        _KeyValueRow(
+                          'memory',
+                          '${status?['memory'] ?? caps?['memory'] ?? '—'}',
+                        ),
+                        _KeyValueRow(
+                          'profile',
+                          '${status?['resource_profile'] ?? caps?['resource_profile'] ?? '—'}',
+                        ),
+                        _KeyValueRow(
+                          'safe',
+                          '${status?['safe_mode'] ?? '—'}',
+                        ),
+                        _KeyValueRow(
+                          'sandbox',
+                          '${status?['sandbox'] ?? caps?['sandbox'] ?? '—'}',
+                        ),
+                      ],
                     ),
                   ),
                   InfoCard(
@@ -184,22 +203,54 @@ class DashboardPage extends StatelessWidget {
                             style: TextStyle(color: context.simpulMuted),
                           ),
                         for (final e in routing.health.entries)
-                          // UI-UX (docs/112): warna baris health
-                          // open↔healthy melunak via AnimatedDefaultTextStyle
-                          // alih-alih melompat seketika.
-                          AnimatedDefaultTextStyle(
-                            duration: prefersReducedMotion(context)
-                                ? Duration.zero
-                                : TikoMotion.durationSm,
-                            curve: TikoMotion.easeOut,
-                            style: TextStyle(
-                              color: e.value['open'] == true
-                                  ? context.simpulDanger
-                                  : context.simpulMuted,
-                            ),
-                            child: Text(
-                              '${e.key}: ${e.value['open'] == true ? loc.circuitOpen : loc.healthy}'
-                              ' (${loc.failuresCount((e.value['failures'] ?? 0) as int)})',
+                          // UI-UX (docs/113): health circuit jadi pill
+                          // (StatusDot + label) — open/healthy terbaca
+                          // sekilas; warna tetap dari status nyata.
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: AnimatedContainer(
+                              duration: prefersReducedMotion(context)
+                                  ? Duration.zero
+                                  : TikoMotion.durationSm,
+                              curve: TikoMotion.easeOut,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (e.value['open'] == true
+                                        ? context.simpulDanger
+                                        : context.simpulSuccess)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: e.value['open'] == true
+                                      ? context.simpulDanger
+                                      : context.simpulSuccess,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  StatusDot(
+                                    color: e.value['open'] == true
+                                        ? context.simpulDanger
+                                        : context.simpulSuccess,
+                                    size: 6,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '${e.key} · ${e.value['open'] == true ? loc.circuitOpen : loc.healthy}'
+                                    ' (${loc.failuresCount((e.value['failures'] ?? 0) as int)})',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: e.value['open'] == true
+                                          ? context.simpulDanger
+                                          : context.simpulSuccess,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                       ],
@@ -409,9 +460,47 @@ class _StarterCard extends StatelessWidget {
             IconButton(
               key: const Key('btn-starter-dismiss'),
               tooltip: loc.starterCardDismiss,
-              icon: const Icon(Icons.close, size: 18),
+              icon: const Icon(Icons.close_outlined, size: 18),
               onPressed: onDismiss,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// UI-UX (docs/113): baris key-value untuk kartu runtime — kunci API mono
+/// muted, nilai mono warna teks normal. Kunci adalah nama field status
+/// runtime (bukan kata terlokalisasi).
+class _KeyValueRow extends StatelessWidget {
+  const _KeyValueRow(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(
+              label,
+              style: TikoTheme.mono.copyWith(
+                fontSize: 12,
+                color: context.simpulMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TikoTheme.mono.copyWith(fontSize: 12),
+            ),
+          ),
         ],
       ),
     );

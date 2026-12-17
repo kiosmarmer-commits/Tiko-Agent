@@ -252,13 +252,13 @@ class _ChatArtifactPanelState extends State<ChatArtifactPanel> {
                   if (widget.onRefresh != null)
                     IconButton(
                       tooltip: loc.refreshFilesTooltip,
-                      icon: const Icon(Icons.refresh, size: 18),
+                      icon: const Icon(Icons.refresh_outlined, size: 18),
                       onPressed: widget.onRefresh,
                     ),
                   if (widget.onClosePreview != null)
                     IconButton(
                       tooltip: loc.closePanelTooltip,
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const Icon(Icons.close_outlined, size: 18),
                       onPressed: widget.onClosePreview,
                     ),
                 ],

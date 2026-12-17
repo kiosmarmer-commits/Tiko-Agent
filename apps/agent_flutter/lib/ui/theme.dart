@@ -522,10 +522,13 @@ abstract final class TikoTheme {
   /// Sengaja bukan kunci l10n: nama merek tidak diterjemahkan.
   static const String brandName = 'Tiko';
 
+  // UI-UX (docs/114): tabular figures pada teks mono — angka dinamis
+  // (token, durasi, biaya, detik) tidak "goyang" saat nilainya berubah.
   static const TextStyle mono = TextStyle(
     fontSize: 13,
     height: 1.45,
     fontFamily: fontMono,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 }
 

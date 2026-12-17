@@ -86,7 +86,7 @@ void main() {
         onRefresh: () async => refreshes++,
       ),
     );
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
     await tester.pump();
     expect(refreshes, 1);
   });

@@ -130,7 +130,7 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
               decoration: InputDecoration(
                 hintText: widget.hintText,
                 isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIcon: const Icon(Icons.search_outlined, size: 20),
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -147,7 +147,7 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
           IconButton(
             key: const Key('chat-search-close'),
             tooltip: widget.closeTooltip,
-            icon: const Icon(Icons.close, size: 20),
+            icon: const Icon(Icons.close_outlined, size: 20),
             onPressed: widget.onClose,
           ),
         ],

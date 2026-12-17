@@ -433,7 +433,7 @@ class _TeamRunDagSheet extends StatelessWidget {
               ),
               IconButton(
                 tooltip: loc.closeButton,
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close_outlined),
                 onPressed: () => Navigator.pop(context),
               ),
             ],

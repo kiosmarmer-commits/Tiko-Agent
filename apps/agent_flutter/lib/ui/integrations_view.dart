@@ -205,7 +205,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                                     children: [
                                       Icon(
                                         githubActive
-                                            ? Icons.check_circle
+                                            ? Icons.check_circle_outlined
                                             : Icons.info_outline,
                                         size: 18,
                                         color: githubActive
@@ -291,7 +291,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                                                   CircularProgressIndicator(
                                                       strokeWidth: 2),
                                             )
-                                          : const Icon(Icons.add, size: 16),
+                                          : const Icon(Icons.add_outlined, size: 16),
                                       label: Text(loc.feedAdd),
                                     ),
                                   ],

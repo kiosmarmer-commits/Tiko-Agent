@@ -151,7 +151,7 @@ void main() {
       autoRefresh: false,
     )));
     expect(find.textContaining('koneksi gagal'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byIcon(Icons.refresh_outlined));
     await tester.pump();
     expect(refreshed, 1);
   });

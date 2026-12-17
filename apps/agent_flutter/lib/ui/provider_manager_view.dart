@@ -271,7 +271,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                   key: const Key('provider-config-add'),
                   tooltip: loc.providerConfigAdd,
                   onPressed: () => _openWizard(),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_outlined),
                 ),
               ],
             ),
@@ -293,7 +293,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
-                      entry.enabled ? Icons.check_circle : Icons.pause_circle,
+                      entry.enabled ? Icons.check_circle_outlined : Icons.pause_circle,
                       size: 18,
                       color: entry.enabled
                           ? context.simpulSuccess
@@ -379,7 +379,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                 IconButton(
                   tooltip: loc.setSessionOverrideTooltip,
                   onPressed: () => _openOverrideDialog(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_outlined),
                 ),
               if (widget.onRefresh != null)
                 RefreshIconButton(

@@ -192,7 +192,7 @@ class _HooksPageState extends State<HooksPage> {
                   key: const Key('hooks-add'),
                   tooltip: loc.addHookTooltip,
                   onPressed: () => _openForm(context),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add_outlined),
                 ),
               if (widget.onRefresh != null)
                 RefreshIconButton(
