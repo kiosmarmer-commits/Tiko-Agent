@@ -2660,9 +2660,9 @@ class HttpApiServer {
           return;
         }
         final mime = switch (format) {
-          'json' => 'application/json',
-          'txt' => 'text/plain',
-          _ => 'text/markdown',
+          'json' => 'application/json; charset=utf-8',
+          'txt' => 'text/plain; charset=utf-8',
+          _ => 'text/markdown; charset=utf-8',
         };
         req.response.headers.set(HttpHeaders.contentTypeHeader, mime);
         req.response.headers.set(
@@ -5264,11 +5264,17 @@ class HttpApiServer {
     String message, {
     bool retryable = false,
   }) {
+    // Pesan error dibatasi (debug live 2026-12-17): pengecualian runtime
+    // bisa membawa isi transkrip/ payload besar — jangan dipantulkan utuh
+    // ke klien (kebocoran data + memperbesar risiko encode).
+    final safeMessage = message.length > 500
+        ? '${message.substring(0, 500)}…'
+        : message;
     req.response.statusCode = status;
     _json(req, {
       'ok': false,
       'code': code,
-      'error': message,
+      'error': safeMessage,
       'retryable': retryable,
     });
   }
@@ -5981,9 +5987,23 @@ class HttpApiServer {
   }
 
   void _json(HttpRequest req, Object data) {
-    req.response.headers.contentType = ContentType.json;
-    req.response.write(jsonEncode(data));
-    req.response.close();
+    try {
+      req.response.headers.contentType = ContentType.json;
+      req.response.write(jsonEncode(data));
+      req.response.close();
+    } catch (_) {
+      // Fail-open (debug live 2026-12-17): encoding response yang ter-cache
+      // latin-1 (mis. content-type text/* tanpa charset sebelumnya) membuat
+      // write non-ASCII melempar — tanpa ini satu request mematikan daemon.
+      // Fallback ASCII-murni agar aman di encoding apa pun.
+      try {
+        req.response.write(
+          '{"ok":false,"code":"server",'
+          '"error":"internal response encode error","retryable":true}',
+        );
+        req.response.close();
+      } catch (_) {}
+    }
   }
 
   void broadcast(Map<String, dynamic> event) {
@@ -6019,7 +6039,7 @@ class HttpApiServer {
     InboundMessage m,
   ) async {
     final res = req.response;
-    res.headers.set(HttpHeaders.contentTypeHeader, 'text/event-stream');
+    res.headers.set(HttpHeaders.contentTypeHeader, 'text/event-stream; charset=utf-8');
     res.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
     res.headers.set('X-Accel-Buffering', 'no');
     // dart:io: saat flush() masih berjalan sink "bound to a stream" — tulis
