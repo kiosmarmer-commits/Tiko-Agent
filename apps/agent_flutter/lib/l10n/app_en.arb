@@ -1341,6 +1341,8 @@
   "capabilityTitle": "Capability status",
   "capabilityDegradedBadge": "degraded",
   "capabilityEmpty": "Capability data is not available yet.",
+  "capabilityNoGroups": "No capability groups reported by the daemon yet",
+  "closeTabTooltip": "Close tab",
   "capabilityLevelAvailable": "available",
   "capabilityLevelConfigured": "configured",
   "capabilityLevelConnected": "connected",

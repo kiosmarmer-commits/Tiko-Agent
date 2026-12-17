@@ -2,6 +2,7 @@ import 'package:agent_flutter/data/models.dart';
 import 'package:agent_flutter/l10n/generated/app_localizations.dart';
 import 'package:agent_flutter/ui/tool_output_tail.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -40,6 +41,26 @@ void main() {
       tester.widget<SelectableText>(find.byType(SelectableText)).data,
       tail,
     );
+  });
+
+  /// docs/118: teks lipat kini bisa diaktifkan dari keyboard — fokus ke
+  /// widget lalu tekan Enter harus membuka penuh, tanpa sentuhan mouse.
+  testWidgets('ToolOutputTail: aktivasi keyboard (Enter) membuka penuh', (
+    tester,
+  ) async {
+    final tail = '${'baris\\n' * 6}AKHIR';
+    await tester.pumpWidget(_wrap(ToolOutputTail(tail: tail)));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final fade = tester.widget<AnimatedCrossFade>(
+      find.byType(AnimatedCrossFade),
+    );
+    expect(fade.crossFadeState, CrossFadeState.showSecond);
   });
 
   test('RunStepEntry.fromMap mem-parsing output_tail (fail-open null)', () {
