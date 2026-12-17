@@ -176,6 +176,7 @@ class ToolCallTrace {
     required this.args,
     required this.isError,
     required this.durationMs,
+    this.outputTail,
   });
 
   final String callId;
@@ -184,13 +185,35 @@ class ToolCallTrace {
   final bool isError;
   final int durationMs;
 
+  /// UI-UX docs/115: Ekor output tool (maks [toolOutputTailMaxChars] karakter
+  /// terakhir) dari hasil yang SUDAH disanitasi [ContentSanitizer.toolResult]
+  /// — data yang sama yang dilihat model, bukan output mentah. Null bila
+  /// hasil kosong/sanitasi membuang semuanya. Untuk tail live `chat.tool`
+  /// dan inspeksi run tanpa membuka log.
+  final String? outputTail;
+
   Map<String, dynamic> toJson() => {
         if (callId.isNotEmpty) 'call_id': callId,
         'name': name,
         'args': args,
         'is_error': isError,
         'duration_ms': durationMs,
+        if (outputTail != null) 'output_tail': outputTail,
       };
+}
+
+/// Batas ekor output tool (docs/115): cukup untuk menilai hasil sekilas,
+/// kecil untuk frame WS dan snapshot run.
+const int toolOutputTailMaxChars = 400;
+
+/// Ambil [toolOutputTailMaxChars] karakter TERAKHIR dari hasil tersanitasi.
+/// Prefix `…` menandai teks terpotong. Fail-open: null/kosong → null.
+String? toolOutputTail(String? content) {
+  if (content == null) return null;
+  if (content.length <= toolOutputTailMaxChars) {
+    return content.isEmpty ? null : content;
+  }
+  return '…${content.substring(content.length - toolOutputTailMaxChars)}';
 }
 
 typedef ReplyFn = Future<void> Function(InboundMessage m, String text);
@@ -1155,20 +1178,8 @@ class AgentLoop {
           if (result.isError) success = false;
           _lastToolNames.add(call.name);
           executedToolNames.add(call.name);
-          final trace = ToolCallTrace(
-            callId: call.id,
-            name: call.name,
-            args: sanitizer?.sanitizeArgs(call.args) ??
-                Map<String, dynamic>.of(call.args),
-            isError: result.isError,
-            durationMs: result.durationMs ?? 0,
-          );
-          _lastToolTraces.add(trace);
-          onToolTrace?.call(trace);
-          if (!result.isError && ToolTrust.isExternalTaintSource(call.name)) {
-            taintMark?.call(session.id);
-          }
-          _budget.tickToolCall();
+          // docs/115: hasil disanitasi dulu agar ekor output pada trace
+          // memakai konten yang sama dengan yang diteruskan ke model.
           final safeResult = sanitizer == null
               ? result
               : ToolResult(
@@ -1177,6 +1188,21 @@ class AgentLoop {
                   isError: result.isError,
                   durationMs: result.durationMs,
                 );
+          final trace = ToolCallTrace(
+            callId: call.id,
+            name: call.name,
+            args: sanitizer?.sanitizeArgs(call.args) ??
+                Map<String, dynamic>.of(call.args),
+            isError: result.isError,
+            durationMs: result.durationMs ?? 0,
+            outputTail: toolOutputTail(safeResult.content),
+          );
+          _lastToolTraces.add(trace);
+          onToolTrace?.call(trace);
+          if (!result.isError && ToolTrust.isExternalTaintSource(call.name)) {
+            taintMark?.call(session.id);
+          }
+          _budget.tickToolCall();
           ctx = ctx.withToolResult(call, safeResult);
           _recordFileMutation(call, result);
           if (_loopDetector.isLooping(ctx.recentToolCalls)) {

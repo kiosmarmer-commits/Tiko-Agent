@@ -211,4 +211,27 @@ void main() {
     expect(toggledId, 'remote-mcp');
     expect(toggledEnabled, isFalse);
   });
+
+  testWidgets('docs/115: ringkasan health server MCP dari status loader', (
+    tester,
+  ) async {
+    const mcpServers = [
+      McpConfigEntry(id: 'fs-mcp', command: '/usr/bin/fs-mcp', allow: ['a']),
+    ];
+    await tester.pumpWidget(_wrap(PluginManagerPage(
+      snapshot: _snapshot,
+      online: true,
+      loading: false,
+      loadMcpConfig: () async => McpConfigSnapshot(
+        servers: mcpServers,
+        maxServers: 8,
+      ),
+    )));
+    await tester.pumpAndSettle();
+
+    // loader berisi 1 ready → ringkasan "1 siap" tampil tanpa hitungan
+    // gagal/nonaktif.
+    expect(find.textContaining('1 siap'), findsOneWidget);
+    expect(find.textContaining('gagal'), findsNothing);
+  });
 }

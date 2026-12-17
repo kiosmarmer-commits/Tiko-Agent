@@ -5,6 +5,7 @@ import '../l10n/loc.dart';
 import '../ui/theme.dart';
 import 'page_header.dart';
 import 'refresh_icon_button.dart';
+import 'tool_output_tail.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 /// Run-inspector (GUI-P2-04): snapshot turn agent aktif + riwayat terbaru
@@ -317,15 +318,38 @@ class _RunTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final step in run.steps)
-                        Text(
-                          '${step.isError ? '\u00d7' : '\u2713'} ${step.tool} '
-                          '[${step.verdict}] ${step.durationMs}ms',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                            color: step.isError
-                                ? context.simpulDanger
-                                : context.simpulSuccess,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 1),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${step.isError ? '\u00d7' : '\u2713'} ${step.tool} '
+                                '[${step.verdict}] ${step.durationMs}ms',
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  color: step.isError
+                                      ? context.simpulDanger
+                                      : context.simpulSuccess,
+                                ),
+                              ),
+                              // UI-UX (docs/115): ekor output tersanitasi
+                              // per langkah — data nyata run inspector.
+                              if (step.outputTail != null &&
+                                  step.outputTail!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 12,
+                                    top: 1,
+                                    bottom: 2,
+                                  ),
+                                  child: ToolOutputTail(
+                                    tail: step.outputTail!,
+                                    compact: true,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                     ],

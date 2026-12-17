@@ -1386,6 +1386,7 @@ class RunStepEntry {
     required this.isError,
     required this.durationMs,
     required this.at,
+    this.outputTail,
   });
   final String tool;
   final String verdict;
@@ -1393,12 +1394,19 @@ class RunStepEntry {
   final int durationMs;
   final String at;
 
+  /// docs/115: ekor output tersanitasi (maks 400 char terakhir); null
+  /// bila daemon lama tidak mengirim atau hasil kosong (fail-open).
+  final String? outputTail;
+
   factory RunStepEntry.fromMap(Map<String, dynamic> map) => RunStepEntry(
         tool: '${map['tool'] ?? ''}',
         verdict: '${map['verdict'] ?? ''}',
         isError: map['is_error'] == true,
         durationMs: (map['duration_ms'] as num?)?.toInt() ?? 0,
         at: '${map['at'] ?? ''}',
+        outputTail: map['output_tail'] == null
+            ? null
+            : '${map['output_tail']}',
       );
 }
 

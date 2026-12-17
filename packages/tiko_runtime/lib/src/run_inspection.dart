@@ -124,6 +124,7 @@ class RunStep {
     required this.isError,
     required this.durationMs,
     required this.at,
+    this.outputTail,
   });
   final String tool;
   final String verdict;
@@ -131,12 +132,17 @@ class RunStep {
   final int durationMs;
   final String at;
 
+  /// docs/115: ekor output tersanitasi (maks 400 char terakhir) — null
+  /// bila hasil kosong. Read-only telemetry, tidak memengaruhi turn.
+  final String? outputTail;
+
   Map<String, dynamic> toJson() => {
         'tool': tool,
         'verdict': verdict,
         'is_error': isError,
         'duration_ms': durationMs,
         'at': at,
+        if (outputTail != null) 'output_tail': outputTail,
       };
 }
 
@@ -230,6 +236,7 @@ class TurnInspector {
     required String verdict,
     required bool isError,
     required int durationMs,
+    String? outputTail,
   }) {
     final entry = _entry(runId);
     if (entry == null || entry.steps.length >= _maxStepsPerRun) return;
@@ -239,6 +246,7 @@ class TurnInspector {
       isError: isError,
       durationMs: durationMs,
       at: DateTime.now().toUtc().toIso8601String(),
+      outputTail: outputTail,
     ));
   }
 

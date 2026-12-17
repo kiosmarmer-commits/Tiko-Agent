@@ -649,6 +649,15 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Health server MCP (docs/115, read-only): status loader per server.
+  Future<Map<String, dynamic>> fetchMcpHealth() async {
+    final res = await _http
+        .get(_u('/v1/mcp/health'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'mcp health');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> upsertMcpServer(Map<String, dynamic> body) async {
     final res = await _http
         .post(_u('/v1/mcp/config'), headers: _headers, body: jsonEncode(body))

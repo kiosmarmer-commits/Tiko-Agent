@@ -9,12 +9,17 @@ class RemoteToolTrace {
     required this.name,
     required this.isError,
     required this.durationMs,
+    this.outputTail,
   });
 
   final String callId;
   final String name;
   final bool isError;
   final int durationMs;
+
+  /// docs/115: ekor output tersanitasi dari frame `chat.tool`; null bila
+  /// daemon lama tidak mengirimnya (fail-open).
+  final String? outputTail;
 }
 
 /// Hasil satu turn chat streaming (UI-UX-01): jawaban final + ringkasan
@@ -482,6 +487,8 @@ class TikoRemoteClient {
                 isError: frame['is_error'] == true,
                 durationMs:
                     (frame['duration_ms'] as num?)?.toInt() ?? 0,
+                // docs/115: fail-open bila daemon lama tidak mengirim tail.
+                outputTail: frame['output_tail'] as String?,
               );
               traces.add(trace);
               onToolTrace?.call(trace);

@@ -357,8 +357,7 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                               ),
                         child: _mcpConfigUnavailable
                             ? Text(
-                                loc.mcpConfigLoadFailed,
-                                style: TextStyle(
+                                loc.mcpConfigLoadFailed,                                style: TextStyle(
                                   color: context.simpulMuted,
                                   fontSize: 12,
                                 ),
@@ -378,6 +377,20 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
                                     )
                                   : Column(
                                       children: [
+                                        // docs/115: ringkasan health server
+                                        // MCP — StatusDot + hitungan dari
+                                        // status loader nyata (bukan
+                                        // simulasi).
+                                        if (snapshot.mcp?.loader
+                                            .isNotEmpty ?? false)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 6,
+                                            ),
+                                            child: _McpHealthSummary(
+                                              loader: snapshot.mcp!.loader,
+                                            ),
+                                          ),
                                         for (final server
                                             in _mcpConfig!.servers)
                                           _McpConfigTile(
@@ -657,9 +670,81 @@ class _RiskBadge extends StatelessWidget {
   }
 }
 
+/// docs/115: ringkasan health server MCP — StatusDot + hitungan per
+/// kategori status loader nyata (`ready` / gagal / lainnya). Read-only,
+/// dari snapshot plugin; tanpa data simulasi.
+class _McpHealthSummary extends StatelessWidget {
+  const _McpHealthSummary({required this.loader});
+
+  final List<Map<String, dynamic>> loader;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = locOf(context);
+    final ready = loader.where((s) => s['status'] == 'ready').length;
+    final failed = loader
+        .where((s) => s['status'] == 'failed' || s['status'] == 'invalid')
+        .length;
+    final other = loader.length - ready - failed;
+    return Semantics(
+      label: [
+        if (ready > 0) loc.mcpHealthSummaryReady(ready),
+        if (failed > 0) loc.mcpHealthSummaryFailed(failed),
+        if (other > 0) loc.mcpHealthSummaryOther(other),
+      ].join(', '),
+      child: Row(
+        children: [
+          if (ready > 0)
+            _McpHealthCount(
+              color: context.simpulSuccess,
+              label: loc.mcpHealthSummaryReady(ready),
+            ),
+          if (failed > 0) ...[
+            const SizedBox(width: 10),
+            _McpHealthCount(
+              color: context.simpulDanger,
+              label: loc.mcpHealthSummaryFailed(failed),
+            ),
+          ],
+          if (other > 0) ...[
+            const SizedBox(width: 10),
+            _McpHealthCount(
+              color: context.simpulMuted,
+              label: loc.mcpHealthSummaryOther(other),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _McpHealthCount extends StatelessWidget {
+  const _McpHealthCount({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        StatusDot(color: color, size: 6),
+        const SizedBox(width: 4),
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 11, color: context.simpulMuted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _McpTile extends StatelessWidget {
   const _McpTile({required this.server, required this.mcp});
-
   final McpServerInfo server;
   final McpStatusInfo mcp;
 

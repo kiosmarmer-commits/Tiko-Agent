@@ -125,6 +125,7 @@
 | 112 | [112](112-UI-STATUSDOT-ESTOP-WIZARD-2026-12-16.md) | StatusDot reusable (kapabilitas), morph E-Stop, crossfade+dots onboarding, token motion dashboard/graph |
 | 113 | [113](113-UI-HIERARKI-DASHBOARD-2026-12-16.md) | Hierarki informasi: kartu runtime key-value, health pill, judul halaman terlokalisasi, header kanban berwarna |
 | 114 | [114](114-UI-ICON-TABULAR-RAIL-2026-12-16.md) | Konsistensi ikon outlined, tabular figures, icon-rail 72px tersimpan, empty state Events + CTA Chat |
+| 115 | [115](115-TOOL-OUTPUT-TAIL-MCP-HEALTH-RETRY-A11Y-2026-12-16.md) | Ekor output tool tersanitasi (frame `chat.tool` + run inspector), `GET /v1/mcp/health` read-only, retry kirim pesan, StatusDot semanticLabel |
 
 | 51 | [51-TOKEN-SLOT-CAP-2026-12.md](51-TOKEN-SLOT-CAP-2026-12.md) | Token-efficiency Batch A: cap slot blackboard tim (`agent.team_max_slot_chars`, default off) — digest jujur kepala+ekor dengan penanda eksplisit, tool `team_slot_read` read-only fail-closed terikat run, jalur injeksi `extraTools` per-turn (`chatWithStatus` → `RuntimeContext` → `RegistryToolExecutor`) |
 | 63 | [63-STATUS-GAP.md](63-STATUS-GAP.md) | Halaman status gap konsolidasi: gabungan status wiring (docs/45, 56, 61), knob optimasi default-off yang menunggu wiring host (docs/42 §3), dan langkah terukur berikutnya — satu rujukan tunggal sebelum memulai pekerjaan perbaikan |
