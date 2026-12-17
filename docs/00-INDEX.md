@@ -122,6 +122,7 @@
 | 109 | [109](109-UI-ANIMASI-SIKLUS-AGENT-2026-12-16.md) | Animasi siklus kerja agent: kartu approval entrance+pulse, detik per-tool, hint tool lama, ikon penutup turn, transisi status board |
 | 110 | [110](110-UI-CHIP-SERVER-MCP-2026-12-16.md) | Chip server MCP di strip proses: id nyata dari nama tool `mcp_<id>_*` (heuristik, fail-open), crossfade antar server, sublabel sukses/error di ringkasan turn |
 | 111 | [111](111-UI-TRANSISI-STATUS-LINTAS-HALAMAN-2026-12-16.md) | Transisi status lintas halaman: pill online/offline header, RefreshIconButton (31 call-site), badge Runs, ikon kategori event, badge approval rail |
+| 112 | [112](112-UI-STATUSDOT-ESTOP-WIZARD-2026-12-16.md) | StatusDot reusable (kapabilitas), morph E-Stop, crossfade+dots onboarding, token motion dashboard/graph |
 
 | 51 | [51-TOKEN-SLOT-CAP-2026-12.md](51-TOKEN-SLOT-CAP-2026-12.md) | Token-efficiency Batch A: cap slot blackboard tim (`agent.team_max_slot_chars`, default off) — digest jujur kepala+ekor dengan penanda eksplisit, tool `team_slot_read` read-only fail-closed terikat run, jalur injeksi `extraTools` per-turn (`chatWithStatus` → `RuntimeContext` → `RegistryToolExecutor`) |
 | 63 | [63-STATUS-GAP.md](63-STATUS-GAP.md) | Halaman status gap konsolidasi: gabungan status wiring (docs/45, 56, 61), knob optimasi default-off yang menunggu wiring host (docs/42 §3), dan langkah terukur berikutnya — satu rujukan tunggal sebelum memulai pekerjaan perbaikan |

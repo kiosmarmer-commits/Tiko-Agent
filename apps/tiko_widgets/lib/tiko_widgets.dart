@@ -7,6 +7,7 @@ library;
 export 'src/gen_ui_view.dart';
 export 'src/markdown_view.dart';
 export 'src/status_view.dart';
+export 'src/status_dot.dart';
 export 'src/status_views.dart';
 export 'src/tiko_widget_labels.dart';
 export 'src/chat_interface.dart';

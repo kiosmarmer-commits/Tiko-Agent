@@ -25,10 +25,10 @@ Future<void> maybeShowOnboardingWizard(
   required CapabilitySnapshot? caps,
   required Future<void> Function() onComplete,
   Future<Map<String, dynamic>?> Function(Map<String, dynamic> body)?
-      onSetupProvider,
+  onSetupProvider,
   List<ProviderPresetInfo> presets = const [],
   Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      onTestProvider,
+  onTestProvider,
   Future<void> Function(String prompt)? onStartChat,
 }) async {
   if (onboardingDone || caps == null) return;
@@ -58,11 +58,11 @@ class _OnboardingWizard extends StatefulWidget {
 
   final CapabilitySnapshot caps;
   final Future<void> Function() onComplete;
-  final Future<Map<String, dynamic>?> Function(
-      Map<String, dynamic> body)? onSetupProvider;
+  final Future<Map<String, dynamic>?> Function(Map<String, dynamic> body)?
+  onSetupProvider;
   final List<ProviderPresetInfo> presets;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      onTestProvider;
+  onTestProvider;
   final Future<void> Function(String prompt)? onStartChat;
 
   @override
@@ -93,49 +93,98 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
+    // UI-UX (docs/112): pergantian langkah wizard kini crossfade (sebelumnya
+    // swap instan) + dots progres langkah di bawah judul.
+    final reduceMotion = prefersReducedMotion(context);
+    final lastStep = _lastStep;
     return AlertDialog(
-      title: Text(switch (_step) {
-        0 => loc.onboardingWelcomeTitle,
-        1 => loc.onboardingMockTitle,
-        2 => loc.onboardingProviderTitle,
-        _ => loc.onboardingFinishTitle,
-      }),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedSwitcher(
+            duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: Text(switch (_step) {
+              0 => loc.onboardingWelcomeTitle,
+              1 => loc.onboardingMockTitle,
+              2 => loc.onboardingProviderTitle,
+              _ => loc.onboardingFinishTitle,
+            }, key: ValueKey(_step)),
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i <= lastStep; i++)
+                  AnimatedContainer(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : TikoMotion.durationSm,
+                    curve: TikoMotion.easeOut,
+                    width: i == _step ? 18 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.only(right: 4),
+                    decoration: BoxDecoration(
+                      color: i == _step
+                          ? context.simpulAccent
+                          : context.simpulBorder,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(switch (_step) {
-              0 => loc.onboardingWelcomeBody,
-              1 => widget.caps.defaultProviderMock
-                  ? loc.onboardingMockBodyDegraded
-                  : loc.onboardingMockBody,
-              2 => loc.onboardingProviderBody,
-              _ => loc.onboardingFinishBody,
-            }),
-            const SizedBox(height: 12),
-            if (_step >= 1 && _step != 2)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: context.simpulPanel,
-                  borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
-                  border: Border.all(color: context.simpulBorder),
-                ),
-                child: CapabilityStatusSection(snapshot: widget.caps),
-              ),
-            if (_step == 2 && _hasProviderStep)
-              Align(
-                alignment: Alignment.center,
-                child: FilledButton.icon(
-                  key: const Key('onboarding-provider-setup'),
-                  onPressed: _openProviderSetup,
-                  icon: const Icon(Icons.key),
-                  label: Text(loc.onboardingProviderSetup),
-                ),
-              ),
-          ],
+        child: AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : TikoMotion.durationSm,
+          transitionBuilder: (child, animation) =>
+              FadeTransition(opacity: animation, child: child),
+          child: KeyedSubtree(
+            key: ValueKey('onboarding-body-$_step'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(switch (_step) {
+                  0 => loc.onboardingWelcomeBody,
+                  1 =>
+                    widget.caps.defaultProviderMock
+                        ? loc.onboardingMockBodyDegraded
+                        : loc.onboardingMockBody,
+                  2 => loc.onboardingProviderBody,
+                  _ => loc.onboardingFinishBody,
+                }),
+                const SizedBox(height: 12),
+                if (_step >= 1 && _step != 2)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: context.simpulPanel,
+                      borderRadius: BorderRadius.circular(
+                        SimpulTheme.radiusSmall,
+                      ),
+                      border: Border.all(color: context.simpulBorder),
+                    ),
+                    child: CapabilityStatusSection(snapshot: widget.caps),
+                  ),
+                if (_step == 2 && _hasProviderStep)
+                  Align(
+                    alignment: Alignment.center,
+                    child: FilledButton.icon(
+                      key: const Key('onboarding-provider-setup'),
+                      onPressed: _openProviderSetup,
+                      icon: const Icon(Icons.key),
+                      label: Text(loc.onboardingProviderSetup),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
       actions: [
@@ -147,9 +196,11 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
         if (_step == 2 && _hasProviderStep)
           TextButton(
             onPressed: () => setState(() => _step = 3),
-            child: Text(widget.caps.defaultProviderMock
-                ? loc.onboardingProviderDemo
-                : loc.onboardingProviderSkip),
+            child: Text(
+              widget.caps.defaultProviderMock
+                  ? loc.onboardingProviderDemo
+                  : loc.onboardingProviderSkip,
+            ),
           ),
         if (_step == _lastStep && widget.onStartChat != null) ...[
           FilledButton.tonal(
@@ -182,9 +233,9 @@ class _OnboardingWizardState extends State<_OnboardingWizard> {
             if (!mounted) return;
             navigator.pop();
           },
-          child: Text(_step < _lastStep
-              ? loc.onboardingNext
-              : loc.onboardingDone),
+          child: Text(
+            _step < _lastStep ? loc.onboardingNext : loc.onboardingDone,
+          ),
         ),
       ],
     );

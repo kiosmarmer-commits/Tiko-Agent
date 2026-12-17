@@ -356,7 +356,8 @@ class _GraphViewState extends State<GraphView> with TickerProviderStateMixin {
     }
     final animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 250),
+      // UI-UX (docs/112): durasi dari token TikoMotion (sebelumnya 250 ms raw).
+      duration: TikoMotion.durationLg,
     );
     _cameraController = animationController;
     _cameraAnimation = animationController.drive(
