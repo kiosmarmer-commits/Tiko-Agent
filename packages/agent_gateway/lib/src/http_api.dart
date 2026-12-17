@@ -2089,7 +2089,14 @@ class HttpApiServer {
     final path = req.uri.path;
 
     if (path == '/v1/auth/ticket' && req.method == 'POST') {
-      if (!_auth(req)) {
+      // Ticket WS untuk klien yang tidak bisa memasang header (browser).
+      // RBAC (TIKO_API_KEYS) diiterima: kepemilikan ticket setara izin
+      // mengirim pesan, jadi role dievaluasi terhadap POST /v1/messages —
+      // operator/admin boleh, viewer tetap ditolak (fail-closed).
+      final ticketRole = _apiKeyRole(req);
+      if (!_auth(req) &&
+          !(ticketRole != null &&
+              _roleAllowed(ticketRole, 'POST', '/v1/messages'))) {
         _error(req, 401, 'unauthorized', 'unauthorized');
         return;
       }
@@ -2423,8 +2430,14 @@ class HttpApiServer {
 
     if (path == '/v1/stream' && WebSocketTransformer.isUpgradeRequest(req)) {
       final ticket = req.uri.queryParameters['ticket'];
-      final authorized =
-          (ticket != null && _consumeTicket(ticket)) || _auth(req);
+      // RBAC (TIKO_API_KEYS) diiterima: koneksi WS setara POST /v1/messages
+      // + POST /v1/approvals/<id>, jadi role dievaluasi dengan policy yang
+      // sama — viewer (GET/HEAD saja) tetap ditolak (fail-closed).
+      final wsRole = _apiKeyRole(req);
+      final authorized = (ticket != null && _consumeTicket(ticket)) ||
+          _auth(req) ||
+          (wsRole != null &&
+              _roleAllowed(wsRole, 'POST', '/v1/messages'));
       if (!authorized) {
         req.response.statusCode = 401;
         await req.response.close();
