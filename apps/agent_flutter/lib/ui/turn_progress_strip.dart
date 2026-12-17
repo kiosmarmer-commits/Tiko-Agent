@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'chat_controller.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'theme.dart';
+import 'tool_output_tail.dart';
 
 /// C4 Chat-UX + UI-UX-M1 + laporan UI/UX (Grok, Des 2026): strip proses
 /// turn kini SATU BARIS — "Bekerja 6 dtk · 3 alat" (elapsed + jumlah tool),
@@ -433,6 +434,15 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                                   ),
                                 ),
                               ],
+                            ),
+                          ),
+                        // UI-UX (docs/115): ekor output tersanitasi — data
+                        // nyata frame `chat.tool`, fail-open daemon lama.
+                        if ('${t['output_tail'] ?? ''}'.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: ToolOutputTail(
+                              tail: '${t['output_tail']}',
                             ),
                           ),
                       ],

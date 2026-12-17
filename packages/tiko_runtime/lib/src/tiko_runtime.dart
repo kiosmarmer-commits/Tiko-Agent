@@ -5521,6 +5521,9 @@ class TikoRuntime {
               verdict: verdict.verdict.name,
               isError: result.isError,
               durationMs: result.durationMs ?? 0,
+              // docs/115: ekor output dari konten TERSANITASI (data yang
+              // sama yang dilihat model), bukan output mentah tool.
+              outputTail: toolOutputTail(_sanitizer.toolResult(call, result.content)),
             );
           }
           // F3: post-mortem procedural (verify gagal >=2x lalu sukses).

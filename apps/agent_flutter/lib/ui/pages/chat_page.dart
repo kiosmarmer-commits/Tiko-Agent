@@ -23,6 +23,7 @@ import '../context_ref_suggest.dart';
 import '../file_card.dart';
 import '../turn_progress_strip.dart';
 import '../voice_service.dart';
+import '../result_snack.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 // ——— Halaman chat (diekstrak dari main.dart agar tetap terkelola) ———
@@ -1808,8 +1809,14 @@ class _ComposerState extends State<_Composer> {
       setState(attachments.clear);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(locOf(context).sendMessageFailed('$error'))),
+        // docs/115: kegagalan kirim diberi aksi retry eksplisit — lampiran
+        // belum dibersihkan pada jalur gagal, jadi retry mengirim ulang
+        // pesan + lampiran yang sama (tanpa replay otomatis).
+        showResultSnack(
+          context,
+          locOf(context).sendMessageFailed('$error'),
+          actionLabel: locOf(context).retry,
+          onAction: () => unawaited(_submit(text)),
         );
       }
     } finally {

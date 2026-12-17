@@ -78,6 +78,9 @@ abstract class AgentRepository {
   /// MCP config wizard (GUI-P1): CRUD server `mcp.servers` + toggle
   /// enabled per server + toggle tool registry.
   Future<McpConfigSnapshot> mcpConfig();
+
+  /// docs/115: health server MCP read-only (status loader per server).
+  Future<McpStatusInfo> mcpHealth();
   Future<Map<String, dynamic>> upsertMcpServer(Map<String, dynamic> body);
   Future<Map<String, dynamic>> deleteMcpServer(String id);
   Future<Map<String, dynamic>> setMcpServerEnabled(String id, bool enabled);
@@ -611,6 +614,10 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<McpConfigSnapshot> mcpConfig() async =>
       McpConfigSnapshot.fromMap(await _guard(_client.fetchMcpConfig));
+
+  @override
+  Future<McpStatusInfo> mcpHealth() async =>
+      McpStatusInfo.fromMap(await _guard(_client.fetchMcpHealth));
 
   @override
   Future<Map<String, dynamic>> upsertMcpServer(Map<String, dynamic> body) =>

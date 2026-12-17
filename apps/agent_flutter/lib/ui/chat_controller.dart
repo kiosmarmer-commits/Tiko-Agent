@@ -443,6 +443,9 @@ class ChatController extends ChangeNotifier {
               'is_error': ev['is_error'] == true,
               'duration_ms': (ev['duration_ms'] as num?)?.toInt() ?? 0,
               'path': ev['path'] as String?,
+              // docs/115: ekor output tersanitasi (fail-open — daemon lama
+              // tidak mengirim field ini, UI tetap jalan).
+              'output_tail': ev['output_tail'] as String?,
               'status': ev['is_error'] == true ? 'failed' : 'complete',
             };
             if (runningIndex >= 0) {

@@ -101,4 +101,36 @@ void main() {
     expect(find.text('Menyinkronkan\u2026'), findsOneWidget);
     expect(find.byType(Semantics), findsWidgets);
   });
+
+  testWidgets('docs/115: StatusDot semanticLabel dibacakan screen reader', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: StatusDot(
+            color: Color(0xFF00FF00),
+            semanticLabel: 'server siap',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.bySemanticsLabel('server siap'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('docs/115: StatusDot tanpa label dekoratif (dikecualikan)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: StatusDot(color: Color(0xFF00FF00))),
+      ),
+    );
+    await tester.pump();
+    final semantics = tester.firstWidget<Semantics>(find.byType(Semantics));
+    expect(semantics.properties.label, isNull);
+  });
 }

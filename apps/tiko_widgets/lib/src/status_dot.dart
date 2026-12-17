@@ -11,6 +11,7 @@ class StatusDot extends StatelessWidget {
     required this.color,
     this.size = 8,
     this.margin,
+    this.semanticLabel,
   });
 
   final Color color;
@@ -20,10 +21,16 @@ class StatusDot extends StatelessWidget {
 
   final EdgeInsetsGeometry? margin;
 
+  /// Aksesibilitas (docs/115): status tidak boleh disampaikan warna saja
+  /// (WCAG 1.4.1) — label ini dibacakan screen reader. Null = dot dianggap
+  /// dekoratif dan dikecualikan dari semantik (mis. berdampingan teks yang
+  /// sudah menjelaskan status).
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return AnimatedContainer(
+    final dot = AnimatedContainer(
       duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
       width: size,
@@ -34,5 +41,8 @@ class StatusDot extends StatelessWidget {
         color: color,
       ),
     );
+    return semanticLabel == null
+        ? ExcludeSemantics(child: dot)
+        : Semantics(label: semanticLabel, child: dot);
   }
 }

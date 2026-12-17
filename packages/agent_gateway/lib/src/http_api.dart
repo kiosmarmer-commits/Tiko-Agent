@@ -126,6 +126,7 @@ class HttpApiServer {
     this.providerPresetsProvider,
     this.providerReloadHandler,
     this.mcpConfigProvider,
+    this.mcpHealthProvider,
     this.mcpConfigWriter,
     this.mcpConfigDeleter,
     this.mcpRegistrySearchHandler,
@@ -1500,6 +1501,11 @@ class HttpApiServer {
   /// enabled per server + toggle tool registry. Callback yang null membuat
   /// endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? mcpConfigProvider;
+
+  /// Health server MCP (docs/115, read-only): status loader per server
+  /// (ready/disabled/failed/invalid/empty + detail + jumlah tool). Callback
+  /// null membuat `GET /v1/mcp/health` merespons 501 not_implemented.
+  final Future<Map<String, dynamic>> Function()? mcpHealthProvider;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   mcpConfigWriter;
   final Future<Map<String, dynamic>> Function(String id)? mcpConfigDeleter;
@@ -3938,6 +3944,15 @@ class HttpApiServer {
                   'mcp config manager not configured',
                 )));
         _json(req, snapshot);
+      } else if (path == '/v1/mcp/health' && req.method == 'GET') {
+        final result =
+            await (mcpHealthProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'mcp health not configured',
+                )));
+        _json(req, result);
       } else if (path == '/v1/mcp/registry/search' &&
           req.method == 'GET') {
         if (mcpRegistrySearchHandler == null) {

@@ -113,4 +113,36 @@ mcp:
     expect((steps.first as Map)['tool'], 'datetime');
     expect((steps.first as Map)['is_error'], isFalse);
   });
+
+  test('docs/115: recordTool menyertakan output_tail pada langkah', () {
+    final inspector = TurnInspector();
+    final run = inspector.begin(session: 's-tail', channel: 'web', input: 'x');
+    inspector.recordTool(
+      run.id,
+      tool: 'read_file',
+      verdict: 'allowed',
+      isError: false,
+      durationMs: 3,
+      outputTail: 'isi tersanitasi',
+    );
+    final steps = ((inspector.snapshot()['active'] as List).first as Map)['steps']
+        as List;
+    expect((steps.first as Map)['output_tail'], 'isi tersanitasi');
+
+    // Tanpa tail: field tidak ikut (JSON ramping).
+    final r2 = inspector.begin(session: 's-tail-2', channel: 'web', input: 'y');
+    inspector.recordTool(
+      r2.id,
+      tool: 'datetime',
+      verdict: 'allowed',
+      isError: false,
+      durationMs: 1,
+    );
+    final active = inspector.snapshot()['active'] as List;
+    final entry2 = active
+        .map((e) => e as Map)
+        .firstWhere((e) => e['id'] == r2.id);
+    final steps2 = entry2['steps'] as List;
+    expect((steps2.first as Map).containsKey('output_tail'), isFalse);
+  });
 }

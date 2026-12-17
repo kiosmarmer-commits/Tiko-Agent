@@ -1169,6 +1169,9 @@ Future<void> main(List<String> args) async {
           'is_error': t.isError,
           'duration_ms': t.durationMs,
           if (t.args['path'] is String) 'path': t.args['path'],
+          // docs/115: ekor output tersanitasi (fail-open untuk daemon lama
+          // sebaliknya — UI lama mengabaikan field ini).
+          if (t.outputTail != null) 'output_tail': t.outputTail,
         }),
         onTurnUsage:
             ({
@@ -1906,6 +1909,8 @@ Future<void> main(List<String> args) async {
               'not_implemented',
               'config file tidak tersedia untuk runtime ini',
             )),
+        // docs/115: health server MCP read-only (status loader per server).
+        mcpHealthProvider: () async => rt.mcpSnapshot(),
         mcpConfigWriter: (body) async {
           final manager = rt.mcpConfigManager;
           if (manager == null) {
