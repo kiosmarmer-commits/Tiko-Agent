@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../data/artifact_saver.dart';
 import '../l10n/loc.dart';
 import '../ui/theme.dart';
+import 'result_snack.dart';
 
 /// Kartu backup/restore settings + data (GUI-P2/P4): tombol buat snapshot
 /// config & data, tombol restore dengan dialog pilih snapshot. Snapshot
@@ -96,19 +97,17 @@ class _BackupCardState extends State<BackupCard> {
     final onRestoreData = widget.onRestoreData;
     if (onBackups == null || onRestore == null) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
     Map<String, dynamic> list;
     try {
       list = await onBackups();
     } catch (err) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(loc.backupRestoreListFailed('$err')),
-          action: SnackBarAction(
-            label: loc.retry,
-            onPressed: () => unawaited(_openRestore()),
-          ),
-        ),
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.backupRestoreListFailed('$err'),
+        actionLabel: loc.retry,
+        onAction: () => unawaited(_openRestore()),
       );
       return;
     }
@@ -139,12 +138,12 @@ class _BackupCardState extends State<BackupCard> {
           : await onRestore(selection.name, selection.sections);
       if (!mounted) return;
       setState(() => _busy = false);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(loc.backupRestored(
-            '${result['restored_from'] ?? selection.name}',
-            '${result['revision'] ?? result['file_count'] ?? '-'}',
-          )),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.backupRestored(
+          '${result['restored_from'] ?? selection.name}',
+          '${result['revision'] ?? result['file_count'] ?? '-'}',
         ),
       );
     } catch (err) {
@@ -160,7 +159,6 @@ class _BackupCardState extends State<BackupCard> {
     final onDownload = widget.onDownload;
     if (onDownload == null) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final result = await onDownload(name);
       final content = result['content_base64'];
@@ -169,18 +167,20 @@ class _BackupCardState extends State<BackupCard> {
       }
       final filename = 'tiko-$name';
       saveArtifactDownloaded(filename, Uint8List.fromList(base64Decode(content)));
-      messenger.showSnackBar(
-        SnackBar(content: Text(loc.backupDownloaded(filename))),
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.backupDownloaded(filename),
       );
     } catch (err) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(loc.backupDownloadFailed('$err')),
-          action: SnackBarAction(
-            label: loc.retry,
-            onPressed: () => unawaited(_download(name)),
-          ),
-        ),
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.backupDownloadFailed('$err'),
+        actionLabel: loc.retry,
+        onAction: () => unawaited(_download(name)),
       );
     }
   }

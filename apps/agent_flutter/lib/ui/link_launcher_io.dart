@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/loc.dart';
+import 'result_snack.dart';
 
 /// IO (Android/desktop): buka URL via launcher platform; bila gagal atau
 /// launcher tidak ada, URL disalin ke clipboard dengan feedback SnackBar.
@@ -22,10 +23,10 @@ Future<void> openExternalLink(BuildContext context, Uri uri) async {
   }
   await Clipboard.setData(ClipboardData(text: uri.toString()));
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(locOf(context).urlCopied('$uri')),
-      duration: const Duration(seconds: 2),
-    ),
+  showStatusSnack(
+    context,
+    ok: true,
+    message: locOf(context).urlCopied('$uri'),
+    duration: const Duration(seconds: 2),
   );
 }

@@ -14,6 +14,7 @@ import 'command_palette.dart';
 import 'jank_monitor.dart';
 import 'note_editor.dart';
 import 'theme.dart';
+import 'result_snack.dart';
 
 /// Level of detail for the graph canvas (GRA-R03): far zoom draws community
 /// aggregates, mid zoom draws individual nodes and edges, close zoom adds
@@ -1009,12 +1010,10 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
   void _jumpToSearch() {
     final id = controller.findNode(searchField.text);
     if (id == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            locOf(context).nodeNotFoundToast(searchField.text),
-          ),
-        ),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: locOf(context).nodeNotFoundToast(searchField.text),
       );
       return;
     }
@@ -1054,8 +1053,10 @@ class _SimpulGraphPageState extends State<SimpulGraphPage> {
     final vault = vaultField.text.trim();
     final file = p.join(vault, path);
     if (!File(file).existsSync()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(locOf(context).noteNotFound(path))),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: locOf(context).noteNotFound(path),
       );
       return;
     }

@@ -129,6 +129,7 @@
 | 116 | [116](116-ERROR-UX-PER-KODE-API-2026-12-16.md) | Error UX per-kode API: mapper `describeApiError`/`apiErrorRetryable` di 24 call-site, retry composer kondisional |
 | 117 | [117](117-AUDIT-UI-AREA-LAIN-SNACKBACK-HEADER-SETTINGS-2026-12-16.md) | Audit UI area lain: helper `showStatusSnack` (29 snackbar unifikasi di 7 view), PageHeader Settings, temuan jujur tooltip/warna OK |
 | 118 | [118](118-AUDIT-AKSESIBILITAS-KEYBOARD-SEMANTICS-KONTRAS-2026-12-16.md) | Audit aksesibilitas: ToolOutputTail fokus keyboard + sorot fokus, tab-close note_editor tooltip/semantics, capability empty state; kontras WCAG semua lolos |
+| 119 | [119](119-UNIFIKASI-SNACKBAR-PENUH-AUDIT-RESPONSIF-2026-12-16.md) | Unifikasi penuh snackbar status: 63 sisa call-site di 22 file ke `showStatusSnack` (+param key/duration), guard mounted; audit responsif sehat tanpa perubahan |
 
 | 51 | [51-TOKEN-SLOT-CAP-2026-12.md](51-TOKEN-SLOT-CAP-2026-12.md) | Token-efficiency Batch A: cap slot blackboard tim (`agent.team_max_slot_chars`, default off) — digest jujur kepala+ekor dengan penanda eksplisit, tool `team_slot_read` read-only fail-closed terikat run, jalur injeksi `extraTools` per-turn (`chatWithStatus` → `RuntimeContext` → `RegistryToolExecutor`) |
 | 63 | [63-STATUS-GAP.md](63-STATUS-GAP.md) | Halaman status gap konsolidasi: gabungan status wiring (docs/45, 56, 61), knob optimasi default-off yang menunggu wiring host (docs/42 §3), dan langkah terukur berikutnya — satu rujukan tunggal sebelum memulai pekerjaan perbaikan |

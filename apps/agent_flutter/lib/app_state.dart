@@ -420,12 +420,7 @@ class _AgentAppState extends State<AgentApp> {
       return result;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: Theme.of(context).colorScheme.error,
-            content: Text('$e'),
-          ),
-        );
+        showStatusSnack(context, ok: false, message: '$e');
       }
       rethrow;
     }
@@ -503,11 +498,11 @@ class _AgentAppState extends State<AgentApp> {
       final file = await repo.artifactDownload(path);
       saveArtifactDownloaded(file.filename, Uint8List.fromList(file.bytes));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_locOf(context).fileDownloaded(file.filename)),
-          duration: const Duration(seconds: 1),
-        ),
+      showStatusSnack(
+        context,
+        ok: true,
+        duration: const Duration(seconds: 1),
+        message: _locOf(context).fileDownloaded(file.filename),
       );
     } catch (error) {
       if (!mounted) return;
@@ -763,10 +758,10 @@ class _AgentAppState extends State<AgentApp> {
     try {
       final result = await repo.startResearch(body);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(loc.researchStarted('${result['run_id'] ?? ''}')),
-        ),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.researchStarted('${result['run_id'] ?? ''}'),
       );
     } catch (e) {
       if (!mounted) return;
@@ -821,14 +816,12 @@ class _AgentAppState extends State<AgentApp> {
     try {
       final doc = await repo.createTeam(body);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            doc == null
-                ? loc.teamsSaveFailed('${body['id'] ?? ''}')
-                : loc.teamsSaved(doc.id),
-          ),
-        ),
+      showStatusSnack(
+        context,
+        ok: doc != null,
+        message: doc == null
+            ? loc.teamsSaveFailed('${body['id'] ?? ''}')
+            : loc.teamsSaved(doc.id),
       );
     } catch (e) {
       if (!mounted) return;
@@ -847,12 +840,10 @@ class _AgentAppState extends State<AgentApp> {
     try {
       final doc = await repo.updateTeam(id, body);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            doc == null ? loc.teamsSaveFailed(id) : loc.teamsSaved(id),
-          ),
-        ),
+      showStatusSnack(
+        context,
+        ok: doc != null,
+        message: doc == null ? loc.teamsSaveFailed(id) : loc.teamsSaved(id),
       );
     } catch (e) {
       if (!mounted) return;
@@ -877,16 +868,14 @@ class _AgentAppState extends State<AgentApp> {
     try {
       final result = await repo.startTeamRun(body);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(loc.teamsRunStarted('${result['run_id'] ?? ''}')),
-        ),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.teamsRunStarted('${result['run_id'] ?? ''}'),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(loc.teamsRunFailed('$e'))));
+      showStatusSnack(context, ok: false, message: loc.teamsRunFailed('$e'));
     }
     await _loadTeams();
   }
@@ -952,20 +941,20 @@ class _AgentAppState extends State<AgentApp> {
     try {
       final result = await repo.compactSession(id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result['ok'] == true
-                ? loc.compactSessionDone('${result['message'] ?? ''}')
-                : loc.compactSessionFailed('${result['error'] ?? ''}'),
-          ),
-        ),
+      showStatusSnack(
+        context,
+        ok: result['ok'] == true,
+        message: result['ok'] == true
+            ? loc.compactSessionDone('${result['message'] ?? ''}')
+            : loc.compactSessionFailed('${result['error'] ?? ''}'),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showStatusSnack(
         context,
-      ).showSnackBar(SnackBar(content: Text(loc.compactSessionFailed('$e'))));
+        ok: false,
+        message: loc.compactSessionFailed('$e'),
+      );
     }
   }
 
@@ -1126,16 +1115,18 @@ class _AgentAppState extends State<AgentApp> {
       final preview = reply.isEmpty
           ? ''
           : ' — ${reply.length > 120 ? '${reply.substring(0, 120)}…' : reply}';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_locOf(context).actionSent(actionName, preview)),
-        ),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: _locOf(context).actionSent(actionName, preview),
       );
       await _loadSurfaces();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_locOf(context).surfaceActionFailed('$e'))),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: _locOf(context).surfaceActionFailed('$e'),
       );
     }
   }

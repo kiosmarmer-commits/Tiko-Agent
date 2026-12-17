@@ -91,30 +91,25 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     final upsert = widget.onUpsertMcpServer;
     if (upsert == null || !mounted) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
     final body = await showMcpServerWizard(context, existing: existing);
     if (body == null || !mounted) return;
     try {
       final result = await upsert(body);
       await _reloadMcpConfig();
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulSuccess,
-          content: Text(
-            loc.mcpConfigSaved(
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.mcpConfigSaved(
               '${result['id'] ?? body['id'] ?? ''}',
               result['revision'] is int ? result['revision'] as int : 0,
             ),
-          ),
-        ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulDanger,
-          content: Text(loc.mcpConfigSaveFailed(e.toString())),
-        ),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.mcpConfigSaveFailed(e.toString()),
       );
     }
   }
@@ -123,7 +118,6 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     final del = widget.onDeleteMcpServer;
     if (del == null || !mounted) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -150,18 +144,16 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
       await del(server.id);
       await _reloadMcpConfig();
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulSuccess,
-          content: Text(loc.mcpConfigDeleted(server.id)),
-        ),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.mcpConfigDeleted(server.id),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulDanger,
-          content: Text(loc.mcpConfigSaveFailed(e.toString())),
-        ),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.mcpConfigSaveFailed(e.toString()),
       );
     }
   }
@@ -170,28 +162,23 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     final toggle = widget.onSetMcpServerEnabled;
     if (toggle == null) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await toggle(server.id, enabled);
       await _reloadMcpConfig();
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulSuccess,
-          content: Text(
-            loc.mcpConfigToggled(
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.mcpConfigToggled(
               server.id,
               enabled ? loc.stateOn : loc.stateOff,
             ),
-          ),
-        ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulDanger,
-          content: Text(loc.mcpConfigSaveFailed(e.toString())),
-        ),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.mcpConfigSaveFailed(e.toString()),
       );
       if (mounted) setState(() {});
     }
@@ -201,24 +188,19 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
     final toggle = widget.onSetToolEnabled;
     if (toggle == null) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await toggle(tool.name, enabled);
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulSuccess,
-          content: Text(
-            loc.toolToggled(tool.name, enabled ? loc.stateOn : loc.stateOff),
-          ),
-        ),
+      showStatusSnack(
+        context,
+        ok: true,
+        message: loc.toolToggled(tool.name, enabled ? loc.stateOn : loc.stateOff),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: context.simpulDanger,
-          content: Text(loc.toolToggleFailed(e.toString())),
-        ),
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.toolToggleFailed(e.toString()),
       );
     }
   }

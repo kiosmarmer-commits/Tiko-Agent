@@ -13,6 +13,7 @@ import '../../l10n/loc.dart';
 import '../page_header.dart';
 import '../session_history_view.dart';
 import '../theme.dart';
+import '../result_snack.dart';
 
 // ——— Halaman shell (approvals, sessions, more) ———
 
@@ -84,11 +85,11 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     if (_autoDecided.add(a.id)) {
       scheduleMicrotask(() => unawaited(widget.onDecide(a.id, true)));
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(labels.uiuxSessionAllowApplied(a.tool)),
-        duration: const Duration(seconds: 2),
-      ),
+    showStatusSnack(
+      context,
+      ok: true,
+      duration: const Duration(seconds: 2),
+      message: labels.uiuxSessionAllowApplied(a.tool),
     );
   }
 

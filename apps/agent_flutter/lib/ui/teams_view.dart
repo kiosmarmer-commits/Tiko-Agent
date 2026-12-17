@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../l10n/loc.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
+import 'result_snack.dart';
 
 final RegExp _teamIdPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
 
@@ -244,12 +245,12 @@ class _TeamsPageState extends State<TeamsPage> {
     if (ok != true) return;
     final deleted = await widget.onDelete?.call(team.id) ?? false;
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(deleted
-            ? loc.teamsDeleted(team.id)
-            : loc.teamsDeleteFailed(team.id)),
-      ),
+    showStatusSnack(
+      context,
+      ok: deleted,
+      message: deleted
+          ? loc.teamsDeleted(team.id)
+          : loc.teamsDeleteFailed(team.id),
     );
   }
 

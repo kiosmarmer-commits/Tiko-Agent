@@ -7,6 +7,7 @@ import '../ui/theme.dart';
 import 'memory_graph_view.dart';
 import 'page_header.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
+import 'result_snack.dart';
 
 /// Memory Explorer lanjutan (GUI-P1-12): empat tab — Fakta (kurasi kurir
 /// `/v1/memories`), Kurasi (MEMORY.md/USER.md + anggaran karakter),
@@ -80,12 +81,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
 
   void _toast(String message, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? context.simpulDanger : null,
-      ),
-    );
+    showStatusSnack(context, ok: !error, message: message);
   }
 
   Future<void> _saveCurated(String file) async {

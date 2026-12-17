@@ -6,6 +6,7 @@ import '../l10n/loc.dart';
 import 'page_header.dart';
 import 'refresh_icon_button.dart';
 import 'theme.dart';
+import 'result_snack.dart';
 
 /// Pengaturan algoritma agent (fase 56 fase B): render snapshot whitelist
 /// dari `GET /v1/config/agent` (toggle bool, input angka ber-rentang,
@@ -75,7 +76,6 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
   Future<void> _save() async {
     final patch = widget.onPatch;
     if (patch == null || _edits.isEmpty || _saving) return;
-    final messenger = ScaffoldMessenger.of(context);
     final loc = locOf(context);
     setState(() => _saving = true);
     try {
@@ -87,30 +87,26 @@ class _AgentConfigPageState extends State<AgentConfigPage> {
       });
       final revision = (result['revision'] as num?)?.toInt() ?? _revision;
       final live = result['applied'] == 'live';
-      messenger.showSnackBar(
-        SnackBar(
-          key: Key(
-            live
-                ? 'agent-config-saved-live-snackbar'
-                : 'agent-config-saved-snackbar',
-          ),
-          backgroundColor: context.simpulSuccess,
-          content: Text(
-            live
-                ? loc.agentConfigSavedLive(revision)
-                : loc.agentConfigSaved(revision),
-          ),
+      showStatusSnack(
+        context,
+        ok: true,
+        key: Key(
+          live
+              ? 'agent-config-saved-live-snackbar'
+              : 'agent-config-saved-snackbar',
         ),
+        message: live
+            ? loc.agentConfigSavedLive(revision)
+            : loc.agentConfigSaved(revision),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      messenger.showSnackBar(
-        SnackBar(
-          key: const Key('agent-config-error-snackbar'),
-          backgroundColor: context.simpulDanger,
-          content: Text(loc.agentConfigSaveError('$e')),
-        ),
+      showStatusSnack(
+        context,
+        ok: false,
+        key: const Key('agent-config-error-snackbar'),
+        message: loc.agentConfigSaveError('$e'),
       );
     }
   }

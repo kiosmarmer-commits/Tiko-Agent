@@ -8,6 +8,7 @@ import 'page_header.dart';
 import 'refresh_icon_button.dart';
 import 'theme.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
+import 'result_snack.dart';
 
 /// Daftar state run/node yang dianggap aktif (boleh dibatalkan).
 const _activeNodeStates = {'running', 'pending'};
@@ -114,12 +115,10 @@ class _MissionControlViewState extends State<MissionControlView> {
     final loc = locOf(context);
     final ok = await widget.onCancelRun?.call(runId) ?? false;
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok ? loc.stopSignalSent(runId) : loc.missionRunNotFound(runId),
-        ),
-      ),
+    showStatusSnack(
+      context,
+      ok: ok,
+      message: ok ? loc.stopSignalSent(runId) : loc.missionRunNotFound(runId),
     );
     unawaited(widget.onRefresh?.call());
   }
