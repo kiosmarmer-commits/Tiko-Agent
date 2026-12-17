@@ -24,6 +24,7 @@ import '../file_card.dart';
 import '../turn_progress_strip.dart';
 import '../voice_service.dart';
 import '../result_snack.dart';
+import '../api_error_present.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 // ——— Halaman chat (diekstrak dari main.dart agar tetap terkelola) ———
@@ -1809,14 +1810,16 @@ class _ComposerState extends State<_Composer> {
       setState(attachments.clear);
     } catch (error) {
       if (mounted) {
-        // docs/115: kegagalan kirim diberi aksi retry eksplisit — lampiran
-        // belum dibersihkan pada jalur gagal, jadi retry mengirim ulang
-        // pesan + lampiran yang sama (tanpa replay otomatis).
+        // docs/116: retry hanya ditawarkan bila kegagalannya memang
+        // retryable (network/timeout/5xx/429) — error permintaan invalid
+        // akan gagal identik bila diulang.
+        final retryable = apiErrorRetryable(error);
         showResultSnack(
           context,
-          locOf(context).sendMessageFailed('$error'),
-          actionLabel: locOf(context).retry,
-          onAction: () => unawaited(_submit(text)),
+          locOf(context)
+              .sendMessageFailed(describeApiError(locOf(context), error)),
+          actionLabel: retryable ? locOf(context).retry : null,
+          onAction: retryable ? () => unawaited(_submit(text)) : null,
         );
       }
     } finally {
