@@ -81,6 +81,52 @@ void main() {
       expect(lines, hasLength(10));
       await executor.dispose();
     });
+
+    test('event tanpa session → antrean global ikut ter-drain, sekali konsumsi',
+        () async {
+      final executor = HookExecutor(
+        events: events,
+        rules: [
+          const HookRuleConfig(event: '*', prompt: 'instruksi global runtime'),
+        ],
+        workspace: '/tmp',
+      )..start();
+
+      events.emit('model.switched', {});
+      await _pump();
+
+      // Sesi mana pun yang men-drain lebih dulu menerima blok global.
+      final block = executor.drainPromptBlock('s-a');
+      expect(block, isNotNull);
+      expect(block, contains('[HOOK PROMPT]'));
+      expect(block, contains('instruksi global runtime'));
+
+      // Sekali konsumsi atomik: sesi lain tidak menerima ulang.
+      expect(executor.drainPromptBlock('s-b'), isNull);
+      expect(executor.drainPromptBlock('s-a'), isNull);
+      await executor.dispose();
+    });
+
+    test('global + per-sesi digabung dalam satu blok, global di depan',
+        () async {
+      final executor = HookExecutor(
+        events: events,
+        rules: [
+          const HookRuleConfig(event: '*', prompt: 'global'),
+          const HookRuleConfig(event: 'tick.sesi', prompt: 'sesi'),
+        ],
+        workspace: '/tmp',
+      )..start();
+
+      events.emit('model.switched', {});
+      events.emit('tick.sesi', {'session': 's-a'});
+      await _pump();
+
+      final block = executor.drainPromptBlock('s-a')!;
+      expect(block.indexOf('global'), lessThan(block.indexOf('sesi')));
+      expect(executor.drainPromptBlock('s-a'), isNull);
+      await executor.dispose();
+    });
   });
 
   group('hook handler mcp_tool', () {

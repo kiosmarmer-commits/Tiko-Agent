@@ -218,14 +218,19 @@ class HookExecutor {
     }
   }
 
-  /// Ambil dan hapus antrean prompt hook untuk [sessionId]; return blok
-  /// siap-inject atau null bila kosong. Dipanggil runtime sekali per turn.
+  /// Ambil dan hapus antrean prompt hook untuk [sessionId] + antrean global
+  /// (`_global`, hasil event tanpa `session_id` — berlaku untuk semua sesi);
+  /// return blok siap-inject atau null bila kosong. Dipanggil runtime sekali
+  /// per turn; global dikonsumsi sekali oleh sesi yang men-drain lebih dulu
+  /// (atomik sekali-baca, tanpa dobel di turn berikutnya).
   String? drainPromptBlock(String sessionId) {
+    final global = _prompts.remove('_global');
     final queue = _prompts.remove(sessionId);
-    if (queue == null || queue.isEmpty) return null;
+    final merged = <String>[...?global, ...?queue];
+    if (merged.isEmpty) return null;
     final buf = StringBuffer('[HOOK PROMPT] Instruksi dari hook runtime:')
       ..writeln();
-    for (final p in queue) {
+    for (final p in merged) {
       buf.writeln('- $p');
     }
     return buf.toString().trim();
