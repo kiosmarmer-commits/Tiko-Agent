@@ -9,12 +9,23 @@ class SsrfGuard {
     this.maxBytes = 2 * 1024 * 1024,
     this.allowedSchemes = const ['http', 'https'],
     this.timeout = const Duration(seconds: 20),
-  });
+    Future<List<InternetAddress>> Function(String host)? resolver,
+  }) : _resolver = resolver;
 
   final int maxRedirects;
   final int maxBytes;
   final List<String> allowedSchemes;
   final Duration timeout;
+
+  /// Resolver DNS yang dapat di-inject (dipakai test agar deterministik
+  /// tanpa jaringan); null berarti [InternetAddress.lookup] biasa.
+  final Future<List<InternetAddress>> Function(String host)? _resolver;
+
+  Future<List<InternetAddress>> _lookup(String host) {
+    final injected = _resolver;
+    if (injected != null) return injected(host);
+    return InternetAddress.lookup(host);
+  }
 
   /// Returns null if URL is safe to fetch, otherwise an error message.
   Future<String?> checkUrl(String url) async {
@@ -38,9 +49,7 @@ class SsrfGuard {
     // Resolve DNS and check every address.
     List<InternetAddress> addrs;
     try {
-      addrs = await InternetAddress.lookup(
-        host,
-      ).timeout(const Duration(seconds: 5));
+      addrs = await _lookup(host).timeout(const Duration(seconds: 5));
     } catch (e) {
       return 'Gagal resolve DNS: $e';
     }
@@ -85,7 +94,7 @@ class SsrfGuard {
   /// Resolves [host] at connect time, validates every address, then
   /// connects to the first validated address (no second DNS lookup).
   Future<Socket> _pinnedConnect(String host, int port, Uri url) async {
-    final addresses = await InternetAddress.lookup(host)
+    final addresses = await _lookup(host)
         .timeout(const Duration(seconds: 5));
     if (addresses.isEmpty) {
       throw const SocketException('DNS tidak mengembalikan alamat');
