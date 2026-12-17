@@ -176,7 +176,7 @@ class OpenAiCompatServer {
 
     if (request.stream) {
       req.response.headers
-        ..contentType = ContentType('text', 'event-stream')
+        ..contentType = ContentType('text', 'event-stream', charset: 'utf-8')
         ..set('Cache-Control', 'no-cache')
         ..set('Connection', 'keep-alive');
       final answer = await handler(request);
@@ -289,7 +289,7 @@ class OpenAiCompatServer {
 
     if (request.stream) {
       req.response.headers
-        ..contentType = ContentType('text', 'event-stream')
+        ..contentType = ContentType('text', 'event-stream', charset: 'utf-8')
         ..set('Cache-Control', 'no-cache')
         ..set('Connection', 'keep-alive');
       void sse(String event, Map<String, dynamic> data) {

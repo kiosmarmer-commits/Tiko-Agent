@@ -28,6 +28,36 @@ void main() {
       final out = r.redactMap({'a': ['token=abcdef123456']});
       expect('${out['a']}', contains('REDACTED'));
     });
+
+    test('blok kunci privat PEM direduksi utuh', () {
+      final pem = 'prefix -----BEGIN RSA PRIVATE KEY-----\n'
+          'MIIEpAIBAAKCAQEA7z9xK2vXqLmN4pQrStUvWxYz0123456789AbCdEfGhIjKl\n'
+          '-----END RSA PRIVATE KEY----- suffix';
+      final out = r.redact(pem);
+      expect(out.contains('BEGIN RSA PRIVATE KEY'), isFalse);
+      expect(out.contains('MIIEpAIBAAKCAQEA'), isFalse);
+      expect(out.startsWith('prefix '), isTrue);
+      expect(out.endsWith(' suffix'), isTrue);
+    });
+
+    test('header PEM tanpa penutup tetap direduksi (fail-closed)', () {
+      final out = r.redact('data -----BEGIN OPENSSH PRIVATE KEY----- broken');
+      expect(out.contains('BEGIN OPENSSH PRIVATE KEY'), isFalse);
+    });
+
+    test('redactMap mereduksi nilai di bawah key sensitif', () {
+      final out = r.redactMap({
+        'api_key': 'supersecretvalue123',
+        'client-id': 'public-client-id',
+        'nested': {'password': 'hunter2', 'note': 'visible'},
+        'tokens': 42,
+      });
+      expect(out['api_key'], '***REDACTED***');
+      expect(out['client-id'], 'public-client-id');
+      expect((out['nested'] as Map)['password'], '***REDACTED***');
+      expect((out['nested'] as Map)['note'], 'visible');
+      expect(out['tokens'], 42);
+    });
   });
 
   group('SecuritySanitizer', () {

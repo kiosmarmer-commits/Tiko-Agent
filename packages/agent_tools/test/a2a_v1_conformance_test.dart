@@ -426,4 +426,33 @@ void main() {
       'canceled',
     );
   });
+
+  test('message/stream memancarkan teks non-ASCII utuh sampai event '
+      'terminal completed (regresi charset latin1)', () async {
+    final server = A2aHttpServer(
+      handler: (text, {String? taskId}) async => 'Jawaban — untuk "$text" ✓',
+      port: 0,
+    );
+    await server.serve();
+    addTearDown(server.close);
+    final base = 'http://127.0.0.1:${server.boundPort}';
+
+    final (raw, events) = await postSse(
+      base,
+      rpc('message/stream', sendParams('pertanyaan — dengan tanda hubung')),
+    );
+    final finalEvent = jsonDecode(events.last) as Map<String, dynamic>;
+    expect(
+      (((finalEvent['result'] as Map)['status']) as Map)['state'],
+      'completed',
+    );
+    final artifactEvent = events
+        .map(jsonDecode)
+        .map((e) => (e as Map)['result'] as Map?)
+        .firstWhere((r) => r?['kind'] == 'artifact-update')!;
+    final parts =
+        (((artifactEvent['artifact'] as Map)['parts'] as List).first as Map);
+    expect(parts['text'], 'Jawaban — untuk "pertanyaan — dengan tanda hubung" ✓');
+    expect(raw.contains('koneksi klien terputus'), isFalse);
+  });
 }

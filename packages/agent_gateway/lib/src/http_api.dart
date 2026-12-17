@@ -5688,7 +5688,7 @@ class HttpApiServer {
     final events = StreamController<Map<String, dynamic>>();
     _a2aInflightEvents[taskId] = events;
 
-    req.response.headers.contentType = ContentType('text', 'event-stream');
+    req.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
     req.response.headers.set('cache-control', 'no-cache');
 
     void sse(Map<String, dynamic> task) {
@@ -5946,7 +5946,7 @@ class HttpApiServer {
           'Task tidak sedang berjalan (state: $state); gunakan tasks/get');
       return;
     }
-    req.response.headers.contentType = ContentType('text', 'event-stream');
+    req.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
     req.response.headers.set('cache-control', 'no-cache');
     void sse(Map<String, dynamic> task) {
       req.response.write('data: ${jsonEncode({

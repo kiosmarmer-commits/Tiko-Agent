@@ -576,7 +576,7 @@ class A2aHttpServer {
     final response = request.response;
     try {
       response.statusCode = HttpStatus.ok;
-      response.headers.contentType = ContentType('text', 'event-stream');
+      response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
       response.bufferOutput = false;
 
       Future<void> emit(Map<String, dynamic> result) async {
@@ -1010,7 +1010,7 @@ class A2aHttpServer {
     final response = request.response;
     try {
       response.statusCode = HttpStatus.ok;
-      response.headers.contentType = ContentType('text', 'event-stream');
+      response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
       response.bufferOutput = false;
 
       Future<void> emit(Map<String, dynamic> result) async {
@@ -1460,7 +1460,7 @@ class A2aHttpServer {
     final response = request.response;
     try {
       response.statusCode = HttpStatus.ok;
-      response.headers.contentType = ContentType('text', 'event-stream');
+      response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
       response.bufferOutput = false;
 
       Future<void> emit(Map<String, dynamic> result) async {
