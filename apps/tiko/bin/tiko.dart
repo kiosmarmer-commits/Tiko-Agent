@@ -2204,6 +2204,21 @@ Future<void> main(List<String> argv) async {
           runBounded: suiteArgs.contains('--bounded'),
         );
         try {
+          for (final needsValue in const [
+            '--label',
+            '--swebench',
+            '--apibank',
+            '--rag',
+            '--gaia',
+            '--tau2',
+            '--baseline',
+          ]) {
+            if (suiteArgs.contains(needsValue) && opt(needsValue) == null) {
+              throw ArgumentError(
+                  '$needsValue butuh nilai (path dataset/label); '
+                  'flag lain tidak dihitung nilai');
+            }
+          }
           final report =
               await const BenchmarkSuite().run(rt, suiteConfig);
           var reportJson = report.toJson();
