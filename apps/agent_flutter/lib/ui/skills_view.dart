@@ -1,3 +1,4 @@
+import 'result_snack.dart';
 import 'package:flutter/material.dart';
 import 'refresh_icon_button.dart';
 
@@ -160,10 +161,8 @@ class _SkillsPageState extends State<SkillsPage> {
         ),
       ));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(
-        backgroundColor: failColor,
-        content: Text(loc.lifecycleActionFailed(action, skill.slug, e.toString())),
-      ));
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.lifecycleActionFailed(action, skill.slug, e.toString()));
     }
   }
 

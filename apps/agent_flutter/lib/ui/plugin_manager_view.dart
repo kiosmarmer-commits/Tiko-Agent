@@ -1,3 +1,4 @@
+import 'result_snack.dart';
 import 'package:flutter/material.dart';
 import 'refresh_icon_button.dart';
 
@@ -492,21 +493,13 @@ class _PluginCard extends StatelessWidget {
     final callback = onConsent;
     if (callback == null) return;
     final loc = locOf(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final okColor = context.simpulSuccess;
-    final failColor = context.simpulDanger;
     try {
       final message = await callback(plugin.id, action);
-      messenger.showSnackBar(
-        SnackBar(backgroundColor: okColor, content: Text(message)),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: true, message: message);
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: failColor,
-          content: Text(loc.consentFailed(action, plugin.id, e.toString())),
-        ),
-      );
+      if (!context.mounted) return;
+      showStatusSnack(context, ok: false, message: loc.consentFailed(action, plugin.id, e.toString()));
     }
   }
 

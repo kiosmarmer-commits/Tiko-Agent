@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../daemon/desktop_daemon.dart';
 import '../daemon/token_secret.dart';
 import '../l10n/generated/app_localizations.dart';
+import 'page_header.dart';
 import 'settings_store.dart';
 import 'theme.dart';
 
@@ -89,12 +90,22 @@ class _SettingsViewState extends State<SettingsView> {
     final loc = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final settings = widget.settings;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 980),
-        child: ListView(
-          padding: const EdgeInsets.all(SimpulTheme.xl),
-          children: [
+    // docs/117: PageHeader — konsistensi hierarki halaman (judul + subtitle
+    // + pill online) dengan halaman lain (docs/111).
+    return Column(
+      children: [
+        PageHeader(
+          title: loc.navRouteSettings,
+          subtitle: loc.settingsSubtitle,
+          online: widget.online,
+        ),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 980),
+              child: ListView(
+                padding: const EdgeInsets.all(SimpulTheme.xl),
+                children: [
         _scopeCaption(
           context,
           loc.settingsScopeDevice,
@@ -621,9 +632,12 @@ class _SettingsViewState extends State<SettingsView> {
             height: 1.5,
           ),
         ),
-          ],
+        ],
         ),
-      ),
+          ),
+        ),
+        ),
+      ],
     );
   }
 

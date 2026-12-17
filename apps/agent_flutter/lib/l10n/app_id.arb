@@ -2458,6 +2458,8 @@
   "@errorRateLimited": {},
   "errorServer": "Kesalahan internal daemon",
   "@errorServer": {},
+  "settingsSubtitle": "Preferensi aplikasi, koneksi daemon, dan backup — tersimpan per perangkat",
+  "@settingsSubtitle": {},
   "mcpHealthSummaryReady": "{ready} siap",
   "@mcpHealthSummaryReady": {},
   "mcpHealthSummaryFailed": "{failed} gagal",
