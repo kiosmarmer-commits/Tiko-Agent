@@ -70,50 +70,50 @@ class ChatRunResult {
   /// Salinan hasil dengan teks final terganti (dipakai CRITIC gate Fase 46:
   /// anotasi disclosure pada jawaban tanpa mengubah kontrak turn lainnya).
   ChatRunResult withText(String nextText) => ChatRunResult(
-        text: nextText,
-        success: success,
-        retryable: retryable,
-        tokensUsed: tokensUsed,
-        promptTokens: promptTokens,
-        completionTokens: completionTokens,
-        toolCallCount: toolCallCount,
-        toolCallTraces: toolCallTraces,
-        skillsUsed: skillsUsed,
-        model: model,
-        contextPressureTokens: contextPressureTokens,
-        taskMode: taskMode,
-      );
+    text: nextText,
+    success: success,
+    retryable: retryable,
+    tokensUsed: tokensUsed,
+    promptTokens: promptTokens,
+    completionTokens: completionTokens,
+    toolCallCount: toolCallCount,
+    toolCallTraces: toolCallTraces,
+    skillsUsed: skillsUsed,
+    model: model,
+    contextPressureTokens: contextPressureTokens,
+    taskMode: taskMode,
+  );
 
   /// Salinan hasil dengan [taskMode] terisi (dipakai chatWithStatus setelah
   /// klasifikasi, tanpa mengubah kontrak konstruktor const yang lama).
   ChatRunResult withTaskMode(String mode) => ChatRunResult(
-        text: text,
-        success: success,
-        retryable: retryable,
-        tokensUsed: tokensUsed,
-        promptTokens: promptTokens,
-        completionTokens: completionTokens,
-        toolCallCount: toolCallCount,
-        toolCallTraces: toolCallTraces,
-        skillsUsed: skillsUsed,
-        model: model,
-        contextPressureTokens: contextPressureTokens,
-        taskMode: mode,
-      );
+    text: text,
+    success: success,
+    retryable: retryable,
+    tokensUsed: tokensUsed,
+    promptTokens: promptTokens,
+    completionTokens: completionTokens,
+    toolCallCount: toolCallCount,
+    toolCallTraces: toolCallTraces,
+    skillsUsed: skillsUsed,
+    model: model,
+    contextPressureTokens: contextPressureTokens,
+    taskMode: mode,
+  );
 
   Map<String, dynamic> toJson() => {
-        'text': text,
-        'success': success,
-        'retryable': retryable,
-        'tokens_used': tokensUsed,
-        if (promptTokens > 0) 'prompt_tokens': promptTokens,
-        if (completionTokens > 0) 'completion_tokens': completionTokens,
-        'tool_call_count': toolCallCount,
-        'skills_used': skillsUsed,
-        if (contextPressureTokens != null)
-          'context_pressure_tokens': contextPressureTokens,
-        if (taskMode.isNotEmpty) 'task_mode': taskMode,
-      };
+    'text': text,
+    'success': success,
+    'retryable': retryable,
+    'tokens_used': tokensUsed,
+    if (promptTokens > 0) 'prompt_tokens': promptTokens,
+    if (completionTokens > 0) 'completion_tokens': completionTokens,
+    'tool_call_count': toolCallCount,
+    'skills_used': skillsUsed,
+    if (contextPressureTokens != null)
+      'context_pressure_tokens': contextPressureTokens,
+    if (taskMode.isNotEmpty) 'task_mode': taskMode,
+  };
 }
 
 /// One recorded tool step inside an inspected run (Run-inspector).
@@ -137,13 +137,13 @@ class RunStep {
   final String? outputTail;
 
   Map<String, dynamic> toJson() => {
-        'tool': tool,
-        'verdict': verdict,
-        'is_error': isError,
-        'duration_ms': durationMs,
-        'at': at,
-        if (outputTail != null) 'output_tail': outputTail,
-      };
+    'tool': tool,
+    'verdict': verdict,
+    'is_error': isError,
+    'duration_ms': durationMs,
+    'at': at,
+    if (outputTail != null) 'output_tail': outputTail,
+  };
 }
 
 /// Live/recent record of one agent turn (Run-inspector). Runs are kept in a
@@ -155,11 +155,11 @@ class InspectedRun {
     required this.session,
     required this.channel,
     required this.input,
-  })  : startedAt = DateTime.now().toUtc().toIso8601String(),
-        subagent = session.contains('/sub/'),
-        parent = session.contains('/sub/')
-            ? session.substring(0, session.indexOf('/sub/'))
-            : null;
+  }) : startedAt = DateTime.now().toUtc().toIso8601String(),
+       subagent = session.contains('/sub/'),
+       parent = session.contains('/sub/')
+           ? session.substring(0, session.indexOf('/sub/'))
+           : null;
   final String id;
   final String session;
   final String channel;
@@ -240,14 +240,16 @@ class TurnInspector {
   }) {
     final entry = _entry(runId);
     if (entry == null || entry.steps.length >= _maxStepsPerRun) return;
-    entry.steps.add(RunStep(
-      tool: tool,
-      verdict: verdict,
-      isError: isError,
-      durationMs: durationMs,
-      at: DateTime.now().toUtc().toIso8601String(),
-      outputTail: outputTail,
-    ));
+    entry.steps.add(
+      RunStep(
+        tool: tool,
+        verdict: verdict,
+        isError: isError,
+        durationMs: durationMs,
+        at: DateTime.now().toUtc().toIso8601String(),
+        outputTail: outputTail,
+      ),
+    );
   }
 
   void finish(
@@ -266,7 +268,9 @@ class TurnInspector {
       ..tokensUsed = tokensUsed
       ..toolCalls = toolCalls
       ..answer = answer
-      ..durationMs = entry.endedAt!.difference(DateTime.parse(entry.startedAt)).inMilliseconds;
+      ..durationMs = entry.endedAt!
+          .difference(DateTime.parse(entry.startedAt))
+          .inMilliseconds;
   }
 
   void fail(String runId, {required String error}) {
@@ -277,7 +281,9 @@ class TurnInspector {
       ..endedAt = DateTime.now().toUtc()
       ..success = false
       ..error = error
-      ..durationMs = entry.endedAt!.difference(DateTime.parse(entry.startedAt)).inMilliseconds;
+      ..durationMs = entry.endedAt!
+          .difference(DateTime.parse(entry.startedAt))
+          .inMilliseconds;
   }
 
   InspectedRun? _entry(String runId) {
@@ -332,8 +338,10 @@ String? formatErrorRecall(List<ErrorMemoryMatch> matches) {
     final cause = recallCut(m.entry.cause, 160);
     final fix = recallCut(m.entry.fix, 160);
     final pct = (m.similarity * 100).round().clamp(0, 100);
-    lines.add('- (mirip $pct%, ${m.entry.hits}x) penyebab: $cause '
-        '| perbaikan yang pernah berhasil: $fix');
+    lines.add(
+      '- (mirip $pct%, ${m.entry.hits}x) penyebab: $cause '
+      '| perbaikan yang pernah berhasil: $fix',
+    );
   }
   return '[RECALL ERROR INTERNAL] Kesalahan serupa yang pernah tercatat: '
       'pertimbangkan pola perbaikan terbukti di bawah sebelum mencoba '
@@ -370,13 +378,19 @@ class VerifyPostMortem {
       memory.add(
         MemoryLayerType.procedural,
         'post-mortem verify_project: gagal ${_failDetails.length}x '
-            'berturut-turut lalu sukses. Kegagalan terakhir:\n- '
-            '${_failDetails.join('\n- ')}\n'
-            'Pelajari pola perbaikan yang bekerja untuk kegagalan serupa.',
+        'berturut-turut lalu sukses. Kegagalan terakhir:\n- '
+        '${_failDetails.join('\n- ')}\n'
+        'Pelajari pola perbaikan yang bekerja untuk kegagalan serupa.',
         importance: 0.7,
         tags: ['post-mortem', 'verify'],
       );
-      unawaited(memory.save(memoryPath));
+      unawaited(
+        memory.save(memoryPath).catchError((Object _) {
+          // best-effort: kegagalan persist layered memory (disk penuh,
+          // path tidak valid) tidak boleh menjadi unhandled async error
+          // yang menjatuhkan turn/daemon.
+        }),
+      );
       _failDetails.clear();
     } else {
       _failDetails.clear();
@@ -390,7 +404,9 @@ class DoctorCheck {
   final CheckStatus status;
   final String detail;
 
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'status': status.name, 'detail': detail};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'status': status.name,
+    'detail': detail,
+  };
 }
-
