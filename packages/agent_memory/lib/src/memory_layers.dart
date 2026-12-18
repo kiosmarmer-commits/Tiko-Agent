@@ -55,7 +55,7 @@ class MemoryEntry {
   double retention(DateTime now, {required double halfLifeDays}) {
     final ageDays =
         now.toUtc().difference(createdAt.toUtc()).inMilliseconds /
-            Duration.millisecondsPerDay;
+        Duration.millisecondsPerDay;
     if (ageDays <= 0) return 1.0;
     return math.pow(0.5, ageDays / halfLifeDays).toDouble();
   }
@@ -69,18 +69,18 @@ class MemoryEntry {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'layer': layer.name,
-        'text': text,
-        'importance': importance,
-        'access_count': accessCount,
-        'created_at': createdAt.toUtc().toIso8601String(),
-        'last_accessed_at': lastAccessedAt.toUtc().toIso8601String(),
-        'tags': tags,
-        if (ownerKey != null) 'owner_key': ownerKey,
-        if (sourceSession != null) 'source_session': sourceSession,
-        'consolidated': consolidated,
-      };
+    'id': id,
+    'layer': layer.name,
+    'text': text,
+    'importance': importance,
+    'access_count': accessCount,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'last_accessed_at': lastAccessedAt.toUtc().toIso8601String(),
+    'tags': tags,
+    if (ownerKey != null) 'owner_key': ownerKey,
+    if (sourceSession != null) 'source_session': sourceSession,
+    'consolidated': consolidated,
+  };
 
   factory MemoryEntry.fromJson(Map<String, dynamic> json) {
     final layerName = json['layer'] as String? ?? 'episodic';
@@ -91,17 +91,17 @@ class MemoryEntry {
         orElse: () => MemoryLayerType.episodic,
       ),
       text: json['text'] as String? ?? '',
-      importance:
-          (json['importance'] as num?)?.toDouble() ?? 0.5,
+      importance: (json['importance'] as num?)?.toDouble() ?? 0.5,
       accessCount: json['access_count'] as int? ?? 0,
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '')
-              ?.toUtc() ??
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '')?.toUtc() ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-      lastAccessedAt:
-          DateTime.tryParse(json['last_accessed_at'] as String? ?? '')
-                  ?.toUtc(),
-      tags: (json['tags'] as List<dynamic>?)?.map((e) => e.toString())
-          .toList() ?? const [],
+      lastAccessedAt: DateTime.tryParse(
+        json['last_accessed_at'] as String? ?? '',
+      )?.toUtc(),
+      tags:
+          (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+          const [],
       ownerKey: json['owner_key'] as String?,
       sourceSession: json['source_session'] as String?,
       consolidated: json['consolidated'] as bool? ?? false,
@@ -128,10 +128,10 @@ class ConsolidationReport {
   int forgotten;
 
   Map<String, dynamic> toJson() => {
-        'promoted': promoted,
-        'decayed': decayed,
-        'forgotten': forgotten,
-      };
+    'promoted': promoted,
+    'decayed': decayed,
+    'forgotten': forgotten,
+  };
 }
 
 /// In-memory layered memory with optional JSON persistence.
@@ -225,12 +225,14 @@ class LayeredMemory {
     var index = 0;
     for (final entry in _entries.values) {
       if (layers != null && !layers.contains(entry.layer)) continue;
-      if (ownerKey != null && entry.ownerKey != null &&
+      if (ownerKey != null &&
+          entry.ownerKey != null &&
           entry.ownerKey != ownerKey) {
         continue;
       }
       final overlap = _overlap(queryTokens, entry.text);
-      final score = overlap * entry.effectiveScore(at, halfLifeDays: halfLifeDays);
+      final score =
+          overlap * entry.effectiveScore(at, halfLifeDays: halfLifeDays);
       scored.add((score, index++, entry));
     }
     scored.sort((a, b) {
@@ -238,9 +240,7 @@ class LayeredMemory {
       if (byScore != 0) return byScore;
       return a.$2.compareTo(b.$2);
     });
-    return [
-      for (final s in scored.take(k)) s.$3,
-    ];
+    return [for (final s in scored.take(k)) s.$3];
   }
 
   /// Consolidation pass:
@@ -299,24 +299,30 @@ class LayeredMemory {
     final at = (now ?? DateTime.now()).toUtc();
     final out = <String, dynamic>{};
     for (final layer in MemoryLayerType.values) {
-      final entries =
-          _entries.values.where((e) => e.layer == layer).toList();
+      final entries = _entries.values.where((e) => e.layer == layer).toList();
       final avg = entries.isEmpty
           ? 0.0
           : entries
-                  .map((e) => e.effectiveScore(at, halfLifeDays: halfLifeDays))
-                  .reduce((a, b) => a + b) /
-              entries.length;
+                    .map(
+                      (e) => e.effectiveScore(at, halfLifeDays: halfLifeDays),
+                    )
+                    .reduce((a, b) => a + b) /
+                entries.length;
       out[layer.name] = {'count': entries.length, 'avg_score': avg};
     }
     return out;
   }
 
   /// Persists all entries as JSON at [path] (atomic: tmp + rename).
+  /// Nama tmp unik per panggilan: dua save konkuren memakai nama tmp tetap
+  /// saling merebut — rename yang kedua gagal PathNotFoundException karena
+  /// tmp sudah direname oleh yang pertama (terbukti di CI).
   Future<void> save(String path) async {
     final f = File(path);
     await f.parent.create(recursive: true);
-    final tmp = File('$path.tmp');
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_saveSeq++}.tmp',
+    );
     await tmp.writeAsString(
       jsonEncode({
         'seq': _seq,
@@ -326,6 +332,8 @@ class LayeredMemory {
     );
     await tmp.rename(path);
   }
+
+  static int _saveSeq = 0;
 
   /// Loads entries previously written by [save]. Corrupt files are ignored
   /// so a damaged store degrades to empty instead of crashing the agent.
@@ -341,7 +349,9 @@ class LayeredMemory {
         _entries[entry.id] = entry;
       }
     } catch (e) {
-      stderr.writeln('memory_layers: load layered_memory gagal, mulai kosong: $e');
+      stderr.writeln(
+        'memory_layers: load layered_memory gagal, mulai kosong: $e',
+      );
     }
   }
 
