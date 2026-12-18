@@ -563,7 +563,7 @@ class StdioMcpClient implements McpTransport, McpCapabilityServer {
     }
     final body = texts.join('\n');
     final progressSuffix =
-        (progressText == null || progressText.isEmpty) ? '' : '\n[progress] $progressText';
+        progressText.isEmpty ? '' : '\n[progress] $progressText';
     if (res['isError'] == true) {
       return McpCallResult(text: 'MCP error: $body$progressSuffix');
     }
