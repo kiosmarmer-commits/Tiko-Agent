@@ -36,6 +36,7 @@ void main() {
       final body = await utf8.decodeStream(req);
       req.response.headers.contentType = ContentType.json;
       if (req.uri.path == '/v1/memories/' && req.method == 'POST') {
+        lastMem0Auth = req.headers.value('authorization');
         final json = jsonDecode(body) as Map<String, dynamic>;
         final messages = json['messages'] as List;
         final content = (messages.first as Map)['content'] as String;
@@ -97,11 +98,7 @@ void main() {
         final json = jsonDecode(body) as Map<String, dynamic>;
         final content = json['content'] as String;
         final id = 'sm${supermemoryStore.length}';
-        supermemoryStore[id] = {
-          'id': id,
-          'content': content,
-          'score': 0.88,
-        };
+        supermemoryStore[id] = {'id': id, 'content': content, 'score': 0.88};
         req.response.write(jsonEncode({'id': id}));
         await req.response.close();
         return;
@@ -118,8 +115,7 @@ void main() {
         await req.response.close();
         return;
       }
-      if (req.uri.path.startsWith('/v3/documents/') &&
-          req.method == 'DELETE') {
+      if (req.uri.path.startsWith('/v3/documents/') && req.method == 'DELETE') {
         supermemoryStore.remove(req.uri.pathSegments.last);
         await req.response.close();
         return;
@@ -144,8 +140,7 @@ void main() {
         await req.response.close();
         return;
       }
-      if (req.uri.path.startsWith('/v1/memories/') &&
-          req.method == 'DELETE') {
+      if (req.uri.path.startsWith('/v1/memories/') && req.method == 'DELETE') {
         hindsightStore.remove(req.uri.pathSegments.last);
         await req.response.close();
         return;
@@ -178,17 +173,19 @@ void main() {
           for (final e in chromaStore.entries)
             if (e.value.toLowerCase().contains(query)) e,
         ].take(n).toList();
-        req.response.write(jsonEncode({
-          'documents': [
-            for (final e in hits) [e.value],
-          ],
-          'distances': [
-            for (final _ in hits) [0.12],
-          ],
-          'ids': [
-            for (final e in hits) [e.key],
-          ],
-        }));
+        req.response.write(
+          jsonEncode({
+            'documents': [
+              for (final e in hits) [e.value],
+            ],
+            'distances': [
+              for (final _ in hits) [0.12],
+            ],
+            'ids': [
+              for (final e in hits) [e.key],
+            ],
+          }),
+        );
         await req.response.close();
         return;
       }
@@ -205,11 +202,15 @@ void main() {
       if (req.uri.path == qdrantPrefix && req.method == 'GET') {
         lastQdrantAuth = req.headers.value('authorization');
         req.response.statusCode = qdrantCollectionExists ? 200 : 404;
-        req.response.write(jsonEncode(qdrantCollectionExists
-            ? {
-                'result': {'status': 'green'},
-              }
-            : {'status': 'error'}));
+        req.response.write(
+          jsonEncode(
+            qdrantCollectionExists
+                ? {
+                    'result': {'status': 'green'},
+                  }
+                : {'status': 'error'},
+          ),
+        );
         await req.response.close();
         return;
       }
@@ -227,9 +228,11 @@ void main() {
           qdrantStore[point['id'] as String] =
               point['payload'] as Map<String, dynamic>;
         }
-        req.response.write(jsonEncode({
-          'result': {'status': 'completed'},
-        }));
+        req.response.write(
+          jsonEncode({
+            'result': {'status': 'completed'},
+          }),
+        );
         await req.response.close();
         return;
       }
@@ -238,18 +241,16 @@ void main() {
         lastQdrantAuth = req.headers.value('authorization');
         final json = jsonDecode(body) as Map<String, dynamic>;
         final limit = json['limit'] as int? ?? 8;
-        req.response.write(jsonEncode({
-          'result': {
-            'points': [
-              for (final e in qdrantStore.entries.take(limit))
-                {
-                  'id': e.key,
-                  'score': 0.87,
-                  'payload': e.value,
-                },
-            ],
-          },
-        }));
+        req.response.write(
+          jsonEncode({
+            'result': {
+              'points': [
+                for (final e in qdrantStore.entries.take(limit))
+                  {'id': e.key, 'score': 0.87, 'payload': e.value},
+              ],
+            },
+          }),
+        );
         await req.response.close();
         return;
       }
@@ -258,11 +259,12 @@ void main() {
         final json = jsonDecode(body) as Map<String, dynamic>;
         final must = (json['filter'] as Map)['must'] as List;
         final target = ((must.first as Map)['match'] as Map)['value'] as String;
-        qdrantStore
-            .removeWhere((_, payload) => payload['record_id'] == target);
-        req.response.write(jsonEncode({
-          'result': {'status': 'completed'},
-        }));
+        qdrantStore.removeWhere((_, payload) => payload['record_id'] == target);
+        req.response.write(
+          jsonEncode({
+            'result': {'status': 'completed'},
+          }),
+        );
         await req.response.close();
         return;
       }
@@ -281,11 +283,13 @@ void main() {
       baseUrl: base,
       userId: 'user-1',
     );
-    await provider.upsert(const MemoryRecord(
-      id: 'r1',
-      text: 'pengguna suka kopi manual brew',
-      ownerKey: 'user-1',
-    ));
+    await provider.upsert(
+      const MemoryRecord(
+        id: 'r1',
+        text: 'pengguna suka kopi manual brew',
+        ownerKey: 'user-1',
+      ),
+    );
     expect(mem0Store, hasLength(1));
 
     final hits = await provider.search('kopi', k: 5);
@@ -304,7 +308,9 @@ void main() {
       sessionId: 's1',
       baseUrl: base,
     );
-    await provider.upsert(const MemoryRecord(id: 'r2', text: 'deploy tiap jumat'));
+    await provider.upsert(
+      const MemoryRecord(id: 'r2', text: 'deploy tiap jumat'),
+    );
     final hits = await provider.search('deploy', k: 5);
     expect(hits, hasLength(1));
     expect(hits.first.text, 'deploy tiap jumat');
@@ -325,69 +331,81 @@ void main() {
     expect(parseCloudHits({'other': []}, 5), isEmpty);
   });
 
-  test('SupermemoryMemoryProvider upsert, search and forget round-trip',
-      () async {
-    final provider = SupermemoryMemoryProvider(
-      apiKey: 'test-key',
-      baseUrl: base,
-      userId: 'user-2',
-    );
-    await provider.upsert(const MemoryRecord(
-      id: 'r3',
-      text: 'rapat produk setiap senin',
-      ownerKey: 'user-2',
-    ));
-    expect(supermemoryStore, hasLength(1));
+  test(
+    'SupermemoryMemoryProvider upsert, search and forget round-trip',
+    () async {
+      final provider = SupermemoryMemoryProvider(
+        apiKey: 'test-key',
+        baseUrl: base,
+        userId: 'user-2',
+      );
+      await provider.upsert(
+        const MemoryRecord(
+          id: 'r3',
+          text: 'rapat produk setiap senin',
+          ownerKey: 'user-2',
+        ),
+      );
+      expect(supermemoryStore, hasLength(1));
 
-    final hits = await provider.search('rapat', k: 5);
-    expect(hits, hasLength(1));
-    expect(hits.first.text, 'rapat produk setiap senin');
-    expect(hits.first.score, closeTo(0.88, 1e-9));
+      final hits = await provider.search('rapat', k: 5);
+      expect(hits, hasLength(1));
+      expect(hits.first.text, 'rapat produk setiap senin');
+      expect(hits.first.score, closeTo(0.88, 1e-9));
 
-    await provider.forget(hits.first.id);
-    expect(supermemoryStore, isEmpty);
-    await provider.close();
-  });
+      await provider.forget(hits.first.id);
+      expect(supermemoryStore, isEmpty);
+      await provider.close();
+    },
+  );
 
-  test('HindsightMemoryProvider upsert, search and forget round-trip',
-      () async {
-    final provider = HindsightMemoryProvider(
-      apiKey: 'test-key',
-      baseUrl: base,
-      userId: 'user-3',
-    );
-    await provider.upsert(const MemoryRecord(
-      id: 'r4',
-      text: 'server produksi di region asia',
-      ownerKey: 'user-3',
-    ));
-    expect(hindsightStore, hasLength(1));
+  test(
+    'HindsightMemoryProvider upsert, search and forget round-trip',
+    () async {
+      final provider = HindsightMemoryProvider(
+        apiKey: 'test-key',
+        baseUrl: base,
+        userId: 'user-3',
+      );
+      await provider.upsert(
+        const MemoryRecord(
+          id: 'r4',
+          text: 'server produksi di region asia',
+          ownerKey: 'user-3',
+        ),
+      );
+      expect(hindsightStore, hasLength(1));
 
-    final hits = await provider.search('server', k: 5);
-    expect(hits, hasLength(1));
-    expect(hits.first.text, 'server produksi di region asia');
-    expect(hits.first.score, closeTo(0.91, 1e-9));
+      final hits = await provider.search('server', k: 5);
+      expect(hits, hasLength(1));
+      expect(hits.first.text, 'server produksi di region asia');
+      expect(hits.first.score, closeTo(0.91, 1e-9));
 
-    await provider.forget(hits.first.id);
-    expect(hindsightStore, isEmpty);
-    await provider.close();
-  });
+      await provider.forget(hits.first.id);
+      expect(hindsightStore, isEmpty);
+      await provider.close();
+    },
+  );
 
-  test('Mem0MemoryProvider tanpa apiKey tidak mengirim Authorization', () async {
-    final provider = Mem0MemoryProvider(
-      apiKey: '',
-      baseUrl: base,
-      userId: 'user-1',
-    );
-    await provider.upsert(
-        const MemoryRecord(id: 'r5', text: 'mem0 oss self-host tanpa auth'));
-    final hits = await provider.search('self-host', k: 5);
-    expect(hits, hasLength(1));
-    expect(lastMem0Auth, isNull);
-    await provider.forget(hits.first.id);
-    expect(mem0Store, isEmpty);
-    await provider.close();
-  });
+  test(
+    'Mem0MemoryProvider tanpa apiKey tidak mengirim Authorization',
+    () async {
+      final provider = Mem0MemoryProvider(
+        apiKey: '',
+        baseUrl: base,
+        userId: 'user-1',
+      );
+      await provider.upsert(
+        const MemoryRecord(id: 'r5', text: 'mem0 oss self-host tanpa auth'),
+      );
+      final hits = await provider.search('self-host', k: 5);
+      expect(hits, hasLength(1));
+      expect(lastMem0Auth, isNull);
+      await provider.forget(hits.first.id);
+      expect(mem0Store, isEmpty);
+      await provider.close();
+    },
+  );
 
   test('ChromaMemoryProvider upsert, search and forget round-trip', () async {
     final provider = ChromaMemoryProvider(
@@ -396,10 +414,9 @@ void main() {
       apiKey: 'test-key',
     );
     expect(provider.name, 'chroma:notes');
-    await provider.upsert(const MemoryRecord(
-      id: 'c1',
-      text: 'catatan arsitektur tiko',
-    ));
+    await provider.upsert(
+      const MemoryRecord(id: 'c1', text: 'catatan arsitektur tiko'),
+    );
     expect(chromaStore, hasLength(1));
     expect(lastChromaAuth, 'Bearer test-key');
 
@@ -414,58 +431,71 @@ void main() {
     await provider.close();
   });
 
-  test('ChromaMemoryProvider tanpa apiKey dan id kosong memakai uuid',
-      () async {
-    final provider = ChromaMemoryProvider(baseUrl: base, collection: 'notes');
-    await provider.upsert(const MemoryRecord(id: '', text: 'dokumen tanpa id'));
-    expect(chromaStore, hasLength(1));
-    expect(chromaStore.keys.single, isNotEmpty);
-    expect(lastChromaAuth, isNull);
-    await provider.close();
-  });
+  test(
+    'ChromaMemoryProvider tanpa apiKey dan id kosong memakai uuid',
+    () async {
+      final provider = ChromaMemoryProvider(baseUrl: base, collection: 'notes');
+      await provider.upsert(
+        const MemoryRecord(id: '', text: 'dokumen tanpa id'),
+      );
+      expect(chromaStore, hasLength(1));
+      expect(chromaStore.keys.single, isNotEmpty);
+      expect(lastChromaAuth, isNull);
+      await provider.close();
+    },
+  );
 
-  test('ChromaMemoryProvider resolve gagal melempar HttpException (fail-closed)',
-      () async {
-    final provider = ChromaMemoryProvider(
-      baseUrl: base,
-      collection: 'tidak-ada',
-    );
-    await expectLater(
-      provider.upsert(const MemoryRecord(id: 'c9', text: 'apa pun')),
-      throwsA(isA<HttpException>()),
-    );
-    await provider.close();
-  });
+  test(
+    'ChromaMemoryProvider resolve gagal melempar HttpException (fail-closed)',
+    () async {
+      final provider = ChromaMemoryProvider(
+        baseUrl: base,
+        collection: 'tidak-ada',
+      );
+      await expectLater(
+        provider.upsert(const MemoryRecord(id: 'c9', text: 'apa pun')),
+        throwsA(isA<HttpException>()),
+      );
+      await provider.close();
+    },
+  );
 
-  test('QdrantMemoryProvider round-trip: 404 → buat collection → upsert/query/delete',
-      () async {
-    final provider = QdrantMemoryProvider(
-      baseUrl: base,
-      collection: 'vectors',
-      embed: (text) async => [1.0, 0.5, text.length / 100],
-      apiKey: 'test-key',
-    );
-    await provider.upsert(const MemoryRecord(
-      id: 'r7',
-      text: 'fakta vektor qdrant',
-      ownerKey: 'user-9',
-    ));
-    expect(qdrantCollectionExists, isTrue,
-        reason: 'collection otomatis dibuat saat 404');
-    expect(lastQdrantAuth, 'Bearer test-key');
-    expect(qdrantStore, hasLength(1));
-    expect(qdrantStore.values.first['record_id'], 'r7');
+  test(
+    'QdrantMemoryProvider round-trip: 404 → buat collection → upsert/query/delete',
+    () async {
+      final provider = QdrantMemoryProvider(
+        baseUrl: base,
+        collection: 'vectors',
+        embed: (text) async => [1.0, 0.5, text.length / 100],
+        apiKey: 'test-key',
+      );
+      await provider.upsert(
+        const MemoryRecord(
+          id: 'r7',
+          text: 'fakta vektor qdrant',
+          ownerKey: 'user-9',
+        ),
+      );
+      expect(
+        qdrantCollectionExists,
+        isTrue,
+        reason: 'collection otomatis dibuat saat 404',
+      );
+      expect(lastQdrantAuth, 'Bearer test-key');
+      expect(qdrantStore, hasLength(1));
+      expect(qdrantStore.values.first['record_id'], 'r7');
 
-    final hits = await provider.search('fakta vektor', k: 5);
-    expect(hits, hasLength(1));
-    expect(hits.first.id, 'r7');
-    expect(hits.first.text, 'fakta vektor qdrant');
-    expect(hits.first.score, closeTo(0.87, 1e-9));
+      final hits = await provider.search('fakta vektor', k: 5);
+      expect(hits, hasLength(1));
+      expect(hits.first.id, 'r7');
+      expect(hits.first.text, 'fakta vektor qdrant');
+      expect(hits.first.score, closeTo(0.87, 1e-9));
 
-    await provider.forget('r7');
-    expect(qdrantStore, isEmpty);
-    await provider.close();
-  });
+      await provider.forget('r7');
+      expect(qdrantStore, isEmpty);
+      await provider.close();
+    },
+  );
 
   test('QdrantMemoryProvider embed kosong ditolak (fail-closed)', () async {
     final provider = QdrantMemoryProvider(
@@ -479,4 +509,48 @@ void main() {
     );
     await provider.close();
   });
+
+  test(
+    'Mem0MemoryProvider upsert mengirim Authorization saat apiKey ada',
+    () async {
+      final provider = Mem0MemoryProvider(
+        apiKey: 'test-key',
+        baseUrl: base,
+        userId: 'user-1',
+      );
+      await provider.upsert(
+        const MemoryRecord(id: 'r9', text: 'fakta auth mem0'),
+      );
+      expect(
+        lastMem0Auth,
+        'Token test-key',
+        reason:
+            'upsert wajib mengirim Authorization seperti search/forget, '
+            'bukan diam-diam tanpa auth (401 di server asli)',
+      );
+      await provider.close();
+    },
+  );
+
+  test(
+    'QdrantMemoryProvider forget tidak membuat collection bila belum ada',
+    () async {
+      final provider = QdrantMemoryProvider(
+        baseUrl: base,
+        collection: 'vectors',
+        embed: (text) async => [1.0, 0.5, text.length / 100],
+        apiKey: 'test-key',
+      );
+      expect(qdrantCollectionExists, isFalse);
+      await provider.forget('rid-tidak-ada');
+      expect(
+        qdrantCollectionExists,
+        isFalse,
+        reason:
+            'forget tidak boleh membuat collection dengan dimensi '
+            'vektor palsu — upsert berikutnya dengan dimensi asli gagal 400',
+      );
+      await provider.close();
+    },
+  );
 }

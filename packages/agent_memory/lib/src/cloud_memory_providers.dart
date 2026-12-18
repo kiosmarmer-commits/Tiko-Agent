@@ -33,12 +33,12 @@ class Mem0MemoryProvider implements MemoryProvider {
     String baseUrl = 'https://api.mem0.ai',
     HttpClient? client,
     this.timeout = const Duration(seconds: 10),
-  })  : name = 'mem0',
-        _base = baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl,
-        _apiKey = apiKey,
-        _client = client ?? HttpClient();
+  }) : name = 'mem0',
+       _base = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl,
+       _apiKey = apiKey,
+       _client = client ?? HttpClient();
 
   @override
   final String name;
@@ -54,16 +54,20 @@ class Mem0MemoryProvider implements MemoryProvider {
 
   @override
   Future<void> upsert(MemoryRecord record) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v1/memories/'))
-      ..headers.contentType = ContentType.json
-      ..write(jsonEncode({
+    final req = await _client.postUrl(Uri.parse('$_base/v1/memories/'))
+      ..headers.contentType = ContentType.json;
+    if (_apiKey.isNotEmpty) {
+      req.headers.set('Authorization', 'Token $_apiKey');
+    }
+    req.write(
+      jsonEncode({
         'messages': [
           {'role': 'user', 'content': record.text},
         ],
         'user_id': _scope(record.ownerKey),
         if (record.tags.isNotEmpty) 'metadata': {'tags': record.tags},
-      }));
+      }),
+    );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -77,17 +81,18 @@ class Mem0MemoryProvider implements MemoryProvider {
     int k = 8,
     String? ownerKey,
   }) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v2/memories/search/'))
+    final req = await _client.postUrl(Uri.parse('$_base/v2/memories/search/'))
       ..headers.contentType = ContentType.json;
     if (_apiKey.isNotEmpty) {
       req.headers.set('Authorization', 'Token $_apiKey');
     }
-    req.write(jsonEncode({
-      'query': query,
-      'top_k': k,
-      'filters': {'user_id': _scope(ownerKey)},
-    }));
+    req.write(
+      jsonEncode({
+        'query': query,
+        'top_k': k,
+        'filters': {'user_id': _scope(ownerKey)},
+      }),
+    );
     final res = await req.close().timeout(timeout);
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode >= 400) {
@@ -142,18 +147,21 @@ List<MemoryRecord> parseCloudHits(dynamic json, int k, {String? ownerKey}) {
       raw['content'],
     ].whereType<String>().firstWhere((s) => s.isNotEmpty, orElse: () => '');
     if (text.isEmpty) continue;
-    out.add(MemoryRecord(
-      id: raw['id']?.toString() ?? '',
-      text: text,
-      score: (raw['score'] as num?)?.toDouble() ??
-          (raw['similarity'] as num?)?.toDouble() ??
-          0.0,
-      ownerKey: ownerKey,
-      tags: [
-        for (final t in (raw['categories'] as List? ?? const []))
-          if (t is String) t,
-      ],
-    ));
+    out.add(
+      MemoryRecord(
+        id: raw['id']?.toString() ?? '',
+        text: text,
+        score:
+            (raw['score'] as num?)?.toDouble() ??
+            (raw['similarity'] as num?)?.toDouble() ??
+            0.0,
+        ownerKey: ownerKey,
+        tags: [
+          for (final t in (raw['categories'] as List? ?? const []))
+            if (t is String) t,
+        ],
+      ),
+    );
   }
   return out;
 }
@@ -172,12 +180,12 @@ class HonchoMemoryProvider implements MemoryProvider {
     String baseUrl = 'https://api.honcho.dev',
     HttpClient? client,
     this.timeout = const Duration(seconds: 10),
-  })  : name = 'honcho',
-        _base = baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl,
-        _apiKey = apiKey,
-        _client = client ?? HttpClient();
+  }) : name = 'honcho',
+       _base = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl,
+       _apiKey = apiKey,
+       _client = client ?? HttpClient();
 
   @override
   final String name;
@@ -191,15 +199,19 @@ class HonchoMemoryProvider implements MemoryProvider {
 
   @override
   Future<void> upsert(MemoryRecord record) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v1/sessions/$sessionId/memories'))
-      ..headers.contentType = ContentType.json
-      ..headers.set('Authorization', 'Bearer $_apiKey')
-      ..write(jsonEncode({
-        'messages': [
-          {'role': 'user', 'content': record.text},
-        ],
-      }));
+    final req =
+        await _client.postUrl(
+            Uri.parse('$_base/v1/sessions/$sessionId/memories'),
+          )
+          ..headers.contentType = ContentType.json
+          ..headers.set('Authorization', 'Bearer $_apiKey')
+          ..write(
+            jsonEncode({
+              'messages': [
+                {'role': 'user', 'content': record.text},
+              ],
+            }),
+          );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -213,11 +225,11 @@ class HonchoMemoryProvider implements MemoryProvider {
     int k = 8,
     String? ownerKey,
   }) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v1/sessions/$sessionId/search'))
-      ..headers.contentType = ContentType.json
-      ..headers.set('Authorization', 'Bearer $_apiKey')
-      ..write(jsonEncode({'query': query, 'limit': k}));
+    final req =
+        await _client.postUrl(Uri.parse('$_base/v1/sessions/$sessionId/search'))
+          ..headers.contentType = ContentType.json
+          ..headers.set('Authorization', 'Bearer $_apiKey')
+          ..write(jsonEncode({'query': query, 'limit': k}));
     final res = await req.close().timeout(timeout);
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode >= 400) {
@@ -254,12 +266,12 @@ class SupermemoryMemoryProvider implements MemoryProvider {
     String baseUrl = 'https://api.supermemory.ai',
     HttpClient? client,
     this.timeout = const Duration(seconds: 10),
-  })  : name = 'supermemory',
-        _base = baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl,
-        _apiKey = apiKey,
-        _client = client ?? HttpClient();
+  }) : name = 'supermemory',
+       _base = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl,
+       _apiKey = apiKey,
+       _client = client ?? HttpClient();
 
   @override
   final String name;
@@ -275,17 +287,18 @@ class SupermemoryMemoryProvider implements MemoryProvider {
 
   @override
   Future<void> upsert(MemoryRecord record) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v3/documents'))
+    final req = await _client.postUrl(Uri.parse('$_base/v3/documents'))
       ..headers.contentType = ContentType.json
       ..headers.set('Authorization', 'Bearer $_apiKey')
-      ..write(jsonEncode({
-        'content': record.text,
-        'metadata': {
-          'user_id': _scope(record.ownerKey),
-          if (record.tags.isNotEmpty) 'tags': record.tags,
-        },
-      }));
+      ..write(
+        jsonEncode({
+          'content': record.text,
+          'metadata': {
+            'user_id': _scope(record.ownerKey),
+            if (record.tags.isNotEmpty) 'tags': record.tags,
+          },
+        }),
+      );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -299,8 +312,7 @@ class SupermemoryMemoryProvider implements MemoryProvider {
     int k = 8,
     String? ownerKey,
   }) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v3/search'))
+    final req = await _client.postUrl(Uri.parse('$_base/v3/search'))
       ..headers.contentType = ContentType.json
       ..headers.set('Authorization', 'Bearer $_apiKey')
       ..write(jsonEncode({'q': query, 'limit': k}));
@@ -341,12 +353,12 @@ class HindsightMemoryProvider implements MemoryProvider {
     String baseUrl = 'http://localhost:8000',
     HttpClient? client,
     this.timeout = const Duration(seconds: 10),
-  })  : name = 'hindsight',
-        _base = baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl,
-        _apiKey = apiKey,
-        _client = client ?? HttpClient();
+  }) : name = 'hindsight',
+       _base = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl,
+       _apiKey = apiKey,
+       _client = client ?? HttpClient();
 
   @override
   final String name;
@@ -362,14 +374,12 @@ class HindsightMemoryProvider implements MemoryProvider {
 
   @override
   Future<void> upsert(MemoryRecord record) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v1/memories'))
+    final req = await _client.postUrl(Uri.parse('$_base/v1/memories'))
       ..headers.contentType = ContentType.json
       ..headers.set('Authorization', 'Bearer $_apiKey')
-      ..write(jsonEncode({
-        'text': record.text,
-        'user_id': _scope(record.ownerKey),
-      }));
+      ..write(
+        jsonEncode({'text': record.text, 'user_id': _scope(record.ownerKey)}),
+      );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -383,8 +393,7 @@ class HindsightMemoryProvider implements MemoryProvider {
     int k = 8,
     String? ownerKey,
   }) async {
-    final req = await _client
-        .postUrl(Uri.parse('$_base/v1/memories/search'))
+    final req = await _client.postUrl(Uri.parse('$_base/v1/memories/search'))
       ..headers.contentType = ContentType.json
       ..headers.set('Authorization', 'Bearer $_apiKey')
       ..write(jsonEncode({'query': query, 'limit': k}));
@@ -438,11 +447,11 @@ class ChromaMemoryProvider implements MemoryProvider {
     this.apiKey = '',
     HttpClient? client,
     this.timeout = const Duration(seconds: 10),
-  })  : name = 'chroma:$collection',
-        _base = baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl,
-        _client = client ?? HttpClient();
+  }) : name = 'chroma:$collection',
+       _base = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl,
+       _client = client ?? HttpClient();
 
   @override
   final String name;
@@ -480,12 +489,15 @@ class ChromaMemoryProvider implements MemoryProvider {
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode >= 400) {
       throw HttpException(
-          'chroma collection resolve failed: HTTP ${res.statusCode}');
+        'chroma collection resolve failed: HTTP ${res.statusCode}',
+      );
     }
     final decoded = jsonDecode(body);
     final id = decoded is Map ? decoded['id']?.toString() : null;
     if (id == null || id.isEmpty) {
-      throw const HttpException('chroma collection resolve: id tidak ditemukan');
+      throw const HttpException(
+        'chroma collection resolve: id tidak ditemukan',
+      );
     }
     _collectionId = id;
     return id;
@@ -500,14 +512,16 @@ class ChromaMemoryProvider implements MemoryProvider {
         .timeout(timeout);
     _auth(req);
     req.headers.contentType = ContentType.json;
-    req.write(jsonEncode({
-      'ids': [docId],
-      'documents': [record.text],
-      if (record.tags.isNotEmpty)
-        'metadatas': [
-          {'tags': record.tags},
-        ],
-    }));
+    req.write(
+      jsonEncode({
+        'ids': [docId],
+        'documents': [record.text],
+        if (record.tags.isNotEmpty)
+          'metadatas': [
+            {'tags': record.tags},
+          ],
+      }),
+    );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -527,10 +541,12 @@ class ChromaMemoryProvider implements MemoryProvider {
         .timeout(timeout);
     _auth(req);
     req.headers.contentType = ContentType.json;
-    req.write(jsonEncode({
-      'query_texts': [query],
-      'n_results': k,
-    }));
+    req.write(
+      jsonEncode({
+        'query_texts': [query],
+        'n_results': k,
+      }),
+    );
     final res = await req.close().timeout(timeout);
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode >= 400) {
@@ -559,16 +575,18 @@ class ChromaMemoryProvider implements MemoryProvider {
       final dist = firstDist != null && i < firstDist.length
           ? (firstDist[i] as num?)?.toDouble()
           : null;
-      out.add(MemoryRecord(
-        id: firstIds != null && i < firstIds.length
-            ? (firstIds[i]?.toString() ?? '')
-            : '',
-        text: text,
-        // Jarak kosinus Chroma: kecil = mirip. Konversi jujur ke skor
-        // kesamaan 0..1; tanpa jarak → 0.0 (tidak mengklaim skor).
-        score: dist == null ? 0.0 : (1.0 - dist).clamp(0.0, 1.0),
-        ownerKey: ownerKey,
-      ));
+      out.add(
+        MemoryRecord(
+          id: firstIds != null && i < firstIds.length
+              ? (firstIds[i]?.toString() ?? '')
+              : '',
+          text: text,
+          // Jarak kosinus Chroma: kecil = mirip. Konversi jujur ke skor
+          // kesamaan 0..1; tanpa jarak → 0.0 (tidak mengklaim skor).
+          score: dist == null ? 0.0 : (1.0 - dist).clamp(0.0, 1.0),
+          ownerKey: ownerKey,
+        ),
+      );
     }
     return out;
   }
@@ -581,9 +599,11 @@ class ChromaMemoryProvider implements MemoryProvider {
         .timeout(timeout);
     _auth(req);
     req.headers.contentType = ContentType.json;
-    req.write(jsonEncode({
-      'ids': [id],
-    }));
+    req.write(
+      jsonEncode({
+        'ids': [id],
+      }),
+    );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -621,12 +641,12 @@ class QdrantMemoryProvider implements MemoryProvider {
     this.apiKey = '',
     HttpClient? client,
     this.timeout = const Duration(seconds: 15),
-  })  : _embed = embed,
-        name = 'qdrant:$collection',
-        _base = baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl,
-        _client = client ?? HttpClient();
+  }) : _embed = embed,
+       name = 'qdrant:$collection',
+       _base = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl,
+       _client = client ?? HttpClient();
 
   @override
   final String name;
@@ -668,18 +688,22 @@ class QdrantMemoryProvider implements MemoryProvider {
       Uri.parse('$_base/collections/$collection'),
     );
     if (existing == null) {
-      final req =
-          await _client.putUrl(Uri.parse('$_base/collections/$collection'));
+      final req = await _client.putUrl(
+        Uri.parse('$_base/collections/$collection'),
+      );
       _auth(req);
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({
-        'vectors': {'size': dim, 'distance': 'Cosine'},
-      }));
+      req.write(
+        jsonEncode({
+          'vectors': {'size': dim, 'distance': 'Cosine'},
+        }),
+      );
       final res = await req.close().timeout(timeout);
       await res.drain<void>();
       if (res.statusCode >= 400) {
         throw HttpException(
-            'qdrant buat collection gagal: HTTP ${res.statusCode}');
+          'qdrant buat collection gagal: HTTP ${res.statusCode}',
+        );
       }
     }
     _collectionReady = true;
@@ -689,8 +713,9 @@ class QdrantMemoryProvider implements MemoryProvider {
     final vector = await _embed(text);
     if (vector.isEmpty) {
       throw HttpException(
-          'qdrant embed kosong untuk teks (${text.length} char) — '
-          'menolak simpan/cari tanpa vektor (fail-closed)');
+        'qdrant embed kosong untuk teks (${text.length} char) — '
+        'menolak simpan/cari tanpa vektor (fail-closed)',
+      );
     }
     return vector;
   }
@@ -704,20 +729,22 @@ class QdrantMemoryProvider implements MemoryProvider {
         .timeout(timeout);
     _auth(req);
     req.headers.contentType = ContentType.json;
-    req.write(jsonEncode({
-      'points': [
-        {
-          'id': _uuid.v4(),
-          'vector': vector,
-          'payload': {
-            'record_id': record.id,
-            'text': record.text,
-            'owner_key': record.ownerKey,
-            if (record.tags.isNotEmpty) 'tags': record.tags,
+    req.write(
+      jsonEncode({
+        'points': [
+          {
+            'id': _uuid.v4(),
+            'vector': vector,
+            'payload': {
+              'record_id': record.id,
+              'text': record.text,
+              'owner_key': record.ownerKey,
+              if (record.tags.isNotEmpty) 'tags': record.tags,
+            },
           },
-        },
-      ],
-    }));
+        ],
+      }),
+    );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
@@ -738,17 +765,22 @@ class QdrantMemoryProvider implements MemoryProvider {
         .timeout(timeout);
     _auth(req);
     req.headers.contentType = ContentType.json;
-    req.write(jsonEncode({
-      'query': vector,
-      'limit': k,
-      'with_payload': true,
-      if (ownerKey != null)
-        'filter': {
-          'must': [
-            {'key': 'owner_key', 'match': {'value': ownerKey}},
-          ],
-        },
-    }));
+    req.write(
+      jsonEncode({
+        'query': vector,
+        'limit': k,
+        'with_payload': true,
+        if (ownerKey != null)
+          'filter': {
+            'must': [
+              {
+                'key': 'owner_key',
+                'match': {'value': ownerKey},
+              },
+            ],
+          },
+      }),
+    );
     final res = await req.close().timeout(timeout);
     final body = await res.transform(utf8.decoder).join();
     if (res.statusCode >= 400) {
@@ -757,8 +789,7 @@ class QdrantMemoryProvider implements MemoryProvider {
     final decoded = jsonDecode(body);
     if (decoded is! Map) return const [];
     final result = decoded['result'];
-    final points =
-        result is Map ? result['points'] : null;
+    final points = result is Map ? result['points'] : null;
     if (points is! List) return const [];
     final out = <MemoryRecord>[];
     for (final p in points) {
@@ -768,17 +799,19 @@ class QdrantMemoryProvider implements MemoryProvider {
       final text = payload['text'];
       if (text is! String || text.isEmpty) continue;
       final score = (p['score'] as num?)?.toDouble();
-      out.add(MemoryRecord(
-        // id asli dari payload record_id; tanpa itu kosong (jujur).
-        id: payload['record_id']?.toString() ?? '',
-        text: text,
-        // Skor Qdrant Cosine sudah berupa similarity; clamp 0..1 jujur.
-        score: score == null ? 0.0 : score.clamp(0.0, 1.0),
-        ownerKey: payload['owner_key']?.toString(),
-        tags: payload['tags'] is List
-            ? [for (final t in payload['tags'] as List) t.toString()]
-            : const [],
-      ));
+      out.add(
+        MemoryRecord(
+          // id asli dari payload record_id; tanpa itu kosong (jujur).
+          id: payload['record_id']?.toString() ?? '',
+          text: text,
+          // Skor Qdrant Cosine sudah berupa similarity; clamp 0..1 jujur.
+          score: score == null ? 0.0 : score.clamp(0.0, 1.0),
+          ownerKey: payload['owner_key']?.toString(),
+          tags: payload['tags'] is List
+              ? [for (final t in payload['tags'] as List) t.toString()]
+              : const [],
+        ),
+      );
       if (out.length >= k) break;
     }
     return out;
@@ -786,19 +819,31 @@ class QdrantMemoryProvider implements MemoryProvider {
 
   @override
   Future<void> forget(String id) async {
-    await _ensureCollection(1);
+    // Jangan buat collection sebagai efek samping penghapusan: bila
+    // collection belum ada, memanggil _ensureCollection akan membuatnya
+    // dengan dimensi vektor palsu (1) dan upsert berikutnya dengan dimensi
+    // asli gagal 400. Collection absen → tidak ada yang bisa dihapus.
+    final existing = await _getJson(
+      Uri.parse('$_base/collections/$collection'),
+    );
+    if (existing == null) return;
     final req = await _client
         .postUrl(Uri.parse('$_base/collections/$collection/points/delete'))
         .timeout(timeout);
     _auth(req);
     req.headers.contentType = ContentType.json;
-    req.write(jsonEncode({
-      'filter': {
-        'must': [
-          {'key': 'record_id', 'match': {'value': id}},
-        ],
-      },
-    }));
+    req.write(
+      jsonEncode({
+        'filter': {
+          'must': [
+            {
+              'key': 'record_id',
+              'match': {'value': id},
+            },
+          ],
+        },
+      }),
+    );
     final res = await req.close().timeout(timeout);
     await res.drain<void>();
     if (res.statusCode >= 400) {
