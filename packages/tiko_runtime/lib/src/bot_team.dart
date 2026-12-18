@@ -94,16 +94,17 @@ class BotTeamStore {
     await for (final entity in dir.list()) {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       try {
-        final json =
-            jsonDecode(await entity.readAsString()) as Map<String, dynamic>;
-        final doc = BotTeamDoc.fromJson(json);
+        final decoded = jsonDecode(await entity.readAsString());
+        if (decoded is! Map<String, dynamic>) continue;
+        final doc = BotTeamDoc.fromJson(decoded);
         if (doc.id.isEmpty || doc.members.isEmpty) {
           // Tim tanpa anggota tidak bisa jalan: abaikan, jangan crash.
           continue;
         }
         _teams[doc.id] = doc;
-      } on FormatException {
-        // Skip file korup; store harus tetap bisa jalan.
+      } catch (_) {
+        // Skip file korup/tak terbaca (JSON bukan map, rusak, atau IO error);
+        // store harus tetap bisa jalan.
       }
     }
   }
@@ -176,9 +177,10 @@ class BotTeamStore {
     final file = File(p.join(runsDir, '$name.json'));
     if (!await file.exists()) return null;
     try {
-      return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-    } on FormatException {
-      return null;
+      final decoded = jsonDecode(await file.readAsString());
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null; // best-effort: file korup/tak terbaca → laporan dilewati
     }
   }
 }

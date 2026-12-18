@@ -66,6 +66,7 @@ void main() {
       await dir.create(recursive: true);
       await File(p.join(dir.path, 'rusak.json'))
           .writeAsString('{ini bukan json');
+      await File(p.join(dir.path, 'bukan-map.json')).writeAsString('[1,2,3]');
       final store = BotTeamStore(dataDir: tmp.path);
       await store.load();
       expect(store.list(), isEmpty);
