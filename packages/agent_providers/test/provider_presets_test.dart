@@ -39,11 +39,38 @@ void main() {
         expect(preset, isNotNull, reason: 'preset $id harus ada');
         expect(preset!.baseUrl, baseUrl);
         expect(preset.transport, 'chat_completions');
-        expect(preset.defaultModel, isNull,
-            reason: 'preset lokal tanpa model default — model diisi user');
+        expect(
+          preset.defaultModel,
+          isNull,
+          reason: 'preset lokal tanpa model default — model diisi user',
+        );
       });
       // alias dash-underscore sama seperti preset lain
       expect(findProviderPreset('mlx-lm')!.id, 'mlx_lm');
+    });
+
+    test('preset router open source self-hosted tersedia', () {
+      const expected = <String, String>{
+        '9router': 'http://127.0.0.1:20128/v1',
+        'bifrost': 'http://127.0.0.1:8080/v1',
+        'portkey_gateway': 'http://127.0.0.1:8787/v1',
+        'agentgateway': 'http://127.0.0.1:3000/v1',
+        'new_api': 'http://127.0.0.1:3000/v1',
+      };
+      expected.forEach((id, baseUrl) {
+        final preset = findProviderPreset(id);
+        expect(preset, isNotNull, reason: 'preset $id harus ada');
+        expect(preset!.baseUrl, baseUrl);
+        expect(preset.transport, 'chat_completions');
+        expect(
+          preset.defaultModel,
+          isNull,
+          reason: 'preset router tanpa model default — model diisi user',
+        );
+      });
+      // alias dash-underscore: type: new-api tetap resolve ke new_api
+      expect(findProviderPreset('new-api')!.id, 'new_api');
+      expect(findProviderPreset('portkey-gateway')!.id, 'portkey_gateway');
     });
 
     test('catalog mencakup 30+ preset', () {
@@ -95,10 +122,12 @@ void main() {
       );
 
       final events = await provider
-          .chat(const ChatRequest(
-        messages: [ChatMessage(role: 'user', content: 'halo')],
-        stream: false,
-      ))
+          .chat(
+            const ChatRequest(
+              messages: [ChatMessage(role: 'user', content: 'halo')],
+              stream: false,
+            ),
+          )
           .toList();
 
       expect(requests, 2);
