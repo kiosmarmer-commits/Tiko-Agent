@@ -7,6 +7,8 @@ import 'note_parser.dart';
 import 'vault_index.dart' show resolveTarget;
 import 'vault_scanner.dart';
 
+int _tmpSeq = 0;
+
 /// One wikilink in the editor together with its resolution result (FR-21).
 class EditorLink {
   const EditorLink(this.link, this.resolvedPath);
@@ -59,8 +61,7 @@ class VaultLinkResolver {
 
   List<ScannedNote> get notes => _notes;
 
-  String _basename(String path) =>
-      path.split(RegExp(r'[\\/]')).last;
+  String _basename(String path) => path.split(RegExp(r'[\\/]')).last;
 
   /// Resolves a link target the same way the index does, plus titles and
   /// aliases (FR-22).
@@ -185,7 +186,9 @@ class NoteEditor {
   Future<void> save() async {
     final target = File(p.join(vaultDir, _path));
     await target.parent.create(recursive: true);
-    final tmp = File('${target.path}.tmp');
+    final tmp = File(
+      '${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     await tmp.writeAsString(_text, flush: true);
     if (await target.exists()) {
       await target.delete();
