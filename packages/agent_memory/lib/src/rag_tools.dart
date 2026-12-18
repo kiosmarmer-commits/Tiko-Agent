@@ -171,6 +171,28 @@ class DocsIngestTool implements Tool {
         isError: true,
       );
     }
+    // Fail-closed: p.normalize tidak me-resolve symlink — selesaikan agar
+    // tautan di dalam workspace yang menunjuk keluar ikut ditolak.
+    final String resolved;
+    try {
+      resolved = File(target).existsSync()
+          ? File(target).resolveSymbolicLinksSync()
+          : Directory(target).resolveSymbolicLinksSync();
+    } catch (e) {
+      return ToolResult(
+        callId: '',
+        content: jsonEncode({'error': 'path tidak dapat diselesaikan: $e'}),
+        isError: true,
+      );
+    }
+    if (resolved != root && !resolved.startsWith('$root${p.separator}')) {
+      return ToolResult(
+        callId: '',
+        content:
+            jsonEncode({'error': 'path di luar workspace ditolak: $resolved'}),
+        isError: true,
+      );
+    }
 
     final files = <File>[];
     if (File(target).existsSync()) {
