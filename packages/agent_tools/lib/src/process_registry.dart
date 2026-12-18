@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:io' as self show pid;
 
+int _tmpSeq = 0;
+
 /// Registry proses background (Hermes `terminal(background=true)`): proses
 /// jangka panjang diluncurkan tanpa memblokir turn, outputnya ditampung
 /// rolling buffer (~200KB), lalu dipantau lewat aksi poll/log/wait/kill.
@@ -114,8 +116,7 @@ class BackgroundProcess {
     _bufferDirty = true;
     if (_buffer.length > maxBufferChars) {
       final text = _buffer.toString();
-      final trimmed =
-          text.substring(text.length - maxBufferChars);
+      final trimmed = text.substring(text.length - maxBufferChars);
       final nl = trimmed.indexOf('\n');
       _buffer
         ..clear()
@@ -128,22 +129,23 @@ class BackgroundProcess {
   static const maxBufferChars = 200000;
 
   Map<String, dynamic> toCheckpointJson() => {
-        'id': id,
-        'command': command,
-        'pid': pid,
-        'started_at': startedAt.toUtc().toIso8601String(),
-        'exit_code': exitCode,
-        'exit_note': exitNote,
-        'buffer': _buffer.toString(),
-        'polled_cursor': _polledCursor,
-      };
+    'id': id,
+    'command': command,
+    'pid': pid,
+    'started_at': startedAt.toUtc().toIso8601String(),
+    'exit_code': exitCode,
+    'exit_note': exitNote,
+    'buffer': _buffer.toString(),
+    'polled_cursor': _polledCursor,
+  };
 
   static BackgroundProcess fromCheckpointJson(Map<dynamic, dynamic> j) {
     final bp = BackgroundProcess(
       id: j['id']?.toString() ?? '',
       command: j['command']?.toString() ?? '',
       pid: (j['pid'] as num?)?.toInt() ?? 0,
-      startedAt: DateTime.tryParse(j['started_at']?.toString() ?? '') ??
+      startedAt:
+          DateTime.tryParse(j['started_at']?.toString() ?? '') ??
           DateTime.now().toUtc(),
       exitCode: (j['exit_code'] as num?)?.toInt(),
       exitNote: j['exit_note']?.toString(),
@@ -202,17 +204,20 @@ class ProcessRegistry {
       startedAt: DateTime.now().toUtc(),
     ).._process = proc;
     _processes[id] = bp;
-    final stdoutSub =
-        proc.stdout.transform(utf8.decoder).listen(bp._append);
+    final stdoutSub = proc.stdout.transform(utf8.decoder).listen(bp._append);
     final stderrSub = proc.stderr
         .transform(utf8.decoder)
         .listen((s) => bp._append('[stderr] $s'));
-    bp._outputClosed =
-        Future.wait<void>([stdoutSub.asFuture<void>(), stderrSub.asFuture<void>()]);
-    unawaited(proc.exitCode.then((code) {
-      bp.exitCode = code;
-      bp._append('\n[exited: code $code]\n');
-    }));
+    bp._outputClosed = Future.wait<void>([
+      stdoutSub.asFuture<void>(),
+      stderrSub.asFuture<void>(),
+    ]);
+    unawaited(
+      proc.exitCode.then((code) {
+        bp.exitCode = code;
+        bp._append('\n[exited: code $code]\n');
+      }),
+    );
     await checkpoint();
     return bp;
   }
@@ -250,7 +255,9 @@ class ProcessRegistry {
     try {
       final file = File(checkpointPath);
       await file.parent.create(recursive: true);
-      final tmp = File('${file.path}.tmp');
+      final tmp = File(
+        '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+      );
       await tmp.writeAsString(
         jsonEncode({
           'saved_at': DateTime.now().toUtc().toIso8601String(),
@@ -299,7 +306,16 @@ class BackgroundProcessTool implements Tool {
       'properties': {
         'action': {
           'type': 'string',
-          'enum': ['start', 'poll', 'log', 'wait', 'kill', 'list', 'ps', 'kill_pid'],
+          'enum': [
+            'start',
+            'poll',
+            'log',
+            'wait',
+            'kill',
+            'list',
+            'ps',
+            'kill_pid',
+          ],
         },
         'id': {
           'type': 'string',
@@ -351,7 +367,8 @@ class BackgroundProcessTool implements Tool {
           );
           return ToolResult(
             callId: '',
-            content: 'started ${bp.id} (pid ${bp.pid}): ${bp.command}\n'
+            content:
+                'started ${bp.id} (pid ${bp.pid}): ${bp.command}\n'
                 'Pantau dengan action=poll id=${bp.id}.',
           );
         } catch (e) {
@@ -390,7 +407,10 @@ class BackgroundProcessTool implements Tool {
             final status = await bp.wait(
               timeout: Duration(seconds: timeoutSec.clamp(1, 120)),
             );
-            return ToolResult(callId: '', content: _cap('$status\n${bp.log()}'));
+            return ToolResult(
+              callId: '',
+              content: _cap('$status\n${bp.log()}'),
+            );
           case 'kill':
             await bp.kill();
             await registry.checkpoint();
@@ -415,8 +435,7 @@ class BackgroundProcessTool implements Tool {
 
   /// Daftar proses background yang terdaftar di registry ini.
   String _registryList() {
-    final all = registry.all.toList()
-      ..sort((a, b) => a.id.compareTo(b.id));
+    final all = registry.all.toList()..sort((a, b) => a.id.compareTo(b.id));
     if (all.isEmpty) return '(tidak ada proses background terdaftar)';
     final buf = StringBuffer('id\tpid\tstatus\tcommand');
     for (final bp in all.take(100)) {
@@ -426,7 +445,8 @@ class BackgroundProcessTool implements Tool {
           : bp.command;
       buf.write('${bp.id}\t${bp.pid}\t${bp.status}\t$cmd');
     }
-    if (all.length > 100) buf.writeln('\n… ${all.length - 100} entri lain dipotong');
+    if (all.length > 100)
+      buf.writeln('\n… ${all.length - 100} entri lain dipotong');
     return buf.toString();
   }
 
@@ -436,8 +456,9 @@ class BackgroundProcessTool implements Tool {
     if (!Platform.isLinux) {
       return 'ps hanya didukung di Linux (/proc tidak tersedia)';
     }
-    final nameFilter =
-        ((args['name_filter'] as String?) ?? '').trim().toLowerCase();
+    final nameFilter = ((args['name_filter'] as String?) ?? '')
+        .trim()
+        .toLowerCase();
     final sortBy = ((args['sort_by'] as String?) ?? 'mem').trim().toLowerCase();
     var limit = (args['limit'] as num?)?.toInt() ?? 30;
     if (limit < 1) limit = 1;
@@ -477,9 +498,11 @@ class BackgroundProcessTool implements Tool {
     for (final r in rows.take(limit)) {
       buf.writeln();
       final cmd = r.cmd.length > 100 ? '${r.cmd.substring(0, 100)}…' : r.cmd;
-      buf.write('${r.pid}\t${r.name}\t${r.status}\t'
-          '${(r.memBytes / (1024 * 1024)).toStringAsFixed(1)}\t'
-          '${r.cpuSeconds.toStringAsFixed(1)}\t$cmd');
+      buf.write(
+        '${r.pid}\t${r.name}\t${r.status}\t'
+        '${(r.memBytes / (1024 * 1024)).toStringAsFixed(1)}\t'
+        '${r.cpuSeconds.toStringAsFixed(1)}\t$cmd',
+      );
     }
     if (rows.isEmpty) buf.writeln('\n(tidak ada proses cocok)');
     return buf.toString();
@@ -503,7 +526,9 @@ class BackgroundProcessTool implements Tool {
         isError: true,
       );
     }
-    final signalName = ((args['signal'] as String?) ?? 'TERM').trim().toUpperCase();
+    final signalName = ((args['signal'] as String?) ?? 'TERM')
+        .trim()
+        .toUpperCase();
     final signal = switch (signalName) {
       'KILL' => ProcessSignal.sigkill,
       'INT' => ProcessSignal.sigint,
@@ -519,7 +544,9 @@ class BackgroundProcessTool implements Tool {
     final ok = Process.killPid(pid, signal);
     return ToolResult(
       callId: '',
-      content: ok ? 'sinyal $signalName dikirim ke $pid' : 'gagal kirim sinyal ke $pid',
+      content: ok
+          ? 'sinyal $signalName dikirim ke $pid'
+          : 'gagal kirim sinyal ke $pid',
       isError: !ok,
     );
   }

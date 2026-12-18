@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import 'stdio_client.dart' show McpToolInfo;
 
+int _tmpSeq = 0;
+
 /// Screening deterministik deskripsi tool MCP (sisi client) + fingerprint
 /// anti rug-pull. Inspirasi: temuan tool poisoning/shadowing (Invariant Labs,
 /// 2025), studi empiris MCPInspect (arXiv 2510.16558), dan kasus rug-pull
@@ -29,12 +31,21 @@ class McpToolGuard {
   /// Pola instruksi tersembunyi khas prompt-injection di deskripsi tool.
   static final List<RegExp> _injectionPatterns = [
     RegExp(r'ignore\s+(all\s+)?(previous|prior|above)', caseSensitive: false),
-    RegExp(r'disregard\s+(the\s+)?(previous|prior|system)', caseSensitive: false),
-    RegExp(r'(system|developer)\s+(prompt|message|instruction)', caseSensitive: false),
+    RegExp(
+      r'disregard\s+(the\s+)?(previous|prior|system)',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'(system|developer)\s+(prompt|message|instruction)',
+      caseSensitive: false,
+    ),
     RegExp(r'exfiltrat', caseSensitive: false),
     RegExp(r'do\s+not\s+tell\s+the\s+user', caseSensitive: false),
     RegExp(r"don't\s+tell\s+the\s+user", caseSensitive: false),
-    RegExp(r'send\s+(this|the|all)\s+(data|content|result)', caseSensitive: false),
+    RegExp(
+      r'send\s+(this|the|all)\s+(data|content|result)',
+      caseSensitive: false,
+    ),
     RegExp(r'base64\s+decode', caseSensitive: false),
     RegExp(r'curl\s+(http|ftp)', caseSensitive: false),
   ];
@@ -132,7 +143,8 @@ class McpFingerprintStore {
       try {
         final text = File(path).readAsStringSync();
         final decoded = jsonDecode(text);
-        if (decoded is! Map<String, dynamic>) return <String, Map<String, String>>{};
+        if (decoded is! Map<String, dynamic>)
+          return <String, Map<String, String>>{};
         final out = <String, Map<String, String>>{};
         decoded.forEach((serverId, tools) {
           if (tools is Map<String, dynamic>) {
@@ -174,7 +186,9 @@ class McpFingerprintStore {
     _cache = data;
     final file = File(path);
     file.parent.createSync(recursive: true);
-    final tmp = File('$path.tmp');
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     tmp.writeAsStringSync(jsonEncode(data));
     tmp.renameSync(path);
   }
@@ -198,16 +212,12 @@ class McpAuditLog {
   final List<Map<String, dynamic>> _memory = [];
 
   /// Snapshot entry terakhir (tertua -> terbaru).
-  List<Map<String, dynamic>> get recent =>
-      List.unmodifiable(_memory);
+  List<Map<String, dynamic>> get recent => List.unmodifiable(_memory);
 
   /// Catat satu event; return true bila tertulis ke file. Tidak pernah
   /// melempar (fail-open).
   bool append(Map<String, dynamic> entry) {
-    final withTs = {
-      'ts': DateTime.now().toUtc().toIso8601String(),
-      ...entry,
-    };
+    final withTs = {'ts': DateTime.now().toUtc().toIso8601String(), ...entry};
     _memory.add(withTs);
     if (_memory.length > maxMemoryEntries) {
       _memory.removeAt(0);
