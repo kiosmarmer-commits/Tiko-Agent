@@ -49,6 +49,8 @@ export 'src/http_request.dart';
 export 'src/download_file.dart';
 export 'src/ftp_transfer.dart';
 export 'src/ssh_transfer.dart';
+export 'src/zip_archive.dart';
+export 'src/archive_external.dart';
 export 'src/webhook_post_tool.dart';
 export 'src/deferred_tools.dart';
 export 'src/file_ops_tools.dart';

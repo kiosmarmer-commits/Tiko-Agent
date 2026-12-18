@@ -50,7 +50,8 @@ class _IngestLimits {
 bool _isZipAttachment(String name, String? mime) {
   final m = (mime ?? '').toLowerCase().trim();
   final lname = name.toLowerCase();
-  return m == 'application/zip' || m == 'application/x-zip-compressed' ||
+  return m == 'application/zip' ||
+      m == 'application/x-zip-compressed' ||
       lname.endsWith('.zip');
 }
 
@@ -273,11 +274,23 @@ class _ZipExtraction {
 /// bila ekstraksi gagal total; catatan batas ada di [note].
 _ZipExtraction? _extractZipSafe(File zipFile, Directory destDir) {
   try {
-    final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
+    final bytes = zipFile.readAsBytesSync();
+    // Decoder archive 4.x tidak lagi melempar exception untuk input sampah
+    // (mengembalikan arsip kosong, fail-open) — validasi signature manual.
+    if (bytes.length < 4 ||
+        bytes[0] != 0x50 ||
+        bytes[1] != 0x4B ||
+        (bytes[2] != 3 && bytes[2] != 5 && bytes[2] != 7)) {
+      return null;
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
     final files = archive.where((e) => e.isFile).toList();
     if (files.isEmpty) {
       return _ZipExtraction(
-        entries: 0, listing: const [], truncated: false, note: '(arsip kosong)',
+        entries: 0,
+        listing: const [],
+        truncated: false,
+        note: '(arsip kosong)',
       );
     }
     var total = 0;
@@ -291,8 +304,10 @@ _ZipExtraction? _extractZipSafe(File zipFile, Directory destDir) {
         break;
       }
       final unsafe =
-          entry.name.startsWith('/') || entry.name.startsWith(r'\') ||
-          entry.name.contains('..') || p.isAbsolute(entry.name);
+          entry.name.startsWith('/') ||
+          entry.name.startsWith(r'\') ||
+          entry.name.contains('..') ||
+          p.isAbsolute(entry.name);
       if (unsafe) {
         listing.add('[DITOLAK: ${entry.name}]');
         continue;
@@ -310,8 +325,7 @@ _ZipExtraction? _extractZipSafe(File zipFile, Directory destDir) {
         continue;
       }
       final targetPath = p.normalize(p.join(destDir.path, entry.name));
-      if (!p.isWithin(destDir.path, targetPath) &&
-          targetPath != destDir.path) {
+      if (!p.isWithin(destDir.path, targetPath) && targetPath != destDir.path) {
         truncated = true;
         listing.add('[DITOLAK: ${entry.name}]');
         continue;
@@ -327,12 +341,15 @@ _ZipExtraction? _extractZipSafe(File zipFile, Directory destDir) {
     }
     final note = truncated
         ? '(ekstraksi berhenti di batas aman: maks '
-            '${_IngestLimits.zipMaxEntries} entry / '
-            '${_IngestLimits.zipMaxTotalBytes ~/ (1024 * 1024)} MiB)'
+              '${_IngestLimits.zipMaxEntries} entry / '
+              '${_IngestLimits.zipMaxTotalBytes ~/ (1024 * 1024)} MiB)'
         : '';
     return _ZipExtraction(
       entries: written,
-      listing: listing.sublist(0, listing.length.clamp(0, _IngestLimits.listingEntries)),
+      listing: listing.sublist(
+        0,
+        listing.length.clamp(0, _IngestLimits.listingEntries),
+      ),
       truncated: truncated,
       note: note,
     );
