@@ -49,10 +49,12 @@ class VaultWatcher {
         };
         previous = current;
         if (changed.isNotEmpty) {
-          controller.add(VaultWatchBatch(
-            paths: changed.toList()..sort(),
-            at: DateTime.now(),
-          ));
+          controller.add(
+            VaultWatchBatch(
+              paths: changed.toList()..sort(),
+              at: DateTime.now(),
+            ),
+          );
         }
       } catch (error, stackTrace) {
         controller.addError(error, stackTrace);
@@ -63,7 +65,14 @@ class VaultWatcher {
 
     controller = StreamController<VaultWatchBatch>(
       onListen: () async {
-        previous = await snapshot();
+        try {
+          previous = await snapshot();
+        } catch (error, stackTrace) {
+          // Snapshot awal gagal (mis. vault sedang dibersihkan) — jangan
+          // jadi unhandled async error; laporkan ke stream dan lanjut kosong.
+          controller.addError(error, stackTrace);
+          previous = {};
+        }
         timer = Timer.periodic(interval, (_) => tick());
       },
       onPause: () => timer?.cancel(),
@@ -78,12 +87,19 @@ class VaultWatcher {
 
   Future<Map<String, ({int mtimeNs, int size})>> snapshot() async {
     final result = <String, ({int mtimeNs, int size})>{};
-    await for (final entity
-        in Directory(vaultDir).list(recursive: true, followLinks: false)) {
+    await for (final entity in Directory(
+      vaultDir,
+    ).list(recursive: true, followLinks: false)) {
       if (entity is! File || !entity.path.endsWith('.md')) continue;
       final relative = relativeNotePath(entity.path);
       if (relative == null) continue;
-      final stat = await entity.stat();
+      // File bisa terhapus di antara list dan stat — lewati saja.
+      FileStat stat;
+      try {
+        stat = await entity.stat();
+      } on FileSystemException {
+        continue;
+      }
       result[relative] = (
         mtimeNs: stat.modified.millisecondsSinceEpoch * 1000000,
         size: stat.size,
