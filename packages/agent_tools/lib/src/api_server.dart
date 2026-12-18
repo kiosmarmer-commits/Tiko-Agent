@@ -316,7 +316,10 @@ class ApiServer {
     this.onError,
   });
 
-  final ApiServerConfig config;
+  /// Config aktif. Mutable (bukan final) agar tool `configure`/`start`
+  /// dengan override host/port dapat menerapkannya sebelum bind — config
+  /// hanya dibaca saat [start] dan saat menangani request.
+  ApiServerConfig config;
   final AgentLoop? agentLoop;
   final List<ApiRoute> routes;
   final List<Middleware> middleware;
@@ -940,9 +943,11 @@ class ApiServerTool implements Tool {
     );
   }
 
-  /// Update server config from tool arguments
+  /// Update server config from tool arguments. Hasilnya diterapkan ke
+  /// server (sebelumnya config baru dibuat lalu dibuang — override
+  /// host/port/token dari model tidak pernah ber efek).
   ApiServerConfig _updateConfigFromArgs(Map<String, dynamic> args) {
-    return ApiServerConfig(
+    final updated = ApiServerConfig(
       enabled: true,
       host: args['host'] as String? ?? _server.config.host,
       port: args['port'] as int? ?? _server.config.port,
@@ -951,6 +956,8 @@ class ApiServerTool implements Tool {
       enableSwagger: args['enableSwagger'] as bool? ?? _server.config.enableSwagger,
       timeoutSeconds: args['timeout'] as int? ?? _server.config.timeoutSeconds,
     );
+    _server.config = updated;
+    return updated;
   }
 }
 
