@@ -36,22 +36,22 @@ class RagChunk {
   final Map<String, Object?> meta;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'doc_id': docId,
-        'text': text,
-        'index': index,
-        'meta': meta,
-      };
+    'id': id,
+    'doc_id': docId,
+    'text': text,
+    'index': index,
+    'meta': meta,
+  };
 
   factory RagChunk.fromJson(Map<String, dynamic> json) => RagChunk(
-        id: json['id'] as String? ?? '',
-        docId: json['doc_id'] as String? ?? '',
-        text: json['text'] as String? ?? '',
-        index: json['index'] as int? ?? 0,
-        meta: json['meta'] is Map
-            ? Map<String, Object?>.from(json['meta'] as Map)
-            : const {},
-      );
+    id: json['id'] as String? ?? '',
+    docId: json['doc_id'] as String? ?? '',
+    text: json['text'] as String? ?? '',
+    index: json['index'] as int? ?? 0,
+    meta: json['meta'] is Map
+        ? Map<String, Object?>.from(json['meta'] as Map)
+        : const {},
+  );
 }
 
 /// Paragraph-aware recursive chunker with overlap. Splits on blank lines
@@ -100,8 +100,7 @@ class RagChunker {
         }
         continue;
       }
-      if (buffer.isNotEmpty &&
-          buffer.length + para.length + 2 > targetChars) {
+      if (buffer.isNotEmpty && buffer.length + para.length + 2 > targetChars) {
         pieces.add(buffer.trim());
         buffer = '';
       }
@@ -116,13 +115,15 @@ class RagChunker {
     }
     final chunks = <RagChunk>[];
     for (var i = 0; i < pieces.length; i++) {
-      chunks.add(RagChunk(
-        id: '$docId#$i',
-        docId: docId,
-        text: pieces[i],
-        index: i,
-        meta: meta,
-      ));
+      chunks.add(
+        RagChunk(
+          id: '$docId#$i',
+          docId: docId,
+          text: pieces[i],
+          index: i,
+          meta: meta,
+        ),
+      );
     }
     return chunks;
   }
@@ -137,19 +138,38 @@ class QueryExpander {
   final int maxVariants;
 
   static const _stopwords = {
-    'yang', 'di', 'ke', 'dari', 'untuk', 'dan', 'atau', 'the', 'a', 'an',
-    'of', 'to', 'and', 'or', 'is', 'are', 'in', 'on', 'apa', 'bagaimana',
+    'yang',
+    'di',
+    'ke',
+    'dari',
+    'untuk',
+    'dan',
+    'atau',
+    'the',
+    'a',
+    'an',
+    'of',
+    'to',
+    'and',
+    'or',
+    'is',
+    'are',
+    'in',
+    'on',
+    'apa',
+    'bagaimana',
   };
 
   List<String> expand(String query) {
     final variants = <String>[query.trim()];
-    final words = query
-        .toLowerCase()
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((w) => w.length > 2 && !_stopwords.contains(w))
-        .toSet()
-        .toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
+    final words =
+        query
+            .toLowerCase()
+            .split(RegExp(r'[^a-z0-9]+'))
+            .where((w) => w.length > 2 && !_stopwords.contains(w))
+            .toSet()
+            .toList()
+          ..sort((a, b) => b.length.compareTo(a.length));
     final keywordVariant = words.join(' ');
     if (keywordVariant.isNotEmpty &&
         !variants.contains(keywordVariant) &&
@@ -393,6 +413,7 @@ class RagPipeline {
         return const [];
       }
       dedup.add(docId, text);
+      lastDedupSkip = null;
     }
     final chunks = chunker.chunk(docId, text, meta: meta);
     final embed = embedder;
@@ -421,6 +442,10 @@ class RagPipeline {
   }
 
   Future<void> remove(String docId) async {
+    // Dokumen juga dikeluarkan dari registry dedup: tanpa ini, re-ingest
+    // versi revisi dokumen yang sama dilewati sebagai "duplikat" dokumen
+    // lama yang sudah tidak ada.
+    dedup?.remove(docId);
     final ids = _chunks.values
         .where((c) => c.docId == docId)
         .map((c) => c.id)
@@ -514,9 +539,9 @@ class RagPipeline {
     // formula (fused + 0.1 * overlap) so behavior is unchanged.
     final queryEmbedding = await _safeEmbed(query);
     final denseUsed = queryEmbedding.isNotEmpty;
-    final rerankPool = ranked.take(
-      math.max(k, math.min(ranked.length, k * 3)),
-    ).toList();
+    final rerankPool = ranked
+        .take(math.max(k, math.min(ranked.length, k * 3)))
+        .toList();
     final reranked = <(String, double)>[];
     if (queryEmbedding.isNotEmpty) {
       // RAG-02 — re-embed on-demand: candidate tanpa cached vector
@@ -529,13 +554,12 @@ class RagPipeline {
             entry.key,
       ];
       if (missing.isNotEmpty) {
-        final vectors = await _mapBounded<String, List<double>>(
-          missing,
-          (String id) async {
-            final embedded = await _safeEmbed(_chunks[id]!.text);
-            return embedded;
-          },
-        );
+        final vectors = await _mapBounded<String, List<double>>(missing, (
+          String id,
+        ) async {
+          final embedded = await _safeEmbed(_chunks[id]!.text);
+          return embedded;
+        });
         for (var i = 0; i < missing.length; i++) {
           final v = vectors[i];
           if (v.isNotEmpty) {
@@ -549,8 +573,7 @@ class RagPipeline {
         final chunk = _chunks[entry.key];
         if (chunk == null) continue;
         final chunkVec = _chunkVectors[entry.key];
-        final fusedNorm =
-            1.0 - (pos / math.max(1, rerankPool.length));
+        final fusedNorm = 1.0 - (pos / math.max(1, rerankPool.length));
         final semantic = chunkVec == null
             ? 0.0
             : math.max(0.0, _cosine(queryEmbedding, chunkVec));

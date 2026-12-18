@@ -9,13 +9,15 @@ import 'package:uuid/uuid.dart';
 import 'drift_schema.dart';
 import 'sqlite_loader.dart';
 import 'sqlite_vec_index.dart';
+import 'vector_index.dart';
 
 /// SQLite + FTS5 MemoryStore (AGD-04). Falls back if native lib missing.
 ///
 /// Retrieval fuses FTS5 BM25 and vector cosine rankings with Reciprocal Rank
 /// Fusion (FR-10 / ALG-03), matching the fusion already used by
 /// [InMemoryStore] and [PersistentMemoryStore].
-class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
+class SqliteMemoryStore
+    implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
   SqliteMemoryStore._(this.db, {this.vectorIndex, this.embedder});
 
   final Database db;
@@ -72,26 +74,28 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
         'CREATE TRIGGER IF NOT EXISTS facts_fts_ai AFTER INSERT ON facts '
         'BEGIN '
         'INSERT INTO facts_fts(rowid, text) VALUES (new.rowid, new.text); '
-        'END');
+        'END',
+      );
       db.execute(
         'CREATE TRIGGER IF NOT EXISTS facts_fts_ad AFTER DELETE ON facts '
         'BEGIN '
         "INSERT INTO facts_fts(facts_fts, rowid, text) "
         "VALUES('delete', old.rowid, old.text); "
-        'END');
+        'END',
+      );
       db.execute(
         'CREATE TRIGGER IF NOT EXISTS facts_fts_au AFTER UPDATE OF text ON facts '
         'BEGIN '
         "INSERT INTO facts_fts(facts_fts, rowid, text) "
         "VALUES('delete', old.rowid, old.text); "
         'INSERT INTO facts_fts(rowid, text) VALUES (new.rowid, new.text); '
-        'END');
+        'END',
+      );
       final active = db.select(
         "SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger' "
         "AND name IN ('facts_fts_ai', 'facts_fts_ad', 'facts_fts_au')",
       );
-      _ftsTriggersActive =
-          (active.first['n'] as int? ?? 0) == 3;
+      _ftsTriggersActive = (active.first['n'] as int? ?? 0) == 3;
     } catch (_) {
       _ftsTriggersActive = false; // FTS5 mungkin tidak tersedia — manual sync.
     }
@@ -140,8 +144,12 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       final newImp = f.importance > imp ? f.importance : imp;
       // Bi-temporal (F25): validity lama dipertahankan kecuali fakta baru
       // membawanya eksplisit — dedupe tidak boleh menghapus riwayat.
-      final exFrom = DateTime.tryParse(existing.first['valid_from']?.toString() ?? '')?.toUtc();
-      final exUntil = DateTime.tryParse(existing.first['valid_until']?.toString() ?? '')?.toUtc();
+      final exFrom = DateTime.tryParse(
+        existing.first['valid_from']?.toString() ?? '',
+      )?.toUtc();
+      final exUntil = DateTime.tryParse(
+        existing.first['valid_until']?.toString() ?? '',
+      )?.toUtc();
       db.execute(
         'UPDATE facts SET importance = ?, provenance = ?, confidence = ?, ttl_days = ?, state = ?, owner_key = ?, valid_from = ?, valid_until = ? WHERE id = ?',
         [
@@ -150,7 +158,8 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
             Fact.provenanceFromName(existing.first['provenance']),
             f.provenance,
           ).name,
-          f.confidence < ((existing.first['confidence'] as num?)?.toDouble() ?? 0.7)
+          f.confidence <
+                  ((existing.first['confidence'] as num?)?.toDouble() ?? 0.7)
               ? f.confidence
               : ((existing.first['confidence'] as num?)?.toDouble() ?? 0.7),
           f.ttlDays ?? existing.first['ttl_days'],
@@ -199,7 +208,10 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
     if (vectorIndex != null && embedder != null) {
       final v = await embedder!(f.text);
       if (v.isNotEmpty) {
-        await vectorIndex!.upsert(id, v, {'text': f.text, 'owner_key': f.ownerKey});
+        await vectorIndex!.upsert(id, v, {
+          'text': f.text,
+          'owner_key': f.ownerKey,
+        });
         _persistEmbedding(id, v, {'text': f.text, 'owner_key': f.ownerKey});
       }
     }
@@ -207,7 +219,11 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
 
   /// Stores [vector] in the durable `embeddings` table so the in-memory
   /// index can be rebuilt on restart without re-embedding every fact.
-  void _persistEmbedding(String id, List<double> vector, Map<String, Object?> meta) {
+  void _persistEmbedding(
+    String id,
+    List<double> vector,
+    Map<String, Object?> meta,
+  ) {
     try {
       final blob = Float32List.fromList(vector).buffer.asUint8List();
       db.execute(
@@ -256,7 +272,10 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
 
   @override
   Future<List<MemoryHit>> searchForOwner(
-    String query, {required String ownerKey, int k = 8}) {
+    String query, {
+    required String ownerKey,
+    int k = 8,
+  }) {
     if (ownerKey.trim().isEmpty) return Future.value(const []);
     return _search(query, k: k, ownerKey: ownerKey);
   }
@@ -270,8 +289,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
     required DateTime at,
     int k = 8,
     String? ownerKey,
-  }) =>
-      _search(query, k: k, ownerKey: ownerKey, at: at);
+  }) => _search(query, k: k, ownerKey: ownerKey, at: at);
 
   /// F25 — tandai fakta [id] berhenti berlaku mulai [asOf] (default
   /// sekarang) **tanpa menghapus barisnya**: sejarah tetap dapat ditanyakan
@@ -284,8 +302,12 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
     return true;
   }
 
-  Future<List<MemoryHit>> _search(String query,
-      {required int k, String? ownerKey, DateTime? at}) async {
+  Future<List<MemoryHit>> _search(
+    String query, {
+    required int k,
+    String? ownerKey,
+    DateTime? at,
+  }) async {
     final now = DateTime.now().toUtc();
     // Parameter temporal SQL: null = perilaku lama ('now'); searchAt pakai
     // titik waktu eksplisit untuk TTL dan validity event-time.
@@ -326,7 +348,9 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
             state: r['state'] as String? ?? 'active',
             ttlDays: r['ttl_days'] as int?,
             ownerKey: r['owner_key'] as String?,
-            createdAt: DateTime.tryParse(r['created_at'] as String? ?? '')?.toUtc(),
+            createdAt: DateTime.tryParse(
+              r['created_at'] as String? ?? '',
+            )?.toUtc(),
           ),
         );
       }
@@ -334,8 +358,7 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       // LIKE fallback (FTS5 may be unavailable on a minimal SQLite build).
       // Wildcard user di-escape agar query seperti "100%" tidak menjadi
       // pola LIKE; escape hanya berlaku bila FTS gagal dipakai.
-      final likePattern =
-          '%${_escapeLike(query)}%';
+      final likePattern = '%${_escapeLike(query)}%';
       // T4: fallback LIKE tanpa ranking BM25 — setidaknya deterministik
       // (importance turun, lalu terbaru) daripada urutan rowid arbitrer.
       final rows = db.select(
@@ -359,7 +382,9 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
             state: r['state'] as String? ?? 'active',
             ttlDays: r['ttl_days'] as int?,
             ownerKey: r['owner_key'] as String?,
-            createdAt: DateTime.tryParse(r['created_at'] as String? ?? '')?.toUtc(),
+            createdAt: DateTime.tryParse(
+              r['created_at'] as String? ?? '',
+            )?.toUtc(),
           ),
         );
       }
@@ -391,8 +416,9 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
             if (row == null) continue;
             final owner = row['owner_key'] as String?;
             if (ownerKey != null && owner != ownerKey) continue;
-            final createdAt =
-                DateTime.tryParse(row['created_at']?.toString() ?? '')?.toUtc();
+            final createdAt = DateTime.tryParse(
+              row['created_at']?.toString() ?? '',
+            )?.toUtc();
             final ttl = row['ttl_days'] as int?;
             // TTL dievaluasi pada titik waktu kueri yang sama dengan jalur
             // FTS/LIKE (asOf) — bukan `now` — agar klaim bi-temporal
@@ -404,22 +430,25 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
             }
             // Validity event-time (F25) dievaluasi di Dart — format kolom
             // legacy tidak selalu dapat dibandingkan lewat datetime() SQL.
-            final vFrom =
-                DateTime.tryParse(row['valid_from']?.toString() ?? '')?.toUtc();
-            final vUntil =
-                DateTime.tryParse(row['valid_until']?.toString() ?? '')?.toUtc();
+            final vFrom = DateTime.tryParse(
+              row['valid_from']?.toString() ?? '',
+            )?.toUtc();
+            final vUntil = DateTime.tryParse(
+              row['valid_until']?.toString() ?? '',
+            )?.toUtc();
             if (vFrom != null && asOf.isBefore(vFrom)) continue;
             if (vUntil != null && !asOf.isBefore(vUntil)) continue;
             vecRanked.add(
               MemoryHit(
                 id: v.id,
-                text: (v.meta['text'] as String?) ??
+                text:
+                    (v.meta['text'] as String?) ??
                     (row['text'] as String? ?? v.id),
                 score: v.score,
                 provenance: Fact.provenanceFromName(
-                    row['provenance'] as String?),
-                confidence:
-                    (row['confidence'] as num?)?.toDouble() ?? 0.7,
+                  row['provenance'] as String?,
+                ),
+                confidence: (row['confidence'] as num?)?.toDouble() ?? 0.7,
                 state: row['state'] as String? ?? 'active',
                 ttlDays: ttl,
                 ownerKey: owner,
@@ -541,7 +570,9 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       ownerKey: r['owner_key'] as String?,
       createdAt: DateTime.tryParse(r['created_at']?.toString() ?? '')?.toUtc(),
       validFrom: DateTime.tryParse(r['valid_from']?.toString() ?? '')?.toUtc(),
-      validUntil: DateTime.tryParse(r['valid_until']?.toString() ?? '')?.toUtc(),
+      validUntil: DateTime.tryParse(
+        r['valid_until']?.toString() ?? '',
+      )?.toUtc(),
     );
   }
 
@@ -567,9 +598,23 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       }
     }
     db.execute('DELETE FROM facts WHERE id = ?', [id]);
+    // Embedding yang dibiarkan akan membangkitkan fakta terhapus: index
+    // vektor durabel membaca tabel embeddings langsung (rag_query pada db
+    // yang sama) dan _warmupVectorIndex memuatnya ulang saat restart. Hapus
+    // dari tabel dan dari index aktif bila index mendukung penghapusan.
+    try {
+      db.execute('DELETE FROM embeddings WHERE id = ?', [id]);
+    } catch (_) {
+      // best-effort: tabel embeddings mungkin belum ada di db lama
+    }
+    final idx = vectorIndex;
+    if (idx is SqliteVecIndex) {
+      await idx.remove(id);
+    } else if (idx is BruteForceVectorIndex) {
+      await idx.remove(id);
+    }
     return true;
   }
-
 
   Provenance _mergeProvenance(Provenance a, Provenance b) {
     // An explicit new user confirmation may rehabilitate a legacy record
@@ -583,8 +628,14 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
       return Provenance.unknown;
     }
     const order = <Provenance>[
-      Provenance.web, Provenance.email, Provenance.mcp, Provenance.localFile,
-      Provenance.agent, Provenance.memory, Provenance.user, Provenance.trustedConfig,
+      Provenance.web,
+      Provenance.email,
+      Provenance.mcp,
+      Provenance.localFile,
+      Provenance.agent,
+      Provenance.memory,
+      Provenance.user,
+      Provenance.trustedConfig,
     ];
     for (final candidate in order) {
       if (a == candidate || b == candidate) return candidate;
@@ -606,8 +657,6 @@ class SqliteMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFa
     return credentialPattern.hasMatch(t);
   }
 
-  static String _escapeLike(String s) => s
-      .replaceAll(r'\', r'\\')
-      .replaceAll('%', r'\%')
-      .replaceAll('_', r'\_');
+  static String _escapeLike(String s) =>
+      s.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
 }
