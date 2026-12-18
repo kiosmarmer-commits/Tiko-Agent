@@ -44,6 +44,37 @@ void main() {
     );
   });
 
+  test('aturan scope session tidak cocok lintas sesi / tanpa sessionId', () async {
+    final rules = ApprovalRules(persistPath: path);
+    await rules.remember(
+      const ToolCall(id: '1', name: 'shell', args: {'cmd': 'rm -rf build'}),
+      scope: 'session',
+      sessionId: 's1',
+    );
+
+    expect(
+      rules.matches(
+        const ToolCall(id: '2', name: 'shell', args: {'cmd': 'rm -rf build'}),
+        sessionId: 's2',
+      ),
+      isFalse,
+    );
+    // Fail-closed: tanpa sessionId, aturan session tidak boleh dicocokkan.
+    expect(
+      rules.matches(
+        const ToolCall(id: '3', name: 'shell', args: {'cmd': 'rm -rf build'}),
+      ),
+      isFalse,
+    );
+    expect(
+      rules.matches(
+        const ToolCall(id: '4', name: 'shell', args: {'cmd': 'rm -rf build'}),
+        sessionId: 's1',
+      ),
+      isTrue,
+    );
+  });
+
   test('prefix shell spesifik: perintah berbeda tidak cocok', () async {
     final rules = ApprovalRules(persistPath: path);
     await rules.remember(

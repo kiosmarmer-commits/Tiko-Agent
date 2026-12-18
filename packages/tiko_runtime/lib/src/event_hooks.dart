@@ -365,17 +365,40 @@ class HookExecutor {
         ...rule.env,
       },
     );
-    unawaited(proc.stderr.drain<void>());
-    final stdoutFuture = proc.stdout.transform(utf8.decoder).join();
+    unawaited(proc.stderr.drain<void>().catchError((Object _) {}));
+    // allowMalformed: stdout script tak tepercaya — decode error tidak
+    // boleh menjadi error async tak tertangani. Kumpulan via subscription
+    // (bukan join) agar data yang sudah masuk tetap terpakai bila pipa
+    // ditahan proses anak latar (EOF tak pernah datang).
+    final stdoutBuf = StringBuffer();
+    final stdoutDone = Completer<void>();
+    void completeStdout() {
+      if (!stdoutDone.isCompleted) stdoutDone.complete();
+    }
+
+    final stdoutSub = proc.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(
+          stdoutBuf.write,
+          onDone: completeStdout,
+          onError: (Object _) => completeStdout(),
+        );
     int code;
     try {
       code = await proc.exitCode.timeout(Duration(seconds: rule.timeoutSec));
     } on TimeoutException {
-      proc.kill();
-      await stdoutFuture.catchError((Object _) => '');
+      proc.kill(ProcessSignal.sigkill);
+      unawaited(stdoutSub.cancel());
+      completeStdout();
       throw StateError('hook melebihi timeout ${rule.timeoutSec}s');
     }
-    final stdout = await stdoutFuture;
+    // Script yang spawn anak latar (mis. `something &`) membuat stdout
+    // tetap terbuka setelah sh selesai — beri grace pendek lalu pakai data
+    // yang sudah masuk; jangan menggantung hook selamanya.
+    await stdoutDone.future
+        .timeout(const Duration(milliseconds: 500), onTimeout: () {});
+    unawaited(stdoutSub.cancel());
+    final stdout = stdoutBuf.toString();
     if (code != 0) {
       throw StateError('script hook exit code $code');
     }

@@ -522,4 +522,69 @@ agent:
       await expectLater(rt.hookTestRule(7), throwsRangeError);
     });
   });
+
+  group('hook script stdout (anti-hang)', () {
+    late Directory temp;
+    late EventBus events;
+
+    setUp(() {
+      temp = Directory.systemTemp.createTempSync('tiko_hook_stdout_');
+      events = EventBus();
+    });
+
+    tearDown(() {
+      temp.deleteSync(recursive: true);
+    });
+
+    test('script dengan anak latar pemegang stdout tidak menggantung',
+        () async {
+      File(p.join(temp.path, 'spawn.sh')).writeAsStringSync(
+        r'sleep 10 & printf "ok\n"',
+      );
+      final exec = HookExecutor(
+        events: events,
+        rules: [
+          const HookRuleConfig(
+            event: 'model.switched',
+            script: 'spawn.sh',
+            timeoutSec: 5,
+          ),
+        ],
+        workspace: temp.path,
+      );
+
+      final stopwatch = Stopwatch()..start();
+      final result = await exec.runGate('model.switched', {});
+      stopwatch.stop();
+
+      // Anak `sleep 10` menahan pipa stdout setelah sh selesai — tanpa
+      // batas, runGate menggantung 10 detik (atau selamanya untuk daemon).
+      expect(stopwatch.elapsed.inSeconds, lessThan(8));
+      expect(result.additionalContext, 'ok');
+      await exec.dispose();
+    });
+
+    test('script timeout membunuh sh dan tetap selesai cepat', () async {
+      File(p.join(temp.path, 'hang.sh')).writeAsStringSync('sleep 30');
+      final exec = HookExecutor(
+        events: events,
+        rules: [
+          const HookRuleConfig(
+            event: 'model.switched',
+            script: 'hang.sh',
+            timeoutSec: 1,
+          ),
+        ],
+        workspace: temp.path,
+      );
+
+      final stopwatch = Stopwatch()..start();
+      final result = await exec.runGate('model.switched', {});
+      stopwatch.stop();
+
+      expect(result.blocked, isFalse);
+      expect(stopwatch.elapsed.inSeconds, lessThan(10));
+      await exec.dispose();
+    });
+  });
 }
