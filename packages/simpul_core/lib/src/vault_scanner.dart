@@ -40,12 +40,18 @@ abstract final class VaultScanner {
     void Function(String path, int done, int total)? onProgress,
   }) async {
     final files = <File>[];
-    await for (final entity in Directory(vaultDir).list(recursive: true, followLinks: false)) {
+    await for (final entity in Directory(
+      vaultDir,
+    ).list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       if (entity.path.endsWith('.md')) {
         final relative = p.relative(entity.path, from: vaultDir);
-        final top = relative.split(RegExp(r'[\\/]')).first;
-        if (top.startsWith('.')) continue;
+        // Skip folder tersembunyi di level mana pun (.obsidian, .simpul,
+        // .git, dan folder tersembunyi bersarang).
+        final segments = relative.split(RegExp(r'[\\/]'));
+        if (segments.any((s) => s.startsWith('.') && s != '.' && s != '..')) {
+          continue;
+        }
         files.add(entity);
       }
     }
@@ -65,14 +71,18 @@ abstract final class VaultScanner {
       }
       final raw = utf8.decode(encrypted ? crypto!.decryptBytes(bytes) : bytes);
       final hash = sha256.convert(utf8.encode(raw)).toString();
-      final relative = p.relative(file.path, from: vaultDir).replaceAll('\\', '/');
-      notes.add(ScannedNote(
-        path: relative,
-        mtimeNs: stat.modified.millisecondsSinceEpoch * 1000000,
-        sizeBytes: stat.size,
-        contentHash: hash,
-        parsed: NoteParser.parse(relative, raw),
-      ));
+      final relative = p
+          .relative(file.path, from: vaultDir)
+          .replaceAll('\\', '/');
+      notes.add(
+        ScannedNote(
+          path: relative,
+          mtimeNs: stat.modified.millisecondsSinceEpoch * 1000000,
+          sizeBytes: stat.size,
+          contentHash: hash,
+          parsed: NoteParser.parse(relative, raw),
+        ),
+      );
       done++;
       onProgress?.call(relative, done, files.length);
     }
@@ -103,7 +113,12 @@ abstract final class VaultScanner {
         unchanged.add(note.path);
       }
     }
-    return ScanDiff(all: all, changed: changed, unchanged: unchanged, removed: removed.toList());
+    return ScanDiff(
+      all: all,
+      changed: changed,
+      unchanged: unchanged,
+      removed: removed.toList(),
+    );
   }
 }
 
