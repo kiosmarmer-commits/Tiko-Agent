@@ -48,12 +48,12 @@ class MigrationReport {
   final List<String> errors;
 
   Map<String, dynamic> toJson() => {
-        'source': source,
-        'exchanges': exchanges,
-        'imported': imported,
-        'skipped': skipped,
-        'errors': errors,
-      };
+    'source': source,
+    'exchanges': exchanges,
+    'imported': imported,
+    'skipped': skipped,
+    'errors': errors,
+  };
 }
 
 class AgentMigration {
@@ -125,17 +125,19 @@ class AgentMigration {
         text = text.substring(0, maxFactChars);
       }
       try {
-        await store.upsertFact(Fact(
-          id: '',
-          text: text,
-          kind: 'migrated',
-          importance: importance,
-          sourceSession: 'migrate:$source',
-          ownerKey: ownerKey,
-          createdAt: e.timestamp,
-          provenance: Provenance.localFile,
-          confidence: 0.6,
-        ));
+        await store.upsertFact(
+          Fact(
+            id: '',
+            text: text,
+            kind: 'migrated',
+            importance: importance,
+            sourceSession: 'migrate:$source',
+            ownerKey: ownerKey,
+            createdAt: e.timestamp,
+            provenance: Provenance.localFile,
+            confidence: 0.6,
+          ),
+        );
         imported++;
       } catch (err) {
         errors.add('exchange[$i]: $err');
@@ -155,12 +157,21 @@ class AgentMigration {
     if (path.endsWith('.jsonl')) return 'claude_code';
     final trimmed = content.trimLeft();
     if (trimmed.startsWith('[')) {
-      final probe = jsonDecode(content.length > 4096
-          ? '${content.substring(0, 4096)}]}'
-          : content);
-      if (probe is List && probe.isNotEmpty && probe.first is Map) {
-        final first = probe.first as Map;
-        if (first.containsKey('mapping')) return 'chatgpt';
+      // ChatGPT export selalu membawa node "mapping"; cek murah dulu agar
+      // file besar (>4096 char) tidak bergantung pada decode probe yang
+      // hampir pasti gagal karena terpotong di tengah token.
+      if (trimmed.contains('"mapping"')) return 'chatgpt';
+      try {
+        final probe = jsonDecode(
+          content.length > 4096 ? '${content.substring(0, 4096)}]' : content,
+        );
+        if (probe is List && probe.isNotEmpty && probe.first is Map) {
+          final first = probe.first as Map;
+          if (first.containsKey('mapping')) return 'chatgpt';
+        }
+      } on FormatException {
+        // Konten terpotong tidak bisa di-decode: fallback jujur ke generic
+        // alih-alih crash dengan FormatException.
       }
       return 'generic';
     }
@@ -195,11 +206,13 @@ class AgentMigration {
         }
         pendingUser = text;
       } else {
-        exchanges.add(MigrationExchange(
-          userText: pendingUser ?? '',
-          assistantText: text,
-          timestamp: ts,
-        ));
+        exchanges.add(
+          MigrationExchange(
+            userText: pendingUser ?? '',
+            assistantText: text,
+            timestamp: ts,
+          ),
+        );
         pendingUser = null;
       }
     }
@@ -236,28 +249,39 @@ class AgentMigration {
         if (text.isEmpty) continue;
         final ct = message['create_time'];
         final ts = ct is num
-            ? DateTime.fromMillisecondsSinceEpoch((ct * 1000).round(),
-                isUtc: true)
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (ct * 1000).round(),
+                isUtc: true,
+              )
             : null;
         events.add((ts, role, text));
       }
     }
-    events.sort((a, b) => (a.$1 ?? DateTime.fromMillisecondsSinceEpoch(0))
-        .compareTo(b.$1 ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    events.sort(
+      (a, b) => (a.$1 ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(
+        b.$1 ?? DateTime.fromMillisecondsSinceEpoch(0),
+      ),
+    );
     final exchanges = <MigrationExchange>[];
     String? pendingUser;
-    for (final (_, role, text) in events) {
+    DateTime? pendingTs;
+    for (final (ts, role, text) in events) {
       if (role == 'user') {
         if (pendingUser != null) {
           exchanges.add(MigrationExchange(userText: pendingUser));
         }
         pendingUser = text;
+        pendingTs = ts;
       } else {
-        exchanges.add(MigrationExchange(
-          userText: pendingUser ?? '',
-          assistantText: text,
-        ));
+        exchanges.add(
+          MigrationExchange(
+            userText: pendingUser ?? '',
+            assistantText: text,
+            timestamp: ts ?? pendingTs,
+          ),
+        );
         pendingUser = null;
+        pendingTs = null;
       }
     }
     if (pendingUser != null) {
@@ -284,10 +308,9 @@ class AgentMigration {
         }
         pendingUser = user;
         if (assistant is String && assistant.isNotEmpty) {
-          exchanges.add(MigrationExchange(
-            userText: pendingUser,
-            assistantText: assistant,
-          ));
+          exchanges.add(
+            MigrationExchange(userText: pendingUser, assistantText: assistant),
+          );
           pendingUser = null;
         }
         continue;
@@ -301,10 +324,9 @@ class AgentMigration {
         }
         pendingUser = text;
       } else if (role == 'assistant') {
-        exchanges.add(MigrationExchange(
-          userText: pendingUser ?? '',
-          assistantText: text,
-        ));
+        exchanges.add(
+          MigrationExchange(userText: pendingUser ?? '', assistantText: text),
+        );
         pendingUser = null;
       }
     }
@@ -319,7 +341,8 @@ class AgentMigration {
     if (content is List) {
       return [
         for (final block in content)
-          if (block is Map && (block['type'] == 'text' || block['type'] == null))
+          if (block is Map &&
+              (block['type'] == 'text' || block['type'] == null))
             block['text'] as String? ?? '',
       ].where((s) => s.isNotEmpty).join('\n');
     }

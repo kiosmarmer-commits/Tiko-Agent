@@ -42,12 +42,9 @@ class HttpMemoryProviderConfig {
 /// REST adapter implementing [MemoryProvider] over `dart:io HttpClient`
 /// (no extra dependency). Retries transient failures with a fixed delay.
 class HttpMemoryProvider implements MemoryProvider {
-  HttpMemoryProvider({
-    required this.config,
-    String? name,
-    HttpClient? client,
-  })  : name = name ?? 'http:${Uri.parse(config.baseUrl).host}',
-        _client = client ?? HttpClient();
+  HttpMemoryProvider({required this.config, String? name, HttpClient? client})
+    : name = name ?? 'http:${Uri.parse(config.baseUrl).host}',
+      _client = client ?? HttpClient();
 
   @override
   final String name;
@@ -56,17 +53,19 @@ class HttpMemoryProvider implements MemoryProvider {
 
   @override
   Future<void> upsert(MemoryRecord record) => _sendWithRetry(() async {
-        final req = await _client
-            .postUrl(Uri.parse('${config.baseUrl}${config.upsertPath}'))
+    final req =
+        await _client.postUrl(
+            Uri.parse('${config.baseUrl}${config.upsertPath}'),
+          )
           ..headers.contentType = ContentType.json
           .._applyAuth(config.apiKey)
           ..write(jsonEncode(record.toJson()));
-        final res = await req.close().timeout(config.timeout);
-        await _drain(res);
-        if (res.statusCode >= 400) {
-          throw HttpException('upsert failed: HTTP ${res.statusCode}');
-        }
-      });
+    final res = await req.close().timeout(config.timeout);
+    await _drain(res);
+    if (res.statusCode >= 400) {
+      _throwStatus('upsert failed', res.statusCode);
+    }
+  });
 
   @override
   Future<List<MemoryRecord>> search(
@@ -76,19 +75,23 @@ class HttpMemoryProvider implements MemoryProvider {
   }) async {
     List<MemoryRecord> last = const [];
     await _sendWithRetry(() async {
-      final req = await _client
-          .postUrl(Uri.parse('${config.baseUrl}${config.searchPath}'))
-        ..headers.contentType = ContentType.json
-        .._applyAuth(config.apiKey)
-        ..write(jsonEncode({
-          'query': query,
-          'k': k,
-          if (ownerKey != null) 'owner_key': ownerKey,
-        }));
+      final req =
+          await _client.postUrl(
+              Uri.parse('${config.baseUrl}${config.searchPath}'),
+            )
+            ..headers.contentType = ContentType.json
+            .._applyAuth(config.apiKey)
+            ..write(
+              jsonEncode({
+                'query': query,
+                'k': k,
+                if (ownerKey != null) 'owner_key': ownerKey,
+              }),
+            );
       final res = await req.close().timeout(config.timeout);
       final body = await _drain(res);
       if (res.statusCode >= 400) {
-        throw HttpException('search failed: HTTP ${res.statusCode}');
+        _throwStatus('search failed', res.statusCode);
       }
       final json = jsonDecode(body);
       final records = json is Map && json['records'] is List
@@ -104,15 +107,17 @@ class HttpMemoryProvider implements MemoryProvider {
 
   @override
   Future<void> forget(String id) => _sendWithRetry(() async {
-        final req = await _client.deleteUrl(
-            Uri.parse('${config.baseUrl}${config.deletePath}/$id'))
+    final req =
+        await _client.deleteUrl(
+            Uri.parse('${config.baseUrl}${config.deletePath}/$id'),
+          )
           .._applyAuth(config.apiKey);
-        final res = await req.close().timeout(config.timeout);
-        await _drain(res);
-        if (res.statusCode >= 400) {
-          throw HttpException('forget failed: HTTP ${res.statusCode}');
-        }
-      });
+    final res = await req.close().timeout(config.timeout);
+    await _drain(res);
+    if (res.statusCode >= 400) {
+      _throwStatus('forget failed', res.statusCode);
+    }
+  });
 
   Future<void> _sendWithRetry(Future<void> Function() fn) async {
     var attempt = 0;
@@ -121,6 +126,9 @@ class HttpMemoryProvider implements MemoryProvider {
         await fn();
         return;
       } catch (e) {
+        // HTTP 4xx permanen (auth salah, payload ditolak) tidak diulang:
+        // retry hanya untuk kegagalan transien (5xx, timeout, koneksi).
+        if (e is _PermanentHttpException) rethrow;
         attempt++;
         if (attempt > config.maxRetries) rethrow;
         await Future<void>.delayed(config.retryDelay * attempt);
@@ -129,6 +137,32 @@ class HttpMemoryProvider implements MemoryProvider {
   }
 
   Future<void> close() async => _client.close(force: true);
+}
+
+void _throwStatus(String op, int status) {
+  final msg = '$op: HTTP $status';
+  if (status >= 400 && status < 500) {
+    throw _PermanentHttpException(msg, status);
+  }
+  throw HttpException(msg);
+}
+
+/// HTTP 4xx — kegagalan permanen yang tidak boleh di-retry. Tetap
+/// [HttpException] agar pemanggil lama yang menangkap HttpException tetap
+/// bekerja.
+class _PermanentHttpException implements HttpException {
+  _PermanentHttpException(this.message, this.statusCode);
+
+  @override
+  final String message;
+
+  final int statusCode;
+
+  @override
+  final Uri? uri = null;
+
+  @override
+  String toString() => 'HttpException: $message (HTTP $statusCode)';
 }
 
 extension _AuthRequest on HttpClientRequest {
@@ -196,6 +230,14 @@ class MemoryProviderRouter implements MemoryProvider {
     if (localError != null && (external.isEmpty || externalOk == 0)) {
       throw localError;
     }
+    if (localError != null) {
+      // Write lokal hilang diam-diam tidak boleh tanpa jejak: log jujur
+      // agar operator tahu memori lokal tidak memuat record ini.
+      stderr.writeln(
+        'memory_providers: upsert lokal gagal (ada provider eksternal '
+        'yang berhasil): $localError',
+      );
+    }
   }
 
   @override
@@ -212,16 +254,22 @@ class MemoryProviderRouter implements MemoryProvider {
     final externalHits = <MemoryRecord>[];
     for (final provider in external) {
       final weight = weights[provider.name] ?? 1.0;
-      for (final record
-          in await _safeSearch(provider, query, k: k, ownerKey: ownerKey)) {
-        externalHits.add(MemoryRecord(
-          id: record.id,
-          text: record.text,
-          score: record.score * weight,
-          ownerKey: record.ownerKey,
-          tags: record.tags,
-          createdAt: record.createdAt,
-        ));
+      for (final record in await _safeSearch(
+        provider,
+        query,
+        k: k,
+        ownerKey: ownerKey,
+      )) {
+        externalHits.add(
+          MemoryRecord(
+            id: record.id,
+            text: record.text,
+            score: record.score * weight,
+            ownerKey: record.ownerKey,
+            tags: record.tags,
+            createdAt: record.createdAt,
+          ),
+        );
       }
     }
     return _merge(localHits, externalHits, k);
@@ -289,4 +337,3 @@ class MemoryProviderRouter implements MemoryProvider {
 
   static String _key(MemoryRecord r) => '${r.ownerKey ?? ''}:${r.text}';
 }
-
