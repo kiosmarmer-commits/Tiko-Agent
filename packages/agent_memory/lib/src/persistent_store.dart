@@ -8,7 +8,8 @@ import 'package:uuid/uuid.dart';
 import 'fts_index.dart';
 
 /// Disk-backed MemoryStore (AGD-04). Messages + facts as JSON files.
-class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
+class PersistentMemoryStore
+    implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
   PersistentMemoryStore({
     required this.dataDir,
     this.vectorIndex,
@@ -50,28 +51,41 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
       }
       final list = jsonDecode(f.readAsStringSync()) as List<dynamic>;
       for (final raw in list) {
-        final m = raw as Map<String, dynamic>;
-        final fact = Fact(
-          id: m['id'] as String,
-          text: m['text'] as String,
-          kind: m['kind'] as String? ?? 'fact',
-          importance: (m['importance'] as num?)?.toDouble() ?? 0.5,
-          sourceSession: m['source_session'] as String?,
-          ownerKey: m['owner_key'] as String?,
-          createdAt: DateTime.tryParse(m['created_at'] as String? ?? '')?.toUtc() ??
-              ((m['ttl_days'] as int?) != null ? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true) : null),
-          provenance: Fact.provenanceFromName(m['provenance']),
-          confidence: (m['confidence'] as num?)?.toDouble() ?? 0.7,
-          ttlDays: m['ttl_days'] as int?,
-          state: m['state'] as String? ?? 'active',
-          validFrom: DateTime.tryParse(m['valid_from'] as String? ?? '')?.toUtc(),
-          validUntil: DateTime.tryParse(m['valid_until'] as String? ?? '')?.toUtc(),
-        );
-        facts[fact.id] = fact;
-        fts.upsert(fact.id, fact.text);
-        final emb = m['embedding'];
-        if (emb is List && emb.isNotEmpty) {
-          _vectors[fact.id] = emb.map((e) => (e as num).toDouble()).toList();
+        try {
+          final m = raw as Map<String, dynamic>;
+          final fact = Fact(
+            id: m['id'] as String,
+            text: m['text'] as String,
+            kind: m['kind'] as String? ?? 'fact',
+            importance: (m['importance'] as num?)?.toDouble() ?? 0.5,
+            sourceSession: m['source_session'] as String?,
+            ownerKey: m['owner_key'] as String?,
+            createdAt:
+                DateTime.tryParse(m['created_at'] as String? ?? '')?.toUtc() ??
+                ((m['ttl_days'] as int?) != null
+                    ? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)
+                    : null),
+            provenance: Fact.provenanceFromName(m['provenance']),
+            confidence: (m['confidence'] as num?)?.toDouble() ?? 0.7,
+            ttlDays: m['ttl_days'] as int?,
+            state: m['state'] as String? ?? 'active',
+            validFrom: DateTime.tryParse(
+              m['valid_from'] as String? ?? '',
+            )?.toUtc(),
+            validUntil: DateTime.tryParse(
+              m['valid_until'] as String? ?? '',
+            )?.toUtc(),
+          );
+          facts[fact.id] = fact;
+          fts.upsert(fact.id, fact.text);
+          final emb = m['embedding'];
+          if (emb is List && emb.isNotEmpty) {
+            _vectors[fact.id] = emb.map((e) => (e as num).toDouble()).toList();
+          }
+        } catch (e) {
+          // Entri korup dilewati: fakta lain yang valid tetap dimuat,
+          // karantina hanya untuk file yang tidak bisa di-decode sama sekali.
+          stderr.writeln('persistent_store: entri fakta korup dilewati: $e');
         }
       }
       await _warmupVectorIndex();
@@ -193,12 +207,12 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
     if (_looksSecret(f.text)) return;
 
     for (final existing in facts.values) {
-      if (existing.ownerKey == f.ownerKey && _jaccard(existing.text, f.text) > 0.85) {
+      if (existing.ownerKey == f.ownerKey &&
+          _jaccard(existing.text, f.text) > 0.85) {
         // Fase 52 — S5 (docs/33 §4): konten pemenang konflik ditentukan
         // provenance trust (lebih tinggi menang; seri → terbaru);
         // provenance tersimpan tetap konservatif via _mergeProvenance.
-        final conflict =
-            ProvenanceTrust.resolveConflict(existing, f);
+        final conflict = ProvenanceTrust.resolveConflict(existing, f);
         facts[existing.id] = Fact(
           id: existing.id,
           text: conflict.winner.text,
@@ -208,7 +222,8 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
               : existing.importance,
           sourceSession: f.sourceSession ?? existing.sourceSession,
           ownerKey: f.ownerKey ?? existing.ownerKey,
-          createdAt: existing.createdAt ?? f.createdAt ?? DateTime.now().toUtc(),
+          createdAt:
+              existing.createdAt ?? f.createdAt ?? DateTime.now().toUtc(),
           provenance: _mergeProvenance(existing.provenance, f.provenance),
           confidence: f.confidence < existing.confidence
               ? f.confidence
@@ -261,7 +276,10 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
     if (vectorIndex == null || embedder == null) return;
     final v = await embedder!(text);
     if (v.isEmpty) return;
-    await vectorIndex!.upsert(id, v, {'text': text, 'owner_key': facts[id]?.ownerKey});
+    await vectorIndex!.upsert(id, v, {
+      'text': text,
+      'owner_key': facts[id]?.ownerKey,
+    });
     _vectors[id] = v;
     await _saveFacts();
   }
@@ -286,7 +304,11 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
   }
 
   @override
-  Future<List<MemoryHit>> searchForOwner(String query, {required String ownerKey, int k = 8}) async {
+  Future<List<MemoryHit>> searchForOwner(
+    String query, {
+    required String ownerKey,
+    int k = 8,
+  }) async {
     if (ownerKey.trim().isEmpty) return const [];
     return _search(query, k: k, ownerKey: ownerKey);
   }
@@ -330,8 +352,12 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
     return true;
   }
 
-  Future<List<MemoryHit>> _search(String query,
-      {required int k, String? ownerKey, DateTime? at}) async {
+  Future<List<MemoryHit>> _search(
+    String query, {
+    required int k,
+    String? ownerKey,
+    DateTime? at,
+  }) async {
     await _ready;
     final now = DateTime.now().toUtc();
     final asOf = at ?? now;
@@ -454,18 +480,17 @@ class PersistentMemoryStore implements MemoryStore, OwnerScopedMemoryStore, Memo
     return merged.take(top).toList();
   }
 
-
   MemoryHit _hit(Fact fact, double score) => MemoryHit(
-        id: fact.id,
-        text: fact.text,
-        score: score,
-        provenance: fact.provenance,
-        confidence: fact.confidence,
-        state: fact.state,
-        ttlDays: fact.ttlDays,
-        ownerKey: fact.ownerKey,
-        createdAt: fact.createdAt,
-      );
+    id: fact.id,
+    text: fact.text,
+    score: score,
+    provenance: fact.provenance,
+    confidence: fact.confidence,
+    state: fact.state,
+    ttlDays: fact.ttlDays,
+    ownerKey: fact.ownerKey,
+    createdAt: fact.createdAt,
+  );
 
   Provenance _mergeProvenance(Provenance a, Provenance b) {
     // An explicit new user confirmation may rehabilitate a legacy record

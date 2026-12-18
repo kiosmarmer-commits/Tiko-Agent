@@ -13,10 +13,7 @@ import 'package:agent_security/agent_security.dart';
 /// processes - or two concurrent turns in one process - can never lose
 /// each other's updates. Writes are atomic (temp file + rename).
 class FileSessionStore implements SessionStore {
-  FileSessionStore({
-    required this.path,
-    this.maxMessagesPerSession = 200,
-  });
+  FileSessionStore({required this.path, this.maxMessagesPerSession = 200});
 
   final String path;
   final int maxMessagesPerSession;
@@ -83,13 +80,21 @@ class FileSessionStore implements SessionStore {
       final sessions = (raw is Map ? raw['sessions'] : null) as Map?;
       if (sessions == null) return;
       for (final e in sessions.entries) {
-        _applySessionEntry(e.key as String, e.value as Map);
+        try {
+          _applySessionEntry(e.key as String, e.value as Map);
+        } catch (err) {
+          // Entri sesi korup dilewati: sesi lain yang valid tetap dimuat,
+          // karantina hanya untuk file yang tidak bisa di-decode sama sekali.
+          stderr.writeln('file_session_store: entri sesi korup dilewati: $err');
+        }
       }
       _loadedFromMain = true;
     } catch (_) {
       // Corrupt file: keep a copy for forensics and start clean.
       try {
-        await f.rename('$path.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+        await f.rename(
+          '$path.corrupt-${DateTime.now().millisecondsSinceEpoch}',
+        );
       } catch (_) {} // best-effort
       _sessions.clear();
       _messages.clear();
@@ -104,12 +109,18 @@ class FileSessionStore implements SessionStore {
   /// absorb rescue; konten tetap diredaksi karena berasal dari disk).
   void _applySessionEntry(String id, Map<dynamic, dynamic> rawMap) {
     final v = Map<String, dynamic>.from(rawMap);
-    _sessions[id] = Session(
+    // Semua field diparse ke variabel lokal dulu: satu entri korup gagal
+    // sebelum menyentuh state, tanpa aplikasi parsial.
+    final session = Session(
       id: id,
       channel: v['channel'] as String? ?? 'unknown',
       userKey: v['user'] as String? ?? '',
-      title: v['title'] is String ? _redactor.redact(v['title'] as String) : null,
-      summary: v['summary'] is String ? _redactor.redact(v['summary'] as String) : null,
+      title: v['title'] is String
+          ? _redactor.redact(v['title'] as String)
+          : null,
+      summary: v['summary'] is String
+          ? _redactor.redact(v['summary'] as String)
+          : null,
       provider: v['provider'] as String?,
       model: v['model'] as String?,
       pinned: v['pinned'] == true,
@@ -118,14 +129,17 @@ class FileSessionStore implements SessionStore {
       createdAt: DateTime.tryParse(v['created_at'] as String? ?? ''),
       updatedAt: DateTime.tryParse(v['updated_at'] as String? ?? ''),
     );
-    _turns[id] = (v['turns'] as num?)?.toInt() ?? 0;
-    _messages[id] = [
+    final turns = (v['turns'] as num?)?.toInt() ?? 0;
+    final messages = [
       for (final m in (v['messages'] as List? ?? const []))
         {
           'role': (m as Map)['role'] as String,
           'content': _redactor.redact(m['content'] as String),
         },
     ];
+    _sessions[id] = session;
+    _turns[id] = turns;
+    _messages[id] = messages;
   }
 
   Future<void> _persist() async {
@@ -136,8 +150,12 @@ class FileSessionStore implements SessionStore {
           e.key: {
             'channel': e.value.channel,
             'user': e.value.userKey,
-            'title': e.value.title == null ? null : _redactor.redact(e.value.title!),
-            'summary': e.value.summary == null ? null : _redactor.redact(e.value.summary!),
+            'title': e.value.title == null
+                ? null
+                : _redactor.redact(e.value.title!),
+            'summary': e.value.summary == null
+                ? null
+                : _redactor.redact(e.value.summary!),
             if (e.value.provider != null) 'provider': e.value.provider,
             if (e.value.model != null) 'model': e.value.model,
             'pinned': e.value.pinned,
@@ -234,30 +252,34 @@ class FileSessionStore implements SessionStore {
     required String channel,
     required String userKey,
   }) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final existing = _sessions[sessionId];
-      if (existing != null) return existing;
-      final s = Session(id: sessionId, channel: channel, userKey: userKey);
-      _sessions[sessionId] = s;
-      _messages[sessionId] = [];
-      _turns[sessionId] = 0;
-      await _persist();
-      return s;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final existing = _sessions[sessionId];
+        if (existing != null) return existing;
+        final s = Session(id: sessionId, channel: channel, userKey: userKey);
+        _sessions[sessionId] = s;
+        _messages[sessionId] = [];
+        _turns[sessionId] = 0;
+        await _persist();
+        return s;
+      }),
+    );
   }
 
   @override
   Future<List<ChatMessage>> recent(String sessionId, {int limit = 20}) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final all = _messages[sessionId] ?? const <Map<String, String>>[];
-      final start = all.length > limit ? all.length - limit : 0;
-      return [
-        for (final m in all.sublist(start))
-          ChatMessage(role: m['role']!, content: m['content']!),
-      ];
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final all = _messages[sessionId] ?? const <Map<String, String>>[];
+        final start = all.length > limit ? all.length - limit : 0;
+        return [
+          for (final m in all.sublist(start))
+            ChatMessage(role: m['role']!, content: m['content']!),
+        ];
+      }),
+    );
   }
 
   @override
@@ -269,60 +291,67 @@ class FileSessionStore implements SessionStore {
     String? provider,
     String? model,
   }) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final s = _sessions[sessionId];
-      if (s == null) return;
-      final list = _messages.putIfAbsent(sessionId, () => []);
-      list
-        ..add({'role': 'user', 'content': _redactor.redact(user)})
-        ..add({'role': 'assistant', 'content': _redactor.redact(assistant)});
-      if (list.length > maxMessagesPerSession) {
-        list.removeRange(0, list.length - maxMessagesPerSession);
-      }
-      _turns[sessionId] = (_turns[sessionId] ?? 0) + 1;
-      if (provider != null) s.provider = provider;
-      if (model != null) s.model = model;
-      s.lastFailed = false;
-      s.updatedAt = DateTime.now().toUtc();
-      s.title ??= user.length > 60 ? '${user.substring(0, 60)}…' : user;
-      await _persist();
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final s = _sessions[sessionId];
+        if (s == null) return;
+        final list = _messages.putIfAbsent(sessionId, () => []);
+        list
+          ..add({'role': 'user', 'content': _redactor.redact(user)})
+          ..add({'role': 'assistant', 'content': _redactor.redact(assistant)});
+        if (list.length > maxMessagesPerSession) {
+          list.removeRange(0, list.length - maxMessagesPerSession);
+        }
+        _turns[sessionId] = (_turns[sessionId] ?? 0) + 1;
+        if (provider != null) s.provider = provider;
+        if (model != null) s.model = model;
+        s.lastFailed = false;
+        s.updatedAt = DateTime.now().toUtc();
+        s.title ??= user.length > 60 ? '${user.substring(0, 60)}…' : user;
+        await _persist();
+      }),
+    );
   }
 
   @override
   Future<List<SessionInfo>> list() {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final out = [
-        for (final s in _sessions.values)
-          SessionInfo(
-            id: s.id,
-            channel: s.channel,
-            userKey: s.userKey,
-            title: s.title,
-            updatedAt: s.updatedAt,
-            turns: _turns[s.id] ?? 0,
-            provider: s.provider,
-            model: s.model,
-            pinned: s.pinned,
-            archived: s.archived,
-            lastFailed: s.lastFailed,
-          ),
-      ]..sort((a, b) {
-        if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-        return b.updatedAt.compareTo(a.updatedAt);
-      });
-      return out;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final out =
+            [
+              for (final s in _sessions.values)
+                SessionInfo(
+                  id: s.id,
+                  channel: s.channel,
+                  userKey: s.userKey,
+                  title: s.title,
+                  updatedAt: s.updatedAt,
+                  turns: _turns[s.id] ?? 0,
+                  provider: s.provider,
+                  model: s.model,
+                  pinned: s.pinned,
+                  archived: s.archived,
+                  lastFailed: s.lastFailed,
+                ),
+            ]..sort((a, b) {
+              if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+              return b.updatedAt.compareTo(a.updatedAt);
+            });
+        return out;
+      }),
+    );
   }
 
   @override
   Future<SessionInfo?> get(String sessionId) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      return _infoOf(_sessions[sessionId]);
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        return _infoOf(_sessions[sessionId]);
+      }),
+    );
   }
 
   SessionInfo? _infoOf(Session? s) {
@@ -345,74 +374,81 @@ class FileSessionStore implements SessionStore {
 
   @override
   Future<bool> setPinned(String sessionId, bool pinned) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final s = _sessions[sessionId];
-      if (s == null || s.pinned == pinned) return false;
-      s.pinned = pinned;
-      await _persist();
-      return true;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final s = _sessions[sessionId];
+        if (s == null || s.pinned == pinned) return false;
+        s.pinned = pinned;
+        await _persist();
+        return true;
+      }),
+    );
   }
 
   @override
   Future<bool> setArchived(String sessionId, bool archived) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final s = _sessions[sessionId];
-      if (s == null || s.archived == archived) return false;
-      s.archived = archived;
-      await _persist();
-      return true;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final s = _sessions[sessionId];
+        if (s == null || s.archived == archived) return false;
+        s.archived = archived;
+        await _persist();
+        return true;
+      }),
+    );
   }
 
   @override
   Future<int> deleteMany(List<String> sessionIds) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      var removed = 0;
-      for (final id in sessionIds) {
-        if (_sessions.remove(id) != null) removed++;
-        _messages.remove(id);
-        _turns.remove(id);
-      }
-      if (removed > 0) await _persist();
-      return removed;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        var removed = 0;
+        for (final id in sessionIds) {
+          if (_sessions.remove(id) != null) removed++;
+          _messages.remove(id);
+          _turns.remove(id);
+        }
+        if (removed > 0) await _persist();
+        return removed;
+      }),
+    );
   }
 
   @override
   Future<SessionInfo?> duplicate(String sessionId, {String? newId}) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final src = _sessions[sessionId];
-      if (src == null) return null;
-      final id = newId == null || newId.trim().isEmpty
-          ? '${src.id}-fork-${DateTime.now().millisecondsSinceEpoch}'
-          : newId.trim();
-      if (_sessions.containsKey(id)) return null;
-      final copy = Session(
-        id: id,
-        channel: src.channel,
-        userKey: src.userKey,
-        title:
-            src.title == null ? null : '${src.title} (salinan)',
-        summary: src.summary,
-        provider: src.provider,
-        model: src.model,
-        createdAt: DateTime.now().toUtc(),
-        updatedAt: DateTime.now().toUtc(),
-      );
-      _sessions[id] = copy;
-      _messages[id] = [
-        for (final m in _messages[sessionId] ?? const <Map<String, String>>[])
-          Map<String, String>.of(m),
-      ];
-      _turns[id] = _turns[sessionId] ?? 0;
-      await _persist();
-      return _infoOf(copy);
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final src = _sessions[sessionId];
+        if (src == null) return null;
+        final id = newId == null || newId.trim().isEmpty
+            ? '${src.id}-fork-${DateTime.now().millisecondsSinceEpoch}'
+            : newId.trim();
+        if (_sessions.containsKey(id)) return null;
+        final copy = Session(
+          id: id,
+          channel: src.channel,
+          userKey: src.userKey,
+          title: src.title == null ? null : '${src.title} (salinan)',
+          summary: src.summary,
+          provider: src.provider,
+          model: src.model,
+          createdAt: DateTime.now().toUtc(),
+          updatedAt: DateTime.now().toUtc(),
+        );
+        _sessions[id] = copy;
+        _messages[id] = [
+          for (final m in _messages[sessionId] ?? const <Map<String, String>>[])
+            Map<String, String>.of(m),
+        ];
+        _turns[id] = _turns[sessionId] ?? 0;
+        await _persist();
+        return _infoOf(copy);
+      }),
+    );
   }
 
   @override
@@ -422,53 +458,58 @@ class FileSessionStore implements SessionStore {
     String? provider,
     String? model,
   }) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final s = _sessions[sessionId];
-      if (s == null) return false;
-      if (provider != null) s.provider = provider;
-      if (model != null) s.model = model;
-      s.lastFailed = !ok;
-      s.updatedAt = DateTime.now().toUtc();
-      await _persist();
-      return true;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final s = _sessions[sessionId];
+        if (s == null) return false;
+        if (provider != null) s.provider = provider;
+        if (model != null) s.model = model;
+        s.lastFailed = !ok;
+        s.updatedAt = DateTime.now().toUtc();
+        await _persist();
+        return true;
+      }),
+    );
   }
 
   @override
   Future<bool> delete(String sessionId) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final existed = _sessions.remove(sessionId) != null;
-      _messages.remove(sessionId);
-      _turns.remove(sessionId);
-      if (existed) await _persist();
-      return existed;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final existed = _sessions.remove(sessionId) != null;
+        _messages.remove(sessionId);
+        _turns.remove(sessionId);
+        if (existed) await _persist();
+        return existed;
+      }),
+    );
   }
 
   @override
   Future<bool> rename(String sessionId, String title) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final s = _sessions[sessionId];
-      final t = title.trim();
-      if (s == null || t.isEmpty) return false;
-      s.title = _redactor.redact(t);
-      await _persist();
-      return true;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final s = _sessions[sessionId];
+        final t = title.trim();
+        if (s == null || t.isEmpty) return false;
+        s.title = _redactor.redact(t);
+        await _persist();
+        return true;
+      }),
+    );
   }
 
   @override
-  Future<List<SessionSearchHit>> searchSessions(
-    String query, {
-    int limit = 8,
-  }) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      return searchSessionsSync(query, limit: limit);
-    }));
+  Future<List<SessionSearchHit>> searchSessions(String query, {int limit = 8}) {
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        return searchSessionsSync(query, limit: limit);
+      }),
+    );
   }
 
   @override
@@ -477,30 +518,32 @@ class FileSessionStore implements SessionStore {
     required String summary,
     int keepLastMessages = 6,
   }) {
-    return _transaction(() => _withFileLock(() async {
-      await _refreshFromDisk();
-      final s = _sessions[sessionId];
-      final list = _messages[sessionId];
-      final sum = summary.trim();
-      if (s == null || list == null || sum.isEmpty) return false;
-      if (keepLastMessages < 0) keepLastMessages = 0;
-      final kept = list.length > keepLastMessages
-          ? list.sublist(list.length - keepLastMessages)
-          : List<Map<String, String>>.of(list);
-      _messages[sessionId] = [
-        {
-          'role': 'system',
-          'content': _redactor.redact(
-            'Ringkasan percakapan sebelumnya:\n$sum',
-          ),
-        },
-        ...kept,
-      ];
-      s.summary = _redactor.redact(sum);
-      s.updatedAt = DateTime.now().toUtc();
-      await _persist();
-      return true;
-    }));
+    return _transaction(
+      () => _withFileLock(() async {
+        await _refreshFromDisk();
+        final s = _sessions[sessionId];
+        final list = _messages[sessionId];
+        final sum = summary.trim();
+        if (s == null || list == null || sum.isEmpty) return false;
+        if (keepLastMessages < 0) keepLastMessages = 0;
+        final kept = list.length > keepLastMessages
+            ? list.sublist(list.length - keepLastMessages)
+            : List<Map<String, String>>.of(list);
+        _messages[sessionId] = [
+          {
+            'role': 'system',
+            'content': _redactor.redact(
+              'Ringkasan percakapan sebelumnya:\n$sum',
+            ),
+          },
+          ...kept,
+        ];
+        s.summary = _redactor.redact(sum);
+        s.updatedAt = DateTime.now().toUtc();
+        await _persist();
+        return true;
+      }),
+    );
   }
 
   /// Synchronous cross-conversation search over the in-memory snapshot.
@@ -533,15 +576,18 @@ class FileSessionStore implements SessionStore {
           }
         }
         if (!allTerms) continue;
-        final score = (1.0 + tf) / (1.0 + content.length / 512.0) + recencyBonus;
-        hits.add(SessionSearchHit(
-          sessionId: sessionId,
-          role: m['role'] ?? 'user',
-          snippet: _snippet(content, terms),
-          score: score,
-          title: session?.title,
-          timestamp: session?.updatedAt,
-        ));
+        final score =
+            (1.0 + tf) / (1.0 + content.length / 512.0) + recencyBonus;
+        hits.add(
+          SessionSearchHit(
+            sessionId: sessionId,
+            role: m['role'] ?? 'user',
+            snippet: _snippet(content, terms),
+            score: score,
+            title: session?.title,
+            timestamp: session?.updatedAt,
+          ),
+        );
       }
     }
     hits.sort((a, b) => b.score.compareTo(a.score));
@@ -579,7 +625,9 @@ class FileSessionStore implements SessionStore {
     }
     const window = 120;
     if (first < 0) {
-      return content.length <= window ? content : '${content.substring(0, window)}…';
+      return content.length <= window
+          ? content
+          : '${content.substring(0, window)}…';
     }
     final start = (first - 40).clamp(0, content.length);
     final end = (first + window).clamp(0, content.length);
