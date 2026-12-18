@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+int _tmpSeq = 0;
+
 /// Nexus memory plugin (plugin Hermes-parity): graph memory lokal.
 ///
 /// Fakta disimpan sebagai triple `subjek -> relasi -> objek` yang diparsing
@@ -33,14 +35,16 @@ class NexusMemoryProvider implements MemoryProvider {
   @override
   String get name => 'nexus';
 
-  static final _tripleRe =
-      RegExp(r'^(?<s>[^->]+?)\s*->\s*(?<r>[^->]+?)\s*->\s*(?<o>[^->]+?)$');
+  static final _tripleRe = RegExp(
+    r'^(?<s>[^->]+?)\s*->\s*(?<r>[^->]+?)\s*->\s*(?<o>[^->]+?)$',
+  );
   static final _tokenRe = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
   /// Memecah teks menjadi triple bila memenuhi format
   /// `subjek -> relasi -> objek`; null bila bukan fakta graph.
   static ({String subject, String relation, String object})? parseTriple(
-      String text) {
+    String text,
+  ) {
     final m = _tripleRe.firstMatch(text.trim());
     if (m == null) return null;
     final s = m.namedGroup('s')!.trim();
@@ -52,15 +56,23 @@ class NexusMemoryProvider implements MemoryProvider {
 
   void _indexFact(_NexusFact fact) {
     _facts[fact.id] = fact;
-    _nodes.putIfAbsent(
-        fact.subject.toLowerCase(), () => fact.id);
-    _nodes.putIfAbsent(
-        fact.object.toLowerCase(), () => fact.id);
-    _edges.putIfAbsent(fact.subject.toLowerCase(), () => []).add(
-          _NexusEdge(relation: fact.relation, object: fact.object.toLowerCase()),
+    _nodes.putIfAbsent(fact.subject.toLowerCase(), () => fact.id);
+    _nodes.putIfAbsent(fact.object.toLowerCase(), () => fact.id);
+    _edges
+        .putIfAbsent(fact.subject.toLowerCase(), () => [])
+        .add(
+          _NexusEdge(
+            relation: fact.relation,
+            object: fact.object.toLowerCase(),
+          ),
         );
-    _edges.putIfAbsent(fact.object.toLowerCase(), () => []).add(
-          _NexusEdge(relation: 'inverse of ${fact.relation}', object: fact.subject.toLowerCase()),
+    _edges
+        .putIfAbsent(fact.object.toLowerCase(), () => [])
+        .add(
+          _NexusEdge(
+            relation: 'inverse of ${fact.relation}',
+            object: fact.subject.toLowerCase(),
+          ),
         );
   }
 
@@ -68,15 +80,17 @@ class NexusMemoryProvider implements MemoryProvider {
   Future<void> upsert(MemoryRecord record) async {
     final triple = parseTriple(record.text);
     if (triple == null) return;
-    _indexFact(_NexusFact(
-      id: record.id,
-      subject: triple.subject,
-      relation: triple.relation,
-      object: triple.object,
-      ownerKey: record.ownerKey,
-      tags: record.tags,
-      createdAt: record.createdAt ?? DateTime.now().toUtc(),
-    ));
+    _indexFact(
+      _NexusFact(
+        id: record.id,
+        subject: triple.subject,
+        relation: triple.relation,
+        object: triple.object,
+        ownerKey: record.ownerKey,
+        tags: record.tags,
+        createdAt: record.createdAt ?? DateTime.now().toUtc(),
+      ),
+    );
     await _save();
   }
 
@@ -110,7 +124,8 @@ class NexusMemoryProvider implements MemoryProvider {
         for (final edge in _edges[node] ?? const <_NexusEdge>[]) {
           for (final fact in _facts.values) {
             if (ownerKey != null && fact.ownerKey != ownerKey) continue;
-            final matches = (fact.subject.toLowerCase() == node &&
+            final matches =
+                (fact.subject.toLowerCase() == node &&
                     fact.object.toLowerCase() == edge.object) ||
                 (fact.object.toLowerCase() == node &&
                     fact.subject.toLowerCase() == edge.object);
@@ -126,8 +141,11 @@ class NexusMemoryProvider implements MemoryProvider {
   }
 
   @override
-  Future<List<MemoryRecord>> search(String query,
-      {int k = 8, String? ownerKey}) async {
+  Future<List<MemoryRecord>> search(
+    String query, {
+    int k = 8,
+    String? ownerKey,
+  }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
     final starts = _mentionedEntities(q, ownerKey).toList();
@@ -182,18 +200,21 @@ class NexusMemoryProvider implements MemoryProvider {
       final facts = json['facts'] as Map<String, dynamic>? ?? {};
       facts.forEach((id, raw) {
         final m = raw as Map<String, dynamic>;
-        _indexFact(_NexusFact(
-          id: id,
-          subject: m['subject'] as String? ?? '',
-          relation: m['relation'] as String? ?? '',
-          object: m['object'] as String? ?? '',
-          ownerKey: m['owner_key'] as String?,
-          tags: (m['tags'] as List<dynamic>?)?.map((e) => '$e').toList() ??
-              const [],
-          createdAt:
-              DateTime.tryParse(m['created_at'] as String? ?? '') ??
-                  DateTime.now().toUtc(),
-        ));
+        _indexFact(
+          _NexusFact(
+            id: id,
+            subject: m['subject'] as String? ?? '',
+            relation: m['relation'] as String? ?? '',
+            object: m['object'] as String? ?? '',
+            ownerKey: m['owner_key'] as String?,
+            tags:
+                (m['tags'] as List<dynamic>?)?.map((e) => '$e').toList() ??
+                const [],
+            createdAt:
+                DateTime.tryParse(m['created_at'] as String? ?? '') ??
+                DateTime.now().toUtc(),
+          ),
+        );
       });
     } catch (_) {
       // Graph korup dimulai kosong; upsert berikutnya membangun ulang.
@@ -203,21 +224,25 @@ class NexusMemoryProvider implements MemoryProvider {
 
   Future<void> _save() async {
     await File(path).parent.create(recursive: true);
-    final tmp = File('$path.tmp');
-    await tmp.writeAsString(jsonEncode({
-      'facts': {
-        for (final e in _facts.entries)
-          e.key: {
-            'subject': e.value.subject,
-            'relation': e.value.relation,
-            'object': e.value.object,
-            'owner_key': e.value.ownerKey,
-            'tags': e.value.tags,
-            'created_at': e.value.createdAt.toIso8601String(),
-          },
-      },
-      'nodes': _nodes,
-    }));
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
+    await tmp.writeAsString(
+      jsonEncode({
+        'facts': {
+          for (final e in _facts.entries)
+            e.key: {
+              'subject': e.value.subject,
+              'relation': e.value.relation,
+              'object': e.value.object,
+              'owner_key': e.value.ownerKey,
+              'tags': e.value.tags,
+              'created_at': e.value.createdAt.toIso8601String(),
+            },
+        },
+        'nodes': _nodes,
+      }),
+    );
     await tmp.rename(path);
   }
 }

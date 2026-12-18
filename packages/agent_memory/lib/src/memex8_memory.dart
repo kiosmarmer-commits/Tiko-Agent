@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
 
+int _tmpSeq = 0;
+
 /// Memex8 memory plugin (plugin Hermes-parity): working memory 8 slot
 /// (evict LRU) + arsip episodic penuh.
 ///
@@ -87,8 +89,8 @@ class Memex8MemoryProvider implements MemoryProvider {
     } else if (text.contains(q)) {
       score = 0.8;
     } else {
-      final tokens =
-          q.split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))..removeWhere((t) => t.isEmpty);
+      final tokens = q.split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+        ..removeWhere((t) => t.isEmpty);
       if (tokens.isEmpty) return 0.0;
       var hits = 0;
       for (final t in tokens) {
@@ -114,8 +116,11 @@ class Memex8MemoryProvider implements MemoryProvider {
   }
 
   @override
-  Future<List<MemoryRecord>> search(String query,
-      {int k = 8, String? ownerKey}) async {
+  Future<List<MemoryRecord>> search(
+    String query, {
+    int k = 8,
+    String? ownerKey,
+  }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
     final candidates = <String, (double, _MemexEntry)>{};
@@ -133,9 +138,7 @@ class Memex8MemoryProvider implements MemoryProvider {
       final hotBonus = 0.1;
       candidates[id] = (base + hotBonus, e);
     }
-    final ranked = candidates.entries
-        .where((e) => e.value.$1 > 0)
-        .toList()
+    final ranked = candidates.entries.where((e) => e.value.$1 > 0).toList()
       ..sort((a, b) => b.value.$1.compareTo(a.value.$1));
     return ranked.take(k).map((e) {
       final entry = e.value.$2;
@@ -190,9 +193,9 @@ class Memex8MemoryProvider implements MemoryProvider {
       id: id,
       text: text,
       ownerKey: m['owner_key'] as String?,
-      tags: (m['tags'] as List<dynamic>?)?.map((e) => '$e').toList() ?? const [],
-      createdAt:
-          DateTime.tryParse(m['created_at'] as String? ?? '') ?? _now(),
+      tags:
+          (m['tags'] as List<dynamic>?)?.map((e) => '$e').toList() ?? const [],
+      createdAt: DateTime.tryParse(m['created_at'] as String? ?? '') ?? _now(),
       lastAccess:
           DateTime.tryParse(m['last_access'] as String? ?? '') ?? _now(),
     );
@@ -200,26 +203,28 @@ class Memex8MemoryProvider implements MemoryProvider {
 
   Future<void> _save() async {
     await File(path).parent.create(recursive: true);
-    final tmp = File('$path.tmp');
-    await tmp.writeAsString(jsonEncode({
-      'slots': {
-        for (final e in _slots.entries) e.key: _encodeEntry(e.value),
-      },
-      'archive': {
-        for (final e in _archive.entries) e.key: _encodeEntry(e.value),
-      },
-      'lru': _lru,
-    }));
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
+    await tmp.writeAsString(
+      jsonEncode({
+        'slots': {for (final e in _slots.entries) e.key: _encodeEntry(e.value)},
+        'archive': {
+          for (final e in _archive.entries) e.key: _encodeEntry(e.value),
+        },
+        'lru': _lru,
+      }),
+    );
     await tmp.rename(path);
   }
 
   Map<String, dynamic> _encodeEntry(_MemexEntry e) => {
-        'text': e.text,
-        'owner_key': e.ownerKey,
-        'tags': e.tags,
-        'created_at': e.createdAt.toIso8601String(),
-        'last_access': e.lastAccess.toIso8601String(),
-      };
+    'text': e.text,
+    'owner_key': e.ownerKey,
+    'tags': e.tags,
+    'created_at': e.createdAt.toIso8601String(),
+    'last_access': e.lastAccess.toIso8601String(),
+  };
 }
 
 class _MemexEntry {

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
 
+int _tmpSeq = 0;
+
 /// Holographic associative memory (plugin Hermes-parity).
 ///
 /// Implementasi asosiasi holografik gaya HRR (Holographic Reduced
@@ -16,10 +18,7 @@ import 'package:agent_core/agent_core.dart';
 /// Lokal dan offline-first: state disimpan JSON di [path]; vektor tidak
 /// pernah disimpan karena direproduksi deterministik dari teks.
 class HolographicMemoryProvider implements MemoryProvider {
-  HolographicMemoryProvider({
-    required this.path,
-    this.dimensions = 512,
-  }) {
+  HolographicMemoryProvider({required this.path, this.dimensions = 512}) {
     _load();
   }
 
@@ -103,27 +102,33 @@ class HolographicMemoryProvider implements MemoryProvider {
   }
 
   @override
-  Future<List<MemoryRecord>> search(String query,
-      {int k = 8, String? ownerKey}) async {
+  Future<List<MemoryRecord>> search(
+    String query, {
+    int k = 8,
+    String? ownerKey,
+  }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
     final queryVec = _encode(q);
-    final candidates = _records.values
-        .where((r) => ownerKey == null || r.ownerKey == ownerKey)
-        .map((r) => (record: r, score: _dot(queryVec, _encode(r.text))))
-        .where((e) => e.score > 0.05)
-        .toList()
-      ..sort((a, b) => b.score.compareTo(a.score));
+    final candidates =
+        _records.values
+            .where((r) => ownerKey == null || r.ownerKey == ownerKey)
+            .map((r) => (record: r, score: _dot(queryVec, _encode(r.text))))
+            .where((e) => e.score > 0.05)
+            .toList()
+          ..sort((a, b) => b.score.compareTo(a.score));
     return candidates
         .take(k)
-        .map((e) => MemoryRecord(
-              id: e.record.id,
-              text: e.record.text,
-              score: e.score.clamp(0.0, 1.0),
-              ownerKey: e.record.ownerKey,
-              tags: e.record.tags,
-              createdAt: e.record.createdAt,
-            ))
+        .map(
+          (e) => MemoryRecord(
+            id: e.record.id,
+            text: e.record.text,
+            score: e.score.clamp(0.0, 1.0),
+            ownerKey: e.record.ownerKey,
+            tags: e.record.tags,
+            createdAt: e.record.createdAt,
+          ),
+        )
         .toList();
   }
 
@@ -145,10 +150,12 @@ class HolographicMemoryProvider implements MemoryProvider {
           id: id,
           text: m['text'] as String? ?? '',
           ownerKey: m['owner_key'] as String?,
-          tags: (m['tags'] as List<dynamic>?)?.map((e) => '$e').toList() ??
+          tags:
+              (m['tags'] as List<dynamic>?)?.map((e) => '$e').toList() ??
               const [],
-          createdAt:
-              DateTime.tryParse(m['created_at'] as String? ?? '')?.toUtc(),
+          createdAt: DateTime.tryParse(
+            m['created_at'] as String? ?? '',
+          )?.toUtc(),
         );
       });
     } catch (_) {
@@ -159,18 +166,22 @@ class HolographicMemoryProvider implements MemoryProvider {
 
   Future<void> _save() async {
     await File(path).parent.create(recursive: true);
-    final tmp = File('$path.tmp');
-    await tmp.writeAsString(jsonEncode({
-      'records': {
-        for (final e in _records.entries)
-          e.key: {
-            'text': e.value.text,
-            'owner_key': e.value.ownerKey,
-            'tags': e.value.tags,
-            'created_at': e.value.createdAt?.toIso8601String(),
-          },
-      },
-    }));
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
+    await tmp.writeAsString(
+      jsonEncode({
+        'records': {
+          for (final e in _records.entries)
+            e.key: {
+              'text': e.value.text,
+              'owner_key': e.value.ownerKey,
+              'tags': e.value.tags,
+              'created_at': e.value.createdAt?.toIso8601String(),
+            },
+        },
+      }),
+    );
     await tmp.rename(path);
   }
 }

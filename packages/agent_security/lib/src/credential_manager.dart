@@ -31,7 +31,7 @@ class CredentialManager {
     this.retryDelay = const Duration(seconds: 1),
     String? passphrase,
   }) : passphrase =
-          passphrase ?? Platform.environment['TIKO_SECRET_PASSPHRASE'];
+           passphrase ?? Platform.environment['TIKO_SECRET_PASSPHRASE'];
 
   final String storagePath;
 
@@ -49,10 +49,10 @@ class CredentialManager {
 
   /// Map of provider -> list of credential entries
   final Map<String, List<CredentialEntry>> _credentials = {};
-  
+
   /// Map of provider -> current index for round-robin
   final Map<String, int> _currentIndices = {};
-  
+
   /// Map of provider -> rate limit tracking
   final Map<String, RateLimitTracker> _rateLimitTrackers = {};
 
@@ -61,12 +61,12 @@ class CredentialManager {
   /// Initialize the credential manager
   Future<void> initialize() async {
     if (_initialized) return;
-    
+
     try {
       final file = File(storagePath);
       if (await file.exists()) {
         final data = await _readStorage(file);
-        
+
         for (final entry in data.entries) {
           final provider = entry.key;
           final creds = entry.value as List<dynamic>;
@@ -106,7 +106,7 @@ class CredentialManager {
       _currentIndices[provider] = 0;
       _rateLimitTrackers[provider] = RateLimitTracker();
     }
-    
+
     final entry = CredentialEntry(
       id: _generateId(),
       provider: provider,
@@ -119,7 +119,7 @@ class CredentialManager {
       usageCount: 0,
       failures: 0,
     );
-    
+
     _credentials[provider]!.add(entry);
     await _save();
   }
@@ -179,14 +179,16 @@ class CredentialManager {
         usage += e.usageCount;
         failures += e.failures;
       }
-      result.add(CredentialProviderStats(
-        provider: entry.key,
-        count: entries.length,
-        totalUsage: usage,
-        totalFailures: failures,
-        oldestCreatedAt: oldest,
-        newestLastUsed: newestUsed,
-      ));
+      result.add(
+        CredentialProviderStats(
+          provider: entry.key,
+          count: entries.length,
+          totalUsage: usage,
+          totalFailures: failures,
+          oldestCreatedAt: oldest,
+          newestLastUsed: newestUsed,
+        ),
+      );
     }
     result.sort((a, b) => a.provider.compareTo(b.provider));
     return result;
@@ -256,32 +258,33 @@ class CredentialManager {
     required String provider,
     String? model,
   }) async {
-    if (!_credentials.containsKey(provider) || _credentials[provider]!.isEmpty) {
+    if (!_credentials.containsKey(provider) ||
+        _credentials[provider]!.isEmpty) {
       return null;
     }
 
     // Check rate limits and rotate if needed
     await _checkRateLimits(provider);
-    
+
     // Get credential based on rotation strategy
     final entry = _getCredentialByStrategy(provider, model);
-    
+
     if (entry != null) {
       // Update usage stats
       entry.lastUsed = DateTime.now().toUtc();
       entry.usageCount++;
       await _save();
     }
-    
+
     return entry;
   }
 
   /// Check rate limits and rotate credentials if needed
   Future<void> _checkRateLimits(String provider) async {
     if (!_rateLimitTrackers.containsKey(provider)) return;
-    
+
     final tracker = _rateLimitTrackers[provider]!;
-    
+
     // Check if current credential is rate limited
     final currentIndex = _currentIndices[provider] ?? 0;
     if (currentIndex < _credentials[provider]!.length) {
@@ -295,7 +298,8 @@ class CredentialManager {
 
   /// Get credential based on rotation strategy
   CredentialEntry? _getCredentialByStrategy(String provider, String? model) {
-    if (!_credentials.containsKey(provider) || _credentials[provider]!.isEmpty) {
+    if (!_credentials.containsKey(provider) ||
+        _credentials[provider]!.isEmpty) {
       return null;
     }
 
@@ -315,17 +319,17 @@ class CredentialManager {
   CredentialEntry? _getRoundRobin(String provider, String? model) {
     final entries = _credentials[provider]!;
     final currentIndex = _currentIndices[provider] ?? 0;
-    
+
     // Find next available credential
     for (var i = 0; i < entries.length; i++) {
       final index = (currentIndex + i) % entries.length;
       final entry = entries[index];
-      
+
       // Check if model matches
       if (model != null && entry.model != null && entry.model != model) {
         continue;
       }
-      
+
       // Check if credential is rate limited
       final tracker = _rateLimitTrackers[provider]!;
       if (!tracker.isRateLimited(entry.id)) {
@@ -333,35 +337,35 @@ class CredentialManager {
         return entry;
       }
     }
-    
+
     return null;
   }
 
   /// Least used strategy
   CredentialEntry? _getLeastUsed(String provider, String? model) {
     final entries = _credentials[provider]!;
-    
+
     CredentialEntry? bestEntry;
     int minUsage = double.infinity.toInt();
-    
+
     for (final entry in entries) {
       // Check model match
       if (model != null && entry.model != null && entry.model != model) {
         continue;
       }
-      
+
       // Check rate limit
       final tracker = _rateLimitTrackers[provider]!;
       if (tracker.isRateLimited(entry.id)) {
         continue;
       }
-      
+
       if (entry.usageCount < minUsage) {
         minUsage = entry.usageCount;
         bestEntry = entry;
       }
     }
-    
+
     return bestEntry;
   }
 
@@ -369,42 +373,42 @@ class CredentialManager {
   CredentialEntry? _getRandom(String provider, String? model) {
     final entries = _credentials[provider]!;
     final available = <CredentialEntry>[];
-    
+
     for (final entry in entries) {
       // Check model match
       if (model != null && entry.model != null && entry.model != model) {
         continue;
       }
-      
+
       // Check rate limit
       final tracker = _rateLimitTrackers[provider]!;
       if (!tracker.isRateLimited(entry.id)) {
         available.add(entry);
       }
     }
-    
+
     if (available.isEmpty) return null;
-    
+
     return available[DateTime.now().millisecondsSinceEpoch % available.length];
   }
 
   /// First available strategy
   CredentialEntry? _getFirstAvailable(String provider, String? model) {
     final entries = _credentials[provider]!;
-    
+
     for (final entry in entries) {
       // Check model match
       if (model != null && entry.model != null && entry.model != model) {
         continue;
       }
-      
+
       // Check rate limit
       final tracker = _rateLimitTrackers[provider]!;
       if (!tracker.isRateLimited(entry.id)) {
         return entry;
       }
     }
-    
+
     return null;
   }
 
@@ -414,8 +418,9 @@ class CredentialManager {
       _currentIndices[provider] = 0;
       return;
     }
-    
-    _currentIndices[provider] = (_currentIndices[provider]! + 1) % _credentials[provider]!.length;
+
+    _currentIndices[provider] =
+        (_currentIndices[provider]! + 1) % _credentials[provider]!.length;
   }
 
   /// Report a failure for a credential
@@ -444,23 +449,23 @@ class CredentialManager {
   Future<CredentialCheckResult> checkCredentials(ToolCall call) async {
     // Extract provider from tool name or args
     final provider = _extractProvider(call);
-    
+
     if (provider == null) {
       return CredentialCheckResult(
         available: true,
         reason: 'No credentials required for ${call.name}',
       );
     }
-    
+
     final credential = await getCredential(provider: provider);
-    
+
     if (credential == null) {
       return CredentialCheckResult(
         available: false,
         reason: 'No credentials available for $provider',
       );
     }
-    
+
     return CredentialCheckResult(
       available: true,
       credentials: [credential.key],
@@ -471,26 +476,35 @@ class CredentialManager {
   String? _extractProvider(ToolCall call) {
     // Check for provider in tool name
     const providerPatterns = [
-      'openai_', 'anthropic_', 'google_', 'mistral_', 'groq_',
-      'openrouter_', 'nous_', 'portal_',
+      'openai_',
+      'anthropic_',
+      'google_',
+      'mistral_',
+      'groq_',
+      'openrouter_',
+      'nous_',
+      'portal_',
     ];
-    
+
     for (final pattern in providerPatterns) {
       if (call.name.startsWith(pattern)) {
         return call.name.substring(0, pattern.length - 1);
       }
     }
-    
+
     // Check for provider in args
     if (call.args.containsKey('provider')) {
       return call.args['provider'] as String?;
     }
-    
+
     return null;
   }
 
   static const String _storageKey = 'credentials';
   static const String _storeMagic = 'TSS2';
+
+  /// Counter nama tmp unik (hindari race rename antar save konkuren).
+  static int _saveSeq = 0;
 
   bool get _encryptionEnabled => passphrase != null && passphrase!.isNotEmpty;
 
@@ -547,14 +561,18 @@ class CredentialManager {
     if (_encryptionEnabled) {
       // Seal ke file sementara lalu rename atomik. Plaintext lama tidak
       // pernah dihapus sebelum salinan tersegel utuh ada — bila penulisan
-      // gagal, data lama tetap utuh (tanpa jendela kehilangan data).
-      final tmpPath = '$storagePath.seal.tmp';
+      // gagal, data lama tetap utuh (tanpa jendela kehilangan data). Nama
+      // tmp unik: dua save konkuren tidak berebut rename yang sama.
+      final tmpPath =
+          '$storagePath.${DateTime.now().microsecondsSinceEpoch}.${_saveSeq++}.seal.tmp';
       final tmpStore = SecretStore(path: tmpPath, passphrase: passphrase!);
       await tmpStore.write(_storageKey, jsonEncode(data));
       await File(tmpPath).rename(storagePath);
       return;
     }
-    final tmp = File('$storagePath.tmp');
+    final tmp = File(
+      '$storagePath.${DateTime.now().microsecondsSinceEpoch}.${_saveSeq++}.tmp',
+    );
     await tmp.writeAsString(jsonEncode(data), flush: true);
     if (!Platform.isWindows) {
       final result = await Process.run('chmod', ['600', tmp.path]);
@@ -577,10 +595,7 @@ class CredentialManager {
 
   /// Generate a unique ID (B-11): 16 bytes from a CSPRNG, hex-encoded.
   String _generateId() {
-    final bytes = List<int>.generate(
-      16,
-      (_) => Random.secure().nextInt(256),
-    );
+    final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
     return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 }
@@ -605,13 +620,13 @@ class CredentialProviderStats {
   final DateTime? newestLastUsed;
 
   Map<String, dynamic> toJson() => {
-        'provider': provider,
-        'count': count,
-        'total_usage': totalUsage,
-        'total_failures': totalFailures,
-        'oldest_created_at': oldestCreatedAt?.toIso8601String(),
-        'newest_last_used': newestLastUsed?.toIso8601String(),
-      };
+    'provider': provider,
+    'count': count,
+    'total_usage': totalUsage,
+    'total_failures': totalFailures,
+    'oldest_created_at': oldestCreatedAt?.toIso8601String(),
+    'newest_last_used': newestLastUsed?.toIso8601String(),
+  };
 }
 
 /// Tampilan aman satu entri kredensial: key selalu dimasking, tidak ada
@@ -638,27 +653,27 @@ class CredentialEntryView {
   final DateTime? lastUsed;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'masked_key': maskedKey,
-        if (model != null) 'model': model,
-        'usage_count': usageCount,
-        'failures': failures,
-        'created_at': createdAt?.toIso8601String(),
-        'last_used': lastUsed?.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'masked_key': maskedKey,
+    if (model != null) 'model': model,
+    'usage_count': usageCount,
+    'failures': failures,
+    'created_at': createdAt?.toIso8601String(),
+    'last_used': lastUsed?.toIso8601String(),
+  };
 }
 
 enum RotationStrategy {
   /// Select credentials in round-robin order
   roundRobin,
-  
+
   /// Select the least used credential
   leastUsed,
-  
+
   /// Select a random credential
   random,
-  
+
   /// Select the first available credential
   firstAvailable,
 }
@@ -696,17 +711,17 @@ class CredentialEntry {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'provider': provider,
-        'key': key,
-        'name': name,
-        'model': model,
-        'metadata': metadata,
-        'createdAt': createdAt.toIso8601String(),
-        'lastUsed': lastUsed?.toIso8601String(),
-        'usageCount': usageCount,
-        'failures': failures,
-      };
+    'id': id,
+    'provider': provider,
+    'key': key,
+    'name': name,
+    'model': model,
+    'metadata': metadata,
+    'createdAt': createdAt.toIso8601String(),
+    'lastUsed': lastUsed?.toIso8601String(),
+    'usageCount': usageCount,
+    'failures': failures,
+  };
 
   factory CredentialEntry.fromJson(Map<String, dynamic> json) {
     return CredentialEntry(
@@ -734,7 +749,7 @@ class RateLimitTracker {
   bool isRateLimited(String credentialId) {
     final entry = _entries[credentialId];
     if (entry == null) return false;
-    
+
     return DateTime.now().isBefore(entry.retryAfter);
   }
 

@@ -60,13 +60,16 @@ class TelegramGateway implements Gateway {
 
   final _inbound = StreamController<InboundMessage>.broadcast();
   final _pendingConfirm = <String, Completer<bool>>{};
+
   /// Chat id -> pesan terakhir dari chat itu berupa suara/audio? (docs/86).
   /// Bounded LRU (cap 512) — dipakai untuk memutuskan jalur balasan audio.
   final _lastVoiceChat = <String, bool>{};
+
   /// Button id -> userKey of whoever triggered the tool call.
   final _confirmOwner = <String, String>{};
   int _confirmSeq = 0;
   int _offset = 0;
+  int _offsetSeq = 0;
   bool _running = false;
   Timer? _pollTimer;
 
@@ -125,7 +128,9 @@ class TelegramGateway implements Gateway {
     if (path == null || path.isEmpty) return;
     try {
       final f = File(path);
-      final tmp = File('$path.tmp');
+      final tmp = File(
+        '$path.${DateTime.now().microsecondsSinceEpoch}.${_offsetSeq++}.tmp',
+      );
       tmp.writeAsStringSync('$_offset');
       tmp.renameSync(f.path);
     } catch (e) {
@@ -243,16 +248,16 @@ class TelegramGateway implements Gateway {
           final mid = msg['message_id'];
           if (mid != null) {
             try {
-              await _post('deleteMessage', {'chat_id': chatId, 'message_id': mid});
+              await _post('deleteMessage', {
+                'chat_id': chatId,
+                'message_id': mid,
+              });
             } catch (_) {} // best-effort: pesan mungkin sudah terhapus
           }
           final warn = mod.config.warnText;
           if (warn.isNotEmpty) {
             try {
-              await _post('sendMessage', {
-                'chat_id': chatId,
-                'text': warn,
-              });
+              await _post('sendMessage', {'chat_id': chatId, 'text': warn});
             } catch (_) {} // best-effort
           }
         }
@@ -361,8 +366,10 @@ class TelegramGateway implements Gateway {
       final client = httpClient ?? http.Client();
       try {
         final streamed = await client.send(
-          http.Request('GET',
-              Uri.parse('https://api.telegram.org/file/bot$token/$filePath')),
+          http.Request(
+            'GET',
+            Uri.parse('https://api.telegram.org/file/bot$token/$filePath'),
+          ),
         );
         if (streamed.statusCode >= 400 ||
             (streamed.contentLength ?? 0) > maxVoiceBytes) {
@@ -526,9 +533,7 @@ class TelegramGateway implements Gateway {
     return result;
   }
 
-
   @override
-
   Future<void> close() async {
     await stop();
     await _inbound.close();
