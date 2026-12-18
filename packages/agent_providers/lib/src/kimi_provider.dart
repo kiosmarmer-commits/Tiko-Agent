@@ -27,11 +27,8 @@ class KimiProvider implements LlmProvider {
   String get id => 'kimi';
 
   @override
-  Capabilities get capabilities => const Capabilities(
-    toolCalling: true,
-    streaming: true,
-    maxContext: 32768,
-  );
+  Capabilities get capabilities =>
+      const Capabilities(toolCalling: true, streaming: true, maxContext: 32768);
 
   @override
   Future<List<double>> embed(String text) async => const [];
@@ -54,11 +51,8 @@ class KimiProvider implements LlmProvider {
               {
                 'id': tc.id,
                 'type': 'function',
-                'function': {
-                  'name': tc.name,
-                  'arguments': jsonEncode(tc.args),
-                },
-              }
+                'function': {'name': tc.name, 'arguments': jsonEncode(tc.args)},
+              },
           ];
         }
         messages.add(message);
@@ -97,6 +91,7 @@ class KimiProvider implements LlmProvider {
       }
 
       // Parse streaming response
+      final toolBuf = <int, _ToolCallBuffer>{};
       final lines = res.body.split('\n');
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
@@ -117,20 +112,23 @@ class KimiProvider implements LlmProvider {
                 // Handle tool calls
                 if (delta.containsKey('tool_calls')) {
                   final toolCalls = delta['tool_calls'] as List<dynamic>? ?? [];
+                  // Tool call streaming datang terfragmen antar chunk (id/name
+                  // di chunk pertama, arguments terpotong di chunk berikutnya);
+                  // dikumpulkan per index lalu di-emit utuh sebelum LlmDone.
                   for (final tc in toolCalls) {
                     final tcMap = tc as Map<String, dynamic>;
+                    final idx = (tcMap['index'] as num?)?.toInt() ?? 0;
                     final function = tcMap['function'] as Map<String, dynamic>?;
-                    if (function != null) {
-                      yield LlmToolCall(
-                        ToolCall(
-                          id: tcMap['id'] as String? ?? '',
-                          name: function['name'] as String? ?? '',
-                          args: function['arguments'] is String
-                              ? jsonDecode(function['arguments'] as String)
-                              : (function['arguments'] as Map<String, dynamic>? ?? {}),
-                        ),
-                      );
-                    }
+                    if (function == null) continue;
+                    final buf = toolBuf.putIfAbsent(
+                      idx,
+                      () => _ToolCallBuffer(),
+                    );
+                    buf.id = (tcMap['id'] as String?) ?? buf.id;
+                    buf.name = (function['name'] as String?) ?? buf.name;
+                    buf.arguments.write(
+                      (function['arguments'] as String?) ?? '',
+                    );
                   }
                 }
               }
@@ -141,7 +139,20 @@ class KimiProvider implements LlmProvider {
         }
       }
 
+      for (final buf in toolBuf.values) {
+        Map<String, dynamic> args;
+        try {
+          args = buf.arguments.isEmpty
+              ? <String, dynamic>{}
+              : jsonDecode(buf.arguments.toString()) as Map<String, dynamic>;
+        } catch (_) {
+          args = {'_raw': buf.arguments.toString()};
+        }
+        yield LlmToolCall(ToolCall(id: buf.id, name: buf.name, args: args));
+      }
+
       yield const LlmUsage(TokenUsage(prompt: 0, completion: 0, total: 0));
+      yield const LlmDone();
     } catch (e) {
       yield LlmError('Kimi error: $e', code: 'network_error');
     } finally {
@@ -163,4 +174,12 @@ class KimiProvider implements LlmProvider {
         return 'user';
     }
   }
+}
+
+/// Akumulator fragmen tool call streaming per index chunk (tool call
+/// streaming datang terpotong antar chunk SSE).
+final class _ToolCallBuffer {
+  String id = '';
+  String name = '';
+  final StringBuffer arguments = StringBuffer();
 }

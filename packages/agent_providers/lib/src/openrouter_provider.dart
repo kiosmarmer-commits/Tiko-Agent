@@ -38,11 +38,13 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
     final tracker = rateLimitTracker;
     if (tracker == null) return;
     try {
-      tracker.update(parseRateLimitHeaders(
-        headers,
-        provider: id,
-        clock: () => DateTime.now().microsecondsSinceEpoch / 1e6,
-      ));
+      tracker.update(
+        parseRateLimitHeaders(
+          headers,
+          provider: id,
+          clock: () => DateTime.now().microsecondsSinceEpoch / 1e6,
+        ),
+      );
     } catch (_) {} // best-effort
   }
 
@@ -77,11 +79,8 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
               {
                 'id': tc.id,
                 'type': 'function',
-                'function': {
-                  'name': tc.name,
-                  'arguments': jsonEncode(tc.args),
-                },
-              }
+                'function': {'name': tc.name, 'arguments': jsonEncode(tc.args)},
+              },
           ];
         }
         messages.add(message);
@@ -109,11 +108,7 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
 
       final uri = Uri.parse('$baseUrl/chat/completions');
       final res = await client
-          .post(
-            uri,
-            headers: headers,
-            body: jsonEncode(body),
-          )
+          .post(uri, headers: headers, body: jsonEncode(body))
           .timeout(requestTimeout);
       _captureRateLimit(res.headers);
 
@@ -127,6 +122,10 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
 
       // Parse streaming response (Server-Sent Events)
       final lines = res.body.split('\n');
+      // Tool call streaming datang terfragmen antar chunk (id/name di chunk
+      // pertama, arguments terpotong di chunk berikutnya); dikumpulkan per
+      // index lalu di-emit utuh sebelum LlmDone.
+      final toolBuf = <int, _ToolCallBuffer>{};
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
         if (line.startsWith('data: ')) {
@@ -140,26 +139,27 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
               final delta = choiceMap['delta'] as Map<String, dynamic>?;
               if (delta != null) {
                 // Handle text delta
-                if (delta.containsKey('content')) {
-                  yield LlmTextDelta(delta['content'] as String? ?? '');
+                final content = delta['content'] as String?;
+                if (content != null && content.isNotEmpty) {
+                  yield LlmTextDelta(content);
                 }
-                // Handle tool calls
+                // Handle tool call fragments
                 if (delta.containsKey('tool_calls')) {
                   final toolCalls = delta['tool_calls'] as List<dynamic>? ?? [];
                   for (final tc in toolCalls) {
                     final tcMap = tc as Map<String, dynamic>;
+                    final idx = (tcMap['index'] as num?)?.toInt() ?? 0;
                     final function = tcMap['function'] as Map<String, dynamic>?;
-                    if (function != null) {
-                      yield LlmToolCall(
-                        ToolCall(
-                          id: tcMap['id'] as String? ?? '',
-                          name: function['name'] as String? ?? '',
-                          args: function['arguments'] is String
-                              ? jsonDecode(function['arguments'] as String)
-                              : (function['arguments'] as Map<String, dynamic>? ?? {}),
-                        ),
-                      );
-                    }
+                    if (function == null) continue;
+                    final buf = toolBuf.putIfAbsent(
+                      idx,
+                      () => _ToolCallBuffer(),
+                    );
+                    buf.id = (tcMap['id'] as String?) ?? buf.id;
+                    buf.name = (function['name'] as String?) ?? buf.name;
+                    buf.arguments.write(
+                      (function['arguments'] as String?) ?? '',
+                    );
                   }
                 }
               }
@@ -170,8 +170,21 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
         }
       }
 
+      for (final buf in toolBuf.values) {
+        Map<String, dynamic> args;
+        try {
+          args = buf.arguments.isEmpty
+              ? <String, dynamic>{}
+              : jsonDecode(buf.arguments.toString()) as Map<String, dynamic>;
+        } catch (_) {
+          args = {'_raw': buf.arguments.toString()};
+        }
+        yield LlmToolCall(ToolCall(id: buf.id, name: buf.name, args: args));
+      }
+
       // Note: Usage is typically sent in the final chunk
       yield const LlmUsage(TokenUsage(prompt: 0, completion: 0, total: 0));
+      yield const LlmDone();
     } catch (e) {
       yield LlmError('OpenRouter error: $e', code: 'network_error');
     } finally {
@@ -206,9 +219,7 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
       final res = await client
           .get(
             Uri.parse('$baseUrl/models'),
-            headers: {
-              'Authorization': 'Bearer $apiKey',
-            },
+            headers: {'Authorization': 'Bearer $apiKey'},
           )
           .timeout(requestTimeout);
 
@@ -218,9 +229,18 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
 
       final json = jsonDecode(res.body) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>? ?? [];
-      return data.map((m) => (m as Map<String, dynamic>)['id'] as String).toList();
+      return data
+          .map((m) => (m as Map<String, dynamic>)['id'] as String)
+          .toList();
     } finally {
       if (httpClient == null) client.close();
     }
   }
+}
+
+/// Akumulator fragmen tool call streaming per index chunk OpenRouter.
+final class _ToolCallBuffer {
+  String id = '';
+  String name = '';
+  final StringBuffer arguments = StringBuffer();
 }

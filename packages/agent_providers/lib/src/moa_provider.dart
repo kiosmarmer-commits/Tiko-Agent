@@ -24,6 +24,7 @@ class MoaAgentResult {
     required this.durationMs,
     this.error,
     this.usage,
+    this.toolCall,
   });
 
   final String providerId;
@@ -31,6 +32,10 @@ class MoaAgentResult {
   final int durationMs;
   final String? error;
   final TokenUsage? usage;
+
+  /// Tool call pertama dari member (passthrough ensemble; MoA tidak bisa
+  /// memilih antar tool call — lihat dokumentasi class).
+  final ToolCall? toolCall;
 
   bool get ok => error == null;
 }
@@ -93,7 +98,8 @@ class MoaProvider implements LlmProvider {
       jsonSchemaOutput: false,
       maxContext: members.fold<int>(
         1 << 30,
-        (min, m) => m.capabilities.maxContext < min ? m.capabilities.maxContext : min,
+        (min, m) =>
+            m.capabilities.maxContext < min ? m.capabilities.maxContext : min,
       ),
     );
   }
@@ -102,6 +108,19 @@ class MoaProvider implements LlmProvider {
   Stream<LlmEvent> chat(ChatRequest req) async* {
     final results = await _fanOut(req);
     usageSink?.call(results);
+
+    // Passthrough tool call (dokumentasi class): ensemble tidak bisa
+    // memilih antar tool call, jadi tool call pertama dari member manapun
+    // diteruskan apa adanya dan member itu dipakai sebagai jawabannya —
+    // agregasi/ranker dilewati agar tool loop agent_core tetap jalan.
+    final passthrough = results.where((r) => r.toolCall != null).toList();
+    if (passthrough.isNotEmpty) {
+      final r = passthrough.first;
+      if (r.usage != null) yield LlmUsage(r.usage!);
+      yield LlmToolCall(r.toolCall!);
+      yield const LlmDone(finishReason: 'tool_calls');
+      return;
+    }
 
     final oks = results.where((r) => r.ok).toList();
     if (oks.isEmpty) {
@@ -138,17 +157,31 @@ class MoaProvider implements LlmProvider {
         try {
           final buf = StringBuffer();
           TokenUsage? usage;
-          await for (final e in m.chat(ChatRequest(
-            messages: req.messages,
-            tools: req.tools,
-            toolChoice: req.toolChoice,
-            maxTokens: req.maxTokens,
-            temperature: req.temperature,
-            stream: req.stream,
-            model: req.model,
-          ))) {
+          ToolCall? toolCall;
+          await for (final e in m.chat(
+            ChatRequest(
+              messages: req.messages,
+              tools: req.tools,
+              toolChoice: req.toolChoice,
+              maxTokens: req.maxTokens,
+              temperature: req.temperature,
+              stream: req.stream,
+              model: req.model,
+            ),
+          )) {
             if (e is LlmTextDelta) buf.write(e.delta);
             if (e is LlmUsage) usage = e.usage;
+            // Event LlmError dari transport member = kegagalan member
+            // (fail-closed), bukan jawaban kosong yang lolos agregasi.
+            if (e is LlmError) {
+              return MoaAgentResult(
+                providerId: m.id,
+                answer: '',
+                durationMs: sw.elapsedMilliseconds,
+                error: e.message,
+              );
+            }
+            toolCall ??= e is LlmToolCall ? e.call : null;
             if (e is LlmDone) break;
           }
           return MoaAgentResult(
@@ -156,6 +189,7 @@ class MoaProvider implements LlmProvider {
             answer: buf.toString().trim(),
             durationMs: sw.elapsedMilliseconds,
             usage: usage,
+            toolCall: toolCall,
           );
         } catch (e) {
           return MoaAgentResult(
@@ -188,7 +222,8 @@ class MoaProvider implements LlmProvider {
     return grouped[bestKey]!.first.answer;
   }
 
-  String _normalize(String s) => s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  String _normalize(String s) =>
+      s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
   Future<String> _rank(List<MoaAgentResult> oks) async {
     final proposalBuf = StringBuffer();

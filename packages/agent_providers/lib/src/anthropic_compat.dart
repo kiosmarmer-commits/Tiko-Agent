@@ -42,11 +42,13 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
     final tracker = rateLimitTracker;
     if (tracker == null) return;
     try {
-      tracker.update(parseRateLimitHeaders(
-        headers,
-        provider: id,
-        clock: () => DateTime.now().microsecondsSinceEpoch / 1e6,
-      ));
+      tracker.update(
+        parseRateLimitHeaders(
+          headers,
+          provider: id,
+          clock: () => DateTime.now().microsecondsSinceEpoch / 1e6,
+        ),
+      );
     } catch (_) {} // best-effort
   }
 
@@ -61,10 +63,10 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
   );
 
   Map<String, String> _headers() => {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      };
+    'Content-Type': 'application/json',
+    'x-api-key': apiKey,
+    'anthropic-version': '2023-06-01',
+  };
 
   Uri get _messagesUri => Uri.parse('$baseUrl/v1/messages');
 
@@ -82,13 +84,13 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
   /// OpenAiCompatProvider): dipakai runtime menerapkan pilihan model hasil
   /// discovery per-sesi tanpa mengubah konfigurasi dasar.
   AnthropicProvider withModel(String model) => AnthropicProvider(
-        apiKey: apiKey,
-        model: model,
-        baseUrl: baseUrl,
-        httpClient: httpClient,
-        promptCache: promptCache,
-        rateLimitTracker: rateLimitTracker,
-      );
+    apiKey: apiKey,
+    model: model,
+    baseUrl: baseUrl,
+    httpClient: httpClient,
+    promptCache: promptCache,
+    rateLimitTracker: rateLimitTracker,
+  );
 
   Map<String, dynamic> _buildBody(ChatRequest req) {
     final messages = <Map<String, dynamic>>[];
@@ -122,15 +124,9 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
         messages.add({
           'role': 'assistant',
           'content': [
-            if (m.content.isNotEmpty)
-              {'type': 'text', 'text': m.content},
+            if (m.content.isNotEmpty) {'type': 'text', 'text': m.content},
             for (final c in m.toolCalls!)
-              {
-                'type': 'tool_use',
-                'id': c.id,
-                'name': c.name,
-                'input': c.args,
-              },
+              {'type': 'tool_use', 'id': c.id, 'name': c.name, 'input': c.args},
           ],
         });
         continue;
@@ -238,6 +234,11 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
         );
       }
       yield const LlmDone();
+    } catch (e) {
+      // Respons rusak / bentuk tak terduga: sampaikan sebagai LlmError,
+      // konsisten dengan jalur streaming — jangan lempar exception mentah
+      // ke konsumen stream.
+      yield LlmError('Anthropic respons tidak valid: $e');
     } finally {
       if (httpClient == null) client.close();
     }
@@ -291,20 +292,21 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
       var outputTokens = 0;
       String? stopReason;
 
-      await for (final chunk in response.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())) {
+      await for (final chunk
+          in response.stream
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())) {
         final line = chunk.trim();
         if (line.isEmpty || !line.startsWith('data:')) continue;
         try {
-          final json = jsonDecode(line.substring(5).trim())
-              as Map<String, dynamic>;
+          final json =
+              jsonDecode(line.substring(5).trim()) as Map<String, dynamic>;
           final type = json['type'] as String?;
           if (type == 'content_block_start') {
             final block = json['content_block'] as Map<String, dynamic>?;
             if (block?['type'] == 'tool_use') {
-              partials[(json['index'] as num?)?.toInt() ?? 0] =
-                  _AnthropicPartialToolCall(
+              partials[(json['index'] as num?)?.toInt() ??
+                  0] = _AnthropicPartialToolCall(
                 (block?['id'] as String?) ?? '',
                 (block?['name'] as String?) ?? '',
               );
@@ -378,11 +380,11 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
   /// Anthropic (`auto`/`any`/`tool`). `none` tidak ada di Anthropic →
   /// null (field off wire; tools tetap terkirim, model bebas memilih).
   Object? _anthropicToolChoice(String choice) => switch (choice) {
-        'auto' => const {'type': 'auto'},
-        'required' => const {'type': 'any'},
-        'none' => null,
-        final name => {'type': 'tool', 'name': name},
-      };
+    'auto' => const {'type': 'auto'},
+    'required' => const {'type': 'any'},
+    'none' => null,
+    final name => {'type': 'tool', 'name': name},
+  };
 
   /// Live model discovery via `GET /v1/models` (header `x-api-key`,
   /// `anthropic-version`) dengan pagination `next_page` (default endpoint
