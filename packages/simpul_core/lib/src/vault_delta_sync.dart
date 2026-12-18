@@ -30,12 +30,12 @@ class DeltaSyncStatus {
   final List<String> peers;
 
   Map<String, Object?> toJson() => {
-        'deviceId': deviceId,
-        'revision': revision,
-        'trackedFiles': trackedFiles,
-        'tombstones': tombstones,
-        'peers': peers,
-      };
+    'deviceId': deviceId,
+    'revision': revision,
+    'trackedFiles': trackedFiles,
+    'tombstones': tombstones,
+    'peers': peers,
+  };
 }
 
 class DeltaExportResult {
@@ -70,12 +70,12 @@ class DeltaImportResult {
   final String senderDeviceId;
 
   Map<String, Object?> toJson() => {
-        'applied': applied,
-        'skipped': skipped,
-        'conflicts': conflicts,
-        'tombstonesApplied': tombstonesApplied,
-        'senderDeviceId': senderDeviceId,
-      };
+    'applied': applied,
+    'skipped': skipped,
+    'conflicts': conflicts,
+    'tombstonesApplied': tombstonesApplied,
+    'senderDeviceId': senderDeviceId,
+  };
 }
 
 enum ConflictStrategy { keepBoth, newest, ours, theirs }
@@ -94,7 +94,8 @@ abstract final class DeltaSync {
   static const journalDir = '.simpul/sync';
   static const manifestEntry = '__manifest__.json';
 
-  static String journalPath(String vault) => p.join(vault, journalDir, 'journal.json');
+  static String journalPath(String vault) =>
+      p.join(vault, journalDir, 'journal.json');
 
   static String peerJournalPath(String vault, String deviceId) =>
       p.join(vault, journalDir, 'peer-$deviceId.json');
@@ -127,19 +128,22 @@ abstract final class DeltaSync {
     var previous = <String, Object?>{};
     if (file.existsSync()) {
       try {
-        previous = (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>();
+        previous = _decodeJournalMap(file.readAsStringSync(), 'journal');
         revision = (previous['revision'] as num?)?.toInt() ?? 0;
-      } on FormatException {
-        throw const DeltaSyncException('journal korup (JSON tidak valid)');
+      } on FileSystemException {
+        throw DeltaSyncException('journal sync tidak terbaca: ${file.path}');
       }
     }
     final files = <String, Object?>{};
-    final previousFiles =
-        ((previous['files'] as Map?) ?? const {}).cast<String, Object?>();
-    await for (final entity
-        in Directory(vault).list(recursive: true, followLinks: false)) {
+    final previousFiles = ((previous['files'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    await for (final entity in Directory(
+      vault,
+    ).list(recursive: true, followLinks: false)) {
       if (entity is! File || !entity.path.endsWith('.md')) continue;
-      final relative = p.relative(entity.path, from: vault).replaceAll('\\', '/');
+      final relative = p
+          .relative(entity.path, from: vault)
+          .replaceAll('\\', '/');
       if (relative.split('/').any((s) => s.startsWith('.'))) continue;
       final bytes = await entity.readAsBytes();
       final stat = await entity.stat();
@@ -151,8 +155,8 @@ abstract final class DeltaSync {
         'rev': (old?['rev'] as num?)?.toInt() ?? revision,
       };
     }
-    final tombstones =
-        ((previous['tombstones'] as Map?) ?? const {}).cast<String, Object?>();
+    final tombstones = ((previous['tombstones'] as Map?) ?? const {})
+        .cast<String, Object?>();
     for (final entry in previousFiles.entries) {
       if (files.containsKey(entry.key)) continue;
       final info = (entry.value as Map).cast<String, Object?>();
@@ -190,13 +194,31 @@ abstract final class DeltaSync {
       );
     }
     try {
-      return (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>();
-    } on FormatException {
-      throw const DeltaSyncException('journal korup (JSON tidak valid)');
+      return _decodeJournalMap(file.readAsStringSync(), 'journal');
+    } on FileSystemException {
+      throw DeltaSyncException('journal sync tidak terbaca: ${file.path}');
     }
   }
 
-  static Future<void> _writeJournal(String vault, Map<String, Object?> journal) async {
+  /// Decodes a journal/manifest JSON document, failing closed with a
+  /// [DeltaSyncException] when the document is not a valid JSON object.
+  static Map<String, Object?> _decodeJournalMap(String raw, String what) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      throw DeltaSyncException('$what korup (JSON tidak valid)');
+    }
+    if (decoded is! Map) {
+      throw DeltaSyncException('$what korup (bukan objek JSON)');
+    }
+    return decoded.cast<String, Object?>();
+  }
+
+  static Future<void> _writeJournal(
+    String vault,
+    Map<String, Object?> journal,
+  ) async {
     await Directory(p.dirname(journalPath(vault))).create(recursive: true);
     await VaultCrypto.writeBytesAtomically(
       journalPath(vault),
@@ -240,17 +262,28 @@ abstract final class DeltaSync {
     var peerFiles = const <String, Object?>{};
     var resolvedPeer = '';
     if (peerJournalFile != null) {
-      final raw = File(peerJournalFile).readAsStringSync();
-      final peer = (jsonDecode(raw) as Map).cast<String, Object?>();
+      final file = File(peerJournalFile);
+      final String raw;
+      try {
+        raw = file.readAsStringSync();
+      } on FileSystemException {
+        throw DeltaSyncException(
+          'journal peer tidak terbaca: $peerJournalFile',
+        );
+      }
+      final peer = _decodeJournalMap(raw, 'journal peer');
       resolvedPeer = _sanitizeDeviceId((peer['deviceId'] as String?) ?? 'peer');
       peerFiles = ((peer['files'] as Map?) ?? const {}).cast<String, Object?>();
     } else {
       resolvedPeer = _sanitizeDeviceId(peerDeviceId!);
       final stored = File(peerJournalPath(vault, resolvedPeer));
       if (stored.existsSync()) {
-        final peer =
-            (jsonDecode(stored.readAsStringSync()) as Map).cast<String, Object?>();
-        peerFiles = ((peer['files'] as Map?) ?? const {}).cast<String, Object?>();
+        final peer = _decodeJournalMap(
+          stored.readAsStringSync(),
+          'journal peer',
+        );
+        peerFiles = ((peer['files'] as Map?) ?? const {})
+            .cast<String, Object?>();
       }
     }
 
@@ -306,7 +339,8 @@ abstract final class DeltaSync {
       dataCrate = payload;
     }
 
-    final out = outPath ??
+    final out =
+        outPath ??
         p.join(
           Directory.systemTemp.path,
           'simpul-delta-$senderId-${DateTime.now().millisecondsSinceEpoch}.simpuldelta',
@@ -369,23 +403,42 @@ abstract final class DeltaSync {
     if (packed.isEmpty || packed.first.$1 != manifestEntry) {
       throw const DeltaSyncException('delta tanpa manifest');
     }
-    final manifest =
-        (jsonDecode(utf8.decode(packed.first.$2)) as Map).cast<String, Object?>();
-    final senderId = _sanitizeDeviceId((manifest['senderDeviceId'] as String?) ?? '');
-    final incomingFiles =
-        ((manifest['files'] as Map?) ?? const {}).cast<String, Object?>();
-    final incomingTombstones =
-        ((manifest['tombstones'] as Map?) ?? const {}).cast<String, Object?>();
+    final manifest = _decodeJournalMap(
+      utf8.decode(packed.first.$2, allowMalformed: true),
+      'manifest delta',
+    );
+    final senderId = _sanitizeDeviceId(
+      (manifest['senderDeviceId'] as String?) ?? '',
+    );
+    final incomingFiles = ((manifest['files'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    final incomingTombstones = ((manifest['tombstones'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    for (final info in incomingFiles.values) {
+      if (info is! Map) {
+        throw const DeltaSyncException(
+          'manifest delta korup (entri file bukan objek)',
+        );
+      }
+    }
+    for (final info in incomingTombstones.values) {
+      if (info is! Map) {
+        throw const DeltaSyncException(
+          'manifest delta korup (entri tombstone bukan objek)',
+        );
+      }
+    }
 
     for (final path in incomingFiles.keys) {
       _assertSafeRelativePath(path);
     }
     final journal = await readJournal(vault);
-    final localFiles =
-        ((journal['files'] as Map?) ?? const {}).cast<String, Object?>();
-    final localTombstones =
-        ((journal['tombstones'] as Map?) ?? const {}).cast<String, Object?>();
-    final peers = ((journal['peers'] as Map?) ?? const {}).cast<String, Object?>();
+    final localFiles = ((journal['files'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    final localTombstones = ((journal['tombstones'] as Map?) ?? const {})
+        .cast<String, Object?>();
+    final peers = ((journal['peers'] as Map?) ?? const {})
+        .cast<String, Object?>();
 
     final applied = <String>[];
     final skipped = <String>[];
@@ -406,9 +459,10 @@ abstract final class DeltaSync {
         final localBytes = await target.readAsBytes();
         final localPlain = VaultCrypto.looksEncrypted(localBytes)
             ? (crypto == null
-                ? throw VaultCryptoException(
-                    'file lokal terenkripsi tanpa kunci: $path')
-                : crypto.decryptBytes(localBytes))
+                  ? throw VaultCryptoException(
+                      'file lokal terenkripsi tanpa kunci: $path',
+                    )
+                  : crypto.decryptBytes(localBytes))
             : localBytes;
         if (_hash(localPlain) == incomingHash) {
           skipped.add(path);
@@ -416,12 +470,18 @@ abstract final class DeltaSync {
         }
         final localJournalHash = ((localFiles[path] as Map?)?['hash']);
         final baseHash = incomingInfo['hash'];
-        final bothChanged = localJournalHash != null &&
+        final bothChanged =
+            localJournalHash != null &&
             baseHash != null &&
             localJournalHash != baseHash;
         if (bothChanged) {
           final resolved = await _resolveConflict(
-            vault, path, target, content, senderId, strategy,
+            vault,
+            path,
+            target,
+            content,
+            senderId,
+            strategy,
             localPlain: localPlain,
           );
           if (resolved == null) {
@@ -449,9 +509,10 @@ abstract final class DeltaSync {
       final tombInfo = (entry.value as Map).cast<String, Object?>();
       final localPlain = VaultCrypto.looksEncrypted(localBytes)
           ? (crypto == null
-              ? throw VaultCryptoException(
-                  'file lokal terenkripsi tanpa kunci: $path')
-              : crypto.decryptBytes(localBytes))
+                ? throw VaultCryptoException(
+                    'file lokal terenkripsi tanpa kunci: $path',
+                  )
+                : crypto.decryptBytes(localBytes))
           : localBytes;
       if (tombInfo['hash'] == _hash(localPlain)) {
         await target.delete();
@@ -481,16 +542,19 @@ abstract final class DeltaSync {
     journal['revision'] = ((journal['revision'] as num?)?.toInt() ?? 0) + 1;
     await _writeJournal(vault, journal);
 
-    await Directory(p.dirname(peerJournalPath(vault, senderId)))
-        .create(recursive: true);
+    await Directory(
+      p.dirname(peerJournalPath(vault, senderId)),
+    ).create(recursive: true);
     await VaultCrypto.writeBytesAtomically(
       peerJournalPath(vault, senderId),
-      utf8.encode(jsonEncode({
-        'deviceId': senderId,
-        'revision': manifest['revision'] ?? 0,
-        'files': incomingFiles,
-        'tombstones': incomingTombstones,
-      })),
+      utf8.encode(
+        jsonEncode({
+          'deviceId': senderId,
+          'revision': manifest['revision'] ?? 0,
+          'files': incomingFiles,
+          'tombstones': incomingTombstones,
+        }),
+      ),
     );
 
     return DeltaImportResult(
@@ -532,7 +596,10 @@ abstract final class DeltaSync {
         final stamp = DateTime.now().millisecondsSinceEpoch;
         final name = '$base.conflict-$senderId-$stamp$ext';
         final conflictPath = dir == '.' ? name : p.join(dir, name);
-        await VaultCrypto.writeBytesAtomically(p.join(vault, conflictPath), incoming);
+        await VaultCrypto.writeBytesAtomically(
+          p.join(vault, conflictPath),
+          incoming,
+        );
         return conflictPath;
     }
   }
