@@ -75,6 +75,32 @@ void main() {
   });
 
   test(
+    'parameter KDF tidak wajar di header crate ditolak sebelum KDF',
+    () async {
+      final created = await VaultCrypto.create(
+        password: 'benar',
+        kdf: _weakKdf,
+      );
+      // memory_kib ada di offset 11 (4 byte LE) — patch jadi ~4 TB.
+      final hostile = List<int>.of(created.keyCrate);
+      hostile[11] = 0xFF;
+      hostile[12] = 0xFF;
+      hostile[13] = 0xFF;
+      hostile[14] = 0xFF;
+      expect(
+        () => VaultCrypto.open(hostile, password: 'benar'),
+        throwsA(
+          isA<VaultCryptoException>().having(
+            (e) => e.message,
+            'message',
+            contains('parameter KDF tidak wajar'),
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
     'key crate tidak menyimpan kunci vault sebagai payload plaintext',
     () async {
       final created = await VaultCrypto.create(

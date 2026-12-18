@@ -329,6 +329,24 @@ _CrateHeader _parseHeader(List<int> bytes) {
     parallelism: bytes[19],
     saltLength: bytes[20],
   );
+  // Fail-closed: header crate tidak terautentikasi (MAC dicek setelah KDF),
+  // jadi parameter KDF yang tidak wajar dari crate jahat harus ditolak
+  // sebelum Argon2id menghabiskan memori/waktu (DoS pre-auth).
+  if (kdf.memoryKib < 1 || kdf.memoryKib > 262144) {
+    throw VaultCryptoException(
+      'parameter KDF tidak wajar (memory_kib=${kdf.memoryKib})',
+    );
+  }
+  if (kdf.iterations < 1 || kdf.iterations > 32) {
+    throw VaultCryptoException(
+      'parameter KDF tidak wajar (iterations=${kdf.iterations})',
+    );
+  }
+  if (kdf.parallelism < 1 || kdf.parallelism > 16) {
+    throw VaultCryptoException(
+      'parameter KDF tidak wajar (parallelism=${kdf.parallelism})',
+    );
+  }
   if (bytes.length < fixed + kdf.saltLength) {
     throw VaultCryptoException('format crate tidak lengkap (salt)');
   }

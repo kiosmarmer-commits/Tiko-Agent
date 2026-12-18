@@ -83,22 +83,36 @@ abstract final class VaultModes {
   }) async {
     final marker = markerFile(vault);
     if (marker.existsSync()) {
-      throw StateError('vault sudah terkunci — jalankan: simpul unlock <vault>');
+      throw StateError(
+        'vault sudah terkunci — jalankan: simpul unlock <vault>',
+      );
     }
     final parsed = _parseMode(mode);
     if (parsed == VaultEncryptionMode.m0) {
-      throw ArgumentError('mode m0 berarti tanpa enkripsi (pilihan: m1, m2, m3)');
+      throw ArgumentError(
+        'mode m0 berarti tanpa enkripsi (pilihan: m1, m2, m3)',
+      );
     }
     final resolvedFolders = <String>[];
     if (parsed == VaultEncryptionMode.m2) {
       if (folders.isEmpty) {
-        throw ArgumentError('mode m2 butuh daftar folder (parameter --folders)');
+        throw ArgumentError(
+          'mode m2 butuh daftar folder (parameter --folders)',
+        );
       }
       for (final folder in folders) {
         if (!Directory(p.join(vault, folder)).existsSync()) {
           throw StateError('folder tidak ditemukan di vault: $folder');
         }
-        resolvedFolders.add(_normalizeFolder(folder));
+        final normalized = _normalizeFolder(folder);
+        // Fail-closed: folder yang keluar dari vault (../) tidak boleh
+        // dienkripsi/didaftarkan sebagai cakupan M2.
+        final root = p.normalize(p.absolute(vault));
+        final abs = p.normalize(p.absolute(p.join(vault, normalized)));
+        if (abs == root || !p.isWithin(root, abs)) {
+          throw StateError('folder keluar dari vault: $folder');
+        }
+        resolvedFolders.add(normalized);
       }
     }
     final dir = p.join(vault, '.simpul');
@@ -133,7 +147,9 @@ abstract final class VaultModes {
         crypto.vaultKeyBytes(),
       );
       if (!ok) {
-        throw StateError('SQLCipher tidak tersedia \u2014 index.db tidak dienkripsi');
+        throw StateError(
+          'SQLCipher tidak tersedia \u2014 index.db tidak dienkripsi',
+        );
       }
       encrypted.add('index.db');
     }
@@ -142,12 +158,14 @@ abstract final class VaultModes {
     await File(cratePath).writeAsBytes(created.keyCrate, flush: true);
     await VaultCrypto.writeBytesAtomically(
       marker.path,
-      utf8.encode(jsonEncode({
-        'mode': _modeName(parsed),
-        'kdf': crypto.kdf.toJson(),
-        if (parsed == VaultEncryptionMode.m2) 'folders': resolvedFolders,
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-      })),
+      utf8.encode(
+        jsonEncode({
+          'mode': _modeName(parsed),
+          'kdf': crypto.kdf.toJson(),
+          if (parsed == VaultEncryptionMode.m2) 'folders': resolvedFolders,
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        }),
+      ),
     );
     var shares = const <String>[];
     if (recoveryShares != null) {
@@ -188,8 +206,10 @@ abstract final class VaultModes {
       final recovered = VaultRecovery.combineKey(recoveryShares);
       crypto = VaultCrypto.withVaultKey(recovered);
     } else if (password != null && password.isNotEmpty) {
-      crypto =
-          await VaultCrypto.open(crateFile.readAsBytesSync(), password: password);
+      crypto = await VaultCrypto.open(
+        crateFile.readAsBytesSync(),
+        password: password,
+      );
     } else {
       throw ArgumentError(
         'butuh password atau recovery-shares untuk membuka vault',
@@ -197,7 +217,8 @@ abstract final class VaultModes {
     }
     final decrypted = <String>[];
     final indexDb = File(p.join(vault, '.simpul', 'index.db'));
-    if (indexDb.existsSync() && SqliteVaultIndex.isFileEncrypted(indexDb.path)) {
+    if (indexDb.existsSync() &&
+        SqliteVaultIndex.isFileEncrypted(indexDb.path)) {
       SqliteVaultIndex.decryptFileInPlace(indexDb.path, crypto.vaultKeyBytes());
       decrypted.add('index.db');
     }
@@ -226,8 +247,8 @@ abstract final class VaultModes {
     Map<String, Object?>? kdf;
     final folders = <String>[];
     if (locked) {
-      final decoded =
-          (jsonDecode(marker.readAsStringSync()) as Map).cast<String, Object?>();
+      final decoded = (jsonDecode(marker.readAsStringSync()) as Map)
+          .cast<String, Object?>();
       mode = decoded['mode'] as String? ?? 'm1';
       kdf = (decoded['kdf'] as Map?)?.cast<String, Object?>();
       folders.addAll([
@@ -259,17 +280,17 @@ abstract final class VaultModes {
   /// Every `.md` file under [vault] (or under [folders], relative to the
   /// vault, when given). Hidden folders (`.obsidian`, `.simpul`, `.git`) are
   /// skipped, mirroring [VaultScanner].
-  static Stream<File> noteFiles(
-    String vault, {
-    List<String>? folders,
-  }) async* {
+  static Stream<File> noteFiles(String vault, {List<String>? folders}) async* {
     final roots = (folders == null || folders.isEmpty)
         ? <String>[vault]
         : [for (final folder in folders) p.join(vault, folder)];
     for (final root in roots) {
       final dir = Directory(root);
       if (!dir.existsSync()) continue;
-      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+      await for (final entity in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (entity is! File || !entity.path.endsWith('.md')) continue;
         final relative = p.relative(entity.path, from: vault);
         final segments = relative.split(RegExp(r'[\\/]'));
@@ -285,15 +306,16 @@ abstract final class VaultModes {
         'm2' => VaultEncryptionMode.m2,
         'm3' => VaultEncryptionMode.m3,
         _ => throw ArgumentError(
-            'mode tidak dikenal: $value (pilihan: m1, m2, m3)'),
+          'mode tidak dikenal: $value (pilihan: m1, m2, m3)',
+        ),
       };
 
   static String _modeName(VaultEncryptionMode mode) => switch (mode) {
-        VaultEncryptionMode.m0 => 'm0',
-        VaultEncryptionMode.m1 => 'm1',
-        VaultEncryptionMode.m2 => 'm2',
-        VaultEncryptionMode.m3 => 'm3',
-      };
+    VaultEncryptionMode.m0 => 'm0',
+    VaultEncryptionMode.m1 => 'm1',
+    VaultEncryptionMode.m2 => 'm2',
+    VaultEncryptionMode.m3 => 'm3',
+  };
 
   static String _normalizeFolder(String folder) =>
       p.normalize(folder).replaceAll('\\', '/');
