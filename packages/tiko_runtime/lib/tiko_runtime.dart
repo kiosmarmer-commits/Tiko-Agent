@@ -89,6 +89,7 @@ export 'src/tool_hooks.dart';
 export 'src/turn_journal.dart';
 export 'src/turn_journal_tool.dart';
 export 'src/plan_execute_runtime.dart';
+export 'src/plan_execute_pipeline.dart';
 export 'src/config_migrations.dart';
 export 'src/smart_home_tool.dart';
 export 'src/sdd_checkpoint.dart';

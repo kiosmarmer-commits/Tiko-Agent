@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:test/test.dart';
+import 'package:agent_core/agent_core.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
 /// Benchmark internal (docs/19 §5 item 5) — aggregator `BenchmarkSuite`:
@@ -468,5 +469,16 @@ providers:
       baseline: baselineBetter,
     );
     expect(ok['gate_passed'], isTrue, reason: 'semua metrik naik/datar');
+  });
+
+  test('BENCH-BUILTIN: korpus tool builtin dapat dijalankan via suite', () async {
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      const BenchmarkSuiteConfig(builtinToolCorpus: true),
+    );
+    expect(report.sectionsRun, contains('tool_use'));
+    expect(report.toolUse, isNotNull);
+    expect(report.toolUse!.results.length,
+        ToolEvalCorpus.allToolSelectionCases.length);
   });
 }

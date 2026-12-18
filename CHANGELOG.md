@@ -13,6 +13,7 @@ wajib.
 
 ### Added
 
+- **Penutupan gap retrieval, memori, keamanan, dan planning (docs/125)**: provider keyless pelengkap, cache semantik kosinus + backend ringkasan rekursif, spotlighting/datamarking dan output rail, plan-execute-verify-replan dengan self-refine, retry cap/full jitter, korpus retrieval/tool-use dengan skor gabungan, serta attestasi SLSA desktop di CI. Validasi provider/perangkat/staging nyata tetap dicatat sebagai pekerjaan host.
 - **Balasan suara WhatsApp & Discord (docs/89, knob `voice.reply_voice`
   yang sama dengan docs/86)**: WhatsApp Gateway kini bisa mengirim balasan
   audio (upload media multipart → pesan `type: audio`; LRU voice dari

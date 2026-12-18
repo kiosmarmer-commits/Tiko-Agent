@@ -1616,6 +1616,7 @@ class TikoConfig {
     this.compactorKeepLastN = 6,
     this.compactorKeepLastPerTool = const <String, int>{},
     this.compactorMaxSoftTokens = 6000,
+    this.compactorRecursiveSummary = false,
     this.deltaCompaction = false,
     this.deltaCompactionMaxBullets = 96,
     this.apiPort = 8787,
@@ -2491,6 +2492,11 @@ class TikoConfig {
   /// Ambang token lembut ringkasan (estimasi len/4, bukan hitungan token
   /// provider); minimal 256, default 6000 sesuai ambang ALG-05.
   final int compactorMaxSoftTokens;
+
+  /// Ringkasan rekursif opsional untuk kompaktor (`agent.compactor_recursive_summary`,
+  /// default false). Bila aktif, backend `RecursiveSummarizer` dipakai saat
+  /// transkrip dikompresi; kegagalan backend tetap memakai fallback naïf.
+  final bool compactorRecursiveSummary;
 
   /// F23 kompaksi delta gaya ACE (arXiv 2510.04618): true mengganti pipeline
   /// persist `/compact` + idle compaction dari rewrite penuh LLM menjadi
@@ -4090,6 +4096,7 @@ class TikoConfig {
           _compactorKeepLastPerTool(agent['compactor_keep_last_per_tool']),
       compactorMaxSoftTokens:
           _compactorSoftTokens(agent['compactor_max_soft_tokens']),
+      compactorRecursiveSummary: agent['compactor_recursive_summary'] == true,
       deltaCompaction: agent['delta_compaction'] == true,
       deltaCompactionMaxBullets:
           _deltaMaxBullets(agent['delta_compaction_max_bullets']),

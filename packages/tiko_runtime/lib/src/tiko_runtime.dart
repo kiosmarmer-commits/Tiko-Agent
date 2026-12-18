@@ -57,6 +57,7 @@ import 'tool_hooks.dart';
 import 'turn_journal.dart';
 import 'turn_journal_tool.dart';
 import 'plan_execute_runtime.dart';
+import 'plan_execute_pipeline.dart';
 import 'script_repair_advisor.dart';
 import 'config_store.dart';
 import 'swarm_control.dart';
@@ -664,6 +665,7 @@ class TikoRuntime {
   final TaintTracker _taint = TaintTracker();
   final SessionLock _lock = SessionLock();
   final SecuritySanitizer _sanitizer = SecuritySanitizer();
+  final OutputRail _outputRail = OutputRail();
 
   /// Run-inspector (GUI-P2-04): live/recent registry of agent turns.
   final TurnInspector turnInspector = TurnInspector();
@@ -1453,6 +1455,7 @@ class TikoRuntime {
     // lookup/put eksplisit via tool, tanpa auto-inject ke prompt.
     final answerCache = SemanticAnswerCache(
       path: p.join(dataDir, 'answer_cache.json'),
+      embedder: embedder,
     );
     // Fase 36 (MemGPT-style control-flow paging): pager terikat store +
     // layered memory; model mengendalikan page_out/page_in via tool.
@@ -3890,6 +3893,44 @@ class TikoRuntime {
     return BreakerLlmProvider(inner, health: health);
   }
 
+  CompactorSummaryBackend? _recursiveSummaryBackend() {
+    if (!config.compactorRecursiveSummary) return null;
+    final provider = auxiliaryLlm();
+    return (transcript) async {
+      final summarizer = RecursiveSummarizer(
+        llm: provider == null
+            ? null
+            : (text, depth) async {
+                final request = ChatRequest(
+                  messages: [
+                    ChatMessage(
+                      role: 'system',
+                      content:
+                          'Ringkas transkrip secara rekursif pada kedalaman $depth. '
+                          'Pertahankan fakta, keputusan, path, dan hasil verifikasi. '
+                          'Jawab hanya ringkasannya.',
+                    ),
+                    ChatMessage(role: 'user', content: text),
+                  ],
+                  stream: false,
+                  temperature: 0.2,
+                  maxTokens: 700,
+                );
+                final buffer = StringBuffer();
+                await for (final event in provider.chat(request)) {
+                  if (event is LlmTextDelta) buffer.write(event.delta);
+                  if (event is LlmError) {
+                    throw StateError(event.message);
+                  }
+                }
+                return buffer.toString();
+              },
+      );
+      final report = await summarizer.summarize(transcript);
+      return report.summary;
+    };
+  }
+
   /// Record a provider failure from any direct-use surface; lands in the
   /// same [ProviderHealth] the Router and [breakerFor] share.
   void recordProviderFailure(String providerId, String error) =>
@@ -5473,6 +5514,7 @@ class TikoRuntime {
                 keepLastN: config.compactorKeepLastN,
                 keepLastPerTool: config.compactorKeepLastPerTool,
                 maxSoftTokens: config.compactorMaxSoftTokens,
+                summaryBackend: _recursiveSummaryBackend(),
                 onCompaction: (stats) => events.emit('context.compacted', {
                   'session': sessionId,
                   ...stats.toJson(),
@@ -5729,7 +5771,18 @@ class TikoRuntime {
           'rejected': curatedReport.rejected,
         });
       }
-      final outbound = promptGuard.inspectOutput(answer);
+      final outbound = _outputRail.apply(answer);
+      answer = outbound.text;
+      if (outbound.verdict.action != GuardAction.allow || outbound.blocked) {
+        events.emit('security.output_rail', {
+          'session': sessionId,
+          'action': outbound.blocked ? 'block' : outbound.verdict.action.name,
+          'severity': outbound.verdict.severity.name,
+          'rule_ids': [
+            for (final finding in outbound.verdict.findings) finding.ruleId,
+          ],
+        });
+      }
       await _learningLoop.learnOnTurn(
         session: session,
         userText: effectiveText,
@@ -5773,9 +5826,9 @@ class TikoRuntime {
         }
       }
       final result = ChatRunResult(
-        text: outbound.sanitizedText ?? answer,
-        success: loop.lastTurnSucceeded,
-        retryable: !loop.lastTurnSucceeded,
+        text: outbound.text,
+        success: loop.lastTurnSucceeded && !outbound.blocked,
+        retryable: !loop.lastTurnSucceeded && !outbound.blocked,
         tokensUsed: loop.lastTokensUsed,
         promptTokens: loop.lastPromptTokens,
         completionTokens: loop.lastCompletionTokens,
@@ -7632,7 +7685,7 @@ class TikoRuntime {
     required String channel,
     required String userKey,
     Future<bool> Function(ToolCall call, Session session, String approvalId)?
-        confirm,
+    confirm,
     void Function(String delta)? onTextDelta,
   }) async {
     const maxSteps = 6;
@@ -7646,38 +7699,36 @@ class TikoRuntime {
       'session': sessionId,
       'goal': cmd.goal,
     });
-    final planRun = await chatWithStatus(
-      buildPlanExecutePrompt(cmd.goal, maxSteps: maxSteps),
-      sessionId: '$sessionId/plan',
-      channel: channel,
-      userKey: userKey,
-      internalCommand: true,
-    );
-    final steps = parsePlanExecuteSteps(planRun.text, maxSteps: maxSteps);
-    if (steps.isEmpty) {
-      events.emit('plan_execute.finished', {
-        'session': sessionId,
-        'ok': false,
-        'reason': 'plan_parse_empty',
-      });
-      return ChatRunResult(
-        text: 'Gagal menyusun rencana dari model (format '
-            '`N. langkah :: kriteria` tidak ditemukan).\n\nJawaban model:\n\n'
-            '${planRun.text.trim()}',
-        success: false,
-        retryable: true,
+
+    Future<List<PlanStep>> planner(String goal) async {
+      final planRun = await chatWithStatus(
+        buildPlanExecutePrompt(goal, maxSteps: maxSteps),
+        sessionId: '$sessionId/plan',
+        channel: channel,
+        userKey: userKey,
+        internalCommand: true,
       );
+      final steps = parsePlanExecuteSteps(planRun.text, maxSteps: maxSteps);
+      if (steps.isEmpty) {
+        throw StateError('plan_parse_empty');
+      }
+      return steps;
     }
-    final outcomes = <PlanStepOutcome>[];
-    for (var i = 0; i < steps.length; i++) {
-      final step = steps[i];
-      onTextDelta?.call('\n[langkah ${step.index}/${steps.length}] '
-          '${step.text}\n');
-      var attempt = await chatWithStatus(
+
+    Future<PlanStepOutcome> executor(
+      PlanStep step,
+      int total,
+      String? priorFailure,
+    ) async {
+      onTextDelta?.call(
+        '\n[langkah ${step.index}/$total] ${step.text}\n',
+      );
+      final attempt = await chatWithStatus(
         buildPlanExecuteStepPrompt(
           goal: cmd.goal,
           step: step,
-          total: steps.length,
+          total: total,
+          priorFailure: priorFailure,
         ),
         sessionId: '$sessionId/plan/${step.index}',
         channel: channel,
@@ -7685,17 +7736,12 @@ class TikoRuntime {
         confirm: confirm,
         internalCommand: true,
       );
-      var retried = false;
-      // Fase 51 — S2 kontrak subgoal: verifikasi mesin kriteria
-      // terstruktur (`agent.subgoal_contract`, default on). Kriteria bebas
-      // tetap memakai perilaku lama (dilaporkan jujur tanpa verifikasi).
       final criterion = config.agentSubgoalContract
           ? parseSubgoalCriterion(step.criteria)
           : null;
       SubgoalVerdict? verdict;
-      Future<SubgoalVerdict?> reverify() async {
-        if (criterion == null) return null;
-        return verifySubgoal(
+      if (criterion != null) {
+        verdict = await verifySubgoal(
           criterion,
           resultText: attempt.text,
           workspaceRoot: workspace,
@@ -7704,76 +7750,128 @@ class TikoRuntime {
               : (argv) => _sandbox.run(argv, timeout: commandTimeout),
         );
       }
-
-      verdict = await reverify();
-      var criteriaFailed =
+      final criteriaFailed =
           verdict != null && verdict.status != SubgoalStatus.verified;
-      if (!attempt.success || criteriaFailed) {
-        retried = true;
-        final failureNote = criteriaFailed
-            ? 'langkah dianggap sukses oleh model TAPI kriteria penerimaan '
+      final failureNote = criteriaFailed
+          ? 'langkah dianggap sukses oleh model TAPI kriteria penerimaan '
                 'terstruktur gagal verifikasi mesin: ${verdict.detail}. '
                 'Perbaiki agar kriteria benar-benar terpenuhi.'
-            : attempt.text.trim().length > 500
-                ? '${attempt.text.trim().substring(0, 500)}\u2026'
-                : attempt.text.trim();
-        attempt = await chatWithStatus(
-          buildPlanExecuteStepPrompt(
-            goal: cmd.goal,
-            step: step,
-            total: steps.length,
-            priorFailure: failureNote,
-          ),
-          sessionId: '$sessionId/plan/${step.index}',
-          channel: channel,
-          userKey: userKey,
-          confirm: confirm,
-          internalCommand: true,
-        );
-        verdict = await reverify();
-        criteriaFailed =
-            verdict != null && verdict.status != SubgoalStatus.verified;
-      }
+          : attempt.text.trim().length > 500
+          ? '${attempt.text.trim().substring(0, 500)}…'
+          : attempt.text.trim();
       final outcome = PlanStepOutcome(
         step: step,
         done: attempt.success && !criteriaFailed,
-        skipped: !attempt.success || criteriaFailed,
-        notes: attempt.text.trim(),
+        skipped: false,
+        notes: attempt.success && !criteriaFailed
+            ? attempt.text.trim()
+            : failureNote,
         verified: verdict == null
             ? null
             : verdict.status == SubgoalStatus.verified,
       );
-      outcomes.add(outcome);
       events.emit('plan_execute.step', {
         'session': sessionId,
         'index': step.index,
         'done': outcome.done,
-        'skipped': outcome.skipped,
-        'retried': retried,
+        'skipped': !outcome.done,
+        'retried': priorFailure != null,
         if (verdict != null) 'subgoal_status': verdict.status.name,
       });
+      return outcome;
     }
-    final verifyRun = await chatWithStatus(
-      buildPlanExecuteVerifyPrompt(goal: cmd.goal, outcomes: outcomes),
-      sessionId: '$sessionId/plan/verify',
-      channel: channel,
-      userKey: userKey,
-      internalCommand: true,
-    );
-    final report = buildPlanExecuteReport(
-      goal: cmd.goal,
-      outcomes: outcomes,
-      verification: verifyRun.text,
-    );
-    final allDone = outcomes.every((o) => o.done);
-    events.emit('plan_execute.finished', {
-      'session': sessionId,
-      'ok': allDone,
-      'steps': steps.length,
-      'done': outcomes.where((o) => o.done).length,
-      'skipped': outcomes.where((o) => o.skipped).length,
-    });
-    return ChatRunResult(text: report, success: allDone);
+
+    Future<String> verifier(List<PlanStepOutcome> outcomes) async {
+      final verifyRun = await chatWithStatus(
+        buildPlanExecuteVerifyPrompt(goal: cmd.goal, outcomes: outcomes),
+        sessionId: '$sessionId/plan/verify',
+        channel: channel,
+        userKey: userKey,
+        internalCommand: true,
+      );
+      return verifyRun.text;
+    }
+
+    Future<List<PlanStep>> replanner(
+      String goal,
+      List<PlanStepOutcome> outcomes,
+      String verification,
+    ) async {
+      final replanRun = await chatWithStatus(
+        buildPlanExecuteReplanPrompt(
+          goal: goal,
+          outcomes: outcomes,
+          verification: verification,
+        ),
+        sessionId: '$sessionId/plan/replan',
+        channel: channel,
+        userKey: userKey,
+        internalCommand: true,
+      );
+      return parsePlanExecuteSteps(replanRun.text, maxSteps: maxSteps);
+    }
+
+    Future<String?> refiner(
+      String goal,
+      String verification,
+      List<PlanStepOutcome> outcomes,
+    ) async {
+      final llm = auxiliaryLlm();
+      if (llm == null) return null;
+      try {
+        final reflection = await Reflector(llm).reflect(
+          goal: goal,
+          answer: verification,
+          toolTrace: [
+            for (final outcome in outcomes)
+              '${outcome.step.index}: ${outcome.notes ?? '(tanpa catatan)'}',
+          ],
+        );
+        return reflection.revision;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    try {
+      final result = await const PlanExecutePipeline(maxReplans: 1).run(
+        goal: cmd.goal,
+        planner: planner,
+        executor: executor,
+        verifier: verifier,
+        replanner: replanner,
+        refiner: refiner,
+      );
+      events.emit('plan_execute.finished', {
+        'session': sessionId,
+        'ok': result.success,
+        'steps': result.outcomes.length,
+        'done': result.outcomes.where((o) => o.done).length,
+        'skipped': result.outcomes.where((o) => o.skipped).length,
+        'replans': result.replans,
+        'refined': result.refined,
+      });
+      final outbound = _outputRail.apply(result.report);
+      return ChatRunResult(
+        text: outbound.text,
+        success: result.success && !outbound.blocked,
+      );
+    } catch (error) {
+      final parseEmpty = error.toString().contains('plan_parse_empty');
+      events.emit('plan_execute.finished', {
+        'session': sessionId,
+        'ok': false,
+        'reason': parseEmpty ? 'plan_parse_empty' : 'execution_error',
+      });
+      return ChatRunResult(
+        text: parseEmpty
+            ? 'Gagal menyusun rencana dari model (format '
+                '`N. langkah :: kriteria` tidak ditemukan).'
+            : 'Rencana gagal dieksekusi: ${_sanitizer.output('$error')}',
+        success: false,
+        retryable: true,
+      );
+    }
   }
 
   _PlanExecuteCommand? _parsePlanExecuteCommand(String text) {
@@ -7953,6 +8051,7 @@ class TikoRuntime {
             thresholdRatio: config.compactorThresholdRatio,
             keepLastN: config.compactorKeepLastN,
             maxSoftTokens: config.compactorMaxSoftTokens,
+            summaryBackend: _recursiveSummaryBackend(),
             llm: auxiliaryLlm(),
             onCompaction: (stats) => events.emit('context.compacted', {
               'session': sessionId,

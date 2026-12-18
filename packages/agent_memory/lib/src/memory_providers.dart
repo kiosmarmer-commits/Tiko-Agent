@@ -120,18 +120,22 @@ class HttpMemoryProvider implements MemoryProvider {
   });
 
   Future<void> _sendWithRetry(Future<void> Function() fn) async {
-    var attempt = 0;
+    final policy = RetryPolicy(
+      maxRetries: config.maxRetries,
+      baseDelay: config.retryDelay,
+      maxDelay: config.retryDelay * 8,
+    );
+    var retriesUsed = 0;
     while (true) {
       try {
         await fn();
         return;
       } catch (e) {
-        // HTTP 4xx permanen (auth salah, payload ditolak) tidak diulang:
-        // retry hanya untuk kegagalan transien (5xx, timeout, koneksi).
         if (e is _PermanentHttpException) rethrow;
-        attempt++;
-        if (attempt > config.maxRetries) rethrow;
-        await Future<void>.delayed(config.retryDelay * attempt);
+        if (!policy.shouldRetry(retriesUsed)) rethrow;
+        final delay = policy.delayFor(retriesUsed + 1);
+        retriesUsed++;
+        await Future<void>.delayed(delay);
       }
     }
   }

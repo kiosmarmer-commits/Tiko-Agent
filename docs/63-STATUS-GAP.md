@@ -93,3 +93,14 @@ default.
   fixture data test tool grep, bukan utang teknis).
 - Verifikasi wajib sebelum commit: lihat AGENTS.md §Perintah Verifikasi
   (analyze, test per paket, `python3 scripts/audit_empty_catch.py .`).
+
+## 6. Penutupan backlog docs/122–125 (2026-12-18)
+
+- [x] Provider keyless pelengkap, ringkasan rekursif/cache semantik, spotlighting
+  + output rail, plan-execute-verify-replan + self-refine, retry cap/full jitter,
+  korpus retrieval/tool-use dan skor gabungan — source-level implemented dengan
+  test deterministik; rincian di docs/125.
+- [ ] Validasi host yang masih terbuka: perangkat nyata/Flutter, metrik staging,
+  LongMemEval dan distilasi produksi, `tiko bench` dengan LLM nyata, eval
+  adversarial/bounded autonomy dengan provider nyata, serta attestasi SLSA
+  desktop di CI. Item ini tidak diklaim selesai dari sandbox.

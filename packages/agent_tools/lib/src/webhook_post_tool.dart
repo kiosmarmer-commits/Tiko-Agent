@@ -140,6 +140,11 @@ class WebhookPostTool implements Tool {
     var retries = (args['retries'] as num?)?.toInt() ?? 2;
     if (retries < 0) retries = 0;
     if (retries > maxRetries - 1) retries = maxRetries - 1;
+    final retryPolicy = RetryPolicy(
+      maxRetries: retries,
+      baseDelay: const Duration(milliseconds: 500),
+      maxDelay: const Duration(seconds: 2),
+    );
     final timeoutSec = ((args['timeout_sec'] as num?)?.toInt() ?? 15)
         .clamp(5, 30);
 
@@ -149,10 +154,7 @@ class WebhookPostTool implements Tool {
     try {
       for (var attempt = 0; attempt <= retries; attempt++) {
         if (attempt > 0) {
-          // Backoff eksponensial sederhana: 500ms, 1s, 2s (maks).
-          await Future<void>.delayed(
-            Duration(milliseconds: 500 * (1 << (attempt - 1)).clamp(0, 2)),
-          );
+          await Future<void>.delayed(retryPolicy.delayFor(attempt));
         }
         try {
           final res = await client

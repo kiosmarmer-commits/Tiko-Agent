@@ -46,20 +46,13 @@ Kill-switch per provider (default aktif, semua bisa dimatikan): `wikipediaEnable
 - `python3 scripts/audit_empty_catch.py .` → PASS. `python3 scripts/audit_docs_index.py .` → PASS.
 - Tanpa dependensi baru (`pubspec.lock` tidak berubah).
 
-## Yang belum (jalan ke Fase berikutnya)
+## Status penutupan
 
-**Sisa Fase 2 (opsional):**
-- Fallback ketiga DDG versi `*.js` (JSON) bila kedua endpoint HTML berubah.
-- `wikidata` / `DBpedia` sebagai pelengkap Wikipedia.
+Sisa Fase 2 dan Fase 3–6 kini sudah diimplementasikan di source level; lihat
+[docs/125](125-GAP-CLOSURE-2026-12-18.md) untuk bukti, wiring, dan batasan.
+DDG JS, Wikidata, dan DBpedia melengkapi provider sebelumnya. Keamanan,
+planning/replan/self-refine, retry, serta evaluasi retrieval/tool-use juga sudah
+memiliki implementasi dan test deterministik.
 
-**Fase 3 — memory & konteks (belum):** ringkasan rekursif sesi panjang (arXiv 2308.15022),
-token budget per turn ala ContextBudget, cache semantik jawaban (GPTCache), graf entitas ala
-HippoRAG.
-
-**Fase 4 — keamanan (belum):** spotlighting penuh (delimiting + datamarking), rail output ala
-NeMo Guardrails, audit gap OWASP Top-10 LLM 2025.
-
-**Fase 5 — planning & routing (belum):** plan-execute-verify-replan di agent_scheduler,
-self-refine satu iterasi, RouteLLM-lite, mitigasi retry amplification.
-
-**Fase 6 — evaluasi (belum):** korpus eval kualitas retrieval + skor gabungan.
+Validasi provider LLM nyata, staging, perangkat, dan dataset produksi tetap
+pekerjaan host yang tidak diklaim selesai di sandbox.

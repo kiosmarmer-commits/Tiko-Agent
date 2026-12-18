@@ -17,5 +17,6 @@ export 'src/tirith.dart';
 export 'src/credential_manager.dart';
 export 'src/fallback_manager.dart';
 export 'src/prompt_guard.dart';
+export 'src/output_rail.dart';
 export 'src/injection_eval.dart';
 export 'src/token_anomaly.dart';

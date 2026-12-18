@@ -16,6 +16,7 @@ class CompactionStats {
     required this.estTokensAfter,
     required this.usedLlm,
     this.summary,
+    this.summaryMethod = 'naive',
     this.rulesRetained = 0,
     this.recoveredPaths = const <String>[],
   });
@@ -30,6 +31,7 @@ class CompactionStats {
   /// [Compactor.maybeCompact.llmOverride]); false berarti heuristic naive.
   final bool usedLlm;
   final String? summary;
+  final String summaryMethod;
 
   /// Type-aware (R2): jumlah pesan aturan/keamanan yang dipertahankan
   /// verbatim dan tidak pernah masuk ringkasan yang dipangkas.
@@ -48,6 +50,7 @@ class CompactionStats {
     'est_tokens_before': estTokensBefore,
     'est_tokens_after': estTokensAfter,
     'used_llm': usedLlm,
+    'summary_method': summaryMethod,
     'rules_retained': rulesRetained,
     'recovered_paths': recoveredPaths,
   };
@@ -83,6 +86,8 @@ class ToolResultPruneStats {
       };
 }
 
+typedef CompactorSummaryBackend = Future<String> Function(String transcript);
+
 /// Compacts conversation history when approaching context limit (ALG-05).
 class Compactor {
   Compactor({
@@ -91,6 +96,7 @@ class Compactor {
     this.keepLastN = 6,
     this.maxSoftTokens = 6000,
     this.llm,
+    this.summaryBackend,
     this.onCompaction,
     this.onCompactionEvent,
     this.preserve,
@@ -116,6 +122,7 @@ class Compactor {
   /// Optional small model for better summaries. Di dalam AgentLoop, pemanggil
   /// biasanya meneruskan LLM aktif turn lewat [Compactor.maybeCompact].
   final LlmProvider? llm;
+  final CompactorSummaryBackend? summaryBackend;
 
   /// Callback observability: dipanggil pada setiap kandidat kompresi yang
   /// benar-benar dipangkas. Kegagalan callback tidak dipropagasi.
@@ -489,7 +496,7 @@ class Compactor {
     // marginal menulis ulang prefix prompt dan memutus provider prompt
     // cache, jadi penghematan kecil sering rugi secara ekonomi.
     if (clearAtLeastTokens > 0) {
-      final summaryBudget = summarizer != null
+      final summaryBudget = summarizer != null || summaryBackend != null
           ? 800
           : TokenCounter.count(_naiveSummary(dropped));
       final savings = _estTokens(dropped) - summaryBudget;
@@ -501,9 +508,16 @@ class Compactor {
 
     // Sumber ringkasan hanya pesan yang benar-benar dibuang; pesan aturan
     // dipertahankan verbatim, bukan ditebak oleh peringkas.
-    final summary = summarizer != null
+    final summary = summaryBackend != null
+        ? await _backendSummary(summaryBackend!, dropped)
+        : summarizer != null
         ? await _llmSummary(summarizer, dropped)
         : _naiveSummary(dropped);
+    final summaryMethod = summaryBackend != null
+        ? 'recursive'
+        : summarizer != null
+        ? 'llm'
+        : 'naive';
     // Post-compact recovery (R6): path file terbaru dari pesan yang dibuang
     // di-re-inject setelah ringkasan — paper menunjukkan task sering gagal
     // setelah kompresi karena path/file yang sedang dikerjakan hilang.
@@ -531,6 +545,7 @@ class Compactor {
       estTokensAfter: estTokensAfter,
       usedLlm: summarizer != null,
       summary: summaryText,
+      summaryMethod: summaryMethod,
       rulesRetained: rules.length,
       recoveredPaths: recoveredPaths,
     );
@@ -543,7 +558,11 @@ class Compactor {
       onCompactionEvent?.call(CompactionEvent(
         kind: 'summarize',
         trigger: force ? 'manual' : trigger,
-        method: summarizer != null ? 'llm_summary' : 'deterministic_fallback',
+        method: summaryBackend != null
+            ? 'recursive_summary'
+            : summarizer != null
+            ? 'llm_summary'
+            : 'deterministic_fallback',
         outcome: 'committed',
         tokensBefore: estTokensBefore,
         tokensAfter: estTokensAfter,
@@ -561,6 +580,25 @@ class Compactor {
       systemPrompt: ctx.systemPrompt,
     )..recentToolCalls.addAll(ctx.recentToolCalls);
   }
+
+  Future<String> _backendSummary(
+    CompactorSummaryBackend backend,
+    List<ChatMessage> messages,
+  ) async {
+    try {
+      final out = (await backend(_backendTranscript(messages))).trim();
+      return out.isEmpty ? _naiveSummary(messages) : out;
+    } catch (_) {
+      return _naiveSummary(messages);
+    }
+  }
+
+  static String _backendTranscript(List<ChatMessage> messages) => messages
+      .map((m) {
+        final name = m.name == null ? '' : '(${m.name}) ';
+        return '${m.role}: $name${m.content}';
+      })
+      .join('\n');
 
   Future<String> _llmSummary(
     LlmProvider summarizer,

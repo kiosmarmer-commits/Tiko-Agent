@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
 import 'package:html/dom.dart' as dom;
@@ -25,8 +24,14 @@ class WebSearchTool implements Tool {
     this.ddgsEnabled = true,
     this.ddgHtmlEnabled = true,
     this.ddgLiteEnabled = true,
+    this.ddgJsEnabled = false,
+    this.ddgJsBaseUrl = 'https://html.duckduckgo.com',
     this.wikipediaEnabled = true,
     this.wikipediaLang = 'en',
+    this.wikidataEnabled = false,
+    this.wikidataBaseUrl = 'https://www.wikidata.org',
+    this.dbpediaEnabled = false,
+    this.dbpediaBaseUrl = 'https://lookup.dbpedia.org',
     this.openalexEnabled = true,
     this.openalexBaseUrl = 'https://api.openalex.org',
     this.arxivEnabled = true,
@@ -67,7 +72,10 @@ class WebSearchTool implements Tool {
       'ddgs',
       'ddg_html',
       'ddg_lite',
+      'ddg_js',
       'wikipedia',
+      'wikidata',
+      'dbpedia',
       'brave',
       'exa',
       'firecrawl',
@@ -105,11 +113,17 @@ class WebSearchTool implements Tool {
   /// bila endpoint html utama berubah atau diblok; 4xx dianggap endpoint
   /// berubah → fallback eligible.
   final bool ddgLiteEnabled;
+  final bool ddgJsEnabled;
+  final String ddgJsBaseUrl;
 
   /// Wikipedia (MediaWiki API resmi, keyless) — grounding fakta umum.
   /// [wikipediaLang] kode bahasa wiki (mis. 'en', 'id').
   final bool wikipediaEnabled;
   final String wikipediaLang;
+  final bool wikidataEnabled;
+  final String wikidataBaseUrl;
+  final bool dbpediaEnabled;
+  final String dbpediaBaseUrl;
 
   /// OpenAlex (API resmi, keyless) — pencarian karya ilmiah; hanya aktif
   /// untuk kategori `science`.
@@ -211,18 +225,17 @@ class WebSearchTool implements Tool {
   /// R4 — backoff per-provider setelah 429: strike ke-n menunggu
   /// 60 detik × 2^(n-1), dibatasi 15 menit. Sukses menghapus strike.
   final _backoff = <String, ({DateTime until, int strikes})>{};
-  static const _backoffBase = Duration(seconds: 60);
-  static const _backoffMax = Duration(minutes: 15);
+  static const _retryPolicy = RetryPolicy(
+    maxRetries: 5,
+    baseDelay: Duration(seconds: 60),
+    maxDelay: Duration(minutes: 15),
+  );
 
   void _registerBackoff(String providerId) {
     final strikes = (_backoff[providerId]?.strikes ?? 0) + 1;
-    var wait = _backoffBase * (1 << (strikes - 1).clamp(0, 10));
-    if (wait > _backoffMax) wait = _backoffMax;
-    // R4b — jitter ±20% (full jitter reduced): mencegah thundering herd
-    // saat banyak instance kena 429 di saat yang sama.
-    final jitter = 0.8 + 0.4 * math.Random().nextDouble();
+    final wait = _retryPolicy.delayFor(strikes);
     _backoff[providerId] = (
-      until: DateTime.now().toUtc().add(wait * jitter),
+      until: DateTime.now().toUtc().add(wait),
       strikes: strikes,
     );
     final s = _stats[providerId];
@@ -248,7 +261,7 @@ class WebSearchTool implements Tool {
         'Cari di web lewat multiple provider: SearXNG, Tavily, OpenAlex & '
         'arXiv (karya ilmiah, kategori science, keyless), DDGS (DuckDuckGo), '
         'DDG HTML (SERP penuh, tanpa API key), DDG Lite (cadangan keyless), '
-        'Wikipedia (API resmi keyless), Brave, Exa, Firecrawl, Parallel, '
+        'DDG JS opsional, Wikipedia/Wikidata/DBpedia opsional, Brave, Exa, Firecrawl, Parallel, '
         'Perplexity, Keenable, xAI (Grok), OpenAI Codex, '
         'Nous Portal, BrightData SERP, Apify. Mengembalikan judul, URL, cuplikan; '
         'opsional mengunduh isi singkat dari N hasil teratas. '
@@ -316,8 +329,23 @@ class WebSearchTool implements Tool {
             activeProviders.add(providerId);
           }
           break;
+        case 'ddg_js':
+          if (ddgJsEnabled) {
+            activeProviders.add(providerId);
+          }
+          break;
         case 'wikipedia':
           if (wikipediaEnabled) {
+            activeProviders.add(providerId);
+          }
+          break;
+        case 'wikidata':
+          if (wikidataEnabled) {
+            activeProviders.add(providerId);
+          }
+          break;
+        case 'dbpedia':
+          if (dbpediaEnabled) {
             activeProviders.add(providerId);
           }
           break;
@@ -741,8 +769,14 @@ class WebSearchTool implements Tool {
         return _searchDdgHtml(client, query);
       case 'ddg_lite':
         return _searchDdgLite(client, query);
+      case 'ddg_js':
+        return _searchDdgJs(client, query);
       case 'wikipedia':
         return _searchWikipedia(client, query);
+      case 'wikidata':
+        return _searchWikidata(client, query);
+      case 'dbpedia':
+        return _searchDbpedia(client, query);
       case 'openalex':
         return _searchOpenalex(client, query);
       case 'arxiv':
@@ -1220,6 +1254,222 @@ class WebSearchTool implements Tool {
 
     walk(doc.body ?? doc.documentElement!);
     return hits;
+  }
+
+  Future<List<({String title, String url, String content})>> _searchDdgJs(
+    http.Client client,
+    String query,
+  ) async {
+    final check = await _ssrf.checkUrl(ddgJsBaseUrl);
+    if (check != null) {
+      throw _SearchFailure(
+        'DDG JS base URL ditolak: $check',
+        fallbackEligible: false,
+      );
+    }
+    final http.Response res;
+    try {
+      res = await client
+          .post(
+            Uri.parse('$ddgJsBaseUrl/html/'),
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Accept': 'application/json, text/html',
+              'Referer': 'https://html.duckduckgo.com/',
+              'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            },
+            body: {'q': query, 'api': 'd.js', 'o': 'json', 'v': 'l'}.entries
+                .map(
+                  (e) =>
+                      '${Uri.encodeQueryComponent(e.key)}='
+                      '${Uri.encodeQueryComponent(e.value)}',
+                )
+                .join('&'),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure('DDG JS error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'DDG JS HTTP ${res.statusCode}',
+        fallbackEligible: true,
+        statusCode: res.statusCode,
+      );
+    }
+    try {
+      final hits = _hitsFromDdgJsJson(jsonDecode(res.body));
+      return hits.isNotEmpty ? hits : _hitsFromDdgHtml(res.body);
+    } on FormatException {
+      return _hitsFromDdgHtml(res.body);
+    }
+  }
+
+  static List<({String title, String url, String content})> _hitsFromDdgJsJson(
+    dynamic payload,
+  ) {
+    final raw = payload is Map
+        ? payload['results'] ??
+              payload['organic_results'] ??
+              payload['web_results'] ??
+              payload['data']
+        : payload;
+    if (raw is! List) return const [];
+    final hits = <({String title, String url, String content})>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final title = _field(item, ['title', 'name', 'label']);
+      var url = _field(item, ['url', 'link', 'uri', 'resource']);
+      if (url.contains('/l/') || url.startsWith('//duckduckgo.com')) {
+        final absolute = url.startsWith('//') ? 'https:$url' : url;
+        url = Uri.tryParse(absolute)?.queryParameters['uddg'] ?? url;
+      }
+      final content = _field(item, [
+        'snippet',
+        'description',
+        'content',
+        'abstract',
+        'comment',
+      ]);
+      if (title.isNotEmpty && url.isNotEmpty) {
+        hits.add((title: title, url: url, content: content));
+      }
+    }
+    return hits;
+  }
+
+  Future<List<({String title, String url, String content})>> _searchWikidata(
+    http.Client client,
+    String query,
+  ) async {
+    final check = await _ssrf.checkUrl(wikidataBaseUrl);
+    if (check != null) {
+      throw _SearchFailure(
+        'Wikidata base URL ditolak: $check',
+        fallbackEligible: false,
+      );
+    }
+    final uri = Uri.parse('$wikidataBaseUrl/w/api.php').replace(
+      queryParameters: {
+        'action': 'query',
+        'list': 'search',
+        'srsearch': query,
+        'srlimit': '$maxResults',
+        'format': 'json',
+        'utf8': '1',
+      },
+    );
+    final http.Response res;
+    try {
+      res = await client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': 'agent_dart/0.1',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure('Wikidata error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'Wikidata HTTP ${res.statusCode}',
+        fallbackEligible: true,
+        statusCode: res.statusCode,
+      );
+    }
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final queryMap = json['query'];
+    final search = queryMap is Map ? queryMap['search'] : null;
+    if (search is! List) return const [];
+    final hits = <({String title, String url, String content})>[];
+    for (final item in search) {
+      if (item is! Map) continue;
+      final title = (item['title'] as String? ?? '').trim();
+      if (title.isEmpty) continue;
+      hits.add((
+        title: title,
+        url:
+            '$wikidataBaseUrl/wiki/${Uri.encodeComponent(title.replaceAll(' ', '_'))}',
+        content: _stripHtml((item['snippet'] as String?) ?? ''),
+      ));
+    }
+    return hits;
+  }
+
+  Future<List<({String title, String url, String content})>> _searchDbpedia(
+    http.Client client,
+    String query,
+  ) async {
+    final check = await _ssrf.checkUrl(dbpediaBaseUrl);
+    if (check != null) {
+      throw _SearchFailure(
+        'DBpedia base URL ditolak: $check',
+        fallbackEligible: false,
+      );
+    }
+    final uri = Uri.parse(
+      '$dbpediaBaseUrl/api/search',
+    ).replace(queryParameters: {'query': query, 'format': 'JSON'});
+    final http.Response res;
+    try {
+      res = await client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': 'agent_dart/0.1',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure('DBpedia error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'DBpedia HTTP ${res.statusCode}',
+        fallbackEligible: true,
+        statusCode: res.statusCode,
+      );
+    }
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final raw =
+        json['results'] ?? json['result'] ?? json['docs'] ?? json['data'];
+    if (raw is! List) return const [];
+    final hits = <({String title, String url, String content})>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final title = _field(item, ['label', 'title', 'name']);
+      final url = _field(item, ['uri', 'url', 'resource', 'id']);
+      final content = _field(item, [
+        'comment',
+        'description',
+        'abstract',
+        'snippet',
+      ]);
+      if (title.isNotEmpty && url.isNotEmpty) {
+        hits.add((title: title, url: url, content: content));
+      }
+    }
+    return hits;
+  }
+
+  static String _field(Map raw, List<String> keys) {
+    for (final key in keys) {
+      final value = raw[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+      if (value is List && value.isNotEmpty) {
+        final parts = value
+            .whereType<String>()
+            .map((v) => v.trim())
+            .where((v) => v.isNotEmpty);
+        if (parts.isNotEmpty) return parts.join(' ');
+      }
+    }
+    return '';
   }
 
   /// Wikipedia — MediaWiki API resmi (`action=query&list=search`),
