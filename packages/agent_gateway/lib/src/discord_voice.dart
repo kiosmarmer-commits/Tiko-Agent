@@ -154,10 +154,8 @@ class VoiceUdpDiscovery {
 }
 
 typedef WebSocketFactory = Future<VoiceSocket> Function(Uri url);
-typedef UdpSocketFactory = Future<VoiceUdpSocket> Function(
-  InternetAddress host,
-  int port,
-);
+typedef UdpSocketFactory =
+    Future<VoiceUdpSocket> Function(InternetAddress host, int port);
 
 /// Config for [DiscordVoiceClient].
 class DiscordVoiceConfig {
@@ -200,7 +198,7 @@ class DiscordVoiceConfig {
 /// the voice credentials.
 class DiscordVoiceClient {
   DiscordVoiceClient({required this.config, http.Client? httpClient})
-      : _client = httpClient ?? http.Client();
+    : _client = httpClient ?? http.Client();
 
   final DiscordVoiceConfig config;
   final http.Client _client;
@@ -257,14 +255,20 @@ class DiscordVoiceClient {
         throw StateError('Kredensial voice tidak lengkap dari gateway utama');
       }
 
-      final wsUri = Uri.parse(
-        'wss://${_state.endpoint}?v=4&encoding=json',
-      );
+      final wsUri = Uri.parse('wss://${_state.endpoint}?v=4&encoding=json');
       final ws = await config.wsFactory(wsUri);
       _ws = ws;
       _ready = Completer<Map<String, dynamic>>();
       _sessionDescription = Completer<Map<String, dynamic>>();
-      ws.stream.listen(_onMessage, onError: (_) {}, onDone: () {});
+      ws.stream.listen(
+        _onMessage,
+        onError: (_) {},
+        onDone: () {
+          // best-effort: WS voice mati — null-kan agar heartbeat tidak
+          // memanggil add() ke sink tertutup (StateError tiap interval).
+          if (identical(_ws, ws)) _ws = null;
+        },
+      );
 
       final ready = await _ready!.future.timeout(config.timeout);
       _ssrc = (ready['ssrc'] as num?)?.toInt();
@@ -284,8 +288,10 @@ class DiscordVoiceClient {
   Future<void> _patchVoiceState() async {
     final res = await _client
         .patch(
-          Uri.parse('${config.apiBaseUrl}/guilds/${config.guildId}'
-              '/voice-states/@me'),
+          Uri.parse(
+            '${config.apiBaseUrl}/guilds/${config.guildId}'
+            '/voice-states/@me',
+          ),
           headers: {
             'authorization': 'Bot ${config.botToken}',
             'content-type': 'application/json',
@@ -324,9 +330,7 @@ class DiscordVoiceClient {
         case 6: // Session Description
           final sk = (d as Map)['secret_key'];
           if (sk is List) {
-            _secretKey = [
-              for (final b in sk) (b as num).toInt() & 0xff,
-            ];
+            _secretKey = [for (final b in sk) (b as num).toInt() & 0xff];
           }
           if (!(_sessionDescription?.isCompleted ?? true)) {
             _sessionDescription!.complete(d as Map<String, dynamic>);
@@ -344,23 +348,27 @@ class DiscordVoiceClient {
   void _startHeartbeat(int intervalMs) {
     _heartbeat?.cancel();
     _heartbeat = Timer.periodic(Duration(milliseconds: intervalMs), (_) {
-      _ws?.add(jsonEncode({
-        'op': 3,
-        'd': null,
-      }));
+      try {
+        _ws?.add(jsonEncode({'op': 3, 'd': null}));
+      } catch (_) {
+        // best-effort: sink tertutup saat reconnect/close — heartbeat
+        // berikutnya akan mencoba lagi tanpa menjatuhkan runtime.
+      }
     });
   }
 
   void _identify() {
-    _ws?.add(jsonEncode({
-      'op': 0,
-      'd': {
-        'server_id': config.guildId,
-        'user_id': _state.userId,
-        'session_id': _state.sessionId,
-        'token': _state.token,
-      },
-    }));
+    _ws?.add(
+      jsonEncode({
+        'op': 0,
+        'd': {
+          'server_id': config.guildId,
+          'user_id': _state.userId,
+          'session_id': _state.sessionId,
+          'token': _state.token,
+        },
+      }),
+    );
   }
 
   Future<VoiceUdpDiscovery> _discoverUdp(String ip, int port) async {
@@ -373,7 +381,10 @@ class DiscordVoiceClient {
     // 74-byte discovery packet: type(0x1,2B) + length(0x46,2B) + ssrc(4B)
     // + address(64B) + port(2B).
     final packet = <int>[
-      0x00, 0x01, 0x00, 0x46,
+      0x00,
+      0x01,
+      0x00,
+      0x46,
       ..._ssrcBytes(),
       ...List<int>.filled(66, 0),
     ];
@@ -416,29 +427,29 @@ class DiscordVoiceClient {
   }
 
   void _selectProtocol(VoiceUdpDiscovery discovery) {
-    _ws?.add(jsonEncode({
-      'op': 4,
-      'd': {
-        'protocol': 'udp',
-        'data': {
-          'address': discovery.ip,
-          'port': discovery.port,
-          'mode': config.encryptor.mode,
+    _ws?.add(
+      jsonEncode({
+        'op': 4,
+        'd': {
+          'protocol': 'udp',
+          'data': {
+            'address': discovery.ip,
+            'port': discovery.port,
+            'mode': config.encryptor.mode,
+          },
         },
-      },
-    }));
+      }),
+    );
   }
 
   /// Sends an op 5 Speaking update.
   void setSpeaking({required bool speaking, int delay = 0}) {
-    _ws?.add(jsonEncode({
-      'op': 5,
-      'd': {
-        'speaking': speaking ? 1 : 0,
-        'delay': delay,
-        'ssrc': _ssrc ?? 0,
-      },
-    }));
+    _ws?.add(
+      jsonEncode({
+        'op': 5,
+        'd': {'speaking': speaking ? 1 : 0, 'delay': delay, 'ssrc': _ssrc ?? 0},
+      }),
+    );
   }
 
   /// Sends one RTP-encrypted opus frame through the UDP transport.
