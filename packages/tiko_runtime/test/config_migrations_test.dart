@@ -36,6 +36,29 @@ void main() {
     expect(migrateConfigYaml('schema_version: 99\n'), isNull);
   });
 
+  test('migrateConfigYaml: schema_version rusak diganti, bukan diduplikasi',
+      () {
+    final result = migrateConfigYaml('profile: default\nschema_version: abc\n');
+    expect(result, isNotNull);
+    final (text, applied) = result!;
+    expect(applied, ['v1']);
+    expect('schema_version: 1'.allMatches(text).length, 1);
+    expect(text.contains('schema_version: abc'), isFalse);
+  });
+
+  test('TikoConfig.load: config dengan schema_version rusak tetap termuat',
+      () async {
+    final path = '${temp.path}/agent-corrupt-version.yaml';
+    await File(path).writeAsString(
+      'profile: default\nworkspace: "."\nschema_version: abc\n',
+    );
+    final (cfg, issues) = TikoConfig.load(path);
+    expect(cfg.profile, 'default');
+    expect(issues.any((i) => i.fatal), isFalse);
+    final text = await File(path).readAsString();
+    expect('schema_version: 1'.allMatches(text).length, 1);
+  });
+
   test('migrateConfigFile: file lama termigrasi atomik dan tetap valid',
       () async {
     final path = '${temp.path}/agent.yaml';
