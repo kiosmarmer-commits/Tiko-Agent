@@ -21,12 +21,8 @@ final class UnaryNode extends Node {
 }
 
 final class BinaryNode extends Node {
-  const BinaryNode(
-    this.op,
-    this.left,
-    this.right,
-    int position,
-  ) : super(position);
+  const BinaryNode(this.op, this.left, this.right, int position)
+    : super(position);
   final String op; // '+' | '-' | '*' | '/' | '^' | 'mod'
   final Node left;
   final Node right;

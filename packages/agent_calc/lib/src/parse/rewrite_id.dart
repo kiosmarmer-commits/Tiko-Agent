@@ -5,34 +5,16 @@ final class RewriteId {
   RewriteId._();
 
   static final List<RegExp> _patterns = [
-    RegExp(
-      r'^\s*diskon\s+(.+?)\s*%\s+dari\s+(.+?)\s*$',
-      caseSensitive: false,
-    ),
-    RegExp(
-      r'^\s*(.+?)\s+naik\s+(.+?)\s*%\s*$',
-      caseSensitive: false,
-    ),
-    RegExp(
-      r'^\s*naik\s+(.+?)\s*%\s+dari\s+(.+?)\s*$',
-      caseSensitive: false,
-    ),
-    RegExp(
-      r'^\s*(.+?)\s+turun\s+(.+?)\s*%\s*$',
-      caseSensitive: false,
-    ),
-    RegExp(
-      r'^\s*(.+?)\s*%\s+dari\s+(.+?)\s*$',
-      caseSensitive: false,
-    ),
+    RegExp(r'^\s*diskon\s+(.+?)\s*%\s+dari\s+(.+?)\s*$', caseSensitive: false),
+    RegExp(r'^\s*(.+?)\s+naik\s+(.+?)\s*%\s*$', caseSensitive: false),
+    RegExp(r'^\s*naik\s+(.+?)\s*%\s+dari\s+(.+?)\s*$', caseSensitive: false),
+    RegExp(r'^\s*(.+?)\s+turun\s+(.+?)\s*%\s*$', caseSensitive: false),
+    RegExp(r'^\s*(.+?)\s*%\s+dari\s+(.+?)\s*$', caseSensitive: false),
     RegExp(
       r'^\s*(.+?)\s+(?:adalah|itu)\s+berapa\s+persen\s+dari\s+(.+?)\s*$',
       caseSensitive: false,
     ),
-    RegExp(
-      r'^\s*akar\s+dari\s+(.+?)\s*$',
-      caseSensitive: false,
-    ),
+    RegExp(r'^\s*akar\s+dari\s+(.+?)\s*$', caseSensitive: false),
     RegExp(
       r'^\s*(.+)\s+(kali|dibagi|tambah|kurang|pangkat)\s+(.+?)\s*$',
       caseSensitive: false,

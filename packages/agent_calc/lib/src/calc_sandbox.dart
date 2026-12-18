@@ -19,13 +19,14 @@ final class CalcSandbox {
   /// Titik masuk isolat: evaluasi di dalam isolat lalu kirim hasil.
   static void _entry(List<Object> args) {
     final port = args[0] as SendPort;
-    final engine = CalcEngine(limits: args[6] as CalcLimits);
+    final engine = CalcEngine(limits: args[7] as CalcLimits);
     final result = engine.evaluate(
       args[1] as String,
       scale: args[2] as int,
       rounding: args[3] as RoundingMode,
-      locale: args[4] as String,
-      strict: args[5] as bool,
+      angleUnit: args[4] as String,
+      locale: args[5] as String,
+      strict: args[6] as bool,
     );
     port.send(result);
   }
@@ -37,6 +38,7 @@ final class CalcSandbox {
     String input, {
     int scale = 12,
     RoundingMode rounding = RoundingMode.halfEven,
+    String angleUnit = 'rad',
     String locale = 'id',
     bool strict = false,
     CalcLimits limits = CalcLimits.defaults,
@@ -44,16 +46,12 @@ final class CalcSandbox {
     final resultPort = ReceivePort();
     final exitPort = ReceivePort();
     final completer = Completer<Object?>();
-    final resultSub = resultPort.listen(
-      (m) {
-        if (!completer.isCompleted) completer.complete(m);
-      },
-    );
-    final exitSub = exitPort.listen(
-      (_) {
-        if (!completer.isCompleted) completer.complete(null);
-      },
-    );
+    final resultSub = resultPort.listen((m) {
+      if (!completer.isCompleted) completer.complete(m);
+    });
+    final exitSub = exitPort.listen((_) {
+      if (!completer.isCompleted) completer.complete(null);
+    });
     final iso = await Isolate.spawn(
       _entry,
       [
@@ -61,6 +59,7 @@ final class CalcSandbox {
         input,
         scale,
         rounding,
+        angleUnit,
         locale,
         strict,
         limits,
@@ -104,8 +103,8 @@ final class CalcSandbox {
   }
 
   static CalcResult _error(String code, String message) => CalcResult(
-        ok: false,
-        approximate: false,
-        error: CalcException(code, message),
-      );
+    ok: false,
+    approximate: false,
+    error: CalcException(code, message),
+  );
 }

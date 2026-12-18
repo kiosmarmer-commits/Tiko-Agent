@@ -33,11 +33,9 @@ final class CalcStats {
 
   static Dec mean(List<Dec> a, EvalContext ctx) {
     _check(a, 'mean', ctx);
-    return _sum(a).divide(
-      Dec.fromInt(a.length),
-      scale: ctx.scale,
-      mode: ctx.rounding,
-    );
+    return _sum(
+      a,
+    ).divide(Dec.fromInt(a.length), scale: ctx.scale, mode: ctx.rounding);
   }
 
   static Dec median(List<Dec> a, EvalContext ctx) {
@@ -53,11 +51,7 @@ final class CalcStats {
     );
   }
 
-  static Dec variance(
-    List<Dec> a,
-    EvalContext ctx, {
-    required bool sample,
-  }) {
+  static Dec variance(List<Dec> a, EvalContext ctx, {required bool sample}) {
     _check(a, sample ? 'var_s' : 'var_p', ctx);
     final n = a.length;
     if (sample && n < 2) {
@@ -79,11 +73,7 @@ final class CalcStats {
     );
   }
 
-  static Dec stdev(
-    List<Dec> a,
-    EvalContext ctx, {
-    required bool sample,
-  }) {
+  static Dec stdev(List<Dec> a, EvalContext ctx, {required bool sample}) {
     return variance(a, ctx, sample: sample).sqrtAt(ctx.scale);
   }
 

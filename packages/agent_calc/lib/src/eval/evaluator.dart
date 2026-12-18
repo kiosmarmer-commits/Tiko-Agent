@@ -15,7 +15,8 @@ final class EvalContext {
     this.rounding = RoundingMode.halfEven,
     this.angleUnit = 'rad',
     this.limits = CalcLimits.defaults,
-  }) : warnings = [], approximate = false;
+  }) : warnings = [],
+       approximate = false;
 
   final int scale;
   final RoundingMode rounding;
@@ -51,8 +52,10 @@ final class Evaluator {
         return op == '-' ? -v : v;
       case PercentNode(:final child):
         // Berdiri sendiri: persen = nilai/100.
-        return eval(child, ctx)
-            .divide(Dec.fromInt(100), scale: ctx.scale, mode: ctx.rounding);
+        return eval(
+          child,
+          ctx,
+        ).divide(Dec.fromInt(100), scale: ctx.scale, mode: ctx.rounding);
       case FactorialNode(:final child, :final position):
         return _factorial(eval(child, ctx), position, ctx);
       case BinaryNode(:final op, :final left, :final right, :final position):
@@ -134,19 +137,15 @@ final class Evaluator {
     );
   }
 
-  Dec _binary(
-    String op,
-    Node left,
-    Node right,
-    int position,
-    EvalContext ctx,
-  ) {
+  Dec _binary(String op, Node left, Node right, int position, EvalContext ctx) {
     // Operand kanan berbentuk persen pada +/- memakai basis operand kiri
     // (gaya kalkulator saku, CALC-MAT-04b).
     if ((op == '+' || op == '-') && right is PercentNode) {
       final base = eval(left, ctx);
-      final pct = eval(right.child, ctx)
-          .divide(Dec.fromInt(100), scale: ctx.scale, mode: ctx.rounding);
+      final pct = eval(
+        right.child,
+        ctx,
+      ).divide(Dec.fromInt(100), scale: ctx.scale, mode: ctx.rounding);
       ctx.warnings.add('PERCENT_BASE_LEFT');
       return op == '+' ? base + base * pct : base - base * pct;
     }

@@ -4,21 +4,26 @@ import 'dart:io';
 import 'package:simpul_core/simpul_core.dart';
 import 'package:test/test.dart';
 
-const _weakKdf = KdfParams(memoryKib: 256, iterations: 1, parallelism: 1, saltLength: 16);
+const _weakKdf = KdfParams(
+  memoryKib: 256,
+  iterations: 1,
+  parallelism: 1,
+  saltLength: 16,
+);
 
 IndexedNote _note(String path) => IndexedNote(
-      path: path,
-      title: path,
-      mtimeNs: 0,
-      sizeBytes: 0,
-      contentHash: 'hash-$path',
-      wordCount: 3,
-      props: const {},
-      tags: const ['a'],
-      aliases: const [],
-      links: const [],
-      chunks: const [],
-    );
+  path: path,
+  title: path,
+  mtimeNs: 0,
+  sizeBytes: 0,
+  contentHash: 'hash-$path',
+  wordCount: 3,
+  props: const {},
+  tags: const ['a'],
+  aliases: const [],
+  links: const [],
+  chunks: const [],
+);
 
 void main() {
   late Directory tmp;
@@ -32,7 +37,10 @@ void main() {
   });
 
   test('roundtrip bytes', () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
+    final crypto = (await VaultCrypto.create(
+      password: 'pw',
+      kdf: _weakKdf,
+    )).crypto;
     final plain = utf8.encode('halo vault \u2014 \u00e9\u00e8');
     final sealed = crypto.encryptBytes(plain);
     expect(VaultCrypto.looksEncrypted(sealed), isTrue);
@@ -40,10 +48,16 @@ void main() {
   });
 
   test('tampered ciphertext throws VaultCryptoException (SEC-I04)', () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
+    final crypto = (await VaultCrypto.create(
+      password: 'pw',
+      kdf: _weakKdf,
+    )).crypto;
     final sealed = crypto.encryptBytes([1, 2, 3, 4]);
     final tampered = List<int>.of(sealed)..[sealed.length - 1] ^= 0x01;
-    expect(() => crypto.decryptBytes(tampered), throwsA(isA<VaultCryptoException>()));
+    expect(
+      () => crypto.decryptBytes(tampered),
+      throwsA(isA<VaultCryptoException>()),
+    );
   });
 
   test('wrong password fails to open key crate', () async {
@@ -52,22 +66,63 @@ void main() {
       () => VaultCrypto.open(created.keyCrate, password: 'salah'),
       throwsA(isA<VaultCryptoException>()),
     );
-    final reopened = await VaultCrypto.open(created.keyCrate, password: 'benar');
+    final reopened = await VaultCrypto.open(
+      created.keyCrate,
+      password: 'benar',
+    );
     final sealed = reopened.encryptBytes([9, 9]);
     expect(reopened.decryptBytes(sealed), [9, 9]);
   });
 
-  test('random nonce: same plaintext yields different ciphertext (SEC-08)',
-      () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
-    expect(
-      crypto.encryptBytes([1, 2, 3]),
-      isNot(equals(crypto.encryptBytes([1, 2, 3]))),
-    );
-  });
+  test(
+    'key crate tidak menyimpan kunci vault sebagai payload plaintext',
+    () async {
+      final created = await VaultCrypto.create(
+        password: 'benar',
+        kdf: _weakKdf,
+      );
+      final key = created.crypto.vaultKeyBytes();
+      final crate = created.keyCrate;
+      // Pencarian substring byte-per-byte kunci di seluruh crate: kunci hanya
+      // boleh ada di dalam ciphertext terbungkus KEK.
+      for (var i = 0; i + key.length <= crate.length; i++) {
+        var match = true;
+        for (var j = 0; j < key.length; j++) {
+          if (crate[i + j] != key[j]) {
+            match = false;
+            break;
+          }
+        }
+        expect(
+          match,
+          isFalse,
+          reason: 'kunci vault muncul plaintext di crate offset $i',
+        );
+      }
+      final reopened = await VaultCrypto.open(crate, password: 'benar');
+      expect(reopened.vaultKeyBytes(), key);
+    },
+  );
+
+  test(
+    'random nonce: same plaintext yields different ciphertext (SEC-08)',
+    () async {
+      final crypto = (await VaultCrypto.create(
+        password: 'pw',
+        kdf: _weakKdf,
+      )).crypto;
+      expect(
+        crypto.encryptBytes([1, 2, 3]),
+        isNot(equals(crypto.encryptBytes([1, 2, 3]))),
+      );
+    },
+  );
 
   test('reading an encrypted file without crypto fails closed', () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
+    final crypto = (await VaultCrypto.create(
+      password: 'pw',
+      kdf: _weakKdf,
+    )).crypto;
     final path = '${tmp.path}/index.json';
     await VaultFiles.writeString(path, '{"notes":[]}', crypto: crypto);
     expect(VaultCrypto.isFileEncrypted(path), isTrue);
@@ -81,10 +136,7 @@ void main() {
   test('reading a plain file with crypto fails closed', () async {
     final path = '${tmp.path}/plain.json';
     await VaultFiles.writeString(path, '{}');
-    expect(
-      () => VaultFiles.readString(path, crypto: null),
-      returnsNormally,
-    );
+    expect(() => VaultFiles.readString(path, crypto: null), returnsNormally);
   });
 
   test('KdfParams json roundtrip and unknown algo rejected', () {
@@ -97,7 +149,10 @@ void main() {
   });
 
   test('JsonVaultIndex roundtrip with encrypted file on disk', () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
+    final crypto = (await VaultCrypto.create(
+      password: 'pw',
+      kdf: _weakKdf,
+    )).crypto;
     final path = '${tmp.path}/index.json';
     final index = JsonVaultIndex(path, crypto: crypto);
     await index.replaceAll([_note('a.md'), _note('b.md')]);
@@ -109,22 +164,30 @@ void main() {
     await reopened.close();
   });
 
-  test('JsonVaultIndex on encrypted file without crypto throws (fail-closed)',
-      () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
-    final path = '${tmp.path}/index.json';
-    final index = JsonVaultIndex(path, crypto: crypto);
-    await index.replaceAll([_note('a.md')]);
-    await index.close();
-    final locked = JsonVaultIndex(path);
-    await expectLater(
-      locked.search('a'),
-      throwsA(isA<VaultCryptoException>()),
-    );
-  });
+  test(
+    'JsonVaultIndex on encrypted file without crypto throws (fail-closed)',
+    () async {
+      final crypto = (await VaultCrypto.create(
+        password: 'pw',
+        kdf: _weakKdf,
+      )).crypto;
+      final path = '${tmp.path}/index.json';
+      final index = JsonVaultIndex(path, crypto: crypto);
+      await index.replaceAll([_note('a.md')]);
+      await index.close();
+      final locked = JsonVaultIndex(path);
+      await expectLater(
+        locked.search('a'),
+        throwsA(isA<VaultCryptoException>()),
+      );
+    },
+  );
 
   test('encrypted vectors.json roundtrip and storedModelVersion', () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
+    final crypto = (await VaultCrypto.create(
+      password: 'pw',
+      kdf: _weakKdf,
+    )).crypto;
     final path = '${tmp.path}/vectors.json';
     final embedder = HashingEmbedder();
     final semantic = InMemorySemanticIndex(
@@ -158,10 +221,16 @@ void main() {
   });
 
   test('encrypted graph cache roundtrip via openVaultCacheStore', () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
+    final crypto = (await VaultCrypto.create(
+      password: 'pw',
+      kdf: _weakKdf,
+    )).crypto;
     final vault = Directory('${tmp.path}/vault')..createSync();
     Directory('${vault.path}/.simpul').createSync();
-    final seed = JsonVaultIndex('${vault.path}/.simpul/index.json', crypto: crypto);
+    final seed = JsonVaultIndex(
+      '${vault.path}/.simpul/index.json',
+      crypto: crypto,
+    );
     await seed.replaceAll(const []);
     await seed.close();
     final cache = openVaultCacheStore(vault.path, crypto: crypto);
@@ -169,7 +238,9 @@ void main() {
     await cache!.saveGraphCache(
       kind: 'barnes-hut-v1:test',
       version: 'v1',
-      payload: {'positions': [1, 2, 3]},
+      payload: {
+        'positions': [1, 2, 3],
+      },
     );
     await (cache as VaultIndex).close();
     final cachePath = '${vault.path}/.simpul/index.json';
@@ -184,7 +255,10 @@ void main() {
   });
 
   test('decryptFileInPlace restores plaintext', () async {
-    final crypto = (await VaultCrypto.create(password: 'pw', kdf: _weakKdf)).crypto;
+    final crypto = (await VaultCrypto.create(
+      password: 'pw',
+      kdf: _weakKdf,
+    )).crypto;
     final path = '${tmp.path}/vectors.json';
     await VaultFiles.writeString(path, '{"a":1}', crypto: crypto);
     await crypto.decryptFileInPlace(path);

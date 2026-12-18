@@ -25,6 +25,15 @@ void main() {
     expect(r2.value, '3001');
   });
 
+  test('angleUnit diteruskan ke sandbox (deg vs rad)', () async {
+    final deg = await sandbox.evaluate('sin(90)', angleUnit: 'deg');
+    expect(deg.ok, isTrue);
+    expect(deg.value, '1');
+    final rad = await sandbox.evaluate('sin(pi/2)');
+    expect(rad.ok, isTrue);
+    expect(rad.value, '1');
+  });
+
   test('operasi berat selesai dalam batas default', () async {
     final r = await sandbox.evaluate('fact(5000)');
     expect(r.ok, isTrue);

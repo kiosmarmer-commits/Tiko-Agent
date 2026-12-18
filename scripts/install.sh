@@ -63,7 +63,16 @@ if ! grep -q "tiko-${platform_os}-${platform_arch}" "${tmp_dir}/SHA256SUMS"; the
   echo "GAGAL: SHA256SUMS tidak berisi entri platform ${platform_os}-${platform_arch}; instalasi dibatalkan (fail-closed)." >&2
   exit 1
 fi
-(cd "${tmp_dir}" && grep -E "tiko-${platform_os}-${platform_arch}|agentd-${platform_os}-${platform_arch}" SHA256SUMS | sha256sum -c - >/dev/null) \
+# sha256sum tidak ada di macOS stok (namanya shasum -a 256); pilih yang ada.
+if command -v sha256sum >/dev/null 2>&1; then
+  sha_cmd="sha256sum -c"
+elif command -v shasum >/dev/null 2>&1; then
+  sha_cmd="shasum -a 256 -c"
+else
+  echo "GAGAL: tidak ada sha256sum/shasum; instalasi dibatalkan (fail-closed)." >&2
+  exit 1
+fi
+(cd "${tmp_dir}" && grep -E "tiko-${platform_os}-${platform_arch}|agentd-${platform_os}-${platform_arch}" SHA256SUMS | $sha_cmd - >/dev/null) \
   || { echo "Verifikasi SHA256 gagal; unduhan dibatalkan." >&2; exit 1; }
 echo "SHA256 terverifikasi."
 

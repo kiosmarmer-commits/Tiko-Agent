@@ -22,12 +22,12 @@ class KdfParams {
   final int saltLength;
 
   Map<String, Object?> toJson() => {
-        'algo': 'argon2id',
-        'memory_kib': memoryKib,
-        'iterations': iterations,
-        'parallelism': parallelism,
-        'salt_length': saltLength,
-      };
+    'algo': 'argon2id',
+    'memory_kib': memoryKib,
+    'iterations': iterations,
+    'parallelism': parallelism,
+    'salt_length': saltLength,
+  };
 
   static KdfParams fromJson(Map<String, Object?> json) {
     if (json['algo'] != null && json['algo'] != 'argon2id') {
@@ -66,11 +66,9 @@ class VaultCrypto {
 
   /// Wraps an already-known vault key (e.g. reconstructed from Shamir
   /// recovery shares, SEC-06) without re-deriving from a password.
-  VaultCrypto.withVaultKey(
-    List<int> vaultKey, {
-    this.kdf = const KdfParams(),
-  })  : _vaultKey = Uint8List.fromList(vaultKey),
-        _wiped = false;
+  VaultCrypto.withVaultKey(List<int> vaultKey, {this.kdf = const KdfParams()})
+    : _vaultKey = Uint8List.fromList(vaultKey),
+      _wiped = false;
 
   bool _wiped = false;
 
@@ -108,7 +106,8 @@ class VaultCrypto {
   final KdfParams kdf;
 
   static bool looksEncrypted(List<int> bytes) =>
-      bytes.length > 8 && utf8.decode(bytes.sublist(0, 8), allowMalformed: true) == magic;
+      bytes.length > 8 &&
+      utf8.decode(bytes.sublist(0, 8), allowMalformed: true) == magic;
 
   static bool isFileEncrypted(String path) {
     final file = File(path);
@@ -131,7 +130,10 @@ class VaultCrypto {
   /// Unlocks a vault key crate: derives the KEK from [password] using the
   /// crate's KDF header, then unwraps the vault key. A wrong password or a
   /// tampered crate throws [VaultCryptoException].
-  static Future<VaultCrypto> open(List<int> keyCrate, {required String password}) async {
+  static Future<VaultCrypto> open(
+    List<int> keyCrate, {
+    required String password,
+  }) async {
     final header = _parseHeader(keyCrate);
     final kek = await _deriveKek(password, header.salt, header.kdf);
     final vaultKey = await _unwrap(header.wrapped, kek, what: 'kunci vault');
@@ -145,7 +147,15 @@ class VaultCrypto {
     final salt = _randomBytes(kdf.saltLength);
     final kek = await _deriveKek(password, salt, kdf);
     final wrapped = await _wrap(_vaultKey, kek);
-    return _buildCrate(kdf: kdf, salt: salt, wrapped: wrapped, payload: _vaultKey);
+    // Payload kosong: kunci vault HANYA ada di bagian terbungkus KEK. Crate
+    // ini dipersist ke .simpul/vault-key.crate — menambahkan kunci sebagai
+    // payload berarti menyimpannya plaintext di ekor file (bocor total).
+    return _buildCrate(
+      kdf: kdf,
+      salt: salt,
+      wrapped: wrapped,
+      payload: const [],
+    );
   }
 
   /// Encrypts [plain] under a fresh per-file DEK (SEC-07/08).
@@ -253,8 +263,11 @@ class VaultFiles {
   static String readString(String path, {VaultCrypto? crypto}) =>
       utf8.decode(readBytes(path, crypto: crypto));
 
-  static Future<void> writeString(String path, String value, {VaultCrypto? crypto}) =>
-      writeBytes(path, utf8.encode(value), crypto: crypto);
+  static Future<void> writeString(
+    String path,
+    String value, {
+    VaultCrypto? crypto,
+  }) => writeBytes(path, utf8.encode(value), crypto: crypto);
 }
 
 class _CrateHeader {
@@ -292,11 +305,14 @@ class _BodyOffsets {
 _CrateHeader _parseHeader(List<int> bytes) {
   const fixed = 8 + 1 + 1 + 1 + 4 + 4 + 1 + 1;
   if (bytes.length < fixed ||
-      utf8.decode(bytes.sublist(0, 8), allowMalformed: true) != VaultCrypto.magic) {
+      utf8.decode(bytes.sublist(0, 8), allowMalformed: true) !=
+          VaultCrypto.magic) {
     throw VaultCryptoException('bukan crate vault (magic tidak cocok)');
   }
   if (bytes[8] != VaultCrypto.formatVersion) {
-    throw VaultCryptoException('versi format crate tidak didukung: ${bytes[8]}');
+    throw VaultCryptoException(
+      'versi format crate tidak didukung: ${bytes[8]}',
+    );
   }
   if (bytes[9] != VaultCrypto._algoXchacha20Poly1305) {
     throw VaultCryptoException('algoritma AEAD tidak dikenal: ${bytes[9]}');
@@ -323,7 +339,10 @@ _CrateHeader _parseHeader(List<int> bytes) {
   if (bytes.length < wrappedBodyStart + wrappedLen) {
     throw VaultCryptoException('format crate tidak lengkap (kunci terbungkus)');
   }
-  final wrapped = bytes.sublist(wrappedBodyStart, wrappedBodyStart + wrappedLen);
+  final wrapped = bytes.sublist(
+    wrappedBodyStart,
+    wrappedBodyStart + wrappedLen,
+  );
   return _CrateHeader(
     kdf: kdf,
     salt: salt,
@@ -333,11 +352,19 @@ _CrateHeader _parseHeader(List<int> bytes) {
 }
 
 int _readUint32(List<int> bytes, int offset) =>
-    bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
+    bytes[offset] |
+    (bytes[offset + 1] << 8) |
+    (bytes[offset + 2] << 16) |
+    (bytes[offset + 3] << 24);
 
-int _readUint16(List<int> bytes, int offset) => bytes[offset] | (bytes[offset + 1] << 8);
+int _readUint16(List<int> bytes, int offset) =>
+    bytes[offset] | (bytes[offset + 1] << 8);
 
-Future<SecretKey> _deriveKek(String password, List<int> salt, KdfParams kdf) async {
+Future<SecretKey> _deriveKek(
+  String password,
+  List<int> salt,
+  KdfParams kdf,
+) async {
   final argon = Argon2id(
     memory: kdf.memoryKib,
     iterations: kdf.iterations,
@@ -382,7 +409,11 @@ List<int> _encodeWrapped(SecretBox box) {
   return out.toBytes();
 }
 
-Future<List<int>> _unwrap(List<int> wrapped, SecretKey kek, {required String what}) async {
+Future<List<int>> _unwrap(
+  List<int> wrapped,
+  SecretKey kek, {
+  required String what,
+}) async {
   if (wrapped.length < 40) {
     throw VaultCryptoException('kunci terbungkus tidak lengkap');
   }
@@ -400,7 +431,11 @@ Future<List<int>> _unwrap(List<int> wrapped, SecretKey kek, {required String wha
   }
 }
 
-List<int> _unwrapSync(List<int> wrapped, List<int> kek, {required String what}) {
+List<int> _unwrapSync(
+  List<int> wrapped,
+  List<int> kek, {
+  required String what,
+}) {
   if (wrapped.length < 40) {
     throw VaultCryptoException('kunci terbungkus tidak lengkap');
   }
@@ -455,5 +490,6 @@ Uint8List _uint32(int value) => Uint8List(4)
 
 final Random _secureRandom = Random.secure();
 
-Uint8List _randomBytes(int length) =>
-    Uint8List.fromList(List<int>.generate(length, (_) => _secureRandom.nextInt(256)));
+Uint8List _randomBytes(int length) => Uint8List.fromList(
+  List<int>.generate(length, (_) => _secureRandom.nextInt(256)),
+);

@@ -12,23 +12,59 @@ final class CalcUnits {
 
   /// Nama satuan -> family (untuk cek kompatibilitas).
   static const Map<String, String> _family = {
-    'mm': 'panjang', 'cm': 'panjang', 'm': 'panjang', 'km': 'panjang',
-    'inci': 'panjang', 'in': 'panjang', 'kaki': 'panjang',
-    'ft': 'panjang', 'yard': 'panjang', 'yd': 'panjang',
-    'mil': 'panjang', 'mil_laut': 'panjang',
-    'mg': 'massa', 'g': 'massa', 'kg': 'massa', 'kw': 'massa',
-    'ons': 'massa', 'ton': 'massa', 'oz': 'massa', 'lb': 'massa',
-    'detik': 'waktu', 's': 'waktu', 'menit': 'waktu', 'jam': 'waktu',
-    'hari': 'waktu', 'minggu': 'waktu',
-    'ml': 'volume', 'cc': 'volume', 'l': 'volume', 'liter': 'volume',
-    'm3': 'volume', 'galon': 'volume', 'galon_uk': 'volume',
-    'cm2': 'luas', 'm2': 'luas', 'km2': 'luas', 'ha': 'luas',
-    'are': 'luas', 'ft2': 'luas',
-    'b': 'data', 'byte': 'data', 'kb': 'data', 'mb': 'data',
-    'gb': 'data', 'tb': 'data', 'kib': 'data', 'mib': 'data',
-    'gib': 'data', 'tib': 'data',
-    'km_per_jam': 'kecepatan', 'm_per_detik': 'kecepatan',
-    'mph': 'kecepatan', 'knot': 'kecepatan',
+    'mm': 'panjang',
+    'cm': 'panjang',
+    'm': 'panjang',
+    'km': 'panjang',
+    'inci': 'panjang',
+    'in': 'panjang',
+    'kaki': 'panjang',
+    'ft': 'panjang',
+    'yard': 'panjang',
+    'yd': 'panjang',
+    'mil': 'panjang',
+    'mil_laut': 'panjang',
+    'mg': 'massa',
+    'g': 'massa',
+    'kg': 'massa',
+    'kw': 'massa',
+    'ons': 'massa',
+    'ton': 'massa',
+    'oz': 'massa',
+    'lb': 'massa',
+    'detik': 'waktu',
+    's': 'waktu',
+    'menit': 'waktu',
+    'jam': 'waktu',
+    'hari': 'waktu',
+    'minggu': 'waktu',
+    'ml': 'volume',
+    'cc': 'volume',
+    'l': 'volume',
+    'liter': 'volume',
+    'm3': 'volume',
+    'galon': 'volume',
+    'galon_uk': 'volume',
+    'cm2': 'luas',
+    'm2': 'luas',
+    'km2': 'luas',
+    'ha': 'luas',
+    'are': 'luas',
+    'ft2': 'luas',
+    'b': 'data',
+    'byte': 'data',
+    'kb': 'data',
+    'mb': 'data',
+    'gb': 'data',
+    'tb': 'data',
+    'kib': 'data',
+    'mib': 'data',
+    'gib': 'data',
+    'tib': 'data',
+    'km_per_jam': 'kecepatan',
+    'm_per_detik': 'kecepatan',
+    'mph': 'kecepatan',
+    'knot': 'kecepatan',
   };
 
   /// Nama satuan -> faktor konversi eksak ke basis family.
@@ -143,15 +179,23 @@ final class CalcUnits {
   }
 
   static bool _isTemp(String u) =>
-      u == 'c' || u == 'celcius' || u == 'celsius' || u == 'f' ||
-      u == 'fahrenheit' || u == 'k' || u == 'kelvin';
+      u == 'c' ||
+      u == 'celcius' ||
+      u == 'celsius' ||
+      u == 'f' ||
+      u == 'fahrenheit' ||
+      u == 'k' ||
+      u == 'kelvin';
 
   static Dec _toCelsius(Dec v, String unit, EvalContext ctx) {
     switch (unit) {
       case 'f':
       case 'fahrenheit':
-        return ((v - Dec.fromInt(32)) * Dec.fromInt(5))
-            .divide(Dec.fromInt(9), scale: ctx.scale, mode: ctx.rounding);
+        return ((v - Dec.fromInt(32)) * Dec.fromInt(5)).divide(
+          Dec.fromInt(9),
+          scale: ctx.scale,
+          mode: ctx.rounding,
+        );
       case 'k':
       case 'kelvin':
         return v - Dec.parse('273.15');
@@ -163,12 +207,11 @@ final class CalcUnits {
     switch (unit) {
       case 'f':
       case 'fahrenheit':
-        return (c * Dec.fromInt(9))
-                .divide(
-                  Dec.fromInt(5),
-                  scale: ctx.scale,
-                  mode: ctx.rounding,
-                ) +
+        return (c * Dec.fromInt(9)).divide(
+              Dec.fromInt(5),
+              scale: ctx.scale,
+              mode: ctx.rounding,
+            ) +
             Dec.fromInt(32);
       case 'k':
       case 'kelvin':

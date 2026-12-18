@@ -48,8 +48,7 @@ final class Parser {
 
   Node _expr() {
     var left = _term();
-    while (_peek().kind == TokenKind.plus ||
-        _peek().kind == TokenKind.minus) {
+    while (_peek().kind == TokenKind.plus || _peek().kind == TokenKind.minus) {
       final t = _next();
       final right = _term();
       left = BinaryNode(
@@ -190,8 +189,7 @@ final class Parser {
   }
 
   static Dec _parseNumber(String text) {
-    final m = RegExp(r'^(\d+(?:\.\d+)?)(?:[eE]([+-]?\d+))?$')
-        .firstMatch(text);
+    final m = RegExp(r'^(\d+(?:\.\d+)?)(?:[eE]([+-]?\d+))?$').firstMatch(text);
     if (m == null) {
       throw CalcException(CalcErrorCodes.syntax, "Angka tidak valid '$text'");
     }
@@ -200,10 +198,7 @@ final class Parser {
     if (exp == null) return base;
     final n = int.parse(exp);
     if (n.abs() > 10000) {
-      throw const CalcException(
-        CalcErrorCodes.limit,
-        'Eksponen terlalu besar',
-      );
+      throw const CalcException(CalcErrorCodes.limit, 'Eksponen terlalu besar');
     }
     return base.shift10(n).normalized;
   }

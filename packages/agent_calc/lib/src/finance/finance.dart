@@ -60,11 +60,7 @@ final class CalcFinance {
   static Dec pmt(Dec rate, Dec periods, Dec pv, EvalContext ctx) {
     final n = _periods(periods);
     if (rate.isZero) {
-      return pv.divide(
-        Dec.fromInt(n),
-        scale: ctx.scale,
-        mode: ctx.rounding,
-      );
+      return pv.divide(Dec.fromInt(n), scale: ctx.scale, mode: ctx.rounding);
     }
     final g = _growth(rate, n, ctx);
     return (pv * rate * g).divide(
@@ -105,21 +101,11 @@ final class CalcFinance {
   }
 
   /// Sisa pinjaman setelah k angsuran.
-  static Dec balance(
-    Dec rate,
-    Dec periods,
-    Dec pv,
-    Dec paid,
-    EvalContext ctx,
-  ) {
+  static Dec balance(Dec rate, Dec periods, Dec pv, Dec paid, EvalContext ctx) {
     final n = _periods(periods);
     final k = _paid(paid, n);
     if (rate.isZero) {
-      final p = pv.divide(
-        Dec.fromInt(n),
-        scale: ctx.scale,
-        mode: ctx.rounding,
-      );
+      final p = pv.divide(Dec.fromInt(n), scale: ctx.scale, mode: ctx.rounding);
       return pv - p * Dec.fromInt(k);
     }
     final p = pmt(rate, periods, pv, ctx);
@@ -194,10 +180,7 @@ final class CalcFinance {
 
   static Dec _approx(double v, EvalContext ctx) {
     if (v.isNaN || v.isInfinite) {
-      throw const CalcException(
-        CalcErrorCodes.domain,
-        'IRR tidak terdefinisi',
-      );
+      throw const CalcException(CalcErrorCodes.domain, 'IRR tidak terdefinisi');
     }
     ctx.approximate = true;
     return Dec.fromApproxDouble(v);

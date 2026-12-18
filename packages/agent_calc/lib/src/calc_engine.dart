@@ -29,16 +29,13 @@ final class CalcEngine {
     try {
       final trimmed = input.trim();
       if (trimmed.isEmpty) {
-        throw const CalcException(
-          CalcErrorCodes.syntax,
-          'Ekspresi kosong',
-        );
+        throw const CalcException(CalcErrorCodes.syntax, 'Ekspresi kosong');
       }
       if (trimmed.length > limits.maxExpressionLength) {
         throw CalcException(
           CalcErrorCodes.limit,
           'Ekspresi terlalu panjang (maksimum '
-              '${limits.maxExpressionLength} karakter)',
+          '${limits.maxExpressionLength} karakter)',
         );
       }
       final canonical = _canonicalizeUnicode(trimmed);
@@ -67,10 +64,7 @@ final class CalcEngine {
         approximate: ctx.approximate,
         precision: {'scale': scale, 'rounding': rounding.wireName},
         warnings: List.unmodifiable(ctx.warnings),
-        meta: {
-          'algo': 'calc/1.0.0',
-          'elapsed_ms': sw.elapsedMilliseconds,
-        },
+        meta: {'algo': 'calc/1.0.0', 'elapsed_ms': sw.elapsedMilliseconds},
       );
     } on CalcException catch (e) {
       return _errorResult(e);
@@ -126,21 +120,18 @@ final class CalcEngine {
     return b.toString();
   }
 
-  static CalcResult _errorResult(CalcException e) => CalcResult(
-        ok: false,
-        approximate: false,
-        error: e,
-      );
+  static CalcResult _errorResult(CalcException e) =>
+      CalcResult(ok: false, approximate: false, error: e);
 
   /// Galat internal bertipe FormatException dipetakan ke kode kontrak.
   static CalcResult _fromFormatException(FormatException e) {
     final m = e.message;
-    final code = m.contains('pembagian dengan nol') ||
-            m.contains('modulo dengan nol')
+    final code =
+        m.contains('pembagian dengan nol') || m.contains('modulo dengan nol')
         ? CalcErrorCodes.divZero
         : m.contains('akar bilangan negatif')
-            ? CalcErrorCodes.domain
-            : CalcErrorCodes.syntax;
+        ? CalcErrorCodes.domain
+        : CalcErrorCodes.syntax;
     return _errorResult(CalcException(code, m));
   }
 }

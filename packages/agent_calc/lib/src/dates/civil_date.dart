@@ -8,8 +8,7 @@ import '../core/numeric.dart';
 final class CivilDate {
   CivilDate._();
 
-  static bool isLeap(int y) =>
-      y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+  static bool isLeap(int y) => y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
 
   static int daysInMonth(int y, int m) {
     switch (m) {
@@ -29,10 +28,7 @@ final class CivilDate {
       case 2:
         return isLeap(y) ? 29 : 28;
     }
-    throw const CalcException(
-      CalcErrorCodes.domain,
-      'Bulan harus 1..12',
-    );
+    throw const CalcException(CalcErrorCodes.domain, 'Bulan harus 1..12');
   }
 
   /// Validasi YYYYMMDD; mengembalikan (y, m, d).
@@ -45,25 +41,16 @@ final class CivilDate {
     }
     final v = d.unscaled;
     if (v > BigInt.from(99991231)) {
-      throw const CalcException(
-        CalcErrorCodes.domain,
-        'Tahun harus 1..9999',
-      );
+      throw const CalcException(CalcErrorCodes.domain, 'Tahun harus 1..9999');
     }
     final y = (v ~/ BigInt.from(10000)).toInt();
     final m = ((v ~/ BigInt.from(100)) % BigInt.from(100)).toInt();
     final day = (v % BigInt.from(100)).toInt();
     if (m < 1 || m > 12) {
-      throw const CalcException(
-        CalcErrorCodes.domain,
-        'Bulan tidak valid',
-      );
+      throw const CalcException(CalcErrorCodes.domain, 'Bulan tidak valid');
     }
     if (day < 1 || day > daysInMonth(y, m)) {
-      throw const CalcException(
-        CalcErrorCodes.domain,
-        'Tanggal tidak valid',
-      );
+      throw const CalcException(CalcErrorCodes.domain, 'Tanggal tidak valid');
     }
     return (y, m, day);
   }
@@ -83,8 +70,7 @@ final class CivilDate {
     final zz = z + 719468;
     final era = (zz >= 0 ? zz : zz - 146096) ~/ 146097;
     final doe = zz - era * 146097;
-    final yoe =
-        (doe - doe ~/ 1460 + doe ~/ 36524 - doe ~/ 146096) ~/ 365;
+    final yoe = (doe - doe ~/ 1460 + doe ~/ 36524 - doe ~/ 146096) ~/ 365;
     final y0 = yoe + era * 400;
     final doy = doe - (365 * yoe + yoe ~/ 4 - yoe ~/ 100);
     final mp = (5 * doy + 2) ~/ 153;
@@ -97,8 +83,7 @@ final class CivilDate {
 
   /// Selisih hari b - a.
   static int diff((int, int, int) a, (int, int, int) b) {
-    return daysFromCivil(b.$1, b.$2, b.$3) -
-        daysFromCivil(a.$1, a.$2, a.$3);
+    return daysFromCivil(b.$1, b.$2, b.$3) - daysFromCivil(a.$1, a.$2, a.$3);
   }
 
   /// Tambah hari kalender.
