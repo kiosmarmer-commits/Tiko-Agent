@@ -1784,7 +1784,20 @@ class AgentApiClient {
       }));
       await for (final raw in channel.stream.timeout(const Duration(seconds: 180))) {
         if (raw is String) {
-          yield Map<String, dynamic>.from(jsonDecode(raw) as Map);
+          // Frame teks yang bukan JSON valid (mis. halaman error proxy)
+          // dilaporkan sebagai event error — sama seperti frame binary —
+          // bukan melempar exception yang mematikan stream chat.
+          final Map<String, dynamic> frame;
+          try {
+            frame = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+          } catch (_) {
+            yield <String, dynamic>{
+              'type': 'error',
+              'message': 'frame tidak valid (bukan JSON)',
+            };
+            continue;
+          }
+          yield frame;
         } else {
           yield <String, dynamic>{'type': 'error', 'message': 'bad frame'};
         }
