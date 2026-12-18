@@ -25,6 +25,12 @@ class WebSearchTool implements Tool {
     this.ddgsEnabled = true,
     this.ddgHtmlEnabled = true,
     this.ddgLiteEnabled = true,
+    this.wikipediaEnabled = true,
+    this.wikipediaLang = 'en',
+    this.openalexEnabled = true,
+    this.openalexBaseUrl = 'https://api.openalex.org',
+    this.arxivEnabled = true,
+    this.arxivBaseUrl = 'https://export.arxiv.org',
     this.braveApiKey,
     this.braveBaseUrl = 'https://api.bravesoftware.com',
     this.exaApiKey,
@@ -56,9 +62,12 @@ class WebSearchTool implements Tool {
     this.providerOrder = const [
       'searxng',
       'tavily',
+      'openalex',
+      'arxiv',
       'ddgs',
       'ddg_html',
       'ddg_lite',
+      'wikipedia',
       'brave',
       'exa',
       'firecrawl',
@@ -96,6 +105,21 @@ class WebSearchTool implements Tool {
   /// bila endpoint html utama berubah atau diblok; 4xx dianggap endpoint
   /// berubah → fallback eligible.
   final bool ddgLiteEnabled;
+
+  /// Wikipedia (MediaWiki API resmi, keyless) — grounding fakta umum.
+  /// [wikipediaLang] kode bahasa wiki (mis. 'en', 'id').
+  final bool wikipediaEnabled;
+  final String wikipediaLang;
+
+  /// OpenAlex (API resmi, keyless) — pencarian karya ilmiah; hanya aktif
+  /// untuk kategori `science`.
+  final bool openalexEnabled;
+  final String openalexBaseUrl;
+
+  /// arXiv API resmi (keyless) — preprint ilmiah; hanya aktif untuk
+  /// kategori `science`.
+  final bool arxivEnabled;
+  final String arxivBaseUrl;
 
   /// Brave Search API key. Null/empty berarti provider nonaktif.
   final String? braveApiKey;
@@ -221,9 +245,10 @@ class WebSearchTool implements Tool {
   ToolSpec get spec => const ToolSpec(
     name: 'web_search',
     description:
-        'Cari di web lewat multiple provider: SearXNG, Tavily, DDGS (DuckDuckGo), '
+        'Cari di web lewat multiple provider: SearXNG, Tavily, OpenAlex & '
+        'arXiv (karya ilmiah, kategori science, keyless), DDGS (DuckDuckGo), '
         'DDG HTML (SERP penuh, tanpa API key), DDG Lite (cadangan keyless), '
-        'Brave, Exa, Firecrawl, Parallel, '
+        'Wikipedia (API resmi keyless), Brave, Exa, Firecrawl, Parallel, '
         'Perplexity, Keenable, xAI (Grok), OpenAI Codex, '
         'Nous Portal, BrightData SERP, Apify. Mengembalikan judul, URL, cuplikan; '
         'opsional mengunduh isi singkat dari N hasil teratas. '
@@ -288,6 +313,21 @@ class WebSearchTool implements Tool {
           break;
         case 'ddg_lite':
           if (ddgLiteEnabled) {
+            activeProviders.add(providerId);
+          }
+          break;
+        case 'wikipedia':
+          if (wikipediaEnabled) {
+            activeProviders.add(providerId);
+          }
+          break;
+        case 'openalex':
+          if (openalexEnabled && categories.toLowerCase().contains('science')) {
+            activeProviders.add(providerId);
+          }
+          break;
+        case 'arxiv':
+          if (arxivEnabled && categories.toLowerCase().contains('science')) {
             activeProviders.add(providerId);
           }
           break;
@@ -701,6 +741,12 @@ class WebSearchTool implements Tool {
         return _searchDdgHtml(client, query);
       case 'ddg_lite':
         return _searchDdgLite(client, query);
+      case 'wikipedia':
+        return _searchWikipedia(client, query);
+      case 'openalex':
+        return _searchOpenalex(client, query);
+      case 'arxiv':
+        return _searchArxiv(client, query);
       case 'brave':
         return _searchBrave(client, query);
       case 'exa':
@@ -1173,6 +1219,210 @@ class WebSearchTool implements Tool {
     }
 
     walk(doc.body ?? doc.documentElement!);
+    return hits;
+  }
+
+  /// Wikipedia — MediaWiki API resmi (`action=query&list=search`),
+  /// keyless dan stabil (bukan scraping). Cuplikan berisi HTML
+  /// `<span class="searchmatch">` → di-strip. URL dibangun dari judul.
+  Future<List<({String title, String url, String content})>> _searchWikipedia(
+    http.Client client,
+    String query,
+  ) async {
+    final host = '$wikipediaLang.wikipedia.org';
+    final wikiCheck = await _ssrf.checkUrl('https://$host');
+    if (wikiCheck != null) {
+      throw _SearchFailure(
+        'Wikipedia base URL ditolak: $wikiCheck',
+        fallbackEligible: false,
+      );
+    }
+    final uri = Uri.https(host, '/w/api.php', {
+      'action': 'query',
+      'list': 'search',
+      'srsearch': query,
+      'srlimit': '$maxResults',
+      'format': 'json',
+      'utf8': '1',
+    });
+    final http.Response res;
+    try {
+      res = await client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': 'agent_dart/0.1',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure('Wikipedia error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'Wikipedia HTTP ${res.statusCode}',
+        // API publik keyless tanpa kontrak auth: 4xx (termasuk 401/403)
+        // berarti endpoint menolak/berubah → coba provider berikutnya.
+        fallbackEligible: true,
+        statusCode: res.statusCode,
+      );
+    }
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final search =
+        ((json['query'] as Map<String, dynamic>?)?['search'] as List?)
+            ?.cast<Map<String, dynamic>>() ??
+        const [];
+    final hits = <({String title, String url, String content})>[];
+    for (final item in search) {
+      final title = ((item['title'] as String?) ?? '').trim();
+      if (title.isEmpty) continue;
+      final url =
+          'https://$host/wiki/${Uri.encodeComponent(title.replaceAll(' ', '_'))}';
+      hits.add((
+        title: title,
+        url: url,
+        content: _stripHtml((item['snippet'] as String?) ?? ''),
+      ));
+    }
+    return hits;
+  }
+
+  /// OpenAlex — API resmi keyless untuk karya ilmiah. Abstrak berbentuk
+  /// inverted index {kata: [posisi]} direkonstruksi berdasarkan posisi.
+  Future<List<({String title, String url, String content})>> _searchOpenalex(
+    http.Client client,
+    String query,
+  ) async {
+    final check = await _ssrf.checkUrl(openalexBaseUrl);
+    if (check != null) {
+      throw _SearchFailure(
+        'OpenAlex base URL ditolak: $check',
+        fallbackEligible: false,
+      );
+    }
+    final uri = Uri.parse(
+      '$openalexBaseUrl/works',
+    ).replace(queryParameters: {'search': query, 'per_page': '$maxResults'});
+    final http.Response res;
+    try {
+      res = await client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': 'agent_dart/0.1',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure('OpenAlex error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'OpenAlex HTTP ${res.statusCode}',
+        // API publik keyless tanpa kontrak auth: 4xx (termasuk 401/403)
+        // berarti endpoint menolak/berubah → coba provider berikutnya.
+        fallbackEligible: true,
+        statusCode: res.statusCode,
+      );
+    }
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final results =
+        (json['results'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+    final hits = <({String title, String url, String content})>[];
+    for (final item in results) {
+      final title = ((item['display_name'] as String?) ?? '').trim();
+      final doi = ((item['doi'] as String?) ?? '').trim();
+      final id = ((item['id'] as String?) ?? '').trim();
+      if (title.isEmpty || (doi.isEmpty && id.isEmpty)) continue;
+      hits.add((
+        title: title,
+        url: doi.isNotEmpty ? doi : id,
+        content: _abstractFromInvertedIndex(item['abstract_inverted_index']),
+      ));
+    }
+    return hits;
+  }
+
+  /// Rekonstruksi abstrak OpenAlex dari inverted index: setiap kata
+  /// ditempatkan pada posisi yang disebut, lalu dirapikan.
+  static String _abstractFromInvertedIndex(Object? raw) {
+    if (raw is! Map) return '';
+    final positions = <int, String>{};
+    raw.forEach((key, value) {
+      if (value is! List) return;
+      for (final pos in value) {
+        final idx = pos is int ? pos : int.tryParse('$pos');
+        if (idx != null && idx >= 0) positions[idx] = '$key';
+      }
+    });
+    final sorted = positions.keys.toList()..sort();
+    return sorted.map((i) => positions[i]).join(' ');
+  }
+
+  /// arXiv — API resmi Atom (keyless). Entry diparse dari XML via parser
+  /// HTML: `entry > id/title/summary`. Hanya aktif untuk kategori science.
+  Future<List<({String title, String url, String content})>> _searchArxiv(
+    http.Client client,
+    String query,
+  ) async {
+    final check = await _ssrf.checkUrl(arxivBaseUrl);
+    if (check != null) {
+      throw _SearchFailure(
+        'arXiv base URL ditolak: $check',
+        fallbackEligible: false,
+      );
+    }
+    final uri = Uri.parse('$arxivBaseUrl/api/query').replace(
+      queryParameters: {
+        'search_query': 'all:$query',
+        'max_results': '$maxResults',
+      },
+    );
+    final http.Response res;
+    try {
+      res = await client
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/atom+xml',
+              'User-Agent': 'agent_dart/0.1',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure('arXiv error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'arXiv HTTP ${res.statusCode}',
+        // API publik keyless tanpa kontrak auth: 4xx (termasuk 401/403)
+        // berarti endpoint menolak/berubah → coba provider berikutnya.
+        fallbackEligible: true,
+        statusCode: res.statusCode,
+      );
+    }
+    return _hitsFromArxiv(res.body);
+  }
+
+  /// Parser Atom arXiv — dipisah agar testable tanpa HTTP.
+  static List<({String title, String url, String content})> _hitsFromArxiv(
+    String body,
+  ) {
+    final doc = html_parser.parse(body);
+    final hits = <({String title, String url, String content})>[];
+    for (final entry in doc.querySelectorAll('entry')) {
+      final title = (entry.querySelector('title')?.text ?? '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      final id = (entry.querySelector('id')?.text ?? '').trim();
+      final summary = (entry.querySelector('summary')?.text ?? '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (title.isEmpty || id.isEmpty) continue;
+      hits.add((title: title, url: id, content: summary));
+    }
     return hits;
   }
 
