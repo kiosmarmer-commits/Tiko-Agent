@@ -25,7 +25,12 @@ class HybridSearcher {
     bool useSemantic = true,
     Set<String>? allowedPaths,
   }) async {
-    final lexical = await index.search(query, limit: limit);
+    final lexical = [
+      // AI-30: prefilter berlaku untuk kedua jalur — hasil lexical di luar
+      // [allowedPaths] tidak boleh bocor ke hasil hybrid.
+      for (final hit in await index.search(query, limit: limit))
+        if (allowedPaths == null || allowedPaths.contains(hit.path)) hit,
+    ];
     if (!useSemantic) return lexical;
 
     final queryVec = embedder.embed(query);
@@ -49,9 +54,7 @@ class HybridSearcher {
       }
     }
 
-    accumulate([
-      for (final hit in lexical) (key: hit.path, hit: hit),
-    ]);
+    accumulate([for (final hit in lexical) (key: hit.path, hit: hit)]);
     accumulate([
       for (final hit in semanticHits)
         (
@@ -67,8 +70,7 @@ class HybridSearcher {
     ]);
 
     final fused = [
-      for (final entry in scores.entries)
-        (entry.value, byPath[entry.key]!),
+      for (final entry in scores.entries) (entry.value, byPath[entry.key]!),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
 
     return [
@@ -101,7 +103,5 @@ List<int> exactTopK(Float32List query, List<Float32List> vectors, int k) {
     scored.add((dot / norm, i));
   }
   scored.sort((a, b) => b.$1.compareTo(a.$1));
-  return [
-    for (final (_, i) in scored.take(k)) i,
-  ];
+  return [for (final (_, i) in scored.take(k)) i];
 }

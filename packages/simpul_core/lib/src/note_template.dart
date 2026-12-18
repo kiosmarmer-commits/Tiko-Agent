@@ -31,8 +31,9 @@ class NoteTemplate {
       'time': '${pad2(stamp.hour)}:${pad2(stamp.minute)}',
       ...extraVars,
     };
-    return body.replaceAllMapped(RegExp(r'\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}'),
-        (m) {
+    return body.replaceAllMapped(RegExp(r'\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}'), (
+      m,
+    ) {
       final key = m.group(1)!.toLowerCase();
       return vars[key] ?? m.group(0)!;
     });
@@ -56,17 +57,17 @@ class TemplateStore {
   /// error: a fresh vault simply has no templates yet.
   static Future<List<TemplateFile>> listTemplates(Directory vaultDir) async {
     final dir = Directory(
-        '${vaultDir.path}${Platform.pathSeparator}$templatesDirName');
+      '${vaultDir.path}${Platform.pathSeparator}$templatesDirName',
+    );
     if (!await dir.exists()) return const [];
     final files = <TemplateFile>[];
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
       if (!entity.path.endsWith('.md')) continue;
       final name = entity.uri.pathSegments.last;
-      files.add(TemplateFile(
-        name: name.substring(0, name.length - 3),
-        file: entity,
-      ));
+      files.add(
+        TemplateFile(name: name.substring(0, name.length - 3), file: entity),
+      );
     }
     files.sort((a, b) => a.name.compareTo(b.name));
     return files;
@@ -74,9 +75,16 @@ class TemplateStore {
 
   /// Reads a template body by template name (without `.md`).
   static Future<String?> read(Directory vaultDir, String name) async {
+    if (name.isEmpty ||
+        name.contains('/') ||
+        name.contains('\\') ||
+        name.contains('..')) {
+      throw ArgumentError('nama template tidak valid: $name');
+    }
     final file = File(
-        '${vaultDir.path}${Platform.pathSeparator}$templatesDirName'
-        '${Platform.pathSeparator}$name.md');
+      '${vaultDir.path}${Platform.pathSeparator}$templatesDirName'
+      '${Platform.pathSeparator}$name.md',
+    );
     if (!await file.exists()) return null;
     return file.readAsString();
   }
@@ -84,14 +92,18 @@ class TemplateStore {
   /// Creates (or overwrites) a template. Parent directories are created
   /// on demand so a vault can bootstrap its first template via CLI.
   static Future<File> create(
-      Directory vaultDir, String name, String body) async {
+    Directory vaultDir,
+    String name,
+    String body,
+  ) async {
     final dir = Directory(
-        '${vaultDir.path}${Platform.pathSeparator}$templatesDirName');
+      '${vaultDir.path}${Platform.pathSeparator}$templatesDirName',
+    );
     await dir.create(recursive: true);
     final safe = NoteTemplate.sanitizeFileName(name);
     return File(
-            '${dir.path}${Platform.pathSeparator}$safe.md')
-        .writeAsString(body);
+      '${dir.path}${Platform.pathSeparator}$safe.md',
+    ).writeAsString(body);
   }
 }
 

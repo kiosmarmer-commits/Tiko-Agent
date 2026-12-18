@@ -71,15 +71,23 @@ abstract final class LinkSuggester {
         if (existing.contains((notes[i].path, notes[j].path))) continue;
         final score = vectors[i].cosine(vectors[j]);
         if (score >= minScore) {
-          suggestions.add(LinkSuggestion(
-            fromPath: notes[i].path,
-            toPath: notes[j].path,
-            score: score,
-          ));
+          suggestions.add(
+            LinkSuggestion(
+              fromPath: notes[i].path,
+              toPath: notes[j].path,
+              score: score,
+            ),
+          );
         }
       }
     }
-    suggestions.sort((a, b) => b.score.compareTo(a.score));
+    suggestions.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      final byFrom = a.fromPath.compareTo(b.fromPath);
+      if (byFrom != 0) return byFrom;
+      return a.toPath.compareTo(b.toPath);
+    });
     return suggestions.take(limit).toList();
   }
 
