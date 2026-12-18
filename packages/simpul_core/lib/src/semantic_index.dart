@@ -104,13 +104,17 @@ class InMemorySemanticIndex implements SemanticIndex {
   Future<void> upsert(List<ChunkInput> chunks) async {
     _ensureLoaded();
     final indexByKey = {
-      for (var i = 0; i < _entries.length; i++) (_entries[i].path, _entries[i].ord): i,
+      for (var i = 0; i < _entries.length; i++)
+        (_entries[i].path, _entries[i].ord): i,
     };
     for (final chunk in chunks) {
       final key = (chunk.notePath, chunk.ord);
       final existing = indexByKey[key];
       if (existing != null && _entries[existing].hash == chunk.hash) continue;
-      final vec = QuantizedVector.encode(embedder.embed(chunk.text), modelVersion);
+      final vec = QuantizedVector.encode(
+        embedder.embed(chunk.text),
+        modelVersion,
+      );
       final entry = _Entry(
         path: chunk.notePath,
         ord: chunk.ord,
@@ -149,7 +153,13 @@ class InMemorySemanticIndex implements SemanticIndex {
       if (allowedPaths != null && !allowedPaths.contains(entry.path)) continue;
       scored.add((entry.vec.cosine(queryVec), entry));
     }
-    scored.sort((a, b) => b.$1.compareTo(a.$1));
+    scored.sort((a, b) {
+      final byScore = b.$1.compareTo(a.$1);
+      if (byScore != 0) return byScore;
+      final byPath = a.$2.path.compareTo(b.$2.path);
+      if (byPath != 0) return byPath;
+      return a.$2.ord.compareTo(b.$2.ord);
+    });
     return [
       for (final (score, entry) in scored.take(limit))
         SemanticHit(
@@ -163,13 +173,15 @@ class InMemorySemanticIndex implements SemanticIndex {
 
   Future<void> _embedAndAdd(List<ChunkInput> chunks) async {
     for (final chunk in chunks) {
-      _entries.add(_Entry(
-        path: chunk.notePath,
-        ord: chunk.ord,
-        headingPath: chunk.headingPath,
-        hash: chunk.hash,
-        vec: QuantizedVector.encode(embedder.embed(chunk.text), modelVersion),
-      ));
+      _entries.add(
+        _Entry(
+          path: chunk.notePath,
+          ord: chunk.ord,
+          headingPath: chunk.headingPath,
+          hash: chunk.hash,
+          vec: QuantizedVector.encode(embedder.embed(chunk.text), modelVersion),
+        ),
+      );
     }
   }
 
@@ -185,16 +197,18 @@ class InMemorySemanticIndex implements SemanticIndex {
       if (decoded['model_version'] != modelVersion) return;
       for (final raw in (decoded['chunks'] as List? ?? const [])) {
         final map = (raw as Map).cast<String, Object?>();
-        _entries.add(_Entry(
-          path: map['path']!.toString(),
-          ord: (map['ord'] as num).toInt(),
-          headingPath: map['heading_path']?.toString() ?? '',
-          hash: map['hash']!.toString(),
-          vec: QuantizedVector(
-            Int8List.fromList(base64Decode(map['vec']!.toString())),
-            modelVersion,
+        _entries.add(
+          _Entry(
+            path: map['path']!.toString(),
+            ord: (map['ord'] as num).toInt(),
+            headingPath: map['heading_path']?.toString() ?? '',
+            hash: map['hash']!.toString(),
+            vec: QuantizedVector(
+              Int8List.fromList(base64Decode(map['vec']!.toString())),
+              modelVersion,
+            ),
           ),
-        ));
+        );
       }
     } on VaultCryptoException {
       _entries.clear();
@@ -209,21 +223,23 @@ class InMemorySemanticIndex implements SemanticIndex {
     if (path == null) return;
     await VaultFiles.writeBytes(
       path,
-      utf8.encode(jsonEncode({
-        'schema_version': 1,
-        'model_version': modelVersion,
-        'dim': embedder.dimension,
-        'chunks': [
-          for (final e in _entries)
-            {
-              'path': e.path,
-              'ord': e.ord,
-              'heading_path': e.headingPath,
-              'hash': e.hash,
-              'vec': base64Encode(Uint8List.view(e.vec.data.buffer)),
-            },
-        ],
-      })),
+      utf8.encode(
+        jsonEncode({
+          'schema_version': 1,
+          'model_version': modelVersion,
+          'dim': embedder.dimension,
+          'chunks': [
+            for (final e in _entries)
+              {
+                'path': e.path,
+                'ord': e.ord,
+                'heading_path': e.headingPath,
+                'hash': e.hash,
+                'vec': base64Encode(Uint8List.view(e.vec.data.buffer)),
+              },
+          ],
+        }),
+      ),
       crypto: crypto,
     );
   }

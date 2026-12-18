@@ -7,16 +7,16 @@ void main() {
       final note = NoteParser.parse(
         'catatan/ide.md',
         '---\n'
-        'title: Catatan Uji\n'
-        'tags:\n'
-        '  - riset\n'
-        '  - proyek/alpha\n'
-        'aliases:\n'
-        '  - "Nama Lain"\n'
-        'pinned: true\n'
-        'rating: 4\n'
-        '---\n'
-        'Isi catatan.\n',
+            'title: Catatan Uji\n'
+            'tags:\n'
+            '  - riset\n'
+            '  - proyek/alpha\n'
+            'aliases:\n'
+            '  - "Nama Lain"\n'
+            'pinned: true\n'
+            'rating: 4\n'
+            '---\n'
+            'Isi catatan.\n',
       );
       expect(note.title, 'Catatan Uji');
       expect(note.tags, containsAll(['riset', 'proyek/alpha']));
@@ -44,7 +44,7 @@ void main() {
       final note = NoteParser.parse(
         'n.md',
         '[[Note]] [[Note.md]] [[folder/Note]] [[Note|Tampil]] '
-        '[[Note#Heading]] [[Note#^block-1]] [[#Heading]]',
+            '[[Note#Heading]] [[Note#^block-1]] [[#Heading]]',
       );
       final targets = note.links.map((l) => l.target).toList();
       expect(targets, containsAll(['Note', 'folder/Note']));
@@ -97,7 +97,10 @@ void main() {
         'n.md',
         '#tag/induk isi #sederhana, #123 #tanpa-spasi. (#dalam kurung)',
       );
-      expect(note.tags, containsAll(['tag/induk', 'sederhana', 'tanpa-spasi', 'dalam']));
+      expect(
+        note.tags,
+        containsAll(['tag/induk', 'sederhana', 'tanpa-spasi', 'dalam']),
+      );
       expect(note.tags, isNot(contains('123')));
     });
 
@@ -109,7 +112,10 @@ void main() {
 
   group('block ids and chunks', () {
     test('extracts block ids', () {
-      final note = NoteParser.parse('n.md', 'paragraf satu ^abc-123\nparagraf dua');
+      final note = NoteParser.parse(
+        'n.md',
+        'paragraf satu ^abc-123\nparagraf dua',
+      );
       expect(note.blockIds, ['abc-123']);
     });
 
@@ -128,6 +134,24 @@ void main() {
       final note = NoteParser.parse('n.md', 'tanpa heading sama sekali');
       expect(note.chunks.length, 1);
       expect(note.chunks.single.headingPath, '');
+    });
+
+    test('heading di dalam code fence bukan batas chunk', () {
+      final note = NoteParser.parse(
+        'n.md',
+        'intro\n```\n# komentar python bukan heading\n```\n# Asli\nisi asli\n',
+      );
+      final paths = note.chunks.map((c) => c.headingPath).toList();
+      expect(paths, ['', 'Asli']);
+      expect(note.chunks.first.text, contains('komentar python'));
+    });
+
+    test('baris code fence tidak dianggap block id', () {
+      final note = NoteParser.parse(
+        'n.md',
+        '```\nhello-world\nfoo-bar-123\n```\nparagraf ^id-asli',
+      );
+      expect(note.blockIds, ['id-asli']);
     });
   });
 
@@ -153,7 +177,10 @@ void main() {
         'ask',
       );
       expect(
-        NoteParser.parse('c.md', '---\nai-access: entahlah\n---\nIsi.\n').aiAccess,
+        NoteParser.parse(
+          'c.md',
+          '---\nai-access: entahlah\n---\nIsi.\n',
+        ).aiAccess,
         'ask',
       );
     });

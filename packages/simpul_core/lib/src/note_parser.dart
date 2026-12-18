@@ -105,7 +105,7 @@ abstract final class NoteParser {
     final inlineTags = _parseInlineTags(masked);
     final frontTags = _stringList(props['tags']);
     final aliases = _stringList(props['aliases']);
-    final blockIds = _parseBlockIds(body);
+    final blockIds = _parseBlockIds(masked);
 
     final tagSet = <String>{};
     for (final t in frontTags) {
@@ -114,7 +114,7 @@ abstract final class NoteParser {
     }
     tagSet.addAll(inlineTags);
 
-    final chunks = _chunkByHeading(body);
+    final chunks = _chunkByHeading(masked, body);
     final wordCount = _countWords(body);
     final basename = _basename(path);
     final title = (props['title'] as String?)?.trim().isNotEmpty == true
@@ -149,14 +149,26 @@ abstract final class NoteParser {
   }
 
   static String _basename(String path) {
-    final withoutDir = path.contains('/') ? path.substring(path.lastIndexOf('/') + 1) : path;
-    return withoutDir.endsWith('.md') ? withoutDir.substring(0, withoutDir.length - 3) : withoutDir;
+    final withoutDir = path.contains('/')
+        ? path.substring(path.lastIndexOf('/') + 1)
+        : path;
+    return withoutDir.endsWith('.md')
+        ? withoutDir.substring(0, withoutDir.length - 3)
+        : withoutDir;
   }
 
-  static ({Map<String, Object?> props, String body}) _extractFrontmatter(String raw) {
-    final match = RegExp(r'^---\r?\n(.*?)\r?\n---\r?\n?', dotAll: true).firstMatch(raw);
+  static ({Map<String, Object?> props, String body}) _extractFrontmatter(
+    String raw,
+  ) {
+    final match = RegExp(
+      r'^---\r?\n(.*?)\r?\n---\r?\n?',
+      dotAll: true,
+    ).firstMatch(raw);
     if (match == null) return (props: <String, Object?>{}, body: raw);
-    return (props: _parseYamlSubset(match.group(1)!), body: raw.substring(match.end));
+    return (
+      props: _parseYamlSubset(match.group(1)!),
+      body: raw.substring(match.end),
+    );
   }
 
   /// Minimal YAML subset sufficient for Obsidian properties (FR-23):
@@ -208,7 +220,10 @@ abstract final class NoteParser {
     if (value.startsWith('[') && value.endsWith(']')) {
       final inner = value.substring(1, value.length - 1).trim();
       if (inner.isEmpty) return <String>[];
-      return inner.split(',').map((e) => _scalar(e.trim())).toList(growable: false);
+      return inner
+          .split(',')
+          .map((e) => _scalar(e.trim()))
+          .toList(growable: false);
     }
     if (value == 'true') return true;
     if (value == 'false') return false;
@@ -221,7 +236,10 @@ abstract final class NoteParser {
 
   static List<String> _stringList(Object? value) {
     if (value is List) {
-      return value.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
+      return value
+          .map((e) => e.toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
     }
     if (value is String && value.trim().isNotEmpty) {
       return value
@@ -251,8 +269,14 @@ abstract final class NoteParser {
 
   static String _maskInline(String line) {
     var out = line;
-    out = out.replaceAllMapped(RegExp(r'`[^`]*`'), (m) => ' ' * m.group(0)!.length);
-    out = out.replaceAllMapped(RegExp(r'%%.*?%%'), (m) => ' ' * m.group(0)!.length);
+    out = out.replaceAllMapped(
+      RegExp(r'`[^`]*`'),
+      (m) => ' ' * m.group(0)!.length,
+    );
+    out = out.replaceAllMapped(
+      RegExp(r'%%.*?%%'),
+      (m) => ' ' * m.group(0)!.length,
+    );
     return out;
   }
 
@@ -266,17 +290,23 @@ abstract final class NoteParser {
       final targetPart = parts[0].trim();
       final alias = parts.length > 1 ? parts.sublist(1).join('|').trim() : '';
       final hash = targetPart.indexOf('#');
-      var target = hash >= 0 ? targetPart.substring(0, hash).trim() : targetPart;
+      var target = hash >= 0
+          ? targetPart.substring(0, hash).trim()
+          : targetPart;
       final anchor = hash >= 0 ? targetPart.substring(hash + 1).trim() : '';
-      if (target.endsWith('.md')) target = target.substring(0, target.length - 3);
-      links.add(ParsedLink(
-        target: target,
-        anchor: anchor,
-        alias: alias,
-        kind: 'wikilink',
-        embed: embed,
-        offset: m.start,
-      ));
+      if (target.endsWith('.md')) {
+        target = target.substring(0, target.length - 3);
+      }
+      links.add(
+        ParsedLink(
+          target: target,
+          anchor: anchor,
+          alias: alias,
+          kind: 'wikilink',
+          embed: embed,
+          offset: m.start,
+        ),
+      );
     }
 
     final md = RegExp(r'(?<!\!)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)');
@@ -285,17 +315,23 @@ abstract final class NoteParser {
       if (RegExp(r'^(https?|mailto|file):').hasMatch(rawTarget)) continue;
       if (rawTarget.startsWith('#')) continue;
       var target = rawTarget.split('#').first.trim();
-      final anchor = rawTarget.contains('#') ? rawTarget.split('#')[1].trim() : '';
-      if (target.endsWith('.md')) target = target.substring(0, target.length - 3);
+      final anchor = rawTarget.contains('#')
+          ? rawTarget.split('#')[1].trim()
+          : '';
+      if (target.endsWith('.md')) {
+        target = target.substring(0, target.length - 3);
+      }
       if (target.isEmpty) continue;
-      links.add(ParsedLink(
-        target: target,
-        anchor: anchor,
-        alias: m.group(1)!.trim(),
-        kind: 'mdlink',
-        embed: false,
-        offset: m.start,
-      ));
+      links.add(
+        ParsedLink(
+          target: target,
+          anchor: anchor,
+          alias: m.group(1)!.trim(),
+          kind: 'mdlink',
+          embed: false,
+          offset: m.start,
+        ),
+      );
     }
     return links;
   }
@@ -333,24 +369,29 @@ abstract final class NoteParser {
   }
 
   /// Chunks the body per heading with `heading_path` chains (AI-10).
-  static List<NoteChunk> _chunkByHeading(String body) {
+  /// Heading detection runs on [masked] (code fence/inline code already
+  /// blanked) so `# komentar` di dalam code fence tidak dianggap heading;
+  /// teks chunk tetap dipotong dari [raw] — panjang mask identik dengan raw.
+  static List<NoteChunk> _chunkByHeading(String masked, String raw) {
     final chunks = <NoteChunk>[];
     final stack = <({int level, String text})>[];
     final linePattern = RegExp(r'^(#{1,6})\s+(.+?)\s*#*\s*$', multiLine: true);
-    final matches = linePattern.allMatches(body).toList();
+    final matches = linePattern.allMatches(masked).toList();
 
     var cursor = 0;
     var path = <String>[];
     void emit(int end) {
       if (end <= cursor) return;
-      final text = body.substring(cursor, end);
+      final text = raw.substring(cursor, end);
       if (text.trim().isEmpty) return;
-      chunks.add(NoteChunk(
-        headingPath: path.join(' > '),
-        startChar: cursor,
-        endChar: end,
-        text: text,
-      ));
+      chunks.add(
+        NoteChunk(
+          headingPath: path.join(' > '),
+          startChar: cursor,
+          endChar: end,
+          text: text,
+        ),
+      );
     }
 
     for (final m in matches) {
@@ -364,14 +405,16 @@ abstract final class NoteParser {
       path = stack.map((s) => s.text).toList();
       cursor = m.end;
     }
-    emit(body.length);
-    if (chunks.isEmpty && body.trim().isNotEmpty) {
-      chunks.add(NoteChunk(
-        headingPath: '',
-        startChar: 0,
-        endChar: body.length,
-        text: body,
-      ));
+    emit(raw.length);
+    if (chunks.isEmpty && raw.trim().isNotEmpty) {
+      chunks.add(
+        NoteChunk(
+          headingPath: '',
+          startChar: 0,
+          endChar: raw.length,
+          text: raw,
+        ),
+      );
     }
     return chunks;
   }

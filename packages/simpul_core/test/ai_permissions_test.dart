@@ -19,8 +19,9 @@ void main() {
   });
 
   void writeConfig(Map<String, Object?> config) {
-    File('$vault/.simpul/ai-permissions.json')
-        .writeAsStringSync(jsonEncode(config));
+    File(
+      '$vault/.simpul/ai-permissions.json',
+    ).writeAsStringSync(jsonEncode(config));
   }
 
   test('tanpa config: policy off, semua diizinkan', () {
@@ -69,14 +70,25 @@ void main() {
     final policy = AiAccessPolicy.load(vault);
     expect(policy.decide('a/b/c.md'), AiAccessDecision.allow);
     expect(policy.decide('a/lain.md'), AiAccessDecision.deny);
-    expect(policy.decide('ab/c.md'), AiAccessDecision.allow,
-        reason: 'batas folder adalah slash, bukan prefix mentah');
+    expect(
+      policy.decide('ab/c.md'),
+      AiAccessDecision.allow,
+      reason: 'batas folder adalah slash, bukan prefix mentah',
+    );
   });
 
   test('config rusak → FormatException; denyAll sebagai fallback', () {
-    File('$vault/.simpul/ai-permissions.json')
-        .writeAsStringSync('{bukan json');
+    File('$vault/.simpul/ai-permissions.json').writeAsStringSync('{bukan json');
     expect(() => AiAccessPolicy.load(vault), throwsFormatException);
+
+    File('$vault/.simpul/ai-permissions.json').writeAsStringSync('[1,2,3]');
+    expect(
+      () => AiAccessPolicy.load(vault),
+      throwsFormatException,
+      reason:
+          'JSON valid berbentuk array juga wajib FormatException '
+          '(bukan TypeError mentah) agar pemanggil fallback ke denyAll',
+    );
 
     final denyAll = AiAccessPolicy.denyAll();
     expect(denyAll.decide('apa/saja.md'), AiAccessDecision.deny);
@@ -89,7 +101,11 @@ void main() {
 
   test('audit logger menulis JSONL dengan urutan terjaga', () {
     final audit = AiAuditLogger(vault);
-    audit.log(tool: 'read_note', target: 'a.md', decision: AiAccessDecision.allow);
+    audit.log(
+      tool: 'read_note',
+      target: 'a.md',
+      decision: AiAccessDecision.allow,
+    );
     audit.log(
       tool: 'read_note',
       target: 'b.md',
@@ -97,10 +113,9 @@ void main() {
       detail: {'reason': 'tolak'},
     );
 
-    final lines = File('$vault/.simpul/ai-audit.jsonl')
-        .readAsLinesSync()
-        .where((l) => l.trim().isNotEmpty)
-        .toList();
+    final lines = File(
+      '$vault/.simpul/ai-audit.jsonl',
+    ).readAsLinesSync().where((l) => l.trim().isNotEmpty).toList();
     expect(lines, hasLength(2));
     final first = jsonDecode(lines[0]) as Map<String, Object?>;
     final second = jsonDecode(lines[1]) as Map<String, Object?>;
@@ -127,12 +142,9 @@ void main() {
     );
     final index = JsonVaultIndex('$vault/.simpul/index.json');
     await index.replaceAll([note]);
-    expect(
-      await index.tagsOf({'catatan/satu.md', 'tidak/ada.md'}),
-      {
-        'catatan/satu.md': ['kerja', 'pribadi/keluarga'],
-      },
-    );
+    expect(await index.tagsOf({'catatan/satu.md', 'tidak/ada.md'}), {
+      'catatan/satu.md': ['kerja', 'pribadi/keluarga'],
+    });
     await index.close();
 
     final sqlite = SqliteVaultIndex.tryOpen('$vault/.simpul/index.db');
@@ -142,12 +154,9 @@ void main() {
     }
     try {
       await sqlite.replaceAll([note]);
-      expect(
-        await sqlite.tagsOf({'catatan/satu.md'}),
-        {
-          'catatan/satu.md': ['kerja', 'pribadi/keluarga'],
-        },
-      );
+      expect(await sqlite.tagsOf({'catatan/satu.md'}), {
+        'catatan/satu.md': ['kerja', 'pribadi/keluarga'],
+      });
     } finally {
       await sqlite.close();
     }
@@ -186,10 +195,7 @@ void main() {
         policy.decide('catatan/satu.md', noteAiAccess: 'entahlah'),
         AiAccessDecision.allow,
       );
-      expect(
-        policy.decide('catatan/satu.md'),
-        AiAccessDecision.allow,
-      );
+      expect(policy.decide('catatan/satu.md'), AiAccessDecision.allow);
     });
   });
 }
