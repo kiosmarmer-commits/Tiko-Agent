@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:simpul_core/simpul_core.dart';
@@ -18,10 +19,7 @@ void main() {
     if (tmp.existsSync()) await tmp.delete(recursive: true);
   });
 
-  Future<String> makeVault(
-    String name,
-    Map<String, String> notes,
-  ) async {
+  Future<String> makeVault(String name, Map<String, String> notes) async {
     final vault = p.join(tmp.path, name);
     await Directory(vault).create(recursive: true);
     for (final entry in notes.entries) {
@@ -62,9 +60,14 @@ void main() {
     final r2 = await DeltaSync.importDelta(a, deltaB.path);
     expect(r2.applied, ['notes/gamma.md']);
 
-    expect(File(p.join(a, 'notes/gamma.md')).readAsStringSync(),
-        '# Gamma\nDari B');
-    expect(File(p.join(b, 'notes/beta.md')).readAsStringSync(), '# Beta\nDari A');
+    expect(
+      File(p.join(a, 'notes/gamma.md')).readAsStringSync(),
+      '# Gamma\nDari B',
+    );
+    expect(
+      File(p.join(b, 'notes/beta.md')).readAsStringSync(),
+      '# Beta\nDari A',
+    );
   });
 
   test('delta kedua kosong setelah sinkron (inkremental)', () async {
@@ -108,8 +111,11 @@ void main() {
     expect(result.applied, hasLength(1));
     final written = result.applied.single;
     expect(written, startsWith('n.conflict-a-'));
-    expect(File(p.join(b, 'n.md')).readAsStringSync(), 'versi B2',
-        reason: 'file asli B tidak tertimpa');
+    expect(
+      File(p.join(b, 'n.md')).readAsStringSync(),
+      'versi B2',
+      reason: 'file asli B tidak tertimpa',
+    );
     expect(File(p.join(b, written)).readAsStringSync(), 'versi A2');
   });
 
@@ -150,8 +156,14 @@ void main() {
   });
 
   test('tombstone: hapus di A terpropagasi ke B', () async {
-    final a = await makeVault('a5', {'gone.md': 'hapus saya', 'stay.md': 'tetap'});
-    final b = await makeVault('b5', {'gone.md': 'hapus saya', 'stay.md': 'tetap'});
+    final a = await makeVault('a5', {
+      'gone.md': 'hapus saya',
+      'stay.md': 'tetap',
+    });
+    final b = await makeVault('b5', {
+      'gone.md': 'hapus saya',
+      'stay.md': 'tetap',
+    });
     await DeltaSync.initJournal(a, deviceId: 'a');
     await DeltaSync.initJournal(b, deviceId: 'b');
 
@@ -210,7 +222,11 @@ void main() {
       password: 'benar',
       outPath: p.join(tmp.path, 'enc2.delta'),
     );
-    final result = await DeltaSync.importDelta(b, delta.path, password: 'benar');
+    final result = await DeltaSync.importDelta(
+      b,
+      delta.path,
+      password: 'benar',
+    );
     expect(result.applied, ['s.md']);
     expect(File(p.join(b, 's.md')).readAsStringSync(), 'rahasia');
   });
@@ -228,8 +244,14 @@ void main() {
     final a = await makeVault('a8', {'ok.md': 'isi'});
     await DeltaSync.initJournal(a, deviceId: 'a');
     final journal = await DeltaSync.readJournal(a);
-    (journal['files'] as Map)['../evil.md'] = {'hash': 'x', 'size': 3, 'rev': 0};
-    await File(p.join(a, DeltaSync.journalPath(a))).writeAsString(jsonEncode(journal));
+    (journal['files'] as Map)['../evil.md'] = {
+      'hash': 'x',
+      'size': 3,
+      'rev': 0,
+    };
+    await File(
+      p.join(a, DeltaSync.journalPath(a)),
+    ).writeAsString(jsonEncode(journal));
     final delta = await DeltaSync.exportDelta(
       a,
       peerJournalFile: DeltaSync.journalPath(b),
@@ -243,15 +265,113 @@ void main() {
 
   test('vault tanpa journal ditolak saat export/status', () async {
     final a = await makeVault('a9', {'x.md': 'ya'});
-    expect(
-      () => DeltaSync.status(a),
-      throwsA(isA<DeltaSyncException>()),
-    );
+    expect(() => DeltaSync.status(a), throwsA(isA<DeltaSyncException>()));
     expect(
       () => DeltaSync.exportDelta(
         a,
         peerJournalFile: p.join(tmp.path, 'none.json'),
       ),
+      throwsA(isA<DeltaSyncException>()),
+    );
+  });
+
+  test(
+    'journal korup berbentuk bukan objek dilempar sebagai DeltaSyncException',
+    () async {
+      final a = await makeVault('a10', {'x.md': 'isi'});
+      final journalFile = File(p.join(a, DeltaSync.journalPath(a)));
+      await journalFile.parent.create(recursive: true);
+      await journalFile.writeAsString('[1,2,3]');
+      expect(() => DeltaSync.status(a), throwsA(isA<DeltaSyncException>()));
+      expect(
+        () => DeltaSync.initJournal(a, deviceId: 'a'),
+        throwsA(isA<DeltaSyncException>()),
+      );
+
+      await journalFile.writeAsString('"hanya string"');
+      expect(
+        () => DeltaSync.readJournal(a),
+        throwsA(isA<DeltaSyncException>()),
+      );
+    },
+  );
+
+  test('journal peer korup atau tidak terbaca ditolak saat export', () async {
+    final a = await makeVault('a11', {'x.md': 'isi'});
+    await DeltaSync.initJournal(a, deviceId: 'a');
+    final peerKorup = p.join(tmp.path, 'peer-korup.json');
+    await File(peerKorup).writeAsString('[1,2,3]');
+    expect(
+      () => DeltaSync.exportDelta(a, peerJournalFile: peerKorup),
+      throwsA(isA<DeltaSyncException>()),
+    );
+
+    expect(
+      () => DeltaSync.exportDelta(
+        a,
+        peerJournalFile: p.join(tmp.path, 'peer-tidak-ada.json'),
+      ),
+      throwsA(isA<DeltaSyncException>()),
+    );
+  });
+
+  test('delta dengan manifest tidak valid ditolak, bukan TypeError', () async {
+    final b = await makeVault('b12', {});
+    await DeltaSync.initJournal(b, deviceId: 'b');
+
+    Uint8List buildDelta(List<int> payload) {
+      final out = BytesBuilder()
+        ..add(utf8.encode('SMPLDLT1'))
+        ..addByte(DeltaSync.formatVersion)
+        ..addByte(0)
+        ..add(Uint8List(4))
+        ..add(payload);
+      return out.toBytes();
+    }
+
+    Uint8List pack(List<(String, List<int>)> entries) {
+      final count = Uint8List(4)..[3] = entries.length;
+      final body = BytesBuilder()..add(count);
+      for (final (path, content) in entries) {
+        final pathBytes = utf8.encode(path);
+        body.addByte(pathBytes.length >> 8);
+        body.addByte(pathBytes.length & 0xFF);
+        body.add(pathBytes);
+        final len = content.length;
+        body.add(Uint8List(8)..[7] = len & 0xFF);
+        body.add(content);
+      }
+      return body.toBytes();
+    }
+
+    final manifestArray = p.join(tmp.path, 'manifest-array.delta');
+    await File(manifestArray).writeAsBytes(
+      buildDelta(pack([('__manifest__.json', utf8.encode('[1,2,3]'))])),
+    );
+    expect(
+      () => DeltaSync.importDelta(b, manifestArray),
+      throwsA(isA<DeltaSyncException>()),
+    );
+
+    final manifestBadEntry = p.join(tmp.path, 'manifest-entri.delta');
+    await File(manifestBadEntry).writeAsBytes(
+      buildDelta(
+        pack([
+          (
+            '__manifest__.json',
+            utf8.encode(
+              jsonEncode({
+                'senderDeviceId': 'a',
+                'files': {'x.md': 'bukan-objek'},
+                'tombstones': {},
+              }),
+            ),
+          ),
+        ]),
+      ),
+    );
+    expect(
+      () => DeltaSync.importDelta(b, manifestBadEntry),
       throwsA(isA<DeltaSyncException>()),
     );
   });

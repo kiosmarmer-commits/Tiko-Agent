@@ -116,7 +116,8 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
     final plain = sqlite3.open(dbPath);
     try {
       plain.execute(
-        "ATTACH DATABASE '$tmp' AS enc KEY \"x'${_hexKey(vaultKey)}'\"");
+        "ATTACH DATABASE '$tmp' AS enc KEY \"x'${_hexKey(vaultKey)}'\"",
+      );
       plain.select("SELECT sqlcipher_export('enc')");
       plain.execute('DETACH DATABASE enc');
     } finally {
@@ -230,7 +231,9 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
         PRIMARY KEY (note_id, key)
       )
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_props_key_val ON props(key, value)');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_props_key_val ON props(key, value)',
+    );
     db.execute('''
       CREATE TABLE IF NOT EXISTS chunks (
         id INTEGER PRIMARY KEY,
@@ -348,7 +351,10 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
       byBasename.putIfAbsent(p.basename(withoutExt), () => note.path);
 
       for (final tag in note.tags) {
-        db.execute('INSERT INTO tags (note_id, tag) VALUES (?, ?)', [noteId, tag]);
+        db.execute('INSERT INTO tags (note_id, tag) VALUES (?, ?)', [
+          noteId,
+          tag,
+        ]);
       }
       for (final entry in note.props.entries) {
         db.execute('INSERT INTO props (note_id, key, value) VALUES (?, ?, ?)', [
@@ -399,7 +405,8 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
   }
 
   @override
-  Future<Map<String, ({int mtimeNs, int sizeBytes, String hash})>> stats() async {
+  Future<Map<String, ({int mtimeNs, int sizeBytes, String hash})>>
+  stats() async {
     return {
       for (final row in db.select(
         'SELECT path, mtime_ns, size_bytes, content_hash FROM notes',
@@ -421,7 +428,12 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
     db.execute(
       'INSERT OR REPLACE INTO graph_layout (kind, version, payload, created_at) '
       'VALUES (?, ?, ?, ?)',
-      [kind, version, jsonEncode(payload), DateTime.now().millisecondsSinceEpoch],
+      [
+        kind,
+        version,
+        jsonEncode(payload),
+        DateTime.now().millisecondsSinceEpoch,
+      ],
     );
   }
 
@@ -435,8 +447,14 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
       [kind],
     );
     if (rows.isEmpty || rows.first['version'] != version) return null;
-    return (jsonDecode(rows.first['payload'] as String) as Map)
-        .cast<String, Object?>();
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(rows.first['payload'] as String);
+    } on FormatException {
+      return null;
+    }
+    if (decoded is! Map) return null;
+    return decoded.cast<String, Object?>();
   }
 
   @override
@@ -464,14 +482,18 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
     final hits = <SearchHit>[];
     for (final row in rows) {
       final path = row['path'] as String;
-      if (!_passesFilters(parsed, path, title: row['title'] as String)) continue;
-      hits.add(SearchHit(
-        path: path,
-        title: row['title'] as String,
-        headingPath: (row['heading_path'] as String?) ?? '',
-        score: ((row['rank'] as num?)?.toDouble() ?? 0).abs(),
-        snippet: (row['snip'] as String?) ?? '',
-      ));
+      if (!_passesFilters(parsed, path, title: row['title'] as String)) {
+        continue;
+      }
+      hits.add(
+        SearchHit(
+          path: path,
+          title: row['title'] as String,
+          headingPath: (row['heading_path'] as String?) ?? '',
+          score: ((row['rank'] as num?)?.toDouble() ?? 0).abs(),
+          snippet: (row['snip'] as String?) ?? '',
+        ),
+      );
       if (hits.length >= limit) break;
     }
     return hits;
@@ -498,19 +520,34 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
     final hits = <SearchHit>[];
     for (final row in rows) {
       final path = row['path'] as String;
-      if (!_passesFilters(parsed, path, title: row['title'] as String)) continue;
-      hits.add(SearchHit(path: path, title: row['title'] as String, score: 1, snippet: ''));
+      if (!_passesFilters(parsed, path, title: row['title'] as String)) {
+        continue;
+      }
+      hits.add(
+        SearchHit(
+          path: path,
+          title: row['title'] as String,
+          score: 1,
+          snippet: '',
+        ),
+      );
       if (hits.length >= limit) break;
     }
     return hits;
   }
 
-  bool _passesFilters(SearchQuery parsed, String path, {required String title}) {
+  bool _passesFilters(
+    SearchQuery parsed,
+    String path, {
+    required String title,
+  }) {
     for (final pathFilter in parsed.paths) {
       if (!path.toLowerCase().contains(pathFilter)) return false;
     }
     if (parsed.tags.isNotEmpty || parsed.propFilters.isNotEmpty) {
-      final noteId = db.select('SELECT id FROM notes WHERE path = ?', [path]).firstOrNull?['id'];
+      final noteId = db.select('SELECT id FROM notes WHERE path = ?', [
+        path,
+      ]).firstOrNull?['id'];
       if (noteId == null) return false;
       for (final tag in parsed.tags) {
         final found = db.select(
@@ -529,7 +566,8 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
           [noteId, key],
         ).firstOrNull;
         if (row == null) return false;
-        if (value != null && (row['value']?.toString().toLowerCase() ?? '') != value) {
+        if (value != null &&
+            (row['value']?.toString().toLowerCase() ?? '') != value) {
           return false;
         }
       }
@@ -539,22 +577,24 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
 
   @override
   Future<List<String>> backlinks(String notePath) async {
-    final rows = db.select('''
+    final rows = db.select(
+      '''
       SELECT DISTINCT src.path FROM links l
       JOIN notes dst ON dst.id = l.dst_id
       JOIN notes src ON src.id = l.src_id
       WHERE dst.path = ?
       ORDER BY src.path
-    ''', [notePath]);
+    ''',
+      [notePath],
+    );
     return [for (final row in rows) row['path'] as String];
   }
 
   @override
   Future<IndexedNote?> noteByPath(String path) async {
-    final noteRows = db.select(
-      'SELECT * FROM notes WHERE path = ? LIMIT 1',
-      [path],
-    );
+    final noteRows = db.select('SELECT * FROM notes WHERE path = ? LIMIT 1', [
+      path,
+    ]);
     if (noteRows.isEmpty) return null;
     final row = noteRows.first;
     final noteId = row['id'] as int;
@@ -630,15 +670,19 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
     );
     final out = <String, List<String>>{};
     for (final row in rows) {
-      out.putIfAbsent(row['path'] as String, () => []).add(row['tag'] as String);
+      out
+          .putIfAbsent(row['path'] as String, () => [])
+          .add(row['tag'] as String);
     }
     return out;
   }
 
   @override
   Future<VaultHealthReport> health() async {
-    final noteCount = db.select('SELECT COUNT(*) AS n FROM notes').first['n'] as int;
-    final linkCount = db.select('SELECT COUNT(*) AS n FROM links').first['n'] as int;
+    final noteCount =
+        db.select('SELECT COUNT(*) AS n FROM notes').first['n'] as int;
+    final linkCount =
+        db.select('SELECT COUNT(*) AS n FROM links').first['n'] as int;
     final broken = <String, int>{};
     for (final row in db.select(
       'SELECT dst_raw, COUNT(*) AS n FROM links WHERE dst_id IS NULL GROUP BY dst_raw',
@@ -646,14 +690,12 @@ class SqliteVaultIndex implements VaultIndex, GraphCacheStore {
       broken[row['dst_raw'] as String] = row['n'] as int;
     }
     final orphans = [
-      for (final row in db.select(
-        '''
+      for (final row in db.select('''
         SELECT path FROM notes n
         WHERE NOT EXISTS (SELECT 1 FROM links l WHERE l.dst_id = n.id)
           AND NOT EXISTS (SELECT 1 FROM links l WHERE l.src_id = n.id)
         ORDER BY path
-        ''',
-      ))
+        '''))
         row['path'] as String,
     ];
     final dupes = <String, int>{};

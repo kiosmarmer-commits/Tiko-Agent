@@ -40,54 +40,58 @@ class IndexedNote {
   final String provenance;
   final String aiAccess;
 
-  static IndexedNote fromParsed(ParsedNote note, int mtimeNs, int sizeBytes, String hash) =>
-      IndexedNote(
-        path: note.path,
-        title: note.title,
-        mtimeNs: mtimeNs,
-        sizeBytes: sizeBytes,
-        contentHash: hash,
-        wordCount: note.wordCount,
-        props: note.props,
-        tags: note.tags,
-        aliases: note.aliases,
-        links: note.links,
-        chunks: note.chunks,
-        aiAccess: note.aiAccess,
-      );
+  static IndexedNote fromParsed(
+    ParsedNote note,
+    int mtimeNs,
+    int sizeBytes,
+    String hash,
+  ) => IndexedNote(
+    path: note.path,
+    title: note.title,
+    mtimeNs: mtimeNs,
+    sizeBytes: sizeBytes,
+    contentHash: hash,
+    wordCount: note.wordCount,
+    props: note.props,
+    tags: note.tags,
+    aliases: note.aliases,
+    links: note.links,
+    chunks: note.chunks,
+    aiAccess: note.aiAccess,
+  );
 
   Map<String, Object?> toJson() => {
-        'path': path,
-        'title': title,
-        'mtime_ns': mtimeNs,
-        'size_bytes': sizeBytes,
-        'content_hash': contentHash,
-        'word_count': wordCount,
-        'props': props,
-        'tags': tags,
-        'aliases': aliases,
-        'links': [
-          for (final l in links)
-            {
-              'target': l.target,
-              'anchor': l.anchor,
-              'alias': l.alias,
-              'kind': l.kind,
-              'embed': l.embed,
-            },
-        ],
-        'chunks': [
-          for (final c in chunks)
-            {
-              'heading_path': c.headingPath,
-              'start_char': c.startChar,
-              'end_char': c.endChar,
-              'text': c.text,
-            },
-        ],
-        'provenance': provenance,
-        'ai_access': aiAccess,
-      };
+    'path': path,
+    'title': title,
+    'mtime_ns': mtimeNs,
+    'size_bytes': sizeBytes,
+    'content_hash': contentHash,
+    'word_count': wordCount,
+    'props': props,
+    'tags': tags,
+    'aliases': aliases,
+    'links': [
+      for (final l in links)
+        {
+          'target': l.target,
+          'anchor': l.anchor,
+          'alias': l.alias,
+          'kind': l.kind,
+          'embed': l.embed,
+        },
+    ],
+    'chunks': [
+      for (final c in chunks)
+        {
+          'heading_path': c.headingPath,
+          'start_char': c.startChar,
+          'end_char': c.endChar,
+          'text': c.text,
+        },
+    ],
+    'provenance': provenance,
+    'ai_access': aiAccess,
+  };
 
   static IndexedNote fromJson(Map<String, Object?> json) {
     final rawLinks = (json['links'] as List? ?? const []);
@@ -100,8 +104,12 @@ class IndexedNote {
       contentHash: json['content_hash']!.toString(),
       wordCount: (json['word_count'] as num?)?.toInt() ?? 0,
       props: (json['props'] as Map?)?.cast<String, Object?>() ?? {},
-      tags: (json['tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
-      aliases: (json['aliases'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      tags:
+          (json['tags'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+      aliases:
+          (json['aliases'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
       links: [
         for (final l in rawLinks)
           ParsedLink(
@@ -192,7 +200,11 @@ abstract class VaultIndex {
 
 /// Resolves a link target to a note path. Obsidian resolves by basename
 /// anywhere in the vault (shortest path wins) or by exact vault-relative path.
-String? resolveTarget(String target, Map<String, String> byBasename, Map<String, String> byPath) {
+String? resolveTarget(
+  String target,
+  Map<String, String> byBasename,
+  Map<String, String> byPath,
+) {
   final stripped = target.replaceAll(RegExp(r'\.md$'), '');
   final direct = byPath[target] ?? byPath['$target.md'] ?? byPath[stripped];
   if (direct != null) return direct;
@@ -203,18 +215,20 @@ String? resolveTarget(String target, Map<String, String> byBasename, Map<String,
 /// `"phrase"`, `-exclude`, plain terms (AND).
 class SearchQuery {
   SearchQuery.parse(String input)
-      : terms = [],
-        phrases = [],
-        exclusions = [],
-        tags = [],
-        paths = [],
-        propFilters = [] {
+    : terms = [],
+      phrases = [],
+      exclusions = [],
+      tags = [],
+      paths = [],
+      propFilters = [] {
     final tokenPattern = RegExp(r'-"[^"]*"|"[^"]*"|\S+');
     for (final m in tokenPattern.allMatches(input)) {
       final token = m.group(0)!;
       if (token.startsWith('-"') && token.endsWith('"') && token.length > 2) {
         exclusions.add(token.substring(2, token.length - 1).toLowerCase());
-      } else if (token.startsWith('"') && token.endsWith('"') && token.length > 2) {
+      } else if (token.startsWith('"') &&
+          token.endsWith('"') &&
+          token.length > 2) {
         phrases.add(token.substring(1, token.length - 1).toLowerCase());
       } else if (token.startsWith('-') && token.length > 1) {
         exclusions.add(token.substring(1).toLowerCase());
@@ -228,7 +242,10 @@ class SearchQuery {
         final value = token.substring(5).trim();
         final eq = value.indexOf('=');
         if (eq > 0) {
-          propFilters.add((value.substring(0, eq).toLowerCase(), value.substring(eq + 1).toLowerCase()));
+          propFilters.add((
+            value.substring(0, eq).toLowerCase(),
+            value.substring(eq + 1).toLowerCase(),
+          ));
         } else if (value.isNotEmpty) {
           propFilters.add((value.toLowerCase(), null));
         }
@@ -246,9 +263,12 @@ class SearchQuery {
   final List<(String key, String? value)> propFilters;
 
   bool get isEmpty =>
-      terms.isEmpty && phrases.isEmpty && tags.isEmpty && paths.isEmpty && propFilters.isEmpty;
+      terms.isEmpty &&
+      phrases.isEmpty &&
+      tags.isEmpty &&
+      paths.isEmpty &&
+      propFilters.isEmpty;
 }
-
 
 /// Durable JSON index — fallback when native sqlite3 is unavailable.
 /// Same interface, same semantics; search is a scored linear scan which is
@@ -262,8 +282,7 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
   bool _loaded = false;
   Map<String, Map<String, Object?>>? _graphCache;
 
-  String get _graphCachePath =>
-      p.join(p.dirname(filePath), 'graph_cache.json');
+  String get _graphCachePath => p.join(p.dirname(filePath), 'graph_cache.json');
 
   void _ensureGraphCacheLoaded() {
     if (_graphCache != null) return;
@@ -275,7 +294,8 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
       final decoded = jsonDecode(utf8.decode(raw)) as Map<String, Object?>;
       for (final entry in decoded.entries) {
         if (entry.value is Map) {
-          _graphCache![entry.key] = (entry.value as Map).cast<String, Object?>();
+          _graphCache![entry.key] = (entry.value as Map)
+              .cast<String, Object?>();
         }
       }
     } on VaultCryptoException {
@@ -376,26 +396,17 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
   Future<void> _flush() async {
     await VaultFiles.writeBytes(
       filePath,
-      utf8.encode(jsonEncode({
-        'schema_version': 1,
-        'notes': [for (final n in _notes) n.toJson()],
-      })),
+      utf8.encode(
+        jsonEncode({
+          'schema_version': 1,
+          'notes': [for (final n in _notes) n.toJson()],
+        }),
+      ),
       crypto: crypto,
     );
   }
 
-  List<IndexedNote> _resolvedInbound() {
-    final byBasename = <String, String>{};
-    final byPath = <String, String>{};
-    for (final note in _notes) {
-      byPath[note.path] = note.path;
-      byBasename.putIfAbsent(
-        p.basename(note.path).replaceAll(RegExp(r'\.md$'), ''),
-        () => note.path,
-      );
-    }
-    return _notes;
-  }
+  List<IndexedNote> _resolvedInbound() => _notes;
 
   Map<String, String> _byBasename() {
     final map = <String, String>{};
@@ -409,11 +420,13 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
   }
 
   Map<String, String> _byPath() => {
-        for (final note in _notes) note.path.replaceAll(RegExp(r'\.md$'), ''): note.path,
-      };
+    for (final note in _notes)
+      note.path.replaceAll(RegExp(r'\.md$'), ''): note.path,
+  };
 
   @override
-  Future<Map<String, ({int mtimeNs, int sizeBytes, String hash})>> stats() async {
+  Future<Map<String, ({int mtimeNs, int sizeBytes, String hash})>>
+  stats() async {
     _ensureLoaded();
     return {
       for (final note in _notes)
@@ -434,15 +447,21 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
       if (!_passesFilters(parsed, note)) continue;
       final scoreAndSnippet = _score(note, parsed);
       if (scoreAndSnippet == null) continue;
-      hits.add(SearchHit(
-        path: note.path,
-        title: note.title,
-        score: scoreAndSnippet.$1,
-        snippet: scoreAndSnippet.$2,
-        headingPath: scoreAndSnippet.$3,
-      ));
+      hits.add(
+        SearchHit(
+          path: note.path,
+          title: note.title,
+          score: scoreAndSnippet.$1,
+          snippet: scoreAndSnippet.$2,
+          headingPath: scoreAndSnippet.$3,
+        ),
+      );
     }
-    hits.sort((a, b) => b.score.compareTo(a.score));
+    hits.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      return a.path.compareTo(b.path);
+    });
     return hits.take(limit).toList();
   }
 
@@ -460,7 +479,9 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
     for (final (key, value) in parsed.propFilters) {
       final actual = note.props[key];
       if (actual == null) return false;
-      if (value != null && actual.toString().toLowerCase() != value) return false;
+      if (value != null && actual.toString().toLowerCase() != value) {
+        return false;
+      }
     }
     return true;
   }
@@ -552,7 +573,9 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
   String _snippet(String text, String needle) {
     final lower = text.toLowerCase();
     final index = lower.indexOf(needle);
-    if (index < 0) return text.trim().substring(0, text.trim().length.clamp(0, 80));
+    if (index < 0) {
+      return text.trim().substring(0, text.trim().length.clamp(0, 80));
+    }
     final start = (index - 40).clamp(0, text.length);
     final end = (index + needle.length + 60).clamp(0, text.length);
     final prefix = start > 0 ? '…' : '';
@@ -628,7 +651,8 @@ class JsonVaultIndex implements VaultIndex, GraphCacheStore {
     }
     final orphans = [
       for (final note in _notes)
-        if (!inbound.containsKey(note.path) && !outbound.containsKey(note.path)) note.path,
+        if (!inbound.containsKey(note.path) && !outbound.containsKey(note.path))
+          note.path,
     ]..sort();
     final titles = <String, int>{};
     for (final note in _notes) {
