@@ -32,9 +32,14 @@ class MemoryArchiver {
       }
     }
     if (archived.isEmpty) return 0;
-    await factsFile.writeAsString(
+    // Tulis atomik (tmp + rename) agar crash di tengah tulis tidak
+    // menghilangkan facts.json setelah rekaman ter-append ke arsip.
+    final tmp = File('${factsFile.path}.tmp');
+    await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(keep),
+      flush: true,
     );
+    await tmp.rename(factsFile.path);
     final arch = File(p.join(dataDir, 'facts-archive.jsonl'));
     for (final m in archived) {
       await arch.writeAsString('${jsonEncode(m)}\n', mode: FileMode.append);
