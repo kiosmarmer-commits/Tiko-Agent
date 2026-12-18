@@ -39,65 +39,65 @@ class EmailReadTool implements Tool {
 
   @override
   ToolSpec get spec => const ToolSpec(
-        name: 'email',
-        description:
-            'Baca mailbox IMAP (kredensial env TIKO_IMAP_*). action=list '
-            '(cari email: all/unseen/from/subject + limit), action=read '
-            '(uid → header + body text/plain), action=attachment '
-            '(uid + filename → simpan file ke workspace), '
-            'action=mark_seen (uid → tandai sudah dibaca), action=label '
-            '(uid + labels, comma-separated → tambah/hapus IMAP keyword '
-            'flags; remove=true untuk hapus). Read-only kecuali mark_seen '
-            'dan label (hanya flag/keyword, tidak mengubah isi pesan).',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'action': {
-              'type': 'string',
-              'enum': ['list', 'read', 'attachment', 'mark_seen', 'label'],
-              'description': 'Operasi mailbox yang dijalankan',
-            },
-            'query': {
-              'type': 'string',
-              'description':
-                  'action=list: "all" (default), "unseen", "from:<teks>", '
-                  '"subject:<teks>"',
-            },
-            'limit': {
-              'type': 'integer',
-              'description': 'action=list: maksimum hasil (default 10, maks 50)',
-            },
-            'uid': {
-              'type': 'integer',
-              'description': 'action=read/attachment/mark_seen: UID pesan',
-            },
-            'filename': {
-              'type': 'string',
-              'description':
-                  'action=attachment: nama file attachment (bila kosong, '
-                  'attachment pertama)',
-            },
-            'labels': {
-              'type': 'string',
-              'description':
-                  'action=label: keyword flag dipisah koma (mis. '
-                  '"penting,arsip"). Hanya [A-Za-z0-9_-]; system flag '
-                  '(backslash) ditolak kecuali \\Seen.',
-            },
-            'remove': {
-              'type': 'boolean',
-              'description':
-                  'action=label: true = hapus flag (-FLAGS), '
-                  'default false = tambah (+FLAGS)',
-            },
-          },
-          'required': ['action'],
+    name: 'email',
+    description:
+        'Baca mailbox IMAP (kredensial env TIKO_IMAP_*). action=list '
+        '(cari email: all/unseen/from/subject + limit), action=read '
+        '(uid → header + body text/plain), action=attachment '
+        '(uid + filename → simpan file ke workspace), '
+        'action=mark_seen (uid → tandai sudah dibaca), action=label '
+        '(uid + labels, comma-separated → tambah/hapus IMAP keyword '
+        'flags; remove=true untuk hapus). Read-only kecuali mark_seen '
+        'dan label (hanya flag/keyword, tidak mengubah isi pesan).',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'action': {
+          'type': 'string',
+          'enum': ['list', 'read', 'attachment', 'mark_seen', 'label'],
+          'description': 'Operasi mailbox yang dijalankan',
         },
-        risk: 'medium',
-        parallelSafe: false,
-        timeoutSec: 60,
-        maxOutputChars: 20000,
-      );
+        'query': {
+          'type': 'string',
+          'description':
+              'action=list: "all" (default), "unseen", "from:<teks>", '
+              '"subject:<teks>"',
+        },
+        'limit': {
+          'type': 'integer',
+          'description': 'action=list: maksimum hasil (default 10, maks 50)',
+        },
+        'uid': {
+          'type': 'integer',
+          'description': 'action=read/attachment/mark_seen: UID pesan',
+        },
+        'filename': {
+          'type': 'string',
+          'description':
+              'action=attachment: nama file attachment (bila kosong, '
+              'attachment pertama)',
+        },
+        'labels': {
+          'type': 'string',
+          'description':
+              'action=label: keyword flag dipisah koma (mis. '
+              '"penting,arsip"). Hanya [A-Za-z0-9_-]; system flag '
+              '(backslash) ditolak kecuali \\Seen.',
+        },
+        'remove': {
+          'type': 'boolean',
+          'description':
+              'action=label: true = hapus flag (-FLAGS), '
+              'default false = tambah (+FLAGS)',
+        },
+      },
+      'required': ['action'],
+    },
+    risk: 'medium',
+    parallelSafe: false,
+    timeoutSec: 60,
+    maxOutputChars: 20000,
+  );
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
@@ -127,7 +127,15 @@ class EmailReadTool implements Tool {
           return await _read(args, host, port, tls, user, pass, mailbox, ctx);
         case 'attachment':
           return await _attachment(
-              args, host, port, tls, user, pass, mailbox, ctx);
+            args,
+            host,
+            port,
+            tls,
+            user,
+            pass,
+            mailbox,
+            ctx,
+          );
         case 'mark_seen':
           return await _markSeen(args, host, port, tls, user, pass, mailbox);
         case 'label':
@@ -142,12 +150,16 @@ class EmailReadTool implements Tool {
       }
     } on ImapException catch (e) {
       return ToolResult(
-          callId: '', content: 'email: ${e.message}', isError: true);
+        callId: '',
+        content: 'email: ${e.message}',
+        isError: true,
+      );
     } on SocketException catch (e) {
       return ToolResult(
-          callId: '',
-          content: 'email: koneksi gagal: ${e.message}',
-          isError: true);
+        callId: '',
+        content: 'email: koneksi gagal: ${e.message}',
+        isError: true,
+      );
     }
   }
 
@@ -176,14 +188,20 @@ class EmailReadTool implements Tool {
       final text = rawQuery.substring(5).trim();
       if (text.isEmpty) {
         return const ToolResult(
-            callId: '', content: 'error: from: butuh teks', isError: true);
+          callId: '',
+          content: 'error: from: butuh teks',
+          isError: true,
+        );
       }
       searchCmd = 'UID SEARCH FROM ${_quote(text)}';
     } else if (rawQuery.startsWith('subject:')) {
       final text = rawQuery.substring(8).trim();
       if (text.isEmpty) {
         return const ToolResult(
-            callId: '', content: 'error: subject: butuh teks', isError: true);
+          callId: '',
+          content: 'error: subject: butuh teks',
+          isError: true,
+        );
       }
       searchCmd = 'UID SEARCH SUBJECT ${_quote(text)}';
     } else {
@@ -202,18 +220,23 @@ class EmailReadTool implements Tool {
       final uids = _parseSearchUids(search);
       if (uids.isEmpty) {
         return ToolResult(
-            callId: '', content: 'email: tidak ada pesan untuk "$rawQuery"');
+          callId: '',
+          content: 'email: tidak ada pesan untuk "$rawQuery"',
+        );
       }
       final buffer = StringBuffer(
-          'email list "$rawQuery" → ${math.min(uids.length, limit)} dari '
-          '${uids.length} pesan\n');
+        'email list "$rawQuery" → ${math.min(uids.length, limit)} dari '
+        '${uids.length} pesan\n',
+      );
       for (final uid in uids.take(limit)) {
         final header = await conn.command(
-            'UID FETCH $uid (UID RFC822.SIZE FLAGS BODY.PEEK[HEADER.FIELDS '
-            '(FROM TO SUBJECT DATE)])');
+          'UID FETCH $uid (UID RFC822.SIZE FLAGS BODY.PEEK[HEADER.FIELDS '
+          '(FROM TO SUBJECT DATE)])',
+        );
         final item = _parseFetchEntry(header);
         buffer.writeln(
-            'uid=${item.uid ?? uid} size=${item.size ?? '?'} flags=${item.flags ?? ''}');
+          'uid=${item.uid ?? uid} size=${item.size ?? '?'} flags=${item.flags ?? ''}',
+        );
         for (final key in const ['Subject', 'From', 'To', 'Date']) {
           final value = item.headers[key];
           if (value != null && value.isNotEmpty) {
@@ -241,18 +264,21 @@ class EmailReadTool implements Tool {
     final uid = (args['uid'] as num?)?.toInt();
     if (uid == null || uid < 1) {
       return const ToolResult(
-          callId: '', content: 'error: uid wajib (≥1)', isError: true);
+        callId: '',
+        content: 'error: uid wajib (≥1)',
+        isError: true,
+      );
     }
     final conn = await _open(host, port, tls, user, pass, mailbox);
     try {
-      final raw = await conn
-          .command('UID FETCH $uid (UID FLAGS BODY.PEEK[])');
+      final raw = await conn.command('UID FETCH $uid (UID FLAGS BODY.PEEK[])');
       final entry = _parseFetchLiteral(raw);
       if (entry == null || entry.isEmpty) {
         return ToolResult(
-            callId: '',
-            content: 'email: pesan uid=$uid tidak ditemukan atau kosong',
-            isError: true);
+          callId: '',
+          content: 'email: pesan uid=$uid tidak ditemukan atau kosong',
+          isError: true,
+        );
       }
       if (entry.length > maxMessageBytes) {
         return ToolResult(
@@ -276,7 +302,8 @@ class EmailReadTool implements Tool {
       if (parsed.attachments.isNotEmpty) {
         buffer.writeln('---');
         buffer.writeln(
-            'attachment (${parsed.attachments.length}): ${parsed.attachments.map((a) => a.filename).join(', ')}');
+          'attachment (${parsed.attachments.length}): ${parsed.attachments.map((a) => a.filename).join(', ')}',
+        );
       }
       return ToolResult(callId: '', content: buffer.toString().trim());
     } finally {
@@ -297,7 +324,10 @@ class EmailReadTool implements Tool {
     final uid = (args['uid'] as num?)?.toInt();
     if (uid == null || uid < 1) {
       return const ToolResult(
-          callId: '', content: 'error: uid wajib (≥1)', isError: true);
+        callId: '',
+        content: 'error: uid wajib (≥1)',
+        isError: true,
+      );
     }
     final wanted = ((args['filename'] as String?) ?? '').trim();
     final conn = await _open(host, port, tls, user, pass, mailbox);
@@ -306,14 +336,16 @@ class EmailReadTool implements Tool {
       final entry = _parseFetchLiteral(raw);
       if (entry == null || entry.isEmpty) {
         return ToolResult(
-            callId: '',
-            content: 'email: pesan uid=$uid tidak ditemukan',
-            isError: true);
+          callId: '',
+          content: 'email: pesan uid=$uid tidak ditemukan',
+          isError: true,
+        );
       }
       final parsed = MimeMessage.parse(entry);
       MimePart? chosen;
       for (final a in parsed.attachments) {
-        if (wanted.isEmpty || a.filename.toLowerCase() == wanted.toLowerCase()) {
+        if (wanted.isEmpty ||
+            a.filename.toLowerCase() == wanted.toLowerCase()) {
           chosen = a;
           break;
         }
@@ -324,14 +356,15 @@ class EmailReadTool implements Tool {
           content: wanted.isEmpty
               ? 'email: tidak ada attachment di uid=$uid'
               : 'email: attachment "$wanted" tidak ada di uid=$uid '
-                  '(tersedia: ${parsed.attachments.map((a) => a.filename).join(', ',)})',
+                    '(tersedia: ${parsed.attachments.map((a) => a.filename).join(', ')})',
           isError: true,
         );
       }
       if (chosen.decodedBytes.length > maxAttachmentBytes) {
         return ToolResult(
           callId: '',
-          content: 'email: attachment terlalu besar '
+          content:
+              'email: attachment terlalu besar '
               '(${chosen.decodedBytes.length} byte, maks $maxAttachmentBytes)',
           isError: true,
         );
@@ -341,9 +374,10 @@ class EmailReadTool implements Tool {
           .replaceAll(RegExp(r'^\.*'), '');
       if (safeName.isEmpty || safeName == '.' || safeName == '..') {
         return const ToolResult(
-            callId: '',
-            content: 'email: nama attachment tidak valid',
-            isError: true);
+          callId: '',
+          content: 'email: nama attachment tidak valid',
+          isError: true,
+        );
       }
       final dir = p.join(ctx.workspacePath, 'data', 'email');
       Directory(dir).createSync(recursive: true);
@@ -351,7 +385,8 @@ class EmailReadTool implements Tool {
       File(target).writeAsBytesSync(chosen.decodedBytes, flush: true);
       return ToolResult(
         callId: '',
-        content: 'attachment tersimpan: ${p.relative(target, from: ctx.workspacePath)} '
+        content:
+            'attachment tersimpan: ${p.relative(target, from: ctx.workspacePath)} '
             '(${chosen.decodedBytes.length} byte)',
       );
     } finally {
@@ -371,7 +406,10 @@ class EmailReadTool implements Tool {
     final uid = (args['uid'] as num?)?.toInt();
     if (uid == null || uid < 1) {
       return const ToolResult(
-          callId: '', content: 'error: uid wajib (≥1)', isError: true);
+        callId: '',
+        content: 'error: uid wajib (≥1)',
+        isError: true,
+      );
     }
     final conn = await _open(host, port, tls, user, pass, mailbox);
     try {
@@ -388,6 +426,7 @@ class EmailReadTool implements Tool {
       await conn.close();
     }
   }
+
   static final RegExp _labelKeywordPattern = RegExp(r'^[a-zA-Z0-9_-]+$');
 
   /// action=label: atur IMAP keyword flag via UID STORE +FLAGS/-FLAGS.
@@ -406,14 +445,18 @@ class EmailReadTool implements Tool {
     final uid = (args['uid'] as num?)?.toInt();
     if (uid == null || uid < 1) {
       return const ToolResult(
-          callId: '', content: 'error: uid wajib (≥1)', isError: true);
+        callId: '',
+        content: 'error: uid wajib (≥1)',
+        isError: true,
+      );
     }
     final labelsRaw = ((args['labels'] as String?) ?? '').trim();
     if (labelsRaw.isEmpty) {
       return const ToolResult(
-          callId: '',
-          content: 'error: labels wajib (comma-separated keyword)',
-          isError: true);
+        callId: '',
+        content: 'error: labels wajib (comma-separated keyword)',
+        isError: true,
+      );
     }
     final keywords = <String>[];
     for (final rawLabel in labelsRaw.split(',')) {
@@ -439,18 +482,23 @@ class EmailReadTool implements Tool {
     }
     if (keywords.isEmpty) {
       return const ToolResult(
-          callId: '', content: 'error: tidak ada label valid', isError: true);
+        callId: '',
+        content: 'error: tidak ada label valid',
+        isError: true,
+      );
     }
     final op = args['remove'] == true ? '-FLAGS' : '+FLAGS';
     final conn = await _open(host, port, tls, user, pass, mailbox);
     try {
-      final res = await conn.command('UID STORE $uid $op (${keywords.join(' ')})');
+      final res = await conn.command(
+        'UID STORE $uid $op (${keywords.join(' ')})',
+      );
       final ok = res.status == 'OK';
       return ToolResult(
         callId: '',
         content: ok
             ? 'uid=$uid ${op == '-FLAGS' ? 'hapus' : 'tambah'} flag '
-                '${keywords.join(', ')}'
+                  '${keywords.join(', ')}'
             : 'email: gagal set flag uid=$uid (${res.status}: ${_clip(res.text, 200)})',
         isError: !ok,
       );
@@ -461,13 +509,23 @@ class EmailReadTool implements Tool {
 
   // ---- koneksi ----
 
-  Future<_ImapConnection> _open(String host, int port, bool tls, String user,
-      String pass, String mailbox) async {
-    final connect = _connector ??
+  Future<_ImapConnection> _open(
+    String host,
+    int port,
+    bool tls,
+    String user,
+    String pass,
+    String mailbox,
+  ) async {
+    final connect =
+        _connector ??
         (h, prt, useTls) => useTls
-            ? SecureSocket.connect(h, prt,
+            ? SecureSocket.connect(
+                h,
+                prt,
                 timeout: const Duration(seconds: 15),
-                onBadCertificate: (_) => false)
+                onBadCertificate: (_) => false,
+              )
             : Socket.connect(h, prt, timeout: const Duration(seconds: 15));
     final socket = await connect(host, port, tls);
     final conn = _ImapConnection(socket);
@@ -485,7 +543,8 @@ class EmailReadTool implements Tool {
     if (select.status != 'OK') {
       await conn.close();
       throw ImapException(
-          'mailbox "$mailbox" tidak bisa dibuka: ${_clip(select.text, 200)}');
+        'mailbox "$mailbox" tidak bisa dibuka: ${_clip(select.text, 200)}',
+      );
     }
     return conn;
   }
@@ -582,15 +641,23 @@ class _ImapConnection {
   final List<int> _pending = [];
   int _tagCounter = 0;
 
+  /// Batas ukuran literal IMAP (fail-closed): server jahat/kompromi bisa
+  /// mendeklarasikan `{n}` raksasa dan menghabiskan memori gateway lewat
+  /// `_ensure(n)`. Header/body email wajar jauh di bawah batas ini.
+  static const int maxLiteralBytes = 32 * 1024 * 1024;
+
   /// Literal dari respons terakhir (RFC 3501); placeholder `<<LIT:i>>`.
   final List<String> literals = [];
 
   Future<void> _ensure(int n) async {
     while (_pending.length < n) {
       const timeout = Duration(seconds: 20);
-      final has = await _it.moveNext().timeout(timeout, onTimeout: () {
-        throw const ImapException('timeout menunggu data IMAP');
-      });
+      final has = await _it.moveNext().timeout(
+        timeout,
+        onTimeout: () {
+          throw const ImapException('timeout menunggu data IMAP');
+        },
+      );
       if (!has) throw const ImapException('koneksi IMAP terputus');
       _pending.addAll(_it.current);
     }
@@ -602,7 +669,10 @@ class _ImapConnection {
       if (idx >= 0) {
         var end = idx;
         if (end > 0 && _pending[end - 1] == 13) end--;
-        final line = utf8.decode(_pending.sublist(0, end), allowMalformed: true);
+        final line = utf8.decode(
+          _pending.sublist(0, end),
+          allowMalformed: true,
+        );
         _pending.removeRange(0, idx + 1);
         return line;
       }
@@ -622,8 +692,7 @@ class _ImapConnection {
   /// memuat literal diberi placeholder `<<LIT:i>>`.
   Future<_ImapResponse> command(String cmd) async {
     literals.clear();
-    final tag = 'T${++_tagCounter}'
-    ;
+    final tag = 'T${++_tagCounter}';
     _socket.write('$tag $cmd\r\n');
     final lines = <String>[];
     while (true) {
@@ -632,14 +701,25 @@ class _ImapConnection {
         final parts = line.substring(tag.length + 1).trim();
         final status = parts.split(' ').first.toUpperCase();
         return _ImapResponse(
-            status, parts.substring(status.length).trim(), lines, literals);
+          status,
+          parts.substring(status.length).trim(),
+          lines,
+          literals,
+        );
       }
       final litMatch = RegExp(r'\{(\d+)\}$').firstMatch(line);
       if (litMatch != null) {
         final n = int.parse(litMatch.group(1)!);
+        if (n > maxLiteralBytes) {
+          throw ImapException(
+            'literal IMAP terlalu besar: $n bytes '
+            '(maks $maxLiteralBytes — fail-closed)',
+          );
+        }
         literals.add(utf8.decode(await readExact(n), allowMalformed: true));
         lines.add(
-            '${line.substring(0, litMatch.start)} <<LIT:${literals.length - 1}>>');
+          '${line.substring(0, litMatch.start)} <<LIT:${literals.length - 1}>>',
+        );
         continue;
       }
       lines.add(line);
@@ -723,12 +803,14 @@ class MimeMessage {
     int depth,
   ) {
     if (depth > 6) return '';
-    final cte = (headers['Content-Transfer-Encoding'] ?? '').trim().toLowerCase();
+    final cte = (headers['Content-Transfer-Encoding'] ?? '')
+        .trim()
+        .toLowerCase();
     final disposition = headers['Content-Disposition'] ?? '';
     final filename = _filenameOf(disposition, contentType);
-    final isAttachment = disposition.toLowerCase().startsWith('attachment') ||
-        (filename.isNotEmpty &&
-            !contentType.toLowerCase().startsWith('text/'));
+    final isAttachment =
+        disposition.toLowerCase().startsWith('attachment') ||
+        (filename.isNotEmpty && !contentType.toLowerCase().startsWith('text/'));
 
     if (contentType.toLowerCase().startsWith('multipart/')) {
       final boundary = _boundaryOf(contentType);
@@ -740,27 +822,38 @@ class MimeMessage {
         final sub = _splitHeaderBody(trimmed);
         final subHeaders = _headersOf(sub.$1);
         final subType = subHeaders['Content-Type'] ?? 'text/plain';
-        textBuffer.writeln(_walk(
-            sub.$2, subType, subHeaders, attachments, depth + 1));
+        textBuffer.writeln(
+          _walk(sub.$2, subType, subHeaders, attachments, depth + 1),
+        );
       }
       return textBuffer.toString();
     }
 
     final decoded = _decodeBody(body, cte);
     if (isAttachment) {
-      attachments.add(MimePart(
-        filename: filename.isEmpty ? 'attachment-${attachments.length + 1}' : filename,
-        contentType: contentType,
-        decodedBytes: decoded,
-      ));
+      attachments.add(
+        MimePart(
+          filename: filename.isEmpty
+              ? 'attachment-${attachments.length + 1}'
+              : filename,
+          contentType: contentType,
+          decodedBytes: decoded,
+        ),
+      );
       return '';
     }
     if (contentType.toLowerCase().startsWith('text/html')) {
       // HTML di-strip tag sederhana (bukan parser penuh) — jujur di docs.
       final text = utf8.decode(decoded, allowMalformed: true);
       return text
-          .replaceAll(RegExp(r'<script[\s\S]*?</script>', caseSensitive: false), '')
-          .replaceAll(RegExp(r'<style[\s\S]*?</style>', caseSensitive: false), '')
+          .replaceAll(
+            RegExp(r'<script[\s\S]*?</script>', caseSensitive: false),
+            '',
+          )
+          .replaceAll(
+            RegExp(r'<style[\s\S]*?</style>', caseSensitive: false),
+            '',
+          )
           .replaceAll(RegExp(r'<[^>]+>'), ' ')
           .replaceAll(RegExp(r'&nbsp;'), ' ')
           .replaceAll(RegExp(r'\s{2,}'), ' ');
@@ -769,18 +862,22 @@ class MimeMessage {
   }
 
   static String? _boundaryOf(String contentType) {
-    final match = RegExp(r'boundary="?([^";]+)"?', caseSensitive: false)
-        .firstMatch(contentType);
+    final match = RegExp(
+      r'boundary="?([^";]+)"?',
+      caseSensitive: false,
+    ).firstMatch(contentType);
     return match?.group(1);
   }
 
   static String _filenameOf(String disposition, String contentType) {
     var match = RegExp(
-            r'filename="?([^";]+)"?',
-            caseSensitive: false)
-        .firstMatch(disposition);
-    match ??= RegExp(r'name="?([^";]+)"?', caseSensitive: false)
-        .firstMatch(contentType);
+      r'filename="?([^";]+)"?',
+      caseSensitive: false,
+    ).firstMatch(disposition);
+    match ??= RegExp(
+      r'name="?([^";]+)"?',
+      caseSensitive: false,
+    ).firstMatch(contentType);
     return match?.group(1)?.trim() ?? '';
   }
 
@@ -823,8 +920,10 @@ class MimeMessage {
   }
 
   static String _decodeText(List<int> bytes, String contentType) {
-    final match = RegExp(r'charset="?([\w-]+)"?', caseSensitive: false)
-        .firstMatch(contentType);
+    final match = RegExp(
+      r'charset="?([\w-]+)"?',
+      caseSensitive: false,
+    ).firstMatch(contentType);
     final charset = (match?.group(1) ?? 'utf-8').toLowerCase();
     if (charset.contains('8859') || charset == 'latin1') {
       return latin1.decode(bytes, allowInvalid: true);

@@ -28,8 +28,9 @@ class _FakeImapServer {
         while (true) {
           final idx = buffer.indexOf(10);
           if (idx < 0) break;
-          final line =
-              utf8.decode(buffer.sublist(0, idx), allowMalformed: true).trim();
+          final line = utf8
+              .decode(buffer.sublist(0, idx), allowMalformed: true)
+              .trim();
           buffer.removeRange(0, idx + 1);
           if (line.isEmpty) continue;
           if (line.startsWith('Tlogout')) {
@@ -71,27 +72,30 @@ class _FakeImapServer {
     await _server?.close();
   }
 
-  String lastCommandStartingWith(String prefix) => commands
-      .firstWhere((c) => c.startsWith(prefix), orElse: () => '<tidak ada>');
+  String lastCommandStartingWith(String prefix) => commands.firstWhere(
+    (c) => c.startsWith(prefix),
+    orElse: () => '<tidak ada>',
+  );
 }
 
 Session _session() => Session(id: 's', channel: 'cli', userKey: 'u');
 
 EmailReadTool _tool(Map<String, String> env, int port) => EmailReadTool(
-      env: {
-        ...env,
-        'TIKO_IMAP_HOST': '127.0.0.1',
-        'TIKO_IMAP_PORT': '$port',
-        'TIKO_IMAP_TLS': '0',
-        'TIKO_IMAP_USER': 'budi',
-        'TIKO_IMAP_PASS': 'rahasia',
-      },
-      connector: (host, port, tls) => Socket.connect(host, port),
-    );
+  env: {
+    ...env,
+    'TIKO_IMAP_HOST': '127.0.0.1',
+    'TIKO_IMAP_PORT': '$port',
+    'TIKO_IMAP_TLS': '0',
+    'TIKO_IMAP_USER': 'budi',
+    'TIKO_IMAP_PASS': 'rahasia',
+  },
+  connector: (host, port, tls) => Socket.connect(host, port),
+);
 
 /// Pesan MIME multipart sederhana dengan satu attachment base64.
 List<int> _multipartMessage() {
-  const text = 'Content-Type: multipart/mixed; '
+  const text =
+      'Content-Type: multipart/mixed; '
       'boundary="BND"\r\n'
       'From: a@contoh.id\r\n'
       'To: b@contoh.id\r\n'
@@ -136,11 +140,13 @@ void main() {
     });
 
     test('action tidak dikenal → error jujur', () async {
-      final tool = EmailReadTool(env: const {
-        'TIKO_IMAP_HOST': '127.0.0.1',
-        'TIKO_IMAP_USER': 'budi',
-        'TIKO_IMAP_PASS': 'rahasia',
-      });
+      final tool = EmailReadTool(
+        env: const {
+          'TIKO_IMAP_HOST': '127.0.0.1',
+          'TIKO_IMAP_USER': 'budi',
+          'TIKO_IMAP_PASS': 'rahasia',
+        },
+      );
       final res = await tool.run({'action': 'delete_all'}, ctx());
       expect(res.isError, isTrue);
       expect(res.content, contains('list|read|attachment|mark_seen'));
@@ -155,10 +161,11 @@ void main() {
           final uid = RegExp(r'UID FETCH (\d+)').firstMatch(cmd)!.group(1);
           const header = 'From: a@contoh.id\r\nSubject: Halo\r\n\r\n';
           s.replyFetchLiteral(
-              tag,
-              '* 1 FETCH (UID $uid RFC822.SIZE 240 FLAGS (\\Seen) '
-              'BODY[HEADER.FIELDS (FROM TO SUBJECT DATE)]',
-              utf8.encode(header));
+            tag,
+            '* 1 FETCH (UID $uid RFC822.SIZE 240 FLAGS (\\Seen) '
+            'BODY[HEADER.FIELDS (FROM TO SUBJECT DATE)]',
+            utf8.encode(header),
+          );
         } else {
           s.reply(tag, 'OK');
         }
@@ -172,7 +179,10 @@ void main() {
         expect(res.content, contains('uid=102'));
         expect(res.content, contains('Subject: Halo'));
         expect(server.lastCommandStartingWith('UID SEARCH'), 'UID SEARCH ALL');
-        expect(server.commands.where((c) => c.startsWith('LOGIN')), hasLength(1));
+        expect(
+          server.commands.where((c) => c.startsWith('LOGIN')),
+          hasLength(1),
+        );
       } finally {
         await server.stop();
       }
@@ -188,8 +198,7 @@ void main() {
         final r1 = await tool.run({'action': 'list', 'query': 'wat'}, ctx());
         expect(r1.isError, isTrue);
         expect(r1.content, contains('all|unseen|from:<teks>|subject:<teks>'));
-        final r2 =
-            await tool.run({'action': 'list', 'query': 'from:'}, ctx());
+        final r2 = await tool.run({'action': 'list', 'query': 'from:'}, ctx());
         expect(r2.isError, isTrue);
         expect(r2.content, contains('from: butuh teks'));
       } finally {
@@ -201,17 +210,20 @@ void main() {
       final server = _FakeImapServer((tag, cmd, s) {
         if (cmd.startsWith('UID FETCH')) {
           s.replyFetchLiteral(
-              tag,
-              '* 101 FETCH (UID 101 FLAGS () BODY[] ',
-              _multipartMessage());
+            tag,
+            '* 101 FETCH (UID 101 FLAGS () BODY[] ',
+            _multipartMessage(),
+          );
         } else {
           s.reply(tag, 'OK');
         }
       });
       final port = await server.start();
       try {
-        final res =
-            await _tool(const {}, port).run({'action': 'read', 'uid': 101}, ctx());
+        final res = await _tool(
+          const {},
+          port,
+        ).run({'action': 'read', 'uid': 101}, ctx());
         expect(res.isError, isFalse, reason: res.content);
         expect(res.content, contains('Subject: Laporan uji'));
         expect(res.content, contains('Halo isi pesan.'));
@@ -248,19 +260,23 @@ void main() {
       final server = _FakeImapServer((tag, cmd, s) {
         if (cmd.startsWith('UID FETCH')) {
           s.replyFetchLiteral(
-              tag, '* 101 FETCH (UID 101 BODY[] ', _multipartMessage());
+            tag,
+            '* 101 FETCH (UID 101 BODY[] ',
+            _multipartMessage(),
+          );
         } else {
           s.reply(tag, 'OK');
         }
       });
       final port = await server.start();
       try {
-        final res = await _tool(const {}, port).run(
-            {'action': 'attachment', 'uid': 101, 'filename': 'laporan.pdf'},
-            ctx());
+        final res = await _tool(const {}, port).run({
+          'action': 'attachment',
+          'uid': 101,
+          'filename': 'laporan.pdf',
+        }, ctx());
         expect(res.isError, isFalse, reason: res.content);
-        final f = File(
-            '${tmp.path}/data/email/laporan.pdf');
+        final f = File('${tmp.path}/data/email/laporan.pdf');
         expect(f.existsSync(), isTrue);
         expect(utf8.decode(f.readAsBytesSync()), 'PDF-DATA-123');
         expect(res.content, contains('data/email/laporan.pdf'));
@@ -269,38 +285,48 @@ void main() {
       }
     });
 
-    test('attachment nama berbahaya di-sanitize; tanpa attachment → error',
-        () async {
-      final server = _FakeImapServer((tag, cmd, s) {
-        if (cmd.startsWith('UID FETCH 101')) {
-          final raw = utf8.encode('Content-Type: text/plain\r\n'
+    test(
+      'attachment nama berbahaya di-sanitize; tanpa attachment → error',
+      () async {
+        final server = _FakeImapServer((tag, cmd, s) {
+          if (cmd.startsWith('UID FETCH 101')) {
+            final raw = utf8.encode(
+              'Content-Type: text/plain\r\n'
               'Content-Disposition: attachment; filename="../../x.csv"\r\n'
               '\r\n'
-              'a,b\r\n');
-          s.replyFetchLiteral(tag, '* 101 FETCH (UID 101 BODY[] ', raw);
-        } else if (cmd.startsWith('UID FETCH')) {
-          final raw = utf8.encode('Content-Type: text/plain\r\n\r\ntanpa lampiran\r\n');
-          s.replyFetchLiteral(tag, '* 999 FETCH (UID 999 BODY[] ', raw);
-        } else {
-          s.reply(tag, 'OK');
-        }
-      });
-      final port = await server.start();
-      try {
-        final res =
-            await _tool(const {}, port).run({'action': 'attachment', 'uid': 101}, ctx());
-        expect(res.isError, isFalse, reason: res.content);
-        expect(res.content, contains('data/email/_.._x.csv'));
-        expect(File('${tmp.path}/data/email/_.._x.csv').existsSync(), isTrue);
+              'a,b\r\n',
+            );
+            s.replyFetchLiteral(tag, '* 101 FETCH (UID 101 BODY[] ', raw);
+          } else if (cmd.startsWith('UID FETCH')) {
+            final raw = utf8.encode(
+              'Content-Type: text/plain\r\n\r\ntanpa lampiran\r\n',
+            );
+            s.replyFetchLiteral(tag, '* 999 FETCH (UID 999 BODY[] ', raw);
+          } else {
+            s.reply(tag, 'OK');
+          }
+        });
+        final port = await server.start();
+        try {
+          final res = await _tool(
+            const {},
+            port,
+          ).run({'action': 'attachment', 'uid': 101}, ctx());
+          expect(res.isError, isFalse, reason: res.content);
+          expect(res.content, contains('data/email/_.._x.csv'));
+          expect(File('${tmp.path}/data/email/_.._x.csv').existsSync(), isTrue);
 
-        final r2 = await _tool(const {}, port)
-            .run({'action': 'attachment', 'uid': 999}, ctx());
-        expect(r2.isError, isTrue);
-        expect(r2.content, contains('tidak ada attachment'));
-      } finally {
-        await server.stop();
-      }
-    });
+          final r2 = await _tool(
+            const {},
+            port,
+          ).run({'action': 'attachment', 'uid': 999}, ctx());
+          expect(r2.isError, isTrue);
+          expect(r2.content, contains('tidak ada attachment'));
+        } finally {
+          await server.stop();
+        }
+      },
+    );
 
     test('mark_seen → UID STORE +FLAGS (\\Seen)', () async {
       final server = _FakeImapServer((tag, cmd, s) {
@@ -313,12 +339,16 @@ void main() {
       });
       final port = await server.start();
       try {
-        final res = await _tool(const {}, port)
-            .run({'action': 'mark_seen', 'uid': 101}, ctx());
+        final res = await _tool(
+          const {},
+          port,
+        ).run({'action': 'mark_seen', 'uid': 101}, ctx());
         expect(res.isError, isFalse, reason: res.content);
         expect(res.content, contains('ditandai'));
-        expect(server.lastCommandStartingWith('UID STORE'),
-            'UID STORE 101 +FLAGS (\\Seen)');
+        expect(
+          server.lastCommandStartingWith('UID STORE'),
+          'UID STORE 101 +FLAGS (\\Seen)',
+        );
       } finally {
         await server.stop();
       }
@@ -342,8 +372,10 @@ void main() {
         }, ctx());
         expect(res.isError, isFalse, reason: res.content);
         expect(res.content, contains('tambah'));
-        expect(server.lastCommandStartingWith('UID STORE'),
-            'UID STORE 101 +FLAGS (penting arsip)');
+        expect(
+          server.lastCommandStartingWith('UID STORE'),
+          'UID STORE 101 +FLAGS (penting arsip)',
+        );
 
         final res2 = await _tool(const {}, port).run({
           'action': 'label',
@@ -353,8 +385,7 @@ void main() {
         }, ctx());
         expect(res2.isError, isFalse, reason: res2.content);
         expect(res2.content, contains('hapus'));
-        expect(
-            server.commands.last, 'UID STORE 101 -FLAGS (penting)');
+        expect(server.commands.last, 'UID STORE 101 -FLAGS (penting)');
       } finally {
         await server.stop();
       }
@@ -367,15 +398,13 @@ void main() {
       });
       final port = await server.start();
       try {
-        final res = await _tool(const {}, port).run({
-          'action': 'label',
-          'uid': 101,
-          'labels': r'\Deleted',
-        }, ctx());
+        final res = await _tool(
+          const {},
+          port,
+        ).run({'action': 'label', 'uid': 101, 'labels': r'\Deleted'}, ctx());
         expect(res.isError, isTrue);
         expect(res.content, contains('tidak valid'));
-        expect(
-            server.commands.any((c) => c.startsWith('UID STORE')), isFalse);
+        expect(server.commands.any((c) => c.startsWith('UID STORE')), isFalse);
 
         final res2 = await _tool(const {}, port).run({
           'action': 'label',
@@ -383,17 +412,17 @@ void main() {
           'labels': 'label;injeksi',
         }, ctx());
         expect(res2.isError, isTrue);
-        expect(
-            server.commands.any((c) => c.startsWith('UID STORE')), isFalse);
+        expect(server.commands.any((c) => c.startsWith('UID STORE')), isFalse);
 
-        final res3 = await _tool(const {}, port).run({
-          'action': 'label',
-          'uid': 101,
-          'labels': r'\Seen',
-        }, ctx());
+        final res3 = await _tool(
+          const {},
+          port,
+        ).run({'action': 'label', 'uid': 101, 'labels': r'\Seen'}, ctx());
         expect(res3.isError, isFalse, reason: res3.content);
-        expect(server.lastCommandStartingWith('UID STORE'),
-            r'UID STORE 101 +FLAGS (\Seen)');
+        expect(
+          server.lastCommandStartingWith('UID STORE'),
+          r'UID STORE 101 +FLAGS (\Seen)',
+        );
       } finally {
         await server.stop();
       }
@@ -427,12 +456,19 @@ void main() {
       });
       final srv = await server;
       try {
-        final res = await _tool(const {}, srv.port).run({'action': 'list'}, ctx());
+        final res = await _tool(
+          const {},
+          srv.port,
+        ).run({'action': 'list'}, ctx());
         expect(res.isError, isTrue);
         expect(
-            res.content,
-            anyOf(contains('greeting'), contains('terputus'),
-                contains('koneksi')));
+          res.content,
+          anyOf(
+            contains('greeting'),
+            contains('terputus'),
+            contains('koneksi'),
+          ),
+        );
       } finally {
         await srv.close();
       }
@@ -442,9 +478,10 @@ void main() {
       final server = _FakeImapServer((tag, cmd, s) {
         if (cmd.startsWith('UID FETCH')) {
           s.replyFetchLiteral(
-              tag,
-              '* 101 FETCH (UID 101 BODY[] ',
-              List.filled(2048, 65));
+            tag,
+            '* 101 FETCH (UID 101 BODY[] ',
+            List.filled(2048, 65),
+          );
         } else {
           s.reply(tag, 'OK');
         }
@@ -463,6 +500,27 @@ void main() {
           connector: (host, port, tls) => Socket.connect(host, port),
         );
         final res = await tool.run({'action': 'read', 'uid': 101}, ctx());
+        expect(res.isError, isTrue);
+        expect(res.content, contains('terlalu besar'));
+      } finally {
+        await server.stop();
+      }
+    });
+
+    test('literal IMAP raksasa dari server → ditolak fail-closed', () async {
+      final server = _FakeImapServer((tag, cmd, s) {
+        if (cmd.startsWith('UID FETCH')) {
+          s.untagged('* 101 FETCH (UID 101 BODY[] {50000000}');
+        } else {
+          s.reply(tag, 'OK');
+        }
+      });
+      final port = await server.start();
+      try {
+        final res = await _tool(
+          const {},
+          port,
+        ).run({'action': 'read', 'uid': 101}, ctx());
         expect(res.isError, isTrue);
         expect(res.content, contains('terlalu besar'));
       } finally {
