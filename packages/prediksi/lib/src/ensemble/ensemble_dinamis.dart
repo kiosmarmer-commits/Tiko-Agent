@@ -99,9 +99,9 @@ class EnsembleDinamis implements MetodePrediksi {
     }
     return [
       for (var m = 0; m < metode.length; m++)
-        (total[m] >= 3 ? benar[m] / total[m] : 0.0)
-            .clamp(0, 1)
-            .toDouble() +
+        (total[m] >= 3
+                ? math.max(0.0, benar[m] / total[m] - 0.5)
+                : 0.0) +
             bobotMinimum,
     ];
   }
