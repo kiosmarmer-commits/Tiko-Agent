@@ -153,7 +153,8 @@ class Job {
     if (contextFrom.isNotEmpty) 'context_from': contextFrom,
     if (watchProbe != null) 'watch': watchProbe!.toJson(),
     if (watchState != null) 'watch_state': watchState,
-    if (watchProbeAt != null) 'watch_probe_at': watchProbeAt!.toUtc().toIso8601String(),
+    if (watchProbeAt != null)
+      'watch_probe_at': watchProbeAt!.toUtc().toIso8601String(),
   };
 
   factory Job.fromJson(Map<String, dynamic> m) {
@@ -172,7 +173,9 @@ class Job {
     final rawPending = m['pending_run_at'];
     final parsedPending = rawPending == null
         ? null
-        : rawPending is String ? DateTime.tryParse(rawPending)?.toUtc() : null;
+        : rawPending is String
+        ? DateTime.tryParse(rawPending)?.toUtc()
+        : null;
     if (rawPending != null && parsedPending == null) {
       throw const FormatException('invalid pending_run_at');
     }
@@ -180,8 +183,8 @@ class Job {
     final parsedDeliveryNext = rawDeliveryNext == null
         ? null
         : rawDeliveryNext is String
-            ? DateTime.tryParse(rawDeliveryNext)?.toUtc()
-            : null;
+        ? DateTime.tryParse(rawDeliveryNext)?.toUtc()
+        : null;
     if (rawDeliveryNext != null && parsedDeliveryNext == null) {
       throw const FormatException('invalid delivery_next_at');
     }
@@ -189,8 +192,8 @@ class Job {
     final parsedLastDelivery = rawLastDelivery == null
         ? null
         : rawLastDelivery is String
-            ? DateTime.tryParse(rawLastDelivery)?.toUtc()
-            : null;
+        ? DateTime.tryParse(rawLastDelivery)?.toUtc()
+        : null;
     if (rawLastDelivery != null && parsedLastDelivery == null) {
       throw const FormatException('invalid last_delivery_at');
     }
@@ -222,7 +225,9 @@ class Job {
     final rawSkill = m['skill'];
     String? skill;
     if (rawSkill != null) {
-      if (rawSkill is! String || rawSkill.trim().isEmpty || rawSkill.length > 64) {
+      if (rawSkill is! String ||
+          rawSkill.trim().isEmpty ||
+          rawSkill.length > 64) {
         throw const FormatException('invalid skill');
       }
       skill = rawSkill.trim();
@@ -268,11 +273,11 @@ class Job {
           rawContextFrom.any(
             (e) => e is! String || e.trim().isEmpty || e.length > 64,
           )) {
-        throw const FormatException('invalid context_from (maks 5 id 1..64 char)');
+        throw const FormatException(
+          'invalid context_from (maks 5 id 1..64 char)',
+        );
       }
-      contextFrom = [
-        for (final e in rawContextFrom) e.trim(),
-      ];
+      contextFrom = [for (final e in rawContextFrom) e.trim()];
     }
     final watch = WatchProbe.tryFromJson(m['watch']);
     final rawWatchState = m['watch_state'];
@@ -283,8 +288,8 @@ class Job {
     final parsedWatchProbeAt = rawWatchProbeAt == null
         ? null
         : rawWatchProbeAt is String
-            ? DateTime.tryParse(rawWatchProbeAt)?.toUtc()
-            : null;
+        ? DateTime.tryParse(rawWatchProbeAt)?.toUtc()
+        : null;
     if (rawWatchProbeAt != null && parsedWatchProbeAt == null) {
       throw const FormatException('invalid watch_probe_at');
     }
@@ -351,14 +356,17 @@ class JobStore {
       }
       final decoded = jsonDecode(await f.readAsString());
       if (decoded is! List || decoded.length > 1000) {
-        throw const FormatException('jobs root must be a list of at most 1000 entries');
+        throw const FormatException(
+          'jobs root must be a list of at most 1000 entries',
+        );
       }
       final loaded = <String, Job>{};
       final rejected = <String>[];
       for (var index = 0; index < decoded.length; index++) {
         final raw = decoded[index];
         try {
-          if (raw is! Map) throw const FormatException('job entry must be an object');
+          if (raw is! Map)
+            throw const FormatException('job entry must be an object');
           final job = Job.fromJson(Map<String, dynamic>.from(raw));
           final cron = CronExpression.parse(job.cron);
           // Validate timezone and next-run calculation before exposing the job.
@@ -390,14 +398,16 @@ class JobStore {
     _saveTail = gate.future;
     try {
       // A previous failed write must not permanently poison the save queue.
-      try { await previous; } catch (_) {} // best-effort
+      try {
+        await previous;
+      } catch (_) {} // best-effort
       if (persistPath != null) {
         final file = File(persistPath!);
         await file.parent.create(recursive: true);
         final temp = File('${file.path}.${_uuid.v4()}.tmp');
-        final body = const JsonEncoder.withIndent('  ').convert(
-          _jobs.values.map((job) => job.toJson()).toList(),
-        );
+        final body = const JsonEncoder.withIndent(
+          '  ',
+        ).convert(_jobs.values.map((job) => job.toJson()).toList());
         await temp.writeAsString(body, flush: true);
         try {
           await temp.rename(file.path);
@@ -444,7 +454,11 @@ class JobStore {
     final normalizedCron = normalizeCronInput(cron);
     final expr = CronExpression.parse(normalizedCron);
     if (prompt.trim().isEmpty || prompt.length > 10000) {
-      throw ArgumentError.value(prompt, 'prompt', 'must contain 1..10000 characters');
+      throw ArgumentError.value(
+        prompt,
+        'prompt',
+        'must contain 1..10000 characters',
+      );
     }
     if (skill != null) {
       final trimmed = skill.trim();
@@ -456,34 +470,55 @@ class JobStore {
     if (bot != null) {
       final trimmed = bot.trim();
       if (trimmed.isNotEmpty && !Job.botIdPattern.hasMatch(trimmed)) {
-        throw ArgumentError.value(bot, 'bot', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+        throw ArgumentError.value(
+          bot,
+          'bot',
+          'must match [a-z0-9][a-z0-9_-]{0,63}',
+        );
       }
       bot = trimmed.isEmpty ? null : trimmed;
     }
     if (team != null) {
       final trimmed = team.trim();
       if (trimmed.isNotEmpty && !Job.teamIdPattern.hasMatch(trimmed)) {
-        throw ArgumentError.value(team, 'team', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+        throw ArgumentError.value(
+          team,
+          'team',
+          'must match [a-z0-9][a-z0-9_-]{0,63}',
+        );
       }
       team = trimmed.isEmpty ? null : trimmed;
+    }
+    // Bot dan team eksklusif (F15/F16): kombinasi keduanya ambigu dan
+    // selalu gagal di runner — tolak sejak dibuat, bukan saat run.
+    if (bot != null && team != null) {
+      throw ArgumentError('bot dan team eksklusif — pilih salah satu');
     }
     final ctxFrom = <String>[...?contextFrom];
     if (ctxFrom.length > 5) {
       throw ArgumentError.value(
-        contextFrom, 'context_from', 'maks 5 id job sumber');
+        contextFrom,
+        'context_from',
+        'maks 5 id job sumber',
+      );
     }
     for (var i = 0; i < ctxFrom.length; i++) {
       ctxFrom[i] = ctxFrom[i].trim();
       if (ctxFrom[i].isEmpty || ctxFrom[i].length > 64) {
         throw ArgumentError.value(
-          ctxFrom[i], 'context_from', 'id harus 1..64 karakter');
+          ctxFrom[i],
+          'context_from',
+          'id harus 1..64 karakter',
+        );
       }
       if (ctxFrom.indexOf(ctxFrom[i]) != i) {
         ctxFrom.removeAt(i--); // duplikat dibuang
       }
     }
-    if (channel.trim().isEmpty || channel.length > 64 ||
-        userKey.trim().isEmpty || userKey.length > 256) {
+    if (channel.trim().isEmpty ||
+        channel.length > 64 ||
+        userKey.trim().isEmpty ||
+        userKey.length > 256) {
       throw ArgumentError('invalid channel or userKey');
     }
     final now = DateTime.now().toUtc();
@@ -585,7 +620,11 @@ class JobStore {
     }
     if (prompt != null) {
       if (prompt.trim().isEmpty || prompt.length > 10000) {
-        throw ArgumentError.value(prompt, 'prompt', 'must contain 1..10000 characters');
+        throw ArgumentError.value(
+          prompt,
+          'prompt',
+          'must contain 1..10000 characters',
+        );
       }
       job.prompt = prompt.trim();
     }
@@ -615,7 +654,11 @@ class JobStore {
         job.skill = null;
       } else {
         if (trimmed.isEmpty || trimmed.length > 64 || trimmed.contains(' ')) {
-          throw ArgumentError.value(skill, 'skill', 'must be a slug 1..64 chars');
+          throw ArgumentError.value(
+            skill,
+            'skill',
+            'must be a slug 1..64 chars',
+          );
         }
         job.skill = trimmed;
       }
@@ -628,7 +671,11 @@ class JobStore {
         job.bot = null;
       } else {
         if (!Job.botIdPattern.hasMatch(trimmed)) {
-          throw ArgumentError.value(bot, 'bot', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+          throw ArgumentError.value(
+            bot,
+            'bot',
+            'must match [a-z0-9][a-z0-9_-]{0,63}',
+          );
         }
         job.bot = trimmed;
       }
@@ -641,18 +688,30 @@ class JobStore {
         job.team = null;
       } else {
         if (!Job.teamIdPattern.hasMatch(trimmed)) {
-          throw ArgumentError.value(team, 'team', 'must match [a-z0-9][a-z0-9_-]{0,63}');
+          throw ArgumentError.value(
+            team,
+            'team',
+            'must match [a-z0-9][a-z0-9_-]{0,63}',
+          );
         }
         job.team = trimmed;
       }
     }
+    // Bot dan team eksklusif (F15/F16) — lihat [JobStore.add].
+    final effBot = clearBot ? null : (bot ?? job.bot);
+    final effTeam = clearTeam ? null : (team ?? job.team);
+    if (effBot != null && effTeam != null) {
+      throw ArgumentError('bot dan team eksklusif — pilih salah satu');
+    }
     if (contextFrom != null) {
-      final ctxFrom = [
-        for (final e in contextFrom) e.trim(),
-      ]..removeWhere((e) => e.isEmpty);
+      final ctxFrom = [for (final e in contextFrom) e.trim()]
+        ..removeWhere((e) => e.isEmpty);
       if (ctxFrom.length > 5 || ctxFrom.any((e) => e.length > 64)) {
         throw ArgumentError.value(
-          contextFrom, 'context_from', 'maks 5 id 1..64 karakter');
+          contextFrom,
+          'context_from',
+          'maks 5 id 1..64 karakter',
+        );
       }
       job.contextFrom = ctxFrom;
     }
@@ -678,12 +737,15 @@ class JobStore {
       job.missedPolicy = policy;
     }
     final newTimezone = timezone?.trim();
-    final scheduleChanged = (newCron != null && newCron.isNotEmpty) ||
+    final scheduleChanged =
+        (newCron != null && newCron.isNotEmpty) ||
         (newTimezone != null && newTimezone != job.timezone);
-    if (newTimezone != null && newTimezone.isNotEmpty) job.timezone = newTimezone;
+    if (newTimezone != null && newTimezone.isNotEmpty)
+      job.timezone = newTimezone;
     if (scheduleChanged) {
-      job.nextRun =
-          CronExpression.parse(job.cron).nextAfter(DateTime.now().toUtc(), timezone: job.timezone);
+      job.nextRun = CronExpression.parse(
+        job.cron,
+      ).nextAfter(DateTime.now().toUtc(), timezone: job.timezone);
       job.pendingRunAt = null;
       job.scheduledAt = null;
     }
@@ -872,13 +934,13 @@ class JobStore {
   /// maupun dijadwalkan ulang. Pesan platform **mungkin** sudah terkirim —
   /// inilah jendela duplikasi at-least-once.
   List<Job> inFlightDeliveries() => [
-        for (final job in _jobs.values)
-          if (job.deliveryRunId != null &&
-              job.deliveryState == 'pending' &&
-              job.deliveryNextAt == null &&
-              job.deliveryAttempts >= 1)
-            job,
-      ];
+    for (final job in _jobs.values)
+      if (job.deliveryRunId != null &&
+          job.deliveryState == 'pending' &&
+          job.deliveryNextAt == null &&
+          job.deliveryAttempts >= 1)
+        job,
+  ];
 
   /// Klaim output yang retry-nya sudah jatuh tempo. Penghitung upaya
   /// dipersist SEBELUM pengiriman dilakukan, sehingga crash di tengah

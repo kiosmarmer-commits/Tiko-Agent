@@ -4,9 +4,8 @@ import 'package:agent_calc/src/parse/parser.dart';
 import 'package:agent_calc/src/parse/tokenizer.dart';
 import 'package:test/test.dart';
 
-Matcher throwsCalcException(String code) => throwsA(
-      isA<CalcException>().having((e) => e.code, 'code', code),
-    );
+Matcher throwsCalcException(String code) =>
+    throwsA(isA<CalcException>().having((e) => e.code, 'code', code));
 
 Dec evalExpr(String s, {int scale = 12, String angleUnit = 'rad'}) {
   final ast = Parser(const Tokenizer().tokenize(s)).parse();
@@ -23,10 +22,7 @@ void main() {
   });
 
   test('G-MAT-005: sqrt(2) scale 20 eksak', () {
-    expect(
-      evalExpr('sqrt(2)', scale: 20).toString(),
-      '1.41421356237309504880',
-    );
+    expect(evalExpr('sqrt(2)', scale: 20).toString(), '1.41421356237309504880');
   });
 
   test('presedensi: -2^2 = -4; 10/-1*-2 = 20; 2^3^2 = 512', () {
@@ -97,5 +93,11 @@ void main() {
       evalExpr('exp(1)', scale: 14).toString(),
       startsWith('2.718281828459'),
     );
+  });
+
+  test('tanh aman overflow (|x| besar -> ±1, bukan galat domain)', () {
+    expect(evalExpr('tanh(400)').toString(), startsWith('1'));
+    expect(evalExpr('tanh(-400)').toString(), startsWith('-1'));
+    expect(evalExpr('tanh(0)').toString(), '0');
   });
 }

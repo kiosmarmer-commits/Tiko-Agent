@@ -104,11 +104,11 @@ final class Tokenizer {
         ')' => TokenKind.rparen,
         ',' => TokenKind.comma,
         _ => throw CalcException(
-            CalcErrorCodes.syntax,
-            "Karakter tidak dikenal '$c'",
-            position: start,
-            hint: 'gunakan karakter ASCII (angka lebar penuh tidak didukung)',
-          ),
+          CalcErrorCodes.syntax,
+          "Karakter tidak dikenal '$c'",
+          position: start,
+          hint: 'gunakan karakter ASCII (angka lebar penuh tidak didukung)',
+        ),
       };
       tokens.add(Token(kind, c, start));
       i++;

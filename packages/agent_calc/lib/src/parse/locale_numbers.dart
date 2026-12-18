@@ -22,13 +22,16 @@ final class LocaleNumbers {
     caseSensitive: false,
   );
 
-  static final RegExp _numberToken =
-      RegExp(r'\d[\d.,]*(?:[eE][+-]?\d+)?');
+  static final RegExp _numberToken = RegExp(r'\d[\d.,]*(?:[eE][+-]?\d+)?');
 
   static const Map<String, int> _shifts = {
-    'rb': 3, 'ribu': 3, 'k': 3,
-    'jt': 6, 'juta': 6,
-    'miliar': 9, 'milyar': 9,
+    'rb': 3,
+    'ribu': 3,
+    'k': 3,
+    'jt': 6,
+    'juta': 6,
+    'miliar': 9,
+    'milyar': 9,
     'triliun': 12,
   };
 
@@ -48,11 +51,11 @@ final class LocaleNumbers {
       final m = _suffix.firstMatch(out);
       if (m == null) return out;
       final value = classify(m.group(1)!, locale: locale);
-      final shifted =
-          value.shift10(_shifts[m.group(3)!.toLowerCase()]!).normalized;
-      out = out.substring(0, m.start) +
-          shifted.toString() +
-          out.substring(m.end);
+      final shifted = value
+          .shift10(_shifts[m.group(3)!.toLowerCase()]!)
+          .normalized;
+      out =
+          out.substring(0, m.start) + shifted.toString() + out.substring(m.end);
     }
     return out;
   }
@@ -90,9 +93,7 @@ final class LocaleNumbers {
       return Dec.parse(plain.replaceAll('.', ''));
     }
     if (RegExp(r'^\d{1,3}(\.\d{3})+(,\d+)?$').hasMatch(plain)) {
-      return Dec.parse(
-        plain.replaceAll('.', '').replaceFirst(',', '.'),
-      );
+      return Dec.parse(plain.replaceAll('.', '').replaceFirst(',', '.'));
     }
     if (RegExp(r'^\d+,\d+$').hasMatch(plain)) {
       return Dec.parse(plain.replaceFirst(',', '.'));

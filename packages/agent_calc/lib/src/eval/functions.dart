@@ -19,8 +19,9 @@ final class CalcFunctions {
 
   static void _need(List<Dec> a, String name, int min, [int? max]) {
     if (a.length < min || (max != null && a.length > max)) {
-      final range =
-          max == null ? 'minimal $min' : (min == max ? '$min' : '$min-$max');
+      final range = max == null
+          ? 'minimal $min'
+          : (min == max ? '$min' : '$min-$max');
       throw CalcException(
         CalcErrorCodes.syntax,
         'Fungsi $name butuh $range argumen',
@@ -202,7 +203,8 @@ final class CalcFunctions {
     // DEC-OPEN-01 diputuskan: round() default half_up (kebiasaan sekolah);
     // varian eksplisit tersedia lewat round_half_even / round_half_up.
     'round': (a, _) => _round(a, 'round', RoundingMode.halfUp),
-    'round_half_even': (a, _) => _round(a, 'round_half_even', RoundingMode.halfEven),
+    'round_half_even': (a, _) =>
+        _round(a, 'round_half_even', RoundingMode.halfEven),
     'round_half_up': (a, _) => _round(a, 'round_half_up', RoundingMode.halfUp),
     'min': (a, _) {
       _need(a, 'min', 1);
@@ -226,11 +228,9 @@ final class CalcFunctions {
     },
     'avg': (a, ctx) {
       _need(a, 'avg', 1);
-      return _sum(a).divide(
-        Dec.fromInt(a.length),
-        scale: ctx.scale,
-        mode: ctx.rounding,
-      );
+      return _sum(
+        a,
+      ).divide(Dec.fromInt(a.length), scale: ctx.scale, mode: ctx.rounding);
     },
     'pow': (a, ctx) {
       _need(a, 'pow', 2, 2);
@@ -337,8 +337,17 @@ final class CalcFunctions {
     'tanh': (a, ctx) {
       _need(a, 'tanh', 1, 1);
       final x = _d(a[0], 'tanh');
-      final e2 = math.exp(2 * x);
-      return _approx((e2 - 1) / (e2 + 1), ctx);
+      // |x| > 20: tanh sudah 1.0 pada presisi double — hitung langsung
+      // agar exp(2x) tidak meluap ke inf/inf = NaN (galat domain palsu).
+      final t = x > 20
+          ? 1.0
+          : x < -20
+          ? -1.0
+          : () {
+              final e2 = math.exp(2 * x);
+              return (e2 - 1) / (e2 + 1);
+            }();
+      return _approx(t, ctx);
     },
     'deg': (a, ctx) {
       _need(a, 'deg', 1, 1);
@@ -350,9 +359,7 @@ final class CalcFunctions {
     },
     'fact': (a, ctx) {
       _need(a, 'fact', 1, 1);
-      return Dec.fromBigInt(
-        factorial(_asInt(a[0], 'fact'), ctx.limits),
-      );
+      return Dec.fromBigInt(factorial(_asInt(a[0], 'fact'), ctx.limits));
     },
     'gcd': (a, _) {
       _need(a, 'gcd', 2, 2);
@@ -385,10 +392,7 @@ final class CalcFunctions {
     'mod': (a, _) {
       _need(a, 'mod', 2, 2);
       if (a[1].isZero) {
-        throw const CalcException(
-          CalcErrorCodes.divZero,
-          'Modulo dengan nol',
-        );
+        throw const CalcException(CalcErrorCodes.divZero, 'Modulo dengan nol');
       }
       return a[0].remainderOf(a[1]);
     },
@@ -444,11 +448,7 @@ final class CalcFunctions {
     },
     'percentile': (a, ctx) {
       _need(a, 'percentile', 2);
-      return CalcStats.percentile(
-        a.sublist(0, a.length - 1),
-        a.last,
-        ctx,
-      );
+      return CalcStats.percentile(a.sublist(0, a.length - 1), a.last, ctx);
     },
     // TASK-CALC-18..20: tanggal sipil (CivilDate).
     'date_diff': (a, _) {
@@ -480,10 +480,7 @@ final class CalcFunctions {
       _need(a, 'is_leap_year', 1, 1);
       final y = _asInt(a[0], 'is_leap_year');
       if (y < 1 || y > 9999) {
-        throw const CalcException(
-          CalcErrorCodes.domain,
-          'Tahun harus 1..9999',
-        );
+        throw const CalcException(CalcErrorCodes.domain, 'Tahun harus 1..9999');
       }
       return Dec.fromInt(CivilDate.isLeap(y) ? 1 : 0);
     },
@@ -492,10 +489,7 @@ final class CalcFunctions {
       final y = _asInt(a[0], 'days_in_month');
       final m = _asInt(a[1], 'days_in_month');
       if (y < 1 || y > 9999) {
-        throw const CalcException(
-          CalcErrorCodes.domain,
-          'Tahun harus 1..9999',
-        );
+        throw const CalcException(CalcErrorCodes.domain, 'Tahun harus 1..9999');
       }
       return Dec.fromInt(CivilDate.daysInMonth(y, m));
     },
