@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+int _tmpSeq = 0;
+
 /// Fase 44 — Proactive check-ins (paritas Grok Bot): bot proaktif menawarkan
 /// bantuan pada sesi yang idle melewati ambang, dipicu scheduler/tick
 /// deterministik (tanpa LLM), default off via config.
@@ -170,7 +172,7 @@ class ProactiveCheckinEngine {
       }
       final f = File(_statePath);
       await f.parent.create(recursive: true);
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert({
         'saved_at': _now().toIso8601String(),
         'entries': [for (final e in entries) e.toJson()],

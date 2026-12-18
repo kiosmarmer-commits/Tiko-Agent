@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 /// Penyimpanan token OAuth Nous Portal (RFC 8628) hasil `tiko portal login`.
 ///
 /// Mirip [ApiTokenStore]: file disimpan di direktori data runtime, tidak
@@ -21,7 +23,7 @@ class PortalTokenStore {
     final directory = Directory(dataDir);
     await directory.create(recursive: true);
     final target = File(pathFor(dataDir));
-    final temporary = File('${target.path}.tmp');
+    final temporary = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await temporary.writeAsString('$value\n', flush: true);
     if (!Platform.isWindows) {
       final result = await Process.run('chmod', ['600', temporary.path]);

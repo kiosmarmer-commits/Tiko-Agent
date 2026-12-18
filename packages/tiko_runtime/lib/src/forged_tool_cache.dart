@@ -23,6 +23,8 @@ import 'package:agent_tools/agent_tools.dart';
 
 import 'tool_package.dart';
 
+int _tmpSeq = 0;
+
 /// Laporan simpan cache.
 class ForgedToolCacheSaveReport {
   const ForgedToolCacheSaveReport({
@@ -125,7 +127,7 @@ class ForgedToolCache {
         defs: filtered,
       );
       final f = _manifestFile;
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       tmp.writeAsStringSync(
         const JsonEncoder.withIndent('  ').convert(manifest.toJson()),
         flush: true,

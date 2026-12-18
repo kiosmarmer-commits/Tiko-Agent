@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 /// Fase 40 — Review learnings queue (paritas Grok Bot "Review learnings"):
 /// pelajaran hasil interaksi bot diantrikan dan WAJIB disetujui owner
 /// sebelum masuk memori bot (`BotProfile.learnings`).
@@ -199,7 +201,7 @@ class ReviewLearningsStore {
     final payload = jsonEncode({
       'proposals': _items.values.map((e) => e.toJson()).toList(),
     });
-    final tmp = File('$path.tmp');
+    final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString(payload);
     await tmp.rename(path);
   }

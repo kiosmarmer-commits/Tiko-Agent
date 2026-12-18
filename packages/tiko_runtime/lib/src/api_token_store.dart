@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 /// Stores the local daemon API credential outside the YAML config.
 ///
 /// The file is intentionally kept in the runtime data directory, not logged,
@@ -20,7 +22,7 @@ class ApiTokenStore {
     final directory = Directory(dataDir);
     await directory.create(recursive: true);
     final target = File(pathFor(dataDir));
-    final temporary = File('${target.path}.tmp');
+    final temporary = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await temporary.writeAsString('$value\n', flush: true);
     if (!Platform.isWindows) {
       final result = await Process.run('chmod', ['600', temporary.path]);

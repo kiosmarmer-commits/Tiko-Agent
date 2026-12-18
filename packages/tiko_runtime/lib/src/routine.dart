@@ -6,6 +6,8 @@ import 'package:agent_core/agent_core.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 /// Fase 38 — Routines (paritas Grok Bot "observe → retain → rerun"): langkah
 /// tool-call yang sukses direkam menjadi resep deterministik yang bisa
 /// dijalankan ulang tanpa LLM.
@@ -314,7 +316,7 @@ class RoutineStore {
     final dir = Directory(routinesDir);
     if (!await dir.exists()) await dir.create(recursive: true);
     final target = File(p.join(routinesDir, '${recipe.id}.json'));
-    final tmp = File('${target.path}.tmp');
+    final tmp = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(recipe.toJson()),
     );

@@ -119,7 +119,7 @@ class BotTeamStore {
     final dir = Directory(teamsDir);
     if (!await dir.exists()) await dir.create(recursive: true);
     final target = File(p.join(teamsDir, '${doc.id}.json'));
-    final tmp = File('${target.path}.tmp');
+    final tmp = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
     await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(doc.toJson()),
     );
@@ -141,7 +141,7 @@ class BotTeamStore {
     if (!await dir.exists()) await dir.create(recursive: true);
     final name = '${report['run_id']}';
     final target = File(p.join(runsDir, '$name.json'));
-    final tmp = File('${target.path}.tmp');
+    final tmp = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
     await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(report),
     );
@@ -720,7 +720,7 @@ class TeamLedgerStore {
   bool save(Map<String, dynamic> data) {
     try {
       final target = File(path);
-      final tmp = File('${target.path}.tmp');
+      final tmp = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
       tmp.parent.createSync(recursive: true);
       tmp.writeAsStringSync(jsonEncode(data));
       tmp.renameSync(target.path);

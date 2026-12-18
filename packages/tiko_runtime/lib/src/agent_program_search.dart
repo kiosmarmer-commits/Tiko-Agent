@@ -180,7 +180,7 @@ class AgentProgramArchive {
     try {
       final f = File(path);
       if (!f.parent.existsSync()) f.parent.createSync(recursive: true);
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
       tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
         'schema': 'tiko-agent-program-archive/1',
         'programs': [for (final p in _programs) p.toJson()],

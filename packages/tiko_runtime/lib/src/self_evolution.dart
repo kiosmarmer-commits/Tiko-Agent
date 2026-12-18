@@ -10,6 +10,8 @@ import 'dgm_archive.dart';
 import 'event_bus.dart';
 import 'reflection_loop.dart';
 
+int _tmpSeq = 0;
+
 /// Deterministic, always-available reward for one task trajectory (B4).
 ///
 /// Weights: outcome success 0.6, tool cleanliness 0.25, user feedback 0.15.
@@ -22,8 +24,9 @@ double computeDeterministicReward({
   required int toolCalls,
   bool? feedback,
 }) {
-  final errorRatio =
-      toolCalls == 0 ? 0.0 : (errorCount / toolCalls).clamp(0.0, 1.0);
+  final errorRatio = toolCalls == 0
+      ? 0.0
+      : (errorCount / toolCalls).clamp(0.0, 1.0);
   final feedbackScore = feedback == null ? 0.5 : (feedback ? 1.0 : 0.0);
   return 0.6 * (success ? 1.0 : 0.0) +
       0.25 * (1.0 - errorRatio) +
@@ -45,13 +48,14 @@ class TrajectoryRecord {
     double? deterministicReward,
     this.judgeScore,
     this.judgeReason,
-  }) : deterministicReward = deterministicReward ??
-            computeDeterministicReward(
-              success: success,
-              errorCount: errorCount,
-              toolCalls: toolCalls.length,
-              feedback: feedback,
-            );
+  }) : deterministicReward =
+           deterministicReward ??
+           computeDeterministicReward(
+             success: success,
+             errorCount: errorCount,
+             toolCalls: toolCalls.length,
+             feedback: feedback,
+           );
 
   final String id;
   final DateTime createdAt;
@@ -93,19 +97,19 @@ class TrajectoryRecord {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'at': createdAt.toIso8601String(),
-        'session': sessionId,
-        'success': success,
-        'task': task,
-        if (skillSlug != null) 'skill': skillSlug,
-        'tools': toolCalls,
-        'errors': errorCount,
-        if (feedback != null) 'feedback': feedback,
-        'det': deterministicReward,
-        if (judgeScore != null) 'judge': judgeScore,
-        if (judgeReason != null) 'judge_reason': judgeReason,
-      };
+    'id': id,
+    'at': createdAt.toIso8601String(),
+    'session': sessionId,
+    'success': success,
+    'task': task,
+    if (skillSlug != null) 'skill': skillSlug,
+    'tools': toolCalls,
+    'errors': errorCount,
+    if (feedback != null) 'feedback': feedback,
+    'det': deterministicReward,
+    if (judgeScore != null) 'judge': judgeScore,
+    if (judgeReason != null) 'judge_reason': judgeReason,
+  };
 
   factory TrajectoryRecord.fromJson(Map<String, dynamic> json) =>
       TrajectoryRecord(
@@ -160,7 +164,9 @@ class TrajectoryLedger {
         if (trimmed.isEmpty) continue;
         try {
           _records.add(
-            TrajectoryRecord.fromJson(jsonDecode(trimmed) as Map<String, dynamic>),
+            TrajectoryRecord.fromJson(
+              jsonDecode(trimmed) as Map<String, dynamic>,
+            ),
           );
         } catch (_) {
           // Skip malformed lines; a torn JSONL tail must not break startup.
@@ -215,7 +221,9 @@ class TrajectoryLedger {
   Future<void> _rewrite() async {
     final f = File(path);
     await f.parent.create(recursive: true);
-    final tmp = File('$path.tmp');
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     await tmp.writeAsString(
       '${_records.map((r) => jsonEncode(r.toJson())).join('\n')}\n',
     );
@@ -435,23 +443,24 @@ class SelfEvolutionEngine {
     EventBus? events,
     this.config = const EvolutionConfig(),
     DgmVariantArchive? injectedVariantArchive,
-  })  : _events = events,
-        _judge = llmProvider == null
-            ? null
-            : SelfRewardJudge(
-                llmProvider: llmProvider,
-                maxPerDay: config.maxJudgePerDay,
-              ),
-        _ledger = TrajectoryLedger(
-          path: p.join(dataDir, 'evolution', 'ledger.jsonl'),
-          maxRecords: config.ledgerMaxRecords,
-          autoPersist: false,
-        ),
-        variantArchive = injectedVariantArchive ??
-            DgmVariantArchive(
-              path: p.join(dataDir, 'evolution', 'variant_archive.json'),
-              maxVariants: config.archiveMaxVariants,
-            ) {
+  }) : _events = events,
+       _judge = llmProvider == null
+           ? null
+           : SelfRewardJudge(
+               llmProvider: llmProvider,
+               maxPerDay: config.maxJudgePerDay,
+             ),
+       _ledger = TrajectoryLedger(
+         path: p.join(dataDir, 'evolution', 'ledger.jsonl'),
+         maxRecords: config.ledgerMaxRecords,
+         autoPersist: false,
+       ),
+       variantArchive =
+           injectedVariantArchive ??
+           DgmVariantArchive(
+             path: p.join(dataDir, 'evolution', 'variant_archive.json'),
+             maxVariants: config.archiveMaxVariants,
+           ) {
     variantArchive.load();
     _loadState();
   }
@@ -489,16 +498,20 @@ class SelfEvolutionEngine {
       if (!f.existsSync()) return;
       final json = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
       _totalRounds = json['total_rounds'] as int? ?? 0;
-      for (final e in (json['judge_used'] as Map<String, dynamic>? ?? {}).entries) {
+      for (final e
+          in (json['judge_used'] as Map<String, dynamic>? ?? {}).entries) {
         _judgeUsedByDay[e.key] = e.value as int? ?? 0;
       }
       for (final e
           in (json['quarantined'] as Map<String, dynamic>? ?? {}).entries) {
         _quarantinedByDay[e.key] = e.value as int? ?? 0;
       }
-      for (final e in (json['bandits'] as Map<String, dynamic>? ?? {}).entries) {
+      for (final e
+          in (json['bandits'] as Map<String, dynamic>? ?? {}).entries) {
         if (e.value is! Map<String, dynamic>) continue;
-        _bandits[e.key] = SkillBanditStats.fromJson(e.value as Map<String, dynamic>);
+        _bandits[e.key] = SkillBanditStats.fromJson(
+          e.value as Map<String, dynamic>,
+        );
       }
       _judge?.setUsedToday(_judgeUsedByDay[_todayKey()] ?? 0);
     } catch (_) {
@@ -511,15 +524,19 @@ class SelfEvolutionEngine {
       final dir = Directory(p.join(dataDir, 'evolution'));
       if (!dir.existsSync()) dir.createSync(recursive: true);
       final f = File(p.join(dataDir, 'evolution', 'state.json'));
-      final tmp = File('${f.path}.tmp');
-      tmp.writeAsStringSync(jsonEncode({
-        'total_rounds': _totalRounds,
-        'judge_used': _judgeUsedByDay,
-        'quarantined': _quarantinedByDay,
-        'bandits': {
-          for (final e in _bandits.entries) e.key: e.value.toJson(),
-        },
-      }));
+      final tmp = File(
+        '${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+      );
+      tmp.writeAsStringSync(
+        jsonEncode({
+          'total_rounds': _totalRounds,
+          'judge_used': _judgeUsedByDay,
+          'quarantined': _quarantinedByDay,
+          'bandits': {
+            for (final e in _bandits.entries) e.key: e.value.toJson(),
+          },
+        }),
+      );
       tmp.renameSync(f.path);
     } catch (_) {
       // State persistence is best-effort; the ledger remains the source of
@@ -620,7 +637,15 @@ class SelfEvolutionEngine {
         for (final r in _ledger.records) {
           if (judged >= budget) break;
           if (!r.isAmbiguous || r.judgeScore != null) continue;
-          final verdict = await judge.judge(r);
+          final (double, String)? verdict;
+          try {
+            verdict = await judge.judge(r);
+          } catch (_) {
+            // best-effort: kegagalan LLM judge (jaringan/provider) tidak
+            // boleh membatalkan seluruh pass konsolidasi di tengah jalan
+            // (bandit recompute, quarantine, dan persist akan terlewat).
+            break;
+          }
           if (verdict == null) break;
           r.judgeScore = verdict.$1;
           r.judgeReason = verdict.$2;
@@ -651,6 +676,11 @@ class SelfEvolutionEngine {
         'records': _ledger.length,
         'skills_tracked': _bandits.length,
       });
+    } catch (e) {
+      // Kontrak kelas: "consolidate swallows its own errors" — pass
+      // berjalan dari Timer.periodic via unawaited, throw di sini menjadi
+      // unhandled async error dan membatalkan persist/recompute.
+      _events?.emit('evolution.consolidate_error', {'error': e.toString()});
     } finally {
       _consolidating = false;
     }
@@ -751,7 +781,8 @@ class SelfEvolutionEngine {
           reason: 'rolled_back',
           parentId: candidate.id,
           body: previousBody,
-          note: 'dipulihkan dari varian ${candidate.id} '
+          note:
+              'dipulihkan dari varian ${candidate.id} '
               '(mean ${candidate.meanReward.toStringAsFixed(2)})',
         );
       } catch (_) {
@@ -759,7 +790,8 @@ class SelfEvolutionEngine {
       }
       reflectionEngine?.recordCorrectiveLesson(
         trigger: 'skill $slug mengalami regresi',
-        insight: 'varian arsip ${candidate.id} unggul '
+        insight:
+            'varian arsip ${candidate.id} unggul '
             '(${candidate.meanReward.toStringAsFixed(2)} vs '
             '${stats.mean.toStringAsFixed(2)})',
         action: 'skill dipulihkan ke varian arsip; pantau status trial',
@@ -823,7 +855,8 @@ class SelfEvolutionEngine {
       }
       reflectionEngine?.recordCorrectiveLesson(
         trigger: 'skill $slug gagal berulang',
-        insight: 'skill $slug memiliki reward rata-rata '
+        insight:
+            'skill $slug memiliki reward rata-rata '
             '${stats.mean.toStringAsFixed(2)} dari ${stats.count} pemakaian',
         action: 'perbaiki atau tulis ulang skill sebelum dipromosikan ulang',
         sessionId: 'evolution',

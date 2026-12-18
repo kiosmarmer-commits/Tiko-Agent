@@ -13,6 +13,8 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 final RegExp _unsafePathChars = RegExp(r'[^A-Za-z0-9_.\-]');
 
 /// Menyimpan satu snapshot surface A2UI: perwakilan file di disk.
@@ -114,7 +116,7 @@ class A2uiToolBridge {
   void _persistIndex() {
     try {
       _rootDir.createSync(recursive: true);
-      final tmp = File('$_indexPath.tmp');
+      final tmp = File('$_indexPath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       tmp.writeAsStringSync(jsonEncode({
         'items': _index.values
             .map((r) => r.toJson(
@@ -208,7 +210,7 @@ class A2uiToolBridge {
     try {
       final file = File(_fileFor(sessionKey, surface.surfaceId));
       file.parent.createSync(recursive: true);
-      final tmp = File('${file.path}.tmp');
+      final tmp = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       tmp.writeAsStringSync(
           const JsonEncoder.withIndent('  ').convert(record.renderBody));
       tmp.renameSync(file.path);

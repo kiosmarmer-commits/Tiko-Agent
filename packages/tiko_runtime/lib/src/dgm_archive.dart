@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+int _tmpSeq = 0;
+
 /// F26 — Arsip varian gaya DGM (Darwin Gödel Machine, arXiv 2505.22954)
 /// untuk self-evolution Tiko.
 ///
@@ -137,7 +139,7 @@ class DgmVariantArchive {
       final f = File(path);
       final dir = f.parent;
       if (!dir.existsSync()) dir.createSync(recursive: true);
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
         'schema': 'tiko-dgm-variant-archive/1',
         'variants': [for (final v in _variants) v.toJson()],

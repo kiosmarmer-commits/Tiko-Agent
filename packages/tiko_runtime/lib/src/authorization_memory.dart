@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 /// Fase 39 — AuthorizationMemory (paritas Grok Bot "smarter approvals"):
 /// mengingat aksi (tool + hash argumen) yang sudah disetujui pengguna agar
 /// approval yang sama tidak ditanyakan berulang dalam jendela TTL.
@@ -263,7 +265,7 @@ class AuthorizationMemory {
     final payload = jsonEncode({
       'entries': _entries.map((e) => e.toJson()).toList(),
     });
-    final tmp = File('$path.tmp');
+    final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString(payload);
     await tmp.rename(path);
   }

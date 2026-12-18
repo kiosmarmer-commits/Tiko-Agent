@@ -2,6 +2,8 @@ library;
 
 import 'dart:io';
 
+int _tmpSeq = 0;
+
 /// R5 config migrations (docs/26 §6): framework versi skema `agent.yaml`.
 ///
 /// - Config tanpa `schema_version:` = versi 0 (config lama pra-skema).
@@ -63,7 +65,7 @@ List<String> migrateConfigFile(String path) {
   }
   final (migrated, applied) = result;
   if (applied.isEmpty) return applied;
-  final tmp = File('$path.tmp');
+  final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
   tmp.writeAsStringSync(migrated);
   tmp.renameSync(path);
   return applied;

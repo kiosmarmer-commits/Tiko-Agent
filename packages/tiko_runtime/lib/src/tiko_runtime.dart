@@ -95,6 +95,7 @@ import 'onboarding.dart';
 import 'character_card.dart';
 import 'team_tool.dart';
 
+
 part 'tiko_runtime_internals.dart';
 part 'code_loop.dart';
 part 'bot_team.dart';
@@ -134,6 +135,9 @@ part 'memory_explorer.dart';
 part 'learning_loop.dart';
 part 'tool_ops.dart';
 part 'env_manifest.dart';
+
+/// Counter nama tmp unik bersama untuk part files library ini.
+int _runtimeTmpSeq = 0;
 
 const tikoVersion = '0.3.0';
 
