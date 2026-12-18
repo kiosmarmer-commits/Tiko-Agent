@@ -37,11 +37,11 @@ class HolographicMemoryProvider implements MemoryProvider {
       .where((t) => t.isNotEmpty)
       .toList();
 
-  /// Vektor acak deterministik untuk satu token: LCG seeded dari hash
-  /// token — proses ulang hasilnya identik, sehingga persisten tanpa
-  /// menyimpan vektor.
+  /// Vektor acak deterministik untuk satu token: LCG seeded dari FNV-1a —
+  /// hash stabil antar proses (String.hashCode Dart berubah tiap run,
+  /// sehingga vektor tidak dapat direproduksi setelah restart).
   List<double> _tokenVector(String token) {
-    var seed = token.hashCode & 0x7fffffff;
+    var seed = _hashStabil(token);
     final vec = List<double>.filled(dimensions, 0.0);
     for (var i = 0; i < dimensions; i++) {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -50,6 +50,16 @@ class HolographicMemoryProvider implements MemoryProvider {
     }
     final norm = math.sqrt(dimensions);
     return [for (final v in vec) v / norm];
+  }
+
+  /// FNV-1a 32-bit atas kode UTF-16, disamarkan ke 31 bit positif.
+  static int _hashStabil(String token) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < token.length; i++) {
+      h ^= token.codeUnitAt(i);
+      h = (h * 0x01000193) & 0x7fffffff;
+    }
+    return h;
   }
 
   List<double> _encode(String text) {

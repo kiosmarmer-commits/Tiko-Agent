@@ -35,7 +35,7 @@ void main() {
     test('search memberi peringkat rekaman dengan token paling cocok',
         () async {
       final p = HolographicMemoryProvider(
-          path: '${dir.path}/holo.json', dimensions: 128);
+          path: '${dir.path}/holo.json', dimensions: 4096);
       await p.upsert(rec('1', 'deploy aplikasi flutter ke server produksi'));
       await p.upsert(rec('2', 'resep kue cokelat dengan mentega'));
       await p.upsert(rec('3', 'deploy pipeline staging otomatis'));
@@ -48,7 +48,7 @@ void main() {
 
     test('query tanpa token relevan tidak mengembalikan apa pun', () async {
       final p = HolographicMemoryProvider(
-          path: '${dir.path}/holo.json', dimensions: 64);
+          path: '${dir.path}/holo.json', dimensions: 4096);
       await p.upsert(rec('1', 'resep kue cokelat'));
       expect(await p.search('blockchain quantum', k: 5), isEmpty);
     });
