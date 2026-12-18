@@ -264,7 +264,7 @@ class TrainingDatasetBuilder {
 
     await Directory(p.dirname(outPath)).create(recursive: true);
     final datasetFile = File(outPath);
-    final tmp = File('$outPath.tmp');
+    final tmp = File('$outPath.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
     await tmp.writeAsString(
       rows.isEmpty ? '' : '${rows.join('\n')}\n',
     );
@@ -297,7 +297,7 @@ class TrainingDatasetBuilder {
       'previous_sha256': previousSha256,
       'consent_scopes': consent.scopes,
     };
-    final tmpManifest = File('$manifestPath.tmp');
+    final tmpManifest = File('$manifestPath.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
     await tmpManifest.writeAsString(
       const JsonEncoder.withIndent('  ').convert(manifest),
     );

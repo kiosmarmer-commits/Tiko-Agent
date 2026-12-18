@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+int _tmpSeq = 0;
+
 /// Jurnal eksekusi tool yang durabel (A1, docs/35 §2): append-only JSONL
 /// per tool-call dengan pasangan `begin`/`end` ala durable execution
 /// (Temporal/Inngest, 2025–2026). Bila daemon crash di tengah eksekusi tool,
@@ -98,7 +100,8 @@ class TurnJournal {
     try {
       final keep =
           _readAll().skip(_readAll().length ~/ 2).toList(growable: false);
-      final tmp = '$path.tmp';
+      final tmp =
+        '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp';
       File(tmp).writeAsStringSync(
         [for (final e in keep) jsonEncode(e.toJson())].join('\n'),
         flush: true,

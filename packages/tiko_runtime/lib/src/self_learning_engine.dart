@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 
 import 'ab_skill_trial.dart';
 
+int _tmpSeq = 0;
+
 /// Represents a single turn in a conversation.
 /// Used internally by the self-learning engine to track conversation state.
 class ConversationTurn {
@@ -297,7 +299,7 @@ class SelfLearningEngine {
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }
-      final tmp = File('${_statsFile.path}.tmp');
+      final tmp = File('${_statsFile.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       await tmp.writeAsString(jsonEncode({
         'session_stats': {
           for (final entry in _sessionStats.entries) entry.key: entry.value.toJson(),

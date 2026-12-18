@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+int _tmpSeq = 0;
+
 /// Mission Control (swarm mode) — registri live run orkestra tim di dalam
 /// satu proses runtime. Memberi snapshot status per-node untuk UI/REST tanpa
 /// membaca file laporan, dan menjadi titik pembatalan kooperatif per run.
@@ -163,7 +165,7 @@ class SwarmControl {
     if (path == null || path.isEmpty) return;
     try {
       final file = File(path);
-      final tmp = File('$path.tmp');
+      final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       final parent = file.parent;
       if (!parent.existsSync()) parent.createSync(recursive: true);
       tmp.writeAsStringSync(

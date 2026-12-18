@@ -6,6 +6,8 @@ import 'package:yaml/yaml.dart';
 
 import 'tiko_config.dart';
 
+int _tmpSeq = 0;
+
 /// Atomic config revisions with history/diff/rollback (PRD).
 class ConfigStore {
   ConfigStore({required this.configPath, required this.revisionsDir});
@@ -180,7 +182,7 @@ class ConfigStore {
     required String note,
   }) async {
     final yamlOut = _toYaml(map);
-    final tmp = File('$configPath.set.tmp');
+    final tmp = File('$configPath.set.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString(yamlOut);
     final (_, issues) = TikoConfig.load(tmp.path);
     if (issues.any((i) => i.fatal)) {

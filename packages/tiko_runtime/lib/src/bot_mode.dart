@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 /// Persona bot persisten per chat (Hermes-parity): setiap bot punya nama,
 /// prompt persona, model opsional, dan greeting — tersimpan sebagai file
 /// JSON di `<dataDir>/bots/<id>.json`, binding sesi di
@@ -278,7 +280,7 @@ class BotStore {
     final dir = Directory(botsDir);
     if (!await dir.exists()) await dir.create(recursive: true);
     final target = File(p.join(botsDir, '${profile.id}.json'));
-    final tmp = File('${target.path}.tmp');
+    final tmp = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(profile.toJson()),
     );
@@ -289,7 +291,7 @@ class BotStore {
     final dir = Directory(botsDir);
     if (!await dir.exists()) await dir.create(recursive: true);
     final target = File(bindingsPath);
-    final tmp = File('$bindingsPath.tmp');
+    final tmp = File('$bindingsPath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString(const JsonEncoder.withIndent('  ')
         .convert(Map<String, String>.from(_bindings)));
     await tmp.rename(target.path);

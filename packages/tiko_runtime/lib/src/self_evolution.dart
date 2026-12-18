@@ -10,6 +10,8 @@ import 'dgm_archive.dart';
 import 'event_bus.dart';
 import 'reflection_loop.dart';
 
+int _tmpSeq = 0;
+
 /// Deterministic, always-available reward for one task trajectory (B4).
 ///
 /// Weights: outcome success 0.6, tool cleanliness 0.25, user feedback 0.15.
@@ -215,7 +217,7 @@ class TrajectoryLedger {
   Future<void> _rewrite() async {
     final f = File(path);
     await f.parent.create(recursive: true);
-    final tmp = File('$path.tmp');
+    final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString(
       '${_records.map((r) => jsonEncode(r.toJson())).join('\n')}\n',
     );
@@ -511,7 +513,7 @@ class SelfEvolutionEngine {
       final dir = Directory(p.join(dataDir, 'evolution'));
       if (!dir.existsSync()) dir.createSync(recursive: true);
       final f = File(p.join(dataDir, 'evolution', 'state.json'));
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       tmp.writeAsStringSync(jsonEncode({
         'total_rounds': _totalRounds,
         'judge_used': _judgeUsedByDay,

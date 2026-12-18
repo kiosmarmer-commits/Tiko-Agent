@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'config_store.dart';
 import 'tiko_config.dart';
 
+int _tmpSeq = 0;
+
 /// Collected onboarding answers: pure data, no I/O. Secrets live in [env]
 /// and are never written into the YAML config — the config references them
 /// as SecretRef `env:<VAR>` (fail-closed convention of [TikoConfig]).
@@ -248,7 +250,7 @@ abstract final class OnboardingWizard {
   static Future<void> _writeSecretFile(String target, String content) async {
     final directory = Directory(p.dirname(target));
     await directory.create(recursive: true);
-    final temporary = File('$target.tmp');
+    final temporary = File('$target.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await temporary.writeAsString(content, flush: true);
     if (!Platform.isWindows) {
       final result = await Process.run('chmod', ['600', temporary.path]);

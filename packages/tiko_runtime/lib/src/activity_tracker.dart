@@ -134,7 +134,7 @@ class ActivityTracker {
       _records.values.map((e) => jsonEncode(e.toJson())).join('\n'),
     );
     if (buffer.isNotEmpty) buffer.write('\n');
-    final tmp = File('${file.path}.tmp');
+    final tmp = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
     await tmp.writeAsString(buffer.toString(), flush: true);
     try {
       await tmp.rename(file.path);

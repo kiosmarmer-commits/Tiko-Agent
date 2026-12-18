@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+int _tmpSeq = 0;
+
 /// Fase 47 — Automatic curriculum (paritas paper Voyager): kurikulum latihan
 /// skill bertahap yang dibangun deterministik dari hasil benchmark (EVAL-02)
 /// — skill terlemah didahulukan, level naik hanya lewat hasil verifikasi.
@@ -100,7 +102,7 @@ class CurriculumStore {
       }
       final f = File(path);
       await f.parent.create(recursive: true);
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert({
         'lessons': [for (final l in list) l.toJson()],
       }));

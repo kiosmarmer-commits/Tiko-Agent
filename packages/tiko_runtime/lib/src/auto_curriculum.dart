@@ -5,6 +5,8 @@ import 'package:agent_core/agent_core.dart';
 
 import 'self_evolution.dart';
 
+int _tmpSeq = 0;
+
 /// F28 — kurikulum otomatis ala Voyager (arXiv 2305.16291): agent
 /// mengusulkan sendiri tugas latihan di **frontier kemampuannya** — tidak
 /// terlalu mudah (membosankan, tidak menghasilkan sinyal) dan tidak terlalu
@@ -154,7 +156,7 @@ class FrontierCurriculum {
     try {
       final f = File(path);
       if (!f.parent.existsSync()) f.parent.createSync(recursive: true);
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
         'schema': 'tiko-frontier-curriculum/1',
         'tasks': [for (final t in _tasks) t.toJson()],

@@ -7,6 +7,8 @@ import 'package:agent_core/agent_core.dart';
 
 import 'cross_process_lock.dart';
 
+int _tmpSeq = 0;
+
 /// Kanban states for durable multi-process task dispatch.
 enum KanbanState { backlog, doing, done, failed }
 
@@ -102,7 +104,8 @@ class KanbanBoard {
   Future<void> _write(Map<String, dynamic> data) async {
     final file = File(filePath);
     await file.parent.create(recursive: true);
-    final tmp = '$filePath.tmp';
+    final tmp =
+        '$filePath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp';
     await File(tmp).writeAsString(jsonEncode(data));
     await File(tmp).rename(filePath);
   }

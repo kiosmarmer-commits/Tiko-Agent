@@ -121,7 +121,7 @@ class TrainingConsentLedger {
   Future<void> _persist() async {
     final file = File(_path);
     await file.parent.create(recursive: true);
-    final tmp = File('$_path.tmp');
+    final tmp = File('$_path.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp');
     final orderedScopes = <String, bool>{
       for (final scope in knownScopes.toList()..sort())
         scope: _scopes[scope] == true,

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 class ProfileStoreException implements Exception {
   ProfileStoreException(this.message);
 
@@ -157,7 +159,7 @@ class ProfileStore {
       'active': registry.active,
       'profiles': ordered.map((e) => e.toJson()).toList(),
     });
-    final tmp = File('$registryPath.tmp');
+    final tmp = File('$registryPath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
     await tmp.writeAsString('$payload\n', flush: true);
     await tmp.rename(registryPath);
   }

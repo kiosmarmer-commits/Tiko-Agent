@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 
 import 'cross_process_lock.dart';
 
+int _tmpSeq = 0;
+
 enum ApprovalState { pending, approved, denied, expired }
 
 /// Immutable-in-practice request persisted by the single approval broker.
@@ -206,7 +208,7 @@ class ApprovalBroker {
     final operation = _saveTail.catchError((_) {}).then((_) async {
       await File(path).parent.create(recursive: true);
       final values = _items.values.map((e) => e.toJson()).toList();
-      final tmp = File('$path.tmp');
+      final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       await tmp.writeAsString(
         const JsonEncoder.withIndent('  ').convert(values),
         flush: true,

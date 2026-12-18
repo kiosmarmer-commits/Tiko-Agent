@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+int _tmpSeq = 0;
+
 /// Fase 48 — SOP templates (paritas paper MetaGPT): template Standard
 /// Operating Procedure deterministik yang menyusun role + langkah + validasi
 /// menjadi rencana kerja terstruktur; bisa dieksekusi lewat bot team
@@ -297,7 +299,7 @@ class SopStore {
       }
       final f = File(path);
       await f.parent.create(recursive: true);
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
       await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert({
         'templates': [for (final t in list) t.toJson()],
       }));

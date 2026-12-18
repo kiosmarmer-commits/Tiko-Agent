@@ -189,7 +189,8 @@ class ResearchRunStore {
   Future<void> _saveIndex() async {
     final dir = Directory(p.dirname(indexPath));
     await dir.create(recursive: true);
-    final tmp = '$indexPath.tmp';
+    final tmp =
+        '$indexPath.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp';
     await File(tmp).writeAsString(
       const JsonEncoder.withIndent(
         '  ',

@@ -62,7 +62,8 @@ class MissionRetentionStore {
     try {
       final file = File(persistPath);
       await Directory(p.dirname(persistPath)).create(recursive: true);
-      final tmp = '$persistPath.tmp';
+      final tmp =
+        '$persistPath.${DateTime.now().microsecondsSinceEpoch}.${_runtimeTmpSeq++}.tmp';
       await file.writeAsString(jsonEncode(_state), flush: true);
       await File(tmp).rename(persistPath);
     } catch (_) {
