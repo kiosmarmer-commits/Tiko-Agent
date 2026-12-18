@@ -312,14 +312,19 @@ class LayeredMemory {
     return out;
   }
 
-  /// Persists all entries as JSON at [path].
+  /// Persists all entries as JSON at [path] (atomic: tmp + rename).
   Future<void> save(String path) async {
     final f = File(path);
     await f.parent.create(recursive: true);
-    await f.writeAsString(jsonEncode({
-      'seq': _seq,
-      'entries': [for (final e in _entries.values) e.toJson()],
-    }));
+    final tmp = File('$path.tmp');
+    await tmp.writeAsString(
+      jsonEncode({
+        'seq': _seq,
+        'entries': [for (final e in _entries.values) e.toJson()],
+      }),
+      flush: true,
+    );
+    await tmp.rename(path);
   }
 
   /// Loads entries previously written by [save]. Corrupt files are ignored
