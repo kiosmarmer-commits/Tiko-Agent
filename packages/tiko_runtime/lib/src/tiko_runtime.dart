@@ -1520,6 +1520,15 @@ class TikoRuntime {
       ..register(MemorySearchTool(memory))
       ..register(MemoryAddTool(memory))
       ..register(HttpRequestTool(domainAllowlist: cfg.httpDomainAllowlist))
+      // Transfer file dua arah (docs/23 item transfer): unduh http/https ke
+      // workspace, FTP/FTPS, dan scp/sftp — semua fail-closed (SSRF, jail
+      // PathSafety, allowlist host) dan reuse guard yang dipakai
+      // http_request/webhook.
+      ..register(
+        DownloadFileTool(domainAllowlist: cfg.httpDomainAllowlist),
+      )
+      ..register(FtpTransferTool())
+      ..register(SshTransferTool(env: effectiveEnv))
       // G2 (docs/38): browser cloud portal dengan kredensial bundling;
       // bila tidak ada kredensial, parity wiring di bawah mendaftarkan
       // instans fail-closed default.
