@@ -146,6 +146,25 @@ void main() {
     expect(await store2.delete('rutin-persist'), isFalse);
   });
 
+  test('ROUTINE-5b: file JSON valid tapi bukan map dilewati tanpa memutus load', () async {
+    final store = RoutineStore(dataDir: dataDir);
+    await store.save(RoutineRecipe(
+      id: 'rutin-skip-bad',
+      name: 'SkipBad',
+      steps: [RoutineStep(tool: 'echo', args: {'text': 'x'})],
+      createdAt: DateTime.now().toUtc(),
+      updatedAt: DateTime.now().toUtc(),
+    ));
+    await File(p.join(dataDir, 'routines', 'bukan-map.json'))
+        .writeAsString('[1,2,3]');
+    await File(p.join(dataDir, 'routines', 'string.json'))
+        .writeAsString('"teks"');
+    final store2 = RoutineStore(dataDir: dataDir);
+    await store2.load();
+    expect(store2.get('rutin-skip-bad'), isNotNull);
+    expect(store2.list().length, 1);
+  });
+
   test('ROUTINE-6: tool routine — alur record → stop → run → delete',
       () async {
     final store = RoutineStore(dataDir: dataDir);
