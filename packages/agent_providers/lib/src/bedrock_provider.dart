@@ -30,12 +30,13 @@ class BedrockProvider implements LlmProvider {
     this.httpClient,
     this.requestTimeout,
     Capabilities? capabilities,
-  }) : capabilities = capabilities ??
-            const Capabilities(
-              toolCalling: true,
-              streaming: true,
-              maxContext: 200000,
-            );
+  }) : capabilities =
+           capabilities ??
+           const Capabilities(
+             toolCalling: true,
+             streaming: true,
+             maxContext: 200000,
+           );
 
   @override
   final String id;
@@ -135,7 +136,9 @@ class BedrockProvider implements LlmProvider {
   Uri get invokeStreamUri {
     final host = endpoint ?? 'bedrock-runtime.$region.amazonaws.com';
     final encoded = Uri.encodeComponent(model);
-    return Uri.parse('https://$host/model/$encoded/invoke-with-response-stream');
+    return Uri.parse(
+      'https://$host/model/$encoded/invoke-with-response-stream',
+    );
   }
 
   /// Streaming `invoke-with-response-stream`: framing eventstream biner sama
@@ -192,9 +195,7 @@ class BedrockProvider implements LlmProvider {
       Map<String, dynamic> chunk;
       try {
         final decoded = jsonDecode(utf8.decode(base64Decode(b64)));
-        chunk = decoded is Map<String, dynamic>
-            ? decoded
-            : <String, dynamic>{};
+        chunk = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
       } catch (e) {
         yield LlmError('eventstream: payload chunk tidak valid: $e');
         return;
@@ -206,7 +207,8 @@ class BedrockProvider implements LlmProvider {
           TokenUsage(
             prompt: (metrics['inputTokenCount'] as num?)?.toInt() ?? 0,
             completion: (metrics['outputTokenCount'] as num?)?.toInt() ?? 0,
-            total: ((metrics['inputTokenCount'] as num?)?.toInt() ?? 0) +
+            total:
+                ((metrics['inputTokenCount'] as num?)?.toInt() ?? 0) +
                 ((metrics['outputTokenCount'] as num?)?.toInt() ?? 0),
           ),
         );
@@ -294,8 +296,9 @@ class BedrockProvider implements LlmProvider {
           for (final t in tools.values) {
             Map<String, dynamic> args;
             try {
-              final decoded =
-                  t.json.isEmpty ? <String, dynamic>{} : jsonDecode(t.json.toString());
+              final decoded = t.json.isEmpty
+                  ? <String, dynamic>{}
+                  : jsonDecode(t.json.toString());
               args = decoded is Map<String, dynamic>
                   ? decoded
                   : <String, dynamic>{};
@@ -309,9 +312,8 @@ class BedrockProvider implements LlmProvider {
           }
           if (usage != null) yield LlmUsage(usage);
           yield LlmDone(
-            finishReason: stopReason ??
-                (payload['reason'] as String?) ??
-                'stop',
+            finishReason:
+                stopReason ?? (payload['reason'] as String?) ?? 'stop',
           );
           return;
       }
@@ -333,17 +335,20 @@ class BedrockProvider implements LlmProvider {
         system = (system == null) ? m.content : '$system\n${m.content}';
         continue;
       }
-      if (m.role == 'assistant' && m.toolCalls != null && m.toolCalls!.isNotEmpty) {
+      if (m.role == 'assistant' &&
+          m.toolCalls != null &&
+          m.toolCalls!.isNotEmpty) {
         messages.add({
           'role': 'assistant',
           'content': [
+            // Teks assistant sebelum tool call ikut dikirim — Converse
+            // menerima campuran blok text + toolUse; membuangnya
+            // menghilangkan konteks penalaran dari riwayat (paritas dengan
+            // adapter Anthropic).
+            if (m.content.isNotEmpty) {'text': m.content},
             for (final c in m.toolCalls!)
               {
-                'toolUse': {
-                  'toolUseId': c.id,
-                  'name': c.name,
-                  'input': c.args,
-                },
+                'toolUse': {'toolUseId': c.id, 'name': c.name, 'input': c.args},
               },
           ],
         });
@@ -385,9 +390,7 @@ class BedrockProvider implements LlmProvider {
           {'text': system},
         ],
       'messages': messages,
-      if (req.maxTokens != null ||
-          req.temperature != null ||
-          budget != null)
+      if (req.maxTokens != null || req.temperature != null || budget != null)
         'inferenceConfig': {
           if (req.maxTokens != null || budget != null)
             'maxTokens': effectiveMaxTokens,
@@ -421,11 +424,13 @@ class BedrockProvider implements LlmProvider {
   /// Converse (`auto`/`any`/`tool`). `none` tidak ada di Bedrock →
   /// null (field off wire; tools tetap terkirim, model bebas memilih).
   Object? _bedrockToolChoice(String choice) => switch (choice) {
-        'auto' => const {'auto': {}},
-        'required' => const {'any': {}},
-        'none' => null,
-        final name => {'tool': {'name': name}},
-      };
+    'auto' => const {'auto': {}},
+    'required' => const {'any': {}},
+    'none' => null,
+    final name => {
+      'tool': {'name': name},
+    },
+  };
 
   Stream<LlmEvent> _parseConverse(Map<String, dynamic> json) async* {
     final output = json['output'] as Map<String, dynamic>?;
@@ -461,8 +466,7 @@ class BedrockProvider implements LlmProvider {
     yield LlmDone(finishReason: json['stopReason'] as String? ?? 'stop');
   }
 
-  Map<String, String> _signedHeaders(Map<String, dynamic> body,
-      {Uri? uri}) {
+  Map<String, String> _signedHeaders(Map<String, dynamic> body, {Uri? uri}) {
     final now = DateTime.now().toUtc();
     final amzDate =
         '${now.year}${_pad(now.month)}${_pad(now.day)}T'
@@ -512,8 +516,10 @@ Map<String, String> awsSigV4PresignedQuery({
   };
   final sortedKeys = params.keys.toList()..sort();
   final canonicalQuery = sortedKeys
-      .map((k) =>
-          '${Uri.encodeQueryComponent(k)}=${Uri.encodeQueryComponent(params[k]!)}')
+      .map(
+        (k) =>
+            '${Uri.encodeQueryComponent(k)}=${Uri.encodeQueryComponent(params[k]!)}',
+      )
       .join('&');
   final canonicalRequest = [
     'GET',
@@ -535,20 +541,15 @@ Map<String, String> awsSigV4PresignedQuery({
   var signingKey = Uint8List.fromList(utf8.encode('AWS4$secretAccessKey'));
   for (final part in [dateStamp, region, service, 'aws4_request']) {
     signingKey = Uint8List.fromList(
-      crypto
-          .Hmac(crypto.sha256, signingKey)
-          .convert(utf8.encode(part))
-          .bytes,
+      crypto.Hmac(crypto.sha256, signingKey).convert(utf8.encode(part)).bytes,
     );
   }
-  final signature = crypto.Hmac(crypto.sha256, signingKey)
-      .convert(utf8.encode(stringToSign))
-      .toString();
+  final signature = crypto.Hmac(
+    crypto.sha256,
+    signingKey,
+  ).convert(utf8.encode(stringToSign)).toString();
 
-  return {
-    ...params,
-    'X-Amz-Signature': signature,
-  };
+  return {...params, 'X-Amz-Signature': signature};
 }
 
 /// Pure AWS Signature V4 signer (testable against fixed timestamps).
@@ -573,8 +574,9 @@ Map<String, String> awsSigV4Headers({
       'x-amz-security-token': sessionToken,
   };
   final signedHeaderKeys = headers.keys.toList()..sort();
-  final canonicalHeaders =
-      signedHeaderKeys.map((k) => '$k:${headers[k]}\n').join();
+  final canonicalHeaders = signedHeaderKeys
+      .map((k) => '$k:${headers[k]}\n')
+      .join();
   final signedHeaders = signedHeaderKeys.join(';');
 
   final canonicalRequest = [
@@ -597,15 +599,13 @@ Map<String, String> awsSigV4Headers({
   var signingKey = Uint8List.fromList(utf8.encode('AWS4$secretAccessKey'));
   for (final part in [dateStamp, region, service, 'aws4_request']) {
     signingKey = Uint8List.fromList(
-      crypto
-          .Hmac(crypto.sha256, signingKey)
-          .convert(utf8.encode(part))
-          .bytes,
+      crypto.Hmac(crypto.sha256, signingKey).convert(utf8.encode(part)).bytes,
     );
   }
-  final signature = crypto.Hmac(crypto.sha256, signingKey)
-      .convert(utf8.encode(stringToSign))
-      .toString();
+  final signature = crypto.Hmac(
+    crypto.sha256,
+    signingKey,
+  ).convert(utf8.encode(stringToSign)).toString();
 
   return {
     ...headers,
