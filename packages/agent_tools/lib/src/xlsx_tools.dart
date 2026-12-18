@@ -52,43 +52,43 @@ class XlsxReadTool implements Tool {
 
   @override
   ToolSpec get spec => const ToolSpec(
-        name: 'xlsx_read',
-        description:
-            'Baca file .xlsx dari workspace: daftar sheet atau isi sheet '
-            'sebagai baris (header opsional). Tanpa jaringan.',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'path': {
-              'type': 'string',
-              'description': 'Path file .xlsx relatif workspace.',
-            },
-            'sheet': {
-              'type': 'string',
-              'description':
-                  'Nama sheet (default: sheet pertama). Kosongkan dan set '
-                  '`list_sheets` untuk melihat daftar sheet.',
-            },
-            'list_sheets': {
-              'type': 'boolean',
-              'description': 'True: hanya kembalikan nama sheet.',
-            },
-            'header': {
-              'type': 'boolean',
-              'description':
-                  'True (default): baris pertama dipakai sebagai kunci map.',
-            },
-            'limit': {
-              'type': 'integer',
-              'description': 'Maks baris data (default 200, maks 5000).',
-            },
-          },
-          'required': ['path'],
+    name: 'xlsx_read',
+    description:
+        'Baca file .xlsx dari workspace: daftar sheet atau isi sheet '
+        'sebagai baris (header opsional). Tanpa jaringan.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'path': {
+          'type': 'string',
+          'description': 'Path file .xlsx relatif workspace.',
         },
-        risk: 'low',
-        timeoutSec: 30,
-        maxOutputChars: 50000,
-      );
+        'sheet': {
+          'type': 'string',
+          'description':
+              'Nama sheet (default: sheet pertama). Kosongkan dan set '
+              '`list_sheets` untuk melihat daftar sheet.',
+        },
+        'list_sheets': {
+          'type': 'boolean',
+          'description': 'True: hanya kembalikan nama sheet.',
+        },
+        'header': {
+          'type': 'boolean',
+          'description':
+              'True (default): baris pertama dipakai sebagai kunci map.',
+        },
+        'limit': {
+          'type': 'integer',
+          'description': 'Maks baris data (default 200, maks 5000).',
+        },
+      },
+      'required': ['path'],
+    },
+    risk: 'low',
+    timeoutSec: 30,
+    maxOutputChars: 50000,
+  );
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
@@ -131,8 +131,10 @@ class XlsxReadTool implements Tool {
       } else {
         final match = sheets.where((s) => s.$1 == sheetArg).toList();
         if (match.isEmpty) {
-          return _err('sheet tidak dikenal: $sheetArg '
-              '(tersedia: ${sheets.map((s) => s.$1).join(', ')})');
+          return _err(
+            'sheet tidak dikenal: $sheetArg '
+            '(tersedia: ${sheets.map((s) => s.$1).join(', ')})',
+          );
         }
         sheetTarget = match.first.$2;
       }
@@ -160,7 +162,8 @@ class XlsxReadTool implements Tool {
         }
         return ToolResult(
           callId: '',
-          content: 'kolom: ${header.join(', ')}\n'
+          content:
+              'kolom: ${header.join(', ')}\n'
               'baris data: ${dataRows.length}\n'
               '${buf.toString().trim()}',
         );
@@ -172,7 +175,8 @@ class XlsxReadTool implements Tool {
       }
       return ToolResult(
         callId: '',
-        content: 'baris (maks $limit): ${shown.length}\n'
+        content:
+            'baris (maks $limit): ${shown.length}\n'
             '${buf.toString().trim()}',
       );
     } on ArchiveException {
@@ -182,11 +186,8 @@ class XlsxReadTool implements Tool {
     }
   }
 
-  ToolResult _err(String message) => ToolResult(
-        callId: '',
-        content: 'error: $message',
-        isError: true,
-      );
+  ToolResult _err(String message) =>
+      ToolResult(callId: '', content: 'error: $message', isError: true);
 }
 
 /// xlsx_write (R4a, docs/31): tulis baris data ke file .xlsx baru di
@@ -197,34 +198,34 @@ class XlsxWriteTool implements Tool {
 
   @override
   ToolSpec get spec => const ToolSpec(
-        name: 'xlsx_write',
-        description:
-            'Tulis file .xlsx ke workspace dari baris data '
-            '(array of arrays: string/num/bool). Menimpa file bila ada.',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'path': {
-              'type': 'string',
-              'description': 'Path tujuan .xlsx relatif workspace.',
-            },
-            'sheet': {
-              'type': 'string',
-              'description': 'Nama sheet (default Sheet1).',
-            },
-            'rows': {
-              'type': 'array',
-              'description':
-                  'Baris data; tiap baris array nilai (string/num/bool).',
-              'items': {'type': 'array'},
-            },
-          },
-          'required': ['path', 'rows'],
+    name: 'xlsx_write',
+    description:
+        'Tulis file .xlsx ke workspace dari baris data '
+        '(array of arrays: string/num/bool). Menimpa file bila ada.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'path': {
+          'type': 'string',
+          'description': 'Path tujuan .xlsx relatif workspace.',
         },
-        risk: 'medium',
-        timeoutSec: 30,
-        maxOutputChars: 2000,
-      );
+        'sheet': {
+          'type': 'string',
+          'description': 'Nama sheet (default Sheet1).',
+        },
+        'rows': {
+          'type': 'array',
+          'description':
+              'Baris data; tiap baris array nilai (string/num/bool).',
+          'items': {'type': 'array'},
+        },
+      },
+      'required': ['path', 'rows'],
+    },
+    risk: 'medium',
+    timeoutSec: 30,
+    maxOutputChars: 2000,
+  );
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
@@ -257,12 +258,13 @@ class XlsxWriteTool implements Tool {
         if (value is num) {
           cells.write('<c r="$ref"><v>${_numToString(value)}</v></c>');
         } else if (value is bool) {
-          cells.write(
-              '<c r="$ref" t="b"><v>${value ? 1 : 0}</v></c>');
+          cells.write('<c r="$ref" t="b"><v>${value ? 1 : 0}</v></c>');
         } else {
-          cells.write('<c r="$ref" t="inlineStr"><is><t>'
-              '${_xmlEscape(value.toString())}'
-              '</t></is></c>');
+          cells.write(
+            '<c r="$ref" t="inlineStr"><is><t>'
+            '${_xmlEscape(value.toString())}'
+            '</t></is></c>',
+          );
         }
       }
       cells.write('</row>');
@@ -273,13 +275,16 @@ class XlsxWriteTool implements Tool {
       ..addFile(_file('_rels/.rels', _rootRels))
       ..addFile(_file('xl/workbook.xml', _workbook(sheetName)))
       ..addFile(_file('xl/_rels/workbook.xml.rels', _workbookRels))
-      ..addFile(_file('xl/worksheets/sheet1.xml',
+      ..addFile(
+        _file(
+          'xl/worksheets/sheet1.xml',
           '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/'
-          '2006/main"><sheetData>$cells</sheetData></worksheet>'));
+              '2006/main"><sheetData>$cells</sheetData></worksheet>',
+        ),
+      );
 
     final encoder = ZipEncoder();
     final bytes = encoder.encode(archive);
-    if (bytes == null) return _err('gagal mengemas xlsx');
     try {
       File(resolved)
         ..createSync(recursive: true)
@@ -293,11 +298,8 @@ class XlsxWriteTool implements Tool {
     );
   }
 
-  ToolResult _err(String message) => ToolResult(
-        callId: '',
-        content: 'error: $message',
-        isError: true,
-      );
+  ToolResult _err(String message) =>
+      ToolResult(callId: '', content: 'error: $message', isError: true);
 }
 
 ArchiveFile _file(String name, String content) {
@@ -311,7 +313,8 @@ String _numToString(num v) {
   return '0';
 }
 
-const _contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+const _contentTypes =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/'
     'content-types">'
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-'
@@ -323,7 +326,8 @@ const _contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     'vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
     '</Types>';
 
-const _rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+const _rootRels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
     'relationships">'
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/'
@@ -338,7 +342,8 @@ String _workbook(String sheetName) =>
     'relationships"><sheets><sheet name="${_xmlEscape(sheetName)}" '
     'sheetId="1" r:id="rId1"/></sheets></workbook>';
 
-const _workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+const _workbookRels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
     'relationships">'
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/'
@@ -360,12 +365,11 @@ List<String> _readSharedStrings(Archive archive) {
   final xml = _readEntry(archive, 'xl/sharedStrings.xml');
   if (xml == null) return const [];
   final result = <String>[];
-  for (final m in RegExp(r'<si>(.*?)</si>', dotAll: true)
-      .allMatches(xml)) {
-    final ts = RegExp(r'<t[^>]*>(.*?)</t>', dotAll: true)
-        .allMatches(m.group(1)!)
-        .map((t) => _xmlUnescape(t.group(1) ?? ''))
-        .join();
+  for (final m in RegExp(r'<si>(.*?)</si>', dotAll: true).allMatches(xml)) {
+    final ts = RegExp(
+      r'<t[^>]*>(.*?)</t>',
+      dotAll: true,
+    ).allMatches(m.group(1)!).map((t) => _xmlUnescape(t.group(1) ?? '')).join();
     result.add(ts);
   }
   return result;
@@ -377,19 +381,21 @@ List<(String, String)> _readSheetNames(Archive archive) {
   if (wb == null) return const [];
   final relsXml = _readEntry(archive, 'xl/_rels/workbook.xml.rels') ?? '';
   final rels = <String, String>{};
-  for (final m in RegExp(r'<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"')
-      .allMatches(relsXml)) {
+  for (final m in RegExp(
+    r'<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"',
+  ).allMatches(relsXml)) {
     rels[m.group(1)!] = m.group(2)!;
   }
   // Urutan atribut bisa terbalik; coba pola Target-Id juga.
   for (final m in RegExp(
-          r'<Relationship[^>]*Target="([^"]+)"[^>]*Id="([^"]+)"')
-      .allMatches(relsXml)) {
+    r'<Relationship[^>]*Target="([^"]+)"[^>]*Id="([^"]+)"',
+  ).allMatches(relsXml)) {
     rels.putIfAbsent(m.group(2)!, () => m.group(1)!);
   }
   final result = <(String, String)>[];
-  for (final m in RegExp(r'<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"')
-      .allMatches(wb)) {
+  for (final m in RegExp(
+    r'<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"',
+  ).allMatches(wb)) {
     final rid = m.group(2)!;
     final target = rels[rid];
     if (target == null) continue;
@@ -402,19 +408,19 @@ List<(String, String)> _readSheetNames(Archive archive) {
 }
 
 /// Parse sheetData menjadi baris sel (semua dikonversi ke string tampilan).
-List<List<String>> _parseSheetRows(
-  String sheetXml,
-  List<String> shared,
-) {
+List<List<String>> _parseSheetRows(String sheetXml, List<String> shared) {
   final rows = <List<String>>[];
   final maxCols = <int>[];
   final grid = <int, Map<int, String>>{};
-  for (final rowM
-      in RegExp(r'<row[^>]*r="(\d+)"[^>]*>(.*?)</row>', dotAll: true)
-          .allMatches(sheetXml)) {
+  for (final rowM in RegExp(
+    r'<row[^>]*r="(\d+)"[^>]*>(.*?)</row>',
+    dotAll: true,
+  ).allMatches(sheetXml)) {
     final rowXml = rowM.group(2)!;
-    for (final cellM
-        in RegExp(r'<c([^>]*)>(.*?)</c>', dotAll: true).allMatches(rowXml)) {
+    for (final cellM in RegExp(
+      r'<c([^>]*)>(.*?)</c>',
+      dotAll: true,
+    ).allMatches(rowXml)) {
       final attrs = cellM.group(1)!;
       final refM = RegExp(r'r="([A-Z]+\d+)"').firstMatch(attrs);
       if (refM == null) continue;
@@ -453,10 +459,10 @@ String _cellValue(String type, String inner, List<String> shared) {
       if (idx < 0 || idx >= shared.length) return '';
       return shared[idx];
     case 'inlineStr':
-      final ts = RegExp(r'<t[^>]*>(.*?)</t>', dotAll: true)
-          .allMatches(inner)
-          .map((m) => _xmlUnescape(m.group(1) ?? ''))
-          .join();
+      final ts = RegExp(
+        r'<t[^>]*>(.*?)</t>',
+        dotAll: true,
+      ).allMatches(inner).map((m) => _xmlUnescape(m.group(1) ?? '')).join();
       return ts;
     case 'b':
       final v = RegExp(r'<v>(.*?)</v>', dotAll: true).firstMatch(inner);

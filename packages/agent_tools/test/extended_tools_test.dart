@@ -108,7 +108,7 @@ void main() {
             '<w:p><w:r><w:t>Halo </w:t><w:t>dunia</w:t></w:r></w:p>'
             '<w:p><w:r><w:t>Baris kedua &amp; lebih</w:t></w:r></w:p>'
             '</w:body></w:document>'));
-      final zip = encoder.encode(ar)!;
+      final zip = encoder.encode(ar);
       File('${tmp.path}/doc.docx').writeAsBytesSync(zip);
 
       final res = await const DocExtractTool()
@@ -130,7 +130,7 @@ void main() {
             '<row><c r="A2"><v>42</v></c></row>'
             '</rows></worksheet>'));
       File('${tmp.path}/sheet.xlsx')
-          .writeAsBytesSync(encoder.encode(ar)!);
+          .writeAsBytesSync(encoder.encode(ar));
 
       final res = await const DocExtractTool()
           .run({'path': 'sheet.xlsx'}, ctx());

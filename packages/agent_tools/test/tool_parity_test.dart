@@ -290,5 +290,5 @@ List<int> _makeTarGz(Map<String, String> files) {
     tarBytes.addAll(List<int>.filled(pad, 0));
   });
   tarBytes.addAll(List<int>.filled(1024, 0));
-  return GZipEncoder().encode(tarBytes)!;
+  return GZipEncoder().encode(tarBytes);
 }

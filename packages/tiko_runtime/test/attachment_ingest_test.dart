@@ -34,7 +34,7 @@ void main() {
     entries.forEach((name, content) {
       archive.addFile(ArchiveFile(name, content.length, content));
     });
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
   test('lampiran teks sama kontraknya dengan ekspansi C2 lama', () {

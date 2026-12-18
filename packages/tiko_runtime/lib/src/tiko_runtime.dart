@@ -1529,6 +1529,12 @@ class TikoRuntime {
       )
       ..register(FtpTransferTool())
       ..register(SshTransferTool(env: effectiveEnv))
+      // Arsip: zip_archive (buat zip/tar/gz/bz2/xz/lzma, pure Dart)
+      // melengkapi unzip_archive bawaan createBuiltinTools;
+      // archive_external menangani .7z/.rar/.zst via biner host (fail-closed
+      // bila biner tidak terpasang).
+      ..register(ZipArchiveTool(workspaceRoot: workspace))
+      ..register(const ArchiveExternalTool())
       // G2 (docs/38): browser cloud portal dengan kredensial bundling;
       // bila tidak ada kredensial, parity wiring di bawah mendaftarkan
       // instans fail-closed default.

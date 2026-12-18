@@ -36,7 +36,7 @@ void main() {
             'ppt/slides/slide10.xml',
             '<p:sld><p:txBody><a:p><a:r><a:t>Slide sepuluh</a:t></a:r>'
             '</a:p></p:txBody></p:sld>'));
-      File('${tmp.path}/deck.pptx').writeAsBytesSync(encoder.encode(ar)!);
+      File('${tmp.path}/deck.pptx').writeAsBytesSync(encoder.encode(ar));
 
       final res = await const DocExtractTool().run(
         {'path': 'deck.pptx'},
@@ -56,7 +56,7 @@ void main() {
       final encoder = ZipEncoder();
       final ar = Archive()
         ..addFile(ArchiveFile.string('docProps/app.xml', '<x/>'));
-      File('${tmp.path}/kosong.pptx').writeAsBytesSync(encoder.encode(ar)!);
+      File('${tmp.path}/kosong.pptx').writeAsBytesSync(encoder.encode(ar));
       final res = await const DocExtractTool().run(
         {'path': 'kosong.pptx'},
         ctx(),
