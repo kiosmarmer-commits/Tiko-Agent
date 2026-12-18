@@ -46,8 +46,14 @@ void main() {
     postMortem.observe('verify_project', true, detail: 'gagal B');
     postMortem.observe('verify_project', false);
 
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(File(path).existsSync(), isTrue);
+    // Save bersifat fire-and-forget (unawaited) — poll hingga file muncul
+    // agar deterministik di CI (jangan mengandalkan delay tetap).
+    var saved = false;
+    for (var i = 0; i < 100 && !saved; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      saved = File(path).existsSync();
+    }
+    expect(saved, isTrue);
     expect(File(path).readAsStringSync(), contains('post-mortem'));
   });
 
