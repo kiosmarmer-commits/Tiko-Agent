@@ -14,7 +14,7 @@ void main() {
     entries.forEach((name, content) {
       archive.addFile(ArchiveFile(name, content.length, content));
     });
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
   /// PDF minimal: header %PDF + satu stream ZLib berisi operator teks.
