@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+
+typedef SemanticEmbedder = Future<List<double>> Function(String text);
 
 /// Fase 3 — cache semantik jawaban read-only ala GPTCache (arXiv 2303.02096,
 /// "How to use LLMs for Text..."; semantik cache-nya: jawaban atas pertanyaan
@@ -23,17 +26,19 @@ class SemanticCacheHit {
     required this.similarity,
     required this.exact,
     required this.age,
+    this.metric = 'jaccard',
   });
 
   final String query;
   final String answer;
 
-  /// 1.0 = exact (normalisasi persis); lainnya = skor Jaccard.
+  /// 1.0 = exact (normalisasi persis); lainnya = skor Jaccard atau cosine.
   final double similarity;
   final bool exact;
 
   /// Detik sejak terakhir dipakai.
   final int age;
+  final String metric;
 
   Map<String, dynamic> toJson() => {
     'query': query,
@@ -41,6 +46,7 @@ class SemanticCacheHit {
     'similarity': similarity,
     'exact': exact,
     'age_seconds': age,
+    'metric': metric,
   };
 }
 
@@ -68,8 +74,11 @@ class SemanticAnswerCache {
     this.threshold = 0.6,
     this.maxEntries = 256,
     this.ttl = const Duration(days: 30),
+    this.embedder,
+    this.vectorThreshold = 0.75,
   }) : assert(threshold > 0 && threshold <= 1),
-       assert(maxEntries >= 1);
+       assert(maxEntries >= 1),
+       assert(vectorThreshold > 0 && vectorThreshold <= 1);
 
   final String path;
 
@@ -77,8 +86,11 @@ class SemanticAnswerCache {
   final double threshold;
   final int maxEntries;
   final Duration ttl;
+  final SemanticEmbedder? embedder;
+  final double vectorThreshold;
 
   final Map<String, _CacheEntry> _entries = {};
+  final Map<String, List<double>> _vectorCache = {};
   bool _loaded = false;
   bool _dirty = false;
 
@@ -91,6 +103,7 @@ class SemanticAnswerCache {
   void load() {
     if (_loaded) return;
     _loaded = true;
+    _vectorCache.clear();
     try {
       final f = File(path);
       if (!f.existsSync()) return;
@@ -166,6 +179,7 @@ class SemanticAnswerCache {
     if (q.isEmpty || a.isEmpty) return;
     final at = (now ?? DateTime.now()).toUtc();
     final key = _key(q);
+    _vectorCache.remove(key);
     final existing = _entries[key];
     _entries[key] = _CacheEntry(
       key: key,
@@ -188,7 +202,11 @@ class SemanticAnswerCache {
     if (q.isEmpty) return null;
     final at = (now ?? DateTime.now()).toUtc();
 
-    _entries.removeWhere((_, e) => at.difference(e.lastUsed) > ttl);
+    _entries.removeWhere((key, e) {
+      final expired = at.difference(e.lastUsed) > ttl;
+      if (expired) _vectorCache.remove(key);
+      return expired;
+    });
 
     final exactKey = _key(q);
     final exact = _entries[exactKey];
@@ -230,10 +248,109 @@ class SemanticAnswerCache {
     );
   }
 
+  Future<SemanticCacheHit?> lookupSemantic(
+    String query, {
+    DateTime? now,
+  }) async {
+    final embed = embedder;
+    if (embed == null) return lookup(query, now: now);
+    load();
+    final q = query.trim();
+    if (q.isEmpty) return null;
+    final at = (now ?? DateTime.now()).toUtc();
+    _entries.removeWhere((key, e) {
+      final expired = at.difference(e.lastUsed) > ttl;
+      if (expired) _vectorCache.remove(key);
+      return expired;
+    });
+
+    final exact = _entries[_key(q)];
+    if (exact != null) {
+      return _touchHit(exact, at, similarity: 1, exact: true, metric: 'exact');
+    }
+
+    try {
+      final queryVector = await embed(q);
+      if (queryVector.isNotEmpty) {
+        String? bestKey;
+        var bestScore = 0.0;
+        for (final entry in _entries.entries) {
+          final vector = await _vectorFor(entry.key, entry.value.query, embed);
+          final score = _cosine(queryVector, vector);
+          if (score > bestScore) {
+            bestScore = score;
+            bestKey = entry.key;
+          }
+        }
+        if (bestKey != null && bestScore >= vectorThreshold) {
+          return _touchHit(
+            _entries[bestKey]!,
+            at,
+            similarity: bestScore,
+            exact: false,
+            metric: 'cosine',
+          );
+        }
+      }
+    } catch (_) {
+      // Embedder opsional: fallback ke pencocokan leksikal.
+    }
+    return lookup(q, now: at);
+  }
+
+  Future<List<double>> _vectorFor(
+    String key,
+    String query,
+    SemanticEmbedder embed,
+  ) async {
+    final cached = _vectorCache[key];
+    if (cached != null) return cached;
+    final vector = await embed(query);
+    _vectorCache[key] = vector;
+    return vector;
+  }
+
+  SemanticCacheHit _touchHit(
+    _CacheEntry entry,
+    DateTime at, {
+    required double similarity,
+    required bool exact,
+    required String metric,
+  }) {
+    final age = at.difference(entry.lastUsed).inSeconds.abs();
+    entry.lastUsed = at;
+    _dirty = true;
+    save();
+    return SemanticCacheHit(
+      query: entry.query,
+      answer: entry.answer,
+      similarity: similarity,
+      exact: exact,
+      age: age,
+      metric: metric,
+    );
+  }
+
+  static double _cosine(List<double> a, List<double> b) {
+    if (a.isEmpty || b.isEmpty || a.length != b.length) return 0;
+    var dot = 0.0;
+    var normA = 0.0;
+    var normB = 0.0;
+    for (var i = 0; i < a.length; i++) {
+      dot += a[i] * b[i];
+      normA += a[i] * a[i];
+      normB += b[i] * b[i];
+    }
+    if (normA == 0 || normB == 0) return 0;
+    final score = dot / (math.sqrt(normA) * math.sqrt(normB));
+    return score.clamp(-1.0, 1.0).toDouble();
+  }
+
   /// Hapus semua entry (mis. setelah perubahan system prompt besar).
   void clear() {
     load();
     _entries.clear();
+    _vectorCache.clear();
     _dirty = true;
     save();
   }
@@ -244,6 +361,8 @@ class SemanticAnswerCache {
       'entries': _entries.length,
       'max_entries': maxEntries,
       'threshold': threshold,
+      'vector_threshold': vectorThreshold,
+      'vector_enabled': embedder != null,
       'ttl_days': ttl.inDays,
       'path': path,
     };
@@ -261,6 +380,7 @@ class SemanticAnswerCache {
       }
       if (oldest == null) break;
       _entries.remove(oldest);
+      _vectorCache.remove(oldest);
     }
     if (_dirty) save();
   }

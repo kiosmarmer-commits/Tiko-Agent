@@ -39,30 +39,23 @@ sejak `builtin.dart` — tidak ada tool baru, wiring contract tidak berubah):
   muncul/tidak muncul.
 - `python3 scripts/audit_empty_catch.py .` → PASS. `pubspec.lock` tidak berubah (tanpa dep baru).
 
-## Yang belum (jalan ke Fase berikutnya)
+## Status penutupan Fase 2–6
 
-**Fase 2 — provider keyless resmi (belum):**
-- Provider `wikipedia` / `wikidata` (MediaWiki API resmi keyless) di `providerOrder`.
-- Provider `openalex` + `arxiv` (API paper keyless) untuk kategori `science`.
-- Fallback ketiga `html.duckduckgo.com` versi `*.js` (JSON) bila kedua endpoint HTML berubah.
+Status historis di atas telah diperbarui oleh docs/125. Pada source level:
 
-**Fase 3 — memory & konteks (belum):**
-- Ringkasan rekursif sesi panjang (Recursively Summarizing, arXiv 2308.15022).
-- Token budget per turn ala ContextBudget; kompresi konteks adaptif.
-- Cache semantik jawaban read-only (GPTCache); graf entitas ala HippoRAG.
+- **Fase 2 selesai:** Wikipedia/Wikidata, OpenAlex/arXiv, DDG JS, dan DBpedia
+  tersedia dengan kill-switch dan test mock.
+- **Fase 3 selesai:** ringkasan rekursif, token budget, cache semantik
+  leksikal/cosine, dan backend rekursif untuk compactor tersedia.
+- **Fase 4 selesai (source-level):** spotlighting/datamarking dan output rail
+  diimplementasikan; audit OWASP didokumentasikan di docs/125 §2.
+- **Fase 5 selesai (source-level):** plan-execute-verify-replan, self-refine,
+  routing yang sudah ada, dan retry cap + full jitter ter-wiring.
+- **Fase 6 selesai (deterministik):** korpus retrieval, skor gabungan, dan
+  korpus tool builtin tersedia.
 
-**Fase 4 — keamanan (belum):**
-- Spotlighting penuh (delimiting + datamarking) untuk semua konten eksternal; baru ada
-  pembungkus `<untrusted_data>` sederhana.
-- Rail output ala NeMo Guardrails; audit gap OWASP Top-10 LLM 2025.
-
-**Fase 5 — planning & routing (belum):**
-- Plan-Execute-Verify-Replan di agent_scheduler; self-refine satu iterasi.
-- Routing heuristik murah→mahal antar provider (RouteLLM-lite).
-- Batas amplifikasi retry + full jitter di semua klien jaringan.
-
-**Fase 6 — evaluasi (belum):**
-- Eval corpus tool-use diperluas (gaya tau-bench / agent eval survey); pemetaan fitur→referensi.
+Yang tetap terbuka hanya validasi host/provider nyata yang dicatat di docs/125 §4;
+tidak diklaim sebagai selesai di sandbox.
 
 ## Cara pakai (tanpa perubahan pemanggil)
 

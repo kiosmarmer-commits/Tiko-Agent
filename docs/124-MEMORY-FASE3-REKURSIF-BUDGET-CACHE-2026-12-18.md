@@ -55,17 +55,13 @@ Wiring contract lain tidak berubah; tidak ada tool duplikat; `pubspec.lock` tida
   error anggun).
 - `python3 scripts/audit_empty_catch.py .` → PASS. `python3 scripts/audit_docs_index.py .` → PASS.
 
-## Yang belum (jalan ke Fase berikutnya)
+## Status penutupan
 
-**Fase 4 — keamanan (belum):** spotlighting penuh (delimiting + datamarking) untuk
-semua konten eksternal; rail output ala NeMo Guardrails; audit gap OWASP Top-10 LLM
-2025.
+Sisa Fase 3 telah ditutup: `Compactor` menerima backend ringkasan rekursif via
+knob `agent.compactor_recursive_summary` (default off), dan
+`SemanticAnswerCache` dapat memakai embedder untuk cosine dengan fallback
+leksikal. Fase 4–6 juga telah diimplementasikan di source level; rincian dan
+audit OWASP ada di [docs/125](125-GAP-CLOSURE-2026-12-18.md).
 
-**Fase 5 — planning & routing (belum):** plan-execute-verify-replan di
-agent_scheduler; self-refine satu iterasi; RouteLLM-lite; mitigasi retry amplification.
-
-**Fase 6 — evaluasi (belum):** korpus eval kualitas retrieval + skor gabungan.
-
-**Sisa Fase 3 (opsional):** pakai `RecursiveSummarizer` sebagai backend ringkasan
-`Compactor` (agent_core) bila transkrip jauh di atas budget; skor vektor opsional
-untuk `SemanticAnswerCache` bila embedder lokal tersedia.
+Validasi embedder/provider nyata, staging, dan dataset produksi tetap menjadi
+pekerjaan host, bukan klaim selesai dari sandbox.

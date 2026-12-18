@@ -59,6 +59,7 @@ export 'src/role_play.dart';
 export 'src/router_eval.dart';
 export 'src/loop_detector.dart';
 export 'src/retry_strategy.dart';
+export 'src/retry_policy.dart';
 export 'src/provenance_trust.dart';
 export 'src/edit_loop_guard.dart';
 export 'src/budget_guard.dart';

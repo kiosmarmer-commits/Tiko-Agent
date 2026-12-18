@@ -84,12 +84,26 @@ class RagBenchmarkReport {
   /// `answer` + `ground_truth` lengkap (additive, fixture lama tetap valid).
   final RagasAggregate? ragas;
 
+  double get combinedScore {
+    final retrieval = (precisionAtK + recallAtK) / 2;
+    final quality = ragas;
+    if (quality == null) return retrieval;
+    final answerQuality =
+        (quality.faithfulness +
+            quality.answerRelevancy +
+            quality.contextPrecision +
+            quality.contextRecall) /
+        4;
+    return retrieval * 0.6 + answerQuality * 0.4;
+  }
+
   Map<String, dynamic> toJson() => {
         'total_cases': totalCases,
         'relevant_cases': relevantCases,
         'distractor_cases': distractorCases,
         'precision_at_k': precisionAtK,
         'recall_at_k': recallAtK,
+        'combined_score': combinedScore,
         'gate_accepted_relevant': gateAcceptedRelevant,
         'gate_rejected_distractor': gateRejectedDistractor,
         if (ragas != null) 'ragas': ragas!.toJson(),

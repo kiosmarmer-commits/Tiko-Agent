@@ -1028,6 +1028,7 @@ class BenchmarkSuiteConfig {
     this.tau2MaxTurns = 12,
     this.runSecurity = false,
     this.runBounded = false,
+    this.builtinToolCorpus = false,
   })  : assert(swebenchLimit >= 1 && swebenchLimit <= 200),
         assert(ragK >= 1 && ragK <= 20),
         assert(gaiaLimit >= 1 && gaiaLimit <= 466),
@@ -1084,6 +1085,10 @@ class BenchmarkSuiteConfig {
   /// dan repetition guard. Tanpa LLM nyata, tanpa jaringan.
   final bool runBounded;
 
+  /// Menjalankan korpus tool-use builtin (web, memori, RAG, scheduler)
+  /// bersama API-Bank bila dikonfigurasi.
+  final bool builtinToolCorpus;
+
   bool get hasAnySection =>
       swebenchDatasetPath != null ||
       apibankJsonlPath != null ||
@@ -1091,7 +1096,8 @@ class BenchmarkSuiteConfig {
       gaiaTasksPath != null ||
       tau2ScriptPath != null ||
       runSecurity ||
-      runBounded;
+      runBounded ||
+      builtinToolCorpus;
 }
 
 /// Laporan gabungan ketiga section benchmark, dengan ekspor JSON + Markdown.
@@ -1197,6 +1203,7 @@ class BenchmarkSuiteReport {
           if (toolUse != null) 'tool_use_cases': toolUse!.results.length,
           if (rag != null) 'rag_precision_at_k': rag!.precisionAtK,
           if (rag != null) 'rag_recall_at_k': rag!.recallAtK,
+          if (rag != null) 'rag_combined_score': rag!.combinedScore,
           if (rag != null) 'rag_gate_accepted_relevant': rag!.gateAcceptedRelevant,
           if (rag != null)
             'rag_gate_rejected_distractor': rag!.gateRejectedDistractor,
@@ -1278,6 +1285,7 @@ class BenchmarkSuiteReport {
       b.writeln('- Kasus: ${r.totalCases} '
           '(relevan ${r.relevantCases}, distraktor ${r.distractorCases})');
       b.writeln('- precision@k: ${r.precisionAtK} | recall@k: ${r.recallAtK}');
+      b.writeln('- combined score: ${r.combinedScore}');
       b.writeln('- gate terima relevan: ${r.gateAcceptedRelevant} | '
           'gate tolak distraktor: ${r.gateRejectedDistractor}\n');
     }
@@ -1430,13 +1438,18 @@ class BenchmarkSuite {
       }
     }
 
-    if (config.apibankJsonlPath != null) {
+    if (config.apibankJsonlPath != null || config.builtinToolCorpus) {
       try {
-        final content = File(config.apibankJsonlPath!).readAsStringSync();
-        final cases = const ApiBankAdapter().fromJsonl(content);
+        final cases = <EvalCase>[
+          if (config.apibankJsonlPath != null)
+            ...const ApiBankAdapter().fromJsonl(
+              File(config.apibankJsonlPath!).readAsStringSync(),
+            ),
+          if (config.builtinToolCorpus)
+            ...ToolEvalCorpus.allToolSelectionCases,
+        ];
         if (cases.isEmpty) {
-          throw ArgumentError(
-              'tidak ada kasus API-Bank valid di ${config.apibankJsonlPath}');
+          throw ArgumentError('tidak ada kasus tool-use valid');
         }
         toolUse = await EvalHarness(
           runner: (c) async {
@@ -1734,6 +1747,7 @@ Map<String, dynamic> compareSuiteReports({
     'tool_precision_rate',
     'rag_precision_at_k',
     'rag_recall_at_k',
+    'rag_combined_score',
     'gaia_score',
     'tau2_action_match_rate',
     'tau2_answer_match_rate',

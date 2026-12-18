@@ -256,6 +256,35 @@ void main() {
       );
       expect(hit, isNull);
     });
+
+    test(
+      'SC-6: embedder opsional → cosine hit dan fallback saat gagal',
+      () async {
+        final c = SemanticAnswerCache(
+          path: path,
+          vectorThreshold: 0.8,
+          embedder: (text) async =>
+              text.contains('backup') ? [1.0, 0.0] : [0.0, 1.0],
+        );
+        c.put('backup database', 'Gunakan pg_dump.');
+        final hit = await c.lookupSemantic('restore database backup');
+        expect(hit, isNotNull);
+        expect(hit!.metric, 'cosine');
+        expect(hit.similarity, greaterThanOrEqualTo(0.8));
+
+        final fallbackPath = p.join(temp.path, 'fallback_cache.json');
+        final fallback = SemanticAnswerCache(
+          path: fallbackPath,
+          embedder: (text) async => throw StateError('embedder unavailable'),
+        );
+        fallback.put('cara backup database', 'Gunakan pg_dump.');
+        final lexical = await fallback.lookupSemantic(
+          'backup database bagaimana',
+        );
+        expect(lexical, isNotNull);
+        expect(lexical!.metric, 'jaccard');
+      },
+    );
   });
 
   group('Tool wiring Fase 3', () {

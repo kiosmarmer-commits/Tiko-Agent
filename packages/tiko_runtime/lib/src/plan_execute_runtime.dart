@@ -143,6 +143,33 @@ String buildPlanExecuteVerifyPrompt({
   return buf.toString();
 }
 
+String buildPlanExecuteReplanPrompt({
+  required String goal,
+  required List<PlanStepOutcome> outcomes,
+  required String verification,
+}) {
+  final buf = StringBuffer()
+    ..writeln('Verifikasi menemukan gap. Susun SATU rencana perbaikan terbatas.')
+    ..writeln()
+    ..writeln('Tujuan: $goal')
+    ..writeln()
+    ..writeln('Hasil langkah yang sudah selesai tidak boleh diulang:');
+  for (final outcome in outcomes) {
+    buf.writeln(
+      '- [${outcome.done ? 'x' : ' '}] ${outcome.step.index}. ${outcome.step.text}',
+    );
+  }
+  buf
+    ..writeln()
+    ..writeln('Verifikasi: $verification')
+    ..writeln()
+    ..writeln(
+      'Output HANYA langkah yang belum selesai atau langkah baru yang diperlukan, '
+      'dalam format `N. langkah :: kriteria`. Jangan ulang langkah bertanda [x].',
+    );
+  return buf.toString();
+}
+
 /// Laporan akhir untuk user (markdown) — jujur soal langkah dilompati/gagal.
 String buildPlanExecuteReport({
   required String goal,

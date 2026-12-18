@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:test/test.dart';
+import 'package:agent_core/agent_core.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 
 /// Benchmark internal (docs/19 §5 item 5) — aggregator `BenchmarkSuite`:
@@ -149,6 +150,7 @@ providers:
     expect(summary['swebench_score'], isA<num>());
     expect(summary['tool_precision_rate'], 1.0);
     expect(summary['rag_recall_at_k'], isA<num>());
+    expect(summary['rag_combined_score'], isA<num>());
   });
 
   test('BENCH-2: markdown memuat header ketiga section', () async {
@@ -468,5 +470,16 @@ providers:
       baseline: baselineBetter,
     );
     expect(ok['gate_passed'], isTrue, reason: 'semua metrik naik/datar');
+  });
+
+  test('BENCH-BUILTIN: korpus tool builtin dapat dijalankan via suite', () async {
+    final report = await const BenchmarkSuite().run(
+      runtime,
+      const BenchmarkSuiteConfig(builtinToolCorpus: true),
+    );
+    expect(report.sectionsRun, contains('tool_use'));
+    expect(report.toolUse, isNotNull);
+    expect(report.toolUse!.results.length,
+        ToolEvalCorpus.allToolSelectionCases.length);
   });
 }

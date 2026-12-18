@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
 import 'legacy_sse_client.dart';
@@ -139,6 +140,11 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
   String? _authToken;
   int _eventStreamReconnectAttempts = 0;
   static const int _maxEventStreamReconnects = 3;
+  static const _eventStreamRetryPolicy = RetryPolicy(
+    maxRetries: _maxEventStreamReconnects,
+    baseDelay: Duration(milliseconds: 200),
+    maxDelay: Duration(milliseconds: 800),
+  );
   late String _negotiatedProtocolVersion = protocolVersion;
   Future<void>? _starting;
   String? _sessionId;
@@ -353,9 +359,7 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
       'at': DateTime.now().toUtc().toIso8601String(),
     });
     unawaited(() async {
-      await Future<void>.delayed(
-        Duration(milliseconds: 200 * (1 << (attempt > 2 ? 2 : attempt))),
-      );
+      await Future<void>.delayed(_eventStreamRetryPolicy.delayFor(attempt + 1));
       if (_closed || !_started) return;
       try {
         await _startEventStream();
@@ -990,10 +994,12 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
       }.contains(statusCode);
 
   Future<void> _waitBeforeReadRetry(int attempt) async {
-    final exponent = attempt < 0 ? 0 : (attempt > 2 ? 2 : attempt);
-    await Future<void>.delayed(
-      Duration(milliseconds: 200 * (1 << exponent)),
+    final policy = RetryPolicy(
+      maxRetries: maxReadRetries,
+      baseDelay: const Duration(milliseconds: 200),
+      maxDelay: const Duration(milliseconds: 800),
     );
+    await Future<void>.delayed(policy.delayFor(attempt + 1));
   }
 
   List<Map<String, dynamic>> _messagesFromSse(String text) {

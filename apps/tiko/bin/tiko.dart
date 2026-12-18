@@ -216,7 +216,8 @@ Evaluation:
   eval suite [--swebench s.jsonl] [--apibank a.jsonl] [--rag f.json]
                [--gaia g.jsonl] [--gaia-limit N] [--tau2 t.jsonl]
                [--swebench-limit N] [--swebench-repo name] [--rag-k K]
-               [--tau2-max-turns N] [--security] [--bounded] [--label L] [--out report.json]
+               [--tau2-max-turns N] [--security] [--bounded]
+               [--builtin-tool-corpus] [--label L] [--out report.json]
                [--markdown report.md] [--baseline report.json]
                [--submission-out sub.json --model M]
                              aggregator benchmark gabungan: SWE-bench subset
@@ -2202,6 +2203,7 @@ Future<void> main(List<String> argv) async {
               (int.tryParse(opt('--tau2-max-turns') ?? '') ?? 12).clamp(2, 30),
           runSecurity: suiteArgs.contains('--security'),
           runBounded: suiteArgs.contains('--bounded'),
+          builtinToolCorpus: suiteArgs.contains('--builtin-tool-corpus'),
         );
         try {
           for (final needsValue in const [

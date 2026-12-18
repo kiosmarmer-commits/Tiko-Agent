@@ -45,6 +45,11 @@ class ResilientGateway implements Gateway {
   }) async {
     Object? lastError;
     StackTrace? lastStack;
+    final policy = RetryPolicy(
+      maxRetries: maxAttempts - 1,
+      baseDelay: initialBackoff,
+      maxDelay: initialBackoff * 4,
+    );
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await operation().timeout(operationTimeout);
@@ -53,8 +58,7 @@ class ResilientGateway implements Gateway {
         lastError = error;
         lastStack = stack;
         if (attempt == maxAttempts) break;
-        final delay = initialBackoff * (1 << (attempt - 1));
-        await Future<void>.delayed(delay);
+        await Future<void>.delayed(policy.delayFor(attempt));
       }
     }
     Error.throwWithStackTrace(

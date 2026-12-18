@@ -158,7 +158,7 @@ class AnswerCacheTool implements Tool {
             isError: true,
           );
         }
-        final hit = _cache.lookup(query);
+        final hit = await _cache.lookupSemantic(query);
         if (hit == null) {
           return const ToolResult(callId: '', content: '(cache miss)');
         }
@@ -168,6 +168,7 @@ class AnswerCacheTool implements Tool {
             'hit': true,
             'exact': hit.exact,
             'similarity': hit.similarity,
+            'metric': hit.metric,
             'cached_query': hit.query,
             'answer': hit.answer,
             'note': 'jawaban cache — verifikasi bila konteks berubah',

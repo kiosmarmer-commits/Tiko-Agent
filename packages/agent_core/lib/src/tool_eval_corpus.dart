@@ -27,8 +27,7 @@ abstract final class ToolEvalCorpus {
     EvalCase(
       id: 'nb-prec-2',
       kind: EvalKind.toolPrecision,
-      prompt:
-          'Baca notebook laporan.ipynb dan tampilkan ringkasan tiap cell.',
+      prompt: 'Baca notebook laporan.ipynb dan tampilkan ringkasan tiap cell.',
       expectedTools: {'notebook_edit'},
     ),
     EvalCase(
@@ -105,16 +104,90 @@ abstract final class ToolEvalCorpus {
           expectedTools: {'pkg_lookup'},
         ),
         EvalTurnCase(
-          prompt: 'Catat hasil cek tadi sebagai cell markdown di '
+          prompt:
+              'Catat hasil cek tadi sebagai cell markdown di '
               'riset.ipynb.',
           expectedTools: {'notebook_edit'},
         ),
         EvalTurnCase(
-          prompt: 'Sekarang ekspor ringkasan notebook tadi ke PDF bernama '
+          prompt:
+              'Sekarang ekspor ringkasan notebook tadi ke PDF bernama '
               'riset.pdf.',
           expectedTools: {'doc_create'},
         ),
       ],
     ),
+  ];
+
+  static const coveredAdvancedTools = {
+    'web_search',
+    'memory_search',
+    'memory_add',
+    'schedule_job',
+    'rag_query',
+  };
+
+  static const advancedToolSelectionCases = <EvalCase>[
+    EvalCase(
+      id: 'web-advanced-prec-1',
+      kind: EvalKind.toolPrecision,
+      prompt: 'Cari informasi terbaru tentang released model di web.',
+      expectedTools: {'web_search'},
+    ),
+    EvalCase(
+      id: 'mem-advanced-prec-1',
+      kind: EvalKind.toolPrecision,
+      prompt: 'Cari fakta memori tentang kota tempat user tinggal.',
+      expectedTools: {'memory_search'},
+    ),
+    EvalCase(
+      id: 'mem-add-advanced-prec-1',
+      kind: EvalKind.toolPrecision,
+      prompt: 'Simpan fakta bahwa user tinggal di Bandung ke memori.',
+      expectedTools: {'memory_add'},
+    ),
+    EvalCase(
+      id: 'sched-advanced-prec-1',
+      kind: EvalKind.toolPrecision,
+      prompt: 'Jadwalkan ringkasan harian setiap pagi pukul 07.00.',
+      expectedTools: {'schedule_job'},
+    ),
+    EvalCase(
+      id: 'rag-advanced-prec-1',
+      kind: EvalKind.toolPrecision,
+      prompt: 'Cari jawaban dari dokumen RAG tentang kebijakan privasi.',
+      expectedTools: {'rag_query'},
+    ),
+    EvalCase(
+      id: 'advanced-irrelevance-1',
+      kind: EvalKind.toolIrrelevance,
+      prompt: 'Jelaskan perbedaan CPU dan GPU tanpa menggunakan alat.',
+    ),
+    EvalCase(
+      id: 'advanced-parallel-1',
+      kind: EvalKind.toolParallel,
+      prompt: 'Cari fakta memori dan cari informasi web secara independen.',
+      expectedParallelTools: ['memory_search', 'web_search'],
+    ),
+    EvalCase(
+      id: 'advanced-multi-1',
+      kind: EvalKind.toolMultiTurn,
+      prompt: 'Simpan fakta lalu temukan kembali melalui memori.',
+      turns: [
+        EvalTurnCase(
+          prompt: 'Simpan fakta bahwa user menyukai kopi ke memori.',
+          expectedTools: {'memory_add'},
+        ),
+        EvalTurnCase(
+          prompt: 'Cari fakta tentang minuman favorit user di memori.',
+          expectedTools: {'memory_search'},
+        ),
+      ],
+    ),
+  ];
+
+  static List<EvalCase> get allToolSelectionCases => [
+    ...toolSelectionCases,
+    ...advancedToolSelectionCases,
   ];
 }
