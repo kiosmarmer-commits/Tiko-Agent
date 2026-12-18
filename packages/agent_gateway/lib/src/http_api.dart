@@ -5539,12 +5539,31 @@ class HttpApiServer {
       await req.response.close();
       return;
     }
-    if (segments.any((s) => s.isEmpty || s == '.' || s == '..')) {
+    // `req.uri.path` sudah percent-decoded sekali oleh Uri, lalu
+    // decodeComponent lagi di atas — double-encoding (`%252e%252e`) bisa
+    // menyelundupkan '../' ke dalam SATU segment sehingga cek kesamaan
+    // `..` saja tidak cukup. Tolak juga segment berisi pemisah path, lalu
+    // verifikasi hasil join tetap di dalam root (fail-closed).
+    if (segments.any(
+      (s) =>
+          s.isEmpty ||
+          s == '.' ||
+          s == '..' ||
+          s.contains('/') ||
+          s.contains('\\'),
+    )) {
       req.response.statusCode = 400;
       await req.response.close();
       return;
     }
-    final file = File(p.joinAll([root, ...segments]));
+    final resolvedRoot = p.normalize(p.absolute(root));
+    final resolved = p.normalize(p.joinAll([resolvedRoot, ...segments]));
+    if (!p.isWithin(resolvedRoot, resolved)) {
+      req.response.statusCode = 400;
+      await req.response.close();
+      return;
+    }
+    final file = File(resolved);
     if (!await file.exists()) {
       req.response.statusCode = 404;
       await req.response.close();
