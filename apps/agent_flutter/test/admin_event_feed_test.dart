@@ -11,7 +11,7 @@ void main() {
       final controller =
           StreamController<Map<String, dynamic>>.broadcast();
       final feed = AdminEventFeed(
-        events: controller.stream,
+        events: () => controller.stream,
         onRefresh: () async => refreshes++,
       )..start();
 
@@ -42,7 +42,7 @@ void main() {
           StreamController<Map<String, dynamic>>.broadcast();
       var refreshes = 0;
       final feed = AdminEventFeed(
-        events: controller.stream,
+        events: () => controller.stream,
         onRefresh: () async => refreshes++,
       )..start();
 
@@ -74,7 +74,7 @@ void main() {
           StreamController<Map<String, dynamic>>.broadcast();
       var refreshes = 0;
       final feed = AdminEventFeed(
-        events: controller.stream,
+        events: () => controller.stream,
         onRefresh: () async => refreshes++,
       )..start();
 
@@ -103,7 +103,7 @@ void main() {
             (out) => out.addError(StateError('boom')),
           );
       final feed = AdminEventFeed(
-        events: failing(),
+        events: failing,
         onRefresh: () async {},
       )..start();
 
@@ -121,7 +121,7 @@ void main() {
       final controller =
           StreamController<Map<String, dynamic>>.broadcast();
       final feed = AdminEventFeed(
-        events: controller.stream,
+        events: () => controller.stream,
         onRefresh: () async => refreshes++,
         onEvent: seen.add,
       )..start();
@@ -146,7 +146,7 @@ void main() {
       final controller =
           StreamController<Map<String, dynamic>>.broadcast();
       final feed = AdminEventFeed(
-        events: controller.stream,
+        events: () => controller.stream,
         onRefresh: () async {},
       )..start();
 
@@ -156,6 +156,46 @@ void main() {
 
       feed.dispose();
       controller.close();
+    });
+  });
+
+  test('reconnect me-listen stream BARU (stream single-subscription '
+      'seperti generator async* tidak boleh membunuh reconnect)', () {
+    fakeAsync((async) {
+      // Replika persis stream produksi: generator async* single-subscription
+      // yang selesai (koneksi WS putus) setelah satu event.
+      var generations = 0;
+      Stream<Map<String, dynamic>> singleSub() async* {
+        generations++;
+        yield {'type': 'job.started', 'gen': '$generations'};
+        // Selesai di sini = onDone → _scheduleReconnect.
+      }
+
+      final feed = AdminEventFeed(
+        events: singleSub,
+        onRefresh: () async {},
+      )..start();
+
+      async.elapse(const Duration(milliseconds: 1));
+      expect(feed.received, 1);
+
+      // Generasi 1 selesai → reconnect backoff 2s → listen generasi 2.
+      // Generator selesai tepat setelah yield, jadi saat elapse kembali
+      // reconnect generasi berikutnya sudah terjadwal — yang diverifikasi
+      // adalah factory dipanggil ulang dan event diterima.
+      async.elapse(const Duration(seconds: 2));
+      expect(feed.received, 2, reason: 'factory harus dipanggil ulang');
+      expect(generations, 2);
+
+      // Putus lagi → reconnect berikutnya tetap hidup (dulu: StateError
+      // 'Stream has already been listened to' membunuh feed selamanya).
+      // Generator palsu ini selesai instan sehingga siklus reconnect
+      // berulang — cukup pastikan feed terus hidup dan generasi bertambah.
+      async.elapse(const Duration(seconds: 4));
+      expect(feed.received, greaterThanOrEqualTo(3));
+      expect(generations, greaterThanOrEqualTo(3));
+
+      feed.dispose();
     });
   });
 }

@@ -177,7 +177,7 @@ class _AgentAppState extends State<AgentApp> {
   void _startEventFeed() {
     eventFeed?.dispose();
     eventFeed = AdminEventFeed(
-      events: repo.runtimeEvents(),
+      events: repo.runtimeEvents,
       onEvent: (event) {
         // Feed instan: event WS langsung masuk daftar (reversal tampil di
         // EventsPage). Dedupe sederhana: skip bila event terakhir identik.

@@ -7,15 +7,20 @@ import 'dart:async';
 /// polling 15 detik di [main] tetap dipertahankan sebagai fallback.
 class AdminEventFeed {
   AdminEventFeed({
-    required this.events,
+    required Stream<Map<String, dynamic>> Function() events,
     required this.onRefresh,
     this.onEvent,
     this.debounce = const Duration(seconds: 1),
     this.baseDelay = const Duration(seconds: 2),
     this.maxDelay = const Duration(seconds: 60),
-  });
+  }) : _eventsFactory = events;
 
-  final Stream<Map<String, dynamic>> events;
+  /// Factory stream, bukan instance: setiap reconnect harus me-listen stream
+  /// BARU. Stream produksi dari `streamEvents()` bersifat single-subscription
+  /// (generator async* yang membuka koneksi WS baru per panggilan), jadi
+  /// me-listen ulang instance yang sudah done melempar StateError dan
+  /// membunuh reconnect selamanya.
+  final Stream<Map<String, dynamic>> Function() _eventsFactory;
   final Future<void> Function() onRefresh;
 
   /// Callback per-event WS (opsional): pemanggil dapat menggabungkan event
@@ -38,7 +43,7 @@ class AdminEventFeed {
   Duration get nextRetryDelay => _retryDelay;
 
   void start() {
-    _sub = events.listen(
+    _sub = _eventsFactory().listen(
       _onEvent,
       onError: (_) => _scheduleReconnect(),
       onDone: _scheduleReconnect,
