@@ -6,6 +6,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+int _tmpSeq = 0;
+
 class SavedSearch {
   const SavedSearch({
     required this.name,
@@ -18,16 +20,16 @@ class SavedSearch {
   final String createdAt;
 
   Map<String, Object?> toJson() => {
-        'name': name,
-        'query': query,
-        'created_at': createdAt,
-      };
+    'name': name,
+    'query': query,
+    'created_at': createdAt,
+  };
 
   static SavedSearch fromJson(Map<String, Object?> json) => SavedSearch(
-        name: json['name']!.toString(),
-        query: json['query']!.toString(),
-        createdAt: json['created_at']?.toString() ?? '',
-      );
+    name: json['name']!.toString(),
+    query: json['query']!.toString(),
+    createdAt: json['created_at']?.toString() ?? '',
+  );
 }
 
 /// CRUD over `<vaultDir>/.simpul/searches.json`. A corrupt file fails closed
@@ -45,8 +47,7 @@ class SavedSearchStore {
   Future<List<SavedSearch>> list() async {
     final file = File(_path);
     if (!await file.exists()) return const [];
-    final decoded =
-        (jsonDecode(await file.readAsString()) as List).cast<Map>();
+    final decoded = (jsonDecode(await file.readAsString()) as List).cast<Map>();
     return [
       for (final entry in decoded)
         SavedSearch.fromJson(entry.cast<String, Object?>()),
@@ -57,21 +58,21 @@ class SavedSearchStore {
     if (name.trim().isEmpty || query.trim().isEmpty) {
       throw ArgumentError('nama dan kueri tidak boleh kosong');
     }
-    final searches = [...await list()]
-      ..removeWhere((s) => s.name == name);
-    searches.add(SavedSearch(
-      name: name.trim(),
-      query: query.trim(),
-      createdAt: DateTime.now().toUtc().toIso8601String(),
-    ));
+    final searches = [...await list()]..removeWhere((s) => s.name == name);
+    searches.add(
+      SavedSearch(
+        name: name.trim(),
+        query: query.trim(),
+        createdAt: DateTime.now().toUtc().toIso8601String(),
+      ),
+    );
     searches.sort((a, b) => a.name.compareTo(b.name));
     await _write(searches);
   }
 
   Future<bool> delete(String name) async {
     final searches = [...await list()];
-    final remaining =
-        searches.where((s) => s.name != name).toList();
+    final remaining = searches.where((s) => s.name != name).toList();
     if (remaining.length == searches.length) return false;
     await _write(remaining);
     return true;
@@ -89,10 +90,14 @@ class SavedSearchStore {
   Future<void> _write(List<SavedSearch> searches) async {
     final file = File(_path);
     await file.parent.create(recursive: true);
-    final tmp = File('${file.path}.tmp');
+    final tmp = File(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     await tmp.writeAsString(
-        const JsonEncoder.withIndent('  ').convert(
-            [for (final s in searches) s.toJson()]));
+      const JsonEncoder.withIndent(
+        '  ',
+      ).convert([for (final s in searches) s.toJson()]),
+    );
     if (await file.exists()) await file.delete();
     await tmp.rename(file.path);
   }

@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
 
+int _tmpSeq = 0;
+
 /// Argon2id parameters stored in every crate header (SEC-05). Defaults follow
 /// the OWASP memory-hard guidance (19 MiB, t=2, p=1).
 class KdfParams {
@@ -221,7 +223,8 @@ class VaultCrypto {
   static Future<void> writeBytesAtomically(String path, List<int> bytes) async {
     final file = File(path);
     await file.parent.create(recursive: true);
-    final tmp = '$path.tmp';
+    final tmp =
+        '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp';
     await File(tmp).writeAsBytes(bytes, flush: true);
     await File(tmp).rename(path);
   }
