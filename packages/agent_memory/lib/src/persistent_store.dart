@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 
 import 'fts_index.dart';
 
+int _tmpSeq = 0;
+
 /// Disk-backed MemoryStore (AGD-04). Messages + facts as JSON files.
 class PersistentMemoryStore
     implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
@@ -122,7 +124,9 @@ class PersistentMemoryStore
         )
         .toList();
     final target = File(_factsPath);
-    final temp = File('$_factsPath.tmp');
+    final temp = File(
+      '$_factsPath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     await temp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(list),
       flush: true,

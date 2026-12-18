@@ -5,6 +5,8 @@ import 'package:agent_core/agent_core.dart';
 
 import 'langextract.dart';
 
+int _tmpSeq = 0;
+
 /// F29 — memori graf entitas ala HippoRAG (arXiv 2405.14831) untuk
 /// retrieval **multi-hop** di atas fakta teks biasa.
 ///
@@ -42,11 +44,11 @@ class EntityGraphHit {
   final int hops;
 
   Map<String, dynamic> toJson() => {
-        'fact_id': factId,
-        'score': score,
-        'matched_entities': matchedEntities,
-        'hops': hops,
-      };
+    'fact_id': factId,
+    'score': score,
+    'matched_entities': matchedEntities,
+    'hops': hops,
+  };
 }
 
 class EntityGraphMemory {
@@ -118,14 +120,18 @@ class EntityGraphMemory {
     try {
       final f = File(path);
       if (!f.parent.existsSync()) f.parent.createSync(recursive: true);
-      final tmp = File('${f.path}.tmp');
-      tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
-        'schema': 'tiko-entity-graph/1',
-        'entities': {
-          for (final e in _entityFacts.entries)
-            e.key: e.value.toList()..sort(),
-        },
-      }));
+      final tmp = File(
+        '${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+      );
+      tmp.writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert({
+          'schema': 'tiko-entity-graph/1',
+          'entities': {
+            for (final e in _entityFacts.entries)
+              e.key: e.value.toList()..sort(),
+          },
+        }),
+      );
       tmp.renameSync(f.path);
       _dirty = false;
     } catch (_) {
@@ -154,10 +160,38 @@ class EntityGraphMemory {
   /// Ekstraksi entitas deterministik: rangkaian token berkapital (kapital
   /// di huruf pertama, panjang >= 2) + nama berkutip; bukan stopword.
   static const Set<String> _stopwords = {
-    'The', 'This', 'That', 'These', 'Those', 'There', 'Then', 'When',
-    'What', 'Who', 'Where', 'Why', 'How', 'And', 'But', 'For', 'Not',
-    'Dia', 'Ia', 'Kita', 'Kami', 'Mereka', 'Ini', 'Itu', 'Dan', 'Tapi',
-    'Karena', 'Jika', 'Bila', 'Saat', 'Ketika', 'Ada',
+    'The',
+    'This',
+    'That',
+    'These',
+    'Those',
+    'There',
+    'Then',
+    'When',
+    'What',
+    'Who',
+    'Where',
+    'Why',
+    'How',
+    'And',
+    'But',
+    'For',
+    'Not',
+    'Dia',
+    'Ia',
+    'Kita',
+    'Kami',
+    'Mereka',
+    'Ini',
+    'Itu',
+    'Dan',
+    'Tapi',
+    'Karena',
+    'Jika',
+    'Bila',
+    'Saat',
+    'Ketika',
+    'Ada',
   };
 
   static List<String> extractEntities(String text) {
@@ -215,8 +249,9 @@ class EntityGraphMemory {
 
   void _enforceCaps() {
     while (_entityFacts.length > maxEntities) {
-      final oldest =
-          _entityFacts.keys.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+      final oldest = _entityFacts.keys.reduce(
+        (a, b) => a.compareTo(b) <= 0 ? a : b,
+      );
       _dropEntity(oldest);
     }
   }
@@ -239,13 +274,14 @@ class EntityGraphMemory {
     final entities = _entityFacts.keys.toList()..sort();
     for (var i = 0; i < entities.length; i++) {
       for (var j = i + 1; j < entities.length; j++) {
-        final shared =
-            _entityFacts[entities[i]]!.intersection(_entityFacts[entities[j]]!);
+        final shared = _entityFacts[entities[i]]!.intersection(
+          _entityFacts[entities[j]]!,
+        );
         if (shared.isEmpty) continue;
-        adj.putIfAbsent(entities[i], () => {})[entities[j]] =
-            shared.length.toDouble();
-        adj.putIfAbsent(entities[j], () => {})[entities[i]] =
-            shared.length.toDouble();
+        adj.putIfAbsent(entities[i], () => {})[entities[j]] = shared.length
+            .toDouble();
+        adj.putIfAbsent(entities[j], () => {})[entities[i]] = shared.length
+            .toDouble();
       }
     }
     return adj;
@@ -254,12 +290,10 @@ class EntityGraphMemory {
   /// Seed entitas dari query: cocok persis (case-insensitive) bila nama
   /// entitas muncul sebagai rangkaian kata di query.
   List<String> _seeds(String query) {
-    final qTokens =
-        _tokens(query).map((t) => t.toLowerCase()).toList();
+    final qTokens = _tokens(query).map((t) => t.toLowerCase()).toList();
     final seeds = <String>[];
     for (final entity in _entityFacts.keys) {
-      final eTokens =
-          _tokens(entity).map((t) => t.toLowerCase()).toList();
+      final eTokens = _tokens(entity).map((t) => t.toLowerCase()).toList();
       final n = eTokens.length;
       for (var i = 0; i + n <= qTokens.length; i++) {
         var match = true;
@@ -284,9 +318,7 @@ class EntityGraphMemory {
     Map<String, Map<String, double>> adj,
     List<String> seeds,
   ) {
-    var rank = <String, double>{
-      for (final node in adj.keys) node: 0.0,
-    };
+    var rank = <String, double>{for (final node in adj.keys) node: 0.0};
     if (seeds.isEmpty) return rank;
     final seedMass = 1.0 / seeds.length;
     for (var iter = 0; iter < iterations; iter++) {
@@ -301,8 +333,7 @@ class EntityGraphMemory {
         final total = neighbors.values.fold(0.0, (a, b) => a + b);
         if (total == 0) continue;
         for (final e in neighbors.entries) {
-          next[e.key] =
-              (next[e.key] ?? 0) + damping * mass * (e.value / total);
+          next[e.key] = (next[e.key] ?? 0) + damping * mass * (e.value / total);
         }
       }
       rank = next;
@@ -311,7 +342,10 @@ class EntityGraphMemory {
   }
 
   /// Jarak hop minimum (BFS) dari seed set ke setiap entitas.
-  Map<String, int> _hops(Map<String, Map<String, double>> adj, List<String> seeds) {
+  Map<String, int> _hops(
+    Map<String, Map<String, double>> adj,
+    List<String> seeds,
+  ) {
     final dist = <String, int>{for (final s in seeds) s: 0};
     final queue = <String>[...seeds];
     var head = 0;
@@ -408,11 +442,7 @@ class EntityGraphMemory {
     for (final s in groundedSentences(text)) {
       final entities = extractGroundedEntities(s.text);
       if (entities.length < 2) continue;
-      final fact = Fact(
-        id: '${source}#${s.id}',
-        text: s.text,
-        kind: 'fact',
-      );
+      final fact = Fact(id: '${source}#${s.id}', text: s.text, kind: 'fact');
       if (indexFact(fact).length >= 2) n++;
     }
     if (_dirty) save();

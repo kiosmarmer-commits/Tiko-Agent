@@ -104,8 +104,10 @@ void main() {
 
   test('autocomplete token kedua memakai posisi kursor', () {
     final e = LineEditor(
-      completer: (prefix, token) =>
-          ['catatan/a.md', 'catatan/b.md'].where((n) => n.startsWith(token)).toList(),
+      completer: (prefix, token) => [
+        'catatan/a.md',
+        'catatan/b.md',
+      ].where((n) => n.startsWith(token)).toList(),
     );
     type(e, '/open catatan/');
     e.handle(const KeyEvent(KeyType.tab));
@@ -119,7 +121,11 @@ void main() {
     expect(m.submit('/begin'), isNull);
     expect(m.inBlock, isTrue);
     expect(m.submit('# judul'), isNull);
-    expect(m.submit('isi \\'), isNull, reason: 'di dalam blok backslash verbatim');
+    expect(
+      m.submit('isi \\'),
+      isNull,
+      reason: 'di dalam blok backslash verbatim',
+    );
     expect(m.submit('/end'), '# judul\nisi \\');
     expect(m.inBlock, isFalse);
   });
@@ -128,6 +134,26 @@ void main() {
     final e = LineEditor();
     type(e, 'hi');
     expect(e.handle(const KeyEvent(KeyType.enter)), isTrue);
+  });
+
+  test('Tab pada baris kosong tidak melempar RangeError (cursor 0)', () {
+    final e = LineEditor(completer: (prefix, token) => ['/help', '/history']);
+    expect(e.isEmpty, isTrue);
+    final candidates = e.complete();
+    expect(candidates, ['/help', '/history']);
+    // Common prefix kedua kandidat dimasukkan lebih dulu (bukan kandidat
+    // pertama) — yang penting tidak melempar RangeError seperti dulu.
+    expect(e.buffer, '/h');
+  });
+
+  test('Tab pada editor berisi token pertama tetap bekerja', () {
+    final e = LineEditor(
+      completer: (prefix, token) => token.startsWith('he') ? ['/help'] : [],
+    );
+    type(e, 'he');
+    final candidates = e.complete();
+    expect(candidates, ['/help']);
+    expect(e.buffer, '/help');
   });
 }
 

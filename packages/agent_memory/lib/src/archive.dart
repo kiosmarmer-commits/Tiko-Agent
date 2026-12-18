@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+int _tmpSeq = 0;
+
 /// Archive low-importance facts older than [maxAge] into archive JSONL.
 class MemoryArchiver {
   MemoryArchiver({
@@ -34,7 +36,9 @@ class MemoryArchiver {
     if (archived.isEmpty) return 0;
     // Tulis atomik (tmp + rename) agar crash di tengah tulis tidak
     // menghilangkan facts.json setelah rekaman ter-append ke arsip.
-    final tmp = File('${factsFile.path}.tmp');
+    final tmp = File(
+      '${factsFile.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(keep),
       flush: true,

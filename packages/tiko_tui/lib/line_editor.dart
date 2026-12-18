@@ -61,21 +61,18 @@ List<KeyEvent> decodeKeys(List<int> bytes) {
           case 0x5A:
             events.add(const KeyEvent(KeyType.shiftTab));
           case 0x31 || 0x33 || 0x34:
-            final terminated =
-                i + 3 < bytes.length && bytes[i + 3] == 0x7E;
+            final terminated = i + 3 < bytes.length && bytes[i + 3] == 0x7E;
             if (!terminated) {
               events.add(const KeyEvent(KeyType.unknown));
               i += 3;
               continue;
             }
             events.add(
-              KeyEvent(
-                switch (code) {
-                  0x31 => KeyType.home,
-                  0x33 => KeyType.delete,
-                  _ => KeyType.end,
-                },
-              ),
+              KeyEvent(switch (code) {
+                0x31 => KeyType.home,
+                0x33 => KeyType.delete,
+                _ => KeyType.end,
+              }),
             );
             i += 4;
             continue;
@@ -112,7 +109,9 @@ List<KeyEvent> decodeKeys(List<int> bytes) {
         events.add(const KeyEvent(KeyType.ctrlD));
       default:
         if (b >= 0x20) {
-          events.add(KeyEvent(KeyType.char, _decodeUtf8(bytes, i, (n) => i = n)));
+          events.add(
+            KeyEvent(KeyType.char, _decodeUtf8(bytes, i, (n) => i = n)),
+          );
           continue;
         }
     }
@@ -150,8 +149,8 @@ String _decodeUtf8(List<int> bytes, int start, void Function(int) advance) {
 /// navigation. Pure state machine — no I/O — so it is fully unit-testable.
 class LineEditor {
   LineEditor({List<String>? history, this.completer})
-      : history = history ?? [],
-        _historyIndex = (history ?? []).length;
+    : history = history ?? [],
+      _historyIndex = (history ?? []).length;
 
   final List<String> history;
   final List<String> Function(String prefix, String token)? completer;
@@ -275,7 +274,10 @@ class LineEditor {
   List<String> complete() {
     final completer = this.completer;
     if (completer == null) return const [];
-    final tokenStart = buffer.lastIndexOf(' ', cursor - 1) + 1;
+    // lastIndexOf melempar RangeError bila start negatif — Tab pada baris
+    // kosong (cursor == 0) dulu membuat REPL crash.
+    final tokenStart =
+        (cursor > 0 ? buffer.lastIndexOf(' ', cursor - 1) : -1) + 1;
     final token = buffer.substring(tokenStart, cursor);
     if (_candidates.isNotEmpty &&
         (token == _completionToken || token == _lastInserted)) {
@@ -283,7 +285,8 @@ class LineEditor {
       final replacement = _candidateIndex == _candidates.length
           ? _completionToken
           : _candidates[_candidateIndex];
-      buffer = buffer.substring(0, tokenStart) +
+      buffer =
+          buffer.substring(0, tokenStart) +
           replacement +
           buffer.substring(cursor);
       cursor = tokenStart + replacement.length;
@@ -296,8 +299,11 @@ class LineEditor {
     _lastInserted = '';
     if (_candidates.isEmpty) return const [];
     final common = _commonPrefix(_candidates);
-    final replacement = common.length > token.length ? common : _candidates.first;
-    buffer = buffer.substring(0, tokenStart) +
+    final replacement = common.length > token.length
+        ? common
+        : _candidates.first;
+    buffer =
+        buffer.substring(0, tokenStart) +
         replacement +
         buffer.substring(cursor);
     cursor = tokenStart + replacement.length;
@@ -318,9 +324,7 @@ class LineEditor {
     var prefix = values.first;
     for (final value in values.skip(1)) {
       var k = 0;
-      while (k < prefix.length &&
-          k < value.length &&
-          prefix[k] == value[k]) {
+      while (k < prefix.length && k < value.length && prefix[k] == value[k]) {
         k++;
       }
       prefix = prefix.substring(0, k);

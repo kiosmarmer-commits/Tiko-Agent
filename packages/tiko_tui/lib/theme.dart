@@ -42,10 +42,9 @@ final class TuiTheme {
     final visibleHeading = heading.length > maxHeadingWidth
         ? '${heading.substring(0, math.max(0, maxHeadingWidth - 1))}…'
         : heading;
-    final headingPadding = width - visibleHeading.length - 4;
-    final paddedHeading = visibleHeading.padRight(
-      headingPadding < 1 ? 1 : headingPadding,
-    );
+    // padRight(width - 5) agar '┌─ ' + heading + '─┐' tepat selebar `width`
+    // dan sudut panel lurus dengan border bawah (sebelumnya tidak sejajar).
+    final paddedHeading = visibleHeading.padRight(math.max(1, width - 5));
     return [
       '┌─ $paddedHeading─┐',
       for (final line in lines) fit(line),

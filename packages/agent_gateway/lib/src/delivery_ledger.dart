@@ -54,17 +54,17 @@ class DeliveryEntry {
   bool recovered;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'gateway': gateway,
-        'chat_id': chatId,
-        'text': text,
-        'state': state.name,
-        'attempts': attempts,
-        'created_at': createdAt.toUtc().toIso8601String(),
-        'updated_at': updatedAt.toUtc().toIso8601String(),
-        if (ownerPid != null) 'owner_pid': ownerPid,
-        if (recovered) 'recovered': true,
-      };
+    'id': id,
+    'gateway': gateway,
+    'chat_id': chatId,
+    'text': text,
+    'state': state.name,
+    'attempts': attempts,
+    'created_at': createdAt.toUtc().toIso8601String(),
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+    if (ownerPid != null) 'owner_pid': ownerPid,
+    if (recovered) 'recovered': true,
+  };
 
   static DeliveryEntry fromJson(Map<dynamic, dynamic> j) {
     return DeliveryEntry(
@@ -77,9 +77,11 @@ class DeliveryEntry {
         orElse: () => DeliveryState.pending,
       ),
       attempts: (j['attempts'] as num?)?.toInt() ?? 0,
-      createdAt: DateTime.tryParse(j['created_at']?.toString() ?? '') ??
+      createdAt:
+          DateTime.tryParse(j['created_at']?.toString() ?? '') ??
           DateTime.now().toUtc(),
-      updatedAt: DateTime.tryParse(j['updated_at']?.toString() ?? '') ??
+      updatedAt:
+          DateTime.tryParse(j['updated_at']?.toString() ?? '') ??
           DateTime.now().toUtc(),
       ownerPid: (j['owner_pid'] as num?)?.toInt(),
       recovered: j['recovered'] == true,
@@ -96,8 +98,8 @@ class DeliveryLedger {
     this.maxTextChars = 8000,
     DateTime Function()? clock,
     int? ownerPid,
-  })  : _clock = clock ?? (() => DateTime.now().toUtc()),
-        ownerPid = ownerPid ?? pid;
+  }) : _clock = clock ?? (() => DateTime.now().toUtc()),
+       ownerPid = ownerPid ?? pid;
 
   final String persistPath;
   final int maxAttempts;
@@ -105,6 +107,9 @@ class DeliveryLedger {
   final int maxEntries;
   final int maxTextChars;
   final DateTime Function() _clock;
+
+  /// Counter nama tmp unik (hindari race rename antar save konkuren).
+  static int _saveSeq = 0;
 
   /// PID proses pemilik ledger ini (default: proses berjalan).
   final int ownerPid;
@@ -151,8 +156,10 @@ class DeliveryLedger {
         body = '${body.substring(0, maxTextChars)}…';
       }
       final e = DeliveryEntry(
-        id: id ?? 'd-${DateTime.now().microsecondsSinceEpoch}-'
-            '${_entries.length}',
+        id:
+            id ??
+            'd-${DateTime.now().microsecondsSinceEpoch}-'
+                '${_entries.length}',
         gateway: gateway,
         chatId: chatId,
         text: body,
@@ -273,9 +280,8 @@ class DeliveryLedger {
   }
 
   /// Entry siap di-redeliver: `pending` (polos atau ber-marker recovered).
-  List<DeliveryEntry> readyForRedelivery() => _entries.values
-      .where((e) => e.state == DeliveryState.pending)
-      .toList();
+  List<DeliveryEntry> readyForRedelivery() =>
+      _entries.values.where((e) => e.state == DeliveryState.pending).toList();
 
   /// Teks efektif yang harus dikirim: pesan pulih dari crash `attempting`
   /// diberi marker terlihat agar penerima tahu kemungkinan duplikat.
@@ -297,11 +303,14 @@ class DeliveryLedger {
   Future<void> _save() async {
     final file = File(persistPath);
     await file.parent.create(recursive: true);
-    final tmp = File('${file.path}.tmp');
+    // Nama tmp unik: dua _save konkuren (gateway paralel) tidak berebut
+    // rename yang sama — rename kedua gagal ENOENT bila nama tetap, dan
+    // kontrak "ledger tidak memblokir pengiriman" menjadi rapuh.
+    final tmp = File(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_saveSeq++}.tmp',
+    );
     await tmp.writeAsString(
-      jsonEncode({
-        for (final e in _entries.entries) e.key: e.value.toJson(),
-      }),
+      jsonEncode({for (final e in _entries.entries) e.key: e.value.toJson()}),
       flush: true,
     );
     try {
@@ -330,8 +339,11 @@ class LedgeredGateway implements MessagingGateway {
   String get name => inner.name;
 
   @override
-  Future<bool> sendMessage(String chatId, String text,
-      {List<String>? attachments}) async {
+  Future<bool> sendMessage(
+    String chatId,
+    String text, {
+    List<String>? attachments,
+  }) async {
     final entry = await ledger.enqueue(
       gateway: inner.name,
       chatId: chatId,
@@ -340,7 +352,11 @@ class LedgeredGateway implements MessagingGateway {
     final body = entry == null ? text : ledger.effectiveText(entry);
     if (entry != null) await ledger.beginAttempt(entry.id);
     try {
-      final ok = await inner.sendMessage(chatId, body, attachments: attachments);
+      final ok = await inner.sendMessage(
+        chatId,
+        body,
+        attachments: attachments,
+      );
       if (entry != null) {
         if (ok) {
           await ledger.markDelivered(entry.id);

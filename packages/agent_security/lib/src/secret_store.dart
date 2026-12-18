@@ -37,6 +37,9 @@ class SecretStore {
   static const int _nonceLength = 24;
   static const int _macLength = 16;
 
+  /// Counter nama tmp unik (hindari race rename antar write konkuren).
+  static int _writeSeq = 0;
+
   Future<void> write(String key, String value) async {
     final all = await _readAll();
     all[key] = value;
@@ -74,8 +77,7 @@ class SecretStore {
           _magic;
 
   Future<Map<String, String>> _readV2(Uint8List raw) async {
-    if (raw.length <
-        _magic.length + _saltLength + _nonceLength + _macLength) {
+    if (raw.length < _magic.length + _saltLength + _nonceLength + _macLength) {
       throw SecretStoreException('File secret terlalu pendek');
     }
     var offset = _magic.length;
@@ -128,7 +130,11 @@ class SecretStore {
       ..add(box.mac.bytes);
     final target = File(path);
     await target.parent.create(recursive: true);
-    final tmp = File('${target.path}.tmp');
+    // Nama tmp unik: dua write konkuren tidak berebut rename yang sama
+    // (rename kedua gagal ENOENT bila nama tetap).
+    final tmp = File(
+      '${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_writeSeq++}.tmp',
+    );
     await tmp.writeAsBytes(out.toBytes(), flush: true);
     if (!Platform.isWindows) {
       final result = await Process.run('chmod', ['600', tmp.path]);

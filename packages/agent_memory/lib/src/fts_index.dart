@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+int _tmpSeq = 0;
+
 /// Portable inverted-index FTS with Okapi BM25 ranking, no native sqlite.
 ///
 /// Scores are normalized relative to the best hit of the query so
@@ -49,7 +51,9 @@ class FtsIndex {
     await File(path).parent.create(recursive: true);
     // Tulis atomik (tmp + rename): crash di tengah tulis tidak boleh
     // meninggalkan index korup yang termuat sebagai kosong diam-diam.
-    final tmp = File('$path.tmp');
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     await tmp.writeAsString(jsonEncode({'docs': _docs}));
     await tmp.rename(path);
   }
@@ -139,15 +143,17 @@ class FtsIndex {
   /// T3 — run CJK dipecah jadi bigram (kalimat CJK tidak ber-spasi sehingga
   /// utuh menjadi satu token raksasa yang tak pernah match query satu kata).
   List<String> _tokenList(String s) => [
-        for (final t in s
+    for (final t
+        in s
             .toLowerCase()
             .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
             .where((t) => t.isNotEmpty))
-          ..._expandToken(t),
-      ];
+      ..._expandToken(t),
+  ];
 
   static final RegExp _cjkRun = RegExp(
-      '[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+');
+    '[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+',
+  );
 
   static List<String> _expandToken(String token) {
     if (token.isEmpty) return const [];

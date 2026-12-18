@@ -15,7 +15,9 @@ class TuiHistoryStore {
           .convert(file.readAsStringSync())
           .where((l) => l.trim().isNotEmpty)
           .toList();
-      return lines.length <= limit ? lines : lines.sublist(lines.length - limit);
+      return lines.length <= limit
+          ? lines
+          : lines.sublist(lines.length - limit);
     } on FileSystemException {
       return [];
     }
@@ -25,10 +27,23 @@ class TuiHistoryStore {
     final trimmed = lines.length <= limit
         ? lines
         : lines.sublist(lines.length - limit);
-    await File(path).parent.create(recursive: true);
-    await File(path).writeAsString(
-      '${trimmed.join('\n')}\n',
-      flush: true,
+    final dir = File(path).parent;
+    await dir.create(recursive: true);
+    // Tulis atomik via nama tmp unik lalu rename: proses mati di tengah
+    // tulisan tidak meninggalkan file riwayat terpotong/korup, dan dua save
+    // bersamaan tidak berebut nama tmp yang sama.
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
     );
+    await tmp.writeAsString('${trimmed.join('\n')}\n', flush: true);
+    try {
+      await tmp.rename(path);
+    } on FileSystemException {
+      // best-effort: kosongkan saja bila rename gagal (target terkunci).
+      await tmp.delete();
+      rethrow;
+    }
   }
 }
+
+int _tmpSeq = 0;
