@@ -290,6 +290,22 @@ void main() {
       expect(res.content, contains('convert ok'));
     });
 
+    test('konversi hang dibunuh saat timeout (bukan orphan)', () async {
+      final script = File('${tmp.path}/fake_mlx_hang.sh');
+      script.writeAsStringSync('#!/bin/sh\nsleep 30\n');
+      await Process.run('chmod', ['+x', script.path]);
+
+      final stopwatch = Stopwatch()..start();
+      final res = await MlxConvertTool(env: {
+        'TIKO_MLX_BIN': script.path,
+      }, timeoutSec: 1).run({'model': 'model-mlx'}, ctx());
+      stopwatch.stop();
+
+      expect(res.isError, isTrue);
+      expect(res.content, contains('timeout'));
+      expect(stopwatch.elapsed.inSeconds, lessThan(10));
+    });
+
     test('binary exit != 0 → error dengan stderr', () async {
       final script = File('${tmp.path}/fake_mlx_fail.sh');
       script.writeAsStringSync('#!/bin/sh\necho "gagal konversi" >&2\nexit 3\n');

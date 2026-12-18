@@ -13,6 +13,7 @@ import 'package:http/io_client.dart';
 import 'package:path/path.dart' as p;
 
 import 'path_safety.dart';
+import 'process_run_timeout.dart';
 import 'ssrf.dart';
 
 /// Kategori tool "extended" (parity docs/29): sebelumnya di-defer, kini
@@ -518,22 +519,34 @@ String extractHtmlText(String html) {
     throw const DocExtractException('HTML: tidak ada elemen body');
   }
   final out = StringBuffer();
+  // Karakter terakhir dilacak inkremental — out.toString() per text node
+  // membuat ekstraksi dokumen besar menjadi O(n^2).
+  var lastChar = '';
+  void write(Object s) {
+    final str = '$s';
+    if (str.isNotEmpty) lastChar = str[str.length - 1];
+    out.write(str);
+  }
+
+  void writeln() {
+    lastChar = '\n';
+    out.writeln();
+  }
+
   void walk(html_dom.Node node, {int listDepth = 0}) {
     if (node is html_dom.Text) {
       final t = node.text.replaceAll(RegExp(r'\s+'), ' ').trim();
       if (t.isEmpty) return;
       // Spasi hanya antara karakter alfanumerik — tanda baca menempel ke
       // kata sebelumnya ("pertama." bukan "pertama .").
-      final cur = out.toString();
-      final prev = cur.isEmpty ? '' : cur[cur.length - 1];
       final isAlnum = RegExp(r'[A-Za-z0-9]');
-      if (cur.isNotEmpty &&
-          !cur.endsWith('\n') &&
-          (isAlnum.hasMatch(prev) || prev == '#' || prev == '>') &&
+      if (lastChar.isNotEmpty &&
+          lastChar != '\n' &&
+          (isAlnum.hasMatch(lastChar) || lastChar == '#' || lastChar == '>') &&
           isAlnum.hasMatch(t[0])) {
-        out.write(' ');
+        write(' ');
       }
-      out.write(t);
+      write(t);
       return;
     }
     if (node is! html_dom.Element) return;
@@ -545,12 +558,12 @@ String extractHtmlText(String html) {
       case 'h4':
       case 'h5':
       case 'h6':
-        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
-        out.write('#' * int.parse(tag.substring(1)));
+        if (out.isNotEmpty && lastChar != '\n') writeln();
+        write('#' * int.parse(tag.substring(1)));
         for (final c in node.nodes) {
           walk(c, listDepth: listDepth);
         }
-        out.writeln();
+        writeln();
       case 'p':
       case 'div':
       case 'section':
@@ -558,30 +571,34 @@ String extractHtmlText(String html) {
         for (final c in node.nodes) {
           walk(c, listDepth: listDepth);
         }
-        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
+        if (out.isNotEmpty && lastChar != '\n') writeln();
       case 'br':
-        out.writeln();
+        writeln();
       case 'blockquote':
-        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
-        out.write('> ');
+        if (out.isNotEmpty && lastChar != '\n') writeln();
+        write('> ');
         for (final c in node.nodes) {
           walk(c, listDepth: listDepth);
         }
-        out.writeln();
+        writeln();
       case 'pre':
-        if (out.isNotEmpty && !out.toString().endsWith('\n')) out.writeln();
-        out.writeln('```');
-        out.writeln(node.text.trim());
-        out.writeln('```');
+        if (out.isNotEmpty && lastChar != '\n') writeln();
+        writeln();
+        write('```');
+        writeln();
+        write(node.text.trim());
+        writeln();
+        write('```');
+        writeln();
       case 'code':
-        out.write('`${node.text.trim()}`');
+        write('`${node.text.trim()}`');
       case 'ul':
       case 'ol':
         for (final li in node.children) {
           if ((li.localName ?? '').toLowerCase() != 'li') continue;
-          out.write('${'  ' * listDepth}- ');
+          write('${'  ' * listDepth}- ');
           walk(li, listDepth: listDepth + 1);
-          if (!out.toString().endsWith('\n')) out.writeln();
+          if (lastChar != '\n') writeln();
         }
       case 'li':
         for (final c in node.nodes) {
@@ -592,12 +609,12 @@ String extractHtmlText(String html) {
         for (final c in node.nodes) {
           walk(c, listDepth: listDepth);
         }
-        out.write(' | ');
+        write(' | ');
       case 'tr':
         for (final c in node.nodes) {
           walk(c, listDepth: listDepth);
         }
-        if (!out.toString().endsWith('\n')) out.writeln();
+        if (lastChar != '\n') writeln();
       case 'img':
       case 'hr':
         break;
@@ -983,14 +1000,25 @@ class MlxConvertTool implements Tool {
 
     final ProcessResult proc;
     try {
-      proc = await Process.run(bin, [
-        '--mlx-path',
-        modelArg,
-        '--gguf-path',
-        outputArg,
-      ], stdoutEncoding: utf8, stderrEncoding: utf8).timeout(
-        Duration(seconds: timeoutSec),
+      // Timeout membunuh proses (runProcessWithTimeout) — .timeout() pada
+      // Process.run membiarkan konversi berjalan sebagai orphan berjam-jam.
+      final (runResult, timedOut) = await runProcessWithTimeout(
+        bin,
+        [
+          '--mlx-path',
+          modelArg,
+          '--gguf-path',
+          outputArg,
+        ],
+        timeout: Duration(seconds: timeoutSec),
       );
+      if (timedOut) {
+        return ToolResult(
+            callId: '',
+            content: 'error: konversi timeout setelah ${timeoutSec}s',
+            isError: true);
+      }
+      proc = runResult;
     } on ProcessException catch (e) {
       return ToolResult(
         callId: '',

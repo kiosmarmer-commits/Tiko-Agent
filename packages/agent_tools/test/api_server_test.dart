@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:agent_core/agent_core.dart';
 import 'package:agent_tools/src/api_server.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
@@ -155,5 +156,29 @@ void main() {
     );
     await expectLater(second.start(), throwsA(anything));
     await second.stop();
+  });
+
+  test('api_server tool: override host/port/basePath diterapkan', () async {
+    final ctx = ToolContext(
+      session: Session(id: 's', channel: 'cli', userKey: 'u'),
+      workspacePath: '.',
+    );
+    final tool = ApiServerToolFactory.create();
+    try {
+      final startRes = await tool
+          .run({'action': 'start', 'port': 0, 'basePath': '/override'}, ctx)
+          .timeout(const Duration(seconds: 10));
+      expect(startRes.isError, isFalse, reason: startRes.content);
+
+      final started = jsonDecode(startRes.content) as Map<String, dynamic>;
+      expect((started['port'] as int), greaterThan(0));
+
+      final statusRes = await tool.run({'action': 'status'}, ctx);
+      final info = jsonDecode(statusRes.content) as Map<String, dynamic>;
+      final cfg = info['config'] as Map<String, dynamic>;
+      expect(cfg['basePath'], '/override');
+    } finally {
+      await tool.run({'action': 'stop'}, ctx);
+    }
   });
 }
