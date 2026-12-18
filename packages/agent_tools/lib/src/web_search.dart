@@ -406,14 +406,28 @@ class WebSearchTool implements Tool {
                 blocked = true;
                 break;
               }
-              page = await client
-                  .get(Uri.parse(current),
-                      headers: {'User-Agent': 'agent_dart/0.1'})
+              // Redirect ditangani manual agar tiap hop divalidasi ulang
+              // (B-07); client auto-redirect hanya memvalidasi URL awal.
+              final req = http.Request('GET', Uri.parse(current))
+                ..followRedirects = false
+                ..maxRedirects = 0
+                ..headers['User-Agent'] = 'agent_dart/0.1';
+              final streamed =
+                  await client.send(req).timeout(const Duration(seconds: 12));
+              page = await http.Response.fromStream(streamed)
                   .timeout(const Duration(seconds: 12));
               if (page.statusCode >= 300 && page.statusCode < 400) {
                 final loc = page.headers['location'];
-                if (loc == null) break;
-                current = Uri.parse(current).resolve(loc).toString();
+                if (loc == null || loc.isEmpty) break;
+                final next = Uri.parse(current).resolve(loc);
+                if (next.scheme != 'http' && next.scheme != 'https') {
+                  pageBlocks.add(
+                    '[${c['n']}] ${c['title']}\n(redirect ke skema tidak diizinkan: ${next.scheme})',
+                  );
+                  blocked = true;
+                  break;
+                }
+                current = next.toString();
                 page = null;
                 continue;
               }
@@ -573,7 +587,7 @@ class WebSearchTool implements Tool {
 
     // All providers failed with fallback-eligible errors
     throw _SearchFailure(
-      'Semua provider gagal:\n${errors.join('\\n')}',
+      'Semua provider gagal:\n${errors.join('\n')}',
       fallbackEligible: false,
     );
   }
@@ -878,7 +892,7 @@ class WebSearchTool implements Tool {
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure('Tavily error: $e', fallbackEligible: false);
+      throw _SearchFailure('Tavily error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -889,7 +903,7 @@ class WebSearchTool implements Tool {
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'Tavily HTTP ${res.statusCode}',
-        fallbackEligible: res.statusCode == 429,
+        fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
       statusCode: res.statusCode,
     );
     }
@@ -1177,19 +1191,27 @@ class WebSearchTool implements Tool {
     if (check != null) {
       throw _SearchFailure('Parallel base URL ditolak: $check', fallbackEligible: false);
     }
-    final res = await client.post(
-      Uri.parse('$parallelBaseUrl/v1/search'),
-      headers: {
-        'x-api-key': parallelApiKey!,
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'objective': query,
-        'search_queries': [query],
-        'mode': 'fast',
-      }),
-    ).timeout(const Duration(seconds: 20));
+    final uri = Uri.parse('$parallelBaseUrl/v1/search');
+    final http.Response res;
+    try {
+      res = await client
+          .post(
+            uri,
+            headers: {
+              'x-api-key': parallelApiKey!,
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'objective': query,
+              'search_queries': [query],
+              'mode': 'fast',
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+    } catch (e) {
+      throw _SearchFailure('Parallel error: $e', fallbackEligible: true);
+    }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
         'Parallel auth ditolak (HTTP ${res.statusCode}) - periksa API key',
