@@ -1463,9 +1463,10 @@ class BenchmarkSuite {
     }
 
     if (config.ragFixturePath != null) {
+      String? ftsPath;
       try {
         final fixture = RagBenchmarkFixture.fromFile(config.ragFixturePath!);
-        final ftsPath = p.join(
+        ftsPath = p.join(
           rt.dataDir,
           'benchmark_rag_fts_${DateTime.now().millisecondsSinceEpoch}.json',
         );
@@ -1479,6 +1480,15 @@ class BenchmarkSuite {
         rag = await RagBenchmark(k: config.ragK).run(pipeline, fixture.cases);
       } catch (e) {
         ragError = '$e';
+      } finally {
+        // Index FTS hanya perangkat evaluasi sekali-pakai — RagPipeline
+        // mempersist-nya ke dataDir; tanpa ini file menumpuk tiap run.
+        if (ftsPath != null) {
+          try {
+            final f = File(ftsPath);
+            if (await f.exists()) await f.delete();
+          } catch (_) {} // best-effort
+        }
       }
     }
 

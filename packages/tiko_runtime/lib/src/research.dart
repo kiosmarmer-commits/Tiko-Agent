@@ -169,7 +169,9 @@ class ResearchRunStore {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return;
       list = decoded;
-    } on FormatException {
+    } catch (_) {
+      // Korup, JSON bukan list, atau file tak terbaca (IO error) — indeks
+      // mulai kosong, jangan biarkan satu file buruk menggagalkan runtime.
       return;
     }
     for (final item in list) {
