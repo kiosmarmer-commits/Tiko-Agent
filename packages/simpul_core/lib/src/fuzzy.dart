@@ -54,7 +54,9 @@ List<FuzzyHit> fuzzyMatches(
 }) {
   final tolerance = maxEdit ?? fuzzyTolerance(term.length);
   if (tolerance == 0) {
-    return words.contains(term) ? [FuzzyHit(word: term, distance: 0)] : const [];
+    return words.contains(term)
+        ? [FuzzyHit(word: term, distance: 0)]
+        : const [];
   }
   final hits = <FuzzyHit>[];
   for (final word in words) {
@@ -62,7 +64,11 @@ List<FuzzyHit> fuzzyMatches(
     final d = editDistance(term, word, maxEdit: tolerance);
     if (d <= tolerance) hits.add(FuzzyHit(word: word, distance: d));
   }
-  hits.sort((a, b) => a.distance.compareTo(b.distance));
+  hits.sort((a, b) {
+    final byDistance = a.distance.compareTo(b.distance);
+    if (byDistance != 0) return byDistance;
+    return a.word.compareTo(b.word);
+  });
   return hits;
 }
 

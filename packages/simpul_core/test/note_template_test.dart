@@ -18,20 +18,25 @@ void main() {
     });
 
     test('leaves unknown variables untouched', () {
-      final out = NoteTemplate.render('keep {{custom}} and {{title}}',
-          title: 'T', extraVars: {'custom': 'replaced'});
+      final out = NoteTemplate.render(
+        'keep {{custom}} and {{title}}',
+        title: 'T',
+        extraVars: {'custom': 'replaced'},
+      );
       expect(out, 'keep replaced and T');
     });
 
     test('extraVars override built-ins', () {
-      final out = NoteTemplate.render('{{date}}',
-          now: DateTime(2026, 1, 2), extraVars: {'date': 'fixed'});
+      final out = NoteTemplate.render(
+        '{{date}}',
+        now: DateTime(2026, 1, 2),
+        extraVars: {'date': 'fixed'},
+      );
       expect(out, 'fixed');
     });
 
     test('sanitizeFileName strips unsafe characters', () {
-      expect(NoteTemplate.sanitizeFileName('a/b:c*d?"<>|'),
-          'a b c d');
+      expect(NoteTemplate.sanitizeFileName('a/b:c*d?"<>|'), 'a b c d');
       expect(NoteTemplate.sanitizeFileName('   '), 'Untitled');
     });
   });
@@ -58,6 +63,18 @@ void main() {
       expect(list.map((t) => t.name), ['Daily', 'Meeting']);
       final body = await TemplateStore.read(vault, 'Daily');
       expect(body, '# {{title}}\n{{date}}');
+    });
+
+    test('read menolak nama template berbahaya (fail-closed)', () async {
+      await expectLater(
+        TemplateStore.read(vault, '../../rahasia'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        TemplateStore.read(vault, 'sub/daily'),
+        throwsArgumentError,
+      );
+      await expectLater(TemplateStore.read(vault, ''), throwsArgumentError);
     });
   });
 }

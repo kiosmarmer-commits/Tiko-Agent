@@ -97,8 +97,8 @@ class SavedSearchStore {
       const JsonEncoder.withIndent(
         '  ',
       ).convert([for (final s in searches) s.toJson()]),
+      flush: true,
     );
-    if (await file.exists()) await file.delete();
     await tmp.rename(file.path);
   }
 }

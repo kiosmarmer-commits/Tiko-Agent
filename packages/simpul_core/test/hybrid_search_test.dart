@@ -69,7 +69,11 @@ void main() {
         hash: 'h2:0',
       ),
     ]);
-    hybrid = HybridSearcher(index: index, semantic: semantic, embedder: embedder);
+    hybrid = HybridSearcher(
+      index: index,
+      semantic: semantic,
+      embedder: embedder,
+    );
   });
 
   tearDown(() async {
@@ -83,6 +87,20 @@ void main() {
     final lexicalOnly = await hybrid.search(
       'teknik deep learning untuk citra',
       useSemantic: false,
+    );
+    expect(lexicalOnly, isEmpty);
+  });
+
+  test('allowedPaths menyaring jalur lexical juga (AI-30)', () async {
+    final hits = await hybrid.search(
+      'santan',
+      allowedPaths: {'ai/jaringan.md'},
+    );
+    expect(hits.map((h) => h.path), isNot(contains('masakan/rendang.md')));
+    final lexicalOnly = await hybrid.search(
+      'santan',
+      useSemantic: false,
+      allowedPaths: {'ai/jaringan.md'},
     );
     expect(lexicalOnly, isEmpty);
   });
