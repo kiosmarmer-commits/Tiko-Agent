@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -121,9 +122,67 @@ void main() {
         'Content-Type': 'application/json',
       },
     );
-    // Pertukaran tiket WS wajib token utama penuh — API key apapun
-    // mendapat 401 (fail-closed, tidak bisa mencetak tiket).
-    expect(authPath.statusCode, 401);
+    // Tiket WS setara izin mengirim pesan: operator boleh mencetak tiket
+    // (role dievaluasi terhadap POST /v1/messages), viewer tetap 401.
+    expect(authPath.statusCode, 200);
+    final ticketBody =
+        jsonDecode(await utf8.decoder.bind(authPath).join())
+            as Map<String, dynamic>;
+    expect(ticketBody['ticket'], isNotEmpty);
+  });
+
+  test('viewer tidak bisa mencetak tiket WS (401)', () async {
+    final res = await send(
+      'POST',
+      '/v1/auth/ticket',
+      headers: {'Authorization': 'Bearer viewer-key'},
+    );
+    expect(res.statusCode, 401);
+  });
+
+  test('WS /v1/stream: API key operator/admin diterima, viewer ditolak 401',
+      () async {
+    Future<String> wsHandshakeStatus(String key) async {
+      final socket = await Socket.connect(
+        '127.0.0.1',
+        server.boundPort,
+        timeout: const Duration(seconds: 10),
+      );
+      final keyHeader = base64Encode(
+        List<int>.generate(16, (i) => (i * 7 + 3) & 0xFF),
+      );
+      socket.write(
+        'GET /v1/stream HTTP/1.1\r\n'
+        'Host: 127.0.0.1:${server.boundPort}\r\n'
+        'Upgrade: websocket\r\n'
+        'Connection: Upgrade\r\n'
+        'Sec-WebSocket-Key: $keyHeader\r\n'
+        'Sec-WebSocket-Version: 13\r\n'
+        'Authorization: Bearer $key\r\n\r\n',
+      );
+      final statusLine = await socket
+          .cast<List<int>>()
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .first;
+      socket.destroy();
+      return statusLine;
+    }
+
+    expect(
+      (await wsHandshakeStatus('operator-key')).contains('101'),
+      isTrue,
+      reason: 'operator harus bisa membuka WS (setara POST /v1/messages)',
+    );
+    expect(
+      (await wsHandshakeStatus('admin-key')).contains('101'),
+      isTrue,
+    );
+    expect(
+      (await wsHandshakeStatus('viewer-key')).contains('401'),
+      isTrue,
+      reason: 'viewer (GET/HEAD saja) tetap ditolak (fail-closed)',
+    );
   });
 
   test('admin: DELETE dan path destruktif diterima', () async {
