@@ -25,10 +25,10 @@ class _NoopSsrf extends SsrfGuard {
 
 Future<ToolResult> _run(WebSearchTool tool) async {
   final session = Session(id: 's', channel: 'cli', userKey: 'u');
-  return tool.run(
-    {'query': 'tes', 'fetch_pages': false},
-    ToolContext(session: session, workspacePath: '.'),
-  );
+  return tool.run({
+    'query': 'tes',
+    'fetch_pages': false,
+  }, ToolContext(session: session, workspacePath: '.'));
 }
 
 void main() {
@@ -38,62 +38,70 @@ void main() {
     Future<http.Response> Function(http.Request) target,
   ) =>
       (request) async => request.url.host == '127.0.0.1'
-          ? http.Response(jsonEncode({'results': []}), 200)
-          : target(request);
+      ? http.Response(jsonEncode({'results': []}), 200)
+      : target(request);
 
-  test('BrightData: memetakan organic results dan mengirim zone + format json',
-      () async {
-    final (client, requests) = _recordingClient(searxEmpty((request) async {
-      return http.Response(
-        jsonEncode({
-          'organic': [
-            {
-              'title': 'Hasil BrightData',
-              'url': 'https://bd.example/a',
-              'description': 'cuplikan A',
-            },
-            {'title': '', 'url': 'https://bd.example/kosong'},
-          ],
+  test(
+    'BrightData: memetakan organic results dan mengirim zone + format json',
+    () async {
+      final (client, requests) = _recordingClient(
+        searxEmpty((request) async {
+          return http.Response(
+            jsonEncode({
+              'organic': [
+                {
+                  'title': 'Hasil BrightData',
+                  'url': 'https://bd.example/a',
+                  'description': 'cuplikan A',
+                },
+                {'title': '', 'url': 'https://bd.example/kosong'},
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
         }),
-        200,
-        headers: {'content-type': 'application/json'},
       );
-    }));
-    final tool = WebSearchTool(
-      searxngBaseUrl: 'http://127.0.0.1:1',
-      ddgsEnabled: false,
-      ddgHtmlEnabled: false,
-      brightdataApiKey: 'bd-token',
-      brightdataZone: 'serp',
-      maxResults: 5,
-      client: client,
-      ssrf: _NoopSsrf(),
-    );
+      final tool = WebSearchTool(
+        searxngBaseUrl: 'http://127.0.0.1:1',
+        ddgsEnabled: false,
+        ddgHtmlEnabled: false,
+        brightdataApiKey: 'bd-token',
+        brightdataZone: 'serp',
+        maxResults: 5,
+        client: client,
+        ssrf: _NoopSsrf(),
+      );
 
-    final res = await _run(tool);
+      final res = await _run(tool);
 
-    expect(res.isError, isFalse);
-    expect(res.content, contains('Hasil BrightData'));
-    expect(res.content, contains('https://bd.example/a'));
-    expect(res.content, isNot(contains('bd.example/kosong')));
-    final req = requests
-        .firstWhere((r) => r.url.host == 'api.brightdata.com');
-    expect(req.url.host, 'api.brightdata.com');
-    expect(req.url.path, '/request');
-    final body = jsonDecode(req.body) as Map<String, dynamic>;
-    expect(body['zone'], 'serp');
-    expect(body['format'], 'json');
-    expect(req.headers['authorization'], 'Bearer bd-token');
-  });
+      expect(res.isError, isFalse);
+      expect(res.content, contains('Hasil BrightData'));
+      expect(res.content, contains('https://bd.example/a'));
+      expect(res.content, isNot(contains('bd.example/kosong')));
+      final req = requests.firstWhere(
+        (r) => r.url.host == 'api.brightdata.com',
+      );
+      expect(req.url.host, 'api.brightdata.com');
+      expect(req.url.path, '/request');
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      expect(body['zone'], 'serp');
+      expect(body['format'], 'json');
+      expect(req.headers['authorization'], 'Bearer bd-token');
+    },
+  );
 
   test('BrightData 401 = error konfigurasi tanpa fallback', () async {
-    final (client, requests) = _recordingClient(searxEmpty((request) async {
-      return http.Response('unauthorized', 401);
-    }));
+    final (client, requests) = _recordingClient(
+      searxEmpty((request) async {
+        return http.Response('unauthorized', 401);
+      }),
+    );
     final tool = WebSearchTool(
       searxngBaseUrl: 'http://127.0.0.1:1',
       ddgsEnabled: false,
       ddgHtmlEnabled: false,
+      ddgLiteEnabled: false,
       brightdataApiKey: 'bd-token',
       client: client,
       ssrf: _NoopSsrf(),
@@ -103,70 +111,75 @@ void main() {
 
     expect(res.isError, isTrue);
     expect(res.content, contains('BrightData auth ditolak'));
-    expect(
-      requests.where((r) => r.url.host != '127.0.0.1'),
-      hasLength(1),
-    );
+    expect(requests.where((r) => r.url.host != '127.0.0.1'), hasLength(1));
   });
 
-  test('Apify: memetakan organicResults, token via header (bukan URL)',
-      () async {
-    final (client, requests) = _recordingClient(searxEmpty((request) async {
-      return http.Response(
-        jsonEncode([
-          {
-            'searchQuery': 'tes',
-            'organicResults': [
+  test(
+    'Apify: memetakan organicResults, token via header (bukan URL)',
+    () async {
+      final (client, requests) = _recordingClient(
+        searxEmpty((request) async {
+          return http.Response(
+            jsonEncode([
               {
-                'title': 'Hasil Apify',
-                'url': 'https://apify.example/a',
-                'description': 'cuplikan B',
+                'searchQuery': 'tes',
+                'organicResults': [
+                  {
+                    'title': 'Hasil Apify',
+                    'url': 'https://apify.example/a',
+                    'description': 'cuplikan B',
+                  },
+                ],
               },
-            ],
-          },
-        ]),
-        200,
-        headers: {'content-type': 'application/json'},
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
       );
-    }));
-    final tool = WebSearchTool(
-      searxngBaseUrl: 'http://127.0.0.1:1',
-      ddgsEnabled: false,
-      ddgHtmlEnabled: false,
-      apifyApiKey: 'apify-token',
-      apifyActor: 'apify~google-search-scraper',
-      maxResults: 5,
-      client: client,
-      ssrf: _NoopSsrf(),
-    );
+      final tool = WebSearchTool(
+        searxngBaseUrl: 'http://127.0.0.1:1',
+        ddgsEnabled: false,
+        ddgHtmlEnabled: false,
+        apifyApiKey: 'apify-token',
+        apifyActor: 'apify~google-search-scraper',
+        maxResults: 5,
+        client: client,
+        ssrf: _NoopSsrf(),
+      );
 
-    final res = await _run(tool);
+      final res = await _run(tool);
 
-    expect(res.isError, isFalse);
-    expect(res.content, contains('Hasil Apify'));
-    final req = requests.firstWhere((r) => r.url.host == 'api.apify.com');
-    expect(req.url.host, 'api.apify.com');
-    expect(req.url.path,
-        '/v2/acts/apify~google-search-scraper/run-sync-get-dataset-items');
-    expect(req.url.queryParameters.containsKey('token'), isFalse);
-    expect(req.headers['authorization'], 'Bearer apify-token');
-    final body = jsonDecode(req.body) as Map<String, dynamic>;
-    expect(body['queries'], 'tes');
-  });
+      expect(res.isError, isFalse);
+      expect(res.content, contains('Hasil Apify'));
+      final req = requests.firstWhere((r) => r.url.host == 'api.apify.com');
+      expect(req.url.host, 'api.apify.com');
+      expect(
+        req.url.path,
+        '/v2/acts/apify~google-search-scraper/run-sync-get-dataset-items',
+      );
+      expect(req.url.queryParameters.containsKey('token'), isFalse);
+      expect(req.headers['authorization'], 'Bearer apify-token');
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      expect(body['queries'], 'tes');
+    },
+  );
 
   test('Apify: format lama `results` juga didukung', () async {
-    final (client, _) = _recordingClient(searxEmpty((request) async {
-      return http.Response(
-        jsonEncode([
-          {
-            'results': [
-              {'title': 'Hasil Lama', 'link': 'https://apify.example/lama'},
-            ],
-          },
-        ]),
-        200,
-      );
-    }));
+    final (client, _) = _recordingClient(
+      searxEmpty((request) async {
+        return http.Response(
+          jsonEncode([
+            {
+              'results': [
+                {'title': 'Hasil Lama', 'link': 'https://apify.example/lama'},
+              ],
+            },
+          ]),
+          200,
+        );
+      }),
+    );
     final tool = WebSearchTool(
       searxngBaseUrl: 'http://127.0.0.1:1',
       ddgsEnabled: false,
@@ -216,63 +229,65 @@ void main() {
     expect(requests.map((r) => r.url.host), everyElement('127.0.0.1'));
   });
 
-  test('T7 mergeProviders: hasil lintas provider digabung + dedupe URL',
-      () async {
-    final (client, requests) = _recordingClient((request) async {
-      final host = request.url.host;
-      if (host == '127.0.0.1') {
+  test(
+    'T7 mergeProviders: hasil lintas provider digabung + dedupe URL',
+    () async {
+      final (client, requests) = _recordingClient((request) async {
+        final host = request.url.host;
+        if (host == '127.0.0.1') {
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'title': 'A dari SearXNG',
+                  'url': 'https://ex.example/a',
+                  'content': 'x',
+                },
+                {
+                  'title': 'B dari SearXNG',
+                  'url': 'https://ex.example/b',
+                  'content': 'x',
+                },
+              ],
+            }),
+            200,
+          );
+        }
         return http.Response(
           jsonEncode({
             'results': [
               {
-                'title': 'A dari SearXNG',
+                'title': 'A duplikat',
                 'url': 'https://ex.example/a',
                 'content': 'x',
               },
               {
-                'title': 'B dari SearXNG',
-                'url': 'https://ex.example/b',
+                'title': 'C dari Tavily',
+                'url': 'https://ex.example/c',
                 'content': 'x',
               },
             ],
           }),
           200,
         );
-      }
-      return http.Response(
-        jsonEncode({
-          'results': [
-            {
-              'title': 'A duplikat',
-              'url': 'https://ex.example/a',
-              'content': 'x',
-            },
-            {
-              'title': 'C dari Tavily',
-              'url': 'https://ex.example/c',
-              'content': 'x',
-            },
-          ],
-        }),
-        200,
+      });
+      final tool = WebSearchTool(
+        searxngBaseUrl: 'http://127.0.0.1:8080',
+        tavilyApiKey: 'tav',
+        mergeProviders: true,
+        maxResults: 3,
+        client: client,
+        ssrf: _NoopSsrf(),
       );
-    });
-    final tool = WebSearchTool(
-      searxngBaseUrl: 'http://127.0.0.1:8080',
-      tavilyApiKey: 'tav',
-      mergeProviders: true,
-      maxResults: 3,
-      client: client,
-      ssrf: _NoopSsrf(),
-    );
 
-    final res = await _run(tool);
+      final res = await _run(tool);
 
-    expect(res.content, contains('A dari SearXNG'));
-    expect(res.content, contains('B dari SearXNG'));
-    expect(res.content, contains('C dari Tavily'));
-    expect(res.content, isNot(contains('A duplikat')));
-    final hosts = requests.map((r) => r.url.host).toSet();
-    expect(hosts, containsAll(['127.0.0.1', 'api.tavily.com']));
-  });
+      expect(res.content, contains('A dari SearXNG'));
+      expect(res.content, contains('B dari SearXNG'));
+      expect(res.content, contains('C dari Tavily'));
+      expect(res.content, isNot(contains('A duplikat')));
+      final hosts = requests.map((r) => r.url.host).toSet();
+      expect(hosts, containsAll(['127.0.0.1', 'api.tavily.com']));
+    },
+  );
 }

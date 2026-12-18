@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:agent_core/agent_core.dart';
+import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart' as io;
@@ -23,6 +24,7 @@ class WebSearchTool implements Tool {
     this.tavilyBaseUrl = 'https://api.tavily.com',
     this.ddgsEnabled = true,
     this.ddgHtmlEnabled = true,
+    this.ddgLiteEnabled = true,
     this.braveApiKey,
     this.braveBaseUrl = 'https://api.bravesoftware.com',
     this.exaApiKey,
@@ -56,6 +58,7 @@ class WebSearchTool implements Tool {
       'tavily',
       'ddgs',
       'ddg_html',
+      'ddg_lite',
       'brave',
       'exa',
       'firecrawl',
@@ -87,6 +90,12 @@ class WebSearchTool implements Tool {
   /// via parsing HTML. Bukan resmi/API kontrak — bisa berubah atau
   /// di-rate-limit; gagal → lanjut ke provider berikutnya.
   final bool ddgHtmlEnabled;
+
+  /// DDG Lite (lite.duckduckgo.com/lite) - keyless, SERP penuh versi
+  /// ringan berbasis tabel (referensi: engine ddglite SearXNG). Cadangan
+  /// bila endpoint html utama berubah atau diblok; 4xx dianggap endpoint
+  /// berubah → fallback eligible.
+  final bool ddgLiteEnabled;
 
   /// Brave Search API key. Null/empty berarti provider nonaktif.
   final String? braveApiKey;
@@ -165,7 +174,13 @@ class WebSearchTool implements Tool {
   /// ber-API-key dan mengurangi risiko 429). Instance-level (bukan static)
   /// agar state tidak bocor antar tool/test.
   final _serpCache =
-      <String, ({DateTime exp, List<({String title, String url, String content})> hits})>{};
+      <
+        String,
+        ({
+          DateTime exp,
+          List<({String title, String url, String content})> hits,
+        })
+      >{};
   static const serpCacheTtl = Duration(minutes: 5);
   static const _serpCacheCap = 100;
 
@@ -199,15 +214,16 @@ class WebSearchTool implements Tool {
   /// R4b — metrik per-provider sejak tool dibuat (instance-level).
   final _stats = <String, ({int calls, int rateLimited, int failures})>{};
 
-  Map<String, ({int calls, int rateLimited, int failures})>
-      get providerStats => Map.unmodifiable(_stats);
+  Map<String, ({int calls, int rateLimited, int failures})> get providerStats =>
+      Map.unmodifiable(_stats);
 
   @override
   ToolSpec get spec => const ToolSpec(
     name: 'web_search',
     description:
         'Cari di web lewat multiple provider: SearXNG, Tavily, DDGS (DuckDuckGo), '
-        'DDG HTML (SERP penuh, tanpa API key), Brave, Exa, Firecrawl, Parallel, '
+        'DDG HTML (SERP penuh, tanpa API key), DDG Lite (cadangan keyless), '
+        'Brave, Exa, Firecrawl, Parallel, '
         'Perplexity, Keenable, xAI (Grok), OpenAI Codex, '
         'Nous Portal, BrightData SERP, Apify. Mengembalikan judul, URL, cuplikan; '
         'opsional mengunduh isi singkat dari N hasil teratas. '
@@ -247,7 +263,7 @@ class WebSearchTool implements Tool {
     final doFetch = args['fetch_pages'] != false;
 
     final client = _client ?? io.IOClient(_ssrf.pinnedHttpClient());
-    
+
     // Build list of active providers based on configuration
     final activeProviders = <String>[];
     for (final providerId in providerOrder) {
@@ -270,6 +286,11 @@ class WebSearchTool implements Tool {
             activeProviders.add(providerId);
           }
           break;
+        case 'ddg_lite':
+          if (ddgLiteEnabled) {
+            activeProviders.add(providerId);
+          }
+          break;
         case 'brave':
           if ((braveApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
@@ -280,45 +301,46 @@ class WebSearchTool implements Tool {
             activeProviders.add(providerId);
           }
           break;
-      case 'firecrawl':
+        case 'firecrawl':
           if ((firecrawlApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
         case 'parallel':
-          if ((parallelApiKey ?? '').trim().isNotEmpty) activeProviders.add(providerId);
+          if ((parallelApiKey ?? '').trim().isNotEmpty)
+            activeProviders.add(providerId);
           break;
-      case 'perplexity':
+        case 'perplexity':
           if ((perplexityApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
-      case 'keenable':
+        case 'keenable':
           if ((keenableApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
-      case 'xai':
+        case 'xai':
           if ((xaiApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
-      case 'openai_codex':
+        case 'openai_codex':
           if ((openaiCodexApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
-      case 'nous_portal':
+        case 'nous_portal':
           if ((nousPortalApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
-      case 'brightdata':
+        case 'brightdata':
           if ((brightdataApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
           break;
-      case 'apify':
+        case 'apify':
           if ((apifyApiKey ?? '').trim().isNotEmpty) {
             activeProviders.add(providerId);
           }
@@ -329,7 +351,8 @@ class WebSearchTool implements Tool {
     if (activeProviders.isEmpty) {
       return const ToolResult(
         callId: '',
-        content: 'Tidak ada provider pencarian yang aktif. '
+        content:
+            'Tidak ada provider pencarian yang aktif. '
             'Konfigurasi setidaknya satu provider.',
         isError: true,
       );
@@ -356,9 +379,21 @@ class WebSearchTool implements Tool {
       final citations = <Map<String, String>>[];
       var i = 0;
       final seen = <String>{};
+      // Fase 1 (ref: SimHash Manku WWW'07) — dedup near-duplicate: dua
+      // hasil dengan cuplikan hampir identik dari provider berbeda
+      // (merge mode) atau duplikat soft-404 dijatuhi satu nomor saja.
+      final keptFingerprints = <int>[];
       for (final h in hits) {
         if (i >= maxResults) break;
         if (h.url.isEmpty || seen.contains(h.url)) continue;
+        if (h.content.trim().length >= 60) {
+          final fp = _simhash(h.content);
+          final dup = keptFingerprints.any(
+            (k) => _hamming64(k, fp) <= _nearDupHamming,
+          );
+          if (dup) continue;
+          keptFingerprints.add(fp);
+        }
         seen.add(h.url);
         i++;
         citations.add({'n': '$i', 'title': h.title, 'url': h.url});
@@ -373,6 +408,7 @@ class WebSearchTool implements Tool {
 
       // Fetch top-N page bodies (SSRF-checked), with TTL cache
       final pageBlocks = <String>[];
+      var fetchedOk = 0;
       if (doFetch && fetchTop > 0) {
         final top = citations.take(fetchTop);
         for (final c in top) {
@@ -412,10 +448,12 @@ class WebSearchTool implements Tool {
                 ..followRedirects = false
                 ..maxRedirects = 0
                 ..headers['User-Agent'] = 'agent_dart/0.1';
-              final streamed =
-                  await client.send(req).timeout(const Duration(seconds: 12));
-              page = await http.Response.fromStream(streamed)
+              final streamed = await client
+                  .send(req)
                   .timeout(const Duration(seconds: 12));
+              page = await http.Response.fromStream(
+                streamed,
+              ).timeout(const Duration(seconds: 12));
               if (page.statusCode >= 300 && page.statusCode < 400) {
                 final loc = page.headers['location'];
                 if (loc == null || loc.isEmpty) break;
@@ -435,7 +473,9 @@ class WebSearchTool implements Tool {
             }
             if (blocked || page == null) {
               if (!blocked) {
-                pageBlocks.add('[${c['n']}] ${c['title']}\n(tidak ada respons)');
+                pageBlocks.add(
+                  '[${c['n']}] ${c['title']}\n(tidak ada respons)',
+                );
               }
               continue;
             }
@@ -443,7 +483,7 @@ class WebSearchTool implements Tool {
               pageBlocks.add('[${c['n']}] HTTP ${page.statusCode}');
               continue;
             }
-            final text = _stripHtml(page.body);
+            final text = _extractMainText(page.body);
             final snippet = text.length > fetchMaxChars
                 ? '${text.substring(0, fetchMaxChars)}…'
                 : text;
@@ -451,6 +491,7 @@ class WebSearchTool implements Tool {
               exp: DateTime.now().toUtc().add(cacheTtl),
               text: snippet,
             );
+            fetchedOk++;
             pageBlocks.add('[${c['n']}] ${c['title']}\n$snippet');
           } catch (e) {
             pageBlocks.add('[${c['n']}] fetch error: $e');
@@ -469,21 +510,35 @@ class WebSearchTool implements Tool {
         buf.writeln('\n## Isi halaman (top $fetchTop)');
         buf.writeln(pageBlocks.join('\n\n---\n\n'));
       }
+      // Fase 1 (ref: Attribution & Learning to Refuse) — bila semua
+      // pengambilan halaman gagal, sinyalkan bahwa bukti hanya snippet:
+      // konsumen (model) tidak boleh mengarang detail dari halaman yang
+      // tidak pernah terbaca.
+      if (doFetch && fetchTop > 0 && fetchedOk == 0) {
+        buf.writeln(
+          '\n## Peringatan bukti\n'
+          'Semua pengambilan isi halaman gagal — bukti hanya cuplikan SERP. '
+          'Jawab dari cuplikan saja atau nyatakan bukti tidak cukup; '
+          'jangan mengarang isi halaman yang tidak terbaca.',
+        );
+      }
       buf.writeln('\n## Sitasi');
       for (final c in citations) {
         buf.writeln('[${c['n']}] ${c['title']} — ${c['url']}');
       }
       // R4b — statistik provider hanya bila ada kejadian menarik (429/
       // gagal) agar output normal tetap ramping.
-      final interesting = _stats.entries
-          .where((e) => e.value.rateLimited > 0 || e.value.failures > 0)
-          .toList()
-        ..sort((a, b) => a.key.compareTo(b.key));
+      final interesting =
+          _stats.entries
+              .where((e) => e.value.rateLimited > 0 || e.value.failures > 0)
+              .toList()
+            ..sort((a, b) => a.key.compareTo(b.key));
       if (interesting.isNotEmpty) {
         buf.writeln('\n## Statistik provider');
         for (final e in interesting) {
           buf.writeln(
-              '${e.key}: calls=${e.value.calls} rate_limited=${e.value.rateLimited} failures=${e.value.failures}');
+            '${e.key}: calls=${e.value.calls} rate_limited=${e.value.rateLimited} failures=${e.value.failures}',
+          );
         }
       }
       buf.writeln('</untrusted_data>');
@@ -554,7 +609,8 @@ class WebSearchTool implements Tool {
         if (merged.length >= maxResults) break;
       } on _SearchFailure catch (e) {
         errors.add('[$providerId] ${e.message}');
-        final fs = _stats[providerId] ?? (calls: 0, rateLimited: 0, failures: 0);
+        final fs =
+            _stats[providerId] ?? (calls: 0, rateLimited: 0, failures: 0);
         _stats[providerId] = (
           calls: fs.calls,
           rateLimited: fs.rateLimited,
@@ -571,10 +627,7 @@ class WebSearchTool implements Tool {
         if (!e.fallbackEligible) {
           // Configuration error - don't try other providers
           // Include all collected errors in the final error message
-          throw _SearchFailure(
-            errors.join('\n'),
-            fallbackEligible: false,
-          );
+          throw _SearchFailure(errors.join('\n'), fallbackEligible: false);
         }
         // Continue to next provider in fallback chain
         continue;
@@ -592,7 +645,8 @@ class WebSearchTool implements Tool {
     );
   }
 
-  Future<List<({String title, String url, String content})>> _searchWithProvider(
+  Future<List<({String title, String url, String content})>>
+  _searchWithProvider(
     http.Client client,
     String query,
     String categories,
@@ -611,7 +665,12 @@ class WebSearchTool implements Tool {
       rateLimited: prev.rateLimited,
       failures: prev.failures,
     );
-    final hits = await _searchWithProviderUncached(client, query, categories, providerId);
+    final hits = await _searchWithProviderUncached(
+      client,
+      query,
+      categories,
+      providerId,
+    );
     if (hits.isNotEmpty) {
       _serpCache[cacheKey] = (
         exp: DateTime.now().toUtc().add(serpCacheTtl),
@@ -624,7 +683,8 @@ class WebSearchTool implements Tool {
     return hits;
   }
 
-  Future<List<({String title, String url, String content})>> _searchWithProviderUncached(
+  Future<List<({String title, String url, String content})>>
+  _searchWithProviderUncached(
     http.Client client,
     String query,
     String categories,
@@ -639,6 +699,8 @@ class WebSearchTool implements Tool {
         return _searchDDGS(client, query);
       case 'ddg_html':
         return _searchDdgHtml(client, query);
+      case 'ddg_lite':
+        return _searchDdgLite(client, query);
       case 'brave':
         return _searchBrave(client, query);
       case 'exa':
@@ -662,7 +724,10 @@ class WebSearchTool implements Tool {
       case 'apify':
         return _searchApify(client, query);
       default:
-        throw _SearchFailure('Provider $providerId tidak dikenal', fallbackEligible: false);
+        throw _SearchFailure(
+          'Provider $providerId tidak dikenal',
+          fallbackEligible: false,
+        );
     }
   }
 
@@ -679,9 +744,9 @@ class WebSearchTool implements Tool {
         fallbackEligible: false,
       );
     }
-    final target = Uri.parse('https://www.google.com/search').replace(
-      queryParameters: {'q': query, 'num': '$maxResults'},
-    ).toString();
+    final target = Uri.parse(
+      'https://www.google.com/search',
+    ).replace(queryParameters: {'q': query, 'num': '$maxResults'}).toString();
     final http.Response res;
     try {
       res = await client
@@ -762,10 +827,7 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'queries': query,
-              'maxResults': maxResults,
-            }),
+            body: jsonEncode({'queries': query, 'maxResults': maxResults}),
           )
           .timeout(const Duration(seconds: 40));
     } catch (e) {
@@ -851,8 +913,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'SearXNG HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -904,8 +966,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Tavily HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -937,17 +999,14 @@ class WebSearchTool implements Tool {
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'DDGS error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('DDGS error: $e', fallbackEligible: true);
     }
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'DDGS HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFromDDGS(json);
@@ -967,9 +1026,9 @@ class WebSearchTool implements Tool {
         fallbackEligible: false,
       );
     }
-    final uri = Uri.parse('https://html.duckduckgo.com/html/').replace(
-      queryParameters: {'q': query},
-    );
+    final uri = Uri.parse(
+      'https://html.duckduckgo.com/html/',
+    ).replace(queryParameters: {'q': query});
     final http.Response res;
     try {
       res = await client
@@ -983,17 +1042,14 @@ class WebSearchTool implements Tool {
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'DDG HTML error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('DDG HTML error: $e', fallbackEligible: true);
     }
     if (res.statusCode >= 400) {
       throw _SearchFailure(
         'DDG HTML HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode >= 500 || res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     return _hitsFromDdgHtml(res.body);
   }
@@ -1006,7 +1062,8 @@ class WebSearchTool implements Tool {
     final hits = <({String title, String url, String content})>[];
     for (final el in doc.querySelectorAll('.result')) {
       final titleEl =
-          el.querySelector('a.result__a') ?? el.querySelector('.result__title a');
+          el.querySelector('a.result__a') ??
+          el.querySelector('.result__title a');
       if (titleEl == null) continue;
       final snippetEl = el.querySelector('.result__snippet');
       final title = titleEl.text.trim();
@@ -1024,6 +1081,98 @@ class WebSearchTool implements Tool {
         content: (snippetEl?.text ?? '').trim(),
       ));
     }
+    return hits;
+  }
+
+  /// DuckDuckGo Lite (lite.duckduckgo.com/lite) — keyless, SERP penuh
+  /// versi ringan berbasis tabel. Cadangan bila endpoint html utama
+  /// berubah/diblok (referensi: engine ddglite SearXNG). 4xx dianggap
+  /// endpoint berubah → fallback eligible (tidak seperti provider
+  /// ber-API-key di mana 4xx berarti kesalahan konfigurasi).
+  Future<List<({String title, String url, String content})>> _searchDdgLite(
+    http.Client client,
+    String query,
+  ) async {
+    final liteCheck = await _ssrf.checkUrl('https://lite.duckduckgo.com');
+    if (liteCheck != null) {
+      throw _SearchFailure(
+        'DDG Lite base URL ditolak: $liteCheck',
+        fallbackEligible: false,
+      );
+    }
+    final http.Response res;
+    try {
+      res = await client
+          .post(
+            Uri.parse('https://lite.duckduckgo.com/lite/'),
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Accept': 'text/html',
+              'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            },
+            body: {'q': query}.entries
+                .map(
+                  (e) =>
+                      '${Uri.encodeQueryComponent(e.key)}='
+                      '${Uri.encodeQueryComponent(e.value)}',
+                )
+                .join('&'),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw _SearchFailure('DDG Lite error: $e', fallbackEligible: true);
+    }
+    if (res.statusCode >= 400) {
+      throw _SearchFailure(
+        'DDG Lite HTTP ${res.statusCode}',
+        // Endpoint keyless tanpa kontrak: 4xx (termasuk 401/403 bot-block)
+        // berarti endpoint berubah/menolak → coba provider berikutnya.
+        fallbackEligible: true,
+        statusCode: res.statusCode,
+      );
+    }
+    return _hitsFromDdgLite(res.body);
+  }
+
+  /// Parser DDG Lite — dipisah agar testable tanpa HTTP. Struktur: tabel
+  /// baris dengan anchor `a.result-link` (judul + URL) dan sel
+  /// `td.result-snippet` (cuplikan) pada baris setelahnya; pasangan
+  /// dicocokkan berdasar urutan dokumen.
+  static List<({String title, String url, String content})> _hitsFromDdgLite(
+    String body,
+  ) {
+    final doc = html_parser.parse(body);
+    final hits = <({String title, String url, String content})>[];
+
+    ({String title, String url})? pending;
+    void walk(dom.Element el) {
+      for (final child in el.children) {
+        if (child.localName == 'a' && child.classes.contains('result-link')) {
+          final title = child.text.trim();
+          var url = child.attributes['href'] ?? '';
+          if (url.contains('/l/') || url.startsWith('//duckduckgo.com')) {
+            final absolute = url.startsWith('//') ? 'https:$url' : url;
+            final uddg = Uri.tryParse(absolute)?.queryParameters['uddg'];
+            if (uddg != null && uddg.isNotEmpty) url = uddg;
+          }
+          if (title.isNotEmpty && url.isNotEmpty) {
+            pending = (title: title, url: url);
+          }
+        } else if (child.localName == 'td' &&
+            child.classes.contains('result-snippet')) {
+          final p = pending;
+          if (p != null) {
+            hits.add((title: p.title, url: p.url, content: child.text.trim()));
+            pending = null;
+          }
+        } else {
+          walk(child);
+        }
+      }
+    }
+
+    walk(doc.body ?? doc.documentElement!);
     return hits;
   }
 
@@ -1050,17 +1199,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'count': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'count': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'Brave error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('Brave error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1072,8 +1215,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Brave HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1102,17 +1245,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'numResults': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'numResults': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'Exa error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('Exa error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1124,8 +1261,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Exa HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1154,17 +1291,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'limit': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'limit': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'Firecrawl error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('Firecrawl error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1176,8 +1307,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Firecrawl HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1189,7 +1320,10 @@ class WebSearchTool implements Tool {
   ) async {
     final check = await _ssrf.checkUrl(parallelBaseUrl);
     if (check != null) {
-      throw _SearchFailure('Parallel base URL ditolak: $check', fallbackEligible: false);
+      throw _SearchFailure(
+        'Parallel base URL ditolak: $check',
+        fallbackEligible: false,
+      );
     }
     final uri = Uri.parse('$parallelBaseUrl/v1/search');
     final http.Response res;
@@ -1222,8 +1356,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Parallel HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429 || res.statusCode >= 500,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     final rawResults = json['results'] ?? json['data'];
@@ -1232,11 +1366,19 @@ class WebSearchTool implements Tool {
       for (final raw in rawResults)
         if (raw is Map<String, dynamic>)
           (
-            title: raw['title']?.toString() ?? raw['name']?.toString() ?? '(tanpa judul)',
+            title:
+                raw['title']?.toString() ??
+                raw['name']?.toString() ??
+                '(tanpa judul)',
             url: raw['url']?.toString() ?? raw['link']?.toString() ?? '',
             content: raw['excerpts'] is List<dynamic>
-                ? (raw['excerpts'] as List<dynamic>).whereType<String>().join('\n')
-                : raw['excerpts']?.toString() ?? raw['content']?.toString() ?? raw['snippet']?.toString() ?? '',
+                ? (raw['excerpts'] as List<dynamic>).whereType<String>().join(
+                    '\n',
+                  )
+                : raw['excerpts']?.toString() ??
+                      raw['content']?.toString() ??
+                      raw['snippet']?.toString() ??
+                      '',
           ),
     ];
   }
@@ -1264,17 +1406,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'numResults': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'numResults': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'Perplexity error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('Perplexity error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1286,8 +1422,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Perplexity HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1316,17 +1452,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'limit': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'limit': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'Keenable error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('Keenable error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1338,8 +1468,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Keenable HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1368,17 +1498,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'max_results': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'max_results': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'xAI Search error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('xAI Search error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1390,8 +1514,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'xAI HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1420,17 +1544,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'max_results': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'max_results': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'OpenAI Codex error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('OpenAI Codex error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1442,8 +1560,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'OpenAI Codex HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1472,17 +1590,11 @@ class WebSearchTool implements Tool {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'query': query,
-              'limit': maxResults,
-            }),
+            body: jsonEncode({'query': query, 'limit': maxResults}),
           )
           .timeout(const Duration(seconds: 15));
     } catch (e) {
-      throw _SearchFailure(
-        'Nous Portal error: $e',
-        fallbackEligible: true,
-      );
+      throw _SearchFailure('Nous Portal error: $e', fallbackEligible: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw _SearchFailure(
@@ -1494,8 +1606,8 @@ class WebSearchTool implements Tool {
       throw _SearchFailure(
         'Nous Portal HTTP ${res.statusCode}',
         fallbackEligible: res.statusCode == 429,
-      statusCode: res.statusCode,
-    );
+        statusCode: res.statusCode,
+      );
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     return _hitsFrom(json);
@@ -1526,7 +1638,10 @@ class WebSearchTool implements Tool {
     final hits = <({String title, String url, String content})>[];
     for (final raw in results) {
       if (raw is! Map<String, dynamic>) continue;
-      final title = (raw['Text'] as String?) ?? (raw['Name'] as String?) ?? '(tanpa judul)';
+      final title =
+          (raw['Text'] as String?) ??
+          (raw['Name'] as String?) ??
+          '(tanpa judul)';
       // Handle nested Icon.URL safely
       final icon = raw['Icon'] as Map<String, dynamic>?;
       final iconUrl = icon?['URL'] as String?;
@@ -1558,6 +1673,87 @@ class WebSearchTool implements Tool {
         .trim();
     return s;
   }
+
+  /// Fase 1 — ekstraksi konten utama ala trafilatura (sederhana): buang
+  /// elemen boilerplate (script/style/nav/header/footer/aside/form), lalu
+  /// pakai teks `<article>`/`<main>`/`[role=main]` bila cukup besar; jika
+  /// tidak, seluruh body tanpa boilerplate. Mengurangi noise navigasi pada
+  /// isi halaman yang dikonsumsi model (hemat token, ref: ACL 2021).
+  static String _extractMainText(String html) {
+    try {
+      final doc = html_parser.parse(html);
+      final body = doc.body;
+      if (body == null) return _stripHtml(html);
+      for (final sel in [
+        'script',
+        'style',
+        'nav',
+        'header',
+        'footer',
+        'aside',
+        'form',
+        'noscript',
+        'iframe',
+        'svg',
+      ]) {
+        doc.querySelectorAll(sel).forEach((el) => el.remove());
+      }
+      String? mainText;
+      final candidates = <dom.Element>[
+        ...doc.querySelectorAll('article'),
+        ...doc.querySelectorAll('main'),
+        ...doc.querySelectorAll('[role=main]'),
+      ]..sort((a, b) => b.text.length.compareTo(a.text.length));
+      final bodyTextLen = body.text.trim().length;
+      if (candidates.isNotEmpty && bodyTextLen > 0) {
+        final best = candidates.first;
+        if (best.text.trim().length >= bodyTextLen * 0.4) {
+          mainText = best.text;
+        }
+      }
+      return _stripHtml(mainText ?? body.innerHtml);
+    } on Object {
+      // best-effort — parsing gagal jatuh ke strip HTML biasa
+      return _stripHtml(html);
+    }
+  }
+
+  /// Fase 1 — SimHash 64-bit sederhana: token huruf/angka, hash FNV-1a
+  /// per token, akumulasi bobot ±1 per bit (ref: Manku et al., WWW 2007).
+  static int _simhash(String text) {
+    final tokens = RegExp(
+      r'[a-z0-9]+',
+    ).allMatches(text.toLowerCase()).map((m) => m.group(0)!).toList();
+    final bits = List<int>.filled(64, 0);
+    for (final t in tokens) {
+      var h = 0xcbf29ce484222325;
+      for (final code in t.codeUnits) {
+        h ^= code;
+        h = (h * 0x100000001b3) & 0x7fffffffffffffff;
+      }
+      for (var b = 0; b < 64; b++) {
+        bits[b] += ((h >> b) & 1) == 1 ? 1 : -1;
+      }
+    }
+    var out = 0;
+    for (var b = 0; b < 64; b++) {
+      if (bits[b] > 0) out |= 1 << b;
+    }
+    return out;
+  }
+
+  static int _hamming64(int a, int b) {
+    var x = a ^ b;
+    var count = 0;
+    while (x != 0) {
+      x &= x - 1;
+      count++;
+    }
+    return count;
+  }
+
+  /// Ambang Hamming untuk near-duplicate cuplikan hasil SERP.
+  static const int _nearDupHamming = 3;
 }
 
 /// Kegagalan satu mesin pencarian; [fallbackEligible] menandai kegagalan
