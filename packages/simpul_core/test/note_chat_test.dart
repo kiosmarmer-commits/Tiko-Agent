@@ -4,17 +4,21 @@ import 'package:simpul_core/simpul_core.dart';
 import 'package:test/test.dart';
 
 OllamaChat fakeChat(String reply) => OllamaChat(
-      fetch: (url, body) async {
-        final messages = body['messages'] as List;
-        return {
-          'message': {'content': reply},
-          'prompt_used': messages.last['content'],
-        };
-      },
-    );
+  fetch: (url, body) async {
+    final messages = body['messages'] as List;
+    return {
+      'message': {'content': reply},
+      'prompt_used': messages.last['content'],
+    };
+  },
+);
 
-ScannedNote note(String path, String title,
-    {List<String> tags = const [], List<ParsedLink> links = const []}) {
+ScannedNote note(
+  String path,
+  String title, {
+  List<String> tags = const [],
+  List<ParsedLink> links = const [],
+}) {
   final parsed = ParsedNote(
     path: path,
     title: title,
@@ -42,10 +46,13 @@ void main() {
   setUp(() async {
     vault = await Directory.systemTemp.createTemp('simpul_chat_');
     Directory('${vault.path}/jurnal').createSync();
-    File('${vault.path}/ai.md').writeAsStringSync('# AI\nCatatan tentang '
-        'embedding vektor dan RAG lokal.\n');
-    File('${vault.path}/jurnal/harian.md')
-        .writeAsStringSync('# Harian\nAgenda harian biasa.\n');
+    File('${vault.path}/ai.md').writeAsStringSync(
+      '# AI\nCatatan tentang '
+      'embedding vektor dan RAG lokal.\n',
+    );
+    File(
+      '${vault.path}/jurnal/harian.md',
+    ).writeAsStringSync('# Harian\nAgenda harian biasa.\n');
   });
 
   tearDown(() async {
@@ -89,17 +96,45 @@ void main() {
         vaultDir: vault.path,
         chat: fakeChat('ok'),
       );
-      final answer = await session.ask(
-        'embedding',
-        scope: NoteChatScope.vault,
-      );
+      final answer = await session.ask('embedding', scope: NoteChatScope.vault);
       expect(answer.sources.first.path, 'ai.md');
+    });
+
+    test('vault scope memakai pertanyaan untuk memilih konteks', () async {
+      File('${vault.path}/aaa.md').writeAsStringSync('# Aaa\nIsi lain.\n');
+      File('${vault.path}/bbb.md').writeAsStringSync('# Bbb\nIsi lain.\n');
+      File(
+        '${vault.path}/robotika.md',
+      ).writeAsStringSync('# Robotika\nCatatan robot khusus.\n');
+      String? prompt;
+      final session = NoteChatSession(
+        vaultDir: vault.path,
+        maxFolderNotes: 1,
+        chat: OllamaChat(
+          fetch: (url, body) async {
+            prompt = (body['messages'] as List).last['content'] as String;
+            return {
+              'message': {'content': 'ok'},
+            };
+          },
+        ),
+      );
+      await session.ask('robotika', scope: NoteChatScope.vault);
+      expect(prompt, isNotNull);
+      expect(
+        prompt,
+        contains('robotika.md'),
+        reason:
+            'konteks vault-scope wajib memilih catatan yang cocok '
+            'dengan pertanyaan, bukan catatan pertama hasil scan',
+      );
     });
 
     test('deny policy fails closed and logs audit', () async {
       File('${vault.path}/.simpul/ai-permissions.json').parent.createSync();
-      File('${vault.path}/.simpul/ai-permissions.json')
-          .writeAsStringSync('{"notes": {"ai.md": "tolak"}}');
+      File(
+        '${vault.path}/.simpul/ai-permissions.json',
+      ).writeAsStringSync('{"notes": {"ai.md": "tolak"}}');
       final session = NoteChatSession(
         vaultDir: vault.path,
         chat: fakeChat('ok'),
@@ -115,8 +150,9 @@ void main() {
 
     test('ask policy requires explicit confirmation', () async {
       File('${vault.path}/.simpul/ai-permissions.json').parent.createSync();
-      File('${vault.path}/.simpul/ai-permissions.json')
-          .writeAsStringSync('{"notes": {"ai.md": "tanya"}}');
+      File(
+        '${vault.path}/.simpul/ai-permissions.json',
+      ).writeAsStringSync('{"notes": {"ai.md": "tanya"}}');
       final session = NoteChatSession(
         vaultDir: vault.path,
         chat: fakeChat('ok'),
@@ -136,8 +172,9 @@ void main() {
 
     test('corrupt policy fails closed (denyAll)', () async {
       File('${vault.path}/.simpul/ai-permissions.json').parent.createSync();
-      File('${vault.path}/.simpul/ai-permissions.json')
-          .writeAsStringSync('{rusak');
+      File(
+        '${vault.path}/.simpul/ai-permissions.json',
+      ).writeAsStringSync('{rusak');
       final session = NoteChatSession(
         vaultDir: vault.path,
         chat: fakeChat('ok'),
@@ -149,9 +186,14 @@ void main() {
     });
 
     test('empty question rejected', () async {
-      final session = NoteChatSession(vaultDir: vault.path, chat: fakeChat('x'));
-      expect(() => session.ask('  ', scope: NoteChatScope.vault),
-          throwsArgumentError);
+      final session = NoteChatSession(
+        vaultDir: vault.path,
+        chat: fakeChat('x'),
+      );
+      expect(
+        () => session.ask('  ', scope: NoteChatScope.vault),
+        throwsArgumentError,
+      );
     });
   });
 

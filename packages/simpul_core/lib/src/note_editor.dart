@@ -137,6 +137,17 @@ class NoteEditor {
 
   static const int _maxUndoEntries = 500;
 
+  /// Validasi path relatif vault (fail-closed): tolak `..`, absolute path,
+  /// atau segmen lain yang lolos keluar [vaultDir].
+  String _resolveInVault(String relativePath) {
+    final root = p.normalize(p.absolute(vaultDir));
+    final abs = p.normalize(p.absolute(p.join(vaultDir, relativePath)));
+    if (abs == root || !p.isWithin(root, abs)) {
+      throw ArgumentError('path keluar dari vault: $relativePath');
+    }
+    return abs;
+  }
+
   /// Vault-relative path of the open note; empty when nothing is open.
   String get path => _path;
 
@@ -147,7 +158,7 @@ class NoteEditor {
 
   /// Loads a note from the vault. Throws [FileSystemException] when missing.
   Future<void> load(String relativePath) async {
-    final file = File(p.join(vaultDir, relativePath));
+    final file = File(_resolveInVault(relativePath));
     _text = await file.readAsString();
     _path = relativePath;
     _saved = _text;
@@ -181,18 +192,18 @@ class NoteEditor {
     return true;
   }
 
-  /// Atomic save (FR-17): write to `<name>.md.tmp` in the same folder, then
-  /// rename over the target so a crash never leaves a half-written note.
+  /// Atomic save (FR-17): write to a unique `.tmp` in the same folder, then
+  /// rename over the target (rename menimpa file yang ada) so a crash never
+  /// leaves a half-written note — tanpa delete-then-rename yang menyisakan
+  /// jendela catatan hilang.
   Future<void> save() async {
-    final target = File(p.join(vaultDir, _path));
+    final targetPath = _resolveInVault(_path);
+    final target = File(targetPath);
     await target.parent.create(recursive: true);
     final tmp = File(
-      '${target.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+      '$targetPath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
     );
     await tmp.writeAsString(_text, flush: true);
-    if (await target.exists()) {
-      await target.delete();
-    }
     await tmp.rename(target.path);
     _saved = _text;
   }

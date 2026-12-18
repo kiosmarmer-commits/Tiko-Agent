@@ -39,17 +39,17 @@ AiAccessDecision _parseDecision(Object? value) {
 
 AiAccessDecision _mostRestructive(AiAccessDecision a, AiAccessDecision b) =>
     AiAccessDecision.values.indexOf(a) >= AiAccessDecision.values.indexOf(b)
-        ? a
-        : b;
+    ? a
+    : b;
 
 /// Thrown when the policy refuses an AI access (DIF-04). The bridge turns
 /// this into an `isError` tool result plus an audit line; the refused note
 /// never reaches the model.
 class AiAccessDenied implements Exception {
   AiAccessDenied(this.decision, String path)
-      : message = decision == AiAccessDecision.deny
-            ? 'akses ditolak kebijakan AI: $path (status tolak)'
-            : 'akses butuh persetujuan manusia: $path (status tanya dulu)';
+    : message = decision == AiAccessDecision.deny
+          ? 'akses ditolak kebijakan AI: $path (status tolak)'
+          : 'akses butuh persetujuan manusia: $path (status tanya dulu)';
 
   final AiAccessDecision decision;
   final String message;
@@ -80,9 +80,9 @@ class AiAccessPolicy {
     Map<String, AiAccessDecision>? folders,
     Map<String, AiAccessDecision>? notes,
     Map<String, AiAccessDecision>? tags,
-  })  : folders = Map.of(folders ?? const {}),
-        notes = Map.of(notes ?? const {}),
-        tags = Map.of(tags ?? const {});
+  }) : folders = Map.of(folders ?? const {}),
+       notes = Map.of(notes ?? const {}),
+       tags = Map.of(tags ?? const {});
 
   final AiAccessDecision defaultValue;
   final Map<String, AiAccessDecision> folders;
@@ -103,6 +103,8 @@ class AiAccessPolicy {
           .cast<String, Object?>();
     } on FormatException catch (e) {
       throw FormatException('$fileName rusak: ${e.message}');
+    } on TypeError {
+      throw const FormatException('$fileName rusak: root bukan objek JSON');
     }
     return AiAccessPolicy(
       defaultValue: decoded.containsKey('default')
@@ -127,10 +129,10 @@ class AiAccessPolicy {
 
   /// Everything refused — the fail-closed fallback for a corrupt config.
   AiAccessPolicy.denyAll()
-      : defaultValue = AiAccessDecision.deny,
-        folders = const {},
-        notes = const {},
-        tags = const {};
+    : defaultValue = AiAccessDecision.deny,
+      folders = const {},
+      notes = const {},
+      tags = const {};
 
   bool get isOff =>
       defaultValue == AiAccessDecision.allow &&
@@ -173,8 +175,7 @@ class AiAccessPolicy {
     for (final tag in tags) {
       final normalizedTag = tag.toLowerCase();
       this.tags.forEach((ruleTag, rule) {
-        if (normalizedTag == ruleTag ||
-            normalizedTag.startsWith('$ruleTag/')) {
+        if (normalizedTag == ruleTag || normalizedTag.startsWith('$ruleTag/')) {
           decision = _mostRestructive(decision, rule);
         }
       });

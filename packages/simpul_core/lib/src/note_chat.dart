@@ -50,14 +50,11 @@ class NoteChatAnswer {
 /// can be inserted into a note with an explicit "ditulis AI" marker.
 abstract final class NoteChatInsertion {
   /// Renders [answer] as a quoted callout block with model + timestamp.
-  static String block(
-    String answer, {
-    required String model,
-    DateTime? now,
-  }) {
+  static String block(String answer, {required String model, DateTime? now}) {
     final stamp = now ?? DateTime.now();
     String pad2(int v) => v.toString().padLeft(2, '0');
-    final header = '> [!ai] Ditulis AI (model: $model, '
+    final header =
+        '> [!ai] Ditulis AI (model: $model, '
         '${stamp.year}-${pad2(stamp.month)}-${pad2(stamp.day)} '
         '${pad2(stamp.hour)}:${pad2(stamp.minute)})';
     final body = const LineSplitter()
@@ -80,9 +77,9 @@ class NoteChatSession {
     this.maxContextChars = 8000,
     this.maxFolderNotes = 20,
     this.maxSources = 5,
-  })  : chat = chat ?? OllamaChat(),
-        policy = policy ?? _loadPolicy(vaultDir),
-        audit = audit ?? AiAuditLogger(vaultDir);
+  }) : chat = chat ?? OllamaChat(),
+       policy = policy ?? _loadPolicy(vaultDir),
+       audit = audit ?? AiAuditLogger(vaultDir);
 
   final String vaultDir;
   final OllamaChat chat;
@@ -119,7 +116,7 @@ class NoteChatSession {
       throw ArgumentError('pertanyaan kosong');
     }
     final notes = await VaultScanner.scan(vaultDir);
-    final selected = _selectNotes(notes, scope, notePath, folder);
+    final selected = _selectNotes(notes, scope, notePath, folder, question);
     if (selected.isEmpty) {
       throw StateError('tidak ada catatan dalam cakupan yang dipilih');
     }
@@ -131,7 +128,8 @@ class NoteChatSession {
         noteAiAccess: note.parsed.props['ai-access'],
       );
       final allowed =
-          decision == AiAccessDecision.allow || (confirmAsk && decision == AiAccessDecision.ask);
+          decision == AiAccessDecision.allow ||
+          (confirmAsk && decision == AiAccessDecision.ask);
       if (!allowed) {
         audit.log(
           tool: 'note-chat',
@@ -144,7 +142,8 @@ class NoteChatSession {
     }
 
     final context = _buildContext(selected, question);
-    final prompt = 'Konteks catatan (jangan mengarang di luar konteks):\n\n'
+    final prompt =
+        'Konteks catatan (jangan mengarang di luar konteks):\n\n'
         '$context\n\nPertanyaan: ${question.trim()}\n\n'
         'Jawab dalam Bahasa Indonesia, sebutkan bagian konteks yang dipakai.';
     final answer = await chat.complete(prompt);
@@ -171,6 +170,7 @@ class NoteChatSession {
     NoteChatScope scope,
     String? notePath,
     String? folder,
+    String question,
   ) {
     switch (scope) {
       case NoteChatScope.note:
@@ -179,27 +179,29 @@ class NoteChatSession {
         }
         return notes.where((n) => n.path == notePath).toList();
       case NoteChatScope.folder:
-        final prefix = folder == null || folder.isEmpty
-            ? ''
-            : '$folder/';
-        final inFolder = notes
-            .where((n) => prefix.isEmpty || n.path.startsWith(prefix))
-            .toList()
-          ..sort((a, b) => b.mtimeNs.compareTo(a.mtimeNs));
+        final prefix = folder == null || folder.isEmpty ? '' : '$folder/';
+        final inFolder =
+            notes
+                .where((n) => prefix.isEmpty || n.path.startsWith(prefix))
+                .toList()
+              ..sort((a, b) => b.mtimeNs.compareTo(a.mtimeNs));
         return inFolder.take(maxFolderNotes).toList();
       case NoteChatScope.vault:
-        return _rankByRelevance(notes, question: '');
+        return _rankByRelevance(notes, question: question);
     }
   }
 
   /// Lexical term-overlap ranking over titles, tags, and aliases. Bodies
   /// are loaded only for the selected candidates (keeps big vaults cheap).
-  List<ScannedNote> _rankByRelevance(List<ScannedNote> notes,
-      {String question = ''}) {
+  List<ScannedNote> _rankByRelevance(
+    List<ScannedNote> notes, {
+    String question = '',
+  }) {
     final terms = _terms(question).toSet();
     final scored = <(double, ScannedNote)>[];
     for (final note in notes) {
-      final text = '${note.parsed.title} '
+      final text =
+          '${note.parsed.title} '
           '${note.parsed.tags.join(' ')} '
           '${note.parsed.aliases.join(' ')}';
       var score = 0.0;
@@ -208,7 +210,11 @@ class NoteChatSession {
       }
       scored.add((score, note));
     }
-    scored.sort((a, b) => b.$1.compareTo(a.$1));
+    scored.sort((a, b) {
+      final byScore = b.$1.compareTo(a.$1);
+      if (byScore != 0) return byScore;
+      return a.$2.path.compareTo(b.$2.path);
+    });
     return scored.take(maxFolderNotes).map((s) => s.$2).toList();
   }
 
@@ -226,7 +232,9 @@ class NoteChatSession {
       final header = '## ${note.parsed.title} (${note.path})\n';
       final budget = maxContextChars - used;
       if (budget <= 0) break;
-      final chunk = body.length > budget ? '${body.substring(0, budget)}...' : body;
+      final chunk = body.length > budget
+          ? '${body.substring(0, budget)}...'
+          : body;
       buf.write(header);
       buf.write(chunk);
       buf.write('\n\n');
@@ -247,7 +255,11 @@ class NoteChatSession {
       }
       scored.add((score, note));
     }
-    scored.sort((a, b) => b.$1.compareTo(a.$1));
+    scored.sort((a, b) {
+      final byScore = b.$1.compareTo(a.$1);
+      if (byScore != 0) return byScore;
+      return a.$2.path.compareTo(b.$2.path);
+    });
     return [
       for (final (score, note) in scored.take(maxSources))
         ChatSource(
@@ -267,7 +279,8 @@ class NoteChatSession {
     for (final path in paths) {
       if (_bodies.containsKey(path)) continue;
       final file = File(
-          '$vaultDir${Platform.pathSeparator}${path.replaceAll('/', Platform.pathSeparator)}');
+        '$vaultDir${Platform.pathSeparator}${path.replaceAll('/', Platform.pathSeparator)}',
+      );
       if (await file.exists()) {
         _bodies[path] = await file.readAsString();
       }

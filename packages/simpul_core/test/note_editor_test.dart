@@ -106,12 +106,34 @@ void main() {
       expect(editor.dirty, isFalse);
       expect(File('${vault.path}/folder/a.md').readAsStringSync(), 'baru\n');
       expect(
-        Directory('${vault.path}/folder')
-            .listSync()
-            .whereType<File>()
-            .where((f) => f.path.endsWith('.tmp')),
+        Directory(
+          '${vault.path}/folder',
+        ).listSync().whereType<File>().where((f) => f.path.endsWith('.tmp')),
         isEmpty,
       );
+    });
+
+    test('save menimpa catatan yang sudah ada tanpa jendela hilang', () async {
+      vault = await _vault({'a.md': 'lama\n'});
+      final editor = NoteEditor(vaultDir: vault.path);
+      await editor.load('a.md');
+      editor.text = 'revisi\n';
+      await editor.save();
+      editor.text = 'revisi kedua\n';
+      await editor.save();
+      expect(File('${vault.path}/a.md').readAsStringSync(), 'revisi kedua\n');
+    });
+
+    test('path traversal ditolak (fail-closed)', () async {
+      vault = await _vault({'a.md': 'isi\n'});
+      final editor = NoteEditor(vaultDir: vault.path);
+      await expectLater(editor.load('../../etc/passwd'), throwsArgumentError);
+      await expectLater(editor.load('/etc/passwd'), throwsArgumentError);
+      await expectLater(
+        editor.load('sub/../../../etc/passwd'),
+        throwsArgumentError,
+      );
+      await expectLater(editor.load('a.md'), completes);
     });
 
     test('links: resolved dan unresolved dengan alias/anchor/embed', () async {
@@ -135,22 +157,22 @@ void main() {
       expect(links[1].resolved, isFalse);
     });
 
-    test('insertWikilink menyisipkan di offset dan kembalikan kursor', () async {
-      vault = await _vault({'a.md': 'halo dunia'});
-      final editor = NoteEditor(vaultDir: vault.path);
-      await editor.load('a.md');
-      final cursor = editor.insertWikilink(4, 'b', alias: 'B');
-      expect(editor.text, 'halo[[b|B]] dunia');
-      expect(cursor, 'halo'.length + '[[b|B]]'.length);
-      editor.undo();
-      expect(editor.text, 'halo dunia');
-    });
+    test(
+      'insertWikilink menyisipkan di offset dan kembalikan kursor',
+      () async {
+        vault = await _vault({'a.md': 'halo dunia'});
+        final editor = NoteEditor(vaultDir: vault.path);
+        await editor.load('a.md');
+        final cursor = editor.insertWikilink(4, 'b', alias: 'B');
+        expect(editor.text, 'halo[[b|B]] dunia');
+        expect(cursor, 'halo'.length + '[[b|B]]'.length);
+        editor.undo();
+        expect(editor.text, 'halo dunia');
+      },
+    );
 
     test('backlinks catatan terbuka dari snapshot', () async {
-      vault = await _vault({
-        'a.md': '# A\n',
-        'b.md': 'rujuk [[a]]\n',
-      });
+      vault = await _vault({'a.md': '# A\n', 'b.md': 'rujuk [[a]]\n'});
       final notes = await VaultScanner.scan(vault.path);
       final editor = NoteEditor(
         vaultDir: vault.path,
