@@ -101,8 +101,10 @@ class ApprovalRules {
   bool matches(ToolCall call, {String? sessionId}) {
     for (final rule in _rules.reversed) {
       if (rule.tool != call.name) continue;
+      // Fail-closed: aturan scope session hanya berlaku untuk session yang
+      // persis — pemanggil tanpa sessionId tidak boleh mencocokkannya.
       if (rule.scope == 'session') {
-        if (sessionId != null && rule.sessionId != sessionId) continue;
+        if (sessionId == null || rule.sessionId != sessionId) continue;
       }
       if (rule.tool == 'shell' && rule.cmdPrefix != null) {
         final cmd =
