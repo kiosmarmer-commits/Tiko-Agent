@@ -4,6 +4,19 @@ import 'package:agent_core/agent_core.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
 import 'package:test/test.dart';
 
+class _ThrowingLlm extends LlmProvider {
+  @override
+  String get id => 'throwing';
+
+  @override
+  Capabilities get capabilities => const Capabilities();
+
+  @override
+  Stream<LlmEvent> chat(ChatRequest req) async* {
+    throw StateError('provider down');
+  }
+}
+
 class _StubLlm extends LlmProvider {
   _StubLlm(this.response);
   final String response;
@@ -20,14 +33,13 @@ class _StubLlm extends LlmProvider {
   }
 }
 
-Skill _skill(String slug, {SkillStatus status = SkillStatus.approved}) =>
-    Skill(
-      slug: slug,
-      name: slug,
-      description: 'test skill',
-      body: '# $slug',
-      status: status,
-    );
+Skill _skill(String slug, {SkillStatus status = SkillStatus.approved}) => Skill(
+  slug: slug,
+  name: slug,
+  description: 'test skill',
+  body: '# $slug',
+  status: status,
+);
 
 void main() {
   group('computeDeterministicReward', () {
@@ -123,19 +135,21 @@ void main() {
   });
 
   group('SkillBanditStats', () {
-    test('untried wins exploration; higher mean wins when counts are equal',
-        () {
-      final tried = SkillBanditStats()..observe(0.5);
-      expect(tried.ucb(10, 1.414), lessThan(double.infinity));
+    test(
+      'untried wins exploration; higher mean wins when counts are equal',
+      () {
+        final tried = SkillBanditStats()..observe(0.5);
+        expect(tried.ucb(10, 1.414), lessThan(double.infinity));
 
-      final good = SkillBanditStats();
-      final bad = SkillBanditStats();
-      for (var i = 0; i < 5; i++) {
-        good.observe(0.9);
-        bad.observe(0.1);
-      }
-      expect(good.ucb(10, 1.414), greaterThan(bad.ucb(10, 1.414)));
-    });
+        final good = SkillBanditStats();
+        final bad = SkillBanditStats();
+        for (var i = 0; i < 5; i++) {
+          good.observe(0.9);
+          bad.observe(0.1);
+        }
+        expect(good.ucb(10, 1.414), greaterThan(bad.ucb(10, 1.414)));
+      },
+    );
   });
 
   group('SelfEvolutionEngine', () {
@@ -185,17 +199,15 @@ void main() {
         dataDir: dir.path,
         llmProvider: _StubLlm('SCORE: 0.40\nREASON: partially correct'),
       );
-      await engine.recordTurn(
-        sessionId: 's1',
-        success: true,
-        feedback: false,
-      );
+      await engine.recordTurn(sessionId: 's1', success: true, feedback: false);
       await engine.consolidate();
       expect(engine.ledger.records.first.judgeScore, isNotNull);
 
       final reloaded = SelfEvolutionEngine(
         dataDir: dir.path,
-        llmProvider: _StubLlm('SCORE: 0.10\nREASON: harus tidak dipanggil ulang'),
+        llmProvider: _StubLlm(
+          'SCORE: 0.10\nREASON: harus tidak dipanggil ulang',
+        ),
       );
       final rec = reloaded.ledger.records.first;
       expect(rec.judgeScore, closeTo(0.40, 0.001));
@@ -210,6 +222,26 @@ void main() {
       );
       await engine.recordTurn(sessionId: 's1', success: true);
       await engine.consolidate();
+      expect(engine.ledger.records.first.judgeScore, isNull);
+      await dir.delete(recursive: true);
+    });
+
+    test('kegagalan LLM judge tidak membatalkan konsolidasi (kontrak: '
+        'consolidate swallows its own errors)', () async {
+      final dir = await Directory.systemTemp.createTemp('tiko_evo');
+      final events = EventBus();
+      final engine = SelfEvolutionEngine(
+        dataDir: dir.path,
+        llmProvider: _ThrowingLlm(),
+        events: events,
+      );
+      await engine.recordTurn(sessionId: 's1', success: true, feedback: false);
+      // Sebelum fix: throw dari judge menyebar keluar consolidate()
+      // (unhandled async error dari Timer.periodic) dan pass terpotong.
+      await engine.consolidate();
+      // Pass selesai penuh (bukan terpotong) dan record tidak dijudge.
+      final kinds = [for (final e in events.recent(limit: 20)) e['type']];
+      expect(kinds, contains('evolution.consolidated'));
       expect(engine.ledger.records.first.judgeScore, isNull);
       await dir.delete(recursive: true);
     });
@@ -229,44 +261,43 @@ void main() {
       await dir.delete(recursive: true);
     });
 
-    test('quarantines collapsed skill and records a corrective lesson',
-        () async {
-      final dir = await Directory.systemTemp.createTemp('tiko_evo');
-      final registry = SkillRegistry()..register(_skill('alpha'));
-      final reflection = ReflectionEngine(
-        storePath: '${dir.path}/lessons.json',
-      );
-      final events = EventBus();
-      final engine = SelfEvolutionEngine(
-        dataDir: dir.path,
-        skills: registry,
-        reflectionEngine: reflection,
-        events: events,
-      );
-      for (var i = 0; i < 6; i++) {
-        await engine.recordTurn(
-          sessionId: 's$i',
-          success: false,
-          errorCount: 1,
-          toolNames: const ['shell'],
-          skillSlug: 'alpha',
+    test(
+      'quarantines collapsed skill and records a corrective lesson',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('tiko_evo');
+        final registry = SkillRegistry()..register(_skill('alpha'));
+        final reflection = ReflectionEngine(
+          storePath: '${dir.path}/lessons.json',
         );
-      }
-      await engine.consolidate();
-      expect(registry.get('alpha')!.status, SkillStatus.draft);
-      expect(reflection.length, 1);
-      final kinds = [for (final e in events.recent(limit: 10)) e['type']];
-      expect(kinds, contains('evolution.quarantined'));
-      await dir.delete(recursive: true);
-    });
+        final events = EventBus();
+        final engine = SelfEvolutionEngine(
+          dataDir: dir.path,
+          skills: registry,
+          reflectionEngine: reflection,
+          events: events,
+        );
+        for (var i = 0; i < 6; i++) {
+          await engine.recordTurn(
+            sessionId: 's$i',
+            success: false,
+            errorCount: 1,
+            toolNames: const ['shell'],
+            skillSlug: 'alpha',
+          );
+        }
+        await engine.consolidate();
+        expect(registry.get('alpha')!.status, SkillStatus.draft);
+        expect(reflection.length, 1);
+        final kinds = [for (final e in events.recent(limit: 10)) e['type']];
+        expect(kinds, contains('evolution.quarantined'));
+        await dir.delete(recursive: true);
+      },
+    );
 
     test('skips quarantine below minimum samples', () async {
       final dir = await Directory.systemTemp.createTemp('tiko_evo');
       final registry = SkillRegistry()..register(_skill('beta'));
-      final engine = SelfEvolutionEngine(
-        dataDir: dir.path,
-        skills: registry,
-      );
+      final engine = SelfEvolutionEngine(dataDir: dir.path, skills: registry);
       for (var i = 0; i < 3; i++) {
         await engine.recordTurn(
           sessionId: 's$i',
