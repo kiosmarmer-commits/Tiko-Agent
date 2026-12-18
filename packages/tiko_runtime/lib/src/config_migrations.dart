@@ -18,10 +18,12 @@ import 'dart:io';
 /// Versi skema config tertinggi yang dikenal runtime ini.
 const int configSchemaVersion = 1;
 
-/// Baca `schema_version:` top-level; null bila absen (diperlakukan versi 0).
+/// Baca `schema_version:` top-level; null bila absen ATAU nilainya bukan
+/// angka (diperlakukan versi 0 — migrasi akan mengganti barisnya, bukan
+/// menambah duplikat yang membuat parser YAML gagal).
 int? readConfigSchemaVersion(String text) {
   final m = RegExp(
-    r'^schema_version:\s*(\d+)\s*$',
+    r'^schema_version:\s*(\S+)\s*$',
     multiLine: true,
   ).firstMatch(text);
   if (m == null) return null;
@@ -73,8 +75,14 @@ final Map<int, String Function(String)> _steps = {
 
 /// v0 → v1: tandai versi skema pada config lama. `TikoConfig.parse`
 /// mengabaikan key yang tidak dikenal sehingga penambahan key aman.
+/// Baris `schema_version:` lama yang rusak (bukan angka) DIGANTI, bukan
+/// diduplikasi — key duplikat membuat parser YAML menolak seluruh config.
 String _toV1(String text) {
   if (readConfigSchemaVersion(text) != null) return text;
+  final existing = RegExp(r'^schema_version:.*$', multiLine: true);
+  if (existing.hasMatch(text)) {
+    return text.replaceFirstMapped(existing, (_) => 'schema_version: 1');
+  }
   final nl = text.isEmpty || text.endsWith('\n') ? '' : '\n';
   return '$text${nl}schema_version: 1\n';
 }
