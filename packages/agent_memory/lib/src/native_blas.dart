@@ -31,17 +31,23 @@ class NativeBlas {
           .asFunction();
 
   static NativeBlas? _instance;
+  static bool _openFailed = false;
 
   /// True bila BLAS dengan `cblas_ddot` dapat dimuat (cache per proses).
-  static bool get available => _instance != null;
+  /// Mencoba memuat saat pertama dipanggil — tanpa ini satu-satunya pemanggil
+  /// (`BruteForceVectorIndex`) menggatel dengan `available` sehingga
+  /// akselerator tidak pernah aktif.
+  static bool get available => _open() != null;
 
   /// Reset cache ketersediaan (dipakai test).
   static void resetCache() {
     _instance = null;
+    _openFailed = false;
   }
 
   static NativeBlas? _open() {
     if (_instance != null) return _instance;
+    if (_openFailed) return null;
     final envPath = Platform.environment['TIKO_BLAS_PATH'];
     final candidates = [
       if (envPath != null && envPath.isNotEmpty) envPath,
@@ -64,6 +70,7 @@ class NativeBlas {
         // Coba kandidat berikutnya. // best-effort
       }
     }
+    _openFailed = true;
     return null;
   }
 
