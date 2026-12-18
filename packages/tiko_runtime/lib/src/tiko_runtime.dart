@@ -1449,6 +1449,11 @@ class TikoRuntime {
     }
 
     final sessionStore = FileSessionStore(path: p.join(dataDir, 'sessions.json'));
+    // Fase 3 (docs/124): cache semantik jawaban read-only ala GPTCache —
+    // lookup/put eksplisit via tool, tanpa auto-inject ke prompt.
+    final answerCache = SemanticAnswerCache(
+      path: p.join(dataDir, 'answer_cache.json'),
+    );
     // Fase 36 (MemGPT-style control-flow paging): pager terikat store +
     // layered memory; model mengendalikan page_out/page_in via tool.
     final contextPager = ContextPager(
@@ -1617,6 +1622,11 @@ class TikoRuntime {
       ..register(DocsIngestTool(rag, workspacePath: workspace))
       ..register(LayeredMemoryTool(layeredMemory))
       ..register(MemoryPageTool(contextPager))
+      // Fase 3 (docs/124): digest rekursif sesi + cache jawaban + budget
+      // konteks per bagian — wiring model-facing, tanpa tool duplikat.
+      ..register(SessionDigestTool(sessionStore, memory: layeredMemory))
+      ..register(AnswerCacheTool(answerCache))
+      ..register(const ContextBudgetTool())
       ..register(SessionSearchTool(sessionStore))
       ..register(HdcMemoryTool(hdcMemory))
       // D5 federated-lite: export/import skill antar instance (manual,

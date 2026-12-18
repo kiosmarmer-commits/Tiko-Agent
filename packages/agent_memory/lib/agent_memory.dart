@@ -37,3 +37,7 @@ export 'src/holographic_memory.dart';
 export 'src/memex8_memory.dart';
 export 'src/nexus_memory.dart';
 export 'src/memobase_memory.dart';
+export 'src/recursive_summary.dart';
+export 'src/context_budget.dart';
+export 'src/semantic_cache.dart';
+export 'src/memory_phase3_tools.dart';
