@@ -239,8 +239,11 @@ void main() {
         'risk': 'high',
         'oauth': {
           'grant_type': 'device_code',
-          'device_auth_url': 'https://github.com/login/device/code',
-          'token_url': 'https://github.com/login/oauth/access_token',
+          // Loopback port 9 = koneksi langsung ditolak: deterministik tanpa
+          // jaringan. URL asli (github.com) membuat CI memanggil endpoint
+          // device-code sungguhan lalu polling sampai test timeout.
+          'device_auth_url': 'http://127.0.0.1:9/login/device/code',
+          'token_url': 'http://127.0.0.1:9/login/oauth/access_token',
           'client_id': 'tiko-cli',
           'scopes': ['repo'],
         },
