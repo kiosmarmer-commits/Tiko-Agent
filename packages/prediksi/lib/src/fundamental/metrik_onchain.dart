@@ -43,14 +43,16 @@ class MetrikOnChain {
       return (sopr: double.nan, keterangan: 'tidak ada transaksi');
     }
     var jumlah = 0.0;
+    var sah = 0;
     for (final t in transaksi) {
       if (t.hargaMasuk <= 0) continue;
       jumlah += t.hargaKeluar / t.hargaMasuk;
+      sah++;
     }
-    if (jumlah.isNaN || transaksi.isEmpty) {
+    if (sah == 0 || jumlah.isNaN) {
       return (sopr: double.nan, keterangan: 'input tidak valid');
     }
-    final r = jumlah / transaksi.length;
+    final r = jumlah / sah;
     String ket;
     if (r < 0.9) {
       ket = 'penjualan rugi ekstrem (historis dekat dasar)';
@@ -138,20 +140,15 @@ class MetrikOnChain {
       bagian.add(_kontrarian(nvt, 75.0, 150.0));
     }
     if (puell != null && !puell.isNaN) {
-      bagian.add(_kontrarian(puell, 1.0, 4.0, balik: true));
+      bagian.add(_kontrarian(puell, 1.0, 4.0));
     }
     if (bagian.isEmpty) return double.nan;
     return bagian.reduce((a, b) => a + b) / bagian.length;
   }
 
-  /// Peta nilai ke skor: rendah -> +1 (murah), tinggi -> -1 (mahal).
-  /// [balik] untuk metrik yang rendahnya buruk (mis. Puell rendah = bullish
-  /// kontrarian, jadi tetap +1 saat rendah — balik dipakai bila maknanya
-  /// berkebalikan).
-  static double _kontrarian(double v, double rendah, double tinggi,
-      {bool balik = false}) {
+  /// Peta nilai ke skor: rendah -> +1 (murah/dekat dasar), tinggi -> -1 (mahal).
+  static double _kontrarian(double v, double rendah, double tinggi) {
     final t = ((v - rendah) / (tinggi - rendah)).clamp(0.0, 1.0).toDouble();
-    final skor = 1 - 2 * t;
-    return balik ? -skor : skor;
+    return 1 - 2 * t;
   }
 }
