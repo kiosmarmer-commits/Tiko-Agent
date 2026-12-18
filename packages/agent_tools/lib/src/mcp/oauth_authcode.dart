@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 
 import 'oauth.dart';
 
+int _tmpSeq = 0;
+
 /// Exception alur OAuth authorization-code yang gagal dengan sebab jelas.
 class McpOAuthFlowException implements Exception {
   const McpOAuthFlowException(this.message, {this.code});
@@ -48,9 +50,11 @@ class McpOAuthAuthorizationCodeConfig {
     this.authorizeTimeout = const Duration(minutes: 5),
   }) {
     _validateUrl(serverUrl, 'serverUrl');
-    if (authorizationUrl != null) _validateUrl(authorizationUrl!, 'authorizationUrl');
+    if (authorizationUrl != null)
+      _validateUrl(authorizationUrl!, 'authorizationUrl');
     if (tokenUrl != null) _validateUrl(tokenUrl!, 'tokenUrl');
-    if (registrationUrl != null) _validateUrl(registrationUrl!, 'registrationUrl');
+    if (registrationUrl != null)
+      _validateUrl(registrationUrl!, 'registrationUrl');
     if (clientId.startsWith('https://')) {
       // CIMD (draft-ietf-oauth-client-id-metadata-document): client_id adalah
       // URL dokumen metadata klien — wajib HTTPS murni, maksimal 2048.
@@ -64,34 +68,54 @@ class McpOAuthAuthorizationCodeConfig {
           uri.hasFragment ||
           RegExp(r'[\x00-\x20\x7F]').hasMatch(clientId)) {
         throw ArgumentError.value(
-            clientId, 'clientId', 'Expected a safe HTTPS URL');
+          clientId,
+          'clientId',
+          'Expected a safe HTTPS URL',
+        );
       }
     } else if (clientId.length > 128) {
       throw ArgumentError.value(clientId, 'clientId', 'Expected 0-128 chars');
     }
     if (clientSecret.length > 2048) {
       throw ArgumentError.value(
-          clientSecret, 'clientSecret', 'Expected 0-2048 chars');
+        clientSecret,
+        'clientSecret',
+        'Expected 0-2048 chars',
+      );
     }
     if (scopes.length > 32 ||
-        scopes.any((s) =>
-            s.isEmpty ||
-            s.length > 128 ||
-            RegExp(r'[\x00-\x20\x7F]').hasMatch(s))) {
+        scopes.any(
+          (s) =>
+              s.isEmpty ||
+              s.length > 128 ||
+              RegExp(r'[\x00-\x20\x7F]').hasMatch(s),
+        )) {
       throw ArgumentError.value(
-          scopes, 'scopes', 'Expected at most 32 safe scope strings');
+        scopes,
+        'scopes',
+        'Expected at most 32 safe scope strings',
+      );
     }
     if (redirectPort < 0 || redirectPort > 65535) {
       throw ArgumentError.value(
-          redirectPort, 'redirectPort', 'Expected 0-65535 (0 = ephemeral)');
+        redirectPort,
+        'redirectPort',
+        'Expected 0-65535 (0 = ephemeral)',
+      );
     }
     if (!const {'auto', 'basic', 'post', 'none'}.contains(authMethod)) {
       throw ArgumentError.value(
-          authMethod, 'authMethod', 'Expected auto|basic|post|none');
+        authMethod,
+        'authMethod',
+        'Expected auto|basic|post|none',
+      );
     }
     if (authorizeTimeout <= Duration.zero) {
       throw ArgumentError.value(
-          authorizeTimeout, 'authorizeTimeout', 'Must be positive');
+        authorizeTimeout,
+        'authorizeTimeout',
+        'Must be positive',
+      );
     }
   }
 
@@ -174,13 +198,13 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     bool openBrowser = true,
     Future<void> Function(Map<String, dynamic> tokens)? persistOverride,
     Future<Map<String, dynamic>?> Function()? loadOverride,
-  })  : _ownedClient = client,
-        _clock = clock ?? DateTime.now,
-        _random = random ?? Random.secure(),
-        _onAuthorizeUrl = onAuthorizeUrl,
-        _openBrowser = openBrowser,
-        _persistOverride = persistOverride,
-        _loadOverride = loadOverride;
+  }) : _ownedClient = client,
+       _clock = clock ?? DateTime.now,
+       _random = random ?? Random.secure(),
+       _onAuthorizeUrl = onAuthorizeUrl,
+       _openBrowser = openBrowser,
+       _persistOverride = persistOverride,
+       _loadOverride = loadOverride;
 
   final McpOAuthAuthorizationCodeConfig config;
   final http.Client? _ownedClient;
@@ -209,6 +233,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
       return null;
     }
   }
+
   DateTime _expiresAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _loaded = false;
 
@@ -236,15 +261,13 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   bool get _hasFreshToken =>
       _cachedToken != null && _clock().isBefore(_expiresAt);
 
-  String get _effectiveClientId =>
-      config.clientId.isNotEmpty
-          ? config.clientId
-          : (registration?['client_id'] as String? ?? '');
+  String get _effectiveClientId => config.clientId.isNotEmpty
+      ? config.clientId
+      : (registration?['client_id'] as String? ?? '');
 
-  String get _effectiveClientSecret =>
-      config.clientSecret.isNotEmpty
-          ? config.clientSecret
-          : (registration?['client_secret'] as String? ?? '');
+  String get _effectiveClientSecret => config.clientSecret.isNotEmpty
+      ? config.clientSecret
+      : (registration?['client_secret'] as String? ?? '');
 
   // ---------------------------------------------------------------------------
   // PKCE (RFC 7636)
@@ -349,7 +372,8 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
         raw = decoded is Map<String, dynamic> ? decoded : null;
       }
       if (raw == null) return;
-      if (raw['server_url'] is String && raw['server_url'] != config.serverUrl) {
+      if (raw['server_url'] is String &&
+          raw['server_url'] != config.serverUrl) {
         // Token milik server lain; abaikan (fail-closed).
         return;
       }
@@ -393,7 +417,9 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     if (path == null) return;
     final file = File(path);
     await file.parent.create(recursive: true);
-    final tmp = File('${file.path}.tmp');
+    final tmp = File(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+    );
     await tmp.writeAsString(jsonEncode(tokens), flush: true);
     try {
       final chmod = await Process.run('chmod', ['600', tmp.path]);
@@ -417,8 +443,9 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
           .get(url, headers: {'Accept': 'application/json'})
           .timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
-      final decoded =
-          jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+      final decoded = jsonDecode(
+        utf8.decode(res.bodyBytes, allowMalformed: true),
+      );
       return decoded is Map<String, dynamic> ? decoded : null;
     } catch (_) {
       return null; // discovery bersifat best-effort; endpoint manual tetap jalan
@@ -431,25 +458,40 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     final candidates = <Uri>[];
     final path = base.path;
     if (path.isNotEmpty && path != '/') {
-      final trimmed = path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+      final trimmed = path.endsWith('/')
+          ? path.substring(0, path.length - 1)
+          : path;
       candidates.add(base.replace(path: '/.well-known/$suffix$trimmed'));
     }
     candidates.add(base.replace(path: '/.well-known/$suffix'));
     return candidates;
   }
 
-  Future<({String authorization, String token, String? registration,
-          List<String> challengeMethods, String? issuer})?> _discover() async {
+  Future<
+    ({
+      String authorization,
+      String token,
+      String? registration,
+      List<String> challengeMethods,
+      String? issuer,
+    })?
+  >
+  _discover() async {
     final server = Uri.parse(config.serverUrl);
     Map<String, dynamic>? authServerMeta;
     // 1. RFC 9728: metadata protected resource -> authorization_servers.
-    for (final candidate in _wellKnownCandidates(server, 'oauth-protected-resource')) {
+    for (final candidate in _wellKnownCandidates(
+      server,
+      'oauth-protected-resource',
+    )) {
       final meta = await _fetchWellKnown(candidate);
       final servers = meta?['authorization_servers'];
       if (servers is List && servers.isNotEmpty && servers.first is String) {
         final authServer = Uri.parse(servers.first as String);
-        for (final c
-            in _wellKnownCandidates(authServer, 'oauth-authorization-server')) {
+        for (final c in _wellKnownCandidates(
+          authServer,
+          'oauth-authorization-server',
+        )) {
           authServerMeta = await _fetchWellKnown(c);
           if (authServerMeta != null) break;
         }
@@ -458,8 +500,10 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     }
     // 2. Fallback langsung: server MCP juga bisa jadi authorization server.
     if (authServerMeta == null) {
-      for (final c
-          in _wellKnownCandidates(server, 'oauth-authorization-server')) {
+      for (final c in _wellKnownCandidates(
+        server,
+        'oauth-authorization-server',
+      )) {
         authServerMeta = await _fetchWellKnown(c);
         if (authServerMeta != null) break;
       }
@@ -474,8 +518,9 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     return (
       authorization: authorization,
       token: token,
-      registration:
-          registrationEndpoint is String ? registrationEndpoint : null,
+      registration: registrationEndpoint is String
+          ? registrationEndpoint
+          : null,
       challengeMethods: challenges is List
           ? challenges.whereType<String>().toList()
           : const <String>[],
@@ -589,7 +634,8 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
             'grant_types': ['authorization_code', 'refresh_token'],
             'response_types': ['code'],
             'token_endpoint_auth_method': 'none',
-            if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
+            if (_effectiveScopes.isNotEmpty)
+              'scope': _effectiveScopes.join(' '),
           }),
         )
         .timeout(const Duration(seconds: 15));
@@ -599,7 +645,9 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
         code: 'dcr_failed',
       );
     }
-    final decoded = jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+    final decoded = jsonDecode(
+      utf8.decode(res.bodyBytes, allowMalformed: true),
+    );
     if (decoded is! Map<String, dynamic> ||
         decoded['client_id'] is! String ||
         (decoded['client_id'] as String).isEmpty) {
@@ -621,7 +669,8 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     var tokenEndpoint = config.tokenUrl ?? _tokenEndpoint;
     var registrationEndpoint = config.registrationUrl;
     var challengeMethods = const <String>[];
-    final needDiscovery = config.useDiscovery &&
+    final needDiscovery =
+        config.useDiscovery &&
         (authorizationEndpoint == null || tokenEndpoint == null);
     if (needDiscovery) {
       final meta = await _discover();
@@ -651,8 +700,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     Completer<Uri>? redirectCompleter;
     String redirectUri;
     if (useInjectedCallback) {
-      redirectUri =
-          'http://127.0.0.1:${config.redirectPort}/callback';
+      redirectUri = 'http://127.0.0.1:${config.redirectPort}/callback';
       redirectCompleter = Completer<Uri>();
     } else {
       redirectServer = await HttpServer.bind(
@@ -697,26 +745,29 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
       final clientSecret = _effectiveClientSecret;
 
       // 4. PKCE.
-      final useS256 = config.usePkce &&
+      final useS256 =
+          config.usePkce &&
           (challengeMethods.isEmpty || challengeMethods.contains('S256'));
       final usePlain = config.usePkce && !useS256;
       final verifier = config.usePkce ? generateVerifier(_random) : null;
 
       // 5. Bangun URL otorisasi.
       final state = _randomState();
-      final authorize = Uri.parse(authorizationEndpoint).replace(queryParameters: {
-        'response_type': 'code',
-        'client_id': clientId,
-        'redirect_uri': redirectUri,
-        'state': state,
-        if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
-        'resource': config.serverUrl,
-        if (useS256 && verifier != null)
-          'code_challenge': pkceChallenge(verifier),
-        if (useS256) 'code_challenge_method': 'S256',
-        if (usePlain && verifier != null) 'code_challenge': verifier,
-        if (usePlain) 'code_challenge_method': 'plain',
-      });
+      final authorize = Uri.parse(authorizationEndpoint).replace(
+        queryParameters: {
+          'response_type': 'code',
+          'client_id': clientId,
+          'redirect_uri': redirectUri,
+          'state': state,
+          if (_effectiveScopes.isNotEmpty) 'scope': _effectiveScopes.join(' '),
+          'resource': config.serverUrl,
+          if (useS256 && verifier != null)
+            'code_challenge': pkceChallenge(verifier),
+          if (useS256) 'code_challenge_method': 'S256',
+          if (usePlain && verifier != null) 'code_challenge': verifier,
+          if (usePlain) 'code_challenge_method': 'plain',
+        },
+      );
       lastAuthorizeUrl = authorize;
 
       // 6. Buka browser / beri tahu host.
@@ -727,8 +778,9 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
       }
 
       // 7. Tunggu redirect (loopback atau completeCallback) dengan batas waktu.
-      final redirect =
-          await redirectCompleter.future.timeout(config.authorizeTimeout);
+      final redirect = await redirectCompleter.future.timeout(
+        config.authorizeTimeout,
+      );
 
       // 8. Validasi fail-closed.
       final error = redirect.queryParameters['error'];
@@ -812,8 +864,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     final method = _resolvedAuthMethod;
     switch (method) {
       case 'basic':
-        final basic =
-            base64Encode(utf8.encode('$clientId:$clientSecret'));
+        final basic = base64Encode(utf8.encode('$clientId:$clientSecret'));
         return {'authorization': 'Basic $basic'};
       case 'post':
       case 'none':
@@ -902,8 +953,9 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     if (res.statusCode != 200) {
       String? oauthError;
       try {
-        final decoded =
-            jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+        final decoded = jsonDecode(
+          utf8.decode(res.bodyBytes, allowMalformed: true),
+        );
         if (decoded is Map<String, dynamic> && decoded['error'] is String) {
           oauthError = decoded['error'] as String;
         }
@@ -915,7 +967,9 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
         code: oauthError ?? 'http_${res.statusCode}',
       );
     }
-    final decoded = jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+    final decoded = jsonDecode(
+      utf8.decode(res.bodyBytes, allowMalformed: true),
+    );
     if (decoded is! Map<String, dynamic> ||
         decoded['access_token'] is! String ||
         (decoded['access_token'] as String).isEmpty) {

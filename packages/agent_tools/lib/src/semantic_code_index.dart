@@ -10,6 +10,8 @@ import 'package:path/path.dart' as p;
 import 'code_search_tool.dart';
 import 'path_safety.dart';
 
+int _tmpSeq = 0;
+
 /// S22 — indeks kode semantik: chunk kode jendela baris (gaya `code_search`)
 /// + vektor embedding per chunk, persisten di `<dataDir>/index/`
 /// `code-semantic.jsonl`, refresh inkremental via hash sha256 per file.
@@ -108,14 +110,14 @@ class SemanticChunk {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'path': relPath,
-        'start': start,
-        'end': end,
-        'terms': terms.toList()..sort(),
-        'definition': definition,
-        'snippet': snippet,
-        'vector': vector.map((x) => (x * 1e4).round() / 1e4).toList(),
-      };
+    'path': relPath,
+    'start': start,
+    'end': end,
+    'terms': terms.toList()..sort(),
+    'definition': definition,
+    'snippet': snippet,
+    'vector': vector.map((x) => (x * 1e4).round() / 1e4).toList(),
+  };
 
   static SemanticChunk fromJson(Map<String, dynamic> j) {
     final rawTerms = j['terms'];
@@ -125,8 +127,9 @@ class SemanticChunk {
       relPath: j['path'] as String? ?? '',
       start: (j['start'] as num?)?.toInt() ?? 0,
       end: (j['end'] as num?)?.toInt() ?? 0,
-      terms:
-          rawTerms is List ? rawTerms.whereType<String>().toSet() : <String>{},
+      terms: rawTerms is List
+          ? rawTerms.whereType<String>().toSet()
+          : <String>{},
       definition: j['definition'] == true,
       snippet: rawSnippet is List
           ? rawSnippet.whereType<String>().toList()
@@ -154,13 +157,13 @@ class SemanticFileEntry {
   final List<SemanticChunk> chunks;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        't': 'file',
-        'path': relPath,
-        'hash': hash,
-        'size': size,
-        'mtime': mtimeMs,
-        'chunks': chunks.map((c) => c.toJson()).toList(),
-      };
+    't': 'file',
+    'path': relPath,
+    'hash': hash,
+    'size': size,
+    'mtime': mtimeMs,
+    'chunks': chunks.map((c) => c.toJson()).toList(),
+  };
 
   static SemanticFileEntry fromJson(Map<String, dynamic> j) {
     final rawChunks = j['chunks'];
@@ -171,9 +174,11 @@ class SemanticFileEntry {
       mtimeMs: (j['mtime'] as num?)?.toInt() ?? 0,
       chunks: rawChunks is List
           ? rawChunks
-              .whereType<Map>()
-              .map((c) => SemanticChunk.fromJson(Map<String, dynamic>.from(c)))
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (c) => SemanticChunk.fromJson(Map<String, dynamic>.from(c)),
+                )
+                .toList()
           : const <SemanticChunk>[],
     );
   }
@@ -208,8 +213,8 @@ class SemanticCodeIndexer {
     this.chunkOverlap = 8,
     this.maxFileSize = 256 * 1024,
     this.maxEmbedChars = 4000,
-  })  : _providerEmbedder = embedder,
-        _hashing = const HashingCodeEmbedder();
+  }) : _providerEmbedder = embedder,
+       _hashing = const HashingCodeEmbedder();
 
   final String workspaceRoot;
   final String dataDir;
@@ -256,16 +261,16 @@ class SemanticCodeIndexer {
   /// sebagai status `partial` (jujur), bukan diam-diam diabaikan.
   Future<Map<String, dynamic>> refresh({
     Duration deadline = const Duration(seconds: 45),
-  }) =>
-      _serialize(() => _refresh(deadline));
+  }) => _serialize(() => _refresh(deadline));
 
   Future<Map<String, dynamic>> _refresh(Duration deadline) async {
     _ensureLoaded();
     final sw = Stopwatch()..start();
     final files = _collectFiles(workspaceRoot);
     CodeEmbedder active = _providerEmbedder ?? _hashing.call;
-    var activeLabel =
-        _providerEmbedder != null ? 'provider (memory.embed)' : _hashing.label;
+    var activeLabel = _providerEmbedder != null
+        ? 'provider (memory.embed)'
+        : _hashing.label;
     var reused = 0;
     var reembeddedFiles = 0;
     var reembeddedChunks = 0;
@@ -301,8 +306,7 @@ class SemanticCodeIndexer {
         partial = true;
         break;
       }
-      var entry =
-          await _buildFileEntry(filePath, rel, stamp, active);
+      var entry = await _buildFileEntry(filePath, rel, stamp, active);
       if (entry == null && identical(active, _providerEmbedder)) {
         // Provider embed gagal (timeout/status >= 400/dim 0): seluruh
         // refresh diskor turun ke hashing agar dim konsisten — kosongkan
@@ -330,10 +334,11 @@ class SemanticCodeIndexer {
       next[norm] = entry;
     }
 
-    final removed =
-        _entries.keys.where((k) => !next.containsKey(k)).toList();
+    final removed = _entries.keys.where((k) => !next.containsKey(k)).toList();
     prunedChunks += removed.fold<int>(
-        0, (acc, k) => acc + _entries[k]!.chunks.length);
+      0,
+      (acc, k) => acc + _entries[k]!.chunks.length,
+    );
     _entries
       ..clear()
       ..addAll(next);
@@ -408,8 +413,7 @@ class SemanticCodeIndexer {
     String query, {
     String? pathPrefix,
     int limit = 10,
-  }) =>
-      _serialize(() => _search(query, pathPrefix, limit));
+  }) => _serialize(() => _search(query, pathPrefix, limit));
 
   Future<List<SemanticHit>> _search(
     String query,
@@ -471,25 +475,29 @@ class SemanticCodeIndexer {
       var s = 1 / (rrfK + br);
       if (cr != null) s += 1 / (rrfK + cr);
       seen.add(c);
-      fused.add(SemanticHit(
-        chunk: c,
-        bm25Rank: br,
-        cosineRank: cr ?? -1,
-        score: s,
-        cosineSim: cr != null ? cosRanked[cr - 1].$2 : 0,
-      ));
+      fused.add(
+        SemanticHit(
+          chunk: c,
+          bm25Rank: br,
+          cosineRank: cr ?? -1,
+          score: s,
+          cosineSim: cr != null ? cosRanked[cr - 1].$2 : 0,
+        ),
+      );
     }
     for (var i = 0; i < cosRanked.length; i++) {
       final c = cosRanked[i].$1;
       if (seen.contains(c)) continue;
       final cr = i + 1;
-      fused.add(SemanticHit(
-        chunk: c,
-        bm25Rank: 999999,
-        cosineRank: cr,
-        score: 1 / (rrfK + cr),
-        cosineSim: cosRanked[i].$2,
-      ));
+      fused.add(
+        SemanticHit(
+          chunk: c,
+          bm25Rank: 999999,
+          cosineRank: cr,
+          score: 1 / (rrfK + cr),
+          cosineSim: cosRanked[i].$2,
+        ),
+      );
     }
     fused.sort((a, b) {
       final byScore = b.score.compareTo(a.score);
@@ -569,8 +577,7 @@ class SemanticCodeIndexer {
         var definition = false;
         for (final line in slice) {
           terms.addAll(CodeSearchTool.termsOf(line));
-          if (!definition &&
-              CodeSearchTool.definitionPattern.hasMatch(line)) {
+          if (!definition && CodeSearchTool.definitionPattern.hasMatch(line)) {
             definition = true;
           }
         }
@@ -590,15 +597,17 @@ class SemanticCodeIndexer {
           } catch (_) {
             return null;
           }
-          chunks.add(SemanticChunk(
-            relPath: rel,
-            start: start + 1,
-            end: end,
-            terms: terms,
-            definition: definition,
-            snippet: body,
-            vector: vec,
-          ));
+          chunks.add(
+            SemanticChunk(
+              relPath: rel,
+              start: start + 1,
+              end: end,
+              terms: terms,
+              definition: definition,
+              snippet: body,
+              vector: vec,
+            ),
+          );
         }
         final next = end - chunkOverlap;
         if (next <= start || end >= lines.length) break;
@@ -652,16 +661,19 @@ class SemanticCodeIndexer {
   void _persist() {
     final dir = Directory(p.dirname(indexFilePath));
     if (!dir.existsSync()) dir.createSync(recursive: true);
-    final tmp = '$indexFilePath.tmp';
+    final tmp =
+        '$indexFilePath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp';
     final buf = StringBuffer();
-    buf.writeln(jsonEncode(<String, dynamic>{
-      't': 'meta',
-      'built_at': _builtAt?.toIso8601String(),
-      'embedder': _embedderUsed,
-      'dim': _dim ?? 0,
-      'files': _entries.length,
-      'chunks': chunkCount,
-    }));
+    buf.writeln(
+      jsonEncode(<String, dynamic>{
+        't': 'meta',
+        'built_at': _builtAt?.toIso8601String(),
+        'embedder': _embedderUsed,
+        'dim': _dim ?? 0,
+        'files': _entries.length,
+        'chunks': chunkCount,
+      }),
+    );
     final keys = _entries.keys.toList()..sort();
     for (final k in keys) {
       buf.writeln(jsonEncode(_entries[k]!.toJson()));
@@ -736,10 +748,11 @@ class SemanticCodeSearchTool implements Tool {
   String _fmtHit(SemanticHit h) {
     final c = h.chunk;
     final buffer = StringBuffer(
-        '${c.relPath}:${c.start}-${c.end} '
-        '(${h.hybrid ? 'hybrid' : 'bm25'}'
-        ', rrf ${(h.score * 1000).round() / 1000}'
-        '${h.hybrid ? ', cos ${(h.cosineSim * 1000).round() / 1000}' : ''})');
+      '${c.relPath}:${c.start}-${c.end} '
+      '(${h.hybrid ? 'hybrid' : 'bm25'}'
+      ', rrf ${(h.score * 1000).round() / 1000}'
+      '${h.hybrid ? ', cos ${(h.cosineSim * 1000).round() / 1000}' : ''})',
+    );
     for (final line in c.snippet.take(3)) {
       buffer.writeln('  ${CodeSearchTool.cap(line, 160)}');
     }
@@ -749,43 +762,43 @@ class SemanticCodeSearchTool implements Tool {
 
   @override
   ToolSpec get spec => const ToolSpec(
-        name: 'code_semantic',
-        description:
-            'Pencarian kode semantik hybrid di workspace: BM25-lite + cosine '
-            'embedding (dari memory.embed bila aktif; fallback hashing offline '
-            'deterministik — bukan model semantik) dipadukan Reciprocal Rank '
-            'Fusion atas indeks persisten data/index/code-semantic.jsonl. '
-            'Indeks di-refresh inkremental (hash sha256 per file) dengan '
-            'budget waktu. Read-only.',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'query': {
-              'type': 'string',
-              'description': 'Kata kunci/frasa (maks 256 karakter).',
-            },
-            'path': {
-              'type': 'string',
-              'description': 'Filter hasil ke prefix path relatif (default ".").',
-            },
-            'limit': {
-              'type': 'integer',
-              'description': 'Maksimum hasil (default 10, maks 30).',
-            },
-            'mode': {
-              'type': 'string',
-              'enum': ['search', 'status', 'rebuild'],
-              'description':
-                  'search (default), status ringkas, atau rebuild penuh.',
-            },
-          },
-          'required': ['query'],
+    name: 'code_semantic',
+    description:
+        'Pencarian kode semantik hybrid di workspace: BM25-lite + cosine '
+        'embedding (dari memory.embed bila aktif; fallback hashing offline '
+        'deterministik — bukan model semantik) dipadukan Reciprocal Rank '
+        'Fusion atas indeks persisten data/index/code-semantic.jsonl. '
+        'Indeks di-refresh inkremental (hash sha256 per file) dengan '
+        'budget waktu. Read-only.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'query': {
+          'type': 'string',
+          'description': 'Kata kunci/frasa (maks 256 karakter).',
         },
-        risk: 'low',
-        parallelSafe: true,
-        timeoutSec: 120,
-        maxOutputChars: 20000,
-      );
+        'path': {
+          'type': 'string',
+          'description': 'Filter hasil ke prefix path relatif (default ".").',
+        },
+        'limit': {
+          'type': 'integer',
+          'description': 'Maksimum hasil (default 10, maks 30).',
+        },
+        'mode': {
+          'type': 'string',
+          'enum': ['search', 'status', 'rebuild'],
+          'description':
+              'search (default), status ringkas, atau rebuild penuh.',
+        },
+      },
+      'required': ['query'],
+    },
+    risk: 'low',
+    parallelSafe: true,
+    timeoutSec: 120,
+    maxOutputChars: 20000,
+  );
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
@@ -814,12 +827,16 @@ class SemanticCodeSearchTool implements Tool {
     if (mode == 'status') {
       final st = await indexer.status();
       return ToolResult(
-          callId: '', content: 'code_semantic status: ${jsonEncode(st)}');
+        callId: '',
+        content: 'code_semantic status: ${jsonEncode(st)}',
+      );
     }
     if (mode == 'rebuild') {
       final st = await indexer.refresh(deadline: const Duration(minutes: 3));
       return ToolResult(
-          callId: '', content: 'code_semantic rebuild: ${jsonEncode(st)}');
+        callId: '',
+        content: 'code_semantic rebuild: ${jsonEncode(st)}',
+      );
     }
 
     if (!indexer.built) {
@@ -841,8 +858,9 @@ class SemanticCodeSearchTool implements Tool {
       return ToolResult(callId: '', content: 'tidak ada hasil untuk "$query"');
     }
     final buffer = StringBuffer(
-        'code_semantic: "$query" -> ${hits.length} hasil '
-        '(embedder: ${indexer.embedderLabel})\n');
+      'code_semantic: "$query" -> ${hits.length} hasil '
+      '(embedder: ${indexer.embedderLabel})\n',
+    );
     for (final h in hits) {
       buffer.writeln(_fmtHit(h));
     }
