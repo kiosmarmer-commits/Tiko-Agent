@@ -67,8 +67,11 @@ class Memex8MemoryProvider implements MemoryProvider {
     _archive[record.id] = entry;
     _touch(record.id);
     while (_slots.length > slotCount) {
-      final evict = _lru.first;
-      _lru.removeAt(0);
+      final evict = _lru.firstWhere(
+        _slots.containsKey,
+        orElse: () => _slots.keys.first,
+      );
+      _lru.remove(evict);
       _slots.remove(evict);
     }
     await _save();

@@ -157,15 +157,21 @@ class NexusMemoryProvider implements MemoryProvider {
 
   @override
   Future<void> forget(String id) async {
-    final fact = _facts.remove(id);
-    if (fact == null) return;
-    _edges[fact.subject.toLowerCase()]
-        ?.removeWhere((e) => e.object == fact.object.toLowerCase());
-    _edges[fact.object.toLowerCase()]?.removeWhere((e) =>
-        e.object == fact.subject.toLowerCase() &&
-        e.relation == 'inverse of ${fact.relation}');
-    _nodes.removeWhere((node, factId) => factId == id);
+    if (_facts.remove(id) == null) return;
+    _bangunUlangIndeks();
     await _save();
+  }
+
+  /// Bangun ulang [_nodes] dan [_edges] dari fakta yang tersisa, agar
+  /// menghapus satu fakta tidak ikut menghapus edge/node milik fakta lain
+  /// yang masih memakai entitas yang sama.
+  void _bangunUlangIndeks() {
+    _nodes.clear();
+    _edges.clear();
+    final semua = List<_NexusFact>.of(_facts.values);
+    for (final fact in semua) {
+      _indexFact(fact);
+    }
   }
 
   void _load() {
