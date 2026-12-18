@@ -6,7 +6,8 @@ import 'package:uuid/uuid.dart';
 /// In-memory MemoryStore with simple token FTS + optional embeddings (M2 foundation).
 ///
 /// Production path will swap to drift + SQLite FTS5 (see schema.sql).
-class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
+class InMemoryStore
+    implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
   InMemoryStore({
     this.vectorIndex,
     this.embedder,
@@ -45,13 +46,13 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
   Future<void> upsertFact(Fact f) async {
     // Dedup by high textual overlap (simple).
     for (final existing in facts.values) {
-      if (existing.ownerKey == f.ownerKey && _jaccard(existing.text, f.text) > 0.85) {
+      if (existing.ownerKey == f.ownerKey &&
+          _jaccard(existing.text, f.text) > 0.85) {
         // Fase 52 — S5 (docs/33 §4): konflik dua fakta diselesaikan
         // deterministik — provenance lebih tinggi menang; seri → terbaru.
         // Provenance tersimpan tetap hasil _mergeProvenance (konservatif,
         // fakta dedup tidak pernah naik trust hanya karena sumber baru).
-        final conflict =
-            ProvenanceTrust.resolveConflict(existing, f);
+        final conflict = ProvenanceTrust.resolveConflict(existing, f);
         facts[existing.id] = Fact(
           id: existing.id,
           text: conflict.winner.text,
@@ -61,7 +62,8 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
               : existing.importance,
           sourceSession: f.sourceSession ?? existing.sourceSession,
           ownerKey: f.ownerKey ?? existing.ownerKey,
-          createdAt: existing.createdAt ?? f.createdAt ?? DateTime.now().toUtc(),
+          createdAt:
+              existing.createdAt ?? f.createdAt ?? DateTime.now().toUtc(),
           provenance: _mergeProvenance(existing.provenance, f.provenance),
           confidence: f.confidence < existing.confidence
               ? f.confidence
@@ -71,10 +73,14 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
               ? 'active'
               : 'pending',
         );
-        if (vectorIndex != null && embedder != null) {
-          final v = await embedder!(f.text);
+        final winnerText = conflict.winner.text;
+        if (vectorIndex != null && embedder != null && winnerText.isNotEmpty) {
+          final v = await embedder!(winnerText);
           if (v.isNotEmpty) {
-            await vectorIndex!.upsert(existing.id, v, {'text': f.text, 'owner_key': f.ownerKey});
+            await vectorIndex!.upsert(existing.id, v, {
+              'text': winnerText,
+              'owner_key': facts[existing.id]?.ownerKey,
+            });
           }
         }
         return;
@@ -101,7 +107,12 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
     facts[id] = fact;
     if (vectorIndex != null && embedder != null) {
       final v = await embedder!(fact.text);
-      if (v.isNotEmpty) await vectorIndex!.upsert(id, v, {'text': fact.text, 'owner_key': fact.ownerKey});
+      if (v.isNotEmpty) {
+        await vectorIndex!.upsert(id, v, {
+          'text': fact.text,
+          'owner_key': fact.ownerKey,
+        });
+      }
     }
   }
 
@@ -110,12 +121,20 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
       _search(query, k: k);
 
   @override
-  Future<List<MemoryHit>> searchForOwner(String query, {required String ownerKey, int k = 8}) async {
+  Future<List<MemoryHit>> searchForOwner(
+    String query, {
+    required String ownerKey,
+    int k = 8,
+  }) async {
     if (ownerKey.trim().isEmpty) return const [];
     return _search(query, k: k, ownerKey: ownerKey);
   }
 
-  Future<List<MemoryHit>> _search(String query, {required int k, String? ownerKey}) async {
+  Future<List<MemoryHit>> _search(
+    String query, {
+    required int k,
+    String? ownerKey,
+  }) async {
     final now = DateTime.now().toUtc();
     final qTokens = _tokens(query);
     final textHits = _bm25fSearch(qTokens, ownerKey: ownerKey, now: now);
@@ -128,12 +147,9 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
     // R3 — HippoRAG-lite: ekspansi satu lompatan dari entitas hit teratas
     // (opt-in) sebelum fusi hybrid, sehingga fakta terkait ikut kandidat.
     if (linkFacts && textHits.isNotEmpty) {
-      textHits.addAll(_expandLinkedFacts(
-        textHits,
-        k: k,
-        ownerKey: ownerKey,
-        now: now,
-      ));
+      textHits.addAll(
+        _expandLinkedFacts(textHits, k: k, ownerKey: ownerKey, now: now),
+      );
       textHits.sort((a, b) {
         final byScore = b.score.compareTo(a.score);
         if (byScore != 0) return byScore;
@@ -214,32 +230,33 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
       ..sort((a, b) => score[b]!.compareTo(score[a]!));
     return ids
         .take(top)
-        .map((id) => MemoryHit(
-              id: id,
-              text: byId[id]!.text,
-              score: score[id]!,
-              provenance: byId[id]!.provenance,
-              confidence: byId[id]!.confidence,
-              state: byId[id]!.state,
-              ttlDays: byId[id]!.ttlDays,
-              ownerKey: byId[id]!.ownerKey,
-              createdAt: byId[id]!.createdAt,
-            ))
+        .map(
+          (id) => MemoryHit(
+            id: id,
+            text: byId[id]!.text,
+            score: score[id]!,
+            provenance: byId[id]!.provenance,
+            confidence: byId[id]!.confidence,
+            state: byId[id]!.state,
+            ttlDays: byId[id]!.ttlDays,
+            ownerKey: byId[id]!.ownerKey,
+            createdAt: byId[id]!.createdAt,
+          ),
+        )
         .toList();
   }
 
-
   MemoryHit _hit(Fact fact, double score) => MemoryHit(
-        id: fact.id,
-        text: fact.text,
-        score: score,
-        provenance: fact.provenance,
-        confidence: fact.confidence,
-        state: fact.state,
-        ttlDays: fact.ttlDays,
-        ownerKey: fact.ownerKey,
-        createdAt: fact.createdAt,
-      );
+    id: fact.id,
+    text: fact.text,
+    score: score,
+    provenance: fact.provenance,
+    confidence: fact.confidence,
+    state: fact.state,
+    ttlDays: fact.ttlDays,
+    ownerKey: fact.ownerKey,
+    createdAt: fact.createdAt,
+  );
 
   Provenance _mergeProvenance(Provenance a, Provenance b) {
     // A deduplicated fact must never become more trusted merely because a
@@ -258,7 +275,9 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
       return Provenance.localFile;
     }
     if (a == Provenance.agent || b == Provenance.agent) return Provenance.agent;
-    if (a == Provenance.memory || b == Provenance.memory) return Provenance.memory;
+    if (a == Provenance.memory || b == Provenance.memory) {
+      return Provenance.memory;
+    }
     return a;
   }
 
@@ -367,16 +386,16 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
         final c = tfKind[f.id]![t];
         if (c != null) tfKindTerm[f.id] = c;
       }
-      final df = (tfTextTerm.keys.length) +
-          (tfKindTerm.keys
-              .where((id) => tfTextTerm[id] == null)
-              .length);
+      final df =
+          (tfTextTerm.keys.length) +
+          (tfKindTerm.keys.where((id) => tfTextTerm[id] == null).length);
       if (df == 0) continue;
       final idf = math.log(1.0 + (n - df + 0.5) / (df + 0.5));
       final ids = {...tfTextTerm.keys, ...tfKindTerm.keys};
       for (final id in ids) {
         final fieldSum =
-            textWeight * (tfTextTerm[id] ?? 0) + kindWeight * (tfKindTerm[id] ?? 0);
+            textWeight * (tfTextTerm[id] ?? 0) +
+            kindWeight * (tfKindTerm[id] ?? 0);
         if (fieldSum <= 0) continue;
         final norm = k1 * (1.0 - b + b * (weightedLen[id] ?? avgdl) / avgdl);
         final gain = fieldSum * (k1 + 1.0) / (fieldSum + norm);
@@ -397,7 +416,8 @@ class InMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDe
       if (raw == null || raw <= 0) continue;
       var score = (raw / maxScore) * (0.5 + 0.5 * f.importance);
       if (halfLife != null && halfLife > 0 && f.createdAt != null) {
-        final ageDays = now.difference(f.createdAt!.toUtc()).inMilliseconds /
+        final ageDays =
+            now.difference(f.createdAt!.toUtc()).inMilliseconds /
             Duration.millisecondsPerDay;
         score *= math.pow(0.5, ageDays / halfLife).toDouble();
       }
