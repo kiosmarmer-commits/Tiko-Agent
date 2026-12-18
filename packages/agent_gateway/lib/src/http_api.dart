@@ -15,10 +15,11 @@ typedef MessageHandler = Future<String> Function(InboundMessage message);
 
 /// C4 Chat-UX: handler dengan jalur progress — frame `Map` dikirim langsung
 /// ke klien WS pemesan saat turn berjalan (`chat.status`, `chat.tool`, dll).
-typedef MessageHandlerWithProgress = Future<String> Function(
-  InboundMessage message,
-  void Function(Map<String, dynamic> frame) progress,
-);
+typedef MessageHandlerWithProgress =
+    Future<String> Function(
+      InboundMessage message,
+      void Function(Map<String, dynamic> frame) progress,
+    );
 
 /// Exception yang dilempar callback API untuk memetakan kegagalan domain
 /// (convlict/not found/dsb.) ke respons HTTP typed via [_error] alih-alih
@@ -212,14 +213,18 @@ class HttpApiServer {
   /// Null = smart-home tidak dikonfigurasi host (gateway balas 501).
   final Future<List<String>> Function()? smartHomeProviders;
   final Future<List<Map<String, dynamic>>> Function(String? provider)?
-      smartHomeDevices;
-  final Future<Map<String, dynamic>?> Function(String provider, String deviceId)?
-      smartHomeDevice;
+  smartHomeDevices;
+  final Future<Map<String, dynamic>?> Function(
+    String provider,
+    String deviceId,
+  )?
+  smartHomeDevice;
   final Future<Map<String, dynamic>> Function(
     String provider,
     String deviceId,
     Map<String, dynamic> command,
-  )? smartHomeExecute;
+  )?
+  smartHomeExecute;
 
   /// C4 Chat-UX: bila diset, WS `/v1/stream` memakainya (menggantikan
   /// [onMessage]) dan meneruskan frame progress ke klien yang meminta.
@@ -282,7 +287,7 @@ class HttpApiServer {
   /// docs/83 — penerbitan sertifikat klien (`POST /v1/tls/clients`,
   /// body `{device_id, password?}`); null → 501.
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      clientCertIssuer;
+  clientCertIssuer;
 
   /// docs/83 — profil iOS .mobileconfig (`GET /v1/tls/mobileconfig`,
   /// publik — hanya root CA, pra-trust); null → 501.
@@ -292,7 +297,7 @@ class HttpApiServer {
   /// klien PKCS#12 berisi key privat) untuk `POST /v1/tls/clients/mobileconfig`
   /// (auth WAJIB — payload membawa key privat). Null → 501.
   final Future<String> Function(Map<String, dynamic> body)?
-      clientMobileConfigProvider;
+  clientMobileConfigProvider;
 
   /// docs/84 — penerbitan nonce challenge device auth PoP
   /// (`POST /v1/device/challenge`); null → 501.
@@ -301,7 +306,7 @@ class HttpApiServer {
   /// docs/84 — verifikasi signature proof PoP (`POST /v1/device/auth`);
   /// null → 501.
   final Future<bool> Function(String deviceId, String nonce, String signature)?
-      deviceAuthVerifier;
+  deviceAuthVerifier;
 
   /// docs/81 — daftar alamat IP IPv4 non-loopback milik mesin (di-cache 60s).
   /// Bila bind non-loopback, Host header berupa IP LAN sendiri diizinkan.
@@ -320,6 +325,7 @@ class HttpApiServer {
       return const <String>[];
     }
   }
+
   final String host;
   final int port;
   final Map<String, Object?> Function()? statusProvider;
@@ -359,9 +365,9 @@ class HttpApiServer {
   updateSession;
   final Future<int> Function(List<String> sessionIds)? deleteSessions;
   final Future<Map<String, dynamic>?> Function(String sessionId)?
-      duplicateSession;
+  duplicateSession;
   final Future<Map<String, dynamic>?> Function(String sessionId, String format)?
-      exportSession;
+  exportSession;
 
   /// Typed GenUI action (GUI-P0-04): memvalidasi action id terhadap registry
   /// per sesi (ownership + expiry + single-use + nilai form), lalu meneruskan
@@ -379,11 +385,10 @@ class HttpApiServer {
   /// A2UI surfaces (Fase E). Callback null membuat endpoint terkait
   /// merespons 501 not_implemented (fail-closed, pola `/v1/teams`).
   final Future<List<Map<String, dynamic>>> Function(String? sessionKey)?
-      surfacesProvider;
-  final Future<Map<String, dynamic>?> Function(String surfaceId)?
-      surfaceGetter;
+  surfacesProvider;
+  final Future<Map<String, dynamic>?> Function(String surfaceId)? surfaceGetter;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      surfaceCreator;
+  surfaceCreator;
   final Future<bool> Function(String surfaceId)? surfaceDeleter;
   final Future<List<Map<String, dynamic>>> Function()? doctorProvider;
   final Map<String, Object?> Function()? capabilitiesProvider;
@@ -395,13 +400,14 @@ class HttpApiServer {
   /// P2 plan gate (docs/26 §P2): daftar rencana + keputusan approve/reject
   /// oleh user. Callback di-wire daemon ke [PlanGateStore] runtime.
   final Future<List<Map<String, dynamic>>> Function(String? sessionId)?
-      listPlans;
+  listPlans;
   final Future<Map<String, dynamic>?> Function(
     String id,
     bool approve, {
     String? actor,
     String? reason,
-  })? decidePlan;
+  })?
+  decidePlan;
   final Stream<Map<String, dynamic>>? eventStream;
   final Future<void> Function()? onShutdown;
 
@@ -433,8 +439,9 @@ class HttpApiServer {
   /// ketat — tanpa file yang tersimpan di gateway.
   static const _attachmentMaxCount = 4;
   static const _attachmentMaxBytes = 2 * 1024 * 1024;
-  static final RegExp _attachmentNamePattern =
-      RegExp(r'^[A-Za-z0-9._() -]{1,128}$');
+  static final RegExp _attachmentNamePattern = RegExp(
+    r'^[A-Za-z0-9._() -]{1,128}$',
+  );
   static const _attachmentExtraMimes = {
     'application/json',
     'application/x-ndjson',
@@ -478,7 +485,7 @@ class HttpApiServer {
         400,
         'invalid_request',
         'maksimum $_attachmentMaxCount lampiran per pesan '
-        '(diterima ${raw.length}).',
+            '(diterima ${raw.length}).',
       );
     }
     final out = <Attachment>[];
@@ -497,7 +504,7 @@ class HttpApiServer {
           400,
           'invalid_request',
           'lampiran #${i + 1}: nama wajib 1-128 karakter alfanumerik '
-          '(boleh . _ ( ) - spasi).',
+              '(boleh . _ ( ) - spasi).',
         );
       }
       final mime = (item['mime'] as String? ?? '').trim().toLowerCase();
@@ -506,8 +513,8 @@ class HttpApiServer {
           400,
           'invalid_request',
           'lampiran "$name": mime "$mime" tidak didukung. '
-          'Yang didukung: text/*, application/json|yaml|toml|xml|javascript|x-ndjson|x-sh, '
-          'image/png|jpeg|gif|webp.',
+              'Yang didukung: text/*, application/json|yaml|toml|xml|javascript|x-ndjson|x-sh, '
+              'image/png|jpeg|gif|webp.',
         );
       }
       final data = item['data_base64'];
@@ -521,8 +528,11 @@ class HttpApiServer {
       var normalized = data.replaceAll(RegExp(r'\s'), '');
       final mod = normalized.length % 4;
       if (mod == 1) {
-        throw ApiRequestException(400, 'invalid_request',
-            'lampiran "$name": panjang base64 tidak valid.');
+        throw ApiRequestException(
+          400,
+          'invalid_request',
+          'lampiran "$name": panjang base64 tidak valid.',
+        );
       }
       if (mod == 2) normalized = '$normalized==';
       if (mod == 3) normalized = '$normalized=';
@@ -541,27 +551,24 @@ class HttpApiServer {
           400,
           'invalid_request',
           'lampiran "$name" terlalu besar: ${bytes.length} byte; '
-          'maksimum $_attachmentMaxBytes byte (2 MiB).',
+              'maksimum $_attachmentMaxBytes byte (2 MiB).',
         );
       }
-      out.add(Attachment(
-        type: mime.startsWith('image/') ? 'image' : 'document',
-        urlOrBytes: bytes,
-        mime: mime,
-        name: name,
-      ));
+      out.add(
+        Attachment(
+          type: mime.startsWith('image/') ? 'image' : 'document',
+          urlOrBytes: bytes,
+          mime: mime,
+          name: name,
+        ),
+      );
     }
     return out;
   }
 
   /// Error respons dalam bentuk OpenAI-compatible (`error.{message,type}`)
   /// agar klien OpenAI/LibreChat dapat menampilkannya apa adanya.
-  void _openaiError(
-    HttpRequest req,
-    int status,
-    String type,
-    String message,
-  ) {
+  void _openaiError(HttpRequest req, int status, String type, String message) {
     req.response.statusCode = status;
     _json(req, {
       'error': {'message': message, 'type': type, 'code': type},
@@ -636,6 +643,7 @@ class HttpApiServer {
     buf.write(lastUser);
     return buf.toString();
   }
+
   static const _botCreateKeys = {
     'id',
     'name',
@@ -697,13 +705,13 @@ class HttpApiServer {
   /// Path item feed `/v1/feeds/<id>` dan `/v1/feeds/<id>/check` (GUI-P0
   /// Integrations) — id slug md5 hex dari FeedWatchlistRegistry.
   static final _feedItemRe = RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}$');
-  static final _feedCheckRe =
-      RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}/check$');
+  static final _feedCheckRe = RegExp(r'^/v1/feeds/[A-Za-z0-9_-]{1,64}/check$');
 
   /// Path item MCP config `/v1/mcp/config/<id>` dan `.../enabled` (GUI-P1)
   /// — id memakai kosakata id server MCP di config.
-  static final _mcpItemRe =
-      RegExp(r'^/v1/mcp/config/([a-z][a-z0-9_-]{0,31})(/enabled)?$');
+  static final _mcpItemRe = RegExp(
+    r'^/v1/mcp/config/([a-z][a-z0-9_-]{0,31})(/enabled)?$',
+  );
 
   /// Path env channel `/v1/channels/<channel>/env` (GUI-P2) — nama channel
   /// memakai kosakata channel gateway (huruf kecil + digit + underscore).
@@ -725,8 +733,7 @@ class HttpApiServer {
   /// Validasi payload POST /v1/feeds: {url} http(s) dengan host.
   String _validateFeedUrlPayload(Object? decoded) {
     if (decoded is! Map<String, dynamic>) {
-      throw ApiRequestException(
-          400, 'invalid_request', 'body wajib {url}');
+      throw ApiRequestException(400, 'invalid_request', 'body wajib {url}');
     }
     final url = decoded['url']?.toString().trim() ?? '';
     final uri = Uri.tryParse(url);
@@ -736,7 +743,10 @@ class HttpApiServer {
         uri.host.isEmpty ||
         !const {'http', 'https'}.contains(uri.scheme.toLowerCase())) {
       throw ApiRequestException(
-          400, 'invalid_request', 'url wajib http(s) dengan host');
+        400,
+        'invalid_request',
+        'url wajib http(s) dengan host',
+      );
     }
     return url;
   }
@@ -1130,11 +1140,7 @@ class HttpApiServer {
     }
     final paused = body['paused'];
     if (paused != null && paused is! bool) {
-      throw ApiRequestException(
-        400,
-        'invalid_request',
-        'paused wajib boolean',
-      );
+      throw ApiRequestException(400, 'invalid_request', 'paused wajib boolean');
     }
     final skill = body['skill'];
     if (skill != null &&
@@ -1302,11 +1308,7 @@ class HttpApiServer {
     }
     final paused = body['paused'];
     if (paused != null && paused is! bool) {
-      throw ApiRequestException(
-        400,
-        'invalid_request',
-        'paused wajib boolean',
-      );
+      throw ApiRequestException(400, 'invalid_request', 'paused wajib boolean');
     }
     final creditLimit = body['daily_credit_limit_usd'];
     if (creditLimit != null &&
@@ -1329,7 +1331,9 @@ class HttpApiServer {
     Map<String, dynamic> body, {
     required bool forCreate,
   }) {
-    final allowed = forCreate ? {'id', 'name', 'description', 'members'} : _teamUpdateKeys;
+    final allowed = forCreate
+        ? {'id', 'name', 'description', 'members'}
+        : _teamUpdateKeys;
     for (final key in body.keys) {
       if (!allowed.contains(key)) {
         throw ApiRequestException(
@@ -1349,12 +1353,9 @@ class HttpApiServer {
         );
       }
     }
-    if (forCreate && (body['name'] is! String || (body['name'] as String).trim().isEmpty)) {
-      throw ApiRequestException(
-        400,
-        'invalid_request',
-        'name wajib diisi',
-      );
+    if (forCreate &&
+        (body['name'] is! String || (body['name'] as String).trim().isEmpty)) {
+      throw ApiRequestException(400, 'invalid_request', 'name wajib diisi');
     }
     if (forCreate || body.containsKey('members')) {
       final members = body['members'];
@@ -1366,7 +1367,7 @@ class HttpApiServer {
           400,
           'invalid_request',
           'members wajib berupa daftar 1..12 objek anggota '
-          '({id, prompt, role?, tools?, tier?, max_turns?})',
+              '({id, prompt, role?, tools?, tier?, max_turns?})',
         );
       }
     }
@@ -1458,26 +1459,39 @@ class HttpApiServer {
   providerModels;
 
   /// [model] null/'' berarti pakai model default provider.
-  final Future<bool> Function(String sessionId, String providerArg,
-      String? model)? sessionProviderSetter;
+  final Future<bool> Function(
+    String sessionId,
+    String providerArg,
+    String? model,
+  )?
+  sessionProviderSetter;
 
   /// Voice callbacks (fase 55 — katalog TTS + sintesis). Null → endpoint
   /// terkait merespons 501 not_implemented (voice off = permukaan nol).
   final Future<List<int>> Function(String text, String? voice, String? model)?
-      voiceTtsProvider;
+  voiceTtsProvider;
 
   final Future<List<Map<String, dynamic>>> Function()?
-      voiceTtsProvidersProvider;
+  voiceTtsProvidersProvider;
 
   /// MCP Registry marketplace callbacks (GUI): pencarian read-only + preview
   /// snippet. Instalasi tetap lewat [mcpConfigWriter] (`POST /v1/mcp/config`)
   /// — anti rug-pull: GUI mengotomatiskan copy-paste, bukan menulis config
   /// di luar jalur yang diaudit. Null → 501.
-  final Future<Map<String, dynamic>> Function(String query, int limit,
-      String? name)? mcpRegistrySearchHandler;
+  final Future<Map<String, dynamic>> Function(
+    String query,
+    int limit,
+    String? name,
+  )?
+  mcpRegistrySearchHandler;
 
-  final Future<Map<String, dynamic>> Function(String name, List<String> allow,
-      String risk, bool enabled)? mcpRegistryPreviewHandler;
+  final Future<Map<String, dynamic>> Function(
+    String name,
+    List<String> allow,
+    String risk,
+    bool enabled,
+  )?
+  mcpRegistryPreviewHandler;
 
   /// Provider config manager callbacks (GUI-P0 wizard): snapshot config
   /// `providers.chat`, upsert/hapus entry (atomic + revisi), probe koneksi,
@@ -1486,8 +1500,7 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function()? providerConfigProvider;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerConfigWriter;
-  final Future<Map<String, dynamic>> Function(String id)?
-  providerConfigDeleter;
+  final Future<Map<String, dynamic>> Function(String id)? providerConfigDeleter;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerTestHandler;
   final Future<Map<String, dynamic>> Function()? providerPresetsProvider;
@@ -1536,7 +1549,10 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function()? hooksSnapshotProvider;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   hookAddProvider;
-  final Future<Map<String, dynamic>> Function(int index, Map<String, dynamic> body)?
+  final Future<Map<String, dynamic>> Function(
+    int index,
+    Map<String, dynamic> body,
+  )?
   hookUpdateProvider;
   final Future<Map<String, dynamic>> Function(int index)? hookDeleteProvider;
   final Future<Map<String, dynamic>> Function(int index)? hookTestProvider;
@@ -1566,14 +1582,18 @@ class HttpApiServer {
   /// berat dan sensitif — validasi + consent tetap di runtime; endpoint
   /// hanya pintu antarmuka.
   final Future<Map<String, dynamic>> Function()? trainingStatusProvider;
-  final Future<Map<String, dynamic>> Function(String action, String scope,
-      String actor)? trainingConsentSetter;
+  final Future<Map<String, dynamic>> Function(
+    String action,
+    String scope,
+    String actor,
+  )?
+  trainingConsentSetter;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      trainingBuildStarter;
+  trainingBuildStarter;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      trainingInduceStarter;
+  trainingInduceStarter;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      trainingUnlearnHandler;
+  trainingUnlearnHandler;
 
   /// Channels setup (GUI-P1-07): status channel gateway aktif + nama env
   /// yang mengonfigurasinya (read-only; env + restart untuk mengubah).
@@ -1583,8 +1603,10 @@ class HttpApiServer {
   /// gateway.env (0600, atomik) + restart daemon. Callback null membuat
   /// endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function(
-          String channel, Map<String, String> values)?
-      channelEnvSetter;
+    String channel,
+    Map<String, String> values,
+  )?
+  channelEnvSetter;
 
   /// Backup/export settings (GUI-P2): tulis snapshot config (YAML + meta
   /// revisi + nama env channel, tanpa nilai secret) ke `data/backups/`.
@@ -1601,8 +1623,10 @@ class HttpApiServer {
   /// kosong/null = restore penuh; bila diisi hanya key top-level itu yang
   /// ditimpa. Callback null membuat endpoint terkait merespons 501.
   final Future<Map<String, dynamic>> Function(
-          String name, List<String>? sections)?
-      backupRestoreHandler;
+    String name,
+    List<String>? sections,
+  )?
+  backupRestoreHandler;
 
   /// Backup data pengguna (GUI-P4 lanjutan): snapshot file sesi + memori
   /// + jobs ke data/backups/. Callback null merespons 501.
@@ -1611,12 +1635,12 @@ class HttpApiServer {
   /// Restore data pengguna dari snapshot data-*.json. Callback null
   /// merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function(String name)?
-      backupDataRestoreHandler;
+  backupDataRestoreHandler;
 
   /// Unduh isi file snapshot backup (GUI-P4 lanjutan): base64 payload untuk
   /// di-save ke perangkat user. Callback null merespons 501.
   final Future<Map<String, dynamic>?> Function(String name)?
-      backupContentProvider;
+  backupContentProvider;
 
   /// A2A (docs/26): nama agent pada Agent Card (default `Tiko-Agent`).
   final String? a2aAgentName;
@@ -1626,17 +1650,20 @@ class HttpApiServer {
   /// merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? toolHooksSnapshotProvider;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      toolHookAddProvider;
-  final Future<Map<String, dynamic>> Function(int index, Map<String, dynamic> body)?
-      toolHookUpdateProvider;
+  toolHookAddProvider;
+  final Future<Map<String, dynamic>> Function(
+    int index,
+    Map<String, dynamic> body,
+  )?
+  toolHookUpdateProvider;
   final Future<Map<String, dynamic>> Function(int index)?
-      toolHookDeleteProvider;
+  toolHookDeleteProvider;
 
   /// ESTOP runtime (GUI-P4): status dan engage/release safety switch.
   /// Callback null membuat endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? estopProvider;
   final Future<Map<String, dynamic>> Function(bool engaged, String? reason)?
-      estopSetter;
+  estopSetter;
 
   /// Laporan insight pemakaian (GUI-P4): ringkasan ledger biaya
   /// (overview + per model + per channel + aktivitas harian), paritas
@@ -1649,7 +1676,7 @@ class HttpApiServer {
   /// membuat endpoint merespons 501 not_implemented (fail-closed: operator
   /// wajib mengaktifkan `agent.listing_draft: true`).
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      listingDraftProvider;
+  listingDraftProvider;
 
   /// docs/77 — `GET /v1/lessons`: daftar lesson refleksi (paritas
   /// `/lessons` TUI). Callback null membuat endpoint merespons 501
@@ -1660,13 +1687,17 @@ class HttpApiServer {
   /// menjadi draft skill (opsi `min_reinforce`). Callback null membuat
   /// endpoint merespons 501 not_implemented (fail-closed).
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      lessonDistillProvider;
+  lessonDistillProvider;
 
   /// docs/80 — `POST /v1/assets`: simpan aset publik (base64 JSON) dan
   /// kembalikan URL publik deterministik. Callback null membuat endpoint
   /// merespons 501 not_implemented (fail-closed: `agent.assets` off).
   final Future<Map<String, dynamic>> Function(
-      List<int> bytes, String mime, String? filename)? assetUploadProvider;
+    List<int> bytes,
+    String mime,
+    String? filename,
+  )?
+  assetUploadProvider;
 
   /// docs/80 — `GET /v1/assets/<id>` (publik, tanpa auth): baca aset by id.
   /// Callback null membuat endpoint merespons 501 not_implemented; hasil
@@ -1677,15 +1708,14 @@ class HttpApiServer {
   /// `POST /v1/sessions/<id>/compact`. Callback null membuat endpoint
   /// terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function(String sessionId)?
-      sessionCompactor;
+  sessionCompactor;
 
   /// Riset otomatis (Fase D). Callback yang null membuat endpoint
   /// `/v1/research/*` merespons 501 not_implemented.
   final Future<List<Map<String, dynamic>>> Function()? researchRunsProvider;
-  final Future<Map<String, dynamic>?> Function(String runId)?
-      researchRunGetter;
+  final Future<Map<String, dynamic>?> Function(String runId)? researchRunGetter;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      researchStarter;
+  researchStarter;
 
   /// Automation / cron CRUD callbacks (GUI-P1-09). Callback yang null
   /// membuat endpoint terkait merespons 501 not_implemented.
@@ -1725,9 +1755,9 @@ class HttpApiServer {
   /// `.tiko/published/`) dan download byte mentah. Callback null membuat
   /// endpoint terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
-      artifactsPublishProvider;
+  artifactsPublishProvider;
   final Future<Map<String, dynamic>> Function(String path)?
-      artifactsDownloadProvider;
+  artifactsDownloadProvider;
 
   /// Run-inspector callback (GUI-P2-04, read-only): snapshot {active, recent,
   /// truncated} — callback null membuat GET /v1/runs merespons 501.
@@ -1769,8 +1799,7 @@ class HttpApiServer {
     _server!.listen(_handle);
     // docs/82 — listener HTTPS tambahan (handler sama, event stream sama).
     if (securityContext != null && tlsPort > 0) {
-      _tlsServer =
-          await HttpServer.bindSecure(host, tlsPort, securityContext!);
+      _tlsServer = await HttpServer.bindSecure(host, tlsPort, securityContext!);
       _tlsServer!.listen(_handle);
     }
     _eventSubscription = eventStream?.listen((event) {
@@ -1949,7 +1978,8 @@ class HttpApiServer {
   /// [_uiCookieAuthorized]. 32 byte acak per proses; mati setelah restart
   /// daemon karena nilai lama tidak lagi cocok.
   static const _uiCookieName = 'tiko_web_session';
-  static const _uiCookieMaxAge = 86400; // Duration(hours: 24) — const-eval tidak boleh akses properti
+  static const _uiCookieMaxAge =
+      86400; // Duration(hours: 24) — const-eval tidak boleh akses properti
   late final String _uiSecret = base64UrlEncode(
     List<int>.generate(32, (_) => _rng.nextInt(256)),
   );
@@ -2007,11 +2037,8 @@ class HttpApiServer {
     return hostname;
   }
 
-  bool get _isLoopbackBind => const {
-        '127.0.0.1',
-        'localhost',
-        '::1',
-      }.contains(host.toLowerCase());
+  bool get _isLoopbackBind =>
+      const {'127.0.0.1', 'localhost', '::1'}.contains(host.toLowerCase());
 
   /// Cache alamat IP interface sendiri (TTL 60s) — bila bind non-loopback,
   /// Host header berupa IP LAN milik mesin ini diizinkan. Best-effort:
@@ -2138,7 +2165,10 @@ class HttpApiServer {
         return;
       }
       req.response.headers.contentType = ContentType.parse(mime);
-      req.response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      req.response.headers.set(
+        'Cache-Control',
+        'public, max-age=31536000, immutable',
+      );
       req.response.headers.set('X-Content-Type-Options', 'nosniff');
       req.response.add(bytes);
       await req.response.close();
@@ -2159,7 +2189,9 @@ class HttpApiServer {
         _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
         return;
       }
-      req.response.headers.contentType = ContentType.parse('application/x-pem-file');
+      req.response.headers.contentType = ContentType.parse(
+        'application/x-pem-file',
+      );
       req.response.headers.set('X-Content-Type-Options', 'nosniff');
       req.response.write(pem);
       await req.response.close();
@@ -2180,8 +2212,9 @@ class HttpApiServer {
         _error(req, 501, 'not_implemented', 'tls not configured (api.tls)');
         return;
       }
-      req.response.headers.contentType =
-          ContentType.parse('application/x-apple-aspen-config');
+      req.response.headers.contentType = ContentType.parse(
+        'application/x-apple-aspen-config',
+      );
       req.response.headers.set('X-Content-Type-Options', 'nosniff');
       req.response.write(profile);
       await req.response.close();
@@ -2211,8 +2244,12 @@ class HttpApiServer {
         return;
       }
       if (clientCertsLister == null) {
-        _error(req, 501, 'not_implemented',
-            'client certs not configured (api.client_certs)');
+        _error(
+          req,
+          501,
+          'not_implemented',
+          'client certs not configured (api.client_certs)',
+        );
         return;
       }
       _json(req, {'clients': await clientCertsLister!()});
@@ -2228,8 +2265,12 @@ class HttpApiServer {
         return;
       }
       if (clientCertIssuer == null) {
-        _error(req, 501, 'not_implemented',
-            'client certs not configured (api.client_certs)');
+        _error(
+          req,
+          501,
+          'not_implemented',
+          'client certs not configured (api.client_certs)',
+        );
         return;
       }
       Map<String, dynamic> body;
@@ -2267,8 +2308,12 @@ class HttpApiServer {
         return;
       }
       if (clientMobileConfigProvider == null) {
-        _error(req, 501, 'not_implemented',
-            'client certs not configured (api.client_certs)');
+        _error(
+          req,
+          501,
+          'not_implemented',
+          'client certs not configured (api.client_certs)',
+        );
         return;
       }
       Map<String, dynamic> body;
@@ -2295,8 +2340,9 @@ class HttpApiServer {
         _error(req, 502, 'upstream_error', '$e');
         return;
       }
-      req.response.headers.contentType =
-          ContentType.parse('application/x-apple-aspen-config');
+      req.response.headers.contentType = ContentType.parse(
+        'application/x-apple-aspen-config',
+      );
       req.response.headers.set('X-Content-Type-Options', 'nosniff');
       req.response.write(profile);
       await req.response.close();
@@ -2309,8 +2355,12 @@ class HttpApiServer {
     // api.client_certs off; 400 device_id tidak valid.
     if (path == '/v1/device/challenge' && req.method == 'POST') {
       if (deviceChallengeIssuer == null) {
-        _error(req, 501, 'not_implemented',
-            'client certs not configured (api.client_certs)');
+        _error(
+          req,
+          501,
+          'not_implemented',
+          'client certs not configured (api.client_certs)',
+        );
         return;
       }
       Map<String, dynamic> body;
@@ -2344,8 +2394,12 @@ class HttpApiServer {
     // klasik by design — PoP adalah autentikasinya; signature salah → 401.
     if (path == '/v1/device/auth' && req.method == 'POST') {
       if (deviceAuthVerifier == null) {
-        _error(req, 501, 'not_implemented',
-            'client certs not configured (api.client_certs)');
+        _error(
+          req,
+          501,
+          'not_implemented',
+          'client certs not configured (api.client_certs)',
+        );
         return;
       }
       Map<String, dynamic> body;
@@ -2364,8 +2418,12 @@ class HttpApiServer {
       final nonce = body['nonce']?.toString() ?? '';
       final signature = body['signature']?.toString() ?? '';
       if (deviceId.isEmpty || nonce.isEmpty || signature.isEmpty) {
-        _error(req, 400, 'invalid_request',
-            'device_id, nonce, dan signature wajib');
+        _error(
+          req,
+          400,
+          'invalid_request',
+          'device_id, nonce, dan signature wajib',
+        );
         return;
       }
       bool verified;
@@ -2376,8 +2434,12 @@ class HttpApiServer {
         return;
       }
       if (!verified) {
-        _error(req, 401, 'invalid_proof',
-            'verifikasi proof-of-possession gagal');
+        _error(
+          req,
+          401,
+          'invalid_proof',
+          'verifikasi proof-of-possession gagal',
+        );
         return;
       }
       final expires = DateTime.now().add(_deviceSessionTtl);
@@ -2434,10 +2496,10 @@ class HttpApiServer {
       // + POST /v1/approvals/<id>, jadi role dievaluasi dengan policy yang
       // sama — viewer (GET/HEAD saja) tetap ditolak (fail-closed).
       final wsRole = _apiKeyRole(req);
-      final authorized = (ticket != null && _consumeTicket(ticket)) ||
+      final authorized =
+          (ticket != null && _consumeTicket(ticket)) ||
           _auth(req) ||
-          (wsRole != null &&
-              _roleAllowed(wsRole, 'POST', '/v1/messages'));
+          (wsRole != null && _roleAllowed(wsRole, 'POST', '/v1/messages'));
       if (!authorized) {
         req.response.statusCode = 401;
         await req.response.close();
@@ -2535,7 +2597,8 @@ class HttpApiServer {
           jsonEncode({
             'ok': false,
             'code': 'forbidden',
-            'error': 'role "$apiKeyRole" tidak diizinkan untuk '
+            'error':
+                'role "$apiKeyRole" tidak diizinkan untuk '
                 '${req.method} $path',
             'retryable': false,
           }),
@@ -2572,10 +2635,7 @@ class HttpApiServer {
         }
         final limit =
             int.tryParse(req.uri.queryParameters['limit'] ?? '') ?? 20;
-        final hits = await sessionSearch!(
-          q,
-          limit: limit.clamp(1, 50).toInt(),
-        );
+        final hits = await sessionSearch!(q, limit: limit.clamp(1, 50).toInt());
         _json(req, {'query': q, 'hits': hits});
       } else if (path == '/v1/sessions/delete-bulk' && req.method == 'POST') {
         final body =
@@ -2658,8 +2718,12 @@ class HttpApiServer {
         }
         final format = req.uri.queryParameters['format'] ?? 'md';
         if (!const {'md', 'json', 'txt'}.contains(format)) {
-          _error(req, 400, 'invalid_request',
-              'format harus salah satu dari: md, json, txt');
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'format harus salah satu dari: md, json, txt',
+          );
           return;
         }
         final exported = await exportSession?.call(id, format);
@@ -2746,8 +2810,9 @@ class HttpApiServer {
                 as Map<String, dynamic>;
         final title = body['title'] as String?;
         final pinned = body['pinned'] is bool ? body['pinned'] as bool : null;
-        final archived =
-            body['archived'] is bool ? body['archived'] as bool : null;
+        final archived = body['archived'] is bool
+            ? body['archived'] as bool
+            : null;
         final update = updateSession;
         if (update != null) {
           final ok = await update(
@@ -2803,7 +2868,12 @@ class HttpApiServer {
         _json(req, {'tasks': tasks});
       } else if (path == '/v1/mission/execute' && req.method == 'POST') {
         if (missionExecutor == null) {
-          _error(req, 501, 'not_implemented', 'mission executor not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mission executor not configured',
+          );
           return;
         }
         Map<String, dynamic> body = const {};
@@ -2818,7 +2888,12 @@ class HttpApiServer {
         }
         final cardId = body['card_id'];
         if (cardId != null && cardId is! String) {
-          _error(req, 400, 'invalid_request', 'card_id wajib string atau absen');
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'card_id wajib string atau absen',
+          );
           return;
         }
         final report = await missionExecutor!(cardId as String?);
@@ -2831,40 +2906,61 @@ class HttpApiServer {
         _json(req, await missionScanner!());
       } else if (path == '/v1/mission/autopilot' && req.method == 'GET') {
         if (missionAutopilotSnapshot == null) {
-          _error(req, 501, 'not_implemented', 'mission autopilot not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mission autopilot not configured',
+          );
           return;
         }
         _json(req, await missionAutopilotSnapshot!());
       } else if (path == '/v1/mission/autopilot/pause' &&
           req.method == 'POST') {
-        final paused = await (missionAutopilotPause?.call() ??
-            Future<bool>.value(false));
+        final paused =
+            await (missionAutopilotPause?.call() ?? Future<bool>.value(false));
         if (!paused) {
-          _error(req, 501, 'not_implemented', 'mission autopilot not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mission autopilot not configured',
+          );
           return;
         }
         _json(req, {'ok': true, 'paused': true});
       } else if (path == '/v1/mission/autopilot/resume' &&
           req.method == 'POST') {
-        final resumed = await (missionAutopilotResume?.call() ??
-            Future<bool>.value(false));
+        final resumed =
+            await (missionAutopilotResume?.call() ?? Future<bool>.value(false));
         if (!resumed) {
-          _error(req, 501, 'not_implemented', 'mission autopilot not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mission autopilot not configured',
+          );
           return;
         }
         _json(req, {'ok': true, 'paused': false});
       } else if (path == '/v1/mission/retention' && req.method == 'GET') {
-        final snap = await (missionRetentionProvider?.call() ??
-            (throw ApiRequestException(
-              501,
-              'not_implemented',
-              'mission retention not configured',
-            )));
+        final snap =
+            await (missionRetentionProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'mission retention not configured',
+                )));
         _json(req, snap);
       } else if (path == '/v1/mission/retention/reset' &&
           req.method == 'POST') {
         if (missionRetentionReset == null) {
-          _error(req, 501, 'not_implemented', 'mission retention not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mission retention not configured',
+          );
           return;
         }
         Map<String, dynamic> body = const {};
@@ -2882,9 +2978,7 @@ class HttpApiServer {
           _error(req, 400, 'invalid_request', 'key wajib string atau absen');
           return;
         }
-        final removed = await missionRetentionReset!(
-          (key as String?)?.trim(),
-        );
+        final removed = await missionRetentionReset!((key as String?)?.trim());
         _json(req, {'ok': true, 'removed': removed});
       } else if (path == '/v1/logs' && req.method == 'GET') {
         final logs =
@@ -2916,8 +3010,9 @@ class HttpApiServer {
       } else if (path == '/v1/plans' && req.method == 'GET') {
         // P2 plan gate: daftar rencana (opsional filter ?session_id=).
         final sessionId = req.uri.queryParameters['session_id'];
-        final list = await (listPlans?.call(sessionId) ??
-            Future.value(<Map<String, dynamic>>[]));
+        final list =
+            await (listPlans?.call(sessionId) ??
+                Future.value(<Map<String, dynamic>>[]));
         _json(req, {'plans': list});
       } else if (path.startsWith('/v1/plans/') && req.method == 'POST') {
         // P2 plan gate: satu-satunya jalur approve/reject oleh user.
@@ -2930,13 +3025,14 @@ class HttpApiServer {
         final actor =
             _sanitizeActor(body['actor'] as String?) ??
             _sanitizeActor(req.headers.value('x-tiko-actor'));
-        final updated = await (decidePlan?.call(
-              id,
-              allow,
-              actor: actor,
-              reason: body['reason'] as String?,
-            ) ??
-            Future<Map<String, dynamic>?>.value(null));
+        final updated =
+            await (decidePlan?.call(
+                  id,
+                  allow,
+                  actor: actor,
+                  reason: body['reason'] as String?,
+                ) ??
+                Future<Map<String, dynamic>?>.value(null));
         if (updated == null) {
           _error(req, 404, 'not_found', 'plan not found');
         } else {
@@ -2970,9 +3066,11 @@ class HttpApiServer {
           _error(req, e.status, e.code, e.message);
           return;
         }
-        final wantStream = body['stream'] == true ||
-            (req.headers.value(HttpHeaders.acceptHeader) ?? '')
-                .contains('text/event-stream');
+        final wantStream =
+            body['stream'] == true ||
+            (req.headers.value(HttpHeaders.acceptHeader) ?? '').contains(
+              'text/event-stream',
+            );
         if (wantStream &&
             idempotencyKey.trim().isEmpty &&
             onMessageWithProgress != null) {
@@ -3037,44 +3135,67 @@ class HttpApiServer {
           _openaiError(req, 400, 'invalid_request_error', '$e');
           return;
         } catch (e) {
-          _openaiError(req, 400, 'invalid_request_error', 'body JSON tidak valid: $e');
+          _openaiError(
+            req,
+            400,
+            'invalid_request_error',
+            'body JSON tidak valid: $e',
+          );
           return;
         }
         final messages = body['messages'];
         if (messages is! List || messages.isEmpty) {
-          _openaiError(req, 400, 'invalid_request_error',
-              'messages wajib array non-kosong');
+          _openaiError(
+            req,
+            400,
+            'invalid_request_error',
+            'messages wajib array non-kosong',
+          );
           return;
         }
         if (messages.length > 100) {
-          _openaiError(req, 400, 'invalid_request_error',
-              'maksimum 100 per pesan');
+          _openaiError(
+            req,
+            400,
+            'invalid_request_error',
+            'maksimum 100 per pesan',
+          );
           return;
         }
         final prompt = _openaiPrompt(messages);
         if (prompt == null) {
-          _openaiError(req, 400, 'invalid_request_error',
-              'format messages tidak valid: butuh minimal satu pesan user bercontent teks; role tool/function tidak didukung');
+          _openaiError(
+            req,
+            400,
+            'invalid_request_error',
+            'format messages tidak valid: butuh minimal satu pesan user bercontent teks; role tool/function tidak didukung',
+          );
           return;
         }
         if (prompt.length > 400000) {
-          _openaiError(req, 400, 'invalid_request_error',
-              'prompt terlalu besar: maksimum 400.000 karakter setelah komposisi');
+          _openaiError(
+            req,
+            400,
+            'invalid_request_error',
+            'prompt terlalu besar: maksimum 400.000 karakter setelah komposisi',
+          );
           return;
         }
         final model = (body['model'] as String?)?.trim();
         final sessionKey =
             (body['session_key'] as String?)?.trim().isNotEmpty ?? false
-                ? (body['session_key'] as String).trim()
-                : 'openai:default';
-        final userKey = (body['user_key'] as String?)?.trim().isNotEmpty ?? false
+            ? (body['session_key'] as String).trim()
+            : 'openai:default';
+        final userKey =
+            (body['user_key'] as String?)?.trim().isNotEmpty ?? false
             ? (body['user_key'] as String).trim()
             : 'openai';
         final stream = body['stream'] == true;
         final id = 'chatcmpl-${_openaiId()}';
         final created = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        final usedModel =
-            (model == null || model.isEmpty) ? 'tiko-agent' : model;
+        final usedModel = (model == null || model.isEmpty)
+            ? 'tiko-agent'
+            : model;
         final progressHandler = onMessageWithProgress;
         int reportedTokens = 0;
         int reportedPrompt = 0;
@@ -3097,8 +3218,7 @@ class HttpApiServer {
             'prompt_tokens': promptTokens,
             'completion_tokens': completionTokens,
             'total_tokens': promptTokens + completionTokens,
-            if (reportedTokens > 0)
-              'total_tokens_reported': reportedTokens,
+            if (reportedTokens > 0) 'total_tokens_reported': reportedTokens,
             if (reportedPrompt > 0) 'prompt_tokens_reported': reportedPrompt,
             if (reportedCompletion > 0)
               'completion_tokens_reported': reportedCompletion,
@@ -3137,10 +3257,12 @@ class HttpApiServer {
           res.headers.set('Connection', 'keep-alive');
           Future<void> writeChain = Future.value();
           void chunk(Map<String, dynamic> payload) {
-            writeChain = writeChain.then((_) {
-              res.write('data: ${jsonEncode(payload)}\n\n');
-              return res.flush();
-            }).catchError((_) {});
+            writeChain = writeChain
+                .then((_) {
+                  res.write('data: ${jsonEncode(payload)}\n\n');
+                  return res.flush();
+                })
+                .catchError((_) {});
           }
 
           void deltaChunk(Map<String, dynamic> delta) {
@@ -3158,17 +3280,21 @@ class HttpApiServer {
           var sentRole = false;
           String answer;
           try {
-            answer = await runTurn(onFrame: (frame) {
-              if (frame case {
-                'type': 'chat.delta',
-                'text': final String text,
-              }) {
-                deltaChunk(sentRole
-                    ? {'content': text}
-                    : {'role': 'assistant', 'content': text});
-                sentRole = true;
-              }
-            });
+            answer = await runTurn(
+              onFrame: (frame) {
+                if (frame case {
+                  'type': 'chat.delta',
+                  'text': final String text,
+                }) {
+                  deltaChunk(
+                    sentRole
+                        ? {'content': text}
+                        : {'role': 'assistant', 'content': text},
+                  );
+                  sentRole = true;
+                }
+              },
+            );
           } on ApiRequestException catch (e) {
             chunk({
               'error': {
@@ -3195,11 +3321,7 @@ class HttpApiServer {
             'created': created,
             'model': usedModel,
             'choices': [
-              {
-                'index': 0,
-                'delta': {},
-                'finish_reason': 'stop',
-              },
+              {'index': 0, 'delta': {}, 'finish_reason': 'stop'},
             ],
             if (reportedTokens > 0) 'usage': usageMap(prompt, answer),
           };
@@ -3274,8 +3396,12 @@ class HttpApiServer {
           return;
         }
         try {
-          final result =
-              await handler(sessionKey, actionId, values, surfaceId: surfaceId);
+          final result = await handler(
+            sessionKey,
+            actionId,
+            values,
+            surfaceId: surfaceId,
+          );
           _json(req, result);
         } on GenUiActionRejected catch (e) {
           _error(req, 400, 'invalid_request', e.message);
@@ -3314,8 +3440,7 @@ class HttpApiServer {
       } else if (path.startsWith('/v1/surfaces/') &&
           req.method == 'GET' &&
           !path.contains('/catalogs')) {
-        final id =
-            Uri.decodeComponent(path.substring('/v1/surfaces/'.length));
+        final id = Uri.decodeComponent(path.substring('/v1/surfaces/'.length));
         final getter = surfaceGetter;
         if (getter == null) {
           _error(req, 501, 'not_implemented', 'a2ui surfaces not configured');
@@ -3331,10 +3456,8 @@ class HttpApiServer {
           return;
         }
         _json(req, doc);
-      } else if (path.startsWith('/v1/surfaces/') &&
-          req.method == 'DELETE') {
-        final id =
-            Uri.decodeComponent(path.substring('/v1/surfaces/'.length));
+      } else if (path.startsWith('/v1/surfaces/') && req.method == 'DELETE') {
+        final id = Uri.decodeComponent(path.substring('/v1/surfaces/'.length));
         final deleter = surfaceDeleter;
         if (deleter == null) {
           _error(req, 501, 'not_implemented', 'a2ui surfaces not configured');
@@ -3586,7 +3709,12 @@ class HttpApiServer {
         _json(req, {'teams': teams});
       } else if (path == '/v1/teams' && req.method == 'POST') {
         if (createTeam == null) {
-          _error(req, 501, 'not_implemented', 'bot team manager not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'bot team manager not configured',
+          );
           return;
         }
         final body =
@@ -3629,13 +3757,23 @@ class HttpApiServer {
         }
         final ok = await cancelTeamRun!(runId);
         if (!ok) {
-          _error(req, 404, 'not_found', 'run tidak ditemukan atau sudah selesai');
+          _error(
+            req,
+            404,
+            'not_found',
+            'run tidak ditemukan atau sudah selesai',
+          );
           return;
         }
         _json(req, {'ok': true, 'run_id': runId, 'cancel_requested': true});
       } else if (path == '/v1/teams/run' && req.method == 'POST') {
         if (teamRunStarter == null) {
-          _error(req, 501, 'not_implemented', 'bot team manager not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'bot team manager not configured',
+          );
           return;
         }
         final body =
@@ -3648,7 +3786,9 @@ class HttpApiServer {
         }
         final concurrencyRaw = body['max_concurrency'];
         if (concurrencyRaw != null &&
-            (concurrencyRaw is! int || concurrencyRaw < 1 || concurrencyRaw > 8)) {
+            (concurrencyRaw is! int ||
+                concurrencyRaw < 1 ||
+                concurrencyRaw > 8)) {
           _error(req, 400, 'invalid_request', 'max_concurrency harus 1..8');
           return;
         }
@@ -3674,7 +3814,12 @@ class HttpApiServer {
       } else if (path.startsWith('/v1/teams/') &&
           (req.method == 'PUT' || req.method == 'PATCH')) {
         if (updateTeam == null) {
-          _error(req, 501, 'not_implemented', 'bot team manager not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'bot team manager not configured',
+          );
           return;
         }
         final id = path.substring('/v1/teams/'.length);
@@ -3694,7 +3839,12 @@ class HttpApiServer {
         }
       } else if (path.startsWith('/v1/teams/') && req.method == 'DELETE') {
         if (deleteTeam == null) {
-          _error(req, 501, 'not_implemented', 'bot team manager not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'bot team manager not configured',
+          );
           return;
         }
         final id = path.substring('/v1/teams/'.length);
@@ -3873,7 +4023,10 @@ class HttpApiServer {
           return;
         }
         try {
-          _json(req, await providerConfigWriter!(Map<String, dynamic>.from(body)));
+          _json(
+            req,
+            await providerConfigWriter!(Map<String, dynamic>.from(body)),
+          );
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {
@@ -3915,7 +4068,10 @@ class HttpApiServer {
         final body =
             jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         try {
-          _json(req, await providerTestHandler!(Map<String, dynamic>.from(body)));
+          _json(
+            req,
+            await providerTestHandler!(Map<String, dynamic>.from(body)),
+          );
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         }
@@ -3966,11 +4122,14 @@ class HttpApiServer {
                   'mcp health not configured',
                 )));
         _json(req, result);
-      } else if (path == '/v1/mcp/registry/search' &&
-          req.method == 'GET') {
+      } else if (path == '/v1/mcp/registry/search' && req.method == 'GET') {
         if (mcpRegistrySearchHandler == null) {
-          _error(req, 501, 'not_implemented',
-              'mcp registry marketplace not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mcp registry marketplace not configured',
+          );
           return;
         }
         final q = req.uri.queryParameters['q']?.trim() ?? '';
@@ -3989,11 +4148,14 @@ class HttpApiServer {
             (name == null || name.isEmpty) ? null : name,
           ),
         );
-      } else if (path == '/v1/mcp/registry/preview' &&
-          req.method == 'POST') {
+      } else if (path == '/v1/mcp/registry/preview' && req.method == 'POST') {
         if (mcpRegistryPreviewHandler == null) {
-          _error(req, 501, 'not_implemented',
-              'mcp registry marketplace not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'mcp registry marketplace not configured',
+          );
           return;
         }
         final body =
@@ -4005,8 +4167,12 @@ class HttpApiServer {
           return;
         }
         if (allow is! List || allow.isEmpty) {
-          _error(req, 400, 'invalid_request',
-              'allow wajib non-empty (allowlist nama tool)');
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'allow wajib non-empty (allowlist nama tool)',
+          );
           return;
         }
         _json(
@@ -4081,17 +4247,16 @@ class HttpApiServer {
         try {
           _json(
             req,
-            await agentConfigWriter!(
-              {'updates': Map<String, dynamic>.from(updates)},
-            ),
+            await agentConfigWriter!({
+              'updates': Map<String, dynamic>.from(updates),
+            }),
           );
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {
           _error(req, 409, 'conflict', '$e');
         }
-      } else if (req.method == 'DELETE' &&
-          path.startsWith('/v1/mcp/config/')) {
+      } else if (req.method == 'DELETE' && path.startsWith('/v1/mcp/config/')) {
         final id = path.substring('/v1/mcp/config/'.length);
         if (id.isEmpty || id.contains('/')) {
           _error(req, 400, 'invalid_request', 'invalid mcp server id');
@@ -4142,12 +4307,7 @@ class HttpApiServer {
         }
       } else if (path == '/v1/tools/enabled' && req.method == 'POST') {
         if (toolEnabledSetter == null) {
-          _error(
-            req,
-            501,
-            'not_implemented',
-            'tool toggle not configured',
-          );
+          _error(req, 501, 'not_implemented', 'tool toggle not configured');
           return;
         }
         final body =
@@ -4224,8 +4384,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-                const {};
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         final rawIndex = body['index'];
         if (rawIndex is! int) {
           _error(req, 400, 'invalid_request', 'index wajib integer');
@@ -4263,7 +4422,12 @@ class HttpApiServer {
         _json(req, snapshot);
       } else if (path == '/v1/tool-hooks' && req.method == 'POST') {
         if (toolHookAddProvider == null) {
-          _error(req, 501, 'not_implemented', 'tool hooks manager not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'tool hooks manager not configured',
+          );
           return;
         }
         final rule = _validateToolHookPayload(
@@ -4273,7 +4437,12 @@ class HttpApiServer {
         _json(req, {'ok': true, ...result});
       } else if (_toolHookIndexRe.hasMatch(path) && req.method == 'PATCH') {
         if (toolHookUpdateProvider == null) {
-          _error(req, 501, 'not_implemented', 'tool hooks manager not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'tool hooks manager not configured',
+          );
           return;
         }
         final index = _parseToolHookIndex(path);
@@ -4284,7 +4453,12 @@ class HttpApiServer {
         _json(req, {'ok': true, ...result});
       } else if (_toolHookIndexRe.hasMatch(path) && req.method == 'DELETE') {
         if (toolHookDeleteProvider == null) {
-          _error(req, 501, 'not_implemented', 'tool hooks manager not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'tool hooks manager not configured',
+          );
           return;
         }
         final index = _parseToolHookIndex(path);
@@ -4398,12 +4572,7 @@ class HttpApiServer {
       } else if (path == '/v1/backup/export' && req.method == 'POST') {
         // Backup/export settings (GUI-P2): snapshot config tanpa secret.
         if (backupExportHandler == null) {
-          _error(
-            req,
-            501,
-            'not_implemented',
-            'backup export not configured',
-          );
+          _error(req, 501, 'not_implemented', 'backup export not configured');
           return;
         }
         try {
@@ -4414,12 +4583,7 @@ class HttpApiServer {
       } else if (path == '/v1/backup/list' && req.method == 'GET') {
         // Daftar backup config tersedia (GUI-P4 lanjutan) untuk alur restore.
         if (backupListProvider == null) {
-          _error(
-            req,
-            501,
-            'not_implemented',
-            'backup list not configured',
-          );
+          _error(req, 501, 'not_implemented', 'backup list not configured');
           return;
         }
         _json(req, await backupListProvider!());
@@ -4427,16 +4591,12 @@ class HttpApiServer {
         // Restore/import backup config (GUI-P4 lanjutan): validasi YAML
         // fail-closed sebelum commit atomik + revisi baru.
         if (backupRestoreHandler == null) {
-          _error(
-            req,
-            501,
-            'not_implemented',
-            'backup restore not configured',
-          );
+          _error(req, 501, 'not_implemented', 'backup restore not configured');
           return;
         }
-        final body = jsonDecode(await utf8.decoder.bind(req).join())
-            as Map<String, dynamic>;
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join())
+                as Map<String, dynamic>;
         final name = body['name'];
         if (name is! String || name.trim().isEmpty) {
           _error(
@@ -4486,8 +4646,9 @@ class HttpApiServer {
           );
           return;
         }
-        final body = jsonDecode(await utf8.decoder.bind(req).join())
-            as Map<String, dynamic>;
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join())
+                as Map<String, dynamic>;
         final name = body['name'];
         if (name is! String || name.trim().isEmpty) {
           _error(
@@ -4510,12 +4671,7 @@ class HttpApiServer {
         // Unduh snapshot backup (GUI-P4 lanjutan): base64 untuk di-save
         // client-side (web anchor / file IO).
         if (backupContentProvider == null) {
-          _error(
-            req,
-            501,
-            'not_implemented',
-            'backup download not configured',
-          );
+          _error(req, 501, 'not_implemented', 'backup download not configured');
           return;
         }
         final name = Uri.decodeComponent(
@@ -4528,8 +4684,9 @@ class HttpApiServer {
           _error(req, 400, 'invalid_request', 'invalid backup name');
           return;
         }
-        final content = await (backupContentProvider?.call(name) ??
-            Future<Map<String, dynamic>?>.value(null));
+        final content =
+            await (backupContentProvider?.call(name) ??
+                Future<Map<String, dynamic>?>.value(null));
         if (content == null) {
           _error(req, 404, 'not_found', 'backup not found');
         } else {
@@ -4549,12 +4706,7 @@ class HttpApiServer {
         // ESTOP runtime (GUI-P4): engage (engaged=true, reason opsional)
         // atau release (engaged=false). In-flight tidak pernah dibunuh.
         if (estopSetter == null) {
-          _error(
-            req,
-            501,
-            'not_implemented',
-            'estop setter not configured',
-          );
+          _error(req, 501, 'not_implemented', 'estop setter not configured');
           return;
         }
         final body =
@@ -4587,7 +4739,7 @@ class HttpApiServer {
         final snapshot =
             await (insightsProvider?.call(
                   ((int.tryParse(req.uri.queryParameters['days'] ?? '') ?? 30)
-                      .clamp(1, 365))
+                          .clamp(1, 365))
                       .toInt(),
                 ) ??
                 (throw ApiRequestException(
@@ -4610,14 +4762,11 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-                const {};
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         try {
           _json(
             req,
-            await listingDraftProvider!(
-              Map<String, dynamic>.from(body),
-            ),
+            await listingDraftProvider!(Map<String, dynamic>.from(body)),
           );
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
@@ -4639,33 +4788,20 @@ class HttpApiServer {
         // docs/77 — distilasi lesson refleksi menjadi draft skill.
         // Fail-closed: provider null → 501; `min_reinforce` non-int → 400.
         if (lessonDistillProvider == null) {
-          _error(
-            req,
-            501,
-            'not_implemented',
-            'lesson distill not configured',
-          );
+          _error(req, 501, 'not_implemented', 'lesson distill not configured');
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-                const {};
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         final minReinforce = body['min_reinforce'];
         if (minReinforce != null && minReinforce is! int) {
-          _error(
-            req,
-            400,
-            'invalid_request',
-            '"min_reinforce" harus integer',
-          );
+          _error(req, 400, 'invalid_request', '"min_reinforce" harus integer');
           return;
         }
         try {
           _json(
             req,
-            await lessonDistillProvider!(
-              Map<String, dynamic>.from(body),
-            ),
+            await lessonDistillProvider!(Map<String, dynamic>.from(body)),
           );
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
@@ -4686,8 +4822,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-                const {};
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         final mime = body['mime'];
         final dataB64 = body['data_base64'];
         final filename = body['filename'];
@@ -4750,17 +4885,26 @@ class HttpApiServer {
         _json(req, snapshot);
       } else if (path == '/v1/training/consent' && req.method == 'POST') {
         if (trainingConsentSetter == null) {
-          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'training pipeline not configured',
+          );
           return;
         }
-        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-            const {};
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         final action = body['action']?.toString() ?? '';
         final scope = body['scope']?.toString() ?? '';
         final actor = body['actor']?.toString() ?? 'gui';
         if (action != 'grant' && action != 'revoke') {
-          _error(req, 400, 'invalid_request',
-              'action wajib "grant" atau "revoke"');
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'action wajib "grant" atau "revoke"',
+          );
           return;
         }
         if (scope.trim().isEmpty) {
@@ -4775,41 +4919,60 @@ class HttpApiServer {
         }
       } else if (path == '/v1/training/build' && req.method == 'POST') {
         if (trainingBuildStarter == null) {
-          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'training pipeline not configured',
+          );
           return;
         }
-        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-            const {};
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         try {
-          final result = await trainingBuildStarter!(body.cast<String, dynamic>());
+          final result = await trainingBuildStarter!(
+            body.cast<String, dynamic>(),
+          );
           _json(req, {'ok': true, ...result});
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', e.message ?? 'build ditolak');
         }
       } else if (path == '/v1/training/induce' && req.method == 'POST') {
         if (trainingInduceStarter == null) {
-          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'training pipeline not configured',
+          );
           return;
         }
-        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-            const {};
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         try {
-          final result =
-              await trainingInduceStarter!(body.cast<String, dynamic>());
+          final result = await trainingInduceStarter!(
+            body.cast<String, dynamic>(),
+          );
           _json(req, {'ok': true, ...result});
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', e.message ?? 'induksi ditolak');
         }
       } else if (path == '/v1/training/unlearn' && req.method == 'POST') {
         if (trainingUnlearnHandler == null) {
-          _error(req, 501, 'not_implemented', 'training pipeline not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'training pipeline not configured',
+          );
           return;
         }
-        final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map? ??
-            const {};
+        final body =
+            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
         try {
-          final result =
-              await trainingUnlearnHandler!(body.cast<String, dynamic>());
+          final result = await trainingUnlearnHandler!(
+            body.cast<String, dynamic>(),
+          );
           _json(req, {'ok': true, ...result});
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', e.message ?? 'unlearn ditolak');
@@ -4879,11 +5042,14 @@ class HttpApiServer {
                   'artifacts not configured',
                 )));
         _json(req, result);
-      } else if (path == '/v1/artifacts/publish' &&
-          req.method == 'POST') {
+      } else if (path == '/v1/artifacts/publish' && req.method == 'POST') {
         if (artifactsPublishProvider == null) {
-          _error(req, 501, 'not_implemented',
-              'artifacts publish not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'artifacts publish not configured',
+          );
           return;
         }
         final body =
@@ -4898,11 +5064,14 @@ class HttpApiServer {
           'session_id': '${body['session_id'] ?? ''}',
         });
         _json(req, result);
-      } else if (path == '/v1/artifacts/download' &&
-          req.method == 'GET') {
+      } else if (path == '/v1/artifacts/download' && req.method == 'GET') {
         if (artifactsDownloadProvider == null) {
-          _error(req, 501, 'not_implemented',
-              'artifacts download not configured');
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'artifacts download not configured',
+          );
           return;
         }
         final filePath = _parseArtifactsPath(
@@ -4917,8 +5086,7 @@ class HttpApiServer {
                   'artifacts not configured',
                 )));
         final bytes = downloaded['bytes'];
-        final filename =
-            '${downloaded['filename'] ?? 'artifact'}';
+        final filename = '${downloaded['filename'] ?? 'artifact'}';
         req.response.headers.set(
           HttpHeaders.contentTypeHeader,
           'application/octet-stream',
@@ -4927,8 +5095,10 @@ class HttpApiServer {
           'content-disposition',
           'attachment; filename="${Uri.encodeComponent(filename)}"',
         );
-        req.response.headers.set('x-artifact-bytes',
-            '${downloaded['bytes_size'] ?? (bytes is List ? bytes.length : 0)}');
+        req.response.headers.set(
+          'x-artifact-bytes',
+          '${downloaded['bytes_size'] ?? (bytes is List ? bytes.length : 0)}',
+        );
         if (bytes is List) req.response.add(List<int>.from(bytes));
         await req.response.close();
         // Run-inspector endpoint (GUI-P2-04, read-only): live + recent turns.
@@ -5019,12 +5189,13 @@ class HttpApiServer {
         _json(req, result);
         // Automation / cron CRUD endpoints (GUI-P1-09)
       } else if (path == '/v1/research/runs' && req.method == 'GET') {
-        final runs = await (researchRunsProvider?.call() ??
-            (throw ApiRequestException(
-              501,
-              'not_implemented',
-              'research runner not configured',
-            )));
+        final runs =
+            await (researchRunsProvider?.call() ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'research runner not configured',
+                )));
         _json(req, {'runs': runs});
       } else if (path.startsWith('/v1/research/runs/') && req.method == 'GET') {
         final id = path.substring('/v1/research/runs/'.length);
@@ -5032,12 +5203,13 @@ class HttpApiServer {
           _error(req, 400, 'invalid_request', 'invalid run id');
           return;
         }
-        final entry = await (researchRunGetter?.call(id) ??
-            (throw ApiRequestException(
-              501,
-              'not_implemented',
-              'research runner not configured',
-            )));
+        final entry =
+            await (researchRunGetter?.call(id) ??
+                (throw ApiRequestException(
+                  501,
+                  'not_implemented',
+                  'research runner not configured',
+                )));
         if (entry == null) {
           _error(req, 404, 'not_found', 'run not found');
         } else {
@@ -5192,13 +5364,16 @@ class HttpApiServer {
           _error(req, 501, 'not_implemented', 'smart-home not configured');
           return;
         }
-        final parts = path.substring('/v1/smart-home/devices/'.length)
+        final parts = path
+            .substring('/v1/smart-home/devices/'.length)
             .split('/');
-        if (parts.length != 2 ||
-            parts[0].isEmpty ||
-            parts[1].isEmpty) {
-          _error(req, 400, 'invalid_request',
-              'format: /v1/smart-home/devices/{provider}/{device_id}');
+        if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'format: /v1/smart-home/devices/{provider}/{device_id}',
+          );
           return;
         }
         final provider = Uri.decodeComponent(parts[0]);
@@ -5230,8 +5405,12 @@ class HttpApiServer {
         );
         final parts = middle.split('/');
         if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) {
-          _error(req, 400, 'invalid_request',
-              'format: /v1/smart-home/devices/{provider}/{device_id}/execute');
+          _error(
+            req,
+            400,
+            'invalid_request',
+            'format: /v1/smart-home/devices/{provider}/{device_id}/execute',
+          );
           return;
         }
         final provider = Uri.decodeComponent(parts[0]);
@@ -5245,10 +5424,7 @@ class HttpApiServer {
           for (final e in body.entries) e.key.toString(): e.value,
         };
         try {
-          _json(
-            req,
-            await smartHomeExecute!(provider, deviceId, command),
-          );
+          _json(req, await smartHomeExecute!(provider, deviceId, command));
         } on ApiRequestException {
           rethrow;
         } on ArgumentError catch (e) {
@@ -5357,10 +5533,7 @@ class HttpApiServer {
     final rel = path == '/' ? 'index.html' : path.substring(1);
     final List<String> segments;
     try {
-      segments = rel
-          .split('/')
-          .map(Uri.decodeComponent)
-          .toList();
+      segments = rel.split('/').map(Uri.decodeComponent).toList();
     } on FormatException {
       req.response.statusCode = 400;
       await req.response.close();
@@ -5371,23 +5544,22 @@ class HttpApiServer {
       await req.response.close();
       return;
     }
-    final file = File(
-      p.joinAll([root, ...segments]),
-    );
+    final file = File(p.joinAll([root, ...segments]));
     if (!await file.exists()) {
       req.response.statusCode = 404;
       await req.response.close();
       return;
     }
-    req.response.headers.contentType =
-        ContentType.parse(_staticContentType(rel));
+    req.response.headers.contentType = ContentType.parse(
+      _staticContentType(rel),
+    );
     req.response.headers.set('X-Content-Type-Options', 'nosniff');
     req.response.headers.set('Cache-Control', 'no-cache');
     if (rel == 'index.html' && _uiCookieIssuanceAllowed(req)) {
       req.response.headers.set(
         HttpHeaders.setCookieHeader,
         '$_uiCookieName=$_uiSecret; HttpOnly; SameSite=Strict; '
-            'Path=/; Max-Age=$_uiCookieMaxAge',
+        'Path=/; Max-Age=$_uiCookieMaxAge',
       );
     }
     await req.response.addStream(file.openRead());
@@ -5402,6 +5574,7 @@ class HttpApiServer {
   static const int _a2aMaxTasks = 128;
   final Map<String, Map<String, dynamic>> _a2aTasks =
       <String, Map<String, dynamic>>{};
+
   /// Pemilik task (client id) — dipisah dari record task publik agar
   /// atribut internal tidak bocor ke respons A2A. Isolasi per klien
   /// (docs/27): klien tidak bisa melihat/membatalkan task klien lain.
@@ -5411,7 +5584,10 @@ class HttpApiServer {
       {};
   static const String _a2aCanceledSentinel = 'a2a-cancel';
   static const Set<String> _a2aTerminalStates = {
-    'completed', 'failed', 'canceled', 'rejected',
+    'completed',
+    'failed',
+    'canceled',
+    'rejected',
   };
 
   String _a2aIsoNow() => DateTime.now().toUtc().toIso8601String();
@@ -5422,7 +5598,8 @@ class HttpApiServer {
       'name': (a2aAgentName == null || a2aAgentName!.trim().isEmpty)
           ? 'Tiko-Agent'
           : a2aAgentName!.trim(),
-      'description': 'Tiko-Agent — AI agent lokal-first multi-channel '
+      'description':
+          'Tiko-Agent — AI agent lokal-first multi-channel '
           '(tools, MCP, memori, skills) via A2A.',
       'protocolVersion': '1.0',
       'version': '1.0.0',
@@ -5431,10 +5608,7 @@ class HttpApiServer {
       'supportedInterfaces': [
         {'protocolBinding': 'JSONRPC', 'url': 'http://$host/v1/a2a'},
       ],
-      'capabilities': {
-        'streaming': true,
-        'pushNotifications': false,
-      },
+      'capabilities': {'streaming': true, 'pushNotifications': false},
       'defaultInputModes': ['text/plain'],
       'defaultOutputModes': ['text/plain'],
       'skills': [
@@ -5472,8 +5646,7 @@ class HttpApiServer {
       if (_constantTimeEquals(presented, authToken)) return 'default';
       for (final key in apiKeys.keys) {
         if (_constantTimeEquals(presented, key)) {
-          final digest =
-              sha256.convert(utf8.encode(presented)).toString();
+          final digest = sha256.convert(utf8.encode(presented)).toString();
           return 'key-${digest.substring(0, 12)}';
         }
       }
@@ -5499,11 +5672,16 @@ class HttpApiServer {
     // klien 0.3 per spec); ada dan major ≠ 1 → -32600.
     final a2aVersion = req.headers.value('a2a-version')?.trim() ?? '';
     if (a2aVersion.isNotEmpty) {
-      final versionMatch =
-          RegExp(r'^(\d+)(?:\.(\d+))?$').firstMatch(a2aVersion);
+      final versionMatch = RegExp(
+        r'^(\d+)(?:\.(\d+))?$',
+      ).firstMatch(a2aVersion);
       if (versionMatch == null || versionMatch.group(1) != '1') {
-        _a2aRpcError(req, null, -32600,
-            'A2A-Version tidak didukung: $a2aVersion (server: 1.0)');
+        _a2aRpcError(
+          req,
+          null,
+          -32600,
+          'A2A-Version tidak didukung: $a2aVersion (server: 1.0)',
+        );
         return;
       }
     }
@@ -5624,15 +5802,18 @@ class HttpApiServer {
     _a2aActiveCancels[taskId] = cancel;
 
     Object? failure;
-    final work = onMessage(InboundMessage(
-      channel: 'a2a',
-      userKey: clientId == 'default' ? 'a2a' : 'a2a:$clientId',
-      sessionKey: _a2aSessionKey(clientId, context),
-      text: text,
-    )).then<String>((a) => a).catchError((Object e) {
-      failure = e;
-      return '';
-    });
+    final work =
+        onMessage(
+          InboundMessage(
+            channel: 'a2a',
+            userKey: clientId == 'default' ? 'a2a' : 'a2a:$clientId',
+            sessionKey: _a2aSessionKey(clientId, context),
+            text: text,
+          ),
+        ).then<String>((a) => a).catchError((Object e) {
+          failure = e;
+          return '';
+        });
     final winner = await Future.any<String>([
       work,
       cancel.future.then<String>((_) => _a2aCanceledSentinel),
@@ -5701,16 +5882,18 @@ class HttpApiServer {
     final events = StreamController<Map<String, dynamic>>();
     _a2aInflightEvents[taskId] = events;
 
-    req.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
+    req.response.headers.contentType = ContentType(
+      'text',
+      'event-stream',
+      charset: 'utf-8',
+    );
     req.response.headers.set('cache-control', 'no-cache');
 
     void sse(Map<String, dynamic> task) {
       if (!events.isClosed) events.add(task);
-      req.response.write('data: ${jsonEncode({
-        'jsonrpc': '2.0',
-        'id': id,
-        'result': task,
-      })}\n\n');
+      req.response.write(
+        'data: ${jsonEncode({'jsonrpc': '2.0', 'id': id, 'result': task})}\n\n',
+      );
     }
 
     Future<void> finish() async {
@@ -5736,15 +5919,18 @@ class HttpApiServer {
     sse(working);
 
     Object? failure;
-    final work = onMessage(InboundMessage(
-      channel: 'a2a',
-      userKey: clientId == 'default' ? 'a2a' : 'a2a:$clientId',
-      sessionKey: _a2aSessionKey(clientId, context),
-      text: text,
-    )).then<String>((a) => a).catchError((Object e) {
-      failure = e;
-      return '';
-    });
+    final work =
+        onMessage(
+          InboundMessage(
+            channel: 'a2a',
+            userKey: clientId == 'default' ? 'a2a' : 'a2a:$clientId',
+            sessionKey: _a2aSessionKey(clientId, context),
+            text: text,
+          ),
+        ).then<String>((a) => a).catchError((Object e) {
+          failure = e;
+          return '';
+        });
     final winner = await Future.any<String>([
       work,
       cancel.future.then<String>((_) => _a2aCanceledSentinel),
@@ -5838,20 +6024,26 @@ class HttpApiServer {
 
     String timestampOf(Map<String, dynamic> task) =>
         ((task['status'] as Map?)?['timestamp'])?.toString() ?? '';
-    final all = _a2aTasks.values
-        .where((t) =>
-            _a2aTaskOwners[t['id']?.toString()] == clientId)
-        .where((t) =>
-            contextId == null || t['contextId']?.toString() == contextId)
-        .where((t) => status == null ||
-            ((t['status'] as Map?)?['state']?.toString() == status))
-        .toList()
-      ..sort((a, b) {
-        final byTime = timestampOf(b).compareTo(timestampOf(a));
-        if (byTime != 0) return byTime;
-        return (b['id']?.toString() ?? '')
-            .compareTo(a['id']?.toString() ?? '');
-      });
+    final all =
+        _a2aTasks.values
+            .where((t) => _a2aTaskOwners[t['id']?.toString()] == clientId)
+            .where(
+              (t) =>
+                  contextId == null || t['contextId']?.toString() == contextId,
+            )
+            .where(
+              (t) =>
+                  status == null ||
+                  ((t['status'] as Map?)?['state']?.toString() == status),
+            )
+            .toList()
+          ..sort((a, b) {
+            final byTime = timestampOf(b).compareTo(timestampOf(a));
+            if (byTime != 0) return byTime;
+            return (b['id']?.toString() ?? '').compareTo(
+              a['id']?.toString() ?? '',
+            );
+          });
 
     if (offset > all.length) offset = all.length;
     final end = (offset + pageSize).clamp(offset, all.length);
@@ -5931,11 +6123,16 @@ class HttpApiServer {
     Object? params,
     String clientId,
   ) async {
-    final acceptsSse =
-        (req.headers.value('accept') ?? '').contains('text/event-stream');
+    final acceptsSse = (req.headers.value('accept') ?? '').contains(
+      'text/event-stream',
+    );
     if (!acceptsSse) {
-      _a2aRpcError(req, id, -32602,
-          'tasks/resubscribe wajib header Accept: text/event-stream');
+      _a2aRpcError(
+        req,
+        id,
+        -32602,
+        'tasks/resubscribe wajib header Accept: text/event-stream',
+      );
       return;
     }
     if (params is! Map<String, dynamic>) {
@@ -5945,28 +6142,33 @@ class HttpApiServer {
     final taskId =
         params['id']?.toString() ?? params['taskId']?.toString() ?? '';
     // Isolasi per klien: task klien lain dilaporkan tak dikenal.
-    if (!_a2aTasks.containsKey(taskId) ||
-        _a2aTaskOwners[taskId] != clientId) {
+    if (!_a2aTasks.containsKey(taskId) || _a2aTaskOwners[taskId] != clientId) {
       _a2aRpcError(req, id, -32001, 'Task not found: $taskId');
       return;
     }
     final controller = _a2aInflightEvents[taskId];
     if (controller == null || controller.isClosed || controller.hasListener) {
-      final state = ((_a2aTasks[taskId]?['status']) as Map?)?['state']
-              ?.toString() ??
+      final state =
+          ((_a2aTasks[taskId]?['status']) as Map?)?['state']?.toString() ??
           'tidak dikenal';
-      _a2aRpcError(req, id, -32004,
-          'Task tidak sedang berjalan (state: $state); gunakan tasks/get');
+      _a2aRpcError(
+        req,
+        id,
+        -32004,
+        'Task tidak sedang berjalan (state: $state); gunakan tasks/get',
+      );
       return;
     }
-    req.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
+    req.response.headers.contentType = ContentType(
+      'text',
+      'event-stream',
+      charset: 'utf-8',
+    );
     req.response.headers.set('cache-control', 'no-cache');
     void sse(Map<String, dynamic> task) {
-      req.response.write('data: ${jsonEncode({
-        'jsonrpc': '2.0',
-        'id': id,
-        'result': task,
-      })}\n\n');
+      req.response.write(
+        'data: ${jsonEncode({'jsonrpc': '2.0', 'id': id, 'result': task})}\n\n',
+      );
     }
 
     try {
@@ -6028,8 +6230,14 @@ class HttpApiServer {
       ...event,
     };
     final payload = jsonEncode(eventWithMetadata);
-    for (final ws in _wsClients) {
-      ws.add(payload);
+    for (final ws in _wsClients.toList()) {
+      try {
+        ws.add(payload);
+      } catch (_) {
+        // best-effort: klien yang baru tertutup tidak boleh mematikan
+        // broadcast ke klien lain maupun memicu unhandled async error.
+        _wsClients.remove(ws);
+      }
     }
   }
 
@@ -6040,7 +6248,12 @@ class HttpApiServer {
       'schema_version': _wsSchemaVersion,
       ...event,
     };
-    ws.add(jsonEncode(eventWithMetadata));
+    try {
+      ws.add(jsonEncode(eventWithMetadata));
+    } catch (_) {
+      // best-effort: sink tertutup — klien akan dibersihkan onDone/onError.
+      _wsClients.remove(ws);
+    }
   }
 
   /// Hermes-P5: progress live untuk POST `/v1/messages` via Server-Sent
@@ -6049,12 +6262,12 @@ class HttpApiServer {
   /// dan `done`. Klien tanpa stream tetap memakai jalur JSON sinkron.
   /// Jalur ini tidak memakai idempotency-key (respons streaming tidak dapat
   /// direplay dari cache). Pembatalan turn tetap via WS `{type: cancel}`.
-  Future<void> _streamMessagesSse(
-    HttpRequest req,
-    InboundMessage m,
-  ) async {
+  Future<void> _streamMessagesSse(HttpRequest req, InboundMessage m) async {
     final res = req.response;
-    res.headers.set(HttpHeaders.contentTypeHeader, 'text/event-stream; charset=utf-8');
+    res.headers.set(
+      HttpHeaders.contentTypeHeader,
+      'text/event-stream; charset=utf-8',
+    );
     res.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
     res.headers.set('X-Accel-Buffering', 'no');
     // dart:io: saat flush() masih berjalan sink "bound to a stream" — tulis
@@ -6063,10 +6276,12 @@ class HttpApiServer {
     // future yang berjalan berurutan; close() menunggu rantai selesai.
     Future<void> writeChain = Future.value();
     void sendFrame(Map<String, dynamic> frame) {
-      writeChain = writeChain.then((_) {
-        res.write('data: ${jsonEncode(frame)}\n\n');
-        return res.flush();
-      }).catchError((_) {});
+      writeChain = writeChain
+          .then((_) {
+            res.write('data: ${jsonEncode(frame)}\n\n');
+            return res.flush();
+          })
+          .catchError((_) {});
     }
 
     Future<void> drainFrames() async {
@@ -6136,9 +6351,7 @@ Map<String, String> parseApiClientIds(String spec) {
     final key = parts[0].trim();
     final role = parts[1].trim().toLowerCase();
     final clientId = parts.sublist(2).join(':').trim();
-    if (key.isEmpty ||
-        !validApiRoles.contains(role) ||
-        clientId.isEmpty) {
+    if (key.isEmpty || !validApiRoles.contains(role) || clientId.isEmpty) {
       continue;
     }
     out[key] = clientId;
