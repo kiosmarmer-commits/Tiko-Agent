@@ -69,11 +69,9 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     final tracker = rateLimitTracker;
     if (tracker == null) return;
     try {
-      tracker.update(parseRateLimitHeaders(
-        headers,
-        provider: id,
-        clock: () => _clock,
-      ));
+      tracker.update(
+        parseRateLimitHeaders(headers, provider: id, clock: () => _clock),
+      );
     } catch (_) {} // best-effort
   }
 
@@ -102,9 +100,9 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
   }
 
   Future<Map<String, String>> headersFor(String? key) async => {
-        'Content-Type': 'application/json',
-        if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
-      };
+    'Content-Type': 'application/json',
+    if (key != null && key.isNotEmpty) 'Authorization': 'Bearer $key',
+  };
 
   Duration? _timeoutFor(String modelId) {
     final perModel = modelTimeouts[modelId];
@@ -165,21 +163,23 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     return withTools;
   }
 
-  Stream<LlmEvent> _chat(
-    ChatRequest req,
-    Map<String, String> headers,
-  ) async* {
+  Stream<LlmEvent> _chat(ChatRequest req, Map<String, String> headers) async* {
     final cache = promptCache;
     String? systemPrompt;
     for (final m in req.messages) {
       if (m.role == 'system') {
-        systemPrompt = (systemPrompt == null) ? m.content : '$systemPrompt\n${m.content}';
+        systemPrompt = (systemPrompt == null)
+            ? m.content
+            : '$systemPrompt\n${m.content}';
       }
     }
     String? cacheKey;
     if (cache != null && systemPrompt != null) {
       cache.observe(model: req.model ?? model, systemPrompt: systemPrompt);
-      cacheKey = cache.cacheKey(model: req.model ?? model, systemPrompt: systemPrompt);
+      cacheKey = cache.cacheKey(
+        model: req.model ?? model,
+        systemPrompt: systemPrompt,
+      );
     }
     final body = <String, dynamic>{
       'model': req.model ?? model,
@@ -210,8 +210,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
         'service_tier': req.serviceTier,
       // Hermes `reasoning_effort.py`: dikirim hanya bila eksplisit; di-
       // clamp ke kosakata wire OpenAI-compat (never escalate, never none).
-      if (req.reasoningEffort != null &&
-          req.reasoningEffort!.trim().isNotEmpty)
+      if (req.reasoningEffort != null && req.reasoningEffort!.trim().isNotEmpty)
         'reasoning_effort': clampEffort(
           req.reasoningEffort,
           openAiCompatWireEfforts,
@@ -266,31 +265,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
       if (line.isEmpty || !line.startsWith('data:')) continue;
       final data = line.substring(5).trim();
       if (data == '[DONE]') {
-        // Flush any complete tool calls.
-        for (final p in toolCallsAcc.values) {
-          if (p.name != null && p.arguments.isNotEmpty) {
-            try {
-              final args = jsonDecode(p.arguments) as Map<String, dynamic>;
-              yield LlmToolCall(
-                ToolCall(
-                  id: p.id ?? 'call_${p.index}',
-                  name: p.name!,
-                  args: args,
-                ),
-              );
-            } catch (_) {
-              yield LlmToolCall(
-                ToolCall(
-                  id: p.id ?? 'call_${p.index}',
-                  name: p.name!,
-                  args: {'_raw': p.arguments},
-                ),
-              );
-            }
-          }
-        }
-        if (usage.total > 0) yield LlmUsage(usage);
-        yield const LlmDone();
+        yield* _flushStreamTail(toolCallsAcc, usage);
         return;
       }
 
@@ -345,6 +320,38 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
         // skip malformed SSE lines
       }
     }
+    // Stream berakhir TANPA [DONE] (koneksi putus, backend tidak mengirim
+    // sentinel): tanpa flush ini tool call yang sudah utuh hilang diam-diam
+    // dan konsumen tidak pernah menerima penanda akhir stream.
+    yield* _flushStreamTail(toolCallsAcc, usage);
+  }
+
+  /// Flush tool call utuh + usage + LlmDone di akhir stream (dipakai baik
+  /// saat sentinel [DONE] maupun saat stream berakhir prematur).
+  Stream<LlmEvent> _flushStreamTail(
+    Map<int, _PartialToolCall> toolCallsAcc,
+    TokenUsage usage,
+  ) async* {
+    for (final p in toolCallsAcc.values) {
+      if (p.name != null && p.arguments.isNotEmpty) {
+        try {
+          final args = jsonDecode(p.arguments) as Map<String, dynamic>;
+          yield LlmToolCall(
+            ToolCall(id: p.id ?? 'call_${p.index}', name: p.name!, args: args),
+          );
+        } catch (_) {
+          yield LlmToolCall(
+            ToolCall(
+              id: p.id ?? 'call_${p.index}',
+              name: p.name!,
+              args: {'_raw': p.arguments},
+            ),
+          );
+        }
+      }
+    }
+    if (usage.total > 0) yield LlmUsage(usage);
+    yield const LlmDone();
   }
 
   Stream<LlmEvent> _nonStreamChat(
@@ -403,18 +410,19 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
   /// dipakai runtime menerapkan pilihan model hasil discovery per-sesi tanpa
   /// mengubah konfigurasi dasar.
   OpenAiCompatProvider withModel(String model) => OpenAiCompatProvider(
-        id: id,
-        baseUrl: baseUrl,
-        model: model,
-        apiKey: apiKey,
-        httpClient: httpClient,
-        promptCache: promptCache,
-        credentialPool: credentialPool,
-        tokenProvider: tokenProvider,
-        requestTimeout: requestTimeout,
-        modelTimeouts: modelTimeouts,
-        capabilities: capabilities,
-      );
+    id: id,
+    baseUrl: baseUrl,
+    model: model,
+    apiKey: apiKey,
+    httpClient: httpClient,
+    promptCache: promptCache,
+    credentialPool: credentialPool,
+    tokenProvider: tokenProvider,
+    requestTimeout: requestTimeout,
+    modelTimeouts: modelTimeouts,
+    rateLimitTracker: rateLimitTracker,
+    capabilities: capabilities,
+  );
 
   /// Lists model ids advertised by the endpoint (Hermes-parity
   /// `discover_models`). Returns an empty list on any error.

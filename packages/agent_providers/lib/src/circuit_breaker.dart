@@ -25,12 +25,13 @@ class CircuitBreaker {
     Duration openDuration = const Duration(seconds: 60),
     DateTime Function()? clock,
     ProviderHealth? health,
-  }) : health = health ??
-            ProviderHealth(
-              failureThreshold: failureThreshold,
-              openDuration: openDuration,
-              clock: clock,
-            );
+  }) : health =
+           health ??
+           ProviderHealth(
+             failureThreshold: failureThreshold,
+             openDuration: openDuration,
+             clock: clock,
+           );
 
   /// State machine bersama yang menyimpan fase, failure/success count,
   /// latensi terakhir, dan slot probe half-open.
@@ -38,10 +39,10 @@ class CircuitBreaker {
 
   /// Fase saat ini, murni pembacaan tanpa efek samping.
   BreakerPhase get phase => switch (health.state) {
-        'open' => BreakerPhase.open,
-        'half_open' => BreakerPhase.halfOpen,
-        _ => BreakerPhase.closed,
-      };
+    'open' => BreakerPhase.open,
+    'half_open' => BreakerPhase.halfOpen,
+    _ => BreakerPhase.closed,
+  };
 
   /// Kompatibilitas pemanggil lama: true berarti panggilan DITOLAK
   /// (breaker terbuka penuh). Pada fase half-open pemanggil tidak langsung
@@ -59,8 +60,7 @@ class CircuitBreaker {
   ///   [recordFailure]) atau slot dilepas dengan [releaseProbe].
   bool tryAcquire() => health.tryAcquire();
 
-  void recordSuccess({double latencyMs = 0}) =>
-      health.recordSuccess(latencyMs);
+  void recordSuccess({double latencyMs = 0}) => health.recordSuccess(latencyMs);
 
   void recordFailure([String error = 'provider error']) =>
       health.recordFailure(error);
@@ -76,9 +76,13 @@ class CircuitBreaker {
 /// pemanggil lain (mis. Router) — satu kegagalan tercatat sekali dan
 /// terlihat di semua permukaan. Tanpa injeksi, breaker berdiri sendiri.
 class BreakerLlmProvider implements LlmProvider {
-  BreakerLlmProvider(this.inner, {CircuitBreaker? breaker, ProviderHealth? health})
-    : breaker = breaker ??
-          (health == null ? CircuitBreaker() : CircuitBreaker(health: health));
+  BreakerLlmProvider(
+    this.inner, {
+    CircuitBreaker? breaker,
+    ProviderHealth? health,
+  }) : breaker =
+           breaker ??
+           (health == null ? CircuitBreaker() : CircuitBreaker(health: health));
 
   final LlmProvider inner;
   final CircuitBreaker breaker;
@@ -196,8 +200,13 @@ class FallbackLlmProvider implements LlmProvider {
   @override
   Future<List<double>> embed(String text) async {
     for (final p in providers) {
-      final v = await p.embed(text);
-      if (v.isNotEmpty) return v;
+      try {
+        final v = await p.embed(text);
+        if (v.isNotEmpty) return v;
+      } catch (_) {
+        // best-effort: provider gagal → lanjut ke kandidat berikutnya,
+        // konsisten dengan perilaku fallback pada chat().
+      }
     }
     return const [];
   }
