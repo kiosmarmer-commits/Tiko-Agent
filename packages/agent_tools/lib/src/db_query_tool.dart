@@ -5,11 +5,12 @@ import 'package:agent_core/agent_core.dart';
 import 'path_safety.dart';
 
 /// Executor perintah DB CLI; injectable untuk test deterministik.
-typedef DbQueryCommandRunner = Future<ProcessResult> Function(
-  String executable,
-  List<String> arguments,
-  Map<String, String> environment,
-);
+typedef DbQueryCommandRunner =
+    Future<ProcessResult> Function(
+      String executable,
+      List<String> arguments,
+      Map<String, String> environment,
+    );
 
 /// db_query (R3, docs/31): kueri database READ-ONLY via CLI klien yang
 /// sudah ada di host (`psql`, `mysql`, `sqlite3`) — tanpa driver baru.
@@ -55,57 +56,58 @@ class DbQueryTool implements Tool {
 
   @override
   ToolSpec get spec => const ToolSpec(
-        name: 'db_query',
-        description:
-            'Kueri database READ-ONLY via CLI lokal (psql/mysql/sqlite3). '
-            'Hanya statement tunggal (SELECT/WITH/EXPLAIN/SHOW/DESCRIBE/'
-            'PRAGMA). Koneksi via env:VAR. DDL/DML ditolak.',
-        inputSchema: {
-          'type': 'object',
-          'properties': {
-            'driver': {
-              'type': 'string',
-              'enum': ['psql', 'mysql', 'sqlite3'],
-              'description': 'Klien database yang dipakai.',
-            },
-            'sql': {
-              'type': 'string',
-              'description':
-                  'Satu statement read-only (tanpa titik koma di tengah).',
-            },
-            'database': {
-              'type': 'string',
-              'description': 'sqlite3: path file .db di workspace; '
-                  'psql: DSN libpq via env:VAR; mysql: nama database.',
-            },
-            'host': {
-              'type': 'string',
-              'description': 'mysql: host (default 127.0.0.1).',
-            },
-            'port': {
-              'type': 'integer',
-              'description': 'mysql: port (default 3306).',
-            },
-            'user': {
-              'type': 'string',
-              'description': 'mysql: user (default root).',
-            },
-            'password_env': {
-              'type': 'string',
-              'description':
-                  'mysql: nama env berisi password (ref env:VAR; wajib).',
-            },
-            'timeout_sec': {
-              'type': 'integer',
-              'description': 'Timeout eksekusi (default 20, maks 60).',
-            },
-          },
-          'required': ['driver', 'sql', 'database'],
+    name: 'db_query',
+    description:
+        'Kueri database READ-ONLY via CLI lokal (psql/mysql/sqlite3). '
+        'Hanya statement tunggal (SELECT/WITH/EXPLAIN/SHOW/DESCRIBE/'
+        'PRAGMA). Koneksi via env:VAR. DDL/DML ditolak.',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'driver': {
+          'type': 'string',
+          'enum': ['psql', 'mysql', 'sqlite3'],
+          'description': 'Klien database yang dipakai.',
         },
-        risk: 'high',
-        timeoutSec: 60,
-        maxOutputChars: 20000,
-      );
+        'sql': {
+          'type': 'string',
+          'description':
+              'Satu statement read-only (tanpa titik koma di tengah).',
+        },
+        'database': {
+          'type': 'string',
+          'description':
+              'sqlite3: path file .db di workspace; '
+              'psql: DSN libpq via env:VAR; mysql: nama database.',
+        },
+        'host': {
+          'type': 'string',
+          'description': 'mysql: host (default 127.0.0.1).',
+        },
+        'port': {
+          'type': 'integer',
+          'description': 'mysql: port (default 3306).',
+        },
+        'user': {
+          'type': 'string',
+          'description': 'mysql: user (default root).',
+        },
+        'password_env': {
+          'type': 'string',
+          'description':
+              'mysql: nama env berisi password (ref env:VAR; wajib).',
+        },
+        'timeout_sec': {
+          'type': 'integer',
+          'description': 'Timeout eksekusi (default 20, maks 60).',
+        },
+      },
+      'required': ['driver', 'sql', 'database'],
+    },
+    risk: 'high',
+    timeoutSec: 60,
+    maxOutputChars: 20000,
+  );
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
@@ -122,7 +124,8 @@ class DbQueryTool implements Tool {
     if (validation != null) return _err(validation);
 
     final source = secretSource ?? () => Platform.environment;
-    final runner = _commandRunner ??
+    final runner =
+        _commandRunner ??
         (String exe, List<String> argv, Map<String, String> env) =>
             Process.run(exe, argv, environment: env);
 
@@ -131,6 +134,7 @@ class DbQueryTool implements Tool {
         ? (timeoutSecRaw > 60 ? 60 : timeoutSecRaw)
         : 20;
 
+    final secrets = <String>[];
     try {
       final ProcessResult result;
       switch (driver) {
@@ -153,9 +157,12 @@ class DbQueryTool implements Tool {
         case 'psql':
           final dsn = _resolveEnvRef(database, source);
           if (dsn == null) {
-            return _err('database wajib referensi env:VAR berisi DSN libpq '
-                '(fail-closed tanpa env)');
+            return _err(
+              'database wajib referensi env:VAR berisi DSN libpq '
+              '(fail-closed tanpa env)',
+            );
           }
+          secrets.add(dsn);
           result = await runner('psql', [
             '--csv',
             '--no-psqlrc',
@@ -174,33 +181,38 @@ class DbQueryTool implements Tool {
           if (password == null) {
             return _err('env $passwordEnv tidak tersedia (fail-closed)');
           }
+          secrets.add(password);
           final host = (args['host'] as String? ?? '127.0.0.1').trim();
           final portRaw = args['port'];
           final port = portRaw is int && portRaw > 0 ? '$portRaw' : '3306';
           final user = (args['user'] as String? ?? 'root').trim();
-          result = await runner('mysql', [
-            '--batch',
-            '--raw',
-            '-h',
-            host,
-            '-P',
-            port,
-            '-u',
-            user,
-            '-D',
-            database,
-            '--connect-timeout=$timeoutSec',
-            '-e',
-            sql,
-          ], {
-            'MYSQL_PWD': password,
-          });
+          result = await runner(
+            'mysql',
+            [
+              '--batch',
+              '--raw',
+              '-h',
+              host,
+              '-P',
+              port,
+              '-u',
+              user,
+              '-D',
+              database,
+              '--connect-timeout=$timeoutSec',
+              '-e',
+              sql,
+            ],
+            {'MYSQL_PWD': password},
+          );
           break;
       }
       var out = (result.stdout as String?) ?? '';
       var err = (result.stderr as String?) ?? '';
-      for (final value in source().values) {
-        if (value.isEmpty) continue;
+      // Redaksi hanya secret yang benar-benar dipakai (DSN/password).
+      // Meredaksi seluruh nilai env merusak output kueri: nilai pendek
+      // (mis. "true", "C") terganti [REDACTED] di mana-mana.
+      for (final value in secrets) {
         out = out.replaceAll(value, '[REDACTED]');
         err = err.replaceAll(value, '[REDACTED]');
       }
@@ -209,10 +221,12 @@ class DbQueryTool implements Tool {
       if (err.trim().isNotEmpty) {
         final trimmedErr = err.trim();
         buf.writeln('--- stderr ---');
-        buf.writeln(trimmedErr.substring(
-          0,
-          trimmedErr.length > 800 ? 800 : trimmedErr.length,
-        ));
+        buf.writeln(
+          trimmedErr.substring(
+            0,
+            trimmedErr.length > 800 ? 800 : trimmedErr.length,
+          ),
+        );
       }
       buf.write('exit: ${result.exitCode}');
       return ToolResult(
@@ -221,8 +235,10 @@ class DbQueryTool implements Tool {
         isError: result.exitCode != 0,
       );
     } on ProcessException {
-      return _err('binary $driver tidak ditemukan di host (fail-closed — '
-          'tanpa instalasi otomatis)');
+      return _err(
+        'binary $driver tidak ditemukan di host (fail-closed — '
+        'tanpa instalasi otomatis)',
+      );
     } catch (e) {
       return _err('db_query error: $e');
     }
@@ -245,10 +261,7 @@ class DbQueryTool implements Tool {
     return null;
   }
 
-  String? _resolveEnvRef(
-    String ref,
-    Map<String, String> Function() source,
-  ) {
+  String? _resolveEnvRef(String ref, Map<String, String> Function() source) {
     if (!ref.startsWith('env:')) return null;
     final name = ref.substring(4);
     if (name.isEmpty) return null;
@@ -257,9 +270,6 @@ class DbQueryTool implements Tool {
     return value;
   }
 
-  ToolResult _err(String message) => ToolResult(
-        callId: '',
-        content: 'error: $message',
-        isError: true,
-      );
+  ToolResult _err(String message) =>
+      ToolResult(callId: '', content: 'error: $message', isError: true);
 }

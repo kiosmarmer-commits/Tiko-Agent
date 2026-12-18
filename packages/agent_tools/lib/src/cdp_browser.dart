@@ -406,7 +406,7 @@ class CdpSession {
   /// Takes a screenshot of the page.
   Future<String> screenshot() async {
     final resp = await send('Page.captureScreenshot', {'format': 'png'});
-    return resp['data'] as String;
+    return resp['result']?['data'] as String;
   }
 
   Future<void> close() async {

@@ -6,6 +6,7 @@ import 'package:agent_core/agent_core.dart';
 
 import 'browser_permissions.dart';
 import 'cdp_browser.dart';
+import 'path_safety.dart';
 import 'sandbox.dart';
 
 /// Browser automation tool that provides full web control capabilities.
@@ -166,9 +167,12 @@ class BrowserTool implements Tool {
       );
     }
     final content = await execute(args, workspacePath: ctx.workspacePath);
+    final decoded = jsonDecode(content);
+    final isError = decoded is Map && decoded['success'] == false;
     return ToolResult(
       callId: '',
       content: content,
+      isError: isError,
       durationMs: sw.elapsedMilliseconds,
     );
   }
@@ -182,6 +186,33 @@ class BrowserTool implements Tool {
 
       if (action == null) {
         return jsonEncode({'success': false, 'error': 'action is required'});
+      }
+
+      // Fail-closed sebelum sesi dibuka: path output eksplisit (screenshot/
+      // pdf) wajib di dalam workspace — tanpa ini tool bisa menulis file
+      // di path arbitrer host.
+      if (action == 'screenshot' || action == 'pdf') {
+        final explicitPath =
+            (arguments[action == 'screenshot' ? 'screenshot_path' : 'pdf_path']
+                    as String?)
+                ?.trim();
+        if (explicitPath != null && explicitPath.isNotEmpty) {
+          final ws = workspacePath?.trim() ?? '';
+          if (ws.isEmpty) {
+            return jsonEncode({
+              'success': false,
+              'error':
+                  'workspacePath wajib untuk path output eksplisit '
+                  '(fail-closed)',
+            });
+          }
+          if (PathSafety.resolveInRoot(ws, explicitPath) == null) {
+            return jsonEncode({
+              'success': false,
+              'error': 'path output di luar workspace (fail-closed)',
+            });
+          }
+        }
       }
 
       // Initialize session if needed
@@ -303,7 +334,12 @@ class BrowserTool implements Tool {
         final path = arguments['pdf_path'] as String?;
         final width = arguments['viewport_width'] as int?;
         final height = arguments['viewport_height'] as int?;
-        return await _generatePdf(path, width, height);
+        return await _generatePdf(
+          path,
+          width,
+          height,
+          workspacePath: workspacePath,
+        );
 
       case 'wait_for_selector':
         final selector = arguments['selector'] as String?;
@@ -361,70 +397,87 @@ class BrowserTool implements Tool {
     }
   }
 
+  /// JS expression selector di-escape via jsonEncode supaya selector
+  /// berisi kutipan tidak merusak sintaks JS (dievaluasi di halaman).
   Future<String> _clickElement(String selector) async {
     final js =
         '''
-      const element = document.querySelector('$selector');
+      const element = document.querySelector(${jsonEncode(selector)});
       if (!element) {
-        throw new Error('Element not found: $selector');
+        throw new Error('Element not found: ' + ${jsonEncode(selector)});
       }
       element.click();
-      return 'Clicked element: $selector';
+      return 'Clicked element: ' + ${jsonEncode(selector)};
     ''';
     return await _session!.evaluate(js);
   }
 
+  /// Teks di-escape penuh via jsonEncode (kutipan, backslash, newline).
   Future<String> _typeText(String selector, String text) async {
     final js =
         '''
-      const element = document.querySelector('$selector');
+      const element = document.querySelector(${jsonEncode(selector)});
       if (!element) {
-        throw new Error('Element not found: $selector');
+        throw new Error('Element not found: ' + ${jsonEncode(selector)});
       }
       element.focus();
-      element.value = '${text.replaceAll("'", "\\'")}';
+      element.value = ${jsonEncode(text)};
       element.dispatchEvent(new Event('input', { bubbles: true }));
       element.dispatchEvent(new Event('change', { bubbles: true }));
-      return 'Typed text into element: $selector';
+      return 'Typed text into element: ' + ${jsonEncode(selector)};
     ''';
     return await _session!.evaluate(js);
   }
 
-  Future<String> _fillForm(Map<String, dynamic> formData) async {
-    final jsEntries = formData.entries
-        .map(
-          (e) =>
-              "'{${e.key}}': '{${e.value.toString().replaceAll("'", "\\'")}}'",
-        )
-        .join(', ');
+  /// Selector `[name="..."]` dengan escape manual kutipan/backslash
+  /// (selektor atribut CSS, bukan identifier — CSS.escape tidak cukup).
+  static String _nameSelector(String name) {
+    final escaped = name.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+    return '[name="$escaped"]';
+  }
 
-    final js =
-        '''
-      const data = { $jsEntries };
+  /// Key/value form di-encode via jsonEncode; selector dibangun di sisi
+  /// Dart. Versi lama menyisipkan `{key}`/`{value}` literal + pemanggilan
+  /// querySelector multi-argumen (sintaks JS tidak valid) sehingga
+  /// fill_form tidak pernah mengisi apa pun.
+  static String fillFormJs(Map<String, dynamic> formData) {
+    final entries = formData.entries
+        .map((e) {
+          final sel = _nameSelector(e.key);
+          final combined = '$sel, input$sel, textarea$sel';
+          return '{ sel: ${jsonEncode(combined)}, '
+              'value: ${jsonEncode(e.value.toString())} }';
+        })
+        .join(', ');
+    return '''
+      const data = [ $entries ];
       let filledCount = 0;
-      for (const [name, value] of Object.entries(data)) {
-        const input = document.querySelector([name=`\${name}`], input[name=`\${name}`], textarea[name=`\${name}`]);
+      for (const entry of data) {
+        const input = document.querySelector(entry.sel);
         if (input) {
-          input.value = value;
+          input.value = entry.value;
           input.dispatchEvent(new Event('input', { bubbles: true }));
           input.dispatchEvent(new Event('change', { bubbles: true }));
           filledCount++;
         }
       }
-      return `Filled \${filledCount} form fields`;
+      return 'Filled ' + filledCount + ' form fields';
     ''';
-    return await _session!.evaluate(js);
+  }
+
+  Future<String> _fillForm(Map<String, dynamic> formData) async {
+    return await _session!.evaluate(fillFormJs(formData));
   }
 
   Future<String> _submitForm(String? selector) async {
     final js = selector != null
         ? '''
-          const form = document.querySelector('$selector');
+          const form = document.querySelector(${jsonEncode(selector)});
           if (!form || form.tagName !== 'FORM') {
-            throw new Error('Form not found: $selector');
+            throw new Error('Form not found: ' + ${jsonEncode(selector)});
           }
           form.submit();
-          return 'Form submitted: $selector';
+          return 'Form submitted: ' + ${jsonEncode(selector)};
         '''
         : '''
           const forms = document.querySelectorAll('form');
@@ -440,9 +493,9 @@ class BrowserTool implements Tool {
   Future<String> _extractElement(String selector) async {
     final js =
         '''
-      const element = document.querySelector('$selector');
+      const element = document.querySelector(${jsonEncode(selector)});
       if (!element) {
-        throw new Error('Element not found: $selector');
+        throw new Error('Element not found: ' + ${jsonEncode(selector)});
       }
       return {
         tagName: element.tagName,
@@ -459,7 +512,7 @@ class BrowserTool implements Tool {
   Future<String> _extractElements(String selector) async {
     final js =
         '''
-      const elements = document.querySelectorAll('$selector');
+      const elements = document.querySelectorAll(${jsonEncode(selector)});
       return Array.from(elements).map((el, index) => ({
         index: index,
         tagName: el.tagName,
@@ -468,6 +521,22 @@ class BrowserTool implements Tool {
       }));
     ''';
     return await _session!.evaluate(js);
+  }
+
+  /// Resolve path output eksplisit ke dalam workspace (fail-closed).
+  /// Melempar [ArgumentError] bila workspace tidak ada atau path di luar
+  /// root — dipanggil ulang di titik tulis sebagai lapis kedua setelah
+  /// validasi awal di execute().
+  static File _resolveOutputPath(String path, String? workspacePath) {
+    final ws = workspacePath?.trim() ?? '';
+    if (ws.isEmpty) {
+      throw ArgumentError('workspacePath wajib untuk path output eksplisit');
+    }
+    final resolved = PathSafety.resolveInRoot(ws, path);
+    if (resolved == null) {
+      throw ArgumentError('path output di luar workspace (fail-closed)');
+    }
+    return File(resolved);
   }
 
   Future<String> _takeScreenshot(
@@ -497,12 +566,13 @@ class BrowserTool implements Tool {
       throw StateError('Failed to capture screenshot');
     }
 
-    // Decode base64 and save if path is specified
+    // Decode base64 and save if path is specified (resolve fail-closed ke
+    // dalam workspace; validasi awal sudah dilakukan di execute()).
     final bytes = base64.decode(data);
     if (path != null) {
-      final file = File(path);
-      await file.create(recursive: true);
-      await file.writeAsBytes(bytes);
+      final resolved = _resolveOutputPath(path, workspacePath);
+      await resolved.create(recursive: true);
+      await resolved.writeAsBytes(bytes);
       return 'Screenshot saved to $path (${bytes.length} bytes)';
     }
 
@@ -537,7 +607,12 @@ class BrowserTool implements Tool {
     return jsonEncode(summary);
   }
 
-  Future<String> _generatePdf(String? path, int? width, int? height) async {
+  Future<String> _generatePdf(
+    String? path,
+    int? width,
+    int? height, {
+    String? workspacePath,
+  }) async {
     // Set viewport size if specified
     if (width != null && height != null) {
       await _session!.send('Emulation.setDeviceMetricsOverride', {
@@ -561,12 +636,13 @@ class BrowserTool implements Tool {
       throw StateError('Failed to generate PDF');
     }
 
-    // Decode base64 and save if path is specified
+    // Decode base64 and save if path is specified (resolve fail-closed ke
+    // dalam workspace; validasi awal sudah dilakukan di execute()).
     final bytes = base64.decode(data);
     if (path != null) {
-      final file = File(path);
-      await file.create(recursive: true);
-      await file.writeAsBytes(bytes);
+      final resolved = _resolveOutputPath(path, workspacePath);
+      await resolved.create(recursive: true);
+      await resolved.writeAsBytes(bytes);
       return 'PDF saved to $path (${bytes.length} bytes)';
     }
 
@@ -581,7 +657,7 @@ class BrowserTool implements Tool {
       try {
         final js =
             '''
-          const element = document.querySelector('$selector');
+          const element = document.querySelector(${jsonEncode(selector)});
           return element ? 'found' : 'not found';
         ''';
         final result = await _session!.evaluate(js);
@@ -589,7 +665,7 @@ class BrowserTool implements Tool {
           return 'Element $selector found';
         }
       } catch (e) {
-        // Element not found yet
+        // best-effort: elemen belum ada, dicoba lagi pada tick berikutnya
       }
 
       await Future.delayed(const Duration(milliseconds: 500));
