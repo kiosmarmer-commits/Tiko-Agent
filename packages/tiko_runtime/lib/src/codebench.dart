@@ -215,13 +215,42 @@ Future<CodebenchRunResult> runCodebenchProgram(
     final file = File('${dir.path}/main.dart');
     await file.writeAsString(code);
     final proc = await Process.start(Platform.executable, [file.path]);
-    final stdoutFuture = proc.stdout.transform(utf8.decoder).join();
-    final stderrFuture = proc.stderr.transform(utf8.decoder).join();
-    if (stdinInput.isNotEmpty) {
-      proc.stdin.write(stdinInput);
-      await proc.stdin.flush();
+    // Kumpulan via subscription (bukan join): kode peserta bisa menelurkan
+    // proses anak latar yang menahan pipa (EOF tak pernah datang) — data
+    // yang sudah masuk tetap terpakai dan harness tidak menggantung.
+    final stdoutBuf = StringBuffer();
+    final stderrBuf = StringBuffer();
+    final stdoutDone = Completer<void>();
+    final stderrDone = Completer<void>();
+    void completeStdout() {
+      if (!stdoutDone.isCompleted) stdoutDone.complete();
     }
-    await proc.stdin.close();
+
+    void completeStderr() {
+      if (!stderrDone.isCompleted) stderrDone.complete();
+    }
+
+    final stdoutSub = proc.stdout.transform(utf8.decoder).listen(
+          stdoutBuf.write,
+          onDone: completeStdout,
+          onError: (Object _) => completeStdout(),
+        );
+    final stderrSub = proc.stderr.transform(utf8.decoder).listen(
+          stderrBuf.write,
+          onDone: completeStderr,
+          onError: (Object _) => completeStderr(),
+        );
+    try {
+      if (stdinInput.isNotEmpty) {
+        proc.stdin.write(stdinInput);
+        await proc.stdin.flush();
+      }
+    } catch (_) {
+      // best-effort: program bisa exit sebelum membaca stdin (EPIPE) —
+      // eksekusi tetap dinilai dari exit code/output
+    }
+    unawaited(
+        proc.stdin.close().catchError((Object _) {}));
     var timedOut = false;
     final timer = Timer(timeout, () {
       timedOut = true;
@@ -229,8 +258,16 @@ Future<CodebenchRunResult> runCodebenchProgram(
     });
     final exitCode = await proc.exitCode;
     timer.cancel();
-    final out = await stdoutFuture;
-    final err = await stderrFuture;
+    // Batasi tunggu EOF: anak proses latar dari kode peserta bisa masih
+    // memegang pipa setelah proses utama di-SIGKILL.
+    await stdoutDone.future
+        .timeout(const Duration(seconds: 2), onTimeout: completeStdout);
+    await stderrDone.future
+        .timeout(const Duration(seconds: 2), onTimeout: completeStderr);
+    unawaited(stdoutSub.cancel());
+    unawaited(stderrSub.cancel());
+    final out = stdoutBuf.toString();
+    final err = stderrBuf.toString();
     if (timedOut) {
       return const CodebenchRunResult(
         exitCode: -1,

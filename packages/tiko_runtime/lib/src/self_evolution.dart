@@ -197,6 +197,10 @@ class TrajectoryLedger {
     await _appendPending();
   }
 
+  /// Rewrites the whole file from [_records] — dipakai bila record lama
+  /// berubah (mis. skor LLM judge) dan append biasa tidak cukup.
+  Future<void> persistAll() => _rewrite();
+
   Future<void> _appendPending() async {
     if (_pending.isEmpty) return;
     final f = File(path);
@@ -631,7 +635,14 @@ class SelfEvolutionEngine {
       _archiveSnapshots();
       final rolledBack = _recoverRegressed(day);
       final quarantined = _quarantineCollapsed(day, skip: rolledBack);
-      await _ledger.flush();
+      if (judged > 0) {
+        // Skor judge mengubah record lama yang sudah terpersist — append
+        // biasa tidak cukup; tulis ulang agar judgment selamat restart
+        // (budget judge tidak dihabiskan dua kali untuk record yang sama).
+        await _ledger.persistAll();
+      } else {
+        await _ledger.flush();
+      }
       _saveState();
       _events?.emit('evolution.consolidated', {
         'judged': judged,

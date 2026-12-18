@@ -179,6 +179,29 @@ void main() {
       await dir.delete(recursive: true);
     });
 
+    test('judge score survives engine restart (persistAll)', () async {
+      final dir = await Directory.systemTemp.createTemp('tiko_evo');
+      final engine = SelfEvolutionEngine(
+        dataDir: dir.path,
+        llmProvider: _StubLlm('SCORE: 0.40\nREASON: partially correct'),
+      );
+      await engine.recordTurn(
+        sessionId: 's1',
+        success: true,
+        feedback: false,
+      );
+      await engine.consolidate();
+      expect(engine.ledger.records.first.judgeScore, isNotNull);
+
+      final reloaded = SelfEvolutionEngine(
+        dataDir: dir.path,
+        llmProvider: _StubLlm('SCORE: 0.10\nREASON: harus tidak dipanggil ulang'),
+      );
+      final rec = reloaded.ledger.records.first;
+      expect(rec.judgeScore, closeTo(0.40, 0.001));
+      await dir.delete(recursive: true);
+    });
+
     test('unambiguous successful record is not judged', () async {
       final dir = await Directory.systemTemp.createTemp('tiko_evo');
       final engine = SelfEvolutionEngine(

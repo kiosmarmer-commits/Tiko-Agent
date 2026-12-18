@@ -279,12 +279,13 @@ class RoutineStore {
     await for (final entity in dir.list()) {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       try {
-        final json =
-            jsonDecode(await entity.readAsString()) as Map<String, dynamic>;
-        final recipe = RoutineRecipe.fromJson(json);
+        final decoded = jsonDecode(await entity.readAsString());
+        if (decoded is! Map<String, dynamic>) continue;
+        final recipe = RoutineRecipe.fromJson(decoded);
         if (recipe != null && recipe.isValidId) _recipes[recipe.id] = recipe;
-      } on FormatException {
-        // Skip file korup; jangan gagalkan seluruh store.
+      } catch (_) {
+        // Skip file korup/tak terbaca (JSON bukan map, rusak, atau IO error);
+        // jangan gagalkan seluruh store.
       }
     }
   }
