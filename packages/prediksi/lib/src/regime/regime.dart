@@ -219,12 +219,16 @@ class _Hmm2StateGauss {
     beta[t - 1][0] = beta[t - 1][1] = 1;
     for (var k = t - 2; k >= 0; k--) {
       final e0 = _g(x[k + 1], _mu0, _sd0), e1 = _g(x[k + 1], _mu1, _sd1);
+      // Skala beta dengan c[k+1] (Rabiner, scaled forward-backward): tanpa
+      // ini beta tak terkalibrasi terhadap alpha yang ter-skalakan, dan
+      // re-estimasi transisi (xi) salah bobot sepanjang deret → EM bias.
+      final skalaBeta = skala[k + 1] > 0 ? skala[k + 1] : 1.0;
       beta[k][0] = (_p00 * e0 * beta[k + 1][0] +
-              (1 - _p00) * e1 * beta[k + 1][1]) *
-          (skala[k + 1] > 0 ? 1 : 1);
+              (1 - _p00) * e1 * beta[k + 1][1]) /
+          skalaBeta;
       beta[k][1] = ((1 - _p11) * e0 * beta[k + 1][0] +
-              _p11 * e1 * beta[k + 1][1]) *
-          (skala[k + 1] > 0 ? 1 : 1);
+              _p11 * e1 * beta[k + 1][1]) /
+          skalaBeta;
     }
 
     for (var k = 0; k < t; k++) {

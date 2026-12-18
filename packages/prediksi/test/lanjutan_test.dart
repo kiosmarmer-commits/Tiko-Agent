@@ -54,6 +54,26 @@ void main() {
     expect(h.catatan, isNotEmpty);
   });
 
+  test('regime: HMM memisahkan cluster volatil di ekor deret', () {
+    final rnd = math.Random(7);
+    final out = <Candle>[];
+    var harga = 100.0;
+    for (var i = 0; i < 150; i++) {
+      final vol = i < 75 ? 0.002 : 0.03;
+      harga *= 1 + (rnd.nextDouble() - 0.5) * 2 * vol;
+      out.add(Candle(
+        waktu: DateTime.utc(2026, 1, 1).add(Duration(days: i)),
+        open: harga * 0.999,
+        high: harga * 1.004,
+        low: harga * 0.995,
+        close: harga,
+        volume: 1000,
+      ));
+    }
+    final h = const DeteksiRegime(jendelaVol: 20).analisis(out);
+    expect(h.volatilitas, 'tinggi');
+  });
+
   test('volatilitas: EWMA sigma positif + ramalan berikut', () {
     final e = Volatilitas.ewma(candleTren().map((c) => c.close).toList());
     expect(e.sigma, isNotEmpty);
