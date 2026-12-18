@@ -21,6 +21,7 @@
 | Cloud populer | `mistral`, `minimax`, `openrouter`, `deepseek`, `fireworks`, `novita`, `kimi`, `zai`, `alibaba`, `xiaomi_mimo` | Adapter HTTP native per vendor (API key via `env:VAR`) |
 | Cloud alternatif | `arcee`, `gmi`, `nebius`, `nous_portal`, `ai_gateway`, `langchain_gateway` | Gateway/router LLM pihak ketiga |
 | Katalog preset | `kilocode`, `tokenhub`, `tokenplan`, `ramprouter`, `opencode_zen`, `opencode_go`, `commandcode`, `actual` | Preset OpenAI-compat (PR #112) |
+| Router open source (self-hosted) | `9router`, `bifrost`, `portkey_gateway`, `agentgateway`, `new_api` | Router/gateway LLM open source di localhost — `9router` (20128), `bifrost` (8080, port juga dipakai `localai`/`mlx_lm`), `portkey_gateway` (8787), `agentgateway`/`new_api` (3000); `model` wajib diisi user (model tergantung upstream yang diaktifkan) |
 | Ensemble | `moa` | Mixture-of-Agents: `members: [..]` fan-out paralel, `strategy: majority\|ranker\|first` (docs/12 item 25) |
 
 Semua adapter HTTP mewarisi lapisan yang sama: circuit breaker, bounded error body, retry/backoff, usage token, dan image passthrough untuk provider vision (docs/12 fase 7–9). Daftar ringkas adapter juga tampil via `tiko models`/ModelDiscovery (OpenAI-compat `GET {base}/models`, Ollama `/api/tags`).

@@ -59,6 +59,42 @@ const Map<String, ProviderPreset> providerPresets = {
     contextLength: 128000,
   ),
 
+  // Router open source self-hosted (semua OpenAI-compat, tanpa
+  // defaultModel — model tergantung koneksi/upstream yang diaktifkan user,
+  // jadi config wajib mengisi `model`; fail-closed oleh validasi provider).
+  // 9Router: npm install -g 9router → dashboard + API di 20128.
+  '9router': ProviderPreset(
+    id: '9router',
+    baseUrl: 'http://127.0.0.1:20128/v1',
+    contextLength: 128000,
+  ),
+  // Bifrost (maximhq/bifrost): port 8080 juga dipakai localai/mlx_lm —
+  // sesuaikan type bila servernya ternyata yang lain.
+  'bifrost': ProviderPreset(
+    id: 'bifrost',
+    baseUrl: 'http://127.0.0.1:8080/v1',
+    contextLength: 128000,
+  ),
+  // Portkey AI Gateway (Portkey-AI/gateway): npx @portkey-ai/gateway → 8787.
+  'portkey_gateway': ProviderPreset(
+    id: 'portkey_gateway',
+    baseUrl: 'http://127.0.0.1:8787/v1',
+    contextLength: 128000,
+  ),
+  // agentgateway (agentgateway/agentgateway, Linux Foundation): trafik LLM
+  // port 3000 — port yang sama dipakai new-api, sesuaikan bila perlu.
+  'agentgateway': ProviderPreset(
+    id: 'agentgateway',
+    baseUrl: 'http://127.0.0.1:3000/v1',
+    contextLength: 128000,
+  ),
+  // New API (QuantumNous/new-api, fork aktif one-api): port 3000.
+  'new_api': ProviderPreset(
+    id: 'new_api',
+    baseUrl: 'http://127.0.0.1:3000/v1',
+    contextLength: 128000,
+  ),
+
   // Cloud first-party
   'openai': ProviderPreset(
     id: 'openai',
@@ -363,4 +399,3 @@ ProviderPreset? findProviderPreset(String id) {
 
 /// All preset ids accepted as `type:` values in config.
 Set<String> get providerPresetIds => providerPresets.keys.toSet();
-
