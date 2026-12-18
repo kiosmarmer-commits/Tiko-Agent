@@ -78,19 +78,31 @@ class SqliteVecIndex implements VectorIndex {
     final rows = db.select('SELECT id, dim, vector, meta_json FROM embeddings');
     final hits = <VectorHit>[];
     for (final r in rows) {
-      final blob = r['vector'] as Uint8List;
-      final dim = r['dim'] as int;
-      final vec = Float32List.view(blob.buffer, blob.offsetInBytes, dim);
-      final score = _cosine(query, vec);
-      Map<String, Object?> meta = {};
       try {
-        meta = Map<String, Object?>.from(
-          jsonDecode(r['meta_json'] as String? ?? '{}') as Map,
-        );
+        final blob = r['vector'] as Uint8List;
+        final dim = r['dim'] as int;
+        if (dim <= 0 ||
+            blob.length < dim * 4 ||
+            blob.offsetInBytes % 4 != 0) {
+          stderr.writeln(
+              'sqlite_vec_index: baris ${r['id']} blob ${blob.length} byte '
+              'tidak cocok dengan dim $dim, dilewati');
+          continue;
+        }
+        final vec = Float32List.view(blob.buffer, blob.offsetInBytes, dim);
+        final score = _cosine(query, vec);
+        Map<String, Object?> meta = {};
+        try {
+          meta = Map<String, Object?>.from(
+            jsonDecode(r['meta_json'] as String? ?? '{}') as Map,
+          );
+        } catch (e) {
+          stderr.writeln('sqlite_vec_index: meta_json korup dilewati: $e');
+        }
+        hits.add(VectorHit(id: r['id'] as String, score: score, meta: meta));
       } catch (e) {
-        stderr.writeln('sqlite_vec_index: meta_json korup dilewati: $e');
+        stderr.writeln('sqlite_vec_index: baris embeddings korup dilewati: $e');
       }
-      hits.add(VectorHit(id: r['id'] as String, score: score, meta: meta));
     }
     hits.sort((a, b) => b.score.compareTo(a.score));
     return hits.take(k).toList();
