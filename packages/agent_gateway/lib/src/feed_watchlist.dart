@@ -23,17 +23,13 @@ class FeedWatchEntry {
   final String url;
   final String addedAt;
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'url': url,
-        'added_at': addedAt,
-      };
+  Map<String, dynamic> toJson() => {'id': id, 'url': url, 'added_at': addedAt};
 
   static FeedWatchEntry fromJson(Map<String, dynamic> j) => FeedWatchEntry(
-        id: j['id']?.toString() ?? '',
-        url: j['url']?.toString() ?? '',
-        addedAt: j['added_at']?.toString() ?? '',
-      );
+    id: j['id']?.toString() ?? '',
+    url: j['url']?.toString() ?? '',
+    addedAt: j['added_at']?.toString() ?? '',
+  );
 }
 
 /// Registry watchlist feed (read + add + remove, persist JSON).
@@ -113,11 +109,22 @@ class FeedWatchlistRegistry {
   void _persist(List<FeedWatchEntry> entries) {
     final file = File(path);
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(jsonEncode({
-      'version': 1,
-      'feeds': [for (final e in entries) e.toJson()],
-    }));
+    // Tulis atomik via tmp + rename (pola store lain di repo): crash di
+    // tengah penulisan tidak boleh merusak watchlist yang sudah ada.
+    final tmp = File(
+      '$path.${DateTime.now().microsecondsSinceEpoch}.${_persistSeq++}.tmp',
+    );
+    tmp.writeAsStringSync(
+      jsonEncode({
+        'version': 1,
+        'feeds': [for (final e in entries) e.toJson()],
+      }),
+      flush: true,
+    );
+    tmp.renameSync(path);
   }
+
+  static int _persistSeq = 0;
 }
 
 /// Nama file watchlist default di bawah [dataDir].
