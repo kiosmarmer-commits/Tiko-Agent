@@ -150,6 +150,7 @@ providers:
     expect(summary['swebench_score'], isA<num>());
     expect(summary['tool_precision_rate'], 1.0);
     expect(summary['rag_recall_at_k'], isA<num>());
+    expect(summary['rag_combined_score'], isA<num>());
   });
 
   test('BENCH-2: markdown memuat header ketiga section', () async {
