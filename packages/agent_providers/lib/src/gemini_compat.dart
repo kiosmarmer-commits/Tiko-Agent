@@ -43,11 +43,13 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     final tracker = rateLimitTracker;
     if (tracker == null) return;
     try {
-      tracker.update(parseRateLimitHeaders(
-        headers,
-        provider: id,
-        clock: () => DateTime.now().microsecondsSinceEpoch / 1e6,
-      ));
+      tracker.update(
+        parseRateLimitHeaders(
+          headers,
+          provider: id,
+          clock: () => DateTime.now().microsecondsSinceEpoch / 1e6,
+        ),
+      );
     } catch (_) {} // best-effort
   }
 
@@ -62,11 +64,11 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
   );
 
   Uri _generateUri(String modelId, {required bool stream}) => Uri.parse(
-        '$baseUrl/models/'
-        '${Uri.encodeComponent(modelId)}'
-        '${stream ? ':streamGenerateContent?alt=sse&key=' : ':generateContent?key='}'
-        '$apiKey',
-      );
+    '$baseUrl/models/'
+    '${Uri.encodeComponent(modelId)}'
+    '${stream ? ':streamGenerateContent?alt=sse&key=' : ':generateContent?key='}'
+    '$apiKey',
+  );
 
   @override
   Stream<LlmEvent> chat(ChatRequest req) async* {
@@ -82,13 +84,13 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
   /// Salinan provider dengan model berbeda (paritas model picker
   /// OpenAiCompatProvider).
   GeminiProvider withModel(String model) => GeminiProvider(
-        apiKey: apiKey,
-        model: model,
-        embeddingModel: embeddingModel,
-        baseUrl: baseUrl,
-        httpClient: httpClient,
-        rateLimitTracker: rateLimitTracker,
-      );
+    apiKey: apiKey,
+    model: model,
+    embeddingModel: embeddingModel,
+    baseUrl: baseUrl,
+    httpClient: httpClient,
+    rateLimitTracker: rateLimitTracker,
+  );
 
   Map<String, dynamic> _buildBody(ChatRequest req) {
     final contents = <Map<String, dynamic>>[];
@@ -156,7 +158,9 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
       'contents': contents,
       if (system != null)
         'systemInstruction': {
-          'parts': [{'text': system}],
+          'parts': [
+            {'text': system},
+          ],
         },
       if (req.tools.isNotEmpty)
         'tools': [
@@ -202,6 +206,8 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
       yield* _parseCandidates(json);
       yield* _parseUsageMetadata(json);
       yield const LlmDone();
+    } catch (e) {
+      yield LlmError('Gemini respons tidak valid: $e');
     } finally {
       if (httpClient == null) client.close();
     }
@@ -258,10 +264,8 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
   ) async* {
     final client = httpClient ?? http.Client();
     try {
-      final request = http.Request(
-        'POST',
-        _generateUri(modelId, stream: true),
-      )..headers.addAll({'Content-Type': 'application/json'})
+      final request = http.Request('POST', _generateUri(modelId, stream: true))
+        ..headers.addAll({'Content-Type': 'application/json'})
         ..body = jsonEncode(body);
       final response = await client
           .send(request)
@@ -275,9 +279,10 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
         );
         return;
       }
-      await for (final chunk in response.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())) {
+      await for (final chunk
+          in response.stream
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())) {
         final line = chunk.trim();
         if (line.isEmpty || !line.startsWith('data:')) continue;
         try {
@@ -340,9 +345,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     try {
       final res = await client
           .get(
-            Uri.parse(
-              '$baseUrl/models?pageSize=1000&key=$apiKey',
-            ),
+            Uri.parse('$baseUrl/models?pageSize=1000&key=$apiKey'),
             headers: {'accept': 'application/json'},
           )
           .timeout(const Duration(seconds: 15));
@@ -351,9 +354,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
       final models = json['models'] as List<dynamic>?;
       return [
         for (final e in models ?? const [])
-          if (e is Map &&
-              e['name'] is String &&
-              _supportsGenerateContent(e))
+          if (e is Map && e['name'] is String && _supportsGenerateContent(e))
             (e['name'] as String).replaceFirst(RegExp('^models/'), ''),
       ];
     } catch (_) {
@@ -398,19 +399,19 @@ bool _supportsGenerateContent(dynamic entry) {
 /// `tool_config.function_calling_config` Gemini. Nama tool spesifik →
 /// mode ANY + `allowed_function_names`.
 Object? _geminiToolConfig(String choice) => switch (choice) {
-      'auto' => const {
-        'function_calling_config': {'mode': 'AUTO'},
-      },
-      'none' => const {
-        'function_calling_config': {'mode': 'NONE'},
-      },
-      'required' => const {
-        'function_calling_config': {'mode': 'ANY'},
-      },
-      final name => {
-        'function_calling_config': {
-          'mode': 'ANY',
-          'allowed_function_names': [name],
-        },
-      },
-    };
+  'auto' => const {
+    'function_calling_config': {'mode': 'AUTO'},
+  },
+  'none' => const {
+    'function_calling_config': {'mode': 'NONE'},
+  },
+  'required' => const {
+    'function_calling_config': {'mode': 'ANY'},
+  },
+  final name => {
+    'function_calling_config': {
+      'mode': 'ANY',
+      'allowed_function_names': [name],
+    },
+  },
+};

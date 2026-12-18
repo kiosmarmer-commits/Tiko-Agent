@@ -25,19 +25,20 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
   /// Salinan provider dengan model berbeda (Hermes-parity model picker)
   /// untuk pilihan model per-sesi hasil discovery `/api/tags`.
   OllamaNativeProvider withModel(String model) => OllamaNativeProvider(
-        id: id,
-        baseUrl: baseUrl,
-        model: model,
-        client: _client,
-      );
+    id: id,
+    baseUrl: baseUrl,
+    model: model,
+    client: _client,
+  );
 
   /// Live model discovery via `GET {base}/api/tags` (Hermes-parity
   /// `discover_models`). Kosong bila gagal (fail-open, mis. daemon Ollama
   /// belum jalan).
   @override
   Future<List<String>> discoverModels() async {
-    final base =
-        baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final base = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
     final client = _client ?? http.Client();
     try {
       final res = await client
@@ -117,6 +118,7 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
         }
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         yield* _emitMessage(json);
+        yield const LlmDone();
         return;
       }
 
@@ -136,9 +138,12 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
           yield* _emitMessage(json);
           if (json['done'] == true) break;
         } catch (e) {
-          stderr.writeln('ollama_native: baris stream tidak valid dilewati: $e');
+          stderr.writeln(
+            'ollama_native: baris stream tidak valid dilewati: $e',
+          );
         }
       }
+      yield const LlmDone();
     } catch (e) {
       yield LlmError(e.toString());
     } finally {
@@ -163,7 +168,9 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
           try {
             args = jsonDecode(a) as Map<String, dynamic>;
           } catch (e) {
-            stderr.writeln('ollama_native: arguments tool bukan JSON valid: $e');
+            stderr.writeln(
+              'ollama_native: arguments tool bukan JSON valid: $e',
+            );
           }
         } else if (a is Map) {
           args = Map<String, dynamic>.from(a);

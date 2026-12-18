@@ -29,11 +29,8 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
   String get id => 'minimax';
 
   @override
-  Capabilities get capabilities => const Capabilities(
-    toolCalling: true,
-    streaming: true,
-    maxContext: 32768,
-  );
+  Capabilities get capabilities =>
+      const Capabilities(toolCalling: true, streaming: true, maxContext: 32768);
 
   @override
   Future<List<double>> embed(String text) async => const [];
@@ -54,11 +51,7 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
         if (m.toolCalls != null && m.toolCalls!.isNotEmpty) {
           message['function_calls'] = [
             for (final tc in m.toolCalls!)
-              {
-                'id': tc.id,
-                'name': tc.name,
-                'arguments': jsonEncode(tc.args),
-              }
+              {'id': tc.id, 'name': tc.name, 'arguments': jsonEncode(tc.args)},
           ];
         }
         messages.add(message);
@@ -97,6 +90,7 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
       }
 
       // Parse streaming response
+      final toolBuf = <int, _ToolCallBuffer>{};
       final lines = res.body.split('\n');
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
@@ -116,18 +110,20 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
                 }
                 // Handle tool calls
                 if (delta.containsKey('function_calls')) {
-                  final toolCalls = delta['function_calls'] as List<dynamic>? ?? [];
+                  final toolCalls =
+                      delta['function_calls'] as List<dynamic>? ?? [];
+                  // Tool call streaming datang terfragmen antar chunk;
+                  // dikumpulkan per index lalu di-emit utuh sebelum LlmDone.
                   for (final tc in toolCalls) {
                     final tcMap = tc as Map<String, dynamic>;
-                    yield LlmToolCall(
-                      ToolCall(
-                        id: tcMap['id'] as String? ?? '',
-                        name: tcMap['name'] as String? ?? '',
-                        args: tcMap['arguments'] is String
-                            ? jsonDecode(tcMap['arguments'] as String)
-                            : (tcMap['arguments'] as Map<String, dynamic>? ?? {}),
-                      ),
+                    final idx = (tcMap['index'] as num?)?.toInt() ?? 0;
+                    final buf = toolBuf.putIfAbsent(
+                      idx,
+                      () => _ToolCallBuffer(),
                     );
+                    buf.id = (tcMap['id'] as String?) ?? buf.id;
+                    buf.name = (tcMap['name'] as String?) ?? buf.name;
+                    buf.arguments.write((tcMap['arguments'] as String?) ?? '');
                   }
                 }
               }
@@ -139,7 +135,20 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
       }
 
       // Note: Usage is typically sent in the final chunk
+      for (final buf in toolBuf.values) {
+        Map<String, dynamic> args;
+        try {
+          args = buf.arguments.isEmpty
+              ? <String, dynamic>{}
+              : jsonDecode(buf.arguments.toString()) as Map<String, dynamic>;
+        } catch (_) {
+          args = {'_raw': buf.arguments.toString()};
+        }
+        yield LlmToolCall(ToolCall(id: buf.id, name: buf.name, args: args));
+      }
+
       yield const LlmUsage(TokenUsage(prompt: 0, completion: 0, total: 0));
+      yield const LlmDone();
     } catch (e) {
       yield LlmError('MiniMax error: $e', code: 'network_error');
     } finally {
@@ -188,9 +197,7 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
       final res = await client
           .get(
             Uri.parse('$baseUrl/v1/models'),
-            headers: {
-              'Authorization': 'Bearer $apiKey',
-            },
+            headers: {'Authorization': 'Bearer $apiKey'},
           )
           .timeout(requestTimeout);
 
@@ -200,9 +207,19 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
 
       final json = jsonDecode(res.body) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>? ?? [];
-      return data.map((m) => (m as Map<String, dynamic>)['id'] as String).toList();
+      return data
+          .map((m) => (m as Map<String, dynamic>)['id'] as String)
+          .toList();
     } finally {
       if (httpClient == null) client.close();
     }
   }
+}
+
+/// Akumulator fragmen tool call streaming per index chunk (tool call
+/// streaming datang terpotong antar chunk SSE).
+final class _ToolCallBuffer {
+  String id = '';
+  String name = '';
+  final StringBuffer arguments = StringBuffer();
 }

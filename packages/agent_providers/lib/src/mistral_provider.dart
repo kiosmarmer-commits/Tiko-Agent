@@ -94,6 +94,7 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
       }
 
       // Parse streaming response
+      final toolBuf = <int, _ToolCallBuffer>{};
       final lines = res.body.split('\n');
       var promptTokens = 0;
       var completionTokens = 0;
@@ -130,22 +131,23 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
                 // Handle tool calls
                 if (delta.containsKey('tool_calls')) {
                   final toolCalls = delta['tool_calls'] as List<dynamic>? ?? [];
+                  // Tool call streaming datang terfragmen antar chunk (id/name
+                  // di chunk pertama, arguments terpotong di chunk berikutnya);
+                  // dikumpulkan per index lalu di-emit utuh sebelum LlmDone.
                   for (final tc in toolCalls) {
                     final tcMap = tc as Map<String, dynamic>;
+                    final idx = (tcMap['index'] as num?)?.toInt() ?? 0;
                     final function = tcMap['function'] as Map<String, dynamic>?;
-                    if (function != null) {
-                      yield LlmToolCall(
-                        ToolCall(
-                          id: tcMap['id'] as String? ?? '',
-                          name: function['name'] as String? ?? '',
-                          args: function['arguments'] is String
-                              ? jsonDecode(function['arguments'] as String)
-                              : (function['arguments']
-                                        as Map<String, dynamic>? ??
-                                    {}),
-                        ),
-                      );
-                    }
+                    if (function == null) continue;
+                    final buf = toolBuf.putIfAbsent(
+                      idx,
+                      () => _ToolCallBuffer(),
+                    );
+                    buf.id = (tcMap['id'] as String?) ?? buf.id;
+                    buf.name = (function['name'] as String?) ?? buf.name;
+                    buf.arguments.write(
+                      (function['arguments'] as String?) ?? '',
+                    );
                   }
                 }
               }
@@ -154,6 +156,18 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
             yield LlmError('Mistral parse error: $e', code: 'parse_error');
           }
         }
+      }
+
+      for (final buf in toolBuf.values) {
+        Map<String, dynamic> args;
+        try {
+          args = buf.arguments.isEmpty
+              ? <String, dynamic>{}
+              : jsonDecode(buf.arguments.toString()) as Map<String, dynamic>;
+        } catch (_) {
+          args = {'_raw': buf.arguments.toString()};
+        }
+        yield LlmToolCall(ToolCall(id: buf.id, name: buf.name, args: args));
       }
 
       if (hasUsage) {
@@ -167,6 +181,7 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
           ),
         );
       }
+      yield const LlmDone();
     } catch (e) {
       yield LlmError('Mistral error: $e', code: 'network_error');
     } finally {
@@ -218,4 +233,12 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
       if (httpClient == null) client.close();
     }
   }
+}
+
+/// Akumulator fragmen tool call streaming per index chunk (tool call
+/// streaming datang terpotong antar chunk SSE).
+final class _ToolCallBuffer {
+  String id = '';
+  String name = '';
+  final StringBuffer arguments = StringBuffer();
 }
