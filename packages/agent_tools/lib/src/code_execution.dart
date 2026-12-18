@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
@@ -14,6 +15,76 @@ String _generateId({int length = 32}) {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
   final random = Random.secure();
   return List.generate(length, (_) => chars[random.nextInt(chars.length)]).join();
+}
+
+/// Process.run dengan timeout yang membunuh proses anak. `.timeout()` di
+/// [Process.run] hanya mengabaikan future — proses yang hang tetap jalan
+/// (orphan) di host/docker setelah tool melaporkan timeout. Kembalikan
+/// `(result, timedOut)`; hasil palsu `-1` saat timeout (output parsial
+/// dibuang, selaras perilaku lama).
+Future<(ProcessResult, bool)> _runProcessWithTimeout(
+  String executable,
+  List<String> args, {
+  String? workingDirectory,
+  Map<String, String>? environment,
+  required Duration timeout,
+}) async {
+  final process = await Process.start(
+    executable,
+    args,
+    workingDirectory: workingDirectory,
+    environment: environment,
+  );
+  var timedOut = false;
+  final stdoutBuf = BytesBuilder();
+  final stderrBuf = BytesBuilder();
+  final stdoutDone = Completer<void>();
+  final stderrDone = Completer<void>();
+  void completeWhenPending(Completer<void> c) {
+    if (!c.isCompleted) c.complete();
+  }
+
+  final stdoutSub = process.stdout.listen(
+    stdoutBuf.add,
+    onDone: () => completeWhenPending(stdoutDone),
+    onError: (Object _) => completeWhenPending(stdoutDone),
+    cancelOnError: true,
+  );
+  final stderrSub = process.stderr.listen(
+    stderrBuf.add,
+    onDone: () => completeWhenPending(stderrDone),
+    onError: (Object _) => completeWhenPending(stderrDone),
+    cancelOnError: true,
+  );
+  final killTimer = Timer(timeout, () {
+    timedOut = true;
+    process.kill(ProcessSignal.sigkill);
+    // Proses cucu (mis. `sleep` di bawah `sh -c`) bisa masih memegang
+    // pipa stdout/stderr — EOF tak pernah datang. Paksa selesai.
+    unawaited(stdoutSub.cancel());
+    unawaited(stderrSub.cancel());
+    completeWhenPending(stdoutDone);
+    completeWhenPending(stderrDone);
+  });
+  try {
+    final exitCode = await process.exitCode;
+    await Future.wait([stdoutDone.future, stderrDone.future]);
+    if (timedOut) {
+      return (ProcessResult(-1, -1, '', ''), true);
+    }
+    final decode = const Utf8Codec(allowMalformed: true);
+    return (
+      ProcessResult(
+        process.pid,
+        exitCode,
+        decode.decode(stdoutBuf.takeBytes()),
+        decode.decode(stderrBuf.takeBytes()),
+      ),
+      false,
+    );
+  } finally {
+    killTimer.cancel();
+  }
 }
 
 /// Supported programming languages for code execution (F8.3 polyglot).
@@ -339,15 +410,19 @@ class LocalCodeExecutionProvider implements CodeExecutionProvider {
     try {
       final template = spec.compileCmd ?? spec.runCmd;
       final cmd = template!.replaceAll('{file}', absPath);
-      final result = await Process.run(
+      final (result, timedOut) = await _runProcessWithTimeout(
         'sh',
         ['-c', cmd],
         workingDirectory: tempDir.path,
         environment: env,
-      ).timeout(
-        timeout ?? Duration(seconds: config.timeoutSeconds),
-        onTimeout: () => ProcessResult(-1, -1, '', ''),
+        timeout: timeout ?? Duration(seconds: config.timeoutSeconds),
       );
+      if (timedOut) {
+        return await fail(
+          'eksekusi melebihi batas waktu '
+          '${(timeout ?? Duration(seconds: config.timeoutSeconds)).inSeconds} detik',
+        );
+      }
       var output = result.stdout.toString();
       var error = result.stderr.toString();
       if (output.length > config.maxOutputBytes) {
@@ -402,50 +477,50 @@ class LocalCodeExecutionProvider implements CodeExecutionProvider {
       await tempFile.writeAsString(code);
 
       try {
-        var timedOut = false;
         final ProcessResult result;
+        final timeoutDur = timeout ?? Duration(seconds: config.timeoutSeconds);
         if (language.needsCompile) {
           // Compile-then-run in one step, cwd = temp dir so the binary
           // never lands in the workspace.
-          result = await Process.run(
+          final (runResult, timedOut) = await _runProcessWithTimeout(
             'sh',
             ['-c', language.compileAndRun(p.basename(tempFile.path))],
             workingDirectory: tempDir.path,
             environment: env,
-          ).timeout(
-            timeout ?? Duration(seconds: config.timeoutSeconds),
-            onTimeout: () {
-              timedOut = true;
-              return ProcessResult(-1, -1, '', '');
-            },
+            timeout: timeoutDur,
           );
+          if (timedOut) {
+            return CodeExecutionResult(
+              success: false,
+              error:
+                  'Execution timed out after ${timeoutDur.inSeconds} seconds',
+              exitCode: -1,
+              executionTimeMs: stopwatch.elapsedMilliseconds,
+            );
+          }
+          result = runResult;
         } else {
           final args = language.runArgv(tempFile.path);
-          result = await Process.run(
+          final (runResult, timedOut) = await _runProcessWithTimeout(
             args.first,
             args.skip(1).toList(),
             workingDirectory: workingDirectory,
             environment: env,
-          ).timeout(
-            timeout ?? Duration(seconds: config.timeoutSeconds),
-            onTimeout: () {
-              timedOut = true;
-              return ProcessResult(-1, -1, '', '');
-            },
+            timeout: timeoutDur,
           );
+          if (timedOut) {
+            return CodeExecutionResult(
+              success: false,
+              error:
+                  'Execution timed out after ${timeoutDur.inSeconds} seconds',
+              exitCode: -1,
+              executionTimeMs: stopwatch.elapsedMilliseconds,
+            );
+          }
+          result = runResult;
         }
 
         final executionTimeMs = stopwatch.elapsedMilliseconds;
-        
-        // Check for timeout
-        if (timedOut) {
-          return CodeExecutionResult(
-            success: false,
-            error: 'Execution timed out after ${config.timeoutSeconds} seconds',
-            exitCode: -1,
-            executionTimeMs: executionTimeMs,
-          );
-        }
 
         // Truncate output if too large
       String output = result.stdout.toString();
@@ -680,11 +755,27 @@ class DockerCodeExecutionProvider implements CodeExecutionProvider {
           dockerArgs.addAll(['-e', '${entry.key}=${entry.value}']);
         }
       }
+      // Nama container unik agar bisa di-force-remove saat timeout — kill
+      // CLI docker saja membiarkan container jalan terus.
+      final containerName = 'tiko_exec_${_generateId(length: 12)}';
+      dockerArgs.addAll(['--name', containerName]);
       dockerArgs.addAll([spec.dockerImage!, 'sh', '-c', cmd]);
-      final result = await Process.run('docker', dockerArgs).timeout(
-        timeout ?? Duration(seconds: config.timeoutSeconds),
-        onTimeout: () => ProcessResult(-1, -1, '', ''),
+      final (result, timedOut) = await _runProcessWithTimeout(
+        'docker',
+        dockerArgs,
+        timeout: timeout ?? Duration(seconds: config.timeoutSeconds),
       );
+      if (timedOut) {
+        try {
+          await Process.run('docker', ['rm', '-f', containerName]);
+        } catch (_) {
+          // best-effort: pembersihan container gagal saat timeout
+        }
+        return await fail(
+          'eksekusi melebihi batas waktu '
+          '${(timeout ?? Duration(seconds: config.timeoutSeconds)).inSeconds} detik',
+        );
+      }
       var output = result.stdout.toString();
       var error = result.stderr.toString();
       if (output.length > config.maxOutputBytes) {
@@ -769,16 +860,32 @@ class DockerCodeExecutionProvider implements CodeExecutionProvider {
           ExecutionLanguage.go => 'go run $mounted',
           _ => language.compileAndRun(p.basename(mounted)),
         };
+        // Nama container unik agar bisa di-force-remove saat timeout — kill
+        // CLI docker saja membiarkan container jalan terus.
+        final containerName = 'tiko_exec_${_generateId(length: 12)}';
+        dockerArgs.addAll(['--name', containerName]);
         dockerArgs.add(image);
         dockerArgs.addAll(['sh', '-c', command]);
 
-        final result = await Process.run(
+        final (result, timedOut) = await _runProcessWithTimeout(
           'docker',
           dockerArgs,
-        ).timeout(
-          timeout ?? Duration(seconds: config.timeoutSeconds),
-          onTimeout: () => ProcessResult(-1, -1, '', ''),
+          timeout: timeout ?? Duration(seconds: config.timeoutSeconds),
         );
+        if (timedOut) {
+          try {
+            await Process.run('docker', ['rm', '-f', containerName]);
+          } catch (_) {
+            // best-effort: pembersihan container gagal saat timeout
+          }
+          return CodeExecutionResult(
+            success: false,
+            error:
+                'Execution timed out after ${(timeout ?? Duration(seconds: config.timeoutSeconds)).inSeconds} seconds',
+            exitCode: -1,
+            executionTimeMs: stopwatch.elapsedMilliseconds,
+          );
+        }
 
         final executionTimeMs = stopwatch.elapsedMilliseconds;
         
@@ -1009,8 +1116,12 @@ class CodeExecutionTool implements Tool {
         );
       }
 
-      // Parse timeout
-      final timeout = args['timeout'] as int? ?? config.timeoutSeconds;
+      // Parse timeout — nilai dari model dibatasi 1..300 detik sesuai
+      // schema agar tidak bisa menahan worker berhari-hari.
+      final requestedTimeout = args['timeout'] as int? ?? config.timeoutSeconds;
+      final timeout = requestedTimeout < 1
+          ? 1
+          : (requestedTimeout > 300 ? 300 : requestedTimeout);
       
       // Parse working directory
       final workDir = args['workingDirectory'] as String? ?? workingDirectory;

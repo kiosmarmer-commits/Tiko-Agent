@@ -512,7 +512,7 @@ class StdioMcpClient implements McpTransport, McpCapabilityServer {
       throw StateError('MCP tool is not allowlisted: $name');
     }
     final progressToken = 'tiko-progress-$_nextId';
-    _progressBuffers[progressToken] = StringBuffer();
+    final progressBuffer = _progressBuffers[progressToken] = StringBuffer();
     Map<String, dynamic> res;
     try {
       res = await request('tools/call', {
@@ -520,11 +520,15 @@ class StdioMcpClient implements McpTransport, McpCapabilityServer {
         'arguments': arguments,
         '_meta': {'progressToken': progressToken},
       });
-    } finally {
-      // Beri kesempatan notifikasi in-flight terbaca lalu rilis buffer.
+      // Beri kesempatan notifikasi in-flight terbaca sebelum dibaca.
       await Future<void>.delayed(const Duration(milliseconds: 10));
+    } finally {
+      // Rilis buffer di jalur sukses maupun error — tanpa ini, tiap
+      // tools/call yang gagal (timeout, server mati) meninggalkan
+      // StringBuffer yang tak pernah dibersihkan (bocor memori).
+      _progressBuffers.remove(progressToken);
     }
-    final progressText = _progressBuffers.remove(progressToken)?.toString();
+    final progressText = progressBuffer.toString();
     final structured = res['structuredContent'];
     if (structured != null && structured is! Map) {
       throw const FormatException('invalid MCP structuredContent');
@@ -559,7 +563,7 @@ class StdioMcpClient implements McpTransport, McpCapabilityServer {
     }
     final body = texts.join('\n');
     final progressSuffix =
-        (progressText == null || progressText.isEmpty) ? '' : '\n[progress] $progressText';
+        progressText.isEmpty ? '' : '\n[progress] $progressText';
     if (res['isError'] == true) {
       return McpCallResult(text: 'MCP error: $body$progressSuffix');
     }
