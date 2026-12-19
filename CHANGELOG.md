@@ -13,6 +13,14 @@ wajib.
 
 ### Added
 
+- **Perbaikan wiring GUI lanjutan**: snapshot provider kini menggabungkan
+  dedicated presets endpoint dengan fallback, snapshot plugin menggabungkan
+  MCP health saat admin refresh dengan fallback, dan TLS Security memiliki
+  alur konfirmasi serta unduhan aman untuk profil iOS gabungan melalui
+  `POST /v1/tls/clients/mobileconfig` dengan kunci ARB `id`/`en` untuk string
+  barunya. Isi plist tidak disimpan di state, ditampilkan, atau disalin. Test
+  repository/API client/widget ditambahkan;
+  verifikasi Flutter tetap memerlukan SDK/CI dan QA perangkat nyata.
 - **Wiring dan dokumentasi menyeluruh (docs/00, docs/63)**: A2UI host
   create/update dengan snapshot restart-safe dan cleanup state, Kanban REST
   mutations beserta kontrol Flutter ter-lokalization, STT multi-provider dengan

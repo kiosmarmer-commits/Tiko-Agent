@@ -71,6 +71,19 @@ void main() {
     expect(presets.firstWhere((p) => p.id == 'openai').defaultModel, 'gpt-4o');
   });
 
+  test('providerConfig() memakai preset endpoint khusus', () async {
+    fake.configPresetsEmpty = true;
+    final snap = await repo.providerConfig();
+    expect(snap.presets.map((p) => p.id), containsAll(['openai', 'deepseek']));
+  });
+
+  test('providerConfig() fallback ke preset snapshot bila endpoint gagal',
+      () async {
+    fake.presetsEndpointUnavailable = true;
+    final snap = await repo.providerConfig();
+    expect(snap.presets.map((p) => p.id), contains('openai'));
+  });
+
   test('reloadProviders() POST endpoint hot-reload', () async {
     final result = await repo.reloadProviders();
     expect(result['ok'], isTrue);
@@ -87,6 +100,8 @@ void main() {
 class _ApiServer {
   HttpServer? _server;
   bool notImplemented = false;
+  bool configPresetsEmpty = false;
+  bool presetsEndpointUnavailable = false;
   String lastUpsertPath = '';
   Map<String, dynamic> lastUpsertBody = {};
   String lastDeletePath = '';
@@ -124,18 +139,20 @@ class _ApiServer {
                 'secret_present': true,
               },
             ],
-            'presets': [
-              {
-                'id': 'openai',
-                'base_url': 'https://api.openai.com/v1',
-                'default_model': 'gpt-4o',
-              },
-              {
-                'id': 'deepseek',
-                'base_url': 'https://api.deepseek.com/v1',
-                'default_model': 'deepseek-chat',
-              },
-            ],
+            'presets': configPresetsEmpty
+                ? <Map<String, dynamic>>[]
+                : [
+                    {
+                      'id': 'openai',
+                      'base_url': 'https://api.openai.com/v1',
+                      'default_model': 'gpt-4o',
+                    },
+                    {
+                      'id': 'deepseek',
+                      'base_url': 'https://api.deepseek.com/v1',
+                      'default_model': 'deepseek-chat',
+                    },
+                  ],
           }));
         } else if (path == '/v1/providers/config' && method == 'POST') {
           lastUpsertPath = path;
@@ -170,20 +187,28 @@ class _ApiServer {
             'restart_required': false,
           }));
         } else if (path == '/v1/providers/presets' && method == 'GET') {
-          req.response.write(jsonEncode(<String, dynamic>{
-            'presets': [
-              {
-                'id': 'openai',
-                'base_url': 'https://api.openai.com/v1',
-                'default_model': 'gpt-4o',
-              },
-              {
-                'id': 'deepseek',
-                'base_url': 'https://api.deepseek.com/v1',
-                'default_model': 'deepseek-chat',
-              },
-            ],
-          }));
+          if (presetsEndpointUnavailable) {
+            req.response.statusCode = 501;
+            req.response.write(jsonEncode(<String, dynamic>{
+              'ok': false,
+              'error': 'presets unavailable',
+            }));
+          } else {
+            req.response.write(jsonEncode(<String, dynamic>{
+              'presets': [
+                {
+                  'id': 'openai',
+                  'base_url': 'https://api.openai.com/v1',
+                  'default_model': 'gpt-4o',
+                },
+                {
+                  'id': 'deepseek',
+                  'base_url': 'https://api.deepseek.com/v1',
+                  'default_model': 'deepseek-chat',
+                },
+              ],
+            }));
+          }
         } else {
           req.response.statusCode = 404;
           req.response

@@ -4421,5 +4421,21 @@
   "deviceAuthToken": "Token sesi (jangan dibagikan)",
   "@deviceAuthToken": {},
   "deviceAuthCopyToken": "Salin token",
-  "@deviceAuthCopyToken": {}
+  "@deviceAuthCopyToken": {},
+  "tlsMobileconfigDialogTitle": "Unduh profil iOS klien?",
+  "@tlsMobileconfigDialogTitle": {},
+  "tlsMobileconfigDialogWarning": "Profil berisi root CA dan identitas klien (private key). Simpan file hanya di perangkat yang dipercaya.",
+  "@tlsMobileconfigDialogWarning": {},
+  "tlsMobileconfigConfirm": "Unduh profil",
+  "@tlsMobileconfigConfirm": {},
+  "tlsMobileconfigButton": "Profil iOS + sertifikat klien",
+  "@tlsMobileconfigButton": {},
+  "tlsMobileconfigPreparing": "Mempersiapkan...",
+  "@tlsMobileconfigPreparing": {},
+  "tlsMobileconfigDownloadStarted": "Unduhan profil iOS dimulai.",
+  "@tlsMobileconfigDownloadStarted": {},
+  "tlsMobileconfigSaved": "Profil iOS disimpan.",
+  "@tlsMobileconfigSaved": {},
+  "tlsMobileconfigError": "Gagal menerbitkan profil iOS. Periksa koneksi dan konfigurasi TLS.",
+  "@tlsMobileconfigError": {}
 }

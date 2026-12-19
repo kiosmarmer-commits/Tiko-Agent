@@ -5152,4 +5152,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceAuthCopyToken => "Copy token";
+
+  @override
+  String get tlsMobileconfigDialogTitle => "Download client iOS profile?";
+
+  @override
+  String get tlsMobileconfigDialogWarning => "The profile contains the root CA and client identity (private key). Save the file only on trusted devices.";
+
+  @override
+  String get tlsMobileconfigConfirm => "Download profile";
+
+  @override
+  String get tlsMobileconfigButton => "iOS profile + client certificate";
+
+  @override
+  String get tlsMobileconfigPreparing => "Preparing...";
+
+  @override
+  String get tlsMobileconfigDownloadStarted => "iOS profile download started.";
+
+  @override
+  String get tlsMobileconfigSaved => "iOS profile saved.";
+
+  @override
+  String get tlsMobileconfigError => "Failed to issue the iOS profile. Check the connection and TLS configuration.";
 }

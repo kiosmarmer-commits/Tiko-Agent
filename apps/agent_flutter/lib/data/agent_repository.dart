@@ -639,8 +639,21 @@ class HttpAgentRepository implements AgentRepository {
       );
 
   @override
-  Future<ProviderConfigSnapshot> providerConfig() async =>
-      ProviderConfigSnapshot.fromMap(await _guard(_client.fetchProviderConfig));
+  Future<ProviderConfigSnapshot> providerConfig() async {
+    final snapshot = ProviderConfigSnapshot.fromMap(
+      await _guard(_client.fetchProviderConfig),
+    );
+    try {
+      final presets = await providerPresets();
+      return ProviderConfigSnapshot(
+        defaultId: snapshot.defaultId,
+        providers: snapshot.providers,
+        presets: presets,
+      );
+    } catch (_) {
+      return snapshot;
+    }
+  }
 
   @override
   Future<Map<String, dynamic>> upsertProviderConfig(
@@ -721,8 +734,22 @@ class HttpAgentRepository implements AgentRepository {
       _guard(() => _client.previewMcpRegistry(body));
 
   @override
-  Future<PluginsToolsSnapshot> pluginsTools() async =>
-      PluginsToolsSnapshot.fromMap(await _guard(_client.fetchPlugins));
+  Future<PluginsToolsSnapshot> pluginsTools() async {
+    final snapshot = PluginsToolsSnapshot.fromMap(
+      await _guard(_client.fetchPlugins),
+    );
+    try {
+      final health = await mcpHealth();
+      return PluginsToolsSnapshot(
+        plugins: snapshot.plugins,
+        tools: snapshot.tools,
+        events: snapshot.events,
+        mcp: health,
+      );
+    } catch (_) {
+      return snapshot;
+    }
+  }
 
   @override
   Future<String> setPluginConsent(String plugin, String action) async {

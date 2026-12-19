@@ -1400,6 +1400,36 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  Future<String> fetchClientMobileConfig(
+    String deviceId, {
+    String password = '',
+    int days = 365,
+  }) async {
+    final safeDeviceId = deviceId.trim();
+    if (safeDeviceId.isEmpty) {
+      throw ArgumentError.value(deviceId, 'deviceId', 'must not be empty');
+    }
+    if (days < 1 || days > 3650) {
+      throw ArgumentError.value(days, 'days', 'must be between 1 and 3650');
+    }
+    final res = await _http
+        .post(
+          _u('/v1/tls/clients/mobileconfig'),
+          headers: _headers,
+          body: jsonEncode({
+            'device_id': safeDeviceId,
+            if (password.isNotEmpty) 'password': password,
+            'days': days,
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    _throwIf(res, 'tls client mobileconfig');
+    if (res.body.isEmpty) {
+      throw StateError('empty TLS client mobileconfig response');
+    }
+    return res.body;
+  }
+
   /// Audit query browser (GUI-P1-11): GET /v1/audit dengan filter via
   /// query string (tool/session/risk/verdict/taint/since/until/limit/offset).
   Future<Map<String, dynamic>> queryAudit(Map<String, String> query) async {

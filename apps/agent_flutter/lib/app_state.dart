@@ -2301,6 +2301,13 @@ class _AgentAppState extends State<AgentApp> {
           onInstallTrustedCa: () => client.installTrustedCa(),
           onIssueClientCert: (String deviceId, {String password = ''}) =>
               client.issueClientCert(deviceId, password: password),
+          onIssueClientMobileConfig:
+              (String deviceId, {String password = '', int days = 365}) =>
+                  client.fetchClientMobileConfig(
+                    deviceId,
+                    password: password,
+                    days: days,
+                  ),
           tlsCaUrl: client.tlsCaUrl,
           tlsMobileconfigUrl: client.tlsMobileconfigUrl,
         );

@@ -43,6 +43,15 @@ StateError → 502). Profil root-CA-only `GET /v1/tls/mobileconfig` tetap
 publik/pra-trust seperti docs/83. Wiring agentd lewat provider
 `clientMobileConfigProvider`.
 
+Wiring GUI Flutter (source; verifikasi Flutter/device QA tetap host-only):
+`AgentApiClient.fetchClientMobileConfig` mengirim body ter-encode JSON dan
+mengembalikan response plist mentah tanpa `jsonDecode`; `SecurityPage` dan
+`TlsStatusCard` meneruskan callback dari `app_state`. Tombol profil klien
+meminta konfirmasi, memvalidasi `device_id`, lalu memanggil helper unduhan
+web/IO. Isi profil tidak disimpan di state, ditampilkan, atau disalin; error
+endpoint sensitif ditampilkan sebagai pesan generik. Test API client dan widget
+telah ditambahkan untuk path ini.
+
 ### 2.2 Fallback Linux non-Debian di `_installTrustedCa`
 
 `apps/agentd/bin/agentd.dart`: jalur Linux kini mencoba

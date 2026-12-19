@@ -44,6 +44,23 @@ void main() {
       expect(snap.events.single.plugin, 'weather-pro');
     });
 
+    test('pluginsTools() merge health endpoint khusus', () async {
+      fake.mcpHealthOverride = true;
+      final snap = await repo.pluginsTools();
+      expect(snap.plugins.length, 2);
+      expect(snap.mcp?.started, isFalse);
+      expect(snap.mcp?.loader.single['id'], 'health-only');
+      expect(snap.mcp?.loader.single['status'], 'failed');
+    });
+
+    test('pluginsTools() fallback ke MCP snapshot bila health gagal', () async {
+      fake.mcpHealthUnavailable = true;
+      final snap = await repo.pluginsTools();
+      expect(snap.mcp?.started, isTrue);
+      expect(snap.mcp?.configured.single.id, 'fs-mcp');
+      expect(snap.mcp?.loader.single['status'], 'ready');
+    });
+
     test('setPluginConsent() POST body plugin + action', () async {
       final message = await repo.setPluginConsent('weather-pro', 'grant');
       expect(fake.lastConsentPath, '/v1/plugins/consent');
@@ -78,6 +95,8 @@ class _ApiServer {
   Map<String, dynamic> lastConsentBody = {};
   String lastConsentPath = '';
   String lastAuthHeader = '';
+  bool mcpHealthOverride = false;
+  bool mcpHealthUnavailable = false;
   Map<String, String> consents = {'memory-secretary': 'memory.write'};
 
   Future<String> start() async {
@@ -156,6 +175,28 @@ class _ApiServer {
               ],
             },
           }));
+        } else if (path == '/v1/mcp/health' && method == 'GET') {
+          if (mcpHealthUnavailable) {
+            req.response.statusCode = 501;
+            req.response.write(jsonEncode(<String, dynamic>{
+              'ok': false,
+              'error': 'mcp health unavailable',
+            }));
+          } else if (mcpHealthOverride) {
+            req.response.write(jsonEncode(<String, dynamic>{
+              'started': false,
+              'configured': <Map<String, dynamic>>[],
+              'loader': [
+                {'id': 'health-only', 'status': 'failed'},
+              ],
+            }));
+          } else {
+            req.response.statusCode = 404;
+            req.response.write(jsonEncode(<String, dynamic>{
+              'ok': false,
+              'error': 'not found',
+            }));
+          }
         } else if (path == '/v1/plugins/consent' && method == 'POST') {
           lastConsentPath = path;
           lastConsentBody = Map<String, dynamic>.from(

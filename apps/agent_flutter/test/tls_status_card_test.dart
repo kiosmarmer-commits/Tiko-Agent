@@ -104,4 +104,80 @@ void main() {
     expect(called, isFalse);
     expect(find.textContaining('Isi nama perangkat'), findsOneWidget);
   });
+
+  testWidgets('profil mobileconfig batal → callback tidak dipanggil',
+      (tester) async {
+    var called = false;
+    await tester.pumpWidget(_wrap(TlsStatusCard(
+      status: _status(),
+      onIssueClientMobileConfig:
+          (String deviceId, {String password = '', int days = 365}) async {
+        called = true;
+        return '<plist/>';
+      },
+      tlsCaUrl: () => Uri.parse('http://x/v1/tls/ca'),
+      tlsMobileconfigUrl: () => Uri.parse('http://x/v1/tls/mobileconfig'),
+    )));
+    await tester.enterText(
+        find.byKey(const Key('tls-client-device')), 'laptop-utama');
+    await tester.tap(find.byKey(const Key('tls-issue-mobileconfig')));
+    await tester.pump();
+    expect(find.byKey(const Key('tls-mobileconfig-confirm')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tls-mobileconfig-cancel')));
+    await tester.pumpAndSettle();
+    expect(called, isFalse);
+  });
+
+  testWidgets('profil mobileconfig dikonfirmasi → unduh tanpa render isi',
+      (tester) async {
+    const profile = '<plist><dict>PRIVATE_KEY_MUST_NOT_RENDER</dict></plist>';
+    final issued = <String>[];
+    String? downloadedFilename;
+    String? downloadedProfile;
+    await tester.pumpWidget(_wrap(TlsStatusCard(
+      status: _status(),
+      onIssueClientMobileConfig:
+          (String deviceId, {String password = '', int days = 365}) async {
+        issued.add(deviceId);
+        return profile;
+      },
+      onDownloadMobileConfig: (filename, content) async {
+        downloadedFilename = filename;
+        downloadedProfile = content;
+        return '';
+      },
+      tlsCaUrl: () => Uri.parse('http://x/v1/tls/ca'),
+      tlsMobileconfigUrl: () => Uri.parse('http://x/v1/tls/mobileconfig'),
+    )));
+    await tester.enterText(
+        find.byKey(const Key('tls-client-device')), 'laptop-utama');
+    await tester.tap(find.byKey(const Key('tls-issue-mobileconfig')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('tls-mobileconfig-confirm')));
+    await tester.pumpAndSettle();
+    expect(issued, ['laptop-utama']);
+    expect(downloadedFilename, 'laptop-utama.mobileconfig');
+    expect(downloadedProfile, profile);
+    expect(find.textContaining('PRIVATE_KEY_MUST_NOT_RENDER'), findsNothing);
+    expect(find.textContaining('Unduhan profil iOS dimulai'), findsOneWidget);
+  });
+
+  testWidgets('mobileconfig device_id kosong → validasi tanpa callback',
+      (tester) async {
+    var called = false;
+    await tester.pumpWidget(_wrap(TlsStatusCard(
+      status: _status(),
+      onIssueClientMobileConfig:
+          (String deviceId, {String password = '', int days = 365}) async {
+        called = true;
+        return '<plist/>';
+      },
+      tlsCaUrl: () => Uri.parse('http://x/v1/tls/ca'),
+      tlsMobileconfigUrl: () => Uri.parse('http://x/v1/tls/mobileconfig'),
+    )));
+    await tester.tap(find.byKey(const Key('tls-issue-mobileconfig')));
+    await tester.pumpAndSettle();
+    expect(called, isFalse);
+    expect(find.textContaining('Isi nama perangkat'), findsOneWidget);
+  });
 }
