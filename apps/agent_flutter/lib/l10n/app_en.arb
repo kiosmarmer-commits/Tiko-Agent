@@ -263,6 +263,32 @@
   "artifactPublishedBody": "A read-only copy is saved in the daemon workspace:",
   "copyShareMessage": "Copy share message",
   "publishFailed": "Failed to publish: {error}",
+  "artifactPublishAsset": "Publish as a public asset",
+  "@artifactPublishAsset": {},
+  "artifactAssetPublished": "Public asset available: {url}",
+  "@artifactAssetPublished": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "artifactAssetMimeUnsupported": "File type is not supported for public assets: {name}",
+  "@artifactAssetMimeUnsupported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artifactAssetPublishConfirm": "The file will be uploaded as a public asset and its URL can be accessed without authentication: {name}",
+  "@artifactAssetPublishConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "layerEntryDeleteFailed": "Layer entry not found or failed to delete.",
   "modelAvailableTitle": "Available models — {provider}",
   "providerNotFound": "Provider \"{provider}\" not found.",
@@ -2709,6 +2735,167 @@
   "taskUpdated": "Task updated",
   "taskDeleteTitle": "Delete task?",
   "taskDeleteTooltip": "Delete task",
-  "taskDeleted": "Task deleted"
-
+  "taskDeleted": "Task deleted",
+  "navRouteGovernance": "AI governance",
+  "@navRouteGovernance": {},
+  "governanceTitle": "AI governance",
+  "@governanceTitle": {},
+  "governanceSubtitleEmpty": "No governance snapshot.",
+  "@governanceSubtitleEmpty": {},
+  "governanceEmpty": "Governance snapshot has not been loaded.",
+  "@governanceEmpty": {},
+  "governanceSubtitle": "{risks} risks · {incidents} open incidents · {evaluations} evaluations",
+  "@governanceSubtitle": {
+    "placeholders": {
+      "risks": {"type": "int"},
+      "incidents": {"type": "int"},
+      "evaluations": {"type": "int"}
+    }
+  },
+  "governanceInitialize": "Initialize draft",
+  "@governanceInitialize": {},
+  "governanceInitializeHint": "Create draft artifacts without overwriting existing data.",
+  "@governanceInitializeHint": {},
+  "governanceInitialized": "Governance draft initialized.",
+  "@governanceInitialized": {},
+  "governancePolicy": "Draft policy",
+  "@governancePolicy": {},
+  "governancePolicyLine": "Compliance: {compliance} · automated deletion: {automated}",
+  "@governancePolicyLine": {
+    "placeholders": {
+      "compliance": {"type": "String"},
+      "automated": {"type": "String"}
+    }
+  },
+  "governanceMonitoringPartial": "Production monitoring is not active; governance remains draft.",
+  "@governanceMonitoringPartial": {},
+  "governanceEstop": "ESTOP: {status}",
+  "@governanceEstop": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
+  "governanceRisks": "Risk register",
+  "@governanceRisks": {},
+  "governanceRiskSummary": "{count} risks · {high} high open",
+  "@governanceRiskSummary": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "high": {"type": "int"}
+    }
+  },
+  "governanceRiskLine": "{likelihood}/{impact} · {status} · {owner}",
+  "@governanceRiskLine": {
+    "placeholders": {
+      "likelihood": {"type": "String"},
+      "impact": {"type": "String"},
+      "status": {"type": "String"},
+      "owner": {"type": "String"}
+    }
+  },
+  "governanceNoRisks": "No risks.",
+  "@governanceNoRisks": {},
+  "governanceSystems": "System inventory",
+  "@governanceSystems": {},
+  "governanceSystemSummary": "{count} systems",
+  "@governanceSystemSummary": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "governanceSystemLine": "{riskTier} · {status} · {models} models",
+  "@governanceSystemLine": {
+    "placeholders": {
+      "riskTier": {"type": "String"},
+      "status": {"type": "String"},
+      "models": {"type": "String"}
+    }
+  },
+  "governanceNoSystems": "No systems.",
+  "@governanceNoSystems": {},
+  "governanceIncidents": "Incidents",
+  "@governanceIncidents": {},
+  "governanceCreateIncident": "Record incident",
+  "@governanceCreateIncident": {},
+  "governanceResolveIncident": "Resolve incident",
+  "@governanceResolveIncident": {},
+  "governanceNoIncidents": "No incidents.",
+  "@governanceNoIncidents": {},
+  "governanceType": "Type",
+  "@governanceType": {},
+  "governanceSeverity": "Severity",
+  "@governanceSeverity": {},
+  "governanceSummaryLabel": "Summary",
+  "@governanceSummaryLabel": {},
+  "governanceActor": "Actor",
+  "@governanceActor": {},
+  "governanceEngageEstop": "Engage ESTOP",
+  "@governanceEngageEstop": {},
+  "governanceResolution": "Resolution",
+  "@governanceResolution": {},
+  "governanceRequired": "This field is required.",
+  "@governanceRequired": {},
+  "governanceIncidentCreated": "Incident recorded.",
+  "@governanceIncidentCreated": {},
+  "governanceIncidentResolved": "Incident resolved.",
+  "@governanceIncidentResolved": {},
+  "governanceEvaluations": "Evaluations",
+  "@governanceEvaluations": {},
+  "governanceRecordEvaluation": "Record evaluation",
+  "@governanceRecordEvaluation": {},
+  "governanceNoEvaluations": "No evaluations.",
+  "@governanceNoEvaluations": {},
+  "governanceSuite": "Suite",
+  "@governanceSuite": {},
+  "governanceStatus": "Status",
+  "@governanceStatus": {},
+  "governanceScore": "Score",
+  "@governanceScore": {},
+  "governanceBaselineScore": "Baseline score",
+  "@governanceBaselineScore": {},
+  "governanceNotes": "Notes",
+  "@governanceNotes": {},
+  "governanceInvalidNumber": "Enter a valid number.",
+  "@governanceInvalidNumber": {},
+  "governanceEvaluationLine": "Score {score}/{baseline}",
+  "@governanceEvaluationLine": {
+    "placeholders": {
+      "score": {"type": "String"},
+      "baseline": {"type": "String"}
+    }
+  },
+  "governanceEvaluationRecorded": "Evaluation recorded.",
+  "@governanceEvaluationRecorded": {},
+  "voiceProviderCatalogTitle": "Daemon TTS providers",
+  "@voiceProviderCatalogTitle": {},
+  "voiceProviderCatalogHint": "The active provider is selected by voice.tts_provider in the daemon config and applies after restart.",
+  "@voiceProviderCatalogHint": {},
+  "voiceProviderUnavailable": "The daemon TTS catalog is unavailable. Enable voice.* or use local TTS.",
+  "@voiceProviderUnavailable": {},
+  "navRouteDeviceAuth": "Device authentication",
+  "@navRouteDeviceAuth": {},
+  "deviceAuthTitle": "Device authentication",
+  "@deviceAuthTitle": {},
+  "deviceAuthSubtitle": "Verify ownership of the device private key (proof-of-possession).",
+  "@deviceAuthSubtitle": {},
+  "deviceAuthHint": "Flutter does not extract the private key. Create the nonce signature outside Flutter with the client key, then paste the base64 signature here.",
+  "@deviceAuthHint": {},
+  "deviceAuthDeviceId": "Device ID",
+  "@deviceAuthDeviceId": {},
+  "deviceAuthRequestChallenge": "Request challenge",
+  "@deviceAuthRequestChallenge": {},
+  "deviceAuthNonce": "Nonce",
+  "@deviceAuthNonce": {},
+  "deviceAuthExpires": "Expires",
+  "@deviceAuthExpires": {},
+  "deviceAuthSignature": "Base64 signature",
+  "@deviceAuthSignature": {},
+  "deviceAuthVerify": "Verify proof",
+  "@deviceAuthVerify": {},
+  "deviceAuthSuccess": "Proof accepted. The session token is kept only in this page memory.",
+  "@deviceAuthSuccess": {},
+  "deviceAuthToken": "Session token (do not share)",
+  "@deviceAuthToken": {},
+  "deviceAuthCopyToken": "Copy token",
+  "@deviceAuthCopyToken": {}
 }

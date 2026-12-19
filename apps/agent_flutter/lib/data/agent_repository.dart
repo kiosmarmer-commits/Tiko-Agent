@@ -79,6 +79,7 @@ abstract class AgentRepository {
     Map<String, dynamic> body,
   );
   Future<List<ProviderPresetInfo>> providerPresets();
+  Future<List<TtsProviderInfo>> ttsProviders();
 
   /// GUI-P3: hot-reload provider config tanpa restart daemon.
   Future<Map<String, dynamic>> reloadProviders();
@@ -224,6 +225,27 @@ abstract class AgentRepository {
   );
   Future<JobsSnapshot> jobs();
   Future<SecuritySnapshot> security();
+
+  /// AI governance draft: snapshot, initialization, incident, dan evaluation.
+  Future<Map<String, dynamic>> governanceSnapshot();
+  Future<Map<String, dynamic>> initializeGovernance();
+  Future<Map<String, dynamic>> createGovernanceIncident(
+    Map<String, dynamic> body,
+  );
+  Future<Map<String, dynamic>> resolveGovernanceIncident(
+    String id,
+    Map<String, dynamic> body,
+  );
+  Future<Map<String, dynamic>> recordGovernanceEvaluation(
+    Map<String, dynamic> body,
+  );
+  Future<Map<String, dynamic>> requestDeviceChallenge(String deviceId);
+  Future<Map<String, dynamic>> authenticateDevice(
+    String deviceId,
+    String nonce,
+    String signature,
+  );
+
   Future<AuditQueryResult> audit({
     String? tool,
     String? session,
@@ -243,6 +265,11 @@ abstract class AgentRepository {
     String sessionId = '',
   });
   Future<DownloadedArtifact> artifactDownload(String path);
+  Future<Map<String, dynamic>> uploadAsset(
+    List<int> bytes,
+    String mime, {
+    String? filename,
+  });
   Future<RunsSnapshot> runInspector();
   Future<JobInfo> createJob(Map<String, dynamic> body);
   Future<JobInfo> updateJob(String id, Map<String, dynamic> body);
@@ -646,6 +673,14 @@ class HttpAgentRepository implements AgentRepository {
   }
 
   @override
+  Future<List<TtsProviderInfo>> ttsProviders() async {
+    final items = await _guard(_client.fetchTtsProviders);
+    return [
+      for (final item in items) TtsProviderInfo.fromMap(item),
+    ];
+  }
+
+  @override
   Future<McpConfigSnapshot> mcpConfig() async =>
       McpConfigSnapshot.fromMap(await _guard(_client.fetchMcpConfig));
 
@@ -874,6 +909,45 @@ class HttpAgentRepository implements AgentRepository {
       await _guard(() => _client.fetchSecurity()));
 
   @override
+  Future<Map<String, dynamic>> governanceSnapshot() =>
+      _guard(_client.fetchGovernance);
+
+  @override
+  Future<Map<String, dynamic>> initializeGovernance() =>
+      _guard(_client.initializeGovernance);
+
+  @override
+  Future<Map<String, dynamic>> createGovernanceIncident(
+    Map<String, dynamic> body,
+  ) =>
+      _guard(() => _client.createGovernanceIncident(body));
+
+  @override
+  Future<Map<String, dynamic>> resolveGovernanceIncident(
+    String id,
+    Map<String, dynamic> body,
+  ) =>
+      _guard(() => _client.resolveGovernanceIncident(id, body));
+
+  @override
+  Future<Map<String, dynamic>> recordGovernanceEvaluation(
+    Map<String, dynamic> body,
+  ) =>
+      _guard(() => _client.recordGovernanceEvaluation(body));
+
+  @override
+  Future<Map<String, dynamic>> requestDeviceChallenge(String deviceId) =>
+      _guard(() => _client.requestDeviceChallenge(deviceId));
+
+  @override
+  Future<Map<String, dynamic>> authenticateDevice(
+    String deviceId,
+    String nonce,
+    String signature,
+  ) =>
+      _guard(() => _client.authenticateDevice(deviceId, nonce, signature));
+
+  @override
   Future<AuditQueryResult> audit({
     String? tool,
     String? session,
@@ -916,6 +990,14 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<DownloadedArtifact> artifactDownload(String path) async =>
       _guard(() => _client.downloadArtifact(path));
+
+  @override
+  Future<Map<String, dynamic>> uploadAsset(
+    List<int> bytes,
+    String mime, {
+    String? filename,
+  }) =>
+      _guard(() => _client.uploadAsset(bytes, mime, filename: filename));
 
   @override
   Future<RunsSnapshot> runInspector() async =>

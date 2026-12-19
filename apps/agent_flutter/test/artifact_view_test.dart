@@ -145,4 +145,32 @@ void main() {
     await tester.tap(find.byIcon(Icons.refresh_outlined));
     expect(refresh, 1);
   });
+
+  testWidgets('publish asset meneruskan path file dan menyembunyikan folder',
+      (tester) async {
+    String? published;
+    await tester.pumpWidget(_wrap(Scaffold(
+      body: ArtifactsPage(
+        listing: const ArtifactsListing(
+          truncated: false,
+          files: [
+            ArtifactFileInfo(path: 'photo.png', bytes: 12),
+            ArtifactFileInfo(path: 'folder/', bytes: 0),
+          ],
+        ),
+        online: true,
+        loading: false,
+        onPublishAsset: (path) async {
+          published = path;
+        },
+      ),
+    )));
+    await tester.pump();
+
+    expect(find.byKey(const Key('publish-asset-photo.png')), findsOneWidget);
+    expect(find.byKey(const Key('publish-asset-folder/')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('publish-asset-photo.png')));
+    expect(published, 'photo.png');
+  });
 }

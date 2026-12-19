@@ -486,6 +486,32 @@
       }
     }
   },
+  "artifactPublishAsset": "Publikasikan sebagai aset publik",
+  "@artifactPublishAsset": {},
+  "artifactAssetPublished": "Aset publik tersedia: {url}",
+  "@artifactAssetPublished": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "artifactAssetMimeUnsupported": "Tipe file tidak didukung untuk aset publik: {name}",
+  "@artifactAssetMimeUnsupported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "artifactAssetPublishConfirm": "File akan diunggah sebagai aset publik dan URL-nya dapat diakses tanpa autentikasi: {name}",
+  "@artifactAssetPublishConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "layerEntryDeleteFailed": "Entri lapisan tidak ditemukan atau gagal dihapus.",
   "modelAvailableTitle": "Model tersedia — {provider}",
   "@modelAvailableTitle": {
@@ -4233,6 +4259,167 @@
   "taskUpdated": "Tugas diperbarui",
   "taskDeleteTitle": "Hapus tugas?",
   "taskDeleteTooltip": "Hapus tugas",
-  "taskDeleted": "Tugas dihapus"
-
+  "taskDeleted": "Tugas dihapus",
+  "navRouteGovernance": "AI governance",
+  "@navRouteGovernance": {},
+  "governanceTitle": "AI governance",
+  "@governanceTitle": {},
+  "governanceSubtitleEmpty": "Belum ada snapshot governance.",
+  "@governanceSubtitleEmpty": {},
+  "governanceEmpty": "Snapshot governance belum dimuat.",
+  "@governanceEmpty": {},
+  "governanceSubtitle": "{risks} risiko · {incidents} insiden terbuka · {evaluations} evaluasi",
+  "@governanceSubtitle": {
+    "placeholders": {
+      "risks": {"type": "int"},
+      "incidents": {"type": "int"},
+      "evaluations": {"type": "int"}
+    }
+  },
+  "governanceInitialize": "Inisialisasi draft",
+  "@governanceInitialize": {},
+  "governanceInitializeHint": "Buat artifact draft tanpa menimpa data yang sudah ada.",
+  "@governanceInitializeHint": {},
+  "governanceInitialized": "Governance draft telah diinisialisasi.",
+  "@governanceInitialized": {},
+  "governancePolicy": "Policy draft",
+  "@governancePolicy": {},
+  "governancePolicyLine": "Compliance: {compliance} · automated deletion: {automated}",
+  "@governancePolicyLine": {
+    "placeholders": {
+      "compliance": {"type": "String"},
+      "automated": {"type": "String"}
+    }
+  },
+  "governanceMonitoringPartial": "Monitoring produksi belum aktif; governance tetap draft.",
+  "@governanceMonitoringPartial": {},
+  "governanceEstop": "ESTOP: {status}",
+  "@governanceEstop": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
+  "governanceRisks": "Risk register",
+  "@governanceRisks": {},
+  "governanceRiskSummary": "{count} risiko · {high} tinggi terbuka",
+  "@governanceRiskSummary": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "high": {"type": "int"}
+    }
+  },
+  "governanceRiskLine": "{likelihood}/{impact} · {status} · {owner}",
+  "@governanceRiskLine": {
+    "placeholders": {
+      "likelihood": {"type": "String"},
+      "impact": {"type": "String"},
+      "status": {"type": "String"},
+      "owner": {"type": "String"}
+    }
+  },
+  "governanceNoRisks": "Belum ada risiko.",
+  "@governanceNoRisks": {},
+  "governanceSystems": "System inventory",
+  "@governanceSystems": {},
+  "governanceSystemSummary": "{count} sistem",
+  "@governanceSystemSummary": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "governanceSystemLine": "{riskTier} · {status} · {models} model",
+  "@governanceSystemLine": {
+    "placeholders": {
+      "riskTier": {"type": "String"},
+      "status": {"type": "String"},
+      "models": {"type": "String"}
+    }
+  },
+  "governanceNoSystems": "Belum ada sistem.",
+  "@governanceNoSystems": {},
+  "governanceIncidents": "Insiden",
+  "@governanceIncidents": {},
+  "governanceCreateIncident": "Catat insiden",
+  "@governanceCreateIncident": {},
+  "governanceResolveIncident": "Selesaikan insiden",
+  "@governanceResolveIncident": {},
+  "governanceNoIncidents": "Belum ada insiden.",
+  "@governanceNoIncidents": {},
+  "governanceType": "Tipe",
+  "@governanceType": {},
+  "governanceSeverity": "Severity",
+  "@governanceSeverity": {},
+  "governanceSummaryLabel": "Ringkasan",
+  "@governanceSummaryLabel": {},
+  "governanceActor": "Actor",
+  "@governanceActor": {},
+  "governanceEngageEstop": "Aktifkan ESTOP",
+  "@governanceEngageEstop": {},
+  "governanceResolution": "Resolusi",
+  "@governanceResolution": {},
+  "governanceRequired": "Field wajib diisi.",
+  "@governanceRequired": {},
+  "governanceIncidentCreated": "Insiden berhasil dicatat.",
+  "@governanceIncidentCreated": {},
+  "governanceIncidentResolved": "Insiden berhasil diselesaikan.",
+  "@governanceIncidentResolved": {},
+  "governanceEvaluations": "Evaluasi",
+  "@governanceEvaluations": {},
+  "governanceRecordEvaluation": "Catat evaluasi",
+  "@governanceRecordEvaluation": {},
+  "governanceNoEvaluations": "Belum ada evaluasi.",
+  "@governanceNoEvaluations": {},
+  "governanceSuite": "Suite",
+  "@governanceSuite": {},
+  "governanceStatus": "Status",
+  "@governanceStatus": {},
+  "governanceScore": "Skor",
+  "@governanceScore": {},
+  "governanceBaselineScore": "Baseline skor",
+  "@governanceBaselineScore": {},
+  "governanceNotes": "Catatan",
+  "@governanceNotes": {},
+  "governanceInvalidNumber": "Masukkan angka yang valid.",
+  "@governanceInvalidNumber": {},
+  "governanceEvaluationLine": "Skor {score}/{baseline}",
+  "@governanceEvaluationLine": {
+    "placeholders": {
+      "score": {"type": "String"},
+      "baseline": {"type": "String"}
+    }
+  },
+  "governanceEvaluationRecorded": "Evaluasi berhasil dicatat.",
+  "@governanceEvaluationRecorded": {},
+  "voiceProviderCatalogTitle": "Provider TTS daemon",
+  "@voiceProviderCatalogTitle": {},
+  "voiceProviderCatalogHint": "Provider aktif ditentukan oleh voice.tts_provider di config daemon; perubahan berlaku setelah restart.",
+  "@voiceProviderCatalogHint": {},
+  "voiceProviderUnavailable": "Katalog TTS daemon tidak tersedia. Aktifkan voice.* atau gunakan TTS lokal.",
+  "@voiceProviderUnavailable": {},
+  "navRouteDeviceAuth": "Autentikasi perangkat",
+  "@navRouteDeviceAuth": {},
+  "deviceAuthTitle": "Autentikasi perangkat",
+  "@deviceAuthTitle": {},
+  "deviceAuthSubtitle": "Verifikasi kepemilikan key privat perangkat (proof-of-possession).",
+  "@deviceAuthSubtitle": {},
+  "deviceAuthHint": "GUI tidak mengekstrak key privat. Buat signature nonce di luar Flutter dengan key klien, lalu tempel signature base64 di sini.",
+  "@deviceAuthHint": {},
+  "deviceAuthDeviceId": "ID perangkat",
+  "@deviceAuthDeviceId": {},
+  "deviceAuthRequestChallenge": "Minta challenge",
+  "@deviceAuthRequestChallenge": {},
+  "deviceAuthNonce": "Nonce",
+  "@deviceAuthNonce": {},
+  "deviceAuthExpires": "Kedaluwarsa",
+  "@deviceAuthExpires": {},
+  "deviceAuthSignature": "Signature base64",
+  "@deviceAuthSignature": {},
+  "deviceAuthVerify": "Verifikasi proof",
+  "@deviceAuthVerify": {},
+  "deviceAuthSuccess": "Proof diterima. Token sesi hanya disimpan di memori halaman ini.",
+  "@deviceAuthSuccess": {},
+  "deviceAuthToken": "Token sesi (jangan dibagikan)",
+  "@deviceAuthToken": {},
+  "deviceAuthCopyToken": "Salin token",
+  "@deviceAuthCopyToken": {}
 }

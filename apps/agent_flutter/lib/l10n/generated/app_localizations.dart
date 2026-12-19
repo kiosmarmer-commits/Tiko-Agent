@@ -1505,6 +1505,11 @@ abstract class AppLocalizations {
   /// **'Gagal mempublikasikan: {error}'**
   String publishFailed(String error);
 
+  String get artifactPublishAsset;
+  String artifactAssetPublished(String url);
+  String artifactAssetMimeUnsupported(String name);
+  String artifactAssetPublishConfirm(String name);
+
   /// No description provided for @layerEntryDeleteFailed.
   ///
   /// In id, this message translates to:
@@ -8247,6 +8252,66 @@ abstract class AppLocalizations {
   String get taskDeleteTooltip;
   String get taskDeleted;
 
+  String get governanceType;
+  String get governanceSeverity;
+  String get navRouteGovernance;
+  String get governanceNoEvaluations;
+  String get governanceSubtitleEmpty;
+  String get governanceSystems;
+  String get governanceNoIncidents;
+  String get governanceSummaryLabel;
+  String get governanceEngageEstop;
+  String get governanceInitializeHint;
+  String get governanceEvaluationRecorded;
+  String get governanceNotes;
+  String get governanceNoRisks;
+  String get governanceRecordEvaluation;
+  String get governanceInitialized;
+  String get governanceBaselineScore;
+  String get governanceInvalidNumber;
+  String get governanceCreateIncident;
+  String get governanceActor;
+  String get governanceResolution;
+  String get governanceScore;
+  String get governanceIncidentResolved;
+  String get governanceStatus;
+  String get governanceRequired;
+  String get governancePolicy;
+  String get governanceNoSystems;
+  String get governanceIncidents;
+  String get governanceEvaluations;
+  String get governanceIncidentCreated;
+  String get governanceInitialize;
+  String get governanceTitle;
+  String get governanceMonitoringPartial;
+  String get governanceRisks;
+  String get governanceSuite;
+  String get governanceResolveIncident;
+  String get governanceEmpty;
+  String governanceSubtitle(int risks, int incidents, int evaluations);
+  String governancePolicyLine(String compliance, String automated);
+  String governanceEstop(String status);
+  String governanceRiskSummary(int count, int high);
+  String governanceRiskLine(String likelihood, String impact, String status, String owner);
+  String governanceSystemSummary(int count);
+  String governanceSystemLine(String riskTier, String status, String models);
+  String governanceEvaluationLine(String score, String baseline);
+  String get voiceProviderCatalogTitle;
+  String get voiceProviderCatalogHint;
+  String get voiceProviderUnavailable;
+  String get navRouteDeviceAuth;
+  String get deviceAuthTitle;
+  String get deviceAuthSubtitle;
+  String get deviceAuthHint;
+  String get deviceAuthDeviceId;
+  String get deviceAuthRequestChallenge;
+  String get deviceAuthNonce;
+  String get deviceAuthExpires;
+  String get deviceAuthSignature;
+  String get deviceAuthVerify;
+  String get deviceAuthSuccess;
+  String get deviceAuthToken;
+  String get deviceAuthCopyToken;
 }
 
 class _AppLocalizationsDelegate

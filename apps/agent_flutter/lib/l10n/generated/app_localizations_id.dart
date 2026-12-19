@@ -806,6 +806,24 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get artifactPublishAsset => 'Publikasikan sebagai aset publik';
+
+  @override
+  String artifactAssetPublished(String url) {
+    return 'Aset publik tersedia: $url';
+  }
+
+  @override
+  String artifactAssetMimeUnsupported(String name) {
+    return 'Tipe file tidak didukung untuk aset publik: $name';
+  }
+
+  @override
+  String artifactAssetPublishConfirm(String name) {
+    return 'File akan diunggah sebagai aset publik dan URL-nya dapat diakses tanpa autentikasi: $name';
+  }
+
+  @override
   String get layerEntryDeleteFailed =>
       'Entri lapisan tidak ditemukan atau gagal dihapus.';
 
@@ -4960,4 +4978,183 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get taskDeleted => 'Tugas dihapus';
 
+  @override
+  String get governanceType => "Tipe";
+
+  @override
+  String get governanceSeverity => "Severity";
+
+  @override
+  String get navRouteGovernance => "AI governance";
+
+  @override
+  String get governanceNoEvaluations => "Belum ada evaluasi.";
+
+  @override
+  String get governanceSubtitleEmpty => "Belum ada snapshot governance.";
+
+  @override
+  String get governanceSystems => "System inventory";
+
+  @override
+  String get governanceNoIncidents => "Belum ada insiden.";
+
+  @override
+  String get governanceSummaryLabel => "Ringkasan";
+
+  @override
+  String get governanceEngageEstop => "Aktifkan ESTOP";
+
+  @override
+  String get governanceInitializeHint => "Buat artifact draft tanpa menimpa data yang sudah ada.";
+
+  @override
+  String get governanceEvaluationRecorded => "Evaluasi berhasil dicatat.";
+
+  @override
+  String get governanceNotes => "Catatan";
+
+  @override
+  String get governanceNoRisks => "Belum ada risiko.";
+
+  @override
+  String get governanceRecordEvaluation => "Catat evaluasi";
+
+  @override
+  String get governanceInitialized => "Governance draft telah diinisialisasi.";
+
+  @override
+  String get governanceBaselineScore => "Baseline skor";
+
+  @override
+  String get governanceInvalidNumber => "Masukkan angka yang valid.";
+
+  @override
+  String get governanceCreateIncident => "Catat insiden";
+
+  @override
+  String get governanceActor => "Actor";
+
+  @override
+  String get governanceResolution => "Resolusi";
+
+  @override
+  String get governanceScore => "Skor";
+
+  @override
+  String get governanceIncidentResolved => "Insiden berhasil diselesaikan.";
+
+  @override
+  String get governanceStatus => "Status";
+
+  @override
+  String get governanceRequired => "Field wajib diisi.";
+
+  @override
+  String get governancePolicy => "Policy draft";
+
+  @override
+  String get governanceNoSystems => "Belum ada sistem.";
+
+  @override
+  String get governanceIncidents => "Insiden";
+
+  @override
+  String get governanceEvaluations => "Evaluasi";
+
+  @override
+  String get governanceIncidentCreated => "Insiden berhasil dicatat.";
+
+  @override
+  String get governanceInitialize => "Inisialisasi draft";
+
+  @override
+  String get governanceTitle => "AI governance";
+
+  @override
+  String get governanceMonitoringPartial => "Monitoring produksi belum aktif; governance tetap draft.";
+
+  @override
+  String get governanceRisks => "Risk register";
+
+  @override
+  String get governanceSuite => "Suite";
+
+  @override
+  String get governanceResolveIncident => "Selesaikan insiden";
+
+  @override
+  String get governanceEmpty => "Snapshot governance belum dimuat.";
+
+  @override
+  String governanceSubtitle(int risks, int incidents, int evaluations) => "${risks} risiko · ${incidents} insiden terbuka · ${evaluations} evaluasi";
+
+  @override
+  String governancePolicyLine(String compliance, String automated) => "Compliance: ${compliance} · automated deletion: ${automated}";
+
+  @override
+  String governanceEstop(String status) => "ESTOP: ${status}";
+
+  @override
+  String governanceRiskSummary(int count, int high) => "${count} risiko · ${high} tinggi terbuka";
+
+  @override
+  String governanceRiskLine(String likelihood, String impact, String status, String owner) => "${likelihood}/${impact} · ${status} · ${owner}";
+
+  @override
+  String governanceSystemSummary(int count) => "${count} sistem";
+
+  @override
+  String governanceSystemLine(String riskTier, String status, String models) => "${riskTier} · ${status} · ${models} model";
+
+  @override
+  String governanceEvaluationLine(String score, String baseline) => "Skor ${score}/${baseline}";
+
+  @override
+  String get voiceProviderCatalogTitle => "Provider TTS daemon";
+
+  @override
+  String get voiceProviderCatalogHint => "Provider aktif ditentukan oleh voice.tts_provider di config daemon; perubahan berlaku setelah restart.";
+
+  @override
+  String get voiceProviderUnavailable => "Katalog TTS daemon tidak tersedia. Aktifkan voice.* atau gunakan TTS lokal.";
+
+  @override
+  String get navRouteDeviceAuth => "Autentikasi perangkat";
+
+  @override
+  String get deviceAuthTitle => "Autentikasi perangkat";
+
+  @override
+  String get deviceAuthSubtitle => "Verifikasi kepemilikan key privat perangkat (proof-of-possession).";
+
+  @override
+  String get deviceAuthHint => "GUI tidak mengekstrak key privat. Buat signature nonce di luar Flutter dengan key klien, lalu tempel signature base64 di sini.";
+
+  @override
+  String get deviceAuthDeviceId => "ID perangkat";
+
+  @override
+  String get deviceAuthRequestChallenge => "Minta challenge";
+
+  @override
+  String get deviceAuthNonce => "Nonce";
+
+  @override
+  String get deviceAuthExpires => "Kedaluwarsa";
+
+  @override
+  String get deviceAuthSignature => "Signature base64";
+
+  @override
+  String get deviceAuthVerify => "Verifikasi proof";
+
+  @override
+  String get deviceAuthSuccess => "Proof diterima. Token sesi hanya disimpan di memori halaman ini.";
+
+  @override
+  String get deviceAuthToken => "Token sesi (jangan dibagikan)";
+
+  @override
+  String get deviceAuthCopyToken => "Salin token";
 }

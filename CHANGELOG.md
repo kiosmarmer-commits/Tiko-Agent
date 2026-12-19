@@ -20,6 +20,11 @@ wajib.
   LLM generik, serta validasi HTTPS untuk remote connection. Indeks dokumen
   dinormalisasi `01`–`126`; gap yang belum implemented dicatat eksplisit.
   Verifikasi Flutter memerlukan Flutter SDK host.
+- **GUI wiring governance, device PoP, TTS catalog, dan asset publish**: halaman
+  governance memuat snapshot serta aksi incident/evaluation; device auth memakai
+  signature eksternal; katalog TTS read-only dengan retry; asset publish memakai
+  konfirmasi publik, MIME allowlist, dan alur download yang ada. Audit GUI juga
+  otomatis dimuat saat halaman dibuka. Verifikasi Flutter tetap memerlukan SDK.
 - **AI governance draft controls (docs/126)**: risk register, system/model inventory, incident and evaluation ledgers dengan cross-process lock, CLI `tiko governance*`, serta endpoint `/v1/governance*` untuk snapshot, init admin, incident, dan evaluation. Artifact default berstatus draft tanpa klaim compliance; monitoring produksi dan retensi otomatis tetap terbuka.
 - **Penutupan gap retrieval, memori, keamanan, dan planning (docs/125)**: provider keyless pelengkap, cache semantik kosinus + backend ringkasan rekursif, spotlighting/datamarking dan output rail, plan-execute-verify-replan dengan self-refine, retry cap/full jitter, korpus retrieval/tool-use dengan skor gabungan, serta attestasi SLSA desktop di CI. Validasi provider/perangkat/staging nyata tetap dicatat sebagai pekerjaan host.
 - **Balasan suara WhatsApp & Discord (docs/89, knob `voice.reply_voice`

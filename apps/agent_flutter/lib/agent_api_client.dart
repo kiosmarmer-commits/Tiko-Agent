@@ -1220,6 +1220,66 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// AI governance draft controls yang sudah disediakan daemon.
+  Future<Map<String, dynamic>> fetchGovernance() async {
+    final res = await _http
+        .get(_u('/v1/governance'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'governance');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> initializeGovernance() async {
+    final res = await _http
+        .post(_u('/v1/governance/init'), headers: _headers)
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'governance init');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> createGovernanceIncident(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(
+          _u('/v1/governance/incidents'),
+          headers: _headers,
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'governance incident');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> resolveGovernanceIncident(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(
+          _u('/v1/governance/incidents/${Uri.encodeComponent(id)}/resolve'),
+          headers: _headers,
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'governance incident resolve');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> recordGovernanceEvaluation(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(
+          _u('/v1/governance/evaluations'),
+          headers: _headers,
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'governance evaluation');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// docs/83 — status TLS dashboard; null bila daemon belum mengaktifkan
   /// `api.tls` (501 fail-closed) atau offline — kartu GUI cukup disembunyikan.
   Future<Map<String, dynamic>?> fetchTlsStatus() async {
@@ -1250,15 +1310,35 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  Future<List<Map<String, dynamic>>> fetchTtsProviders() async {
+    final res = await _http
+        .get(_u('/v1/voice/tts/providers'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'voice tts providers');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return [
+      for (final item in json['providers'] as List? ?? const [])
+        Map<String, dynamic>.from(item as Map),
+    ];
+  }
+
   /// docs/84 — sintesis TTS via daemon (`POST /v1/voice/tts`); null bila
   /// voice daemon tidak aktif (501/404) → GUI jatuh ke `flutter_tts`.
-  Future<Map<String, dynamic>?> synthesizeTts(String text) async {
+  Future<Map<String, dynamic>?> synthesizeTts(
+    String text, {
+    String? voice,
+    String? model,
+  }) async {
     try {
       final res = await _http
           .post(
             _u('/v1/voice/tts'),
             headers: _headers,
-            body: jsonEncode({'text': text}),
+            body: jsonEncode({
+              'text': text,
+              if (voice != null && voice.trim().isNotEmpty) 'voice': voice,
+              if (model != null && model.trim().isNotEmpty) 'model': model,
+            }),
           )
           .timeout(const Duration(seconds: 30));
       if (res.statusCode == 501 || res.statusCode == 404) return null;
@@ -1267,6 +1347,38 @@ class AgentApiClient {
     } on ApiError {
       return null;
     }
+  }
+
+  Future<Map<String, dynamic>> requestDeviceChallenge(String deviceId) async {
+    final res = await _http
+        .post(
+          _u('/v1/device/challenge'),
+          headers: _headers,
+          body: jsonEncode({'device_id': deviceId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'device challenge');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> authenticateDevice(
+    String deviceId,
+    String nonce,
+    String signature,
+  ) async {
+    final res = await _http
+        .post(
+          _u('/v1/device/auth'),
+          headers: _headers,
+          body: jsonEncode({
+            'device_id': deviceId,
+            'nonce': nonce,
+            'signature': signature,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    _throwIf(res, 'device auth');
+    return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
   /// docs/83 — terbitkan sertifikat klien + PKCS#12 untuk [deviceId].
@@ -1307,6 +1419,27 @@ class AgentApiClient {
         .get(_u(path), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'artifacts');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> uploadAsset(
+    List<int> bytes,
+    String mime, {
+    String? filename,
+  }) async {
+    final res = await _http
+        .post(
+          _u('/v1/assets'),
+          headers: _headers,
+          body: jsonEncode({
+            'mime': mime,
+            'data_base64': base64Encode(bytes),
+            if (filename != null && filename.isNotEmpty)
+              'filename': filename,
+          }),
+        )
+        .timeout(const Duration(seconds: 120));
+    _throwIf(res, 'asset upload');
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 

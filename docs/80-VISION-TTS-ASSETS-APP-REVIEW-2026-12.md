@@ -39,10 +39,11 @@ dihapus) dan docs/63 §2 (daftar batasan diperbarui).
 - Daemon: `GET /v1/voice/tts/providers` + `POST /v1/voice/tts`
   (`http_api.dart`, 501 fail-closed bila provider null) — headless/webhook
   bisa menyintesis audio tanpa GUI.
-- GUI: sengaja memakai `flutter_tts` platform lokal (docs/61 §41) — offline,
-  tanpa biaya per karakter, tidak menambah jalur data suara ke daemon.
-  Wiring GUI → daemon TTS sengaja TIDAK dilakukan di batch ini (non-goal,
-  terdokumentasi); endpoint tetap tersedia untuk integrasi eksternal.
+- GUI: sintesis daemon dicoba terlebih dahulu melalui `voice_service` dan
+  `app_state`, dengan fallback `flutter_tts` platform lokal (docs/61 §41).
+  Katalog provider daemon ditampilkan read-only pada Settings. Client API
+  mendukung field opsional `voice`/`model` untuk integrasi, tetapi tidak ada
+  kontrol provider yang hanya terlihat tanpa efek.
 - Konfigurasi voice tetap opt-in (`voice.*` di agent.yaml).
 
 ## 3. Attachment desktop — dialog native tanpa dependency baru
@@ -114,6 +115,11 @@ proxy bila URL harus dijangkau internet.
   `assetGetProvider` → `rt.readAsset(id)`; event `asset.saved`.
 - Adapter sosial (docs/69 §2) kini punya sumber URL publik: upload aset →
   pakai `url` di payload `image_url`/`video_url`/`content_init`.
+- GUI Files & outputs meminta konfirmasi sebelum mengunduh byte artifact
+  melalui alur download yang ada, memvalidasi ekstensi terhadap allowlist yang
+  sama, lalu memanggil `POST /v1/assets`; URL publik hanya ditampilkan setelah
+  server mengembalikannya.
+  Fitur ini opt-in pada daemon dan bukan klaim bahwa URL dapat diakses internet.
 - Test: `asset_store_test.dart` (store), `assets_runtime_test.dart`
   (config knob + roundtrip runtime), parity `http_api_gui_parity_test.dart`
   (200/400/401/404/501 + GET tanpa auth).
@@ -163,5 +169,6 @@ terhubung.
   macOS/Windows). Tidak ada → pesan jujur + jalur `@file:` tetap.
 - App review (§5) tidak bisa diotomasi dari repo; checklist di atas hanya
   mempersiapkan bukti (URL asset host + screencast).
-- GUI TTS tetap `flutter_tts` (keputusan docs/61 §41); endpoint daemon TTS
-  tidak dipakai GUI di batch ini.
+- GUI TTS mencoba daemon terlebih dahulu dengan fallback `flutter_tts`
+  (docs/61 §41 dan docs/84 §4); katalog provider daemon ditampilkan
+  read-only pada Settings.
