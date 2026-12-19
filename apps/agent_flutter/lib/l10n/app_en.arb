@@ -4,6 +4,14 @@
   "daemonUnreachableHint": "Check the agentd daemon or the connection settings, then try again.",
   "checkConnection": "Check connection",
   "startConversation": "Start a conversation with Tiko",
+  "artifactAskAgentPrompt": "Review artifact \"{path}\": analyze its contents, find issues, then provide a summary and recommended fixes.",
+  "@artifactAskAgentPrompt": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "riskyToolApproval": "Risky tools will ask for your approval",
   "tryStartHere": "Try starting here",
   "starterSummarizeWorkspace": "Summarize my workspace",

@@ -4,6 +4,14 @@
   "daemonUnreachableHint": "Periksa daemon agentd atau pengaturan koneksi, lalu coba lagi.",
   "checkConnection": "Periksa koneksi",
   "startConversation": "Mulai percakapan dengan Tiko",
+  "artifactAskAgentPrompt": "Tinjau artifact \"{path}\": analisis isinya, temukan masalah, lalu sampaikan ringkasan dan rekomendasi perbaikan.",
+  "@artifactAskAgentPrompt": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "riskyToolApproval": "Tool berisiko akan meminta approval Anda",
   "tryStartHere": "Coba mulai dari sini",
   "starterSummarizeWorkspace": "Ringkas workspace saya",

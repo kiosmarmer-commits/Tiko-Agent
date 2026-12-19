@@ -375,6 +375,45 @@ void main() {
     );
   });
 
+  test('C4: mutasi gagal atau belum selesai tidak menandai changed', () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {
+          'type': 'chat.toolStart',
+          'name': 'write_file',
+          'path': 'gagal.txt',
+        };
+        yield {
+          'type': 'chat.tool',
+          'name': 'write_file',
+          'is_error': true,
+          'path': 'gagal.txt',
+        };
+        yield {
+          'type': 'chat.toolStart',
+          'name': 'patch_file',
+          'path': 'pending.txt',
+        };
+        yield {'type': 'text', 'text': 'selesai'};
+        yield {'type': 'done'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('uji mutasi gagal');
+
+    final files = jsonDecode(controller.messages.last['files']!) as List;
+    expect(files, hasLength(2));
+    expect(
+      files.map((file) => (file as Map)['path']).toSet(),
+      containsAll(['gagal.txt', 'pending.txt']),
+    );
+    expect(
+      files.every((file) => (file as Map)['changed'] == false),
+      isTrue,
+    );
+  });
+
   test('C4: stop() mengirim cancelTurn dan menandai strip jika busy',
       () async {
     final client = _FakeAgentApiClient()

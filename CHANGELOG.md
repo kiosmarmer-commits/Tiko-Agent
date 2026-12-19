@@ -287,6 +287,7 @@ wajib.
 
 ### Fixed
 
+- **Perbaikan panel chat dan akurasi kartu file**: filter `Sesi ini` kini membaca referensi dari `text` pesan (fallback `content`), tombol tutup panel mereset state overlay, dan `changed` hanya bernilai true untuk mutasi yang selesai tanpa error. Judul Chat dan prompt Tanya agent memakai kunci ARB `id`/`en`. Validasi Flutter 3.47.5: analyze, 706 test, dan web build lulus.
 - **Wiring UI/UX hasil audit (docs/61)**: plan gate kini punya permukaan
   user penuh — sebelumnya rencana `awaiting_approval` hanya bisa diputuskan
   via HTTP manual; kini CLI `tiko plans [--session K] | plans approve|reject

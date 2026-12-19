@@ -61,13 +61,14 @@ dart run apps/agentd/bin/agentd.dart --api
 - Layout: layar lebar (≥1100px) panel kanan 380px; layar sempit overlay penuh di atas chat. Read-only — tidak ada endpoint tulis.
 - Referensi `@file:` dalam pesan dirender sebagai chip monospace; tap membuka file di panel. Parsing fail-closed di `collectFileRefs` (skip `..`/backslash, maks 6, tanda baca akhir dipangkas).
 - Pesan dengan field `files` (daftar `{path, changed}`) merender kartu file ("Lihat" + "Diff"); sejak C4 field ini terisi otomatis dari frame `chat.tool` (4.5).
+- Pembaruan 2026-12-19: `sessionRefs` dibaca dari `text` pesan dengan fallback `content`, sehingga filter `Sesi ini` tidak kehilangan chip `@file:`. Tombol tutup panel juga mereset state panel/manual overlay. Judul Chat dan prompt Tanya agent memakai kunci ARB `id`/`en`.
 
 ### 4.5 Status proses turn + tombol Stop (C4)
 
 - Saat turn berjalan (streaming WS), chat menampilkan strip status di atas composer: "Menyusun…" / "Menjalankan <tool>…" + tombol Stop. Frame progress (`chat.status`, `chat.toolStart`, `chat.tool`) dikirim daemon via WS hanya ke klien yang meminta; HTTP `/v1/messages` tetap sinkron.
 - Setelah turn selesai, strip menjadi ringkasan collapsible: N tool calls, durasi total, jumlah error, dengan detail per tool (nama + durasi ms).
 - Tombol Stop mengirim frame `{type: cancel}` via WS sekali-pakai; daemon memanggil `rt.cancelTurn` (pembatalan kooperatif — tool panjang berhenti di boundary cancel token). Gelembung jawaban menampilkan "(turn dihentikan)" bila hasil akhir kosong setelah stop.
-- Kartu file/diff dalam chat (4.4) kini terisi otomatis: `chat.tool` dengan `path` (tool file builtin, args tersanitasi server) dikumpulkan menjadi field `files` pesan assistant.
+- Kartu file/diff dalam chat (4.4) kini terisi otomatis: `chat.tool` dengan `path`/`src`/`dest` (tool file builtin, args tersanitasi server) dikumpulkan menjadi field `files` pesan assistant. `changed` hanya true bila tool mutasi (`write_file`, `patch_file`, `delete_file`, `move_copy`) berstatus `complete` tanpa `is_error`; mutasi gagal atau interrupted tetap read-only.
 
 ## 5. Batasan dan test
 

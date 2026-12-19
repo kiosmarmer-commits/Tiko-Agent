@@ -716,24 +716,29 @@ class ChatController extends ChangeNotifier {
       'delete_file',
       'move_copy',
     };
-    final files = <Map<String, dynamic>>[];
-    final seen = <String>{};
+    final changedByPath = <String, bool>{};
     for (final t in lastTurnTrace) {
       final paths = <String>{
         for (final key in ['path', 'src', 'dest'])
           if (t[key] is String && (t[key] as String).isNotEmpty)
             t[key] as String,
       };
+      final changed = mutationTools.contains(t['name']) &&
+          t['status'] == 'complete' &&
+          t['is_error'] != true;
       for (final path in paths) {
-        if (!seen.add(path)) continue;
-        files.add({
-          'path': path,
-          'changed': mutationTools.contains(t['name']),
-        });
+        changedByPath.update(
+          path,
+          (value) => value || changed,
+          ifAbsent: () => changed,
+        );
       }
     }
-    if (files.isNotEmpty) {
-      messages[aiIndex]['files'] = jsonEncode(files);
+    if (changedByPath.isNotEmpty) {
+      messages[aiIndex]['files'] = jsonEncode([
+        for (final entry in changedByPath.entries)
+          {'path': entry.key, 'changed': entry.value},
+      ]);
     }
   }
 

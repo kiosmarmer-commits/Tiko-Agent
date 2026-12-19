@@ -119,6 +119,12 @@ abstract class AppLocalizations {
   /// **'Mulai percakapan dengan Tiko'**
   String get startConversation;
 
+  /// No description provided for @artifactAskAgentPrompt.
+  ///
+  /// In id, this message translates to:
+  /// **'Tinjau artifact \"{path}\": analisis isinya, temukan masalah, lalu sampaikan ringkasan dan rekomendasi perbaikan.'**
+  String artifactAskAgentPrompt(String path);
+
   /// No description provided for @riskyToolApproval.
   ///
   /// In id, this message translates to:
