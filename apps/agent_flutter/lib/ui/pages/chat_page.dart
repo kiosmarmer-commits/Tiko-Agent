@@ -156,6 +156,11 @@ class _ChatPageState extends State<ChatPage> {
     if (opening) widget.onLoadArtifacts?.call();
   }
 
+  void _closeFilesPane() {
+    setState(() => _filesOpen = false);
+    widget.onCloseArtifactFile?.call();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -633,7 +638,7 @@ class _ChatPageState extends State<ChatPage> {
     final chatColumn = Column(
       children: [
         PageHeader(
-          title: 'Chat',
+          title: loc.navRouteChat,
           subtitle: widget.sessionKey,
           online: chat.online,
           trailing: Row(
@@ -881,23 +886,21 @@ class _ChatPageState extends State<ChatPage> {
           previewShowDiff: widget.previewShowDiff,
           onOpenDir: widget.onOpenArtifactDir,
           onOpenFile: widget.onOpenArtifactFile,
-          onClosePreview: widget.onCloseArtifactFile,
+          onClosePreview: _closeFilesPane,
           onRefresh: widget.onLoadArtifacts,
           sessionStartedAt: widget.sessionStartedAt,
           sessionLabel: widget.sessionLabel,
           sessionRefs: [
             for (final message in chat.messages)
-              ...collectFileRefs(message['content'] ?? ''),
+              ...collectFileRefs(
+                message['text'] ?? message['content'] ?? '',
+              ),
           ],
           onLoadImage: widget.onLoadArtifactImage,
           onDownload: widget.onDownloadArtifact,
           onPublish: widget.onPublishArtifact,
           onAskAgent: (path) => unawaited(
-            _onSend(
-              'Tinjau artifact "$path": analisis isinya, temukan masalah, '
-              'lalu sampaikan ringkasan dan rekomendasi perbaikan.',
-              const [],
-            ),
+            _onSend(loc.artifactAskAgentPrompt(path), const []),
           ),
         );
         if (wide) {

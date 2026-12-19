@@ -49,6 +49,8 @@ Android Emulator yang mengakses daemon pada komputer host: gunakan `API_BASE=htt
 
 ## Validasi
 
+Validasi CI dan branch ini memakai **Flutter 3.47.5 / Dart 3.13.4**.
+
 ```bash
 flutter analyze
 flutter test

@@ -22,6 +22,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get startConversation => 'Mulai percakapan dengan Tiko';
 
   @override
+  String artifactAskAgentPrompt(String path) {
+    return 'Tinjau artifact \"$path\": analisis isinya, temukan masalah, lalu sampaikan ringkasan dan rekomendasi perbaikan.';
+  }
+
+  @override
   String get riskyToolApproval => 'Tool berisiko akan meminta approval Anda';
 
   @override
