@@ -22,6 +22,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startConversation => 'Start a conversation with Tiko';
 
   @override
+  String artifactAskAgentPrompt(String path) {
+    return 'Review artifact \"$path\": analyze its contents, find issues, then provide a summary and recommended fixes.';
+  }
+
+  @override
   String get riskyToolApproval => 'Risky tools will ask for your approval';
 
   @override

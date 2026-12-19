@@ -64,4 +64,6 @@ Regression baru:
 - `packages/tiko_runtime/test/artifacts_async_test.dart`
 - penambahan kasus `move_copy`/`delete_file` pada test Flutter chat dan turn progress.
 
-Test existing terkait juga dijalankan: read range, file safety, file browser, tool parity, phase10 checkpoints, dan artifacts. `dart analyze` pada paket Dart yang disentuh tidak memiliki error; `git diff --check` dan `python3 scripts/audit_empty_catch.py .` lulus. Hasil Flutter dicatat terpisah bila SDK tidak tersedia.
+Test existing terkait juga dijalankan: read range, file safety, file browser, tool parity, phase10 checkpoints, dan artifacts. `dart analyze` pada paket Dart yang disentuh tidak memiliki error; `git diff --check` dan `python3 scripts/audit_empty_catch.py .` lulus.
+
+Pembaruan validasi 2026-12-19: Flutter 3.47.5 diinstal lokal; `flutter analyze` melaporkan `No issues found`, full `flutter test` lulus 706 test, dan `flutter build web --release` berhasil. Regression panel chat menambahkan `chat_files_panel_test.dart` serta kasus mutasi gagal pada `chat_controller_test.dart`; QA perangkat Android/macOS tetap host-only.
