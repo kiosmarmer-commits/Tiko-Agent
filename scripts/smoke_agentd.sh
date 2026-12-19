@@ -9,6 +9,10 @@ tmp="$(mktemp -d)"
 port="${TIKO_SMOKE_PORT:-18789}"
 token="tiko-ci-smoke-token-not-for-production"
 pid=""
+agentd_cmd=(dart run apps/agentd/bin/agentd.dart)
+if [[ -x build/agentd ]]; then
+  agentd_cmd=(build/agentd)
+fi
 cleanup() {
   if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
     kill -TERM "$pid" 2>/dev/null || true
@@ -27,7 +31,7 @@ config="$tmp/config/agent.yaml"
 timeout 180 dart run apps/tiko/bin/tiko.dart --config "$config" setup --provider mock
 
 TIKO_CONFIG="$config" API_PORT="$port" API_TOKEN="$token" \
-  dart run apps/agentd/bin/agentd.dart --api >"$tmp/agentd.log" 2>&1 &
+  "${agentd_cmd[@]}" --api >"$tmp/agentd.log" 2>&1 &
 pid=$!
 base="http://127.0.0.1:$port"
 ready=0
