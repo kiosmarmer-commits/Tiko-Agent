@@ -78,6 +78,7 @@ class _AgentAppState extends State<AgentApp> {
   String? artifactsError;
   bool artifactPreviewShowDiff = false;
   RunsSnapshot? runsSnapshot;
+  Map<String, dynamic>? agentRunsSnapshot;
   List<Map<String, dynamic>>? teamRunsSnapshot;
   List<Map<String, dynamic>>? missionSnapshot;
   bool missionLoading = false;
@@ -802,10 +803,32 @@ class _AgentAppState extends State<AgentApp> {
       final snapshot = await repo.runInspector();
       if (!mounted) return;
       setState(() => runsSnapshot = snapshot);
+      try {
+        final agentSnapshot = await repo.agentRuns();
+        if (mounted) setState(() => agentRunsSnapshot = agentSnapshot);
+      } catch (_) {} // best-effort
     } catch (e) {
       if (mounted) setState(() => runsError = _describeApiError(e));
     } finally {
       if (mounted) setState(() => runsLoading = false);
+    }
+  }
+
+  Future<void> _resumeAgentRun(String id) async {
+    try {
+      await repo.resumeAgentRun(id);
+      await _loadRuns();
+    } catch (e) {
+      if (mounted) setState(() => runsError = _describeApiError(e));
+    }
+  }
+
+  Future<void> _replayAgentRun(String id) async {
+    try {
+      await repo.replayAgentRun(id);
+      await _loadRuns();
+    } catch (e) {
+      if (mounted) setState(() => runsError = _describeApiError(e));
     }
   }
 
@@ -1695,7 +1718,8 @@ class _AgentAppState extends State<AgentApp> {
     if (next == AppRoute.dashboard) {
       unawaited(_loadDigest());
     }
-    if (next == AppRoute.runs && runsSnapshot == null) {
+    if (next == AppRoute.runs &&
+        (runsSnapshot == null || agentRunsSnapshot == null)) {
       unawaited(_loadRuns());
     }
     if (next == AppRoute.runs && teamRunsSnapshot == null) {
@@ -2368,6 +2392,9 @@ class _AgentAppState extends State<AgentApp> {
           error: runsError,
           onRefresh: _loadRuns,
           teamRuns: teamRunsSnapshot,
+          agentSnapshot: agentRunsSnapshot,
+          onResumeAgentRun: _resumeAgentRun,
+          onReplayAgentRun: _replayAgentRun,
           surfaceSection: _a2uiSection('runs'),
         );
       case AppRoute.mission:

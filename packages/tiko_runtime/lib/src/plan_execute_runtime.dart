@@ -30,6 +30,18 @@ class PlanStep {
   /// Kriteria penerimaan yang bisa diverifikasi (null bila model tidak
   /// menyediakan `:: kriteria`).
   final String? criteria;
+
+  Map<String, dynamic> toJson() => {
+        'index': index,
+        'text': text,
+        if (criteria != null) 'criteria': criteria,
+      };
+
+  factory PlanStep.fromJson(Map<String, dynamic> json) => PlanStep(
+        index: (json['index'] as num?)?.toInt() ?? 1,
+        text: json['text']?.toString() ?? '',
+        criteria: json['criteria']?.toString(),
+      );
 }
 
 /// Hasil eksekusi satu langkah rencana.
@@ -56,6 +68,27 @@ class PlanStepOutcome {
   /// terstruktur; null = tanpa kriteria terstruktur (kriteria bebas →
   /// perilaku lama, dilaporkan jujur sebagai tidak diverifikasi mesin).
   final bool? verified;
+
+  Map<String, dynamic> toJson() => {
+        'step': step.toJson(),
+        'done': done,
+        'skipped': skipped,
+        if (notes != null) 'notes': notes,
+        if (verified != null) 'verified': verified,
+      };
+
+  factory PlanStepOutcome.fromJson(Map<String, dynamic> json) {
+    final rawStep = json['step'];
+    return PlanStepOutcome(
+      step: rawStep is Map
+          ? PlanStep.fromJson(Map<String, dynamic>.from(rawStep))
+          : const PlanStep(index: 1, text: ''),
+      done: json['done'] as bool? ?? false,
+      skipped: json['skipped'] as bool? ?? false,
+      notes: json['notes']?.toString(),
+      verified: json['verified'] as bool?,
+    );
+  }
 }
 
 /// Prompt penyusunan rencana — format jawaban dipatok agar [parsePlanSteps]

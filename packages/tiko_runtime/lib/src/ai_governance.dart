@@ -18,6 +18,7 @@ class AiGovernanceManager {
     this.estop,
     this.audit,
     this.events,
+    this.onEvaluation,
     DateTime Function()? now,
     this.idFactory,
   }) : now = now ?? (() => DateTime.now().toUtc());
@@ -55,6 +56,7 @@ class AiGovernanceManager {
   final EventBus? events;
   final DateTime Function() now;
   final String Function()? idFactory;
+  final Future<void> Function(Map<String, dynamic> evaluation)? onEvaluation;
 
   late List<Map<String, dynamic>> _risks;
   late List<Map<String, dynamic>> _systems;
@@ -506,6 +508,11 @@ class AiGovernanceManager {
       _evaluations.removeRange(0, _evaluations.length - maxEvaluations);
     }
     await _writeList(evaluationsPath, _evaluations);
+    if (onEvaluation != null) {
+      try {
+        await onEvaluation!(_copy(evaluation));
+      } catch (_) {} // best-effort
+    }
     await _recordAudit(
       tool: 'governance.evaluation',
       risk: 'low',

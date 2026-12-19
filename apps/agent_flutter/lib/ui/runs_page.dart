@@ -21,6 +21,9 @@ class RunsPage extends StatelessWidget {
     this.onRefresh,
     this.surfaceSection,
     this.teamRuns,
+    this.agentSnapshot,
+    this.onResumeAgentRun,
+    this.onReplayAgentRun,
   });
 
   final RunsSnapshot? snapshot;
@@ -34,6 +37,10 @@ class RunsPage extends StatelessWidget {
 
   /// Laporan run team (`BotTeamStore.listRunReports`); null = belum dimuat.
   final List<Map<String, dynamic>>? teamRuns;
+
+  final Map<String, dynamic>? agentSnapshot;
+  final Future<void> Function(String id)? onResumeAgentRun;
+  final Future<void> Function(String id)? onReplayAgentRun;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +73,7 @@ class RunsPage extends StatelessWidget {
         if (error != null)
             StatusViews.errorBanner(context, error!, onRetry: onRefresh),
         Expanded(
-          child: !hasContent(snap, teamRuns)
+          child: !hasContent(snap, teamRuns, agentSnapshot)
               ? StatusViews.empty(
                   context,
                   message: snap == null
@@ -91,6 +98,34 @@ class RunsPage extends StatelessWidget {
                               loc.sectionCost(snap!.cost!.days)),
                           _CostCard(summary: snap.cost!),
                         ],
+                        if (agentSnapshot != null &&
+                            _agentList(agentSnapshot, 'runs').isNotEmpty) ...[
+                          const _SectionLabel('Agentic runs'),
+                          for (final run in _agentList(agentSnapshot, 'runs'))
+                            _AgentRunTile(
+                              run: run,
+                              onResume: run['kind'] == 'plan_execute'
+                                  ? onResumeAgentRun
+                                  : null,
+                              onReplay: run['kind'] == 'chat'
+                                  ? onReplayAgentRun
+                                  : null,
+                            ),
+                        ],
+                        if (agentSnapshot != null &&
+                            _agentList(agentSnapshot, 'guardrails').isNotEmpty) ...[
+                          const _SectionLabel('Guardrail decisions'),
+                          for (final decision
+                              in _agentList(agentSnapshot, 'guardrails'))
+                            _GuardrailTile(decision: decision),
+                        ],
+                        if (agentSnapshot != null &&
+                            _agentList(agentSnapshot, 'evaluations').isNotEmpty) ...[
+                          const _SectionLabel('Evaluations'),
+                          for (final evaluation
+                              in _agentList(agentSnapshot, 'evaluations'))
+                            _EvaluationTile(report: evaluation),
+                        ],
                         if (teamRuns != null) ...[
                           _SectionLabel(loc.sectionTeamRuns),
                           if (teamRuns!.isEmpty)
@@ -113,10 +148,159 @@ class RunsPage extends StatelessWidget {
 
 /// Bila kedua sumber kosong (turn & team run) → halaman menampilkan empty
 /// state; run-team section tampil walau snapshot turn kosong/nnull.
-bool hasContent(RunsSnapshot? snap, List<Map<String, dynamic>>? teamRuns) =>
+bool hasContent(
+  RunsSnapshot? snap,
+  List<Map<String, dynamic>>? teamRuns, [
+  Map<String, dynamic>? agentSnapshot,
+]) =>
     (snap != null && (snap.active.isNotEmpty || snap.recent.isNotEmpty)) ||
     (teamRuns != null && teamRuns.isNotEmpty) ||
-    (snap?.cost != null && snap!.cost!.totalTurns > 0);
+    (snap?.cost != null && snap!.cost!.totalTurns > 0) ||
+    (agentSnapshot != null &&
+        (_agentList(agentSnapshot, 'runs').isNotEmpty ||
+            _agentList(agentSnapshot, 'guardrails').isNotEmpty ||
+            _agentList(agentSnapshot, 'evaluations').isNotEmpty));
+
+List<Map<String, dynamic>> _agentList(
+  Map<String, dynamic>? snapshot,
+  String key,
+) => [
+      for (final item in snapshot?[key] as List? ?? const [])
+        if (item is Map) Map<String, dynamic>.from(item),
+    ];
+
+class _AgentRunTile extends StatelessWidget {
+  const _AgentRunTile({
+    required this.run,
+    this.onResume,
+    this.onReplay,
+  });
+
+  final Map<String, dynamic> run;
+  final Future<void> Function(String id)? onResume;
+  final Future<void> Function(String id)? onReplay;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = '${run['id'] ?? ''}';
+    final traces = _agentList(run, 'traces');
+    final checkpoint = run['checkpoint'];
+    final nextStep = checkpoint is Map
+        ? checkpoint['next_step'] ?? run['next_step']
+        : run['next_step'];
+    final answer = run['answer']?.toString() ?? '';
+    final error = run['error']?.toString() ?? '';
+    return ExpansionTile(
+      title: Text(
+        run['input']?.toString().isEmpty ?? true
+            ? id
+            : run['input'].toString(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '${run['kind'] ?? 'chat'} · ${run['status'] ?? 'unknown'}'
+        '${run['session_id'] == null ? '' : ' · ${run['session_id']}'}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      children: [
+        if (answer.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(answer),
+          ),
+        if (error.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(error, style: TextStyle(color: context.simpulDanger)),
+          ),
+        if (nextStep != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('Checkpoint next step: $nextStep'),
+          ),
+        if (traces.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('No tool traces recorded.'),
+          )
+        else
+          for (final trace in traces)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                '${trace['tool'] ?? '-'} · ${trace['verdict'] ?? '-'}'
+                '${trace['is_error'] == true ? ' · error' : ''}',
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ),
+        if (onResume != null || onReplay != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(
+              children: [
+                if (onResume != null)
+                  ElevatedButton(
+                    onPressed: () => onResume!(id),
+                    child: const Text('Resume'),
+                  ),
+                if (onResume != null && onReplay != null)
+                  const SizedBox(width: 8),
+                if (onReplay != null)
+                  OutlinedButton(
+                    onPressed: () => onReplay!(id),
+                    child: const Text('Replay'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _GuardrailTile extends StatelessWidget {
+  const _GuardrailTile({required this.decision});
+
+  final Map<String, dynamic> decision;
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = (decision['rule_ids'] as List? ?? const [])
+        .map((rule) => rule.toString())
+        .toList();
+    return ListTile(
+      dense: true,
+      leading: const Icon(Icons.shield_outlined),
+      title: Text('${decision['stage'] ?? 'guard'} · ${decision['action'] ?? ''}'),
+      subtitle: Text(
+        '${decision['tool'] ?? 'content'}'
+        '${rules.isEmpty ? '' : ' · ${rules.join(', ')}'}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+class _EvaluationTile extends StatelessWidget {
+  const _EvaluationTile({required this.report});
+
+  final Map<String, dynamic> report;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = report['status']?.toString() ??
+        (report['gate_passed'] == true ? 'pass' : 'fail');
+    return ListTile(
+      dense: true,
+      leading: const Icon(Icons.factor_outlined),
+      title: Text('${report['suite'] ?? 'evaluation'}'),
+      subtitle: Text('score ${report['score'] ?? '-'} · $status'),
+    );
+  }
+}
 
 class _CostCard extends StatelessWidget {
   const _CostCard({required this.summary});

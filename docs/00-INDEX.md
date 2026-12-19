@@ -1,7 +1,7 @@
 # Indeks Dokumentasi Tiko-Agent
 
 **Audit working tree:** 2026-12-19
-**Basis Git:** `origin/main` @ `67801ad`; perubahan pada branch kerja belum menjadi commit sampai PR digabung.
+**Basis Git:** `origin/main` @ `26f77b5`; perubahan pada branch kerja belum menjadi commit sampai PR digabung.
 
 Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik, bukan status implementasi. Dokumen bernomor yang tidak secara eksplisit ditandai sebagai panduan HEAD diperlakukan sebagai arsip historis; baca banner di setiap dokumen dan bagian status di bawah sebelum membuat klaim.
 
@@ -141,6 +141,7 @@ Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik
 | 130 | [129-CODE-AST-DART-2026-12.md](129-CODE-AST-DART-2026-12.md) | CODE AST DART |
 | 131 | [130-FILE-SAFETY-LARGE-IO-2026-12.md](130-FILE-SAFETY-LARGE-IO-2026-12.md) | FILE SAFETY LARGE IO |
 | 132 | [131-SMART-HOME-REALTIME-AUTOMATION-2026-12.md](131-SMART-HOME-REALTIME-AUTOMATION-2026-12.md) | SMART HOME REALTIME AUTOMATION |
+| 133 | [132-AGENTIC-RELIABILITY-2026-12.md](132-AGENTIC-RELIABILITY-2026-12.md) | AGENTIC RELIABILITY |
 
 Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sdk/openapi.yaml), [INSTALL.md](../INSTALL.md), dan [arsip analisis paritas Hermes](HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md).
 
@@ -174,6 +175,7 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 | Vision melalui provider LLM generik | Implemented (adapter + wiring) | `LlmVisionProvider`, `ChatImage`, factory dan runtime wiring; provider harus memiliki capability `vision`. |
 | Remote/cloud GUI connection | Implemented | Sudah tersedia pada **Settings → Connection**; HTTP plain non-loopback ditolak pada client dan settings. |
 | AI governance | Draft controls implemented; formal governance Partial | Risk register, inventory, incident/evaluation ledgers, CLI/API ada di docs/126; halaman Flutter memuat snapshot dan aksi incident/evaluation. Belum ada klaim compliance, monitoring produksi, retensi otomatis, atau sertifikasi. |
+| Agentic reliability, console, dan guardrails | Implemented (Dart/API); Flutter source-only untuk perubahan ini | Durable run/checkpoint/replay, REST `/v1/agentic/runs`, Runs console, governance evaluation mirror, dan input/output/tool/permission guardrails ada di docs/132. Full serial backend suite lulus; Flutter SDK tidak tersedia pada sandbox sehingga Flutter analyze/test/build belum diklaim. |
 | GUI governance, device PoP, TTS catalog, asset publish | Implemented (source); Flutter test lulus; QA perangkat host-only | Route/repository/client dan view baru terhubung; device auth memakai signature eksternal, katalog TTS read-only, dan asset publish memakai MIME allowlist backend. Full Flutter test lulus dengan Flutter 3.47.5. |
 | Provider preset dan MCP health pada snapshot GUI | Implemented (source); Flutter test lulus; QA perangkat host-only | `HttpAgentRepository.providerConfig()` menggabungkan `GET /v1/providers/presets` dengan fallback snapshot config; `pluginsTools()` menggabungkan `GET /v1/mcp/health` selama admin refresh dengan fallback MCP pada `/v1/plugins`. Test repository dan full Flutter test lulus dengan Flutter 3.47.5. |
 | Scheduler delivery + DLQ | At-least-once + DLQ implemented | Retry/ack, idempotensi delivery, dan dead-letter queue durabel dengan endpoint inspeksi/replay/discard (`GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay|discard`) sudah di-wire (docs/128). Exactly-once end-to-end tetap tidak diklaim: replay memakai runId/idempotency key yang sama agar sink dengan dedup menolak duplikat. |
@@ -200,9 +202,9 @@ Setiap item di atas memerlukan implementasi atau validasi host yang nyata; dokum
 ## Kebijakan dokumen bernomor
 
 - `00-INDEX.md` adalah indeks status working tree dan peta bacaan.
-- Dokumen `01`–`131` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
+- Dokumen `01`–`132` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
 - Pembaruan fitur wajib menambahkan bukti source, entry point, konfigurasi, batas, dan test; jangan menghapus catatan historis untuk menyembunyikan divergensi.
-- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `131`.
+- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `132`.
 
 ## Validasi yang dijalankan pada branch kerja
 

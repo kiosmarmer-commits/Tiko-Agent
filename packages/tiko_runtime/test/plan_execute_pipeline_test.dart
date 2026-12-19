@@ -71,4 +71,74 @@ void main() {
     expect(executed, isFalse);
     expect(result.success, isFalse);
   });
+
+  test('resume continues from the last durable step without planning again', () async {
+    final first = _step(1, 'langkah satu');
+    final second = _step(2, 'langkah dua');
+    var plannerCalls = 0;
+    PlanExecutePipelineState? lastState;
+    await expectLater(
+      const PlanExecutePipeline().run(
+        goal: 'tujuan',
+        planner: (goal) async {
+          plannerCalls++;
+          return [first, second];
+        },
+        executor: (step, total, priorFailure) async {
+          if (step == second) throw StateError('crash');
+          return _outcome(step, true);
+        },
+        verifier: (outcomes) async => 'belum diverifikasi',
+        onStateChange: (state) async {
+          lastState = state;
+        },
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(lastState, isNotNull);
+    expect(lastState!.nextStep, 1);
+    final resumedSteps = <String>[];
+    final result = await const PlanExecutePipeline().run(
+      goal: 'tujuan',
+      planner: (goal) async {
+        plannerCalls++;
+        return [first, second];
+      },
+      executor: (step, total, priorFailure) async {
+        resumedSteps.add(step.text);
+        return _outcome(step, true);
+      },
+      verifier: (outcomes) async => 'verifikasi akhir',
+      resume: lastState,
+    );
+    expect(plannerCalls, 1);
+    expect(resumedSteps, [second.text]);
+    expect(result.success, isTrue);
+    expect(result.outcomes, hasLength(2));
+  });
+
+  test('resume before the first planner checkpoint starts planning once', () async {
+    final step = _step(1, 'langkah pertama');
+    var plannerCalls = 0;
+    final result = await const PlanExecutePipeline().run(
+      goal: 'tujuan',
+      planner: (goal) async {
+        plannerCalls++;
+        return [step];
+      },
+      executor: (step, total, priorFailure) async => _outcome(step, true),
+      verifier: (outcomes) async => 'verifikasi',
+      resume: PlanExecutePipelineState(
+        goal: 'tujuan',
+        steps: const [],
+        outcomes: const [],
+        superseded: const [],
+        nextStep: 0,
+        replans: 0,
+        verification: '',
+      ),
+    );
+    expect(plannerCalls, 1);
+    expect(result.success, isTrue);
+  });
 }
