@@ -83,6 +83,7 @@ Provider itu kini user-facing lewat dua jalur (F6, `docs/15` §7): (1) tool `sma
 ### Security
 
 - SecretRef/environment-based secret, redaction, SSRF guard, permission gate, approval broker, audit event, prompt/content guard, kill switch, dan fail-closed sandbox policy.
+- AI governance draft (docs/126): risk register, system/model inventory, incident and evaluation ledgers, cross-process-safe persistence, `tiko governance*` CLI, dan `/v1/governance*` API. Status formal governance tetap `Partial`; bukan klaim compliance.
 - `API_TOKEN`, bot token, OAuth secret, dan provider key tidak boleh ditulis langsung ke YAML, source, README, atau test fixture.
 
 ## Dokumentasi berdasarkan urutan baca

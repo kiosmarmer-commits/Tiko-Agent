@@ -52,6 +52,7 @@ import 'context_refs.dart';
 import 'attachment_ingest.dart';
 import 'context_file.dart';
 import 'estop.dart';
+import 'ai_governance.dart';
 import 'event_hooks.dart';
 import 'tool_hooks.dart';
 import 'turn_journal.dart';
@@ -687,6 +688,13 @@ class TikoRuntime {
   /// pekerjaan BARU saja (sentinel `<dataDir>/ESTOP`); pekerjaan in-flight
   /// tidak pernah dibunuh. Dienggikan via `/pause`, dilepas via `/resume`.
   late final Estop estop = Estop(dataDir);
+
+  late final AiGovernanceManager governance = AiGovernanceManager(
+    dataDir: dataDir,
+    estop: estop,
+    audit: audit,
+    events: events,
+  );
 
   /// Hermes fase-9 `usage_anchor.py` (C5): persistence anchor usage per
   /// sesi di `<dataDir>/usage_anchor/` — loop dibangun per-turn, anchor

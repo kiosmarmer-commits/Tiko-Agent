@@ -2163,6 +2163,44 @@ Future<void> main(List<String> args) async {
               : await rt.revokePluginConsent(plugin);
           return {'ok': result.ok, 'message': result.message};
         },
+        governanceProvider: () => rt.governance.snapshot(),
+        governanceInitialize: () => rt.governance.initialize(),
+        governanceIncidentStarter: (body) async {
+          final engageRaw = body['engage_estop'];
+          if (engageRaw != null && engageRaw is! bool) {
+            throw ArgumentError('engage_estop harus boolean');
+          }
+          return rt.governance.createIncident(
+            type: body['type']?.toString() ?? '',
+            severity: body['severity']?.toString() ?? '',
+            summary: body['summary']?.toString() ?? '',
+            actor: body['actor']?.toString() ?? 'api',
+            engageEstop: (engageRaw as bool?) ?? true,
+          );
+        },
+        governanceIncidentResolver: (id, body) => rt.governance.resolveIncident(
+          id,
+          actor: body['actor']?.toString() ?? 'api',
+          resolution: body['resolution']?.toString() ?? '',
+        ),
+        governanceEvaluationStarter: (body) async {
+          final score = body['score'];
+          final baselineScore = body['baseline_score'];
+          if (score != null && score is! num) {
+            throw ArgumentError('score harus number');
+          }
+          if (baselineScore != null && baselineScore is! num) {
+            throw ArgumentError('baseline_score harus number');
+          }
+          return rt.governance.recordEvaluation(
+            suite: body['suite']?.toString() ?? '',
+            status: body['status']?.toString() ?? '',
+            actor: body['actor']?.toString() ?? 'api',
+            score: score as num?,
+            baselineScore: baselineScore as num?,
+            notes: body['notes']?.toString(),
+          );
+        },
         trainingStatusProvider: () async => {
           'ok': true,
           'config': {

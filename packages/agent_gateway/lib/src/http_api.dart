@@ -149,6 +149,11 @@ class HttpApiServer {
     this.feedDeleteHandler,
     this.feedCheckHandler,
     this.digestProvider,
+    this.governanceProvider,
+    this.governanceInitialize,
+    this.governanceIncidentStarter,
+    this.governanceIncidentResolver,
+    this.governanceEvaluationStarter,
     this.trainingStatusProvider,
     this.trainingConsentSetter,
     this.trainingBuildStarter,
@@ -1575,6 +1580,18 @@ class HttpApiServer {
   /// dashboard GUI. Callback null membuat GET /v1/digest merespons 501.
   final Future<Map<String, dynamic>> Function()? digestProvider;
 
+  final Future<Map<String, dynamic>> Function()? governanceProvider;
+  final Future<Map<String, dynamic>> Function()? governanceInitialize;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  governanceIncidentStarter;
+  final Future<Map<String, dynamic>> Function(
+    String id,
+    Map<String, dynamic> body,
+  )?
+  governanceIncidentResolver;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  governanceEvaluationStarter;
+
   /// Pipeline training AI lokal (T0–T5, docs/21): status consent + config,
   /// grant/revoke scope, build dataset, induksi workflow kandidat, dan
   /// unlearning. Callback null membuat endpoint `/v1/training*` merespons
@@ -1898,7 +1915,12 @@ class HttpApiServer {
         return method == 'GET' || method == 'HEAD';
       case 'operator':
         if (method == 'DELETE') return false;
-        const destructivePrefixes = ['/v1/config', '/v1/backup', '/v1/auth'];
+        const destructivePrefixes = [
+          '/v1/config',
+          '/v1/backup',
+          '/v1/auth',
+          '/v1/governance/init',
+        ];
         for (final prefix in destructivePrefixes) {
           if (path == prefix || path.startsWith('$prefix/')) return false;
         }
@@ -4977,7 +4999,119 @@ class HttpApiServer {
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', e.message ?? 'unlearn ditolak');
         }
-        // Security Center endpoint (GUI-P1-10, read-only)
+      } else if (path == '/v1/governance' ||
+          path.startsWith('/v1/governance/')) {
+        Future<Map<String, dynamic>> readBody() async {
+          final raw = jsonDecode(await utf8.decoder.bind(req).join());
+          if (raw is! Map) {
+            throw ArgumentError('body JSON object wajib');
+          }
+          return Map<String, dynamic>.from(raw);
+        }
+
+        try {
+          if (path == '/v1/governance' && req.method == 'GET') {
+            final provider = governanceProvider;
+            if (provider == null) {
+              _error(
+                req,
+                501,
+                'not_implemented',
+                'governance snapshot not configured',
+              );
+              return;
+            }
+            _json(req, await provider());
+            return;
+          }
+          if (path == '/v1/governance/init' && req.method == 'POST') {
+            final initializer = governanceInitialize;
+            if (initializer == null) {
+              _error(
+                req,
+                501,
+                'not_implemented',
+                'governance initialization not configured',
+              );
+              return;
+            }
+            _json(req, await initializer());
+            return;
+          }
+          if (path == '/v1/governance/incidents' && req.method == 'POST') {
+            final starter = governanceIncidentStarter;
+            if (starter == null) {
+              _error(
+                req,
+                501,
+                'not_implemented',
+                'governance incidents not configured',
+              );
+              return;
+            }
+            final result = await starter(await readBody());
+            _json(req, <String, dynamic>{'ok': true, ...result});
+            return;
+          }
+          const incidentPrefix = '/v1/governance/incidents/';
+          const resolveSuffix = '/resolve';
+          if (path.startsWith(incidentPrefix) &&
+              path.endsWith(resolveSuffix) &&
+              req.method == 'POST') {
+            final id = path.substring(
+              incidentPrefix.length,
+              path.length - resolveSuffix.length,
+            );
+            if (id.isEmpty || id.contains('/')) {
+              _error(req, 400, 'invalid_request', 'incident id tidak valid');
+              return;
+            }
+            final resolver = governanceIncidentResolver;
+            if (resolver == null) {
+              _error(
+                req,
+                501,
+                'not_implemented',
+                'governance incidents not configured',
+              );
+              return;
+            }
+            final result = await resolver(id, await readBody());
+            _json(req, <String, dynamic>{'ok': true, ...result});
+            return;
+          }
+          if (path == '/v1/governance/evaluations' &&
+              req.method == 'POST') {
+            final starter = governanceEvaluationStarter;
+            if (starter == null) {
+              _error(
+                req,
+                501,
+                'not_implemented',
+                'governance evaluations not configured',
+              );
+              return;
+            }
+            final result = await starter(await readBody());
+            _json(req, <String, dynamic>{'ok': true, ...result});
+            return;
+          }
+          _error(req, 404, 'not_found', 'governance route not found');
+        } on ApiRequestException {
+          rethrow;
+        } on ArgumentError catch (error) {
+          _error(
+            req,
+            400,
+            'invalid_request',
+            error.message ?? error.toString(),
+          );
+        } on StateError catch (error) {
+          _error(req, 409, 'conflict', error.toString());
+        } on FormatException catch (error) {
+          _error(req, 400, 'invalid_request', error.message);
+        }
+        return;
       } else if (path == '/v1/security' && req.method == 'GET') {
         final snapshot =
             await (securityProvider?.call() ??

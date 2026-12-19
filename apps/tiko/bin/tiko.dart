@@ -280,6 +280,24 @@ Batch:
                              ekspor trajektori untuk eval/training (redaksi
                              secret aktif secara default)
 
+AI governance (docs/126 — draft, tanpa klaim compliance):
+  governance init                 inisialisasi risk register, inventory,
+                                  incident ledger, dan evaluation ledger
+  governance status               snapshot policy, risiko, sistem, insiden,
+                                  dan monitoring (read-only)
+  governance risks                daftar risk register
+  governance inventory            daftar system inventory + model cards
+  governance incidents            daftar incident ledger
+  governance import <file.json>   upsert risks/systems dari JSON; tanpa hapus
+  governance incident create --type T --severity low|medium|high|critical
+               --summary TEKS [--actor AKTOR] [--no-estop]
+                             catat insiden; ESTOP engaged secara default
+  governance incident resolve ID --resolution TEKS [--actor AKTOR]
+                             selesaikan insiden; ESTOP tidak dilepas otomatis
+  governance evaluation record --suite NAMA --status pass|fail
+               [--score N] [--baseline-score N] [--actor AKTOR] [--notes TEKS]
+                             simpan metadata evaluasi untuk monitoring
+
 Training data (docs/20 §6 — default off, fail-closed):
   training consent grant|revoke <chat|memory|files> [--actor AKTOR]
                              izin pemakaian data utk training AI lokal
@@ -373,6 +391,7 @@ const _helpTopics = <String, List<String>>{
   'tau2': ['Evaluation'],
   'batch': ['Batch'],
   'training': ['Training data'],
+  'governance': ['AI governance'],
 };
 
 /// Pecah [_usage] menjadi pasangan (nama section, isi section). Header section
@@ -2789,6 +2808,10 @@ Future<void> main(List<String> argv) async {
       }
       stderr.writeln("subcommand batch tidak dikenal: '$batchSub' (run | export)");
       exitCode = 2;
+      return;
+
+    case 'governance':
+      await _governanceCommand(rt.governance, args, emit);
       return;
 
     case 'training':
@@ -5526,6 +5549,193 @@ Future<bool> _setupSmokeTurn(String configAbs) async {
     return false;
   } finally {
     await rt?.events.close();
+  }
+}
+
+Future<void> _governanceCommand(
+  AiGovernanceManager governance,
+  List<String> args,
+  void Function(Object data, String text) emit,
+) async {
+  if (args.isEmpty) {
+    stderr.writeln(
+      'pemakaian: tiko governance init|status|risks|inventory|incidents|import|incident|evaluation',
+    );
+    exitCode = 2;
+    return;
+  }
+  final sub = args.first;
+  final rest = args.skip(1).toList();
+  try {
+    switch (sub) {
+      case 'init':
+        final result = await governance.initialize();
+        emit(result, 'governance initialized: ${governance.directory}');
+        return;
+      case 'status':
+      case 'risks':
+      case 'inventory':
+      case 'incidents':
+        final snapshot = await governance.snapshot();
+        final result = switch (sub) {
+          'risks' => <String, dynamic>{'risks': snapshot['risks']},
+          'inventory' => <String, dynamic>{
+            'systems': snapshot['systems'],
+          },
+          'incidents' => <String, dynamic>{
+            'incidents': snapshot['incidents'],
+          },
+          _ => snapshot,
+        };
+        emit(result, const JsonEncoder.withIndent('  ').convert(result));
+        return;
+      case 'import':
+        if (rest.length != 1) {
+          throw ArgumentError('governance import membutuhkan <file.json>');
+        }
+        final decoded = jsonDecode(await File(rest.first).readAsString());
+        if (decoded is! Map) {
+          throw ArgumentError('file import harus JSON object');
+        }
+        var risks = 0;
+        var systems = 0;
+        final rawRisks = decoded['risks'];
+        if (rawRisks != null) {
+          if (rawRisks is! List) {
+            throw ArgumentError('risks harus list');
+          }
+          for (final item in rawRisks) {
+            if (item is! Map) {
+              throw ArgumentError('setiap risk harus object');
+            }
+            await governance.upsertRisk(
+              Map<String, dynamic>.from(item),
+            );
+            risks += 1;
+          }
+        }
+        final rawSystems = decoded['systems'];
+        if (rawSystems != null) {
+          if (rawSystems is! List) {
+            throw ArgumentError('systems harus list');
+          }
+          for (final item in rawSystems) {
+            if (item is! Map) {
+              throw ArgumentError('setiap system harus object');
+            }
+            await governance.upsertSystem(
+              Map<String, dynamic>.from(item),
+            );
+            systems += 1;
+          }
+        }
+        final result = <String, dynamic>{
+          'ok': true,
+          'risks_upserted': risks,
+          'systems_upserted': systems,
+        };
+        emit(result, 'governance import: $risks risk, $systems system');
+        return;
+      case 'incident':
+        if (rest.isEmpty) {
+          throw ArgumentError('incident membutuhkan create|resolve');
+        }
+        final action = rest.first;
+        final incidentArgs = rest.skip(1).toList();
+        if (action == 'create') {
+          final type = optValue(incidentArgs, '--type');
+          final severity = optValue(incidentArgs, '--severity');
+          final summary = optValue(incidentArgs, '--summary');
+          if (type == null || severity == null || summary == null) {
+            throw ArgumentError(
+              'incident create membutuhkan --type, --severity, dan --summary',
+            );
+          }
+          final result = await governance.createIncident(
+            type: type,
+            severity: severity,
+            summary: summary,
+            actor: optValue(incidentArgs, '--actor') ?? 'user',
+            engageEstop: !hasFlag(incidentArgs, '--no-estop'),
+          );
+          emit(
+            result,
+            'incident ${result['incident']['id']} terbuka; '
+            'ESTOP=${result['estop_engaged']}',
+          );
+          return;
+        }
+        if (action == 'resolve') {
+          if (incidentArgs.isEmpty) {
+            throw ArgumentError('incident resolve membutuhkan ID');
+          }
+          final resolution = optValue(incidentArgs, '--resolution');
+          if (resolution == null || resolution.trim().isEmpty) {
+            throw ArgumentError('incident resolve membutuhkan --resolution');
+          }
+          final result = await governance.resolveIncident(
+            incidentArgs.first,
+            actor: optValue(incidentArgs, '--actor') ?? 'user',
+            resolution: resolution,
+          );
+          emit(
+            result,
+            'incident ${result['incident']['id']} resolved; '
+            'ESTOP=${result['estop_engaged']}',
+          );
+          return;
+        }
+        throw ArgumentError('incident action tidak dikenal: $action');
+      case 'evaluation':
+        if (rest.isEmpty || rest.first != 'record') {
+          throw ArgumentError('evaluation membutuhkan record');
+        }
+        final evaluationArgs = rest.skip(1).toList();
+        final suite = optValue(evaluationArgs, '--suite');
+        final status = optValue(evaluationArgs, '--status');
+        if (suite == null || status == null) {
+          throw ArgumentError('evaluation record membutuhkan --suite dan --status');
+        }
+        final scoreRaw = optValue(evaluationArgs, '--score');
+        final baselineRaw = optValue(
+          evaluationArgs,
+          '--baseline-score',
+        );
+        final score = scoreRaw == null ? null : num.tryParse(scoreRaw);
+        final baseline = baselineRaw == null
+            ? null
+            : num.tryParse(baselineRaw);
+        if (scoreRaw != null && score == null) {
+          throw ArgumentError('--score harus number');
+        }
+        if (baselineRaw != null && baseline == null) {
+          throw ArgumentError('--baseline-score harus number');
+        }
+        final result = await governance.recordEvaluation(
+          suite: suite,
+          status: status,
+          actor: optValue(evaluationArgs, '--actor') ?? 'user',
+          score: score,
+          baselineScore: baseline,
+          notes: optValue(evaluationArgs, '--notes'),
+        );
+        emit(result, 'evaluation ${result['id']} ${result['status']}');
+        return;
+      default:
+        throw ArgumentError('subcommand governance tidak dikenal: $sub');
+    }
+  } on ArgumentError catch (error) {
+    stderr.writeln('governance ditolak: ${error.message ?? error}');
+    exitCode = 2;
+  } on StateError catch (error) {
+    stderr.writeln('governance gagal: $error');
+    exitCode = 1;
+  } on AiGovernanceException catch (error) {
+    stderr.writeln('governance gagal: $error');
+    exitCode = 1;
+  } on FormatException catch (error) {
+    stderr.writeln('governance JSON tidak valid: ${error.message}');
+    exitCode = 2;
   }
 }
 
