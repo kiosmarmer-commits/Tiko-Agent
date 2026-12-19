@@ -129,9 +129,10 @@ class WebhookSender {
     final res =
         await tool.run({'query': 'sendSigned signature', 'limit': 5}, ctx);
     expect(res.isError, isFalse);
-    // Region class seimbang 1-9: signature patah baris tidak memecah chunk
-    // (dulu jendela baris bisa memotong di tengah signature).
-    expect(res.content, contains('multiline_sig.dart:1-9'));
+    // Full AST (docs/129): signature multi-baris kini terdeteksi sebagai
+    // definisi method tersendiri (region 2-8); heuristik brace-depth lama
+    // menggabungkan seluruh class jadi satu region 1-9.
+    expect(res.content, contains('multiline_sig.dart:2-8'));
   });
 
   test('AST-lite: kurung di dalam string tidak mengacaukan depth', () async {

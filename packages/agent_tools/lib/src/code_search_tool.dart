@@ -4,18 +4,21 @@ import 'dart:math' as math;
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
+import 'dart_ast_index.dart';
 import 'path_safety.dart';
 
 /// S19-A (rekomendasi benchmark agent) — pencarian kode hybrid di workspace:
 /// ranking BM25-lite atas chunk + normalisasi token camelCase/snake_case +
-/// boost definisi simbol. R6-lite + AST-lite (docs/22 §3, docs/27): file
-/// dengan definisi simbol di-chunk per-fungsi/kelas — batas region kini
-/// sadar kedalaman kurung (brace depth, string/komentar dilucuti) dan
-/// menolak false positive baris kontrol (`if (...) {`, `while (...) {`),
-/// region ditutup saat kurung seimbang; cap [_maxRegionLines]; fallback
-/// jendela baris untuk file tanpa definisi/preamble. Pure-Dart, offline,
-/// deterministik, read-only (pola `code_context`: pindai ulang tiap
-/// panggilan, tanpa indeks persisten, tanpa dependensi baru).
+/// boost definisi simbol.
+///
+/// File **Dart di-chunk per region node AST** lewat `package:analyzer`
+/// ([DartAstIndex], docs/129) — signature multi-baris dan nested function
+/// terdeteksi benar, string/komentar tidak mengacaukan batas region.
+/// Bahasa lain tetap AST-lite brace-depth (`_definitionRegions`: string/
+/// komentar dilucuti, menolak false positive baris kontrol, region ditutup
+/// saat kurung seimbang). Cap [_maxRegionLines]; fallback jendela baris untuk
+/// file tanpa definisi/preamble. Offline, deterministik, read-only (pola
+/// `code_context`: pindai ulang tiap panggilan, tanpa indeks persisten).
 class CodeSearchTool implements Tool {
   CodeSearchTool({
     required this.workspaceRoot,
@@ -275,7 +278,9 @@ class CodeSearchTool implements Tool {
     try {
       final lines = File(filePath).readAsLinesSync();
       if (chunkLines <= chunkOverlap) return const [];
-      final regions = _definitionRegions(lines);
+      final regions = p.extension(filePath) == '.dart'
+          ? _dartDefinitionRegions(lines)
+          : _definitionRegions(lines);
       if (regions.isEmpty) {
         _windowChunks(lines, 0, relPath, queryTerms, out);
       } else {
@@ -294,6 +299,35 @@ class CodeSearchTool implements Tool {
       return const [];
     }
     return out;
+  }
+
+  /// Full AST (package:analyzer) — region definisi `(start, endExclusive)`
+  /// (0-based) untuk file Dart dari node deklarasi. Region parent yang
+  /// menaungi deklarasi berikutnya dipotong di awal deklarasi anak, sehingga
+  /// chunk header class tetap terpisah dari chunk method (pola region lama
+  /// dipertahankan). Signature multi-baris sekarang terdeteksi sebagai
+  /// definisi tersendiri — perbaikan dibanding heuristik brace-depth.
+  List<(int, int)> _dartDefinitionRegions(List<String> lines) {
+    final index = DartAstIndex.tryParse(lines.join('\n'));
+    if (index == null || index.symbols.isEmpty) return const [];
+    final symbols = index.symbols;
+    final regions = <(int, int)>[];
+    for (var i = 0; i < symbols.length; i++) {
+      final sym = symbols[i];
+      final start = sym.startLine - 1;
+      if (start < 0 || start >= lines.length) continue;
+      var endExclusive = sym.endLine;
+      if (i + 1 < symbols.length) {
+        final nextStart = symbols[i + 1].startLine - 1;
+        if (nextStart > start && nextStart < endExclusive) {
+          endExclusive = nextStart;
+        }
+      }
+      if (endExclusive <= start) endExclusive = start + 1;
+      if (endExclusive > lines.length) endExclusive = lines.length;
+      regions.add((start, endExclusive));
+    }
+    return regions;
   }
 
   /// AST-lite — kedalaman kurung kumulatif setelah tiap baris (string

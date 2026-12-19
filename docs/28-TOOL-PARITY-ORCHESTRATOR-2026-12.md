@@ -99,6 +99,6 @@ CLI. Kini: **`tiko plan <tujuan> [--max-steps N]`** (`apps/tiko/bin/tiko.dart`).
 
 - **Environment-blocked**: MLX→GGUF (butuh macOS + `mlx_lm`), device accessibility CI
   (butuh emulator), skor benchmark publik (butuh publikasi eksternal).
-- **Deliberate design**: AST tree-sitter penuh (tanpa dependensi), gRPC binding,
+- **Deliberate design**: AST tree-sitter penuh — **pembaruan 2026-12-19 (docs/129): Dart kini full AST via `package:analyzer`; tree-sitter multi-bahasa menjadi fase 2** (tanpa dependensi native), gRPC binding,
   voice catalog penuh, cloud memory first-class, `html_select`, `email_label`,
   `upload_cloud` per-provider.

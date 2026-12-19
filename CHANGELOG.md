@@ -13,6 +13,7 @@ wajib.
 
 ### Added
 
+- **Full AST untuk file Dart di `code_context`/`code_search` (docs/129, Fase 1)**: file `.dart` kini di-index dengan `package:analyzer` — simbol/referensi dari node AST (komentar & string literal tidak menghasilkan noise), call graph dari invoke aktual dengan caller `<top-level>` untuk invoke top-level, dan region chunking yang mengenali signature multi-baris. `agent_tools` menambah dependency `analyzer: ^12.1.0` (pure Dart, sudah di lock workspace) dan constraint SDK menjadi `^3.9.0`. Bahasa non-Dart tetap AST-lite; callee belum di-resolve semantik; tree-sitter multi-bahasa menjadi Fase 2. Test AST baru ditambahkan dan ekspektasi graph/region yang berubah disengaja diperbarui.
 - **Enforcement mTLS opt-in dan scheduler DLQ (docs/127, docs/128)**: config
   `api.mtls: true` (butuh `api.tls`) mem-bind listener HTTPS dengan
   `requestClientCertificate: true`, menolak request tanpa sertifikat klien
