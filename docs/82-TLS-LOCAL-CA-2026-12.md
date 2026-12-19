@@ -1,5 +1,8 @@
 # 82 — HTTPS Dashboard via CA Lokal Otomatis (tiko.local) — 2026-12
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Status: **Implemented** (opt-in, default off). Referensi: [docs/81](81-LAN-MDNS-ACCESS-2026-12.md) (akses LAN + mDNS), [docs/08](08-PEDOMAN-PENGEMBANGAN.md) §Prinsip utama.
 
 ## 1. Masalah

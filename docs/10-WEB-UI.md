@@ -1,5 +1,8 @@
 # 10 — Web UI agentd (Flutter Web)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Catatan status:** dokumen mengikuti implementasi Jalur A fase 3. Dashboard web agentd adalah hasil build Flutter Web yang dilayani `HttpApiServer` milik daemon; dashboard vanilla berbasis JavaScript di `apps/agentd/web` telah dipensiunkan dan dihapus.
 
 ## 1. Arsitektur penyajian

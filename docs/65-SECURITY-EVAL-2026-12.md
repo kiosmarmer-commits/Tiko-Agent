@@ -1,5 +1,8 @@
 # 65 — Section Security Eval di Benchmark Suite (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Menutup item Fase 1 analisis gap keamanan: Tiko kini punya **eval keamanan
 adversarial deterministik** yang ter-wiring ke CLI, tanpa LLM dan tanpa dataset
 eksternal — memakai infrastruktur existing `InjectionEvalHarness` +

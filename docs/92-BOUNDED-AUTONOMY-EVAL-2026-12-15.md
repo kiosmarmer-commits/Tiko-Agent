@@ -1,5 +1,8 @@
 # 92 — Bounded Autonomy: Eval Resource-Exhaustion Deterministik (2026-12-15)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Implementasi validasi bounded autonomy (item docs/90 §4 #4): eval
 deterministik skenario serangan resource-exhaustion bergaya Bounded
 Autonomy (arXiv 2611.30383) terhadap pertahanan runtime yang

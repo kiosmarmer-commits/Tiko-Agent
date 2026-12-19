@@ -1,5 +1,8 @@
 # 103 — MinHash Dedup, LangExtract Grounding, DSPy Bootstrap Few-Shot, CAMEL Role-Play
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tanggal: 2026-12-16 · Status: Implemented (PR B dari pembagian 8 opsi docs/90) · Bahasa: Indonesia
 
 Empat port riset additive dari docs/90 (datasketch, langextract, dspy, camel-ai) — semua

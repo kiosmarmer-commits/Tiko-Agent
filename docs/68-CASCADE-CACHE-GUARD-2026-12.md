@@ -1,5 +1,8 @@
 # 68 — Semantic Cache & Guardrail Jalur Cascade (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Lanjutan docs/67 (analisis [portkey-ai/gateway](https://github.com/portkey-ai/gateway)):
 dua fitur gateway yang tersisa diwujudkan di jalur Q&A sederhana host
 (`tiko cascade`, docs/66). Semua default off — tanpa config, perilaku

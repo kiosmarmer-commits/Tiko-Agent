@@ -1,5 +1,8 @@
 # 20 — Referensi AI Training: Dataset dari Data Agent & Data User (dengan Consent)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tanggal: 2026-11-30 · Status: **Referensi + implementasi mayoritas** — item
 1–8 §6 terimplementasi (fase T0–T5, lihat [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md));
 sisa opsional: otomatisasi retrain trainer eksternal (T2 lanjutan)

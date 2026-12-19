@@ -1,5 +1,8 @@
 # docs/76 — Review Keamanan & Wiring Batch 2026-12 (B)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tindak lanjut [docs/75](75-WIRING-AUDIT-2026-12.md): empat perubahan dalam satu
 batch — paritas slash command TUI, endpoint draft listing REST, penghapusan
 endpoint legacy, dan review keamanannya.

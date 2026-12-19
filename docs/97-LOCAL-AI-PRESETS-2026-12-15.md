@@ -1,5 +1,8 @@
 # 97 — Preset AI Lokal OpenAI-Compat (Jan, GPT4All, LocalAI, SGLang, MLX-LM) — 2026-12-15
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 ## 1. Ringkasan
 
 Analisis dukungan AI lokal (docs/02 §1) menunjukkan transport

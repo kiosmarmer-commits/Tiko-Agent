@@ -1,5 +1,8 @@
 # 16. Audit Responsive & Accessibility GUI
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Historical snapshot — superseded for current implementation.** Audit ini
 > merekam kondisi sebelumnya. Klaim warna status, semantics, serta cakupan
 > retry bisa tidak berlaku lagi setelah PR #199. Gunakan [catatan audit

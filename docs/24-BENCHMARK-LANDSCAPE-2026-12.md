@@ -1,5 +1,8 @@
 # 24 — Lanskap Benchmark & Pembanding Agent Eksternal (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Riset eksternal (web, 2 Desember 2026) untuk memposisikan Tiko-Agent
 terhadap agent open-source lain, ekosistem memori, dan lanskap benchmark.
 Semua klaim di luar repo ini bersumber dari tautan di §5; status Tiko

@@ -4,6 +4,8 @@ Tiko-Agent adalah monorepo Dart untuk agent AI lokal-first dengan CLI, daemon HT
 
 Dokumentasi ini membedakan kode yang tersedia, kode yang terhubung ke runtime, dan integrasi yang memerlukan secret atau software host. Source code dan test adalah sumber kebenaran perilaku.
 
+> **Status working tree:** baca [indeks status dan gap](docs/00-INDEX.md#status-audit-working-tree--2026-12-19). Dokumen bernomor `01`–`126` dipertahankan sebagai arsip historis; banner di tiap dokumen mencegah snapshot lama dibaca sebagai kontrak HEAD. [docs/63](docs/63-STATUS-GAP.md) adalah halaman status gap yang hidup.
+
 ## Mulai cepat
 
 ```sh
@@ -69,6 +71,8 @@ tiko chat
 ### Gateway dan automation
 
 - Telegram, Discord, Slack, WhatsApp, Email, Signal, Matrix, LINE, Teams webhook/Bot Framework inbound, Home Assistant, dan webhook HTTP sesuai konfigurasi.
+- STT multi-provider dengan pemilihan provider, inbound voice WhatsApp/Discord, dan attachment `send_file` untuk channel yang mendukung upload. Kredensial yang belum lengkap gagal tertutup.
+- Kanban durable memiliki REST mutations untuk add/claim/complete/fail/delete serta kontrol pada Flutter client; verifikasi Flutter memerlukan SDK host.
 - Delivery wrapper menyediakan timeout, retry terbatas, exponential backoff, dan close forwarding.
 - LINE memiliki webhook routing dan validasi HMAC signature.
 - Scheduler mendukung cron, IANA timezone/DST, retry, dan acknowledgement.

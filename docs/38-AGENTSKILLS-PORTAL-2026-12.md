@@ -1,5 +1,8 @@
 # 38 — Paritas Hermes lanjutan: agentskills.io penuh + bundling Nous Portal
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Status:** Desember 2026. **Bukti:** `packages/agent_core/lib/src/skills.dart`,
 `packages/agent_core/lib/src/agentskills_io.dart`,
 `packages/agent_tools/lib/src/mcp/device_code.dart`,

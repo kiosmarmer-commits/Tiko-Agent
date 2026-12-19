@@ -1,5 +1,8 @@
 # 100 — Structured Output ala instructor (Siklus Perbaikan JSON)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Tanggal**: 2026-12-16
 **Status**: Implemented (draft PR)
 **Riset sumber**: docs/90 kategori prioritas — *instructor* (jxnl/instructor) sebagai prioritas #2

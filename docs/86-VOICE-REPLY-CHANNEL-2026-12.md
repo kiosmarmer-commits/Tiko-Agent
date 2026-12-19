@@ -1,5 +1,12 @@
 # 86 — Balasan Suara Per-Channel (Voice Reply) — 2026-12
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+## Status HEAD — audit 2026-12-19
+
+Tambahan pada working tree: inbound STT sekarang tersedia untuk WhatsApp dan Discord melalui shared `SttClient`, sehingga pernyataan historis bahwa STT hanya Telegram-only tidak lagi berlaku. Outbound audio tetap mengikuti knob `voice.reply_voice` dan dukungan per channel di docs/89; channel lain tetap teks-only kecuali adapter-nya diimplementasikan.
+
+
 ## 1. Konteks: menutup sisa gap voice docs/23 §5b.6
 
 docs/23 §5b.6 mencatat gap terakhir voice: "pipeline end-to-end per-channel

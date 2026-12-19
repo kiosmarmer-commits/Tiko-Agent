@@ -1,5 +1,8 @@
 # 37 — Paritas Codex (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Status: **Implemented** untuk F1, F3, F4, F5. F2 (model discovery) sudah ada
 sejak docs/26: `ModelDiscovery` (`agent_providers/model_discovery.dart`),
 `discover_models: true` per provider, method runtime `discoverModels`, dan CLI

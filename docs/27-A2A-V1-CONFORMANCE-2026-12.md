@@ -1,5 +1,8 @@
 # 27 — A2A v1.0 Conformance: tasks/list, tasks/cancel, tasks/resubscribe, A2A-Version
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > Tanggal: 2026-12 · Status: **implemented** (`packages/agent_tools/lib/src/a2a_server.dart`,
 > test `packages/agent_tools/test/a2a_v1_conformance_test.dart`)
 > Referensi eksternal: [A2A Protocol specification v1.0](https://a2a-protocol.org) —

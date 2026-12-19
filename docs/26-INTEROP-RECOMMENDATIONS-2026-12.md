@@ -1,5 +1,8 @@
 # 26 — Rekomendasi Interop & Otomasi (R1–R5)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > Tanggal: 2026-12 · Status: **diimplementasikan** (PR #308, merge `3e61f27`)
 > Sumber: audit gap Tiko-Agent vs Claude Code / A2A / Hermes (docs/18, docs/19,
 > docs/24). Setiap rekomendasi di bawah sudah punya jalur kode + test.

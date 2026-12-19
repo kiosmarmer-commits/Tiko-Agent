@@ -1,5 +1,12 @@
 # docs/89 — Voice Reply WhatsApp & Discord + Baseline Token
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+## Status HEAD — audit 2026-12-19
+
+Pernyataan historis pada §2 dan §4 bahwa inbound STT WhatsApp/Discord belum ada **sudah usang**: working tree kini mengunduh audio dan memanggil shared STT untuk kedua channel. Outbound audio tetap fail-open ke teks dan native host voice loop tidak berubah. Angka test/baseline token di bawah adalah snapshot historis, bukan hasil verifikasi branch ini; lihat [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19).
+
+
 Tanggal: 2026-12 · Status: Implemented (PR Wave 4, default off)
 
 ## 1. Ringkasan
@@ -11,9 +18,9 @@ sudah ada:
 
 | Channel | Inbound voice | Outbound audio | Mekanisme |
 |---|---|---|---|
-| Telegram (docs/86) | `sendAudio` multipart Bot API | `sendAudio` | upload → message `audio.id` |
-| WhatsApp Cloud API | webhook `type: voice/audio` → LRU | `sendAudio` | upload `POST /{phone-number-id}/media` (multipart) → message `type: audio` dengan `audio.id` |
-| Discord Bot API | `MESSAGE_CREATE` attachment `content_type: audio/*` → LRU | attachment multipart | `POST /channels/{id}/messages` multipart `files[0]` + `payload_json` |
+| Telegram (docs/86) | voice note → STT → teks | `sendAudio` | STT shared; upload → message `audio.id` |
+| WhatsApp Cloud API | webhook `type: voice/audio` → unduh + STT → teks | `sendAudio` | upload `POST /{phone-number-id}/media` (multipart) → message `type: audio` dengan `audio.id` |
+| Discord Bot API | `MESSAGE_CREATE` attachment `content_type: audio/*` → unduh + STT → teks | attachment multipart | `POST /channels/{id}/messages` multipart `files[0]` + `payload_json` |
 
 Semua memakai **knob yang sama** dengan docs/86 — tidak ada knob baru:
 `voice.reply_voice` (default off) dan `voice.reply_voice_max_chars`
@@ -37,10 +44,10 @@ Detail per channel:
   adapter jatuh balik ke `sendText` (fail-open).
 - **Discord** (`DiscordGateway`): `_onMessageCreate` (diekspos sebagai
   `handleMessageCreate` untuk test) mendeteksi attachment
-  `content_type: audio/*` **sebelum** filter `content.isEmpty` — pesan suara
-  Discord punya content kosong dan sebelumnya dibuang diam-diam; kini tetap
-  dibuang dari inbox (belum ada STT Discord — jujur) tetapi status suaranya
-  tercatat untuk routing balasan. `send()` mengirim attachment audio via
+  `content_type: audio/*` **sebelum** filter `content.isEmpty`. Bila STT aktif,
+  attachment diunduh dengan batas ukuran dan transkrip menjadi inbound teks;
+  tanpa provider aktif tidak ada transkrip yang dipalsukan, tetapi status
+  suara tetap tercatat untuk routing balasan. `send()` mengirim attachment audio via
   multipart `files[0]` (nama `reply.mp3`) + `payload_json.content`;
   status tidak sehat atau TTS gagal → jatuh balik ke teks JSON dengan log
   jujur ke stderr.
@@ -53,16 +60,16 @@ Detail per channel:
 - `packages/agent_gateway/test/discord_voice_reply_test.dart` (5 test):
   default off; on+voice → multipart; TTS gagal → fallback teks; teks > cap →
   teks; chat teks → teks.
-- Suite `agent_gateway` penuh: **586 test lulus** lokal (Dart 3.13.4).
+- Suite `agent_gateway` dijalankan pada branch kerja; hasil aktual dicatat pada verifikasi PR, bukan angka historis di dokumen ini.
 
 ## 4. Batasan jujur
 
 - Jalur **webhook Discord** (tanpa bot token) tetap teks — attachment audio
   hanya di jalur Bot API per-channel.
-- **Inbound STT belum ada untuk WhatsApp/Discord** — pesan suara masuk
-  tercatat untuk routing balasan tetapi tidak ditranskripsi (STT tetap
-  Telegram-only, docs/23 §5b.6). Pesan suara Discord tetap tidak menghasilkan
-  turn inbox.
+- **Inbound STT WhatsApp/Discord tersedia bila provider aktif** — audio
+  diunduh dengan batas ukuran dan ditranskripsi melalui shared `SttClient`.
+  Tanpa provider aktif, tidak ada transkrip atau turn inbox yang dipalsukan;
+  status suara tetap dapat dipakai untuk routing balasan.
 - Nama file audio tetap `reply.mp3`; format asli keluaran provider TTS tidak
   diubah (provider mengklaim menghasilkan audio; validasi codec bukan
   lingkup gateway).
@@ -91,7 +98,7 @@ dijalankan. Item docs/63 §3 tetap terbuka dengan catatan kemajuan ini.
       adapter reply (agentd) — default off.
 - [x] `DiscordGateway` attachment audio + deteksi voice `MESSAGE_CREATE` +
       wiring agentd — default off.
-- [x] 10 test baru; suite gateway 586 lulus.
+- [x] Test voice reply dan inbound STT WhatsApp/Discord; hasil suite dicatat pada verifikasi PR.
 - [x] `tiko token-baseline` dijalankan; angka tercatat §5 (deterministik).
 - [ ] `tiko bench` pada beban kerja representatif + subset LongMemEval
       (GAP-6) + dataset distilasi pertama (GAP-7) — butuh provider LLM

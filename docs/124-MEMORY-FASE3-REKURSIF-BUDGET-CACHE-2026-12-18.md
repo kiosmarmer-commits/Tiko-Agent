@@ -1,5 +1,8 @@
 # 124 — Memory Fase 3: Ringkasan Rekursif, Token Budget, Cache Semantik
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tanggal: 2026-12-18 · Status: **Fase 3 terimplementasi** · Branch: vibe/memory-fase3-e9e0c9
 
 Lanjutan `docs/123-SEARCH-PROVIDER-KEYLESS-RESMI-2026-12-18.md` (rencana 6 fase di

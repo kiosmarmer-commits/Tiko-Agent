@@ -1,5 +1,8 @@
 # 50 — Bedrock `invoke` Bidirectional Streaming (Desember 2026)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 ## Latar belakang
 
 Item terakhir yang ditunda di docs/46: selain `converse`/`converse-stream`,

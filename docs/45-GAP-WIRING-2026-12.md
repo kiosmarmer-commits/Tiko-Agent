@@ -1,5 +1,8 @@
 # 45 — Wiring 9 Gap Pasca-Discovery (Desember 2026)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Audit lanjutan pasca docs/44 menemukan 9 gap antara fitur yang "sudah ada"
 dan fitur yang "benar-benar terwiring end-to-end". Semua diperbaiki di PR ini.
 

@@ -1,5 +1,8 @@
 # Audit 19 — Verifikasi "Awesome AI Agents vs Tiko-Agent" & Perbaikan
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Tanggal:** 29 November 2026
 **Sumber laporan eksternal:** `kiosmarmer-commits/rustic` → `Analisis_Awesome_AI_Agents_vs_Tiko_Agent_2026-11-29.md` (katalog pembanding: `e2b-dev/awesome-ai-agents`, 215 entri)
 **Snapshot Tiko-Agent:** `3c9be5913fc041985588e2b79b1d7418e7659276` (`main`, merge PR #234)

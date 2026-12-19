@@ -1,5 +1,8 @@
 # 31 — Roadmap Infrastruktur Tool & Manajemen Kredensial (R1–R7)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Terakhir diperbarui:** 6 Desember 2026.
 **Status:** R1–R4, R6, R7 **IMPLEMENTED** di PR ini (bukti test deterministik);
 R5 **SUDAH ADA SEBELUMNYA** — tidak butuh perubahan kode, hanya verifikasi.

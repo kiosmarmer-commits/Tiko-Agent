@@ -1,5 +1,8 @@
 # 80 — Vision Runtime, TTS Daemon, Attachment Desktop, Asset Hosting, Checklist App Review (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Batch penutup gap "30% terakhir" dari audit docs/63 §2: verifikasi vision
 runtime, status TTS daemon, implementasi pemilih lampiran desktop tanpa
 dependency baru, asset host internal untuk URL publik media sosial, dan

@@ -1,5 +1,8 @@
 # 01 — Arsitektur Aktual Tiko Agent
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Catatan status:** dokumen ini adalah panduan arsitektur. Source dan test pada commit `ddb7ceb` (snapshot awal, 20 November 2026) adalah kontrak implementasi; topologi dan tabel workspace diperbarui terhadap HEAD pada 30 November 2026. Status CI harus dibaca dari GitHub Actions.
 
 Dokumen ini menjelaskan komposisi source saat ini. Diagram dan pseudocode adalah model konseptual, bukan kontrak API Dart yang harus disalin apa adanya.

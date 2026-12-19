@@ -1,5 +1,8 @@
 # 66 — Wiring Host Router Cascade GAP-2 (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Menutup item 2 checklist QA host-level docs/42 §3: `CascadeRouter` (agent_core,
 GAP-2 — arXiv 2410.10347/2603.04445/2606.27457) kini punya jalur host: command
 CLI `tiko cascade`. **Tidak mengubah jalur chat utama** — wiring berbentuk

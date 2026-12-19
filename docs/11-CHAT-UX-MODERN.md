@@ -1,5 +1,8 @@
 # 11 — Referensi UI/UX Chat Modern & Rancangan Perbaikan Chat UI
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Status:** dokumen analisis + rancangan (P-Chat UX). Audit dilakukan langsung
 > atas kode UI Flutter (`apps/agent_flutter`, `apps/tiko_widgets`) dan backend
 > (`packages/agent_gateway`, `packages/tiko_runtime`, `packages/agent_core`),

@@ -1,5 +1,8 @@
 # 30 — Roadmap Multi-Profil & Hygiene Rilis
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Catatan status:** seluruh fase H1–H3 dan M1–M5 sudah
 > terimplementasi dan merge ke `main` (H1–H3: PR #321; M1–M2: PR #322;
 > M3: PR #323; M4+M5: PR ini).

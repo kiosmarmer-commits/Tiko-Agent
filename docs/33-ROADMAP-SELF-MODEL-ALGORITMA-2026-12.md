@@ -1,5 +1,8 @@
 # 33 — Roadmap Algoritma Self-Model (S1–S12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Terakhir diperbarui:** Desember 2026.
 **Status:** Gelombang 1 (S1–S3) **IMPLEMENTED** (fase 51); Gelombang 2
 (S4–S7) **IMPLEMENTED** (fase 52 — bukti test deterministik di `main`);

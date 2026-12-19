@@ -1,5 +1,8 @@
 # 122 — Search Keyless & Kualitas Retrieval (Fase 1)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tanggal: 2026-12-18 · Status: **Fase 1 terimplementasi** · PR: vibe/search-quality-e9e0c9
 
 Rencana kerja 6 fase hasil riset 70+ referensi (lihat `docs/90-REFERENSI-OPEN-SOURCE-JURNAL-2026-12-15.md`

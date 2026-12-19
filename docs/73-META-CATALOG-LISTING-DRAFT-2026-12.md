@@ -1,5 +1,8 @@
 # 73 — Facebook Marketplace: Lanskap API & Implementasi Jalur A+B (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Riset (Desember 2026) + implementasi untuk perusahaan penjualan online:
 apa yang benar-benar bisa otomatis di Facebook Marketplace, dan bagaimana
 Tiko-Agent menempatkan dirinya secara legal.

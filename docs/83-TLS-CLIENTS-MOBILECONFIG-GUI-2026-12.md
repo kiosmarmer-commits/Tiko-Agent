@@ -1,5 +1,12 @@
 # 83 — Sertifikat Klien (mTLS issuance), Profil iOS/PKCS#12, GUI Status TLS — 2026-12
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+## Status HEAD — audit 2026-12-19
+
+Penerbitan sertifikat klien, PKCS#12, dan profil iOS tetap tersedia sesuai bagian historis di bawah. **Enforcement mTLS pada gateway belum diimplementasikan**; issuance tidak boleh dibaca sebagai bukti bahwa semua koneksi mewajibkan sertifikat klien. Lihat [status gap](63-STATUS-GAP.md#2-batasan-yang-masih-terbuka).
+
+
 Status: **Implemented** (opt-in, lanjutan docs/82). Referensi: [docs/82](82-TLS-LOCAL-CA-2026-12.md), [docs/81](81-LAN-MDNS-ACCESS-2026-12.md).
 
 ## 1. Ringkasan

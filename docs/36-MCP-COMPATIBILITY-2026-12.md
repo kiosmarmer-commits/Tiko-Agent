@@ -1,5 +1,8 @@
 # 36 — Kompatibilitas MCP Eksternal (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Status: **Implemented** untuk jalur yang didokumentasikan; item "belum
 didukung" eksplisit di §5. Dokumen ini adalah panduan operator untuk
 menghubungkan Tiko ke server MCP eksternal populer, plus matriks jujur atas
