@@ -1,7 +1,7 @@
 # Indeks Dokumentasi Tiko-Agent
 
 **Audit working tree:** 2026-12-19
-**Basis Git:** `main` @ `383c4c8`; perubahan pada branch kerja belum menjadi commit sampai PR digabung.
+**Basis Git:** `origin/main` @ `67801ad`; perubahan pada branch kerja belum menjadi commit sampai PR digabung.
 
 Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik, bukan status implementasi. Dokumen bernomor yang tidak secara eksplisit ditandai sebagai panduan HEAD diperlakukan sebagai arsip historis; baca banner di setiap dokumen dan bagian status di bawah sebelum membuat klaim.
 
@@ -140,6 +140,7 @@ Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik
 | 129 | [128-SCHEDULER-DLQ-2026-12.md](128-SCHEDULER-DLQ-2026-12.md) | SCHEDULER DLQ |
 | 130 | [129-CODE-AST-DART-2026-12.md](129-CODE-AST-DART-2026-12.md) | CODE AST DART |
 | 131 | [130-FILE-SAFETY-LARGE-IO-2026-12.md](130-FILE-SAFETY-LARGE-IO-2026-12.md) | FILE SAFETY LARGE IO |
+| 132 | [131-SMART-HOME-REALTIME-AUTOMATION-2026-12.md](131-SMART-HOME-REALTIME-AUTOMATION-2026-12.md) | SMART HOME REALTIME AUTOMATION |
 
 Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sdk/openapi.yaml), [INSTALL.md](../INSTALL.md), dan [arsip analisis paritas Hermes](HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md).
 
@@ -199,9 +200,9 @@ Setiap item di atas memerlukan implementasi atau validasi host yang nyata; dokum
 ## Kebijakan dokumen bernomor
 
 - `00-INDEX.md` adalah indeks status working tree dan peta bacaan.
-- Dokumen `01`–`130` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
+- Dokumen `01`–`131` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
 - Pembaruan fitur wajib menambahkan bukti source, entry point, konfigurasi, batas, dan test; jangan menghapus catatan historis untuk menyembunyikan divergensi.
-- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `130`.
+- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `131`.
 
 ## Validasi yang dijalankan pada branch kerja
 

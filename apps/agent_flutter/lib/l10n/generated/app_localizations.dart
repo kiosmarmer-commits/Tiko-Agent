@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1505,9 +1508,28 @@ abstract class AppLocalizations {
   /// **'Gagal mempublikasikan: {error}'**
   String publishFailed(String error);
 
+  /// No description provided for @artifactPublishAsset.
+  ///
+  /// In id, this message translates to:
+  /// **'Publikasikan sebagai aset publik'**
   String get artifactPublishAsset;
+
+  /// No description provided for @artifactAssetPublished.
+  ///
+  /// In id, this message translates to:
+  /// **'Aset publik tersedia: {url}'**
   String artifactAssetPublished(String url);
+
+  /// No description provided for @artifactAssetMimeUnsupported.
+  ///
+  /// In id, this message translates to:
+  /// **'Tipe file tidak didukung untuk aset publik: {name}'**
   String artifactAssetMimeUnsupported(String name);
+
+  /// No description provided for @artifactAssetPublishConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'File akan diunggah sebagai aset publik dan URL-nya dapat diakses tanpa autentikasi: {name}'**
   String artifactAssetPublishConfirm(String name);
 
   /// No description provided for @layerEntryDeleteFailed.
@@ -8239,87 +8261,719 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Cache tool: {hits} hit · {misses} miss · {entries} entri'**
   String insightsToolCacheLine(int hits, int misses, int entries);
+
+  /// No description provided for @taskAddTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah tugas'**
   String get taskAddTitle;
+
+  /// No description provided for @taskTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Judul'**
   String get taskTitle;
+
+  /// No description provided for @taskAdded.
+  ///
+  /// In id, this message translates to:
+  /// **'Tugas ditambahkan'**
   String get taskAdded;
+
+  /// No description provided for @taskClaim.
+  ///
+  /// In id, this message translates to:
+  /// **'Klaim'**
   String get taskClaim;
+
+  /// No description provided for @taskClaimed.
+  ///
+  /// In id, this message translates to:
+  /// **'Tugas diklaim'**
   String get taskClaimed;
+
+  /// No description provided for @taskCompleteTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesaikan tugas'**
   String get taskCompleteTitle;
+
+  /// No description provided for @taskFailTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Tandai gagal'**
   String get taskFailTitle;
+
+  /// No description provided for @taskResultOptional.
+  ///
+  /// In id, this message translates to:
+  /// **'Hasil (opsional)'**
   String get taskResultOptional;
+
+  /// No description provided for @taskUpdated.
+  ///
+  /// In id, this message translates to:
+  /// **'Tugas diperbarui'**
   String get taskUpdated;
+
+  /// No description provided for @taskDeleteTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus tugas?'**
   String get taskDeleteTitle;
+
+  /// No description provided for @taskDeleteTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus tugas'**
   String get taskDeleteTooltip;
+
+  /// No description provided for @taskDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Tugas dihapus'**
   String get taskDeleted;
 
-  String get governanceType;
-  String get governanceSeverity;
+  /// No description provided for @navRouteGovernance.
+  ///
+  /// In id, this message translates to:
+  /// **'AI governance'**
   String get navRouteGovernance;
-  String get governanceNoEvaluations;
-  String get governanceSubtitleEmpty;
-  String get governanceSystems;
-  String get governanceNoIncidents;
-  String get governanceSummaryLabel;
-  String get governanceEngageEstop;
-  String get governanceInitializeHint;
-  String get governanceEvaluationRecorded;
-  String get governanceNotes;
-  String get governanceNoRisks;
-  String get governanceRecordEvaluation;
-  String get governanceInitialized;
-  String get governanceBaselineScore;
-  String get governanceInvalidNumber;
-  String get governanceCreateIncident;
-  String get governanceActor;
-  String get governanceResolution;
-  String get governanceScore;
-  String get governanceIncidentResolved;
-  String get governanceStatus;
-  String get governanceRequired;
-  String get governancePolicy;
-  String get governanceNoSystems;
-  String get governanceIncidents;
-  String get governanceEvaluations;
-  String get governanceIncidentCreated;
-  String get governanceInitialize;
+
+  /// No description provided for @governanceTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'AI governance'**
   String get governanceTitle;
-  String get governanceMonitoringPartial;
-  String get governanceRisks;
-  String get governanceSuite;
-  String get governanceResolveIncident;
+
+  /// No description provided for @governanceSubtitleEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada snapshot governance.'**
+  String get governanceSubtitleEmpty;
+
+  /// No description provided for @governanceEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Snapshot governance belum dimuat.'**
   String get governanceEmpty;
+
+  /// No description provided for @governanceSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'{risks} risiko · {incidents} insiden terbuka · {evaluations} evaluasi'**
   String governanceSubtitle(int risks, int incidents, int evaluations);
+
+  /// No description provided for @governanceInitialize.
+  ///
+  /// In id, this message translates to:
+  /// **'Inisialisasi draft'**
+  String get governanceInitialize;
+
+  /// No description provided for @governanceInitializeHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat artifact draft tanpa menimpa data yang sudah ada.'**
+  String get governanceInitializeHint;
+
+  /// No description provided for @governanceInitialized.
+  ///
+  /// In id, this message translates to:
+  /// **'Governance draft telah diinisialisasi.'**
+  String get governanceInitialized;
+
+  /// No description provided for @governancePolicy.
+  ///
+  /// In id, this message translates to:
+  /// **'Policy draft'**
+  String get governancePolicy;
+
+  /// No description provided for @governancePolicyLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Compliance: {compliance} · automated deletion: {automated}'**
   String governancePolicyLine(String compliance, String automated);
+
+  /// No description provided for @governanceMonitoringPartial.
+  ///
+  /// In id, this message translates to:
+  /// **'Monitoring produksi belum aktif; governance tetap draft.'**
+  String get governanceMonitoringPartial;
+
+  /// No description provided for @governanceEstop.
+  ///
+  /// In id, this message translates to:
+  /// **'ESTOP: {status}'**
   String governanceEstop(String status);
+
+  /// No description provided for @governanceRisks.
+  ///
+  /// In id, this message translates to:
+  /// **'Risk register'**
+  String get governanceRisks;
+
+  /// No description provided for @governanceRiskSummary.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} risiko · {high} tinggi terbuka'**
   String governanceRiskSummary(int count, int high);
-  String governanceRiskLine(String likelihood, String impact, String status, String owner);
+
+  /// No description provided for @governanceRiskLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{likelihood}/{impact} · {status} · {owner}'**
+  String governanceRiskLine(
+    String likelihood,
+    String impact,
+    String status,
+    String owner,
+  );
+
+  /// No description provided for @governanceNoRisks.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada risiko.'**
+  String get governanceNoRisks;
+
+  /// No description provided for @governanceSystems.
+  ///
+  /// In id, this message translates to:
+  /// **'System inventory'**
+  String get governanceSystems;
+
+  /// No description provided for @governanceSystemSummary.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} sistem'**
   String governanceSystemSummary(int count);
+
+  /// No description provided for @governanceSystemLine.
+  ///
+  /// In id, this message translates to:
+  /// **'{riskTier} · {status} · {models} model'**
   String governanceSystemLine(String riskTier, String status, String models);
+
+  /// No description provided for @governanceNoSystems.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada sistem.'**
+  String get governanceNoSystems;
+
+  /// No description provided for @governanceIncidents.
+  ///
+  /// In id, this message translates to:
+  /// **'Insiden'**
+  String get governanceIncidents;
+
+  /// No description provided for @governanceCreateIncident.
+  ///
+  /// In id, this message translates to:
+  /// **'Catat insiden'**
+  String get governanceCreateIncident;
+
+  /// No description provided for @governanceResolveIncident.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesaikan insiden'**
+  String get governanceResolveIncident;
+
+  /// No description provided for @governanceNoIncidents.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada insiden.'**
+  String get governanceNoIncidents;
+
+  /// No description provided for @governanceType.
+  ///
+  /// In id, this message translates to:
+  /// **'Tipe'**
+  String get governanceType;
+
+  /// No description provided for @governanceSeverity.
+  ///
+  /// In id, this message translates to:
+  /// **'Severity'**
+  String get governanceSeverity;
+
+  /// No description provided for @governanceSummaryLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Ringkasan'**
+  String get governanceSummaryLabel;
+
+  /// No description provided for @governanceActor.
+  ///
+  /// In id, this message translates to:
+  /// **'Actor'**
+  String get governanceActor;
+
+  /// No description provided for @governanceEngageEstop.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktifkan ESTOP'**
+  String get governanceEngageEstop;
+
+  /// No description provided for @governanceResolution.
+  ///
+  /// In id, this message translates to:
+  /// **'Resolusi'**
+  String get governanceResolution;
+
+  /// No description provided for @governanceRequired.
+  ///
+  /// In id, this message translates to:
+  /// **'Field wajib diisi.'**
+  String get governanceRequired;
+
+  /// No description provided for @governanceIncidentCreated.
+  ///
+  /// In id, this message translates to:
+  /// **'Insiden berhasil dicatat.'**
+  String get governanceIncidentCreated;
+
+  /// No description provided for @governanceIncidentResolved.
+  ///
+  /// In id, this message translates to:
+  /// **'Insiden berhasil diselesaikan.'**
+  String get governanceIncidentResolved;
+
+  /// No description provided for @governanceEvaluations.
+  ///
+  /// In id, this message translates to:
+  /// **'Evaluasi'**
+  String get governanceEvaluations;
+
+  /// No description provided for @governanceRecordEvaluation.
+  ///
+  /// In id, this message translates to:
+  /// **'Catat evaluasi'**
+  String get governanceRecordEvaluation;
+
+  /// No description provided for @governanceNoEvaluations.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada evaluasi.'**
+  String get governanceNoEvaluations;
+
+  /// No description provided for @governanceSuite.
+  ///
+  /// In id, this message translates to:
+  /// **'Suite'**
+  String get governanceSuite;
+
+  /// No description provided for @governanceStatus.
+  ///
+  /// In id, this message translates to:
+  /// **'Status'**
+  String get governanceStatus;
+
+  /// No description provided for @governanceScore.
+  ///
+  /// In id, this message translates to:
+  /// **'Skor'**
+  String get governanceScore;
+
+  /// No description provided for @governanceBaselineScore.
+  ///
+  /// In id, this message translates to:
+  /// **'Baseline skor'**
+  String get governanceBaselineScore;
+
+  /// No description provided for @governanceNotes.
+  ///
+  /// In id, this message translates to:
+  /// **'Catatan'**
+  String get governanceNotes;
+
+  /// No description provided for @governanceInvalidNumber.
+  ///
+  /// In id, this message translates to:
+  /// **'Masukkan angka yang valid.'**
+  String get governanceInvalidNumber;
+
+  /// No description provided for @governanceEvaluationLine.
+  ///
+  /// In id, this message translates to:
+  /// **'Skor {score}/{baseline}'**
   String governanceEvaluationLine(String score, String baseline);
+
+  /// No description provided for @governanceEvaluationRecorded.
+  ///
+  /// In id, this message translates to:
+  /// **'Evaluasi berhasil dicatat.'**
+  String get governanceEvaluationRecorded;
+
+  /// No description provided for @voiceProviderCatalogTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider TTS daemon'**
   String get voiceProviderCatalogTitle;
+
+  /// No description provided for @voiceProviderCatalogHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider aktif ditentukan oleh voice.tts_provider di config daemon; perubahan berlaku setelah restart.'**
   String get voiceProviderCatalogHint;
+
+  /// No description provided for @voiceProviderUnavailable.
+  ///
+  /// In id, this message translates to:
+  /// **'Katalog TTS daemon tidak tersedia. Aktifkan voice.* atau gunakan TTS lokal.'**
   String get voiceProviderUnavailable;
+
+  /// No description provided for @navRouteDeviceAuth.
+  ///
+  /// In id, this message translates to:
+  /// **'Autentikasi perangkat'**
   String get navRouteDeviceAuth;
+
+  /// No description provided for @deviceAuthTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Autentikasi perangkat'**
   String get deviceAuthTitle;
+
+  /// No description provided for @deviceAuthSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Verifikasi kepemilikan key privat perangkat (proof-of-possession).'**
   String get deviceAuthSubtitle;
+
+  /// No description provided for @deviceAuthHint.
+  ///
+  /// In id, this message translates to:
+  /// **'GUI tidak mengekstrak key privat. Buat signature nonce di luar Flutter dengan key klien, lalu tempel signature base64 di sini.'**
   String get deviceAuthHint;
+
+  /// No description provided for @deviceAuthDeviceId.
+  ///
+  /// In id, this message translates to:
+  /// **'ID perangkat'**
   String get deviceAuthDeviceId;
+
+  /// No description provided for @deviceAuthRequestChallenge.
+  ///
+  /// In id, this message translates to:
+  /// **'Minta challenge'**
   String get deviceAuthRequestChallenge;
+
+  /// No description provided for @deviceAuthNonce.
+  ///
+  /// In id, this message translates to:
+  /// **'Nonce'**
   String get deviceAuthNonce;
+
+  /// No description provided for @deviceAuthExpires.
+  ///
+  /// In id, this message translates to:
+  /// **'Kedaluwarsa'**
   String get deviceAuthExpires;
+
+  /// No description provided for @deviceAuthSignature.
+  ///
+  /// In id, this message translates to:
+  /// **'Signature base64'**
   String get deviceAuthSignature;
+
+  /// No description provided for @deviceAuthVerify.
+  ///
+  /// In id, this message translates to:
+  /// **'Verifikasi proof'**
   String get deviceAuthVerify;
+
+  /// No description provided for @deviceAuthSuccess.
+  ///
+  /// In id, this message translates to:
+  /// **'Proof diterima. Token sesi hanya disimpan di memori halaman ini.'**
   String get deviceAuthSuccess;
+
+  /// No description provided for @deviceAuthToken.
+  ///
+  /// In id, this message translates to:
+  /// **'Token sesi (jangan dibagikan)'**
   String get deviceAuthToken;
+
+  /// No description provided for @deviceAuthCopyToken.
+  ///
+  /// In id, this message translates to:
+  /// **'Salin token'**
   String get deviceAuthCopyToken;
+
+  /// No description provided for @tlsMobileconfigDialogTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduh profil iOS klien?'**
   String get tlsMobileconfigDialogTitle;
+
+  /// No description provided for @tlsMobileconfigDialogWarning.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil berisi root CA dan identitas klien (private key). Simpan file hanya di perangkat yang dipercaya.'**
   String get tlsMobileconfigDialogWarning;
+
+  /// No description provided for @tlsMobileconfigConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduh profil'**
   String get tlsMobileconfigConfirm;
+
+  /// No description provided for @tlsMobileconfigButton.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil iOS + sertifikat klien'**
   String get tlsMobileconfigButton;
+
+  /// No description provided for @tlsMobileconfigPreparing.
+  ///
+  /// In id, this message translates to:
+  /// **'Mempersiapkan...'**
   String get tlsMobileconfigPreparing;
+
+  /// No description provided for @tlsMobileconfigDownloadStarted.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduhan profil iOS dimulai.'**
   String get tlsMobileconfigDownloadStarted;
+
+  /// No description provided for @tlsMobileconfigSaved.
+  ///
+  /// In id, this message translates to:
+  /// **'Profil iOS disimpan.'**
   String get tlsMobileconfigSaved;
+
+  /// No description provided for @tlsMobileconfigError.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menerbitkan profil iOS. Periksa koneksi dan konfigurasi TLS.'**
   String get tlsMobileconfigError;
+
+  /// No description provided for @smartHomeAutomationsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Automasi perangkat'**
+  String get smartHomeAutomationsTitle;
+
+  /// No description provided for @smartHomeAutomationsSubtitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Aturan automasi perangkat'**
+  String get smartHomeAutomationsSubtitle;
+
+  /// No description provided for @smartHomeAutomationsEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada automasi perangkat.'**
+  String get smartHomeAutomationsEmpty;
+
+  /// No description provided for @smartHomeAutomationCreate.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah automasi'**
+  String get smartHomeAutomationCreate;
+
+  /// No description provided for @smartHomeAutomationEdit.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah automasi'**
+  String get smartHomeAutomationEdit;
+
+  /// No description provided for @smartHomeAutomationName.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama aturan'**
+  String get smartHomeAutomationName;
+
+  /// No description provided for @smartHomeAutomationTrigger.
+  ///
+  /// In id, this message translates to:
+  /// **'Trigger'**
+  String get smartHomeAutomationTrigger;
+
+  /// No description provided for @smartHomeAutomationAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Aksi'**
+  String get smartHomeAutomationAction;
+
+  /// No description provided for @smartHomeAutomationDevice.
+  ///
+  /// In id, this message translates to:
+  /// **'Perangkat'**
+  String get smartHomeAutomationDevice;
+
+  /// No description provided for @smartHomeAutomationCondition.
+  ///
+  /// In id, this message translates to:
+  /// **'Kondisi (JSON)'**
+  String get smartHomeAutomationCondition;
+
+  /// No description provided for @smartHomeAutomationConfig.
+  ///
+  /// In id, this message translates to:
+  /// **'Konfigurasi aksi (JSON)'**
+  String get smartHomeAutomationConfig;
+
+  /// No description provided for @smartHomeAutomationCron.
+  ///
+  /// In id, this message translates to:
+  /// **'Cron untuk trigger jadwal'**
+  String get smartHomeAutomationCron;
+
+  /// No description provided for @smartHomeAutomationTimezone.
+  ///
+  /// In id, this message translates to:
+  /// **'Timezone'**
+  String get smartHomeAutomationTimezone;
+
+  /// No description provided for @smartHomeAutomationEnabled.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktif'**
+  String get smartHomeAutomationEnabled;
+
+  /// No description provided for @smartHomeAutomationRun.
+  ///
+  /// In id, this message translates to:
+  /// **'Jalankan'**
+  String get smartHomeAutomationRun;
+
+  /// No description provided for @smartHomeAutomationCreated.
+  ///
+  /// In id, this message translates to:
+  /// **'Automasi dibuat.'**
+  String get smartHomeAutomationCreated;
+
+  /// No description provided for @smartHomeAutomationUpdated.
+  ///
+  /// In id, this message translates to:
+  /// **'Automasi diperbarui.'**
+  String get smartHomeAutomationUpdated;
+
+  /// No description provided for @smartHomeAutomationDeleted.
+  ///
+  /// In id, this message translates to:
+  /// **'Automasi dihapus.'**
+  String get smartHomeAutomationDeleted;
+
+  /// No description provided for @smartHomeAutomationRunStarted.
+  ///
+  /// In id, this message translates to:
+  /// **'Automasi dijalankan.'**
+  String get smartHomeAutomationRunStarted;
+
+  /// No description provided for @smartHomeAutomationInvalidJson.
+  ///
+  /// In id, this message translates to:
+  /// **'JSON tidak valid.'**
+  String get smartHomeAutomationInvalidJson;
+
+  /// No description provided for @smartHomeAutomationTriggerDevice.
+  ///
+  /// In id, this message translates to:
+  /// **'Perubahan perangkat'**
+  String get smartHomeAutomationTriggerDevice;
+
+  /// No description provided for @smartHomeAutomationTriggerSchedule.
+  ///
+  /// In id, this message translates to:
+  /// **'Jadwal cron'**
+  String get smartHomeAutomationTriggerSchedule;
+
+  /// No description provided for @smartHomeAutomationActionNotify.
+  ///
+  /// In id, this message translates to:
+  /// **'Kirim pesan'**
+  String get smartHomeAutomationActionNotify;
+
+  /// No description provided for @smartHomeAutomationActionAi.
+  ///
+  /// In id, this message translates to:
+  /// **'Jalankan AI'**
+  String get smartHomeAutomationActionAi;
+
+  /// No description provided for @smartHomeAutomationActionDevice.
+  ///
+  /// In id, this message translates to:
+  /// **'Kontrol perangkat'**
+  String get smartHomeAutomationActionDevice;
+
+  /// No description provided for @smartHomeAutomationRunsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Riwayat run'**
+  String get smartHomeAutomationRunsTitle;
+
+  /// No description provided for @smartHomeAutomationNoRuns.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada run.'**
+  String get smartHomeAutomationNoRuns;
+
+  /// No description provided for @smartHomeDeviceDetails.
+  ///
+  /// In id, this message translates to:
+  /// **'Detail perangkat'**
+  String get smartHomeDeviceDetails;
+
+  /// No description provided for @smartHomeDeviceSettings.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengaturan perintah'**
+  String get smartHomeDeviceSettings;
+
+  /// No description provided for @smartHomeDeviceTurnOn.
+  ///
+  /// In id, this message translates to:
+  /// **'Nyalakan'**
+  String get smartHomeDeviceTurnOn;
+
+  /// No description provided for @smartHomeDeviceTurnOff.
+  ///
+  /// In id, this message translates to:
+  /// **'Matikan'**
+  String get smartHomeDeviceTurnOff;
+
+  /// No description provided for @smartHomeDeviceNoQuickControl.
+  ///
+  /// In id, this message translates to:
+  /// **'Gunakan pengaturan perintah untuk perangkat ini.'**
+  String get smartHomeDeviceNoQuickControl;
+
+  /// No description provided for @smartHomeDeviceState.
+  ///
+  /// In id, this message translates to:
+  /// **'State'**
+  String get smartHomeDeviceState;
+
+  /// No description provided for @smartHomeRealtime.
+  ///
+  /// In id, this message translates to:
+  /// **'Real-time'**
+  String get smartHomeRealtime;
+
+  /// No description provided for @smartHomeRealtimeConnected.
+  ///
+  /// In id, this message translates to:
+  /// **'Terhubung'**
+  String get smartHomeRealtimeConnected;
+
+  /// No description provided for @smartHomeRealtimeReconnecting.
+  ///
+  /// In id, this message translates to:
+  /// **'Menyambung ulang'**
+  String get smartHomeRealtimeReconnecting;
+
+  /// No description provided for @smartHomeAutomationFormHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Condition dan command dapat diedit sebagai JSON. Placeholder device_id, state, dan event didukung di pesan/prompt.'**
+  String get smartHomeAutomationFormHint;
+
+  /// No description provided for @smartHomeAutomationProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider'**
+  String get smartHomeAutomationProvider;
 }
 
 class _AppLocalizationsDelegate

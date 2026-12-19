@@ -174,7 +174,7 @@ API menggunakan Bearer token pada endpoint admin/operasional. `/health` dikecual
 | POST | `/v1/ui/actions` | Aksi tombol/input surface (anti-replay host) |
 | GET | `/v1/runs` | Snapshot run turn + blok biaya/token (F7.2) |
 | GET/POST | `/v1/research/run[s]` | Riset: mulai run + daftar/detail laporan |
-| GET/POST | `/v1/smart-home[/devices...]` | Smart home REST user-facing (F6.1) |
+| GET/POST/PATCH/DELETE | `/v1/smart-home[/devices...][/automations...]` | Smart home REST + approval + automasi perangkat (F6.1, docs/131) |
 | GET/POST | `/v1/training[/consent\|build\|induce\|unlearn]` | Dataset training lokal (T0–T5, opt-in) |
 | GET | `/v1/security` | Snapshot konfig keamanan |
 | GET/POST/PATCH/DELETE | `/v1/sessions[/{id}]` + `/feedback\|export\|duplicate` | Riwayat sesi: pin/archive, bulk delete, fork, export, feedback turn |

@@ -580,6 +580,22 @@ Future<void> main(List<String> args) async {
     return null;
   }
 
+  await rt.startSmartHomeServices(
+    messageSender: (channel, sessionKey, text, idempotencyKey) async {
+      final target = gatewayForChannel(channel);
+      if (target == null) {
+        throw StateError('No gateway configured for channel: $channel');
+      }
+      await target.send(
+        OutboundMessage(
+          sessionKey: sessionKey,
+          text: text,
+          idempotencyKey: idempotencyKey,
+        ),
+      );
+    },
+  );
+
   /// Parses `/feedback <slug> up|down` (also 👍/👎, +1/-1) and applies it to
   /// the skill registry. `/feedback up|down` without a slug rates the whole
   /// last turn (C1): skills of that turn get durable metrics and the
@@ -2516,21 +2532,46 @@ Future<void> main(List<String> args) async {
         smartHomeExecute: rt.smartHomeTool == null
             ? null
             : (provider, deviceId, command) async {
-                final p = rt.smartHomeTool?.providers[provider];
-                if (p == null) {
+                if (rt.smartHomeTool?.providers[provider] == null) {
                   throw ApiRequestException(
                     404,
                     'not_found',
                     'provider tidak dikenal: $provider',
                   );
                 }
-                await p.execute(deviceId, command);
-                return {
-                  'ok': true,
-                  'provider': provider,
-                  'device_id': deviceId,
-                };
+                final result = await rt.executeSmartHome(
+                  provider,
+                  deviceId,
+                  command,
+                  source: 'rest',
+                );
+                if (result['ok'] != true) {
+                  throw ApiRequestException(
+                    403,
+                    'approval_denied',
+                    'perintah perangkat ditolak atau approval kedaluwarsa',
+                  );
+                }
+                return result;
               },
+        smartHomeAutomations: rt.smartHomeAutomations == null
+            ? null
+            : () async => rt.smartHomeAutomations!.snapshot(),
+        createSmartHomeAutomation: rt.smartHomeAutomations == null
+            ? null
+            : (body) => rt.smartHomeAutomations!.add(body),
+        updateSmartHomeAutomation: rt.smartHomeAutomations == null
+            ? null
+            : (id, body) => rt.smartHomeAutomations!.update(id, body),
+        deleteSmartHomeAutomation: rt.smartHomeAutomations == null
+            ? null
+            : (id) => rt.smartHomeAutomations!.remove(id),
+        runSmartHomeAutomation: rt.smartHomeAutomations == null
+            ? null
+            : (id) => rt.smartHomeAutomations!.run(id),
+        smartHomeAutomationRuns: rt.smartHomeAutomations == null
+            ? null
+            : () async => rt.smartHomeAutomations!.runs,
         runJobNow: (id) async {
           final job = rt.jobs.runNow(id);
           if (job == null) return null;
