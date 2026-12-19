@@ -186,8 +186,10 @@ Status per item (pedoman & roadmap fase T0–T5:
    dependensi berat Python/GPU ke proyek Dart) — ditegaskan di
    [docs/21](21-ROADMAP-AI-TRAINING-2026-11-30.md) §1 dan §5.
 
-Semua item di atas **library-only + default off** sampai lulus test kontrak
-konsisten dengan kontrak dokumentasi docs/00-INDEX.
+Pipeline di atas **Implemented (opt-in), default off**, dengan wiring CLI,
+daemon `/v1/training*`, dan GUI Training; status dan batasan diverifikasi melalui
+test kontrak serta peta docs/00-INDEX. Governance dan runbook terkait dicatat di
+[docs/126](126-AI-GOVERNANCE-2026-12-19.md).
 
 ## 7. Referensi terkait internal
 

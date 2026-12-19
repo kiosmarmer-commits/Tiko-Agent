@@ -94,6 +94,7 @@ export 'src/config_migrations.dart';
 export 'src/smart_home_tool.dart';
 export 'src/sdd_checkpoint.dart';
 export 'src/estop.dart';
+export 'src/ai_governance.dart';
 export 'src/counterfactual_hints.dart';
 export 'src/handoff_note.dart';
 export 'src/value_density.dart';

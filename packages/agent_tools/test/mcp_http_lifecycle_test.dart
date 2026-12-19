@@ -16,6 +16,7 @@ void main() {
   var failFirstToolsList = false;
   var failFirstToolCall = false;
   String? protocolVersionOverride;
+  HttpResponse? openEventStream;
 
   Future<void> handle(HttpRequest req) async {
     if (req.method == 'GET') {
@@ -32,6 +33,7 @@ void main() {
           'data: ${jsonEncode({'jsonrpc': '2.0', 'method': 'notifications/after-limit'})}\n\n',
         );
       } else if (getMode == 'yes') {
+        req.response.bufferOutput = false;
         req.response.headers.contentType = ContentType('text', 'event-stream');
         req.response.write('event: message\n');
         req.response.write(
@@ -49,6 +51,9 @@ void main() {
             'params': {'messages': []},
           })}\n\n',
         );
+        openEventStream = req.response;
+        await req.response.flush();
+        return;
       } else if (getMode == 'error') {
         req.response.statusCode = 503;
       } else {
@@ -168,13 +173,16 @@ void main() {
     failFirstToolsList = false;
     failFirstToolCall = false;
     protocolVersionOverride = null;
+    openEventStream = null;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     baseUrl = 'http://127.0.0.1:${server.port}/mcp';
     server.listen(handle);
   });
 
   tearDown(() async {
-    await server.close();
+    await openEventStream?.close();
+    openEventStream = null;
+    await server.close(force: true);
   });
 
   test('start menangkap session id dan mengirimkannya di request berikutnya', () async {
@@ -219,17 +227,22 @@ void main() {
       },
     );
     addTearDown(c.close);
-    final eventFuture = c.serverEvents.first.timeout(const Duration(seconds: 2));
+    final eventFuture = c.serverEvents
+        .firstWhere((e) => e['method'] == 'notifications/from-server')
+        .timeout(const Duration(seconds: 2));
+    final requestFuture = c.serverEvents
+        .firstWhere((e) => e['id'] == 'server-initiated-1')
+        .timeout(const Duration(seconds: 2));
     await c.start();
     final event = await eventFuture;
-    // Give the SSE reader a beat to dispatch the trailing server request.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await requestFuture;
     expect(getSeen, isTrue);
     expect(lastSessionHeader, 'sess-123');
     expect(lastProtocolVersionHeader, '2026-07-28');
     expect(event['method'], 'notifications/from-server');
     expect(c.notifications, contains(event));
     expect(c.serverRequests.single['id'], 'server-initiated-1');
+    await c.close();
   });
 
   test('GET SSE drops oversized events without corrupting following events', () async {

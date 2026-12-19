@@ -482,6 +482,85 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FreeObject' }
+  /v1/governance:
+    get:
+      summary: Snapshot AI governance draft
+      responses:
+        '200':
+          description: Policy, risk register, inventory, incident, dan evaluation metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/governance/init:
+    post:
+      summary: Inisialisasi artifact governance yang belum ada (admin)
+      responses:
+        '200':
+          description: Artifact governance initialized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Unauthorized' }
+  /v1/governance/incidents:
+    post:
+      summary: Catat insiden AI dan aktifkan ESTOP secara default
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Insiden dibuat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '400':
+          description: Payload invalid
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/governance/incidents/{id}/resolve:
+    post:
+      summary: Selesaikan insiden tanpa melepas ESTOP otomatis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Insiden diselesaikan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '400':
+          description: Payload invalid
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Insiden tidak ditemukan atau sudah diselesaikan
+  /v1/governance/evaluations:
+    post:
+      summary: Catat metadata evaluasi untuk monitoring governance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeObject' }
+      responses:
+        '200':
+          description: Evaluasi dicatat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '400':
+          description: Payload invalid
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /v1/stream:
     get:
       summary: Event stream WebSocket
