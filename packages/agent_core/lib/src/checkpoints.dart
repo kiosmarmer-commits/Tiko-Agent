@@ -27,6 +27,8 @@ class FileCheckpoint {
     this.content,
     required this.at,
     required this.reason,
+    this.isDirectory = false,
+    this.children = const [],
   });
 
   /// Id unik checkpoint (`cp-<epochMs>-<seq>`).
@@ -44,6 +46,8 @@ class FileCheckpoint {
 
   /// Nama tool yang memicu snapshot (write_file / patch_file).
   final String reason;
+  final bool isDirectory;
+  final List<FileCheckpoint> children;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -52,6 +56,9 @@ class FileCheckpoint {
         if (content != null) 'content_base64': base64.encode(utf8.encode(content!)),
         'at': at.toIso8601String(),
         'reason': reason,
+        if (isDirectory) 'directory': true,
+        if (children.isNotEmpty)
+          'children': children.map((child) => child.toJson()).toList(),
       };
 
   static FileCheckpoint? fromJson(Object? raw) {
@@ -64,6 +71,15 @@ class FileCheckpoint {
     final parsedAt = DateTime.tryParse(at is String ? at : '');
     if (parsedAt == null) return null;
     final existed = raw['existed'] == true;
+    final isDirectory = raw['directory'] == true;
+    final children = <FileCheckpoint>[];
+    if (isDirectory && raw['children'] is List) {
+      for (final entry in raw['children'] as List) {
+        final child = fromJson(entry);
+        if (child == null) return null;
+        children.add(child);
+      }
+    }
     String? content;
     final b64 = raw['content_base64'];
     if (existed && b64 is String) {
@@ -77,9 +93,11 @@ class FileCheckpoint {
       id: id,
       relPath: path,
       existed: existed,
-      content: existed ? content : null,
+      content: existed && !isDirectory ? content : null,
       at: parsedAt,
       reason: reason,
+      isDirectory: isDirectory,
+      children: children,
     );
   }
 }
@@ -132,8 +150,8 @@ class CheckpointStore {
       if (relPath == null) return null;
       final resolved = _resolveInside(workspaceRoot, relPath);
       if (resolved == null) return null;
-      final f = File(resolved);
-      if (!f.existsSync()) {
+      final type = FileSystemEntity.typeSync(resolved, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
         return FileCheckpoint(
           id: _nextId(),
           relPath: p.normalize(relPath),
@@ -143,10 +161,14 @@ class CheckpointStore {
           reason: reason,
         );
       }
-      final stat = f.statSync();
-      if (stat.type != FileSystemEntityType.file) return null;
+      if (type == FileSystemEntityType.directory) {
+        return _snapshotDirectory(workspaceRoot, resolved, relPath, reason);
+      }
+      if (type != FileSystemEntityType.file) return null;
+      final file = File(resolved);
+      final stat = file.statSync();
       if (stat.size > maxFileBytes) return null;
-      final content = f.readAsStringSync();
+      final content = file.readAsStringSync();
       return FileCheckpoint(
         id: _nextId(),
         relPath: p.normalize(relPath),
@@ -158,6 +180,45 @@ class CheckpointStore {
     } catch (_) {
       return null;
     }
+  }
+
+  FileCheckpoint? _snapshotDirectory(
+    String workspaceRoot,
+    String resolved,
+    String relPath,
+    String reason,
+  ) {
+    final children = <FileCheckpoint>[];
+    for (final entity in Directory(resolved).listSync(followLinks: false)) {
+      if (children.length >= maxBatchFiles) return null;
+      final childRelative = p.relative(entity.path, from: workspaceRoot);
+      final type = FileSystemEntity.typeSync(entity.path, followLinks: false);
+      final FileCheckpoint? child;
+      if (type == FileSystemEntityType.directory) {
+        child = _snapshotDirectory(
+          workspaceRoot,
+          entity.path,
+          childRelative,
+          reason,
+        );
+      } else if (type == FileSystemEntityType.file) {
+        child = snapshotFile(workspaceRoot, childRelative, reason: reason);
+      } else {
+        return null;
+      }
+      if (child == null) return null;
+      children.add(child);
+    }
+    return FileCheckpoint(
+      id: _nextId(),
+      relPath: p.normalize(relPath),
+      existed: true,
+      content: null,
+      at: DateTime.now().toUtc(),
+      reason: reason,
+      isDirectory: true,
+      children: children,
+    );
   }
 
   /// Snapshot batch tool call mutatif (`{name: path}` dari args). Maks
@@ -187,26 +248,64 @@ class CheckpointStore {
     for (final cp in checkpoints) {
       try {
         final resolved = _resolveInside(workspaceRoot, cp.relPath);
-        if (resolved == null) {
-          failed.add(cp.relPath);
-          continue;
-        }
-        if (!cp.existed) {
-          final f = File(resolved);
-          if (f.existsSync()) f.deleteSync();
+        if (resolved != null && _restoreOne(workspaceRoot, cp, resolved)) {
           restored.add(cp.relPath);
-          continue;
+        } else {
+          failed.add(cp.relPath);
         }
-        final f = File(resolved);
-        final parent = f.parent;
-        if (!parent.existsSync()) parent.createSync(recursive: true);
-        f.writeAsStringSync(cp.content ?? '', flush: true);
-        restored.add(cp.relPath);
       } catch (_) {
         failed.add(cp.relPath);
       }
     }
     return (restored, failed);
   }
-}
 
+  bool _restoreOne(
+    String workspaceRoot,
+    FileCheckpoint checkpoint,
+    String resolved,
+  ) {
+    final type = FileSystemEntity.typeSync(resolved, followLinks: false);
+    if (!checkpoint.existed) {
+      if (type != FileSystemEntityType.notFound) {
+        _deleteEntitySync(resolved, type);
+      }
+      return true;
+    }
+    if (checkpoint.isDirectory) {
+      if (type != FileSystemEntityType.notFound) {
+        _deleteEntitySync(resolved, type);
+      }
+      Directory(resolved).createSync(recursive: true);
+      for (final child in checkpoint.children) {
+        final childPath = _resolveInside(workspaceRoot, child.relPath);
+        if (childPath == null ||
+            !_restoreOne(workspaceRoot, child, childPath)) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if (type == FileSystemEntityType.directory) {
+      _deleteEntitySync(resolved, type);
+    }
+    final file = File(resolved);
+    final parent = file.parent;
+    if (!parent.existsSync()) parent.createSync(recursive: true);
+    file.writeAsStringSync(checkpoint.content ?? '', flush: true);
+    return true;
+  }
+
+  void _deleteEntitySync(String path, FileSystemEntityType type) {
+    switch (type) {
+      case FileSystemEntityType.directory:
+        Directory(path).deleteSync(recursive: true);
+      case FileSystemEntityType.file:
+        File(path).deleteSync();
+      case FileSystemEntityType.link:
+        Link(path).deleteSync();
+      default:
+        throw FileSystemException('Jenis entity tidak didukung', path);
+    }
+  }
+}

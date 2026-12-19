@@ -1142,6 +1142,9 @@ Future<void> main(List<String> args) async {
           'type': 'chat.toolStart',
           'call_id': call.id,
           'name': call.name,
+          if (call.args['path'] is String) 'path': call.args['path'],
+          if (call.args['src'] is String) 'src': call.args['src'],
+          if (call.args['dest'] is String) 'dest': call.args['dest'],
         }),
         onTextDelta: (d) =>
             progress(<String, dynamic>{'type': 'chat.delta', 'text': d}),
@@ -1152,6 +1155,8 @@ Future<void> main(List<String> args) async {
           'is_error': t.isError,
           'duration_ms': t.durationMs,
           if (t.args['path'] is String) 'path': t.args['path'],
+          if (t.args['src'] is String) 'src': t.args['src'],
+          if (t.args['dest'] is String) 'dest': t.args['dest'],
           // docs/115: ekor output tersanitasi (fail-open untuk daemon lama
           // sebaliknya — UI lama mengabaikan field ini).
           if (t.outputTail != null) 'output_tail': t.outputTail,
@@ -2595,7 +2600,7 @@ Future<void> main(List<String> args) async {
         },
         artifactsReadProvider: (path) async {
           try {
-            return rt.artifactsRead(path);
+            return await rt.artifactsReadAsync(path);
           } on ArgumentError catch (e) {
             throw ApiRequestException(400, 'invalid_request', '$e');
           } on StateError catch (e) {
@@ -2604,14 +2609,14 @@ Future<void> main(List<String> args) async {
         },
         artifactsDiffProvider: (path) async {
           try {
-            return rt.artifactsDiff(path);
+            return await rt.artifactsDiffAsync(path);
           } on ArgumentError catch (e) {
             throw ApiRequestException(400, 'invalid_request', '$e');
           }
         },
         artifactsPublishProvider: (body) async {
           try {
-            return rt.artifactsPublish(
+            return await rt.artifactsPublishAsync(
               '${body['path'] ?? ''}',
               sessionId: '${body['session_id'] ?? ''}',
             );
@@ -2627,7 +2632,7 @@ Future<void> main(List<String> args) async {
         },
         artifactsDownloadProvider: (path) async {
           try {
-            return rt.artifactsDownload(path);
+            return await rt.artifactsDownloadAsync(path);
           } on ArgumentError catch (e) {
             throw ApiRequestException(400, 'invalid_request', '$e');
           } on StateError catch (e) {

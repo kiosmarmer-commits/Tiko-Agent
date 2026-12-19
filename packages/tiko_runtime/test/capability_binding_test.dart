@@ -6,6 +6,8 @@ void main() {
     expect(CapabilityToken.operationForTool('shell'), 'exec');
     expect(CapabilityToken.operationForTool('write_file'), 'write');
     expect(CapabilityToken.operationForTool('patch_file'), 'patch');
+    expect(CapabilityToken.operationForTool('delete_file'), 'delete');
+    expect(CapabilityToken.operationForTool('move_copy'), 'move');
     expect(CapabilityToken.operationForTool('http_request'), 'fetch');
     expect(CapabilityToken.operationForTool('mcp_lain'), 'execute');
   });
@@ -26,6 +28,22 @@ void main() {
         workspaceRoot: '/ws',
       ),
       ['/ws/b.txt'],
+    );
+    expect(
+      CapabilityToken.boundRoots(
+        'move_copy',
+        const {'src': 'a.txt', 'dest': 'b.txt'},
+        workspaceRoot: '/ws',
+      ),
+      ['/ws/a.txt', '/ws/b.txt'],
+    );
+    expect(
+      CapabilityToken.boundRoots(
+        'delete_file',
+        const {'path': 'a.txt'},
+        workspaceRoot: '/ws',
+      ),
+      ['/ws/a.txt'],
     );
     // Path absolut dipertahankan apa adanya; jail tetap tugas tool.
     expect(

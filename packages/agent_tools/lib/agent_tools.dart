@@ -135,6 +135,7 @@ export 'src/skill_local_install.dart';
 export 'src/skill_loader.dart';
 export 'src/termux_tool.dart';
 export 'src/file_safety.dart';
+export 'src/file_io.dart';
 export 'src/lightpanda_browser_tool.dart';
 export 'src/camofox_browser_tool.dart';
 export 'src/nous_portal_browser_tool.dart';

@@ -508,6 +508,7 @@ class AgentLoop {
   final Set<String> _fileMutationsOk = {};
   /// Path file yang seluruh percobaan penulisannya gagal pada turn ini.
   final Set<String> _fileMutationsFailed = {};
+  final Map<String, bool> _fileMutationExpectsFile = {};
 
   /// Final answer text of the most recent handle() call, after output
   /// sanitization. Null when the turn failed or produced no answer.
@@ -606,6 +607,7 @@ class AgentLoop {
     _lastTurnEndReason = null;
     _fileMutationsOk.clear();
     _fileMutationsFailed.clear();
+    _fileMutationExpectsFile.clear();
     _editGuard.reset();
     _strategyRetry.reset();
     final cancel = _turnCancel = cancelToken ?? CancellationToken();
@@ -1131,12 +1133,8 @@ class AgentLoop {
               [
                 for (final call in allowed)
                   if (_mutationToolNames.contains(call.name))
-                    (
-                      call.name,
-                      call.args['path'] is String
-                          ? call.args['path'] as String
-                          : null,
-                    ),
+                    for (final path in _mutationPaths(call))
+                      (call.name, path),
               ],
             );
             if (batch.isNotEmpty) {
@@ -1449,17 +1447,40 @@ class AgentLoop {
   static const _rateLimitBackoff = Duration(milliseconds: 800);
 
   /// Tools yang menulis/mengubah file di workspace (mutation tools).
-  static const _mutationToolNames = {'write_file', 'patch_file'};
+  static const _mutationToolNames = {
+    'write_file',
+    'patch_file',
+    'delete_file',
+    'move_copy',
+  };
+
+  static List<String?> _mutationPaths(ToolCall call) {
+    if (call.name == 'move_copy') {
+      final src = call.args['src'];
+      final dest = call.args['dest'];
+      return [src is String ? src : null, dest is String ? dest : null];
+    }
+    final path = call.args['path'];
+    return [path is String ? path : null];
+  }
 
   void _recordFileMutation(ToolCall call, ToolResult result) {
     if (!_mutationToolNames.contains(call.name)) return;
-    final path = call.args['path'];
-    if (path is! String || path.trim().isEmpty) return;
-    if (result.isError) {
-      _fileMutationsFailed.add(path);
-    } else {
-      _fileMutationsOk.add(path);
-      _fileMutationsFailed.remove(path);
+    for (final path in _mutationPaths(call)) {
+      if (path == null || path.trim().isEmpty) continue;
+      final isMoveSource =
+          call.name == 'move_copy' &&
+          path == call.args['src'] &&
+          call.args['mode'] != 'copy';
+      final expectsFile = call.name != 'delete_file' && !isMoveSource;
+      if (result.isError) {
+        _fileMutationsFailed.add(path);
+        _fileMutationsOk.remove(path);
+      } else {
+        _fileMutationsOk.add(path);
+        _fileMutationsFailed.remove(path);
+        _fileMutationExpectsFile[path] = expectsFile;
+      }
     }
   }
 
@@ -1475,16 +1496,20 @@ class AgentLoop {
     for (final path in _fileMutationsFailed) {
       if (answer.contains(path)) {
         warnings.add(
-          '- `$path` diklaim berubah tetapi seluruh percobaan penulisan '
+          '- `$path` diklaim berubah tetapi seluruh percobaan mutasi '
           'pada turn ini gagal.',
         );
       }
     }
     for (final path in _fileMutationsOk) {
       if (!answer.contains(path)) continue;
-      if (!_fileExistsInWorkspace(path)) {
+      final expected = _fileMutationExpectsFile[path] ?? true;
+      final exists = _fileExistsInWorkspace(path);
+      if (exists != null && exists != expected) {
         warnings.add(
-          '- `$path` diklaim tersimpan tetapi tidak ditemukan di disk.',
+          expected
+              ? '- `$path` diklaim tersimpan tetapi tidak ditemukan di disk.'
+              : '- `$path` diklaim dihapus/pindah tetapi masih ditemukan di disk.',
         );
       }
     }
@@ -1500,14 +1525,14 @@ class AgentLoop {
         '${shown.join('\n')}$suffix';
   }
 
-  bool _fileExistsInWorkspace(String relPath) {
+  bool? _fileExistsInWorkspace(String relPath) {
     try {
-      final p = relPath.trim();
-      final f = File(p.startsWith('/') ? p : '$workspacePath/$p');
-      return f.existsSync();
+      final path = relPath.trim();
+      final target = path.startsWith('/') ? path : '$workspacePath/$path';
+      return FileSystemEntity.typeSync(target, followLinks: false) !=
+          FileSystemEntityType.notFound;
     } catch (_) {
-      // Tidak bisa memverifikasi (mis. izin) — jangan false-positive.
-      return true;
+      return null;
     }
   }
 

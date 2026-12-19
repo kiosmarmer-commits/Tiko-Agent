@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 
 import 'path_safety.dart';
+import 'file_safety.dart';
+import 'file_io.dart';
 
 /// probe — file metadata preview without loading the full content
 /// (NEW-01). Returns size, line count, token estimate, type and an
@@ -50,6 +52,14 @@ class ProbeTool implements Tool {
         isError: true,
       );
     }
+    final readBlock = readBlockError(rel);
+    if (readBlock != null || isRuntimeStatePath(rel)) {
+      return ToolResult(
+        callId: '',
+        content: readBlock ?? 'Read denied: state runtime .tiko/ diblokir',
+        isError: true,
+      );
+    }
     final file = File(resolved);
     if (!await file.exists()) {
       return ToolResult(
@@ -59,10 +69,8 @@ class ProbeTool implements Tool {
       );
     }
     final len = await file.length();
-    final raf = await file.open();
     try {
-      final chunk =
-          len < _headBytes ? await raf.read(len) : await raf.read(_headBytes);
+      final chunk = await FileTextIO.readBytesPrefix(file, _headBytes);
       final head = const Utf8Codec(allowMalformed: true).decode(chunk);
       final truncated = len > _headBytes;
       final lines = head.isEmpty ? 0 : head.split('\n').length;
@@ -92,8 +100,6 @@ class ProbeTool implements Tool {
         content: 'probe error: $e',
         isError: true,
       );
-    } finally {
-      await raf.close();
     }
   }
 

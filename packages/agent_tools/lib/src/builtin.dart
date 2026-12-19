@@ -13,6 +13,7 @@ import 'ssrf.dart';
 import 'web_search.dart';
 import 'path_safety.dart';
 import 'file_safety.dart';
+import 'file_io.dart';
 import 'archive_tool.dart';
 import 'verify_tool.dart';
 import 'sandbox.dart';
@@ -368,6 +369,14 @@ class ListDirTool implements Tool {
         isError: true,
       );
     }
+    final readBlock = readBlockError(rel);
+    if (readBlock != null || isRuntimeStatePath(rel)) {
+      return ToolResult(
+        callId: '',
+        content: readBlock ?? 'Read denied: state runtime .tiko/ diblokir',
+        isError: true,
+      );
+    }
     final dir = Directory(resolved);
     if (!await dir.exists()) {
       return ToolResult(
@@ -384,6 +393,8 @@ class ListDirTool implements Tool {
     final all = <String>[];
     await for (final entry in dir.list(followLinks: false)) {
       final name = p.basename(entry.path);
+      final relative = p.relative(entry.path, from: resolved);
+      if (isSensitiveBasename(name) || isRuntimeStatePath(relative)) continue;
       all.add('${entry is Directory ? 'dir' : 'file'}\t$name');
     }
     if (all.isEmpty) {
@@ -455,8 +466,8 @@ class ReadFileTool implements Tool {
     // Hermes file_safety (fase-12): file rahasia tidak pernah masuk
     // konteks — env proyek, kunci, dan store kredensial diblokir.
     final readBlock = readBlockError(rel);
-    if (readBlock != null) {
-      return ToolResult(callId: '', content: readBlock, isError: true);
+    if (readBlock != null || isRuntimeStatePath(rel)) {
+      return ToolResult(callId: '', content: readBlock ?? 'Read denied: state runtime .tiko/ diblokir', isError: true);
     }
     final file = File(resolved);
     if (!await file.exists()) {
@@ -477,50 +488,65 @@ class ReadFileTool implements Tool {
     final offset = (args['offset'] as num?)?.toInt();
     final limit = (args['limit'] as num?)?.toInt();
     if (offset != null || limit != null) {
-      if (len > 2 * 1024 * 1024) {
+      final start = (offset ?? 1) - 1;
+      if (start < 0) {
         return const ToolResult(
           callId: '',
-          content: 'File terlalu besar untuk mode rentang (maks 2 MB)',
-          isError: true,
-        );
-      }
-      final List<String> all;
-      try {
-        all = await file.readAsLines();
-      } on FormatException {
-        return _notUtf8;
-      } on FileSystemException {
-        return _notUtf8;
-      }
-      final start = (offset ?? 1) - 1;
-      if (start < 0 || start >= all.length) {
-        return ToolResult(
-          callId: '',
-          content: 'offset di luar jumlah baris (${all.length})',
+          content: 'offset harus lebih besar dari nol',
           isError: true,
         );
       }
       var count = limit ?? 500;
       if (count < 1) count = 1;
       if (count > 2000) count = 2000;
-      final end = start + count > all.length ? all.length : start + count;
-      final slice = all.sublist(start, end);
-      return ToolResult(
-        callId: '',
-        content: '${slice.join('\n')}\n[baris ${start + 1}-$end '
-            'dari ${all.length}]',
-      );
+      try {
+        final page = await FileTextIO.readLinePage(
+          file,
+          offset: start,
+          limit: count,
+          exactTotal: len <= 2 * 1024 * 1024,
+        );
+        if (page.totalKnown && start >= page.totalLines) {
+          return ToolResult(
+            callId: '',
+            content: 'offset di luar jumlah baris (${page.totalLines})',
+            isError: true,
+          );
+        }
+        final totalLabel = page.totalKnown
+            ? '${page.totalLines}'
+            : '${page.totalLines}+';
+        return ToolResult(
+          callId: '',
+          content:
+              '${page.lines.join('\n')}\n[baris ${start + 1}-${page.end} '
+              'dari $totalLabel]',
+        );
+      } on FormatException {
+        return _notUtf8;
+      } on FileSystemException {
+        return _notUtf8;
+      }
     }
     if (len > 100 * 1024) {
       try {
-        final all = await file.readAsLines();
-        const pageSize = 500;
-        final end = all.length > pageSize ? pageSize : all.length;
+        final page = await FileTextIO.readLinePage(
+          file,
+          limit: 500,
+          exactTotal: len <= 2 * 1024 * 1024,
+        );
+        final totalLabel = page.totalKnown
+            ? '${page.totalLines}'
+            : '${page.totalLines}+';
+        final continuation = page.hasMore
+            ? 'lanjutkan dengan offset=${page.end + 1}'
+            : 'file habis';
         return ToolResult(
           callId: '',
-          content: '${all.sublist(0, end).join('\n')}\n'
-              '[file besar: ${all.length} baris, $len byte — '
-              'dibaca baris 1-$end; lanjutkan dengan offset=${end + 1}]',
+          content:
+              '${page.lines.join('\n')}\n'
+              '[file besar: $totalLabel baris, $len byte — '
+              'dibaca baris 1-${page.end}; $continuation]',
         );
       } on FormatException {
         return _notUtf8;

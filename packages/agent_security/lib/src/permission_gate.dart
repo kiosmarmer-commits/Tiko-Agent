@@ -21,6 +21,9 @@ class MatrixPermissionGate implements PermissionGate {
     this.shellAllowlist = const ['ls', 'cat', 'git status', 'pwd', 'echo'],
     this.requireConfirm = const [
       'write_file',
+      'patch_file',
+      'delete_file',
+      'move_copy',
       'shell',
       'http_post',
       'http_request',
@@ -242,10 +245,11 @@ class MatrixPermissionGate implements PermissionGate {
   }
 
   String _riskByName(ToolCall call) {
-    const high = {'shell', 'http_request', 'http_post'};
+    const high = {'shell', 'http_request', 'http_post', 'delete_file'};
     const medium = {
       'write_file',
       'patch_file',
+      'move_copy',
       'schedule_job',
       'cancel_job',
       'memory_add',

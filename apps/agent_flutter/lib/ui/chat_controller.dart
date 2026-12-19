@@ -397,6 +397,8 @@ class ChatController extends ChangeNotifier {
               // P3 (UX agent): target opsional bila daemon mengirimnya (fail-open
               // untuk daemon lama) — ditampilkan di chip proses.
               if (ev['path'] != null) 'path': ev['path'],
+              if (ev['src'] != null) 'src': ev['src'],
+              if (ev['dest'] != null) 'dest': ev['dest'],
             });
             notifyListeners();
           } else if (type == 'chat.toolProgress') {
@@ -444,6 +446,8 @@ class ChatController extends ChangeNotifier {
               'is_error': ev['is_error'] == true,
               'duration_ms': (ev['duration_ms'] as num?)?.toInt() ?? 0,
               'path': ev['path'] as String?,
+              'src': ev['src'] as String?,
+              'dest': ev['dest'] as String?,
               // docs/115: ekor output tersanitasi (fail-open — daemon lama
               // tidak mengirim field ini, UI tetap jalan).
               'output_tail': ev['output_tail'] as String?,
@@ -706,13 +710,27 @@ class ChatController extends ChangeNotifier {
   /// "berubah" hanya untuk tool tulis. Kartu tetap read-only; Diff memakai
   /// endpoint `/v1/artifacts/diff` yang memvalidasi path di server.
   void _applyTurnFiles(int aiIndex) {
-    const writeTools = {'write_file', 'patch_file'};
+    const mutationTools = {
+      'write_file',
+      'patch_file',
+      'delete_file',
+      'move_copy',
+    };
     final files = <Map<String, dynamic>>[];
     final seen = <String>{};
     for (final t in lastTurnTrace) {
-      final path = t['path'] as String?;
-      if (path == null || path.isEmpty || !seen.add(path)) continue;
-      files.add({'path': path, 'changed': writeTools.contains(t['name'])});
+      final paths = <String>{
+        for (final key in ['path', 'src', 'dest'])
+          if (t[key] is String && (t[key] as String).isNotEmpty)
+            t[key] as String,
+      };
+      for (final path in paths) {
+        if (!seen.add(path)) continue;
+        files.add({
+          'path': path,
+          'changed': mutationTools.contains(t['name']),
+        });
+      }
     }
     if (files.isNotEmpty) {
       messages[aiIndex]['files'] = jsonEncode(files);

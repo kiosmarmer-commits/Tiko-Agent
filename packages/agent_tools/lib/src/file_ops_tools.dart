@@ -3,10 +3,25 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
-import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
 
 import 'path_safety.dart';
+import 'file_safety.dart';
+import 'file_io.dart';
+
+Future<void> _renameEntity(String source, String destination) async {
+  final type = await FileSystemEntity.type(source, followLinks: false);
+  switch (type) {
+    case FileSystemEntityType.directory:
+      await Directory(source).rename(destination);
+    case FileSystemEntityType.file:
+      await File(source).rename(destination);
+    case FileSystemEntityType.link:
+      await Link(source).rename(destination);
+    default:
+      throw FileSystemException('Jenis entity tidak didukung', source);
+  }
+}
 
 /// Alat operasi file tambahan (paritas tool file management): `file_info`,
 /// `move_copy`, `diff_files`, `delete_file` (soft-delete ke trash), dan
@@ -53,33 +68,50 @@ class FileInfoTool implements Tool {
       return ToolResult(
           callId: '', content: 'error: path di luar workspace: $rel', isError: true);
     }
-    final f = FileSystemEntity.typeSync(resolved, followLinks: true);
-    if (f == FileSystemEntityType.notFound) {
+    final readBlock = readBlockError(rel);
+    if (readBlock != null || isRuntimeStatePath(rel)) {
+      return ToolResult(
+        callId: '',
+        content: readBlock ?? 'Read denied: state runtime .tiko/ diblokir',
+        isError: true,
+      );
+    }
+    final type = await FileSystemEntity.type(resolved, followLinks: true);
+    if (type == FileSystemEntityType.notFound) {
       return ToolResult(
           callId: '', content: 'error: tidak ditemukan: $rel', isError: true);
     }
-    final isDir = f == FileSystemEntityType.directory;
-    final info = isDir ? Directory(resolved).statSync() : File(resolved).statSync();
+    final isDir = type == FileSystemEntityType.directory;
+    final info = isDir ? await Directory(resolved).stat() : await File(resolved).stat();
     final buf = StringBuffer()
       ..writeln('path: $rel')
       ..writeln('type: ${isDir ? 'directory' : 'file'}')
       ..writeln('size_bytes: ${info.size}')
       ..writeln('modified: ${info.modified.toIso8601String()}');
     if (!isDir) {
-      try {
-        final lines = await File(resolved).readAsLines();
-        buf.writeln('lines: ${lines.length}');
-      } on FileSystemException {
-        // best-effort — file biner/encoding non-UTF8 tetap dilaporkan.
-      } on FormatException {
-        // best-effort
+      const maxLineCountBytes = 2 * 1024 * 1024;
+      if (info.size > maxLineCountBytes) {
+        buf.writeln('lines: (dilewati, file > $maxLineCountBytes bytes)');
+      } else {
+        int? lineCount;
+        try {
+          lineCount = await FileTextIO.countLines(File(resolved));
+        } on FileSystemException {
+          lineCount = null;
+        } on FormatException {
+          lineCount = null;
+        }
+        if (lineCount != null) {
+          buf.writeln('lines: $lineCount');
+        } else {
+          buf.writeln('lines: (tidak dapat dihitung)');
+        }
       }
       if (info.size <= maxHashBytes) {
         try {
-          final digest = crypto.sha256.convert(await File(resolved).readAsBytes());
-          buf.writeln('sha256: $digest');
+          buf.writeln('sha256: ${await FileTextIO.hashFile(File(resolved))}');
         } on FileSystemException {
-          // best-effort
+          buf.writeln('sha256: (tidak dapat dibaca)');
         }
       } else {
         buf.writeln('sha256: (dilewati, file > $maxHashBytes bytes)');
@@ -134,7 +166,25 @@ class MoveCopyTool implements Tool {
       return const ToolResult(
           callId: '', content: 'error: src/dest di luar workspace', isError: true);
     }
-    if (FileSystemEntity.typeSync(src, followLinks: true) ==
+    final srcReadBlock = readBlockError(srcRel);
+    final srcWriteDenial = writeDenial(srcRel);
+    final destWriteDenial = writeDenial(destRel);
+    if (srcReadBlock != null ||
+        srcWriteDenial != null ||
+        destWriteDenial != null ||
+        isRuntimeStatePath(srcRel) ||
+        isRuntimeStatePath(destRel)) {
+      return ToolResult(
+        callId: '',
+        content:
+            srcReadBlock ??
+            srcWriteDenial ??
+            destWriteDenial ??
+            'File operation denied: path sensitif atau state runtime .tiko/',
+        isError: true,
+      );
+    }
+    if (await FileSystemEntity.type(src, followLinks: true) ==
         FileSystemEntityType.notFound) {
       return ToolResult(
           callId: '', content: 'error: sumber tidak ditemukan: $srcRel', isError: true);
@@ -144,7 +194,7 @@ class MoveCopyTool implements Tool {
           callId: '', content: 'error: src == dest', isError: true);
     }
     final overwrite = args['overwrite'] == true;
-    if (FileSystemEntity.typeSync(dest, followLinks: true) != FileSystemEntityType.notFound && !overwrite) {
+    if (await FileSystemEntity.type(dest, followLinks: true) != FileSystemEntityType.notFound && !overwrite) {
       return ToolResult(
         callId: '',
         content: 'error: tujuan sudah ada: $destRel (set overwrite=true untuk menimpa)',
@@ -174,11 +224,11 @@ class MoveCopyTool implements Tool {
       throw const FileSystemException(
           'tujuan berada di dalam sumber (move dir ke dalam dirinya)');
     }
-    await File(src).rename(dest);
+    await _renameEntity(src, dest);
   }
 
   Future<void> _copy(String src, String dest) async {
-    final type = FileSystemEntity.typeSync(src, followLinks: true);
+    final type = await FileSystemEntity.type(src, followLinks: true);
     if (type == FileSystemEntityType.directory) {
       await Directory(dest).create(recursive: true);
       await for (final e in Directory(src).list(followLinks: false)) {
@@ -235,34 +285,114 @@ class DiffFilesTool implements Tool {
       return const ToolResult(
           callId: '', content: 'error: a/b di luar workspace', isError: true);
     }
-    for (final entry in {'a': (aPath, aRel), 'b': (bPath, bRel)}.entries) {
-      final file = File(entry.value.$1);
-      if (!file.existsSync()) {
+    for (final entry in {'a': aRel, 'b': bRel}.entries) {
+      final readBlock = readBlockError(entry.value);
+      if (readBlock != null || isRuntimeStatePath(entry.value)) {
         return ToolResult(
-            callId: '', content: 'error: file ${entry.key} tidak ada', isError: true);
+          callId: '',
+          content: readBlock ?? 'Read denied: state runtime .tiko/ diblokir',
+          isError: true,
+        );
       }
-      if (file.lengthSync() > 2 * 1024 * 1024) {
+    }
+    for (final entry in {'a': aPath, 'b': bPath}.entries) {
+      final file = File(entry.value);
+      if (!await file.exists()) {
         return ToolResult(
-            callId: '',
-            content: "error: file ${entry.key} > 2 MB (terlalu besar untuk diff)",
+            callId: '', content: 'error: file ${entry.key} tidak ada',
             isError: true);
       }
     }
     var contextLines = (args['context'] as num?)?.toInt() ?? 3;
     if (contextLines < 0) contextLines = 0;
     if (contextLines > 10) contextLines = 10;
-    final aLines = await File(aPath).readAsLines();
-    final bLines = await File(bPath).readAsLines();
-    if (aLines.length > maxLines || bLines.length > maxLines) {
-      return ToolResult(
-          callId: '',
-          content: 'error: file > $maxLines baris (terlalu besar untuk diff)',
-          isError: true);
+    final aLines = await FileTextIO.readLinesBounded(
+      File(aPath),
+      maxLines: maxLines,
+    );
+    final bLines = await FileTextIO.readLinesBounded(
+      File(bPath),
+      maxLines: maxLines,
+    );
+    if (aLines == null ||
+        bLines == null ||
+        aLines.length * bLines.length > 4000000) {
+      return _largeDiff(aRel, aPath, bRel, bPath);
     }
     final diff = _unifiedDiff(aLines, bLines, aRel, bRel, contextLines);
     return ToolResult(
         callId: '',
-        content: diff.isEmpty ? '(identik)' : diff.join('\n'));
+        content: diff.isEmpty ? '(identik)' : diff.join('\n'),
+    );
+  }
+
+  Future<ToolResult> _largeDiff(
+    String aRel,
+    String aPath,
+    String bRel,
+    String bPath,
+  ) async {
+    final aPage = await FileTextIO.readLinePage(
+      File(aPath),
+      limit: 2000,
+      exactTotal: false,
+    );
+    final bPage = await FileTextIO.readLinePage(
+      File(bPath),
+      limit: 2000,
+      exactTotal: false,
+    );
+    final output = <String>[
+      '--- a/$aRel',
+      '+++ b/$bRel',
+      '@@ diff streaming (bounded) @@',
+    ];
+    var foundDifference = false;
+    final common = aPage.lines.length < bPage.lines.length
+        ? aPage.lines.length
+        : bPage.lines.length;
+    for (var i = 0; i < common; i++) {
+      if (aPage.lines[i] != bPage.lines[i]) {
+        output
+          ..add('-${aPage.lines[i]}')
+          ..add('+${bPage.lines[i]}');
+        foundDifference = true;
+        break;
+      }
+    }
+    if (!foundDifference &&
+        aPage.totalKnown &&
+        bPage.totalKnown &&
+        aPage.totalLines != bPage.totalLines) {
+      final index = common;
+      if (index < aPage.lines.length) output.add('-${aPage.lines[index]}');
+      if (index < bPage.lines.length) output.add('+${bPage.lines[index]}');
+      foundDifference = true;
+    }
+    if (!foundDifference &&
+        aPage.totalKnown &&
+        bPage.totalKnown &&
+        aPage.totalLines == aPage.lines.length &&
+        bPage.totalLines == bPage.lines.length &&
+        aPage.lines.length == bPage.lines.length) {
+      var identical = true;
+      for (var i = 0; i < aPage.lines.length; i++) {
+        if (aPage.lines[i] != bPage.lines[i]) {
+          identical = false;
+          break;
+        }
+      }
+      if (identical) return const ToolResult(callId: '', content: '(identik)');
+    }
+    if (!foundDifference) {
+      output.add(
+        '…[file besar: diff penuh dipotong; gunakan read_file dengan offset/limit]',
+      );
+    }
+    final aTotal = aPage.totalKnown ? '${aPage.totalLines}' : '${aPage.totalLines}+';
+    final bTotal = bPage.totalKnown ? '${bPage.totalLines}' : '${bPage.totalLines}+';
+    output.add('…[total baris: a=$aTotal, b=$bTotal]');
+    return ToolResult(callId: '', content: output.join('\n'));
   }
 
   /// LCS berbasis DP per baris. O(n*m) memori baris boolean — aman untuk
@@ -422,17 +552,37 @@ class DeleteFileTool implements Tool {
       return const ToolResult(
           callId: '', content: 'menolak delete root workspace', isError: true);
     }
-    final entity = FileSystemEntity.typeSync(resolved, followLinks: true);
+    final denial = writeDenial(rel);
+    if (denial != null || isRuntimeStatePath(rel)) {
+      return ToolResult(
+        callId: '',
+        content: denial ?? 'Write denied: state runtime .tiko/ diblokir',
+        isError: true,
+      );
+    }
+    final entity = await FileSystemEntity.type(resolved, followLinks: true);
     if (entity == FileSystemEntityType.notFound) {
       return ToolResult(
           callId: '', content: 'error: tidak ditemukan: $rel', isError: true);
     }
     final trash = p.join(p.normalize(workspaceRoot), trashDirName);
+    final normalizedResolved = p.normalize(resolved);
+    final normalizedTrash = p.normalize(trash);
+    if (normalizedResolved == normalizedTrash ||
+        p.isWithin(normalizedResolved, normalizedTrash) ||
+        p.isWithin(normalizedTrash, normalizedResolved)) {
+      return const ToolResult(
+        callId: '',
+        content:
+            'error: tidak dapat memindahkan folder ke dalam trash-nya sendiri',
+        isError: true,
+      );
+    }
     try {
       await Directory(trash).create(recursive: true);
       final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-');
       final dest = p.join(trash, '$stamp-${p.basename(resolved)}');
-      await File(resolved).rename(dest);
+      await _renameEntity(resolved, dest);
       return ToolResult(callId: '', content: 'dipindah ke trash: $dest');
     } on FileSystemException catch (e) {
       return ToolResult(callId: '', content: 'error: ${e.message}', isError: true);
@@ -637,12 +787,20 @@ class DataParseTool implements Tool {
         return const ToolResult(
             callId: '', content: 'error: path di luar workspace', isError: true);
       }
+      final readBlock = readBlockError(rel);
+      if (readBlock != null || isRuntimeStatePath(rel)) {
+        return ToolResult(
+          callId: '',
+          content: readBlock ?? 'Read denied: state runtime .tiko/ diblokir',
+          isError: true,
+        );
+      }
       final f = File(resolved);
-      if (!f.existsSync()) {
+      if (!await f.exists()) {
         return ToolResult(
             callId: '', content: 'error: file tidak ditemukan: $rel', isError: true);
       }
-      if (f.lengthSync() > 2 * 1024 * 1024) {
+      if (await f.length() > 2 * 1024 * 1024) {
         return const ToolResult(
             callId: '', content: 'error: file > 2 MB', isError: true);
       }

@@ -139,6 +139,7 @@ Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik
 | 128 | [127-MTLS-ENFORCEMENT-2026-12.md](127-MTLS-ENFORCEMENT-2026-12.md) | MTLS ENFORCEMENT |
 | 129 | [128-SCHEDULER-DLQ-2026-12.md](128-SCHEDULER-DLQ-2026-12.md) | SCHEDULER DLQ |
 | 130 | [129-CODE-AST-DART-2026-12.md](129-CODE-AST-DART-2026-12.md) | CODE AST DART |
+| 131 | [130-FILE-SAFETY-LARGE-IO-2026-12.md](130-FILE-SAFETY-LARGE-IO-2026-12.md) | FILE SAFETY LARGE IO |
 
 Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sdk/openapi.yaml), [INSTALL.md](../INSTALL.md), dan [arsip analisis paritas Hermes](HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md).
 
@@ -177,6 +178,7 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 | Scheduler delivery + DLQ | At-least-once + DLQ implemented | Retry/ack, idempotensi delivery, dan dead-letter queue durabel dengan endpoint inspeksi/replay/discard (`GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay|discard`) sudah di-wire (docs/128). Exactly-once end-to-end tetap tidak diklaim: replay memakai runId/idempotency key yang sama agar sink dengan dedup menolak duplikat. |
 | mTLS | Enforcement implemented (opt-in); Flutter/device QA host-only | `api.mtls: true` (butuh `api.tls`) mem-bind HTTPS dengan `requestClientCertificate: true`, menolak request tanpa sertifikat klien (401 `mtls_required`), dan mematikan listener HTTP plain anti-bypass (docs/127). Penerbitan sertifikat/PKCS#12/profil iOS tetap via endpoint ter-autentikasi (docs/83, docs/84). Round-trip sertifikat nyata diuji di `local_ca_mtls_test.dart`. |
 | Code intelligence | Full AST untuk Dart (docs/129); bahasa lain AST-lite | `code_context`/`code_search` memakai `package:analyzer` untuk file Dart (simbol, refs, call graph dari invoke aktual, region chunking); komentar/string tidak menghasilkan noise. Callee belum di-resolve semantik; tree-sitter multi-bahasa menjadi Fase 2. |
+| File safety dan I/O besar | Implemented dengan batas bounded (docs/130) | Policy sensitif-file dan `.tiko/` diterapkan pada tool file, artifacts, dan aksi file Termux; mutation/undo dan GUI mengenali delete/move; read/preview/diff/artifacts memakai async dan batas memori. Diff besar adalah ringkasan bounded, checkpoint tetap fail-open pada batas, dan Flutter QA host masih diperlukan. |
 | LinkedIn video upload/transcode | Not implemented | Tool menolak video LinkedIn secara fail-closed; tidak ada klaim upload `.mp4` atau transcode. |
 | Native wake-word/host voice loop | Partial | Listener subprocess dan VoiceLoop library ada; capture audio, playback, dan native engine host belum di-wire end-to-end. |
 | Flutter verification | Blocked by missing SDK | Perubahan Flutter sudah ada di working tree, tetapi `flutter analyze`/`flutter test` tidak dapat dijalankan di sandbox ini. |
@@ -197,9 +199,9 @@ Setiap item di atas memerlukan implementasi atau validasi host yang nyata; dokum
 ## Kebijakan dokumen bernomor
 
 - `00-INDEX.md` adalah indeks status working tree dan peta bacaan.
-- Dokumen `01`–`129` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
+- Dokumen `01`–`130` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
 - Pembaruan fitur wajib menambahkan bukti source, entry point, konfigurasi, batas, dan test; jangan menghapus catatan historis untuk menyembunyikan divergensi.
-- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `129`.
+- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `130`.
 
 ## Validasi yang dijalankan pada branch kerja
 

@@ -52,6 +52,8 @@ class CapabilityToken {
         'shell' => 'exec',
         'write_file' => 'write',
         'patch_file' => 'patch',
+        'delete_file' => 'delete',
+        'move_copy' => 'move',
         'http_request' || 'web_fetch' => 'fetch',
         _ => 'execute',
       };
@@ -66,15 +68,28 @@ class CapabilityToken {
     Map<String, dynamic> args, {
     required String workspaceRoot,
   }) {
-    if (tool == 'write_file' || tool == 'patch_file') {
-      final raw = args['path'];
-      if (raw is String && raw.trim().isNotEmpty) {
-        final normalized = p.normalize(
+    final roots = <String>[];
+    void add(Object? raw) {
+      if (raw is! String || raw.trim().isEmpty) return;
+      roots.add(
+        p.normalize(
           p.isAbsolute(raw) ? raw : p.join(workspaceRoot, raw),
-        );
-        return List<String>.unmodifiable([normalized]);
-      }
+        ),
+      );
     }
+
+    switch (tool) {
+      case 'write_file' || 'patch_file' || 'delete_file':
+        add(args['path']);
+      case 'move_copy':
+        add(args['src']);
+        add(args['dest']);
+      case 'termux':
+        if (args['action'] != 'run_command') add(args['path']);
+      default:
+        break;
+    }
+    if (roots.isNotEmpty) return List<String>.unmodifiable(roots);
     return List<String>.unmodifiable([workspaceRoot]);
   }
 

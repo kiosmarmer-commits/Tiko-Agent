@@ -30,6 +30,8 @@ class CapabilityAwareGate implements PermissionGate {
       'shell',
       'write_file',
       'patch_file',
+      'delete_file',
+      'move_copy',
       'http_request',
     },
     this.requiresCapability,

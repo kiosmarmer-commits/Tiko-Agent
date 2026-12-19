@@ -6701,11 +6701,74 @@ class TikoRuntime {
   static const _maxInlineImageBytes = 1024 * 1024;
   static const _maxDownloadBytes = 8 * 1024 * 1024;
 
+  String? _artifactReadDenial(String path) {
+    final blocked = readBlockError(path);
+    if (blocked != null) return blocked;
+    if (isRuntimeStatePath(path)) {
+      return 'Read denied: state runtime .tiko/ diblokir';
+    }
+    return null;
+  }
+
+  String? _artifactWriteDenial(String path) {
+    final denied = writeDenial(path);
+    if (denied != null) return denied;
+    if (isRuntimeStatePath(path)) {
+      return 'Write denied: state runtime .tiko/ diblokir';
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _artifactsReadResult(
+    String path,
+    String resolved,
+    int fileSize,
+    List<int> bytes,
+    int maxBytes,
+  ) {
+    final probeLength = bytes.length < 8000 ? bytes.length : 8000;
+    final probe = bytes.take(probeLength);
+    final binary = probe.contains(0) || _looksBinary(probe);
+    final extension = p
+        .extension(path.trim())
+        .toLowerCase()
+        .replaceFirst('.', '');
+    final isImage =
+        _imageExtensions.contains(extension) &&
+        fileSize <= _maxInlineImageBytes;
+    if (binary) {
+      return {
+        'path': p.relative(resolved, from: workspace),
+        'bytes': fileSize,
+        'binary': true,
+        'truncated': false,
+        'bak_exists': _bakExists(path.trim()),
+        'is_image': isImage,
+        if (isImage) 'content_base64': base64Encode(bytes),
+      };
+    }
+    final effectiveMax = maxBytes < 0 ? 0 : maxBytes;
+    final truncated = fileSize > effectiveMax;
+    final slice = bytes.take(effectiveMax).toList();
+    return {
+      'path': p.relative(resolved, from: workspace),
+      'bytes': fileSize,
+      'binary': false,
+      'truncated': truncated,
+      'content': utf8.decode(slice, allowMalformed: true),
+      'bak_exists': _bakExists(path.trim()),
+      'is_image': isImage,
+      if (isImage) 'content_base64': base64Encode(bytes),
+    };
+  }
+
   /// Artifacts browser (GUI-P2-04, read-only): daftar file di workspace
   /// (rekursif terbatas, skip direktori build/VC) — path relatif + ukuran
   /// + mtime. Path divalidasi PathSafety (symlink-aware, fail-closed).
   Map<String, dynamic> artifactsList({String sub = '', int limit = 200}) {
     final trimmed = sub.trim();
+    final denial = _artifactReadDenial(trimmed);
+    if (denial != null) throw ArgumentError(denial);
     final dirPath = trimmed.isEmpty
         ? workspace
         : PathSafety.resolveInRoot(workspace, trimmed);
@@ -6730,9 +6793,12 @@ class TikoRuntime {
           if (_artifactSkipDirs.contains(name)) continue;
           walk(entity, prefix.isEmpty ? name : '$prefix/$name');
         } else if (entity is File) {
+          final relative = prefix.isEmpty ? name : '$prefix/$name';
+          if (isSensitiveBasename(name) || isRuntimeStatePath(relative))
+            continue;
           final stat = entity.statSync();
           files.add({
-            'path': prefix.isEmpty ? name : '$prefix/$name',
+            'path': relative,
             'bytes': stat.size,
             'modified': stat.modified.toUtc().toIso8601String(),
           });
@@ -6747,40 +6813,103 @@ class TikoRuntime {
   /// Baca isi file teks dari workspace (GUI-P2-04, read-only, terpotong
   /// di [maxBytes]; file biner ditandai tanpa konten).
   Map<String, dynamic> artifactsRead(String path, {int maxBytes = 262144}) {
+    final denial = _artifactReadDenial(path);
+    if (denial != null) throw ArgumentError(denial);
     final resolved = PathSafety.resolveInRoot(workspace, path.trim());
     if (resolved == null) throw ArgumentError('path di luar workspace');
     final file = File(resolved);
     if (!file.existsSync()) throw StateError('file tidak ditemukan');
     final stat = file.statSync();
-    final bytes = file.readAsBytesSync();
-    final probeLen = bytes.length < 8000 ? bytes.length : 8000;
-    final binary =
-        bytes.take(probeLen).contains(0) || _looksBinary(bytes.take(probeLen));
+    final extension = p
+        .extension(path.trim())
+        .toLowerCase()
+        .replaceFirst('.', '');
+    final isImage =
+        _imageExtensions.contains(extension) &&
+        stat.size <= _maxInlineImageBytes;
+    final effectiveMax = maxBytes < 0
+        ? 0
+        : maxBytes > _maxDownloadBytes
+        ? _maxDownloadBytes
+        : maxBytes;
+    final readLength = isImage
+        ? stat.size
+        : stat.size < effectiveMax
+        ? stat.size
+        : effectiveMax > 8000
+        ? effectiveMax
+        : 8000;
+    final raf = file.openSync();
+    final List<int> bytes;
+    try {
+      bytes = raf.readSync(readLength);
+    } finally {
+      raf.closeSync();
+    }
+    return _artifactsReadResult(path, resolved, stat.size, bytes, effectiveMax);
+  }
+
+  Future<Map<String, dynamic>> artifactsReadAsync(
+    String path, {
+    int maxBytes = 262144,
+  }) async {
+    final denial = _artifactReadDenial(path);
+    if (denial != null) throw ArgumentError(denial);
+    final resolved = PathSafety.resolveInRoot(workspace, path.trim());
+    if (resolved == null) throw ArgumentError('path di luar workspace');
+    final file = File(resolved);
+    if (!await file.exists()) throw StateError('file tidak ditemukan');
+    final stat = await file.stat();
     final extension = p.extension(path.trim()).toLowerCase().replaceFirst('.', '');
     final isImage = _imageExtensions.contains(extension) &&
-        bytes.length <= _maxInlineImageBytes;
-    if (binary) {
-      return {
-        'path': p.relative(resolved, from: workspace),
-        'bytes': stat.size,
-        'binary': true,
-        'truncated': false,
-        'bak_exists': _bakExists(path.trim()),
-        'is_image': isImage,
-        if (isImage) 'content_base64': base64Encode(bytes),
-      };
-    }
-    final truncated = bytes.length > maxBytes;
-    final slice = truncated ? bytes.take(maxBytes).toList() : bytes;
+        stat.size <= _maxInlineImageBytes;
+    final effectiveMax = maxBytes < 0
+        ? 0
+        : maxBytes > _maxDownloadBytes
+        ? _maxDownloadBytes
+        : maxBytes;
+    final readLength = isImage
+        ? stat.size
+        : stat.size < effectiveMax
+        ? stat.size
+        : effectiveMax > 8000
+        ? effectiveMax
+        : 8000;
+    final bytes = await FileTextIO.readBytesPrefix(file, readLength);
+    return _artifactsReadResult(path, resolved, stat.size, bytes, effectiveMax);
+  }
+
+  String _artifactPublishTarget(String resolved, String sessionId) {
+    final name = p.basename(resolved);
+    final stem = p.basenameWithoutExtension(name);
+    final extension = p.extension(name);
+    final slug = stem
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9_-]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    return p.join(
+      workspace,
+      '.tiko',
+      'published',
+      '${slug.isEmpty || slug == '-' ? 'artifact' : slug}'
+          '${sessionId.isEmpty ? '' : '-${sessionId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '-')}'}'
+          '-$stamp$extension',
+    );
+  }
+
+  Map<String, dynamic> _artifactPublishResult(
+    String target,
+    String resolved,
+    int bytes,
+  ) {
+    final relative = p.relative(target, from: workspace);
+    final name = p.basename(resolved);
     return {
-      'path': p.relative(resolved, from: workspace),
-      'bytes': stat.size,
-      'binary': false,
-      'truncated': truncated,
-      'content': utf8.decode(slice, allowMalformed: true),
-      'bak_exists': _bakExists(path.trim()),
-      'is_image': isImage,
-      if (isImage) 'content_base64': base64Encode(bytes),
+      'published_path': relative,
+      'bytes': bytes,
+      'source': p.relative(resolved, from: workspace),
+      'share_text': 'Artifact "$name" sudah dipublikasikan ke $relative',
     };
   }
 
@@ -6791,6 +6920,8 @@ class TikoRuntime {
     String path, {
     String sessionId = '',
   }) {
+    final denial = _artifactWriteDenial(path);
+    if (denial != null) throw ArgumentError(denial);
     final resolved = PathSafety.resolveInRoot(workspace, path.trim());
     if (resolved == null) throw ArgumentError('path di luar workspace');
     final file = File(resolved);
@@ -6799,37 +6930,40 @@ class TikoRuntime {
     if (stat.size > _maxDownloadBytes) {
       throw StateError('file terlalu besar untuk dipublikasikan (maks 8 MB)');
     }
-    final name = p.basename(resolved);
     final publishedDir = Directory(p.join(workspace, '.tiko', 'published'));
     if (!publishedDir.existsSync()) publishedDir.createSync(recursive: true);
 
-    final stem = p.basenameWithoutExtension(name);
-    final extension = p.extension(name);
-    final slug = stem
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9_-]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    final stamp = DateTime.now().millisecondsSinceEpoch;
-    final target = p.join(
-      publishedDir.path,
-      '${slug.isEmpty || slug == '-' ? 'artifact' : slug}'
-      '${sessionId.isEmpty ? '' : '-${sessionId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '-')}'}'
-      '-$stamp$extension',
-    );
-    final bytes = file.readAsBytesSync();
-    File(target).writeAsBytesSync(bytes, flush: true);
-    final relative = p.relative(target, from: workspace);
-    return {
-      'published_path': relative,
-      'bytes': bytes.length,
-      'source': p.relative(resolved, from: workspace),
-      'share_text': 'Artifact "$name" sudah dipublikasikan ke $relative',
-    };
+    final target = _artifactPublishTarget(resolved, sessionId);
+    file.copySync(target);
+    return _artifactPublishResult(target, resolved, stat.size);
+  }
+
+  Future<Map<String, dynamic>> artifactsPublishAsync(
+    String path, {
+    String sessionId = '',
+  }) async {
+    final denial = _artifactWriteDenial(path);
+    if (denial != null) throw ArgumentError(denial);
+    final resolved = PathSafety.resolveInRoot(workspace, path.trim());
+    if (resolved == null) throw ArgumentError('path di luar workspace');
+    final file = File(resolved);
+    if (!await file.exists()) throw StateError('file tidak ditemukan');
+    final stat = await file.stat();
+    if (stat.size > _maxDownloadBytes) {
+      throw StateError('file terlalu besar untuk dipublikasikan (maks 8 MB)');
+    }
+    final publishedDir = Directory(p.join(workspace, '.tiko', 'published'));
+    await publishedDir.create(recursive: true);
+    final target = _artifactPublishTarget(resolved, sessionId);
+    await file.copy(target);
+    return _artifactPublishResult(target, resolved, stat.size);
   }
 
   /// Hermes S7 (download): salinan byte mentah untuk diunduh GUI — files
   /// biner ikut lewat sini karena read teks memotong/tandai biner.
   Map<String, dynamic> artifactsDownload(String path) {
+    final denial = _artifactReadDenial(path);
+    if (denial != null) throw ArgumentError(denial);
     final resolved = PathSafety.resolveInRoot(workspace, path.trim());
     if (resolved == null) throw ArgumentError('path di luar workspace');
     final file = File(resolved);
@@ -6845,6 +6979,24 @@ class TikoRuntime {
     };
   }
 
+  Future<Map<String, dynamic>> artifactsDownloadAsync(String path) async {
+    final denial = _artifactReadDenial(path);
+    if (denial != null) throw ArgumentError(denial);
+    final resolved = PathSafety.resolveInRoot(workspace, path.trim());
+    if (resolved == null) throw ArgumentError('path di luar workspace');
+    final file = File(resolved);
+    if (!await file.exists()) throw StateError('file tidak ditemukan');
+    final stat = await file.stat();
+    if (stat.size > _maxDownloadBytes) {
+      throw StateError('file terlalu besar untuk diunduh (maks 8 MB)');
+    }
+    return {
+      'filename': p.basename(resolved),
+      'bytes': await file.readAsBytes(),
+      'bytes_size': stat.size,
+    };
+  }
+
   bool _bakExists(String path) {
     final bak = PathSafety.resolveInRoot(workspace, '$path.bak');
     return bak != null && File(bak).existsSync();
@@ -6855,6 +7007,8 @@ class TikoRuntime {
   /// tanpa dependency; hasil marker '='/'+'/'-' dengan batas entri.
   Map<String, dynamic> artifactsDiff(String path, {int maxEntries = 400}) {
     final trimmed = path.trim();
+    final denial = _artifactReadDenial(trimmed);
+    if (denial != null) throw ArgumentError(denial);
     final newResolved = PathSafety.resolveInRoot(workspace, trimmed);
     if (newResolved == null) throw ArgumentError('path di luar workspace');
     final newFile = File(newResolved);
@@ -6868,6 +7022,23 @@ class TikoRuntime {
         'new_exists': false,
         'lines': const [],
         'truncated': false,
+      };
+    }
+    if (newFile.lengthSync() > 2 * 1024 * 1024 ||
+        (oldExists && File(oldResolved).lengthSync() > 2 * 1024 * 1024)) {
+      return {
+        'path': trimmed,
+        'old_exists': oldExists,
+        'new_exists': true,
+        'lines': [
+          {
+            'type': '=',
+            'text':
+                'File terlalu besar untuk diff sinkron; gunakan artifactsDiffAsync.',
+          },
+        ],
+        'truncated': true,
+        'bounded': true,
       };
     }
     final newLines = const LineSplitter().convert(
@@ -6955,6 +7126,93 @@ class TikoRuntime {
       'new_exists': newExists,
       'lines': entries,
       'truncated': truncated,
+    };
+  }
+
+  Future<Map<String, dynamic>> artifactsDiffAsync(
+    String path, {
+    int maxEntries = 400,
+  }) async {
+    final trimmed = path.trim();
+    final denial = _artifactReadDenial(trimmed);
+    if (denial != null) throw ArgumentError(denial);
+    final newResolved = PathSafety.resolveInRoot(workspace, trimmed);
+    if (newResolved == null) throw ArgumentError('path di luar workspace');
+    final newFile = File(newResolved);
+    final oldResolved = PathSafety.resolveInRoot(workspace, '$trimmed.bak');
+    final newExists = await newFile.exists();
+    final oldExists = oldResolved != null && await File(oldResolved).exists();
+    if (!newExists) {
+      return {
+        'path': trimmed,
+        'old_exists': oldExists,
+        'new_exists': false,
+        'lines': const [],
+        'truncated': false,
+      };
+    }
+    final newSize = await newFile.length();
+    final oldSize = oldResolved == null || !oldExists
+        ? 0
+        : await File(oldResolved).length();
+    if (newSize <= 2 * 1024 * 1024 && oldSize <= 2 * 1024 * 1024) {
+      return artifactsDiff(trimmed, maxEntries: maxEntries);
+    }
+    final pageLimit = maxEntries < 0 ? 0 : maxEntries;
+    final newPage = await FileTextIO.readLinePage(
+      newFile,
+      limit: pageLimit,
+      exactTotal: false,
+    );
+    final oldPage = oldResolved == null
+        ? const FileLinePage(lines: [], totalLines: 0, offset: 0)
+        : await FileTextIO.readLinePage(
+            File(oldResolved),
+            limit: pageLimit,
+            exactTotal: false,
+          );
+    final entries = <Map<String, dynamic>>[];
+    var truncated =
+        newPage.totalLines > newPage.lines.length ||
+        oldPage.totalLines > oldPage.lines.length;
+    void add(String type, String text) {
+      if (entries.length >= maxEntries) {
+        truncated = true;
+        return;
+      }
+      entries.add({'type': type, 'text': text});
+    }
+
+    final common = newPage.lines.length < oldPage.lines.length
+        ? newPage.lines.length
+        : oldPage.lines.length;
+    for (var i = 0; i < common; i++) {
+      if (newPage.lines[i] == oldPage.lines[i]) {
+        add('=', newPage.lines[i]);
+      } else {
+        add('-', oldPage.lines[i]);
+        add('+', newPage.lines[i]);
+      }
+    }
+    for (var i = common; i < oldPage.lines.length; i++) {
+      add('-', oldPage.lines[i]);
+    }
+    for (var i = common; i < newPage.lines.length; i++) {
+      add('+', newPage.lines[i]);
+    }
+    if (truncated) {
+      add(
+        '=',
+        'Diff file besar dipotong; gunakan read_file dengan offset/limit.',
+      );
+    }
+    return {
+      'path': trimmed,
+      'old_exists': oldExists,
+      'new_exists': true,
+      'lines': entries,
+      'truncated': truncated,
+      'bounded': true,
     };
   }
 
@@ -8509,7 +8767,7 @@ class TikoRuntime {
       return const ChatRunResult(
         text: 'Tidak ada checkpoint untuk dibatalkan (/undo).\n'
             'Checkpoint dibuat otomatis sebelum tool mutasi file '
-            '(write_file/patch_file) pada turn berjalan.',
+            '(write_file/patch_file/delete_file/move_copy) pada turn berjalan.',
         success: false,
       );
     }

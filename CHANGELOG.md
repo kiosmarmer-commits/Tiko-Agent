@@ -13,6 +13,7 @@ wajib.
 
 ### Added
 
+- **File safety terpadu dan I/O file besar (docs/130)**: policy sensitif-file dan `.tiko/` kini konsisten pada tool file, artifacts, dan aksi file Termux; move/delete folder, checkpoint/undo, permission/capability, serta kartu file Flutter sudah ter-wire. Read/preview/hash/diff/artifacts menggunakan streaming atau batas memori dan varian asynchronous agar file besar tidak selalu dimuat utuh; batas dan fail-open checkpoint didokumentasikan eksplisit.
 - **Full AST untuk file Dart di `code_context`/`code_search` (docs/129, Fase 1)**: file `.dart` kini di-index dengan `package:analyzer` — simbol/referensi dari node AST (komentar & string literal tidak menghasilkan noise), call graph dari invoke aktual dengan caller `<top-level>` untuk invoke top-level, dan region chunking yang mengenali signature multi-baris. `agent_tools` menambah dependency `analyzer: ^12.1.0` (pure Dart, sudah di lock workspace) dan constraint SDK menjadi `^3.9.0`. Bahasa non-Dart tetap AST-lite; callee belum di-resolve semantik; tree-sitter multi-bahasa menjadi Fase 2. Test AST baru ditambahkan dan ekspektasi graph/region yang berubah disengaja diperbarui.
 - **Enforcement mTLS opt-in dan scheduler DLQ (docs/127, docs/128)**: config
   `api.mtls: true` (butuh `api.tls`) mem-bind listener HTTPS dengan
