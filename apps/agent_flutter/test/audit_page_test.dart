@@ -52,7 +52,7 @@ void main() {
   testWidgets('memuat query awal saat halaman dibuka', (tester) async {
     var queries = 0;
     Map<String, String>? filters;
-    await tester.pumpWidget(AuditPage(
+    await tester.pumpWidget(_wrap(AuditPage(
       result: null,
       online: true,
       loading: false,
@@ -60,7 +60,7 @@ void main() {
         queries += 1;
         filters = value;
       },
-    ));
+    )));
     await tester.pump();
 
     expect(queries, 1);
