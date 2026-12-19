@@ -62,3 +62,22 @@ jalur regex/AST-lite lama — Fase 1 tidak mengklaim full AST untuk mereka.
   fallback regex untuk Python.
 - `code_context_test.dart` / `code_search_tool_test.dart`: ekspektasi graph dan
   region multi-baris diperbarui sesuai perilaku AST baru; sisanya kompatibel.
+
+## 5. Evaluasi Fase 2 tree-sitter (2026-12-19)
+
+Kandidat `tree_sitter_language_pack` 2.2.0 dievaluasi sebagai full AST
+multi-bahasa:
+
+- Butuh Dart >= 3.13 dan berbasis **Flutter Rust Bridge**: native Rust library
+  di-download dari GitHub Releases saat first use (SHA-256 diverifikasi,
+  di-cache; offline mungkin lewat env override) — tidak selaras dengan prinsip
+  offline/deterministik tool repo.
+- **PoC di project scratch yang bersih gagal konsisten**: `RustLib.init()`
+  melempar `Bad state: Content hash on Dart side ... different from Rust side`
+  (juga setelah cache native dihapus) — indikasi coupling versi Dart/Rust.
+- Opsi WASM hanya tersedia untuk Node.js, bukan Dart; package `tree_sitter`
+  klasik (C FFI) sudah legacy/unmaintained.
+- **Keputusan: adopsi ditunda.** Pelaporan issue ke maintainer diblokir
+  permission GitHub App sesi ini (`Resource not accessible by integration
+  (createIssue)`). Bahasa non-Dart tetap AST-lite sampai ada bukti package
+  bekerja bersih; keputusan juga dicatat di Notion Memory.
