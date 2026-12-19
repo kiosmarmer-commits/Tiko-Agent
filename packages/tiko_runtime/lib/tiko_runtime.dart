@@ -92,6 +92,8 @@ export 'src/plan_execute_runtime.dart';
 export 'src/plan_execute_pipeline.dart';
 export 'src/config_migrations.dart';
 export 'src/smart_home_tool.dart';
+export 'src/smart_home_events.dart';
+export 'src/smart_home_automation.dart';
 export 'src/sdd_checkpoint.dart';
 export 'src/estop.dart';
 export 'src/ai_governance.dart';

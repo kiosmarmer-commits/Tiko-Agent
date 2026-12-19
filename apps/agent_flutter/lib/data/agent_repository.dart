@@ -223,6 +223,17 @@ abstract class AgentRepository {
     String deviceId,
     Map<String, dynamic> command,
   );
+  Future<List<SmartHomeAutomationRuleInfo>> smartHomeAutomations();
+  Future<SmartHomeAutomationRuleInfo> createSmartHomeAutomation(
+    Map<String, dynamic> body,
+  );
+  Future<SmartHomeAutomationRuleInfo?> updateSmartHomeAutomation(
+    String id,
+    Map<String, dynamic> body,
+  );
+  Future<bool> deleteSmartHomeAutomation(String id);
+  Future<bool> runSmartHomeAutomation(String id);
+  Future<List<Map<String, dynamic>>> smartHomeAutomationRuns();
   Future<JobsSnapshot> jobs();
   Future<SecuritySnapshot> security();
 
@@ -930,6 +941,54 @@ class HttpAgentRepository implements AgentRepository {
     Map<String, dynamic> command,
   ) =>
       _guard(() => _client.executeSmartHome(provider, deviceId, command));
+
+  @override
+  Future<List<SmartHomeAutomationRuleInfo>> smartHomeAutomations() async {
+    final map = await _guard(_client.fetchSmartHomeAutomations);
+    return [
+      for (final item in map['automations'] as List? ?? const [])
+        SmartHomeAutomationRuleInfo.fromMap(
+          Map<String, dynamic>.from(item as Map),
+        ),
+    ];
+  }
+
+  @override
+  Future<SmartHomeAutomationRuleInfo> createSmartHomeAutomation(
+    Map<String, dynamic> body,
+  ) async => SmartHomeAutomationRuleInfo.fromMap(
+    await _guard(() => _client.createSmartHomeAutomation(body)),
+  );
+
+  @override
+  Future<SmartHomeAutomationRuleInfo?> updateSmartHomeAutomation(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    final map = await _guard(
+      () => _client.updateSmartHomeAutomation(id, body),
+    );
+    return map == null
+        ? null
+        : SmartHomeAutomationRuleInfo.fromMap(map);
+  }
+
+  @override
+  Future<bool> deleteSmartHomeAutomation(String id) =>
+      _guard(() => _client.deleteSmartHomeAutomation(id));
+
+  @override
+  Future<bool> runSmartHomeAutomation(String id) =>
+      _guard(() => _client.runSmartHomeAutomation(id));
+
+  @override
+  Future<List<Map<String, dynamic>>> smartHomeAutomationRuns() async {
+    final map = await _guard(_client.fetchSmartHomeAutomationRuns);
+    return [
+      for (final item in map['runs'] as List? ?? const [])
+        Map<String, dynamic>.from(item as Map),
+    ];
+  }
 
   @override
   Future<SecuritySnapshot> security() async => SecuritySnapshot.fromMap(

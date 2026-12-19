@@ -818,8 +818,79 @@ class AgentApiClient {
           headers: _headers,
           body: jsonEncode(command),
         )
-        .timeout(const Duration(seconds: 20));
+        // Approval broker memiliki TTL dua menit; jangan memutus request
+        // sebelum pengguna sempat menyetujui dari Approval Center.
+        .timeout(const Duration(seconds: 130));
     _throwIf(res, 'smart-home execute');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> fetchSmartHomeAutomations() async {
+    final res = await _http
+        .get(_u('/v1/smart-home/automations'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'smart-home automations');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> createSmartHomeAutomation(
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .post(
+          _u('/v1/smart-home/automations'),
+          headers: _headers,
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'create smart-home automation');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>?> updateSmartHomeAutomation(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http
+        .patch(
+          _u('/v1/smart-home/automations/${Uri.encodeComponent(id)}'),
+          headers: _headers,
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode == 404) return null;
+    _throwIf(res, 'update smart-home automation');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<bool> deleteSmartHomeAutomation(String id) async {
+    final res = await _http
+        .delete(
+          _u('/v1/smart-home/automations/${Uri.encodeComponent(id)}'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'delete smart-home automation');
+    return jsonDecode(res.body)['deleted'] == true;
+  }
+
+  Future<bool> runSmartHomeAutomation(String id) async {
+    final res = await _http
+        .post(
+          _u('/v1/smart-home/automations/${Uri.encodeComponent(id)}/run'),
+          headers: _headers,
+          body: jsonEncode(<String, dynamic>{}),
+        )
+        .timeout(const Duration(seconds: 130));
+    _throwIf(res, 'run smart-home automation');
+    return jsonDecode(res.body)['ok'] == true;
+  }
+
+  Future<Map<String, dynamic>> fetchSmartHomeAutomationRuns() async {
+    final res = await _http
+        .get(_u('/v1/smart-home/automations/runs'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'smart-home automation runs');
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 

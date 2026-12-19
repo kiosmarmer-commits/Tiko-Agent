@@ -159,21 +159,18 @@ Hasil build ini menjadi satu-satunya web dashboard agentd: setelah daemon dijala
 Provider smart-home berada di `packages/agent_gateway` dan menggunakan kontrak
 seragam `SmartHomeProvider`. Saat ini tersedia:
 
-- Home Assistant REST + WebSocket;
-- Tuya Cloud OpenAPI dengan HMAC-SHA256;
-- SONOFF/eWeLink CUBE/iHost REST + SSE.
+- Home Assistant REST + WebSocket (`TIKO_HOME_ASSISTANT_URL`, `TIKO_HOME_ASSISTANT_TOKEN`);
+- Tuya Cloud OpenAPI dengan HMAC-SHA256 (`TIKO_TUYA_CLIENT_ID`, `TIKO_TUYA_CLIENT_SECRET`, `TIKO_TUYA_ACCESS_TOKEN`, opsional `TIKO_TUYA_BASE_URL`);
+- SONOFF/eWeLink CUBE/iHost REST + SSE (`TIKO_EWELINK_URL`, `TIKO_EWELINK_TOKEN`);
+- Google Home SDM langsung (`TIKO_GOOGLE_SDM_PROJECT_ID`, `TIKO_GOOGLE_SDM_TOKEN`). Google Home juga dapat dihubungkan melalui Home Assistant.
 
-Google Home digunakan melalui Home Assistant. Hubungkan perangkat Google Home
-ke Home Assistant, lalu berikan URL dan access token Home Assistant kepada
-`HomeAssistantSmartHomeProvider`. Tuya memerlukan `clientId`, `clientSecret`,
-dan access token dari cloud region yang benar. eWeLink memerlukan URL lokal
-CUBE/iHost dan access token.
-
-Provider tersebut sudah memiliki API library dan contract test, tetapi belum
-otomatis muncul sebagai command/tool user-facing di `agentd`. Jangan menganggap
-import class provider sebagai wiring runtime penuh. Ikuti
-`docs/08-PEDOMAN-PENGEMBANGAN.md` jika ingin menambahkan registry, config, tool,
-atau UI untuk provider tersebut.
+Provider sudah ter-wire ke tool `smart_home` dan REST `agentd`; eksekusi perangkat
+memerlukan approval melalui Approval Center. Home Assistant/eWeLink memiliki
+push event dengan reconnect, sedangkan Tuya/Google SDM memakai polling 15 detik
+sebagai fallback. Flutter menampilkan detail perangkat dan automasi durable untuk
+perubahan status/cron. Konfigurasi, schema rule, endpoint, dan batas QA baca
+`docs/131-SMART-HOME-REALTIME-AUTOMATION-2026-12.md`. Jangan menyimpan token di
+YAML, source, atau rule automasi.
 
 ## 7. Validasi lengkap
 

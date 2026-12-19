@@ -4937,6 +4937,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String insightsToolCacheLine(int hits, int misses, int entries) {
     return 'Cache tool: $hits hit · $misses miss · $entries entri';
   }
+
   @override
   String get taskAddTitle => 'Add task';
 
@@ -4974,206 +4975,352 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDeleted => 'Task deleted';
 
   @override
-  String get governanceType => "Type";
+  String get navRouteGovernance => 'AI governance';
 
   @override
-  String get governanceSeverity => "Severity";
+  String get governanceTitle => 'AI governance';
 
   @override
-  String get navRouteGovernance => "AI governance";
+  String get governanceSubtitleEmpty => 'No governance snapshot.';
 
   @override
-  String get governanceNoEvaluations => "No evaluations.";
+  String get governanceEmpty => 'Governance snapshot has not been loaded.';
 
   @override
-  String get governanceSubtitleEmpty => "No governance snapshot.";
+  String governanceSubtitle(int risks, int incidents, int evaluations) {
+    return '$risks risks · $incidents open incidents · $evaluations evaluations';
+  }
 
   @override
-  String get governanceSystems => "System inventory";
+  String get governanceInitialize => 'Initialize draft';
 
   @override
-  String get governanceNoIncidents => "No incidents.";
+  String get governanceInitializeHint =>
+      'Create draft artifacts without overwriting existing data.';
 
   @override
-  String get governanceSummaryLabel => "Summary";
+  String get governanceInitialized => 'Governance draft initialized.';
 
   @override
-  String get governanceEngageEstop => "Engage ESTOP";
+  String get governancePolicy => 'Draft policy';
 
   @override
-  String get governanceInitializeHint => "Create draft artifacts without overwriting existing data.";
+  String governancePolicyLine(String compliance, String automated) {
+    return 'Compliance: $compliance · automated deletion: $automated';
+  }
 
   @override
-  String get governanceEvaluationRecorded => "Evaluation recorded.";
+  String get governanceMonitoringPartial =>
+      'Production monitoring is not active; governance remains draft.';
 
   @override
-  String get governanceNotes => "Notes";
+  String governanceEstop(String status) {
+    return 'ESTOP: $status';
+  }
 
   @override
-  String get governanceNoRisks => "No risks.";
+  String get governanceRisks => 'Risk register';
 
   @override
-  String get governanceRecordEvaluation => "Record evaluation";
+  String governanceRiskSummary(int count, int high) {
+    return '$count risks · $high high open';
+  }
 
   @override
-  String get governanceInitialized => "Governance draft initialized.";
+  String governanceRiskLine(
+    String likelihood,
+    String impact,
+    String status,
+    String owner,
+  ) {
+    return '$likelihood/$impact · $status · $owner';
+  }
 
   @override
-  String get governanceBaselineScore => "Baseline score";
+  String get governanceNoRisks => 'No risks.';
 
   @override
-  String get governanceInvalidNumber => "Enter a valid number.";
+  String get governanceSystems => 'System inventory';
 
   @override
-  String get governanceCreateIncident => "Record incident";
+  String governanceSystemSummary(int count) {
+    return '$count systems';
+  }
 
   @override
-  String get governanceActor => "Actor";
+  String governanceSystemLine(String riskTier, String status, String models) {
+    return '$riskTier · $status · $models models';
+  }
 
   @override
-  String get governanceResolution => "Resolution";
+  String get governanceNoSystems => 'No systems.';
 
   @override
-  String get governanceScore => "Score";
+  String get governanceIncidents => 'Incidents';
 
   @override
-  String get governanceIncidentResolved => "Incident resolved.";
+  String get governanceCreateIncident => 'Record incident';
 
   @override
-  String get governanceStatus => "Status";
+  String get governanceResolveIncident => 'Resolve incident';
 
   @override
-  String get governanceRequired => "This field is required.";
+  String get governanceNoIncidents => 'No incidents.';
 
   @override
-  String get governancePolicy => "Draft policy";
+  String get governanceType => 'Type';
 
   @override
-  String get governanceNoSystems => "No systems.";
+  String get governanceSeverity => 'Severity';
 
   @override
-  String get governanceIncidents => "Incidents";
+  String get governanceSummaryLabel => 'Summary';
 
   @override
-  String get governanceEvaluations => "Evaluations";
+  String get governanceActor => 'Actor';
 
   @override
-  String get governanceIncidentCreated => "Incident recorded.";
+  String get governanceEngageEstop => 'Engage ESTOP';
 
   @override
-  String get governanceInitialize => "Initialize draft";
+  String get governanceResolution => 'Resolution';
 
   @override
-  String get governanceTitle => "AI governance";
+  String get governanceRequired => 'This field is required.';
 
   @override
-  String get governanceMonitoringPartial => "Production monitoring is not active; governance remains draft.";
+  String get governanceIncidentCreated => 'Incident recorded.';
 
   @override
-  String get governanceRisks => "Risk register";
+  String get governanceIncidentResolved => 'Incident resolved.';
 
   @override
-  String get governanceSuite => "Suite";
+  String get governanceEvaluations => 'Evaluations';
 
   @override
-  String get governanceResolveIncident => "Resolve incident";
+  String get governanceRecordEvaluation => 'Record evaluation';
 
   @override
-  String get governanceEmpty => "Governance snapshot has not been loaded.";
+  String get governanceNoEvaluations => 'No evaluations.';
 
   @override
-  String governanceSubtitle(int risks, int incidents, int evaluations) => "${risks} risks · ${incidents} open incidents · ${evaluations} evaluations";
+  String get governanceSuite => 'Suite';
 
   @override
-  String governancePolicyLine(String compliance, String automated) => "Compliance: ${compliance} · automated deletion: ${automated}";
+  String get governanceStatus => 'Status';
 
   @override
-  String governanceEstop(String status) => "ESTOP: ${status}";
+  String get governanceScore => 'Score';
 
   @override
-  String governanceRiskSummary(int count, int high) => "${count} risks · ${high} high open";
+  String get governanceBaselineScore => 'Baseline score';
 
   @override
-  String governanceRiskLine(String likelihood, String impact, String status, String owner) => "${likelihood}/${impact} · ${status} · ${owner}";
+  String get governanceNotes => 'Notes';
 
   @override
-  String governanceSystemSummary(int count) => "${count} systems";
+  String get governanceInvalidNumber => 'Enter a valid number.';
 
   @override
-  String governanceSystemLine(String riskTier, String status, String models) => "${riskTier} · ${status} · ${models} models";
+  String governanceEvaluationLine(String score, String baseline) {
+    return 'Score $score/$baseline';
+  }
 
   @override
-  String governanceEvaluationLine(String score, String baseline) => "Score ${score}/${baseline}";
+  String get governanceEvaluationRecorded => 'Evaluation recorded.';
 
   @override
-  String get voiceProviderCatalogTitle => "Daemon TTS providers";
+  String get voiceProviderCatalogTitle => 'Daemon TTS providers';
 
   @override
-  String get voiceProviderCatalogHint => "The active provider is selected by voice.tts_provider in the daemon config and applies after restart.";
+  String get voiceProviderCatalogHint =>
+      'The active provider is selected by voice.tts_provider in the daemon config and applies after restart.';
 
   @override
-  String get voiceProviderUnavailable => "The daemon TTS catalog is unavailable. Enable voice.* or use local TTS.";
+  String get voiceProviderUnavailable =>
+      'The daemon TTS catalog is unavailable. Enable voice.* or use local TTS.';
 
   @override
-  String get navRouteDeviceAuth => "Device authentication";
+  String get navRouteDeviceAuth => 'Device authentication';
 
   @override
-  String get deviceAuthTitle => "Device authentication";
+  String get deviceAuthTitle => 'Device authentication';
 
   @override
-  String get deviceAuthSubtitle => "Verify ownership of the device private key (proof-of-possession).";
+  String get deviceAuthSubtitle =>
+      'Verify ownership of the device private key (proof-of-possession).';
 
   @override
-  String get deviceAuthHint => "Flutter does not extract the private key. Create the nonce signature outside Flutter with the client key, then paste the base64 signature here.";
+  String get deviceAuthHint =>
+      'Flutter does not extract the private key. Create the nonce signature outside Flutter with the client key, then paste the base64 signature here.';
 
   @override
-  String get deviceAuthDeviceId => "Device ID";
+  String get deviceAuthDeviceId => 'Device ID';
 
   @override
-  String get deviceAuthRequestChallenge => "Request challenge";
+  String get deviceAuthRequestChallenge => 'Request challenge';
 
   @override
-  String get deviceAuthNonce => "Nonce";
+  String get deviceAuthNonce => 'Nonce';
 
   @override
-  String get deviceAuthExpires => "Expires";
+  String get deviceAuthExpires => 'Expires';
 
   @override
-  String get deviceAuthSignature => "Base64 signature";
+  String get deviceAuthSignature => 'Base64 signature';
 
   @override
-  String get deviceAuthVerify => "Verify proof";
+  String get deviceAuthVerify => 'Verify proof';
 
   @override
-  String get deviceAuthSuccess => "Proof accepted. The session token is kept only in this page memory.";
+  String get deviceAuthSuccess =>
+      'Proof accepted. The session token is kept only in this page memory.';
 
   @override
-  String get deviceAuthToken => "Session token (do not share)";
+  String get deviceAuthToken => 'Session token (do not share)';
 
   @override
-  String get deviceAuthCopyToken => "Copy token";
+  String get deviceAuthCopyToken => 'Copy token';
 
   @override
-  String get tlsMobileconfigDialogTitle => "Download client iOS profile?";
+  String get tlsMobileconfigDialogTitle => 'Download client iOS profile?';
 
   @override
-  String get tlsMobileconfigDialogWarning => "The profile contains the root CA and client identity (private key). Save the file only on trusted devices.";
+  String get tlsMobileconfigDialogWarning =>
+      'The profile contains the root CA and client identity (private key). Save the file only on trusted devices.';
 
   @override
-  String get tlsMobileconfigConfirm => "Download profile";
+  String get tlsMobileconfigConfirm => 'Download profile';
 
   @override
-  String get tlsMobileconfigButton => "iOS profile + client certificate";
+  String get tlsMobileconfigButton => 'iOS profile + client certificate';
 
   @override
-  String get tlsMobileconfigPreparing => "Preparing...";
+  String get tlsMobileconfigPreparing => 'Preparing...';
 
   @override
-  String get tlsMobileconfigDownloadStarted => "iOS profile download started.";
+  String get tlsMobileconfigDownloadStarted => 'iOS profile download started.';
 
   @override
-  String get tlsMobileconfigSaved => "iOS profile saved.";
+  String get tlsMobileconfigSaved => 'iOS profile saved.';
 
   @override
-  String get tlsMobileconfigError => "Failed to issue the iOS profile. Check the connection and TLS configuration.";
+  String get tlsMobileconfigError =>
+      'Failed to issue the iOS profile. Check the connection and TLS configuration.';
+
+  @override
+  String get smartHomeAutomationsTitle => 'Device automations';
+
+  @override
+  String get smartHomeAutomationsSubtitle => 'Device automation rules';
+
+  @override
+  String get smartHomeAutomationsEmpty => 'No device automations yet.';
+
+  @override
+  String get smartHomeAutomationCreate => 'Add automation';
+
+  @override
+  String get smartHomeAutomationEdit => 'Edit automation';
+
+  @override
+  String get smartHomeAutomationName => 'Rule name';
+
+  @override
+  String get smartHomeAutomationTrigger => 'Trigger';
+
+  @override
+  String get smartHomeAutomationAction => 'Action';
+
+  @override
+  String get smartHomeAutomationDevice => 'Device';
+
+  @override
+  String get smartHomeAutomationCondition => 'Condition (JSON)';
+
+  @override
+  String get smartHomeAutomationConfig => 'Action configuration (JSON)';
+
+  @override
+  String get smartHomeAutomationCron => 'Cron for schedule trigger';
+
+  @override
+  String get smartHomeAutomationTimezone => 'Timezone';
+
+  @override
+  String get smartHomeAutomationEnabled => 'Enabled';
+
+  @override
+  String get smartHomeAutomationRun => 'Run';
+
+  @override
+  String get smartHomeAutomationCreated => 'Automation created.';
+
+  @override
+  String get smartHomeAutomationUpdated => 'Automation updated.';
+
+  @override
+  String get smartHomeAutomationDeleted => 'Automation deleted.';
+
+  @override
+  String get smartHomeAutomationRunStarted => 'Automation started.';
+
+  @override
+  String get smartHomeAutomationInvalidJson => 'Invalid JSON.';
+
+  @override
+  String get smartHomeAutomationTriggerDevice => 'Device change';
+
+  @override
+  String get smartHomeAutomationTriggerSchedule => 'Cron schedule';
+
+  @override
+  String get smartHomeAutomationActionNotify => 'Send message';
+
+  @override
+  String get smartHomeAutomationActionAi => 'Run AI';
+
+  @override
+  String get smartHomeAutomationActionDevice => 'Control device';
+
+  @override
+  String get smartHomeAutomationRunsTitle => 'Run history';
+
+  @override
+  String get smartHomeAutomationNoRuns => 'No runs yet.';
+
+  @override
+  String get smartHomeDeviceDetails => 'Device details';
+
+  @override
+  String get smartHomeDeviceSettings => 'Command settings';
+
+  @override
+  String get smartHomeDeviceTurnOn => 'Turn on';
+
+  @override
+  String get smartHomeDeviceTurnOff => 'Turn off';
+
+  @override
+  String get smartHomeDeviceNoQuickControl =>
+      'Use command settings for this device.';
+
+  @override
+  String get smartHomeDeviceState => 'State';
+
+  @override
+  String get smartHomeRealtime => 'Real-time';
+
+  @override
+  String get smartHomeRealtimeConnected => 'Connected';
+
+  @override
+  String get smartHomeRealtimeReconnecting => 'Reconnecting';
+
+  @override
+  String get smartHomeAutomationFormHint =>
+      'Edit condition and command as JSON. device_id, state, and event placeholders are supported in messages/prompts.';
+
+  @override
+  String get smartHomeAutomationProvider => 'Provider';
 }

@@ -62,7 +62,15 @@ abstract interface class SmartHomeProvider {
   Future<void> close();
 }
 
-abstract class _HttpSmartHomeProvider implements SmartHomeProvider {
+/// Provider yang dapat membuka subscription event upstream.
+///
+/// Provider tanpa push stream tetap menggunakan polling melalui bridge runtime.
+abstract interface class SmartHomeEventSource {
+  Future<void> startEvents();
+}
+
+abstract class _HttpSmartHomeProvider
+    implements SmartHomeProvider, SmartHomeEventSource {
   _HttpSmartHomeProvider({http.Client? client})
     : client = client ?? http.Client();
 
@@ -73,6 +81,9 @@ abstract class _HttpSmartHomeProvider implements SmartHomeProvider {
   Stream<SmartDeviceEvent> get events => _events.stream;
 
   void emit(SmartDeviceEvent event) => _events.add(event);
+
+  @override
+  Future<void> startEvents() async {}
 
   @override
   Future<void> close() async {
@@ -99,6 +110,8 @@ class HomeAssistantSmartHomeProvider extends _HttpSmartHomeProvider {
   final Duration timeout;
   final Set<String> allowedEntityIds;
   WebSocket? _socket;
+  bool _running = false;
+  bool _closed = false;
 
   @override
   String get name => 'home_assistant';
@@ -162,57 +175,101 @@ class HomeAssistantSmartHomeProvider extends _HttpSmartHomeProvider {
   }
 
   /// Subscribes to Home Assistant `state_changed` events over WebSocket.
+  /// Koneksi dijalankan di background dan di-reconnect dengan backoff.
+  @override
   Future<void> startEvents() async {
-    if (_socket != null) return;
+    if (_running || _closed) return;
+    _running = true;
+    unawaited(_eventLoop());
+  }
+
+  Future<void> _eventLoop() async {
     final uri = Uri.parse(
       '${baseUrl.replaceFirst(RegExp('^http'), 'ws')}/api/websocket',
     );
-    final socket = await WebSocket.connect(uri.toString());
-    _socket = socket;
-    var nextId = 1;
-    final auth = await socket.first;
-    if (auth is! String ||
-        (jsonDecode(auth) as Map)['type'] != 'auth_required') {
-      throw StateError('Home Assistant WebSocket auth_required tidak diterima');
-    }
-    socket.add(jsonEncode({'type': 'auth', 'access_token': accessToken}));
-    final authOk = await socket.first;
-    if (authOk is! String || (jsonDecode(authOk) as Map)['type'] != 'auth_ok') {
-      throw StateError('Home Assistant WebSocket authentication gagal');
-    }
-    socket.add(
-      jsonEncode({
-        'id': nextId++,
-        'type': 'subscribe_events',
-        'event_type': 'state_changed',
-      }),
-    );
-    socket.listen((message) {
-      if (message is! String) return;
-      final json = jsonDecode(message);
-      final event = json is Map ? json['event'] : null;
-      final data = event is Map ? event['data'] : null;
-      final entity = data is Map ? data['entity_id'] : null;
-      final newState = data is Map ? data['new_state'] : null;
-      if (entity is String && newState is Map && _allowed(entity)) {
-        emit(
-          SmartDeviceEvent(
-            deviceId: entity,
-            state: {
-              'state': newState['state'],
-              ...?newState['attributes'] as Map<String, Object?>?,
-            },
-            raw: Map<String, Object?>.from(data),
-          ),
-        );
+    var delay = const Duration(seconds: 1);
+    while (_running && !_closed) {
+      WebSocket? socket;
+      try {
+        socket = await WebSocket.connect(uri.toString()).timeout(timeout);
+        _socket = socket;
+        final messages = StreamIterator<dynamic>(socket);
+        if (!await messages.moveNext().timeout(timeout)) {
+          throw StateError('Home Assistant WebSocket tertutup sebelum auth');
+        }
+        final auth = _messageMap(messages.current);
+        if (auth?['type'] != 'auth_required') {
+          throw StateError('Home Assistant auth_required tidak diterima');
+        }
+        socket.add(jsonEncode({'type': 'auth', 'access_token': accessToken}));
+        if (!await messages.moveNext().timeout(timeout)) {
+          throw StateError('Home Assistant WebSocket tertutup saat auth');
+        }
+        final authOk = _messageMap(messages.current);
+        if (authOk?['type'] != 'auth_ok') {
+          throw StateError('Home Assistant WebSocket authentication gagal');
+        }
+        socket.add(jsonEncode({
+          'id': 1,
+          'type': 'subscribe_events',
+          'event_type': 'state_changed',
+        }));
+        delay = const Duration(seconds: 1);
+        while (await messages.moveNext()) {
+          _onMessage(_messageMap(messages.current));
+        }
+      } catch (_) {
+        // best-effort — upstream dapat putus; polling bridge tetap aktif.
+      } finally {
+        if (identical(_socket, socket)) _socket = null;
+        await socket?.close();
       }
-    });
+      if (_running && !_closed) {
+        await Future<void>.delayed(delay);
+        delay = delay.inSeconds >= 30
+            ? const Duration(seconds: 30)
+            : Duration(seconds: delay.inSeconds * 2);
+      }
+    }
+  }
+
+  void _onMessage(Map<String, dynamic>? message) {
+    final event = message?['event'];
+    final data = event is Map ? event['data'] : null;
+    final entity = data is Map ? data['entity_id'] : null;
+    final newState = data is Map ? data['new_state'] : null;
+    if (entity is! String || newState is! Map || !_allowed(entity)) return;
+    final attributes = newState['attributes'] is Map
+        ? Map<String, Object?>.from(newState['attributes'] as Map)
+        : <String, Object?>{};
+    emit(
+      SmartDeviceEvent(
+        deviceId: entity,
+        online: newState['state']?.toString() != 'unavailable',
+        state: {'state': newState['state'], ...attributes},
+        raw: Map<String, Object?>.from(data),
+      ),
+    );
+  }
+
+  static Map<String, dynamic>? _messageMap(Object? value) {
+    if (value is! String) return null;
+    try {
+      final decoded = jsonDecode(value);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      // best-effort — frame upstream tidak tepercaya dan dapat diabaikan.
+      return null;
+    }
   }
 
   @override
   Future<void> close() async {
-    await _socket?.close();
+    _closed = true;
+    _running = false;
+    final socket = _socket;
     _socket = null;
+    await socket?.close();
     await super.close();
   }
 
@@ -388,6 +445,8 @@ class EwelinkCubeSmartHomeProvider extends _HttpSmartHomeProvider {
   final Duration timeout;
   final Set<String> allowedDeviceIds;
   HttpClient? _sseClient;
+  bool _running = false;
+  bool _closed = false;
 
   @override
   String get name => 'ewelink_cube';
@@ -429,51 +488,88 @@ class EwelinkCubeSmartHomeProvider extends _HttpSmartHomeProvider {
     );
   }
 
+  @override
   Future<void> startEvents() async {
-    if (_sseClient != null) return;
-    final sseClient = HttpClient();
-    _sseClient = sseClient;
-    final request = await sseClient.getUrl(
-      Uri.parse(
-        '$baseUrl/open-api/v2/sse/bridge?access_token=${Uri.encodeQueryComponent(accessToken)}',
-      ),
-    );
-    final response = await request.close();
-    () async {
-      String? eventName;
-      await for (final line
-          in response.transform(utf8.decoder).transform(const LineSplitter())) {
-        if (line.startsWith('event:')) eventName = line.substring(6).trim();
-        if (line.startsWith('data:')) {
-          final raw = jsonDecode(line.substring(5).trim());
-          if (raw is Map) {
-            final payload = raw['payload'] is Map ? raw['payload'] as Map : raw;
+    if (_running || _closed) return;
+    _running = true;
+    unawaited(_eventLoop());
+  }
+
+  Future<void> _eventLoop() async {
+    var delay = const Duration(seconds: 1);
+    while (_running && !_closed) {
+      HttpClient? sseClient;
+      try {
+        sseClient = HttpClient();
+        _sseClient = sseClient;
+        final request = await sseClient
+            .getUrl(
+              Uri.parse(
+                '$baseUrl/open-api/v2/sse/bridge?access_token=${Uri.encodeQueryComponent(accessToken)}',
+              ),
+            )
+            .timeout(timeout);
+        final response = await request.close().timeout(timeout);
+        if (response.statusCode != HttpStatus.ok) {
+          throw StateError('eWeLink SSE HTTP ${response.statusCode}');
+        }
+        delay = const Duration(seconds: 1);
+        String? eventName;
+        await for (final line in response
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())) {
+          if (!_running || _closed) break;
+          if (line.startsWith('event:')) {
+            eventName = line.substring(6).trim();
+          }
+          if (!line.startsWith('data:')) continue;
+          try {
+            final decoded = jsonDecode(line.substring(5).trim());
+            if (decoded is! Map) continue;
+            final payload = decoded['payload'] is Map
+                ? decoded['payload'] as Map
+                : decoded;
             final id = payload['serial_number']?.toString();
-            if (id != null && _allowed(id)) {
-              emit(
-                SmartDeviceEvent(
-                  deviceId: id,
-                  state: payload['state'] is Map
-                      ? Map<String, Object?>.from(payload['state'] as Map)
-                      : const {},
-                  online: payload['online'] as bool?,
-                  raw: {
-                    'event': eventName,
-                    ...Map<String, Object?>.from(payload),
-                  },
-                ),
-              );
-            }
+            if (id == null || !_allowed(id)) continue;
+            emit(
+              SmartDeviceEvent(
+                deviceId: id,
+                state: payload['state'] is Map
+                    ? Map<String, Object?>.from(payload['state'] as Map)
+                    : const {},
+                online: payload['online'] as bool?,
+                raw: {
+                  'event': eventName,
+                  ...Map<String, Object?>.from(payload),
+                },
+              ),
+            );
+          } catch (_) {
+            // best-effort — satu frame SSE malformed tidak menghentikan stream.
           }
         }
+      } catch (_) {
+        // best-effort — reconnect dengan backoff; polling bridge tetap aktif.
+      } finally {
+        if (identical(_sseClient, sseClient)) _sseClient = null;
+        sseClient?.close(force: true);
       }
-    }();
+      if (_running && !_closed) {
+        await Future<void>.delayed(delay);
+        delay = delay.inSeconds >= 30
+            ? const Duration(seconds: 30)
+            : Duration(seconds: delay.inSeconds * 2);
+      }
+    }
   }
 
   @override
   Future<void> close() async {
-    _sseClient?.close(force: true);
+    _closed = true;
+    _running = false;
+    final sseClient = _sseClient;
     _sseClient = null;
+    sseClient?.close(force: true);
     await super.close();
   }
 
