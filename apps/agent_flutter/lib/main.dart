@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'agent_api_client.dart';
+import 'asset_upload.dart';
 import 'app/app_routes.dart';
 import 'app/route_labels.dart';
 import 'daemon/desktop_daemon.dart';
@@ -45,6 +46,8 @@ import 'ui/automation_view.dart';
 import 'ui/artifact_view.dart';
 import 'ui/a2ui_page_surface_section.dart';
 import 'ui/audit_page.dart';
+import 'ui/governance_view.dart';
+import 'ui/device_auth_view.dart';
 import 'ui/memory_explorer_page.dart';
 import 'ui/multi_pane_view.dart';
 import 'ui/mission_board_view.dart';
@@ -73,6 +76,7 @@ import 'ui/tasks_view.dart';
 import 'ui/dashboard_page.dart';
 import 'ui/events_view.dart';
 import 'ui/voice_service.dart';
+import 'ui/voice_settings_card.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
 part 'app_state.dart';

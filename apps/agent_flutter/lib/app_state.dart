@@ -41,6 +41,9 @@ class _AgentAppState extends State<AgentApp> {
   List<BotProfileItem> bots = [];
   Map<String, String> botBindings = {};
   ProvidersSnapshot? providerSnapshot;
+  List<TtsProviderInfo>? ttsProviders;
+  bool loadingTtsProviders = false;
+  String? ttsProvidersError;
   PluginsToolsSnapshot? pluginSnapshot;
   ChannelsSnapshot? channelSnapshot;
   JobsSnapshot? jobsSnapshot;
@@ -61,6 +64,9 @@ class _AgentAppState extends State<AgentApp> {
   AuditQueryResult? auditResult;
   Map<String, String> auditFilters = const {};
   int auditOffset = 0;
+  Map<String, dynamic>? governanceSnapshot;
+  bool governanceLoading = false;
+  String? governanceError;
   ArtifactsListing? artifactsListing;
   Map<String, dynamic>? trainingStatus;
   bool loadingTraining = false;
@@ -323,6 +329,28 @@ class _AgentAppState extends State<AgentApp> {
     }
   }
 
+  Future<void> _loadTtsProviders() async {
+    if (loadingTtsProviders) return;
+    setState(() {
+      loadingTtsProviders = true;
+      ttsProvidersError = null;
+    });
+    try {
+      final providers = await repo.ttsProviders();
+      if (!mounted) return;
+      setState(() => ttsProviders = providers);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          ttsProviders = const [];
+          ttsProvidersError = _describeApiError(e);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => loadingTtsProviders = false);
+    }
+  }
+
   /// GUI-P0 — digest harian deterministik (F5) untuk card dashboard.
   Future<void> _loadDigest() async {
     if (loadingDigest) return;
@@ -454,6 +482,25 @@ class _AgentAppState extends State<AgentApp> {
     }
   }
 
+  Future<void> _loadGovernance() async {
+    if (governanceLoading) return;
+    setState(() {
+      governanceLoading = true;
+      governanceError = null;
+    });
+    try {
+      final snapshot = await repo.governanceSnapshot();
+      if (!mounted) return;
+      setState(() => governanceSnapshot = snapshot);
+    } catch (e) {
+      if (mounted) {
+        setState(() => governanceError = _describeApiError(e));
+      }
+    } finally {
+      if (mounted) setState(() => governanceLoading = false);
+    }
+  }
+
   Future<void> _loadArtifacts({String dir = ''}) async {
     setState(() {
       artifactsError = null;
@@ -561,6 +608,67 @@ class _AgentAppState extends State<AgentApp> {
         _locOf(context).publishFailed('$error'),
         actionLabel: _locOf(context).retry,
         onAction: () => unawaited(_publishArtifact(path)),
+      );
+    }
+  }
+
+  Future<void> _publishPublicAsset(String path) async {
+    final mime = assetMimeForName(path);
+    if (mime == null) {
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: false,
+        message: _locOf(context).artifactAssetMimeUnsupported(path),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_locOf(context).artifactPublishAsset),
+        content: Text(
+          _locOf(context).artifactAssetPublishConfirm(path),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_locOf(context).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_locOf(context).artifactPublishAsset),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final file = await repo.artifactDownload(path);
+      if (!mounted) return;
+      final published = await repo.uploadAsset(
+        file.bytes,
+        mime,
+        filename: file.filename,
+      );
+      final url = published['url'];
+      if (url is! String || url.isEmpty) {
+        throw StateError('asset upload response missing url');
+      }
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: true,
+        duration: const Duration(seconds: 4),
+        message: _locOf(context).artifactAssetPublished(url),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      showResultSnack(
+        context,
+        _locOf(context).publishFailed('$error'),
+        actionLabel: _locOf(context).retry,
+        onAction: () => unawaited(_publishPublicAsset(path)),
       );
     }
   }
@@ -1568,6 +1676,9 @@ class _AgentAppState extends State<AgentApp> {
     if (next == AppRoute.artifacts && artifactsListing == null) {
       unawaited(_loadArtifacts());
     }
+    if (next == AppRoute.governance && governanceSnapshot == null) {
+      unawaited(_loadGovernance());
+    }
     if (next == AppRoute.training && trainingStatus == null) {
       unawaited(_loadTraining());
     }
@@ -1576,6 +1687,10 @@ class _AgentAppState extends State<AgentApp> {
     }
     if (next == AppRoute.agentConfig && agentConfigSnapshot == null) {
       unawaited(_loadAgentConfig());
+    }
+    if (next == AppRoute.settings &&
+        (ttsProviders == null || ttsProvidersError != null)) {
+      unawaited(_loadTtsProviders());
     }
     if (next == AppRoute.dashboard) {
       unawaited(_loadDigest());
@@ -2202,6 +2317,24 @@ class _AgentAppState extends State<AgentApp> {
             offset: auditOffset + (auditResult?.entries.length ?? 50),
           ),
         );
+      case AppRoute.governance:
+        return GovernancePage(
+          snapshot: governanceSnapshot,
+          online: chat.online,
+          loading: governanceLoading,
+          error: governanceError,
+          onRefresh: _loadGovernance,
+          onInitialize: repo.initializeGovernance,
+          onCreateIncident: repo.createGovernanceIncident,
+          onResolveIncident: repo.resolveGovernanceIncident,
+          onRecordEvaluation: repo.recordGovernanceEvaluation,
+        );
+      case AppRoute.deviceAuth:
+        return DeviceAuthPage(
+          online: chat.online,
+          onChallenge: repo.requestDeviceChallenge,
+          onAuthenticate: repo.authenticateDevice,
+        );
       case AppRoute.artifacts:
         return ArtifactsPage(
           listing: artifactsListing,
@@ -2214,6 +2347,7 @@ class _AgentAppState extends State<AgentApp> {
           onOpenFile: (path) => unawaited(_openArtifact(path)),
           onClosePreview: () => _openArtifact(''),
           onRefresh: () => _loadArtifacts(dir: artifactsDir),
+          onPublishAsset: _publishPublicAsset,
         );
       case AppRoute.runs:
         return RunsPage(
@@ -2430,6 +2564,12 @@ class _AgentAppState extends State<AgentApp> {
           profileNames: profileNames,
           onConnect: updateConnection,
           onSettingsChanged: _applySettings,
+          voiceCard: VoiceSettingsCard(
+            providers: ttsProviders,
+            loading: loadingTtsProviders,
+            error: ttsProvidersError,
+            onRetry: _loadTtsProviders,
+          ),
           daemonCard: DaemonStatusCard(),
           backupCard: BackupCard(
             onExport: () => repo.exportBackup(),

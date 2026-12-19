@@ -168,7 +168,8 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 | `send_file` attachments | Implemented per channel yang didukung | Telegram, Discord, Slack Bot, WhatsApp, SendGrid, dan SMTP MIME; kredensial dan batasan channel berlaku. Bukan klaim untuk semua gateway. |
 | Vision melalui provider LLM generik | Implemented (adapter + wiring) | `LlmVisionProvider`, `ChatImage`, factory dan runtime wiring; provider harus memiliki capability `vision`. |
 | Remote/cloud GUI connection | Implemented | Sudah tersedia pada **Settings → Connection**; HTTP plain non-loopback ditolak pada client dan settings. |
-| AI governance | Draft controls implemented; formal governance Partial | Risk register, inventory, incident/evaluation ledgers, CLI/API ada di docs/126. Belum ada klaim compliance, monitoring produksi, retensi otomatis, atau sertifikasi. |
+| AI governance | Draft controls implemented; formal governance Partial | Risk register, inventory, incident/evaluation ledgers, CLI/API ada di docs/126; halaman Flutter memuat snapshot dan aksi incident/evaluation. Belum ada klaim compliance, monitoring produksi, retensi otomatis, atau sertifikasi. |
+| GUI governance, device PoP, TTS catalog, asset publish | Implemented (source); Flutter verification pending | Route/repository/client dan view baru terhubung; device auth memakai signature eksternal, katalog TTS read-only, dan asset publish memakai MIME allowlist backend. Analyze/test Flutter belum dijalankan di sandbox. |
 | Scheduler delivery | At-least-once | Retry/ack dan idempotensi delivery ada; exactly-once dan dead-letter queue terpisah belum diimplementasikan (docs/05). |
 | mTLS | Partial | Penerbitan sertifikat/profil klien ada; enforcement peer certificate pada gateway belum diimplementasikan (docs/83). |
 | Code intelligence | AST-lite, bukan tree-sitter penuh | Chunking brace-depth dan heuristic call graph ada; parser tree-sitter penuh tidak diimplementasikan. |

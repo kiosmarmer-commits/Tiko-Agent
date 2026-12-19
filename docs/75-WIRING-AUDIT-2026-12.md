@@ -82,8 +82,10 @@ lokal + remote.)
   dipakai klien mana pun (GUI memakai `/v1/approvals/<id>`); endpoint kini
   mengembalikan 404 dan test penghapusannya ada di
   `http_api_approval_test.dart`.
-- `/v1/voice/tts` + providers daemon tidak dipakai GUI (GUI memakai
-  `flutter_tts` perangkat) — gap paritas yang disengaja, bukan bug.
+- GUI sudah mencoba sintesis `/v1/voice/tts` melalui `voice_service` dengan
+  fallback `flutter_tts`; katalog `/v1/voice/tts/providers` juga ditampilkan
+  read-only pada Settings. Client API mendukung field opsional `voice`/`model`,
+  tetapi tidak ada dropdown provider yang tidak berfungsi.
 
 ## 4. Pengujian
 

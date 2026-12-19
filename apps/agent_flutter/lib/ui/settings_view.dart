@@ -29,6 +29,7 @@ class SettingsView extends StatefulWidget {
     required this.onSettingsChanged,
     this.daemonCard,
     this.backupCard,
+    this.voiceCard,
     this.onOpenHooks,
     this.onOpenAgentConfig,
     this.daemonStatus,
@@ -45,6 +46,8 @@ class SettingsView extends StatefulWidget {
 
   /// Kartu backup/export settings (GUI-P2): null = sembunyikan section.
   final Widget? backupCard;
+
+  final Widget? voiceCard;
 
   /// SETTINGS-HOOKS: buka halaman Hooks (null = sembunyikan pintasan).
   final VoidCallback? onOpenHooks;
@@ -541,6 +544,11 @@ class _SettingsViewState extends State<SettingsView> {
             ],
           ),
         ),
+        if (widget.voiceCard != null) ...[
+          const SizedBox(height: SimpulTheme.xxl),
+          _sectionTitle(context, loc.voiceProviderCatalogTitle),
+          widget.voiceCard!,
+        ],
         if (widget.daemonCard != null) ...[
           const SizedBox(height: SimpulTheme.xxl),
           _scopeCaption(

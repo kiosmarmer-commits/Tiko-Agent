@@ -584,6 +584,31 @@ class ProviderConfigSnapshot {
   }
 }
 
+class TtsProviderInfo {
+  const TtsProviderInfo({
+    required this.id,
+    required this.label,
+    required this.kind,
+    this.requiresApiKey = true,
+    this.active = false,
+  });
+
+  final String id;
+  final String label;
+  final String kind;
+  final bool requiresApiKey;
+  final bool active;
+
+  factory TtsProviderInfo.fromMap(Map<String, dynamic> map) =>
+      TtsProviderInfo(
+        id: '${map['id'] ?? ''}',
+        label: '${map['label'] ?? map['id'] ?? ''}',
+        kind: '${map['kind'] ?? ''}',
+        requiresApiKey: map['requires_api_key'] == true,
+        active: map['active'] == true,
+      );
+}
+
 /// Katalog preset provider Hermes-parity untuk wizard GUI.
 class ProviderPresetInfo {
   const ProviderPresetInfo({

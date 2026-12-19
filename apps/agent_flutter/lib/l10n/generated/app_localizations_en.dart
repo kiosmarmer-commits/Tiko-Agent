@@ -805,6 +805,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get artifactPublishAsset => 'Publish as a public asset';
+
+  @override
+  String artifactAssetPublished(String url) {
+    return 'Public asset available: $url';
+  }
+
+  @override
+  String artifactAssetMimeUnsupported(String name) {
+    return 'File type is not supported for public assets: $name';
+  }
+
+  @override
+  String artifactAssetPublishConfirm(String name) {
+    return 'The file will be uploaded as a public asset and its URL can be accessed without authentication: $name';
+  }
+
+  @override
   String get layerEntryDeleteFailed =>
       'Layer entry not found or failed to delete.';
 
@@ -4955,4 +4973,183 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get taskDeleted => 'Task deleted';
 
+  @override
+  String get governanceType => "Type";
+
+  @override
+  String get governanceSeverity => "Severity";
+
+  @override
+  String get navRouteGovernance => "AI governance";
+
+  @override
+  String get governanceNoEvaluations => "No evaluations.";
+
+  @override
+  String get governanceSubtitleEmpty => "No governance snapshot.";
+
+  @override
+  String get governanceSystems => "System inventory";
+
+  @override
+  String get governanceNoIncidents => "No incidents.";
+
+  @override
+  String get governanceSummaryLabel => "Summary";
+
+  @override
+  String get governanceEngageEstop => "Engage ESTOP";
+
+  @override
+  String get governanceInitializeHint => "Create draft artifacts without overwriting existing data.";
+
+  @override
+  String get governanceEvaluationRecorded => "Evaluation recorded.";
+
+  @override
+  String get governanceNotes => "Notes";
+
+  @override
+  String get governanceNoRisks => "No risks.";
+
+  @override
+  String get governanceRecordEvaluation => "Record evaluation";
+
+  @override
+  String get governanceInitialized => "Governance draft initialized.";
+
+  @override
+  String get governanceBaselineScore => "Baseline score";
+
+  @override
+  String get governanceInvalidNumber => "Enter a valid number.";
+
+  @override
+  String get governanceCreateIncident => "Record incident";
+
+  @override
+  String get governanceActor => "Actor";
+
+  @override
+  String get governanceResolution => "Resolution";
+
+  @override
+  String get governanceScore => "Score";
+
+  @override
+  String get governanceIncidentResolved => "Incident resolved.";
+
+  @override
+  String get governanceStatus => "Status";
+
+  @override
+  String get governanceRequired => "This field is required.";
+
+  @override
+  String get governancePolicy => "Draft policy";
+
+  @override
+  String get governanceNoSystems => "No systems.";
+
+  @override
+  String get governanceIncidents => "Incidents";
+
+  @override
+  String get governanceEvaluations => "Evaluations";
+
+  @override
+  String get governanceIncidentCreated => "Incident recorded.";
+
+  @override
+  String get governanceInitialize => "Initialize draft";
+
+  @override
+  String get governanceTitle => "AI governance";
+
+  @override
+  String get governanceMonitoringPartial => "Production monitoring is not active; governance remains draft.";
+
+  @override
+  String get governanceRisks => "Risk register";
+
+  @override
+  String get governanceSuite => "Suite";
+
+  @override
+  String get governanceResolveIncident => "Resolve incident";
+
+  @override
+  String get governanceEmpty => "Governance snapshot has not been loaded.";
+
+  @override
+  String governanceSubtitle(int risks, int incidents, int evaluations) => "${risks} risks · ${incidents} open incidents · ${evaluations} evaluations";
+
+  @override
+  String governancePolicyLine(String compliance, String automated) => "Compliance: ${compliance} · automated deletion: ${automated}";
+
+  @override
+  String governanceEstop(String status) => "ESTOP: ${status}";
+
+  @override
+  String governanceRiskSummary(int count, int high) => "${count} risks · ${high} high open";
+
+  @override
+  String governanceRiskLine(String likelihood, String impact, String status, String owner) => "${likelihood}/${impact} · ${status} · ${owner}";
+
+  @override
+  String governanceSystemSummary(int count) => "${count} systems";
+
+  @override
+  String governanceSystemLine(String riskTier, String status, String models) => "${riskTier} · ${status} · ${models} models";
+
+  @override
+  String governanceEvaluationLine(String score, String baseline) => "Score ${score}/${baseline}";
+
+  @override
+  String get voiceProviderCatalogTitle => "Daemon TTS providers";
+
+  @override
+  String get voiceProviderCatalogHint => "The active provider is selected by voice.tts_provider in the daemon config and applies after restart.";
+
+  @override
+  String get voiceProviderUnavailable => "The daemon TTS catalog is unavailable. Enable voice.* or use local TTS.";
+
+  @override
+  String get navRouteDeviceAuth => "Device authentication";
+
+  @override
+  String get deviceAuthTitle => "Device authentication";
+
+  @override
+  String get deviceAuthSubtitle => "Verify ownership of the device private key (proof-of-possession).";
+
+  @override
+  String get deviceAuthHint => "Flutter does not extract the private key. Create the nonce signature outside Flutter with the client key, then paste the base64 signature here.";
+
+  @override
+  String get deviceAuthDeviceId => "Device ID";
+
+  @override
+  String get deviceAuthRequestChallenge => "Request challenge";
+
+  @override
+  String get deviceAuthNonce => "Nonce";
+
+  @override
+  String get deviceAuthExpires => "Expires";
+
+  @override
+  String get deviceAuthSignature => "Base64 signature";
+
+  @override
+  String get deviceAuthVerify => "Verify proof";
+
+  @override
+  String get deviceAuthSuccess => "Proof accepted. The session token is kept only in this page memory.";
+
+  @override
+  String get deviceAuthToken => "Session token (do not share)";
+
+  @override
+  String get deviceAuthCopyToken => "Copy token";
 }

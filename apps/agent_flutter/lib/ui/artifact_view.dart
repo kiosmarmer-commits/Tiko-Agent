@@ -27,6 +27,7 @@ class ArtifactsPage extends StatefulWidget {
     this.onOpenDir,
     this.onOpenFile,
     this.onRefresh,
+    this.onPublishAsset,
     this.content,
     this.diff,
     this.contentLoading = false,
@@ -42,6 +43,7 @@ class ArtifactsPage extends StatefulWidget {
   final ValueChanged<String>? onOpenDir;
   final ValueChanged<String>? onOpenFile;
   final Future<void> Function()? onRefresh;
+  final Future<void> Function(String path)? onPublishAsset;
 
   /// Preview file yang dipilih (null → belum ada file dibuka).
   final ArtifactContent? content;
@@ -157,10 +159,33 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 13)),
-                        trailing: Text(_sizeLabel(file.bytes),
-                            style: TextStyle(
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _sizeLabel(file.bytes),
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: context.simpulMuted)),
+                                color: context.simpulMuted,
+                              ),
+                            ),
+                            if (widget.onPublishAsset != null &&
+                                !file.path.endsWith('/'))
+                              IconButton(
+                                key: Key('publish-asset-${file.path}'),
+                                tooltip: loc.artifactPublishAsset,
+                                onPressed: () => widget.onPublishAsset!(
+                                  widget.dir.isEmpty
+                                      ? file.path
+                                      : '${widget.dir}/${file.path}',
+                                ),
+                                icon: const Icon(
+                                  Icons.cloud_upload_outlined,
+                                  size: 18,
+                                ),
+                              ),
+                          ],
+                        ),
                         onTap: () {
                           setState(() => _mode = 'preview');
                           widget.onOpenFile?.call(
