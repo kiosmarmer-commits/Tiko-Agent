@@ -54,6 +54,16 @@ class _AuditPageState extends State<AuditPage> {
         if (_taintOnly) 'taint': 'true',
       };
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.result == null && widget.onQuery != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onQuery!(_filters());
+      });
+    }
+  }
+
   void _submit() {
     widget.onQuery?.call(_filters());
   }

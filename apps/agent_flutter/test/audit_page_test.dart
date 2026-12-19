@@ -49,6 +49,24 @@ void main() {
     expect(find.textContaining('cmd: ls'), findsOneWidget);
   });
 
+  testWidgets('memuat query awal saat halaman dibuka', (tester) async {
+    var queries = 0;
+    Map<String, String>? filters;
+    await tester.pumpWidget(AuditPage(
+      result: null,
+      online: true,
+      loading: false,
+      onQuery: (value) async {
+        queries += 1;
+        filters = value;
+      },
+    ));
+    await tester.pump();
+
+    expect(queries, 1);
+    expect(filters, isEmpty);
+  });
+
   testWidgets('tombol cari mengirim filter ke onQuery', (tester) async {
     Map<String, String>? sent;
     await tester.pumpWidget(_wrap(AuditPage(
