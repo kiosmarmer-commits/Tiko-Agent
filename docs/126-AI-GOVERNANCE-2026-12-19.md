@@ -1,5 +1,12 @@
 # 126 — AI Governance: Referensi, Kontrol, dan Runbook
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+## Status HEAD — audit 2026-12-19
+
+Kontrol governance draft tetap menjadi fondasi, bukan bukti governance formal. Risk register, inventory, incident/evaluation ledgers, CLI, dan API ada; monitoring produksi, retensi otomatis, ownership organisasi, dan compliance attestation masih partial. Status ringkas ada di [indeks](00-INDEX.md#status-audit-working-tree--2026-12-19).
+
+
 Tanggal: 2026-12-19 · Status: **Implemented (draft controls); Partial untuk governance formal**
 
 Dokumen ini menambahkan fondasi AI governance yang dapat diaudit tanpa

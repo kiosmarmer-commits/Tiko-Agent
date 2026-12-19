@@ -1,5 +1,8 @@
 # 12 — Referensi Fitur Hermes untuk Tiko-Agent (Rencana Lanjutan)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Tanggal:** 21 November 2026
 **Sumber:** [Hermes Agent Docs — Features Overview](https://hermes-agent.nousresearch.com/docs/user-guide/features/overview) (Nous Research) + kode Hermes Agent di GitHub.
 **Metode:** pemetaan fitur Hermes terhadap kode Tiko-Agent di `main` (source code + test = bukti utama).

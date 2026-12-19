@@ -2258,7 +2258,7 @@
   "auditVerdictAll": "verdict semua",
   "taintOnlyLabel": "taint saja",
   "loadMore": "Muat selanjutnya",
-  "tasksSubtitle": "{count} tugas · read-only",
+  "tasksSubtitle": "{count} tugas",
   "kanbanEmpty": "(kosong)",
   "kanbanBacklog": "Belum dikerjakan",
   "@kanbanBacklog": {},
@@ -4221,5 +4221,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "taskAddTitle": "Tambah tugas",
+  "taskTitle": "Judul",
+  "taskAdded": "Tugas ditambahkan",
+  "taskClaim": "Klaim",
+  "taskClaimed": "Tugas diklaim",
+  "taskCompleteTitle": "Selesaikan tugas",
+  "taskFailTitle": "Tandai gagal",
+  "taskResultOptional": "Hasil (opsional)",
+  "taskUpdated": "Tugas diperbarui",
+  "taskDeleteTitle": "Hapus tugas?",
+  "taskDeleteTooltip": "Hapus tugas",
+  "taskDeleted": "Tugas dihapus"
+
 }

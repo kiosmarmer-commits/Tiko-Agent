@@ -1,5 +1,8 @@
 # 84 — Penutupan Paritas: Device Auth PoP, Identitas Mobileconfig, Google Home SDM, Wiring TTS GUI (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Batch penutupan sisa item Partial/ditunda yang bisa dikerjakan di repo
 (tanpa host/build). Konvensi tetap: additive-only, fail-closed, opt-in
 default-off, tanpa dependensi baru, test deterministik. Item yang HANYA

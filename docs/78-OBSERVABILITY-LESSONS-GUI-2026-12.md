@@ -1,5 +1,8 @@
 # 78 — Observability Optimasi + Halaman GUI Lessons (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Menutup sebagian item terbuka di docs/63 §3 dan follow-up docs/77 §7:
 modul optimasi yang sudah dibangun kini **terbaca angkanya** dari
 CLI/REST/GUI, dan halaman GUI Lessons melengkapi paritas TUI/REST.

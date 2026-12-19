@@ -1,5 +1,8 @@
 # 21 — Pedoman & Roadmap: Dataset Training AI Lokal (Implementasi docs/20)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tanggal: 2026-11-30 · Status dokumen: **Pedoman + roadmap** (fase T0–T5
 implemented (opt-in) — lihat §5; sisa opsional: judge LLM khusus panen)
 

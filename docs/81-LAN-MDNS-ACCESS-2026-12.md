@@ -1,5 +1,8 @@
 # 81 — Akses LAN via Nama (tiko.local, mDNS) (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Opsi C dari analisis akses dashboard tanpa IP: perangkat lain di jaringan
 (HP/laptop) membuka `http://tiko.local:8787` — nama di-resolv via mDNS,
 bukan diketik IP. Konvensi tetap: additive-only, fail-closed, opt-in

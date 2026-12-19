@@ -1,5 +1,8 @@
 # 17 — Catatan Audit dan Perbaikan GUI/CLI (26 November 2026)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Status:** perubahan tercatat pada PR #199, branch `codex/tiko-gui-cli-audit`.
 **Snapshot implementasi yang diaudit:** `e5db409` (ditambah `8370064`).
 **Sumber perilaku aktif:** source code; dokumen ini tidak menjanjikan parity visual

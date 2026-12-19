@@ -1,5 +1,8 @@
 # 44 — Discovery Model Universal (API Key → Daftar Model → Pilihan User)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tanggal: 2026-12-09 · Status: Implemented
 
 ## Ringkasan

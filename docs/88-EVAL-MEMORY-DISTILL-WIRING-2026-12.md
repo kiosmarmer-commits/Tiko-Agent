@@ -1,5 +1,8 @@
 # 88 — Wiring CLI `eval memory` (GAP-6) & `eval distill` (GAP-7) — 2026-12
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Menutup dua item terbuka terakhir di checklist docs/63 §3: modulnya sudah ada
 di `agent_core` sejak docs/42 tetapi belum ter-wiring ke CLI.
 

@@ -1,5 +1,8 @@
 # 02 — Provider AI, Decision Model dan Routing
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Catatan status:** dokumen ini adalah panduan provider dan routing. Source dan test pada commit `73bbec5` (snapshot awal, 20 November 2026) adalah kontrak implementasi; daftar adapter diperbarui terhadap HEAD pada 30 November 2026. Status CI harus dibaca dari GitHub Actions.
 
 ## 1. Adapter yang benar-benar tersedia

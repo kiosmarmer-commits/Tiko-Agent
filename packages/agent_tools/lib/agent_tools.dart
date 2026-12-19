@@ -96,6 +96,7 @@ export 'src/cloud_browser_tool.dart';
 export 'src/browser_backends.dart';
 export 'src/browser_tool.dart';
 export 'src/image_generation.dart' show ImageProvider;
+export 'src/vision.dart';
 export 'src/video_generation.dart';
 export 'src/image_providers.dart';
 export 'src/xai_image_provider.dart';

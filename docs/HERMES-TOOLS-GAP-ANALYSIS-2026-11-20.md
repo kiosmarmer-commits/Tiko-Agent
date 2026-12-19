@@ -1,5 +1,8 @@
 # Analisis Gap Tools Hermes vs Tiko-Agent
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Tanggal:** 2026-11-20  
 **Sumber Hermes:** [hermestools](https://raw.githubusercontent.com/kiosmarmer-commits/rustic/refs/heads/main/hermestools) (ringkasan provider resmi Hermes Agent / Nous Research per 19 Nov 2026)  
 **Sumber Tiko:** `main` Tiko-Agent (`packages/agent_tools`, `packages/agent_providers`, `packages/agent_gateway`, `packages/agent_memory`, sandbox)

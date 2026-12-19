@@ -1,5 +1,8 @@
 # 69 — Social-Commerce: Posting Multi-Platform, Inbox, Analytics, Kalender (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Kebutuhan perusahaan penjualan online: posting produk ke Facebook
 (Marketplace/Pages), Instagram, TikTok, YouTube, X, LinkedIn, Pinterest,
 Blogger, dan WordPress — plus inbox komentar, metrik engagement, dan

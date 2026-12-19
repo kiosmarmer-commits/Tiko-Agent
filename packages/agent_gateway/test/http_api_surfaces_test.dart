@@ -127,6 +127,31 @@ void main() {
     await server.stop();
   });
 
+  test('POST /v1/surfaces meneruskan body ke creator', () async {
+    final (server, headers) = await start(
+      surfaceCreator: (body) async => {
+        'ok': true,
+        'exists': false,
+        'surfaceId': body['surfaceId'],
+      },
+    );
+    final res = await request(server, 'POST', '/v1/surfaces',
+        headers: headers, body: {'surfaceId': 's-ui-1'});
+    expect(res['status'], 201);
+    expect(res['body']['surfaceId'], 's-ui-1');
+    await server.stop();
+  });
+
+  test('POST /v1/surfaces menolak body bukan object', () async {
+    final (server, headers) = await start(
+      surfaceCreator: (body) async => {'exists': false},
+    );
+    final res = await request(server, 'POST', '/v1/surfaces',
+        headers: headers, body: 'bukan-object');
+    expect(res['status'], 400);
+    await server.stop();
+  });
+
   test('endpoint surfaces memerlukan auth', () async {
     final (server, _) = await start(
       surfacesProvider: (_) async => [],

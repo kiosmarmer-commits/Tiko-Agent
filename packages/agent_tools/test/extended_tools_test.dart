@@ -318,5 +318,31 @@ void main() {
       expect(res.content, contains('exit=3'));
       expect(res.content, contains('gagal konversi'));
     });
+
+    test('HF repo id tidak diubah menjadi path workspace', () async {
+      final script = File('${tmp.path}/fake_mlx_args.sh');
+      script.writeAsStringSync('#!/bin/sh\nprintf "%s\\n" "\$@"\n');
+      await Process.run('chmod', ['+x', script.path]);
+
+      final res = await MlxConvertTool(env: {
+        'TIKO_MLX_BIN': script.path,
+      }).run({'model': 'owner/model'}, ctx());
+      expect(res.isError, isFalse, reason: res.content);
+      expect(res.content, contains('owner/model'));
+      expect(res.content, isNot(contains('${tmp.path}/owner/model')));
+    });
+
+    test('path relatif yang sudah ada tetap dijail', () async {
+      final script = File('${tmp.path}/fake_mlx_args.sh');
+      script.writeAsStringSync('#!/bin/sh\nprintf "%s\\n" "\$@"\n');
+      await Process.run('chmod', ['+x', script.path]);
+      Directory('${tmp.path}/models/demo').createSync(recursive: true);
+
+      final res = await MlxConvertTool(env: {
+        'TIKO_MLX_BIN': script.path,
+      }).run({'model': 'models/demo'}, ctx());
+      expect(res.isError, isFalse, reason: res.content);
+      expect(res.content, contains('${tmp.path}/models/demo'));
+    });
   });
 }

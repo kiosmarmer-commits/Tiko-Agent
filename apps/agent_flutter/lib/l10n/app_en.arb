@@ -1207,7 +1207,7 @@
   "auditVerdictAll": "all verdicts",
   "taintOnlyLabel": "taint only",
   "loadMore": "Load next",
-  "tasksSubtitle": "{count} tasks · read-only",
+  "tasksSubtitle": "{count} tasks",
   "kanbanEmpty": "(empty)",
   "kanbanBacklog": "Backlog",
   "@kanbanBacklog": {},
@@ -2697,5 +2697,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "taskAddTitle": "Add task",
+  "taskTitle": "Title",
+  "taskAdded": "Task added",
+  "taskClaim": "Claim",
+  "taskClaimed": "Task claimed",
+  "taskCompleteTitle": "Complete task",
+  "taskFailTitle": "Fail task",
+  "taskResultOptional": "Result (optional)",
+  "taskUpdated": "Task updated",
+  "taskDeleteTitle": "Delete task?",
+  "taskDeleteTooltip": "Delete task",
+  "taskDeleted": "Task deleted"
+
 }

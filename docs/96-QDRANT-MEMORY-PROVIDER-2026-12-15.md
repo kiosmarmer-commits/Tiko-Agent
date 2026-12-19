@@ -1,5 +1,8 @@
 # 96 — Provider Qdrant Self-Hosted (docs/90 §4 prioritas #6 tuntas) — 2026-12-15
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 ## 1. Ringkasan
 
 Menutup sisa defer docs/93: **`QdrantMemoryProvider`** klien REST Qdrant

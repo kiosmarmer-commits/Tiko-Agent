@@ -1,5 +1,8 @@
 # 43 — Kompatibilitas AI Seragam Lintas Transport (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 ## Ringkasan
 
 Audit paritas lintas transport menemukan dua adapter bawaan yang mengklaim

@@ -1,5 +1,8 @@
 # Token Efficiency — R1–R6 (Desember 2026)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Implementasi rekomendasi riset paper penghematan token untuk AI agent (lihat
 ringkasan paper di akhir dokumen). Semua perubahan bersifat **additive,
 tanpa dependency baru, dan fail-closed** — knob baru default **off/0** sehingga

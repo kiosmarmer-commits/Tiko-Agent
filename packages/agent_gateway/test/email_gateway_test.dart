@@ -358,4 +358,39 @@ void main() {
       await smtp.close();
     }
   });
+
+  test('sendFile mengirim MIME multipart dengan attachment base64', () async {
+    final smtp = await _FakeSmtpServer.start(advertiseStartTls: false);
+    final gateway = EmailGateway(
+      from: 'agent@example.com',
+      host: '127.0.0.1',
+      port: smtp.port,
+      defaultTo: 'user@example.com',
+    );
+    final dir = Directory.systemTemp.createTempSync('tiko-mail-file');
+    final file = File('${dir.path}/laporan.txt');
+    await file.writeAsString('isi attachment');
+
+    try {
+      await gateway
+          .sendFile(
+            to: 'user@example.com',
+            filePath: file.path,
+            caption: 'laporan',
+          )
+          .timeout(const Duration(seconds: 3));
+      await smtp.dataReceived.future.timeout(const Duration(seconds: 2));
+      final wire = smtp.wire.toString();
+      expect(wire, contains('multipart/mixed'));
+      expect(
+        wire,
+        contains('Content-Disposition: attachment; filename="laporan.txt"'),
+      );
+      expect(wire, contains(base64Encode('isi attachment'.codeUnits)));
+    } finally {
+      await gateway.close();
+      await smtp.close();
+      dir.deleteSync(recursive: true);
+    }
+  });
 }

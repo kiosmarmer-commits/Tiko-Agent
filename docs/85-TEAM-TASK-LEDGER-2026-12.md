@@ -1,5 +1,8 @@
 # docs/85 — Buku Besar Tim (Task/Progress Ledger ala Magentic-One) + Peta Rekomendasi Riset
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 **Tanggal:** Desember 2026
 **Status:** diimplementasikan (PR draft), **default off** (`agent.team_ledger`) — tanpa knob, perilaku runtime orkestra 100% identik dengan sebelumnya.
 

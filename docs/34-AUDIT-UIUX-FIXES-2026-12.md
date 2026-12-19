@@ -1,5 +1,8 @@
 # 34 — Audit UI/UX Menyeluruh & Perbaikan (Desember 2026)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Status:** dokumen hasil audit UI/UX menyeluruh atas repo (GUI Flutter,
 > TUI CLI, CLI simpul) beserta rincian perbaikan yang diimplementasi pada
 > branch ini. Semua klaim diverifikasi terhadap source + test pada saat

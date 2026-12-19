@@ -1,5 +1,8 @@
 # 03 — Tools, Sandbox, MCP dan Skills
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Catatan status:** dokumen ini adalah panduan tools, MCP, sandbox, dan skills. Source dan test pada commit `73bbec5` adalah kontrak implementasi; status CI harus dibaca dari GitHub Actions.
 
 **Snapshot:** `73bbec5` (20 November 2026).

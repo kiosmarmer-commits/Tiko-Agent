@@ -4304,7 +4304,7 @@ abstract class AppLocalizations {
   /// No description provided for @tasksSubtitle.
   ///
   /// In id, this message translates to:
-  /// **'{count} tugas · read-only'**
+  /// **'{count} tugas'**
   String tasksSubtitle(int count);
 
   /// No description provided for @kanbanEmpty.
@@ -8234,6 +8234,19 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Cache tool: {hits} hit · {misses} miss · {entries} entri'**
   String insightsToolCacheLine(int hits, int misses, int entries);
+  String get taskAddTitle;
+  String get taskTitle;
+  String get taskAdded;
+  String get taskClaim;
+  String get taskClaimed;
+  String get taskCompleteTitle;
+  String get taskFailTitle;
+  String get taskResultOptional;
+  String get taskUpdated;
+  String get taskDeleteTitle;
+  String get taskDeleteTooltip;
+  String get taskDeleted;
+
 }
 
 class _AppLocalizationsDelegate

@@ -115,6 +115,7 @@ void main() {
     expect(await bridge.delete('s-ui-1'), isTrue);
     expect(await bridge.delete('s-ui-1'), isFalse);
     expect(bridge.list(), isEmpty);
+    expect(bridge.sessionSet('web:abc').surface('s-ui-1'), isNull);
     expect(events.last.type, 'surface.deleted');
   });
 
@@ -151,6 +152,7 @@ void main() {
     // Prune berjalan pada list berikutnya.
     sleep(const Duration(milliseconds: 5));
     expect(bridge.list(), isEmpty);
+    expect(bridge.sessionSet('web:abc').surface('s-ui-1'), isNull);
   });
 
   test('LRU: snapshot lebih dari maksimum terbuang (tertua dulu)', () {
@@ -172,6 +174,82 @@ void main() {
     }
     final ids = bridge.list().map((e) => e['surfaceId']).toSet();
     expect(ids, {'s1', 's2'});
+  });
+
+  test('restart memulihkan snapshot dan state sesi dari disk', () async {
+    final bridge = A2uiToolBridge(dataDir: tmp.path);
+    bridge.ingest('web:abc', messages());
+
+    final reloaded = A2uiToolBridge(dataDir: tmp.path);
+    final snapshot = reloaded.get('s-ui-1');
+    expect(snapshot, isNotNull);
+    expect(snapshot!['components'], hasLength(2));
+    expect(snapshot['sessionKey'], 'web:abc');
+
+    reloaded.ingest(
+      'web:abc',
+      parseA2uiMessages({
+        'version': '1.0',
+        'updateDataModel': {
+          'surfaceId': 's-ui-1',
+          'path': '/cpu/load',
+          'value': 92,
+        },
+      }),
+    );
+    expect(reloaded.get('s-ui-1')!['dataModel']['cpu'], {'load': 92});
+  });
+
+  test('host create menerima record surface dan update envelope', () async {
+    final bridge = A2uiToolBridge(dataDir: tmp.path);
+    final created = await bridge.create({
+      'sessionKey': 'web:host',
+      'surfaceId': 's-host',
+      'components': [
+        {'id': 'root', 'component': 'Divider'},
+      ],
+      'dataModel': {'cpu': {}},
+    });
+    expect(created['exists'], isFalse);
+    expect(created['surfaceId'], 's-host');
+    expect(bridge.get('s-host')!['sessionKey'], 'web:host');
+
+    final updated = await bridge.create({
+      'sessionKey': 'web:host',
+      'version': '1.0',
+      'updateDataModel': {
+        'surfaceId': 's-host',
+        'path': '/cpu/load',
+        'value': 91,
+      },
+    });
+    expect(updated['exists'], isTrue);
+    expect(bridge.get('s-host')!['dataModel']['cpu'], {'load': 91});
+  });
+
+  test('host create mewajibkan sessionKey dan ownership sesi', () async {
+    final bridge = A2uiToolBridge(dataDir: tmp.path);
+    await expectLater(
+      bridge.create({'surfaceId': 's-host', 'components': []}),
+      throwsA(isA<FormatException>()),
+    );
+    await bridge.create({
+      'sessionKey': 'web:one',
+      'surfaceId': 's-host',
+      'components': [
+        {'id': 'root', 'component': 'Divider'},
+      ],
+    });
+    await expectLater(
+      bridge.create({
+        'sessionKey': 'web:two',
+        'surfaceId': 's-host',
+        'components': [
+          {'id': 'root', 'component': 'Divider'},
+        ],
+      }),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   group('applyInput (Fase E6)', () {

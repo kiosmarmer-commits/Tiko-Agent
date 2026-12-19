@@ -1,5 +1,8 @@
 # Paritas penuh hasil analisis 60 sumber: MCP 2026-07-28, A2A signing, RBAC, benchmark, tool extended, durable plan (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Dokumen ini merekam implementasi penuh (bukan partial) dari gap terakhir hasil analisis
 pembanding 60 sumber eksternal (lanjutan docs/24, docs/26, docs/27, docs/28). Prinsip
 sama dengan docs/28: **additive-only, fail-closed, tanpa dependensi baru di luar yang

@@ -251,6 +251,22 @@ Future<void> main(List<String> args) async {
   final TtsProvider? ttsForReply = rt.voiceProvider;
   OpenAiCompatServer? openAiServer;
 
+  final sttVoice = rt.config.voice;
+  final sttApiKey =
+      TikoConfig.resolveSecretRef(
+        sttVoice.sttApiKeyRef,
+        env: Platform.environment,
+      ) ??
+      '';
+  final sttClient = SttClient.fromEnvironment(
+    Platform.environment,
+    provider: sttVoice.sttProvider,
+    apiKey: sttApiKey,
+    baseUrl: sttVoice.sttBaseUrl,
+    model: sttVoice.sttModel,
+  );
+  final SttClient? stt = sttClient.hasActiveProvider ? sttClient : null;
+
   // Discord
   final discordWebhook = Platform.environment['DISCORD_WEBHOOK'];
   final discordBot = Platform.environment['DISCORD_BOT_TOKEN'];
@@ -267,6 +283,7 @@ Future<void> main(List<String> args) async {
       allowedUserIds: allow,
       applicationId: Platform.environment['DISCORD_APP_ID'],
       registerSlash: Platform.environment['DISCORD_SLASH'] != '0',
+      stt: stt,
       // docs/89 — balasan suara per-channel: knob `voice.reply_voice`
       // yang sama dengan Telegram (docs/86); butuh provider TTS aktif.
       tts: ttsForReply,
@@ -361,41 +378,6 @@ Future<void> main(List<String> args) async {
       stderr.writeln('TG_ALLOW wajib');
       exit(1);
     }
-    SttClient? stt;
-    final whisper = Platform.environment['WHISPER_BIN'];
-    final sttKey = Platform.environment['STT_API_KEY'];
-    final sttBase = Platform.environment['STT_API_BASE'];
-    String? envKey(String name) {
-      final v = Platform.environment[name];
-      return (v != null && v.isNotEmpty) ? v : null;
-    }
-
-    if ((whisper != null && whisper.isNotEmpty) ||
-        (sttKey != null && sttKey.isNotEmpty) ||
-        (envKey('STT_LOCAL_COMMAND') ??
-                envKey('GROQ_API_KEY') ??
-                envKey('MISTRAL_API_KEY') ??
-                envKey('XAI_API_KEY') ??
-                envKey('ELEVENLABS_API_KEY') ??
-                envKey('DEEPINFRA_API_KEY') ??
-                envKey('MINIMAX_API_KEY') ??
-                envKey('GEMINI_API_KEY')) !=
-            null) {
-      stt = SttClient(
-        whisperBin: whisper,
-        localCommand: envKey('STT_LOCAL_COMMAND'),
-        openaiApiKey: sttKey,
-        openaiBaseUrl: sttBase ?? 'https://api.openai.com/v1',
-        groqApiKey: envKey('GROQ_API_KEY'),
-        mistralApiKey: envKey('MISTRAL_API_KEY'),
-        xaiApiKey: envKey('XAI_API_KEY'),
-        elevenlabsApiKey: envKey('ELEVENLABS_API_KEY'),
-        deepinfraApiKey: envKey('DEEPINFRA_API_KEY'),
-        minimaxApiKey: envKey('MINIMAX_API_KEY'),
-        geminiApiKey: envKey('GEMINI_API_KEY'),
-        geminiModel: envKey('GEMINI_STT_MODEL') ?? 'gemini-2.0-flash',
-      );
-    }
     // docs/86 — lihat ttsForReply di atas (knob `voice.reply_voice`).
     tg = TelegramGateway(
       token: token,
@@ -466,6 +448,7 @@ Future<void> main(List<String> args) async {
         headerValue: header,
         appSecret: appSecret,
       ),
+      stt: stt,
       // docs/89 — balasan suara per-channel: knob `voice.reply_voice`
       // yang sama dengan Telegram (docs/86); butuh provider TTS aktif.
       tts: ttsForReply,
@@ -1012,9 +995,9 @@ Future<void> main(List<String> args) async {
         )
       : null;
 
-  // Agent manager (P2-05): read-only view of the shared kanban board and
-  // audit logs. A second KanbanBoard instance is safe: every mutation is
-  // guarded by the same CrossProcessLock as the tool instance.
+  // Agent manager (P2-05): shared kanban board and audit logs. A second
+  // KanbanBoard instance is safe: every mutation is guarded by the same
+  // CrossProcessLock as the tool instance.
   final tasksBoard = KanbanBoard('${rt.dataDir}/kanban.json');
   final logsDirectory = Directory(rt.audit.directory);
   if (useApi) {
@@ -1285,6 +1268,7 @@ Future<void> main(List<String> args) async {
         onCancelTurn: (sessionKey) async => rt.cancelTurn(sessionKey),
         surfacesProvider: (sessionKey) async => rt.a2ui.list(sessionKey),
         surfaceGetter: (id) async => rt.a2ui.get(id),
+        surfaceCreator: (body) => rt.a2ui.create(body),
         surfaceDeleter: (id) => rt.a2ui.delete(id),
         uiActionHandler: (sessionKey, actionId, values, {surfaceId}) async {
           final openUrl = actionId == 'open_url'
@@ -1520,6 +1504,39 @@ Future<void> main(List<String> args) async {
         skillApi: RuntimeSkillApi(rt),
         tasksProvider: () async =>
             (await tasksBoard.list()).map((t) => t.toJson()).toList(),
+        taskMutator: (action, id, body) async {
+          if (action == 'add') {
+            final task = await tasksBoard.add(
+              (body['title'] as String).trim(),
+              createdBy: (body['created_by'] as String?) ?? 'gui',
+            );
+            return task.toJson();
+          }
+          if (id == null) return null;
+          switch (action) {
+            case 'claim':
+              final task = await tasksBoard.claim(
+                id,
+                claimer: (body['claimer'] as String?) ?? 'gui',
+              );
+              return task?.toJson();
+            case 'complete':
+              final task = await tasksBoard.complete(
+                id,
+                result: (body['result'] as String?) ?? '',
+              );
+              return task?.toJson();
+            case 'fail':
+              final task = await tasksBoard.fail(
+                id,
+                result: (body['result'] as String?) ?? '',
+              );
+              return task?.toJson();
+            case 'delete':
+              return {'deleted': await tasksBoard.delete(id)};
+          }
+          return null;
+        },
         researchRunsProvider: () async => [
           for (final r in rt.researchRunStore.runs) r.toJson(),
         ],

@@ -302,7 +302,14 @@ class _SettingsViewState extends State<SettingsView> {
                         !const ['http', 'https'].contains(uri.scheme) ||
                         uri.userInfo.isNotEmpty ||
                         uri.hasQuery ||
-                        uri.hasFragment) {
+                        uri.hasFragment ||
+                        (uri.scheme == 'http' &&
+                            !const {
+                              '127.0.0.1',
+                              'localhost',
+                              '::1',
+                              '[::1]',
+                            }.contains(uri.host))) {
                       return loc.invalidUrl;
                     }
                     return null;

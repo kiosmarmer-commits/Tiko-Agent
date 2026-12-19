@@ -150,4 +150,31 @@ void main() {
     expect(r.content, contains('25 MiB'));
     expect(called, isFalse);
   });
+
+  test('transcriber host multi-provider dipakai tanpa API key langsung', () async {
+    File('${tmp.path}/a.wav').writeAsBytesSync([1]);
+    var httpCalled = false;
+    String? receivedPath;
+    final tool = SpeechSttTool(
+      baseUrl: 'https://as.example/v1',
+      model: 'whisper-1',
+      apiKey: '',
+      provider: 'local_command',
+      transcriber: (path) async {
+        receivedPath = path;
+        return '  halo dari host  ';
+      },
+      client: MockClient((_) async {
+        httpCalled = true;
+        return _json({'text': 'tidak boleh dipanggil'});
+      }),
+    );
+    final r = await tool.run({'path': 'a.wav'}, ctx);
+    expect(r.isError, isFalse, reason: r.content);
+    final decoded = jsonDecode(r.content) as Map<String, dynamic>;
+    expect(decoded['text'], 'halo dari host');
+    expect(decoded['provider'], 'local_command');
+    expect(receivedPath, '${tmp.path}/a.wav');
+    expect(httpCalled, isFalse);
+  });
 }

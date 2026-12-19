@@ -957,7 +957,7 @@ class VoiceCfg {
     this.defaultModel = '',
     this.commandTemplate = const [],
     this.sttProvider = '',
-    this.sttBaseUrl = 'https://api.openai.com/v1',
+    this.sttBaseUrl = '',
     this.sttApiKeyRef = '',
     this.sttModel = 'whisper-1',
     this.replyVoice = false,
@@ -980,9 +980,10 @@ class VoiceCfg {
   /// bila id tidak ada di katalog).
   final List<String> commandTemplate;
 
-  /// STT (docs/71) — transkripsi audio → teks via API OpenAI-compatible.
-  /// '' = STT off (tool `speech_stt` tidak terdaftar). Kunci API hanya via
-  /// referensi env `voice.stt_api_key: env:VAR` (fail-closed).
+  /// STT (docs/71) — transkripsi audio → teks melalui provider yang dipilih.
+  /// `sttProvider` kosong = tool `speech_stt` tidak terdaftar; `sttBaseUrl`
+  /// kosong memakai default provider-specific. Kunci API hanya via referensi
+  /// env `voice.stt_api_key: env:VAR` (fail-closed).
   final String sttProvider;
   final String sttBaseUrl;
   final String sttApiKeyRef;
@@ -990,9 +991,9 @@ class VoiceCfg {
 
   /// Balasan suara per-channel (docs/86): bila true DAN provider TTS aktif
   /// (`voice.tts_provider`), balasan ke chat yang pesan terakhirnya suara/
-  /// audio dikirim sebagai audio (Telegram `sendAudio`). Gagal sintesis atau
-  /// kirim jatuh balik ke teks biasa (fail-open — balasan tidak pernah
-  /// hilang). Default off.
+  /// audio dikirim sebagai audio pada channel yang mendukung (Telegram,
+  /// WhatsApp, Discord). Gagal sintesis atau kirim jatuh balik ke teks biasa
+  /// (fail-open — balasan tidak pernah hilang). Default off.
   final bool replyVoice;
 
   /// Cap karakter teks yang disintesis ke audio (clamp 200..4096). Teks lebih
@@ -4628,7 +4629,7 @@ class TikoConfig {
       final examples = <String>[
         if (item['examples'] is YamlList)
           for (final v in item['examples'] as YamlList)
-            if ('${v}'.trim().isNotEmpty) '${v}'.trim(),
+            if ('$v'.trim().isNotEmpty) '$v'.trim(),
       ];
       if (name.isEmpty || provider.isEmpty || examples.isEmpty) {
         issues.add(ConfigIssue(
@@ -5496,9 +5497,7 @@ class TikoConfig {
       defaultModel: str(sec['default_model']),
       commandTemplate: template,
       sttProvider: str(sec['stt_provider']),
-      sttBaseUrl: str(sec['stt_base_url']) == ''
-          ? 'https://api.openai.com/v1'
-          : str(sec['stt_base_url']),
+      sttBaseUrl: str(sec['stt_base_url']),
       sttApiKeyRef: str(sec['stt_api_key']),
       sttModel: str(sec['stt_model']) == '' ? 'whisper-1' : str(sec['stt_model']),
       replyVoice:

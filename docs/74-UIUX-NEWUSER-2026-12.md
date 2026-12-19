@@ -1,5 +1,8 @@
 # 74 — UI/UX Pengguna Baru: Onboarding, Starter Kontekstual, Discoverability (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Implementasi temuan analisa UI/UX Tiko-Agent dibanding Hermes (dan pola
 empty-state/onboarding produk AI modern) untuk **pengguna baru**: setiap
 langkah pertama kini berakhir dengan aksi nyata, bukan teks penjelasan.

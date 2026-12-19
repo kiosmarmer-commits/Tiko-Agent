@@ -1,5 +1,8 @@
 # 90 — Referensi Proyek Open Source & Jurnal Riset untuk Tiko-Agent (2026-12-15)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Riset eksternal atas permintaan: katalog proyek open source aktif (GitHub/GitLab)
 yang **bisa diimplementasikan atau diintegrasikan** ke Tiko-Agent, plus jurnal
 riset terbaru yang relevan dengan modul Tiko. Dokumen ini referensi, bukan

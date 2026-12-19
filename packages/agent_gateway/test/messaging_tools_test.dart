@@ -14,11 +14,13 @@ class _FakeGateway implements MessagingGateway {
   final String name;
   final bool ok;
   final List<(String, String)> calls = [];
+  final List<List<String>?> attachmentCalls = [];
 
   @override
   Future<bool> sendMessage(String chatId, String text,
       {List<String>? attachments}) async {
     calls.add((chatId, text));
+    attachmentCalls.add(attachments);
     return ok;
   }
 }
@@ -151,7 +153,8 @@ void main() {
       expect(res.content, contains('di luar workspace'));
     });
 
-    test('channel non-telegram fail-closed', () async {
+    test('channel tanpa kredensial fail-closed', () async {
+      File('${tmp.path}/a.txt').writeAsStringSync('x');
       final tool = SendFileTool(workspaceRoot: tmp.path, env: const {});
       final res = await tool.run({
         'channel': 'discord',
@@ -160,6 +163,27 @@ void main() {
       }, ctx());
       expect(res.isError, isTrue);
       expect(res.content, contains('fail-closed'));
+    });
+
+    test('attachment diteruskan ke gateway terinjeksi', () async {
+      File('${tmp.path}/a.txt').writeAsStringSync('x');
+      final gateway = _FakeGateway('discord');
+      final tool = SendFileTool(
+        workspaceRoot: tmp.path,
+        env: const {},
+        gateways: {'discord': gateway},
+      );
+      final res = await tool.run({
+        'channel': 'discord',
+        'chat_id': '42',
+        'path': 'a.txt',
+        'caption': 'laporan',
+      }, ctx());
+      expect(res.isError, isFalse, reason: res.content);
+      expect(gateway.calls.single.$2, 'laporan');
+      expect(gateway.attachmentCalls.single, [
+        '${tmp.path}/a.txt',
+      ]);
     });
   });
 }

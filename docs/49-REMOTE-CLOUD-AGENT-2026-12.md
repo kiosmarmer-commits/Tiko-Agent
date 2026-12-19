@@ -1,5 +1,12 @@
 # 49 — Remote Cloud Agent (`tiko remote`) (Desember 2026)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+## Status HEAD — audit 2026-12-19
+
+Remote/cloud GUI sudah tersedia pada **Settings → Connection**; tidak perlu rute GUI baru. Client dan form settings menolak HTTP plain untuk host non-loopback dan mewajibkan HTTPS. CLI `tiko remote` tetap memiliki batasan transport dan endpoint yang didokumentasikan di bawah; keduanya harus diverifikasi terhadap daemon target.
+
+
 ## Latar belakang
 
 Item yang ditunda di docs/46: klien untuk mengendalikan daemon/gateway Tiko

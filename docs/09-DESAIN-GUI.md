@@ -1,5 +1,12 @@
 # 09 — Rancangan Desain GUI Tiko Agent (Flat Modern)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+## Status HEAD — audit 2026-12-19
+
+Selain snapshot desain historis di bawah, working tree kini memiliki mutasi Kanban melalui REST dan kontrol di `tasks_view.dart`, serta pengaturan remote connection pada **Settings → Connection**. HTTP plain non-loopback ditolak. Perubahan Flutter belum diverifikasi dengan Flutter SDK di sandbox; lihat [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19).
+
+
 > **Status (Desember 2026):** dokumen ini adalah rancangan historis; token dan
 > prinsip desainnya masih menjadi acuan, tetapi snapshot layarnya sudah usang.
 > Implementasi GUI kini jauh lebih matang daripada snapshot ini (53+ view, 25

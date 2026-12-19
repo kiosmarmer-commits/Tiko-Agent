@@ -1,5 +1,8 @@
 # docs/56 — Menutup Celah Wiring Tool Runtime (Forge Persisten, MCP Connect, Skill Deps)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Tanggal: 2026-12
 Status: Implemented (semua additive; fitur baru persisten, auto-deps default off)
 Scope: `agent_tools` (ToolForge, ToolRegistry, MCP runtime connect), `agent_core` (Skill.deps), `tiko_runtime` (wiring + installer)

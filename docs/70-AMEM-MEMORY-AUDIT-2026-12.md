@@ -1,5 +1,8 @@
 # 70 — Memori A-Mem Self-Organizing + Audit Survey (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Melengkapi checklist docs/63: A-Mem (arXiv 2502.12110) kini tersedia
 sebagai **graph catatan self-organizing** di atas layer memori Tiko,
 dengan audit jujur terhadap dua paper referensi dan satu survey.

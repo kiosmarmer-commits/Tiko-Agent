@@ -1,5 +1,8 @@
 # 95 — Runbook LongMemEval di Host (GAP-6) — 2026-12-15
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 ## 1. Ringkasan
 
 GAP-6 (docs/63 §3): *jalankan subset LongMemEval, catat angka di docs/24*.

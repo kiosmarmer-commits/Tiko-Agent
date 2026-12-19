@@ -1,5 +1,8 @@
 # 40 — Paritas Codex Lanjutan (Desember 2026)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Lanjutan docs/37: lima gap paritas Codex yang direkomendasikan pada putaran
 perbandingan ulang (C1, C3, C7, C4, C2) diimplementasikan dan di-wiring penuh
 tanpa dependensi baru.

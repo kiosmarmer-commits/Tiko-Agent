@@ -1,5 +1,8 @@
 # Fase D — Tugas Terjadwal & Riset Otomatis (dengan papan Kanban)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Dokumen desain + referensi riset untuk Fase D: riset otomatis berkalender
 yang digerakkan scheduler Tiko dan terlihat sebagai kartu di papan Kanban.
 

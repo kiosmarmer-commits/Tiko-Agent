@@ -1,5 +1,12 @@
 # Fase E — Implementasi A2UI (Generative UI) untuk Tiko-Agent
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+## Status HEAD — audit 2026-12-19
+
+`POST /v1/surfaces` kini ter-wire ke `A2uiToolBridge.create`: host dapat membuat/mengubah surface dengan `sessionKey`, ownership sesi diperiksa, index memuat body agar snapshot pulih setelah restart, dan delete/prune membersihkan state sesi. RPC arbitrer dua arah di luar create/update/input/action yang tervalidasi belum diimplementasikan. Detail: [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19).
+
+
 **Status:** E1–E4 terimplementasi (lihat “Status implementasi” di bawah); E5 selesai (ApprovalSheet, surface ringkasan riset, DAG view run team, `openUrl` allowlist); E6 selesai (form input dua arah — write-back data model + aksi `onChanged` repeatable); E7 selesai (komponen `List` + `Tabs`); E8 selesai (komponen `Modal` host-mediated). E9 selesai (halaman GUI Tasks/Bots/Automation/Runs/Skills/Security menerima surface dinamis agent — Hermes S8).
 
 **Terakhir diperbarui:** November 2026 (setelah merge PR #146 / Fase D).

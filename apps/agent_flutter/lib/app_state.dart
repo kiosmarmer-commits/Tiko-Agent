@@ -1135,6 +1135,23 @@ class _AgentAppState extends State<AgentApp> {
     required String base,
     required String tok,
   }) async {
+    final uri = Uri.tryParse(base);
+    final loopback = uri != null &&
+        const {'127.0.0.1', 'localhost', '::1', '[::1]'}.contains(uri.host);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        !const ['http', 'https'].contains(uri.scheme) ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw ArgumentError('API base URL tidak valid');
+    }
+    if (uri.scheme == 'http' && !loopback) {
+      throw ArgumentError(
+        'HTTP non-loopback ditolak; gunakan HTTPS untuk daemon remote',
+      );
+    }
     setState(() {
       baseUrl = base;
       token = tok;
@@ -1975,6 +1992,20 @@ class _AgentAppState extends State<AgentApp> {
           error: adminError,
           onRefresh: refreshAdmin,
           surfaceSection: _a2uiSection('tasks'),
+          onAdd: (title) async {
+            await repo.addTask(title);
+          },
+          onTaskAction: (id, action, {result}) async {
+            await repo.taskAction(
+              id,
+              action,
+              result: result,
+              claimer: action == 'claim' ? 'flutter' : null,
+            );
+          },
+          onDelete: (id) async {
+            await repo.deleteTask(id);
+          },
         );
       case AppRoute.events:
         return EventsPage(

@@ -2544,7 +2544,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tasksSubtitle(int count) {
-    return '$count tasks · read-only';
+    return '$count tasks';
   }
 
   @override
@@ -4919,4 +4919,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String insightsToolCacheLine(int hits, int misses, int entries) {
     return 'Cache tool: $hits hit · $misses miss · $entries entri';
   }
+  @override
+  String get taskAddTitle => 'Add task';
+
+  @override
+  String get taskTitle => 'Title';
+
+  @override
+  String get taskAdded => 'Task added';
+
+  @override
+  String get taskClaim => 'Claim';
+
+  @override
+  String get taskClaimed => 'Task claimed';
+
+  @override
+  String get taskCompleteTitle => 'Complete task';
+
+  @override
+  String get taskFailTitle => 'Fail task';
+
+  @override
+  String get taskResultOptional => 'Result (optional)';
+
+  @override
+  String get taskUpdated => 'Task updated';
+
+  @override
+  String get taskDeleteTitle => 'Delete task?';
+
+  @override
+  String get taskDeleteTooltip => 'Delete task';
+
+  @override
+  String get taskDeleted => 'Task deleted';
+
 }

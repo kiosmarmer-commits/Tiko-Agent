@@ -1,5 +1,8 @@
 # 23 — Audit Source Map (2026-11-30)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 > **Jenis dokumen:** Snapshot audit tertanggal. Menganalisis source terhadap commit HEAD pada tanggal di atas dan memetakan setiap package/modul/fungsi/algoritma utama, lalu membandingkannya dengan dokumentasi. Menurut konvensi repo, dokumen historical boleh dipertahankan sebagai arsip, tetapi tidak boleh menjadi rujukan status HEAD tanpa label tanggal — gunakan [00-INDEX.md](00-INDEX.md) sebagai rujukan status terkini.
 
 **Tanggal audit:** 30 November 2026

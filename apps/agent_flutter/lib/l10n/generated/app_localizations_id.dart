@@ -2548,7 +2548,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String tasksSubtitle(int count) {
-    return '$count tugas · read-only';
+    return '$count tugas';
   }
 
   @override
@@ -4924,4 +4924,40 @@ class AppLocalizationsId extends AppLocalizations {
   String insightsToolCacheLine(int hits, int misses, int entries) {
     return 'Cache tool: $hits hit · $misses miss · $entries entri';
   }
+  @override
+  String get taskAddTitle => 'Tambah tugas';
+
+  @override
+  String get taskTitle => 'Judul';
+
+  @override
+  String get taskAdded => 'Tugas ditambahkan';
+
+  @override
+  String get taskClaim => 'Klaim';
+
+  @override
+  String get taskClaimed => 'Tugas diklaim';
+
+  @override
+  String get taskCompleteTitle => 'Selesaikan tugas';
+
+  @override
+  String get taskFailTitle => 'Tandai gagal';
+
+  @override
+  String get taskResultOptional => 'Hasil (opsional)';
+
+  @override
+  String get taskUpdated => 'Tugas diperbarui';
+
+  @override
+  String get taskDeleteTitle => 'Hapus tugas?';
+
+  @override
+  String get taskDeleteTooltip => 'Hapus tugas';
+
+  @override
+  String get taskDeleted => 'Tugas dihapus';
+
 }

@@ -1,5 +1,8 @@
 # Durable tool journal, tool RAG hybrid, capability MCP, harness eval (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Dokumen ini merekam implementasi empat fitur hasil analisis gap terhadap
 referensi eksternal (docs/34 lanjutan): durable execution (Temporal/Inngest —
 Replit, Codex, Cursor memakai pola serupa), ScaleMCP (arXiv 2505.06416),

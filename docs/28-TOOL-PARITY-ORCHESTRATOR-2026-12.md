@@ -1,5 +1,8 @@
 # Tool parity + orchestrator: penutupan gap terakhir (2026-12)
 
+> **Arsip bernomor — bukan status HEAD.** Isi di bawah mempertahankan catatan pada tanggal pembuatannya. Untuk status implementasi, wiring, dan batasan working tree terkini, baca [indeks status](00-INDEX.md#status-audit-working-tree--2026-12-19) serta source/test. Klaim historis di dokumen ini tidak otomatis berlaku untuk HEAD.
+
+
 Dokumen ini merekam tiga perbaikan terakhir hasil analisis gap (lanjutan docs/23 §4 dan
 docs/27). Prinsip sama: **additive-only, fail-closed, tanpa dependensi baru, klaim jujur**.
 

@@ -1,7 +1,7 @@
 // Voice STT (docs/71): `speech_stt` — transkripsi audio → teks via API
-// OpenAI-compatible (`POST /audio/transcriptions`, multipart/form-data).
-// Melengkapi wiring TTS fase-55 (docs/23 §5b.6) yang sudah ada di gateway:
-// setengah jalur suara (keluar) ada, jalur masuk (agent "mendengar") belum.
+// API STT (`POST /audio/transcriptions`, multipart/form-data) atau transcriber
+// host multi-provider. Melengkapi wiring TTS fase-55 (docs/23 §5b.6) di gateway:
+// inbound voice dapat memakai transcriber yang sama dengan outbound TTS.
 //
 // Default off: tool hanya terdaftar bila `voice.stt_provider` diisi di
 // config. Kunci API hanya via referensi env (`voice.stt_api_key: env:VAR`)
@@ -24,6 +24,8 @@ class SpeechSttTool implements Tool {
     required this.baseUrl,
     required this.model,
     required this.apiKey,
+    this.transcriber,
+    this.provider,
     http.Client? client,
   }) : _client = client;
 
@@ -34,6 +36,8 @@ class SpeechSttTool implements Tool {
   /// Key ter-resolve dari SecretRef `voice.stt_api_key`. Kosong →
   /// fail-closed (tool menolak, tidak pernah memanggil tanpa kredensial).
   final String apiKey;
+  final Future<String?> Function(String path)? transcriber;
+  final String? provider;
   final http.Client? _client;
 
   static const int _maxFileBytes = 25 * 1024 * 1024;
@@ -43,9 +47,9 @@ class SpeechSttTool implements Tool {
     name: 'speech_stt',
     description:
         'Transkripsi suara (speech-to-text): file audio di workspace '
-        '(mp3/wav/m4a/webm/ogg, maks 25 MiB) dikirim ke API '
-        'OpenAI-compatible /audio/transcriptions; hasil teks. '
-        'Butuh voice.stt_provider + voice.stt_api_key di config.',
+        '(mp3/wav/m4a/webm/ogg, maks 25 MiB) dikirim ke provider STT '
+        'yang terkonfigurasi; hasil teks. Mendukung transcriber host '
+        'multi-provider atau API OpenAI-compatible.',
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -66,7 +70,7 @@ class SpeechSttTool implements Tool {
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
-    if (apiKey.isEmpty) {
+    if (transcriber == null && apiKey.isEmpty) {
       return const ToolResult(
         callId: '',
         content:
@@ -85,7 +89,7 @@ class SpeechSttTool implements Tool {
     }
     final resolved = PathSafety.resolveInRoot(ctx.workspacePath, rel);
     if (resolved == null) {
-      return ToolResult(
+      return const ToolResult(
         callId: '',
         content: '{"error":"path di luar workspace"}',
         isError: true,
@@ -101,9 +105,53 @@ class SpeechSttTool implements Tool {
     }
     final size = await file.length();
     if (size > _maxFileBytes) {
-      return ToolResult(
+      return const ToolResult(
         callId: '',
         content: '{"error":"file audio melebihi 25 MiB (batas API)"}',
+        isError: true,
+      );
+    }
+
+    final transcribe = transcriber;
+    if (transcribe != null) {
+      try {
+        final text = (await transcribe(resolved))?.trim() ?? '';
+        if (text.isEmpty) {
+          return const ToolResult(
+            callId: '',
+            content:
+                '{"error":"stt gagal: transcriber tidak mengembalikan teks"}',
+            isError: true,
+          );
+        }
+        return ToolResult(
+          callId: '',
+          content: jsonEncode({
+            'text': text,
+            'model': model,
+            'path': rel,
+            if (provider != null) 'provider': provider,
+          }),
+        );
+      } catch (_) {
+        return const ToolResult(
+          callId: '',
+          content: '{"error":"stt gagal: transcriber gagal"}',
+          isError: true,
+        );
+      }
+    }
+
+    final base = Uri.tryParse(baseUrl);
+    if (base == null ||
+        !const {'http', 'https'}.contains(base.scheme) ||
+        base.host.isEmpty ||
+        base.userInfo.isNotEmpty ||
+        base.hasQuery ||
+        base.hasFragment) {
+      return const ToolResult(
+        callId: '',
+        content: '{"error":"stt gagal: base URL provider tidak valid"}',
         isError: true,
       );
     }
@@ -114,11 +162,13 @@ class SpeechSttTool implements Tool {
     )
       ..headers['Authorization'] = 'Bearer $apiKey'
       ..fields['model'] = model
-      ..files.add(http.MultipartFile.fromBytes(
-        'file',
-        Uint8List.fromList(await file.readAsBytes()),
-        filename: rel.split('/').last,
-      ));
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          Uint8List.fromList(await file.readAsBytes()),
+          filename: rel.split('/').last,
+        ),
+      );
     final language = (args['language'] as String?)?.trim();
     if (language != null && language.isNotEmpty) {
       req.fields['language'] = language;
@@ -126,13 +176,21 @@ class SpeechSttTool implements Tool {
 
     final http.Response res;
     try {
-      res = await (_client ?? http.Client())
-          .send(req)
-          .then(http.Response.fromStream);
-    } on StateError catch (e) {
+      final injected = _client;
+      if (injected != null) {
+        res = await injected.send(req).then(http.Response.fromStream);
+      } else {
+        final client = http.Client();
+        try {
+          res = await client.send(req).then(http.Response.fromStream);
+        } finally {
+          client.close();
+        }
+      }
+    } catch (e) {
       return ToolResult(
         callId: '',
-        content: '{"error":"stt gagal: ${e.message}"}',
+        content: jsonEncode({'error': 'stt gagal: $e'}),
         isError: true,
       );
     }

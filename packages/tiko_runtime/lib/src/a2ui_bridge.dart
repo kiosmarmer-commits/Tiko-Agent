@@ -97,33 +97,76 @@ class A2uiToolBridge {
               as List<dynamic>? ?? const [];
       for (final item in raw) {
         if (item is! Map) continue;
-        final record = A2uiSurfaceRecord(
-          surfaceId: item['surfaceId'].toString(),
-          sessionKey: item['sessionKey'].toString(),
-          updatedAt: DateTime.tryParse(item['updatedAt'].toString()) ??
-              DateTime.now().toUtc(),
-          body: item['body'] is Map
+        try {
+          final surfaceId = item['surfaceId'].toString();
+          final sessionKey = item['sessionKey'].toString();
+          var body = item['body'] is Map
               ? Map<String, dynamic>.from(item['body'] as Map)
-              : <String, dynamic>{},
-        );
-        _index[record.surfaceId] = record;
+              : <String, dynamic>{};
+          if (body['components'] is! List) {
+            final snapshot = File(_fileFor(sessionKey, surfaceId));
+            if (snapshot.existsSync()) {
+              final decoded = jsonDecode(snapshot.readAsStringSync());
+              if (decoded is Map) {
+                body = Map<String, dynamic>.from(decoded);
+              }
+            }
+          }
+          final record = A2uiSurfaceRecord(
+            surfaceId: surfaceId,
+            sessionKey: sessionKey,
+            updatedAt:
+                DateTime.tryParse(item['updatedAt'].toString()) ??
+                DateTime.now().toUtc(),
+            body: body,
+          );
+          _index[record.surfaceId] = record;
+          _restoreSurface(record);
+        } catch (_) {
+          continue;
+        }
       }
     } catch (_) {
       // Fail-closed: index rusak diabaikan; file per surface tetap ada.
     }
   }
 
+  void _restoreSurface(A2uiSurfaceRecord record) {
+    final body = record.body;
+    if (body['surfaceId'] == null || body['components'] is! List) return;
+    try {
+      final messages = parseA2uiMessages({
+        'version': '1.0',
+        'createSurface': {
+          'surfaceId': body['surfaceId'],
+          if (body['catalogId'] != null) 'catalogId': body['catalogId'],
+          'components': body['components'],
+          if (body['dataModel'] is Map) 'dataModel': body['dataModel'],
+        },
+      });
+      sessionSet(record.sessionKey).apply(messages);
+    } catch (_) {} // best-effort: snapshot lama yang tidak valid diabaikan
+  }
+
+  void _forgetSurface(String sessionKey, String surfaceId) {
+    final surfaces = _sessions[sessionKey];
+    if (surfaces == null || surfaces.surface(surfaceId) == null) return;
+    surfaces.apply([A2uiDeleteSurface(surfaceId: surfaceId)]);
+  }
+
   void _persistIndex() {
     try {
       _rootDir.createSync(recursive: true);
-      final tmp = File('$_indexPath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp');
-      tmp.writeAsStringSync(jsonEncode({
-        'items': _index.values
-            .map((r) => r.toJson(
-                  includeBody: false,
-                ))
-            .toList(),
-      }));
+      final tmp = File(
+        '$_indexPath.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
+      );
+      tmp.writeAsStringSync(
+        jsonEncode({
+          'items': _index.values
+              .map((r) => r.toJson(includeBody: true))
+              .toList(),
+        }),
+      );
       tmp.renameSync(_indexPath);
     } catch (_) {} // best-effort
   }
@@ -137,6 +180,7 @@ class A2uiToolBridge {
     for (final id in expired) {
       final record = _index.remove(id);
       if (record != null) {
+        _forgetSurface(record.sessionKey, id);
         try {
           File(_fileFor(record.sessionKey, id)).deleteSync();
         } catch (_) {} // best-effort
@@ -145,6 +189,7 @@ class A2uiToolBridge {
     while (_index.length > maxStored) {
       final oldest = _index.keys.first;
       final record = _index.remove(oldest);
+      if (record != null) _forgetSurface(record.sessionKey, oldest);
       try {
         if (record != null) File(_fileFor(record.sessionKey, oldest)).deleteSync();
       } catch (_) {} // best-effort
@@ -193,6 +238,62 @@ class A2uiToolBridge {
     }
   }
 
+  Future<Map<String, dynamic>> create(Map<String, dynamic> body) async {
+    final payload = Map<String, dynamic>.from(body);
+    final sessionValue =
+        payload.remove('sessionKey') ?? payload.remove('session_key');
+    if (sessionValue is! String || sessionValue.trim().isEmpty) {
+      throw const FormatException(
+        'a2ui: sessionKey wajib berupa string non-kosong',
+      );
+    }
+    final sessionKey = sessionValue;
+    Object? raw = payload['messages'] ?? payload;
+    if (payload['messages'] == null && payload.containsKey('surfaceId')) {
+      final components = payload['components'];
+      if (components is! List) {
+        throw const FormatException(
+          'a2ui: record surface wajib memuat components array',
+        );
+      }
+      raw = {
+        'version': '1.0',
+        'createSurface': {
+          'surfaceId': payload['surfaceId'],
+          if (payload['catalogId'] != null) 'catalogId': payload['catalogId'],
+          'components': components,
+          if (payload['dataModel'] != null) 'dataModel': payload['dataModel'],
+        },
+      };
+    }
+    final messages = parseA2uiMessages(raw);
+    final surfaceIds = messages.map((m) => m.surfaceId).toSet();
+    if (surfaceIds.length != 1) {
+      throw const FormatException(
+        'a2ui: host create/update harus menargetkan satu surfaceId',
+      );
+    }
+    final surfaceId = surfaceIds.first;
+    _prune();
+    final previous = _index[surfaceId];
+    if (previous != null && previous.sessionKey != sessionKey) {
+      throw FormatException('a2ui: surface "$surfaceId" dimiliki sesi lain');
+    }
+    final existed =
+        previous != null || sessionSet(sessionKey).surface(surfaceId) != null;
+    final changes = ingest(sessionKey, messages);
+    return {
+      'ok': true,
+      'exists': existed,
+      'surfaceId': surfaceId,
+      'sessionKey': sessionKey,
+      'changes': [
+        for (final change in changes)
+          {'surfaceId': change.surfaceId, 'event': change.event},
+      ],
+    };
+  }
+
   void _saveSnapshot(String sessionKey, A2uiSurface surface) {
     final record = A2uiSurfaceRecord(
       surfaceId: surface.surfaceId,
@@ -220,6 +321,7 @@ class A2uiToolBridge {
 
   void _removeRecord(String sessionKey, String surfaceId) {
     final record = _index.remove(surfaceId);
+    _forgetSurface(record?.sessionKey ?? sessionKey, surfaceId);
     try {
       File(_fileFor(record?.sessionKey ?? sessionKey, surfaceId))
           .deleteSync();
@@ -246,6 +348,7 @@ class A2uiToolBridge {
   Future<bool> delete(String surfaceId) async {
     final record = _index.remove(surfaceId);
     if (record == null) return false;
+    _forgetSurface(record.sessionKey, surfaceId);
     try {
       File(_fileFor(record.sessionKey, surfaceId)).deleteSync();
     } catch (_) {} // best-effort

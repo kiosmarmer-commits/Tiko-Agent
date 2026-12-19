@@ -3,6 +3,19 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+const _sttDefaultProviderOrder = [
+  'local',
+  'local_command',
+  'groq',
+  'openai',
+  'gemini',
+  'mistral',
+  'xai',
+  'elevenlabs',
+  'deepinfra',
+  'minimax',
+];
+
 /// Speech-to-text providers with fallback chain.
 /// Supports: local whisper, local_command, OpenAI, Groq, Gemini, Mistral, xAI,
 /// ElevenLabs, DeepInfra
@@ -28,20 +41,86 @@ class SttClient {
     this.minimaxApiKey,
     this.minimaxBaseUrl = 'https://api.minimax.io/v1',
     this.model = 'whisper-1',
-    this.providerOrder = const [
-      'local',
-      'local_command',
-      'groq',
-      'openai',
-      'gemini',
-      'mistral',
-      'xai',
-      'elevenlabs',
-      'deepinfra',
-      'minimax',
-    ],
+    this.providerOrder = _sttDefaultProviderOrder,
     http.Client? httpClient,
   }) : _http = httpClient;
+
+  static SttClient fromEnvironment(
+    Map<String, String> env, {
+    String? provider,
+    String? apiKey,
+    String? baseUrl,
+    String? model,
+    http.Client? httpClient,
+  }) {
+    final selected = provider?.trim() ?? '';
+    final configuredKey = apiKey ?? '';
+    final configuredBase = baseUrl?.trim() ?? '';
+    String? envValue(String name) {
+      final value = env[name];
+      return value == null || value.isEmpty ? null : value;
+    }
+
+    String? keyFor(String id, String name) {
+      if (selected == id && configuredKey.isNotEmpty) return configuredKey;
+      return envValue(name) ??
+          (selected == id ? envValue('STT_API_KEY') : null);
+    }
+
+    String baseFor(String id, String name, String fallback) {
+      if (selected == id && configuredBase.isNotEmpty) return configuredBase;
+      return envValue(name) ?? envValue('STT_API_BASE') ?? fallback;
+    }
+
+    return SttClient(
+      whisperBin: envValue('WHISPER_BIN'),
+      localCommand: envValue('STT_LOCAL_COMMAND'),
+      openaiApiKey: keyFor('openai', 'OPENAI_API_KEY'),
+      openaiBaseUrl: baseFor(
+        'openai',
+        'OPENAI_BASE_URL',
+        'https://api.openai.com/v1',
+      ),
+      groqApiKey: keyFor('groq', 'GROQ_API_KEY'),
+      groqBaseUrl: baseFor('groq', 'GROQ_BASE_URL', 'https://api.groq.com/v1'),
+      geminiApiKey: keyFor('gemini', 'GEMINI_API_KEY'),
+      geminiBaseUrl: baseFor(
+        'gemini',
+        'GEMINI_BASE_URL',
+        'https://generativelanguage.googleapis.com/v1beta',
+      ),
+      geminiModel: envValue('GEMINI_STT_MODEL') ?? 'gemini-2.0-flash',
+      mistralApiKey: keyFor('mistral', 'MISTRAL_API_KEY'),
+      mistralBaseUrl: baseFor(
+        'mistral',
+        'MISTRAL_BASE_URL',
+        'https://api.mistral.ai/v1',
+      ),
+      xaiApiKey: keyFor('xai', 'XAI_API_KEY'),
+      xaiBaseUrl: baseFor('xai', 'XAI_BASE_URL', 'https://api.x.ai/v1'),
+      elevenlabsApiKey: keyFor('elevenlabs', 'ELEVENLABS_API_KEY'),
+      elevenlabsBaseUrl: baseFor(
+        'elevenlabs',
+        'ELEVENLABS_BASE_URL',
+        'https://api.elevenlabs.io/v1',
+      ),
+      deepinfraApiKey: keyFor('deepinfra', 'DEEPINFRA_API_KEY'),
+      deepinfraBaseUrl: baseFor(
+        'deepinfra',
+        'DEEPINFRA_BASE_URL',
+        'https://api.deepinfra.com/v1',
+      ),
+      minimaxApiKey: keyFor('minimax', 'MINIMAX_API_KEY'),
+      minimaxBaseUrl: baseFor(
+        'minimax',
+        'MINIMAX_BASE_URL',
+        'https://api.minimax.io/v1',
+      ),
+      model: model ?? envValue('STT_MODEL') ?? 'whisper-1',
+      providerOrder: selected.isEmpty ? _sttDefaultProviderOrder : [selected],
+      httpClient: httpClient,
+    );
+  }
 
   final String? whisperBin;
   final String? localCommand;
@@ -86,9 +165,43 @@ class SttClient {
 
   final http.Client? _http;
 
+  bool get hasActiveProvider {
+    for (final id in providerOrder) {
+      final active = switch (id) {
+        'local' => (whisperBin ?? '').isNotEmpty,
+        'local_command' => (localCommand ?? '').isNotEmpty,
+        'openai' => (openaiApiKey ?? '').isNotEmpty,
+        'groq' => (groqApiKey ?? '').isNotEmpty,
+        'gemini' => (geminiApiKey ?? '').isNotEmpty,
+        'mistral' => (mistralApiKey ?? '').isNotEmpty,
+        'xai' => (xaiApiKey ?? '').isNotEmpty,
+        'elevenlabs' => (elevenlabsApiKey ?? '').isNotEmpty,
+        'deepinfra' => (deepinfraApiKey ?? '').isNotEmpty,
+        'minimax' => (minimaxApiKey ?? '').isNotEmpty,
+        _ => false,
+      };
+      if (active) return true;
+    }
+    return false;
+  }
+
   Future<String?> transcribeFile(String path) async {
-    final client = _http ?? http.Client();
-    
+    final injected = _http;
+    if (injected != null) {
+      return _transcribeFileWithClient(injected, path);
+    }
+    final client = http.Client();
+    try {
+      return await _transcribeFileWithClient(client, path);
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<String?> _transcribeFileWithClient(
+    http.Client client,
+    String path,
+  ) async {
     // Build list of active providers
     final activeProviders = <String>[];
     for (final providerId in providerOrder) {
@@ -228,13 +341,19 @@ class SttClient {
       final args = commandParts.sublist(1);
       
       // Replace {file} placeholder with actual path
-      final resolvedArgs = args.map((arg) => arg.replaceAll('{file}', path)).toList();
-      
-      final r = await Process.run(executable, [
-        ...resolvedArgs,
-        path,
-      ]).timeout(const Duration(seconds: 120));
-      
+      final hasFilePlaceholder = args.any((arg) => arg.contains('{file}'));
+      final resolvedArgs = args
+          .map((arg) => arg.replaceAll('{file}', path))
+          .toList();
+      final effectiveArgs = hasFilePlaceholder
+          ? resolvedArgs
+          : [...resolvedArgs, path];
+
+      final r = await Process.run(
+        executable,
+        effectiveArgs,
+      ).timeout(const Duration(seconds: 120));
+
       if (r.exitCode == 0) {
         // Try to get output from stdout
         final stdout = (r.stdout as String).trim();
@@ -413,7 +532,9 @@ class SttClient {
         ..fields['response_format'] = 'json'
         ..fields['stream'] = 'false'
         ..files.add(await http.MultipartFile.fromPath('file', path));
-      final streamed = await req.send().timeout(const Duration(seconds: 120));
+      final streamed = await client
+          .send(req)
+          .timeout(const Duration(seconds: 120));
       final body = await streamed.stream.bytesToString();
       if (streamed.statusCode >= 400) {
         stderr.writeln('stt: minimax HTTP ${streamed.statusCode}: $body');
@@ -443,7 +564,9 @@ class SttClient {
         ..headers['Authorization'] = 'Bearer $apiKey'
         ..fields['model'] = model
         ..files.add(await http.MultipartFile.fromPath('file', path));
-      final streamed = await req.send().timeout(const Duration(seconds: 120));
+      final streamed = await client
+          .send(req)
+          .timeout(const Duration(seconds: 120));
       final body = await streamed.stream.bytesToString();
       if (streamed.statusCode >= 400) {
         stderr.writeln('stt: HTTP ${streamed.statusCode}: $body');
