@@ -168,5 +168,5 @@ Semua tool teregistrasi di cascade `tiko_runtime.dart` (env injeksi map, bukan
 | Voice realtime full-duplex | Butuh WebRTC/infra telepon (server signaling + audio pipeline) di luar scope repo |
 | Computer use CI harness | Butuh emulator/OS environment (OSWorld-class) yang tidak dapat direproduksi deterministik di unit test |
 | Skor benchmark publik | Butuh publikasi eksternal/leaderboard pihak ketiga |
-| Tree-sitter AST penuh | Konvensi repo tanpa dependensi native baru; AST-lite chunking (docs/28) tetap menjadi pendekatan |
+| Tree-sitter AST penuh | **Pembaruan 2026-12-19 (docs/129):** Dart kini full AST via `package:analyzer`; AST-lite chunking (docs/28) tetap untuk bahasa non-Dart; tree-sitter multi-bahasa menjadi fase 2 |
 | gRPC transport | Konvensi repo tanpa dependensi baru; JSON-RPC/HTTP sudah menutup kebutuhan interop |

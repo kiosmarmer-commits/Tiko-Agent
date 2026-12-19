@@ -138,6 +138,7 @@ Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik
 | 127 | [126-AI-GOVERNANCE-2026-12-19.md](126-AI-GOVERNANCE-2026-12-19.md) | AI GOVERNANCE |
 | 128 | [127-MTLS-ENFORCEMENT-2026-12.md](127-MTLS-ENFORCEMENT-2026-12.md) | MTLS ENFORCEMENT |
 | 129 | [128-SCHEDULER-DLQ-2026-12.md](128-SCHEDULER-DLQ-2026-12.md) | SCHEDULER DLQ |
+| 130 | [129-CODE-AST-DART-2026-12.md](129-CODE-AST-DART-2026-12.md) | CODE AST DART |
 
 Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sdk/openapi.yaml), [INSTALL.md](../INSTALL.md), dan [arsip analisis paritas Hermes](HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md).
 
@@ -175,7 +176,7 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 | Provider preset dan MCP health pada snapshot GUI | Implemented (source); Flutter verification pending | `HttpAgentRepository.providerConfig()` menggabungkan `GET /v1/providers/presets` dengan fallback snapshot config; `pluginsTools()` menggabungkan `GET /v1/mcp/health` selama admin refresh dengan fallback MCP pada `/v1/plugins`. Test repository baru ditambahkan; belum diklaim lulus lokal tanpa Flutter SDK. |
 | Scheduler delivery + DLQ | At-least-once + DLQ implemented | Retry/ack, idempotensi delivery, dan dead-letter queue durabel dengan endpoint inspeksi/replay/discard (`GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay|discard`) sudah di-wire (docs/128). Exactly-once end-to-end tetap tidak diklaim: replay memakai runId/idempotency key yang sama agar sink dengan dedup menolak duplikat. |
 | mTLS | Enforcement implemented (opt-in); Flutter/device QA host-only | `api.mtls: true` (butuh `api.tls`) mem-bind HTTPS dengan `requestClientCertificate: true`, menolak request tanpa sertifikat klien (401 `mtls_required`), dan mematikan listener HTTP plain anti-bypass (docs/127). Penerbitan sertifikat/PKCS#12/profil iOS tetap via endpoint ter-autentikasi (docs/83, docs/84). Round-trip sertifikat nyata diuji di `local_ca_mtls_test.dart`. |
-| Code intelligence | AST-lite, bukan tree-sitter penuh | Chunking brace-depth dan heuristic call graph ada; parser tree-sitter penuh tidak diimplementasikan. |
+| Code intelligence | Full AST untuk Dart (docs/129); bahasa lain AST-lite | `code_context`/`code_search` memakai `package:analyzer` untuk file Dart (simbol, refs, call graph dari invoke aktual, region chunking); komentar/string tidak menghasilkan noise. Callee belum di-resolve semantik; tree-sitter multi-bahasa menjadi Fase 2. |
 | LinkedIn video upload/transcode | Not implemented | Tool menolak video LinkedIn secara fail-closed; tidak ada klaim upload `.mp4` atau transcode. |
 | Native wake-word/host voice loop | Partial | Listener subprocess dan VoiceLoop library ada; capture audio, playback, dan native engine host belum di-wire end-to-end. |
 | Flutter verification | Blocked by missing SDK | Perubahan Flutter sudah ada di working tree, tetapi `flutter analyze`/`flutter test` tidak dapat dijalankan di sandbox ini. |
@@ -185,7 +186,7 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 1. A2UI bidirectional RPC di luar create/update/input/action yang telah divalidasi.
 2. Exactly-once scheduler end-to-end; DLQ sudah ada (docs/128), semantics delivery tetap at-least-once dengan idempotensi delivery dan replay runId yang sama.
 3. ~~mTLS enforcement pada listener gateway~~ — selesai opt-in via `api.mtls` (docs/127); yang host-only tetap QA sertifikat pada perangkat nyata.
-4. Tree-sitter/full AST dan native `llama_cpp` capability di luar kontrak FFI yang sudah diuji.
+4. Tree-sitter/full AST untuk bahasa non-Dart (Fase 2, docs/129) dan native `llama_cpp` capability di luar kontrak FFI yang sudah diuji. Full AST untuk **Dart sudah implemented** via `package:analyzer`.
 5. Native wake-word engine serta audio capture/playback host.
 6. LinkedIn `.mp4` upload, asynchronous transcode, dan publishing video.
 7. Formal AI governance, production monitoring, retention automation, dan compliance attestation.
@@ -196,9 +197,9 @@ Setiap item di atas memerlukan implementasi atau validasi host yang nyata; dokum
 ## Kebijakan dokumen bernomor
 
 - `00-INDEX.md` adalah indeks status working tree dan peta bacaan.
-- Dokumen `01`–`128` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
+- Dokumen `01`–`129` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
 - Pembaruan fitur wajib menambahkan bukti source, entry point, konfigurasi, batas, dan test; jangan menghapus catatan historis untuk menyembunyikan divergensi.
-- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `128`.
+- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `129`.
 
 ## Validasi yang dijalankan pada branch kerja
 

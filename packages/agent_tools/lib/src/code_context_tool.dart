@@ -3,17 +3,23 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
+import 'dart_ast_index.dart';
 import 'path_safety.dart';
 
 /// F2 (docs/15 §3) — repo map + pencarian simbol tanpa dependensi LSP.
-/// Parser regex sederhana per bahasa (class/mixin/enum/extension + top-level
-/// function Dart; def/class Python; function/class JS-TS) di atas workspace;
-/// `find` = definisi, `refs` = referensi word-boundary. Read-only, stateless
-/// (pindai ulang tiap panggilan agar selalu segar), guard batas file/ukuran.
-/// R6-lite (docs/22 §3) — action `graph`: call-edge graph deterministik
-/// (pemanggil → callee berdasarkan identifier yang cocok dengan definisi
-/// di workspace). Heuristik regex, BUKAN AST — hasil bisa berisi noise;
-/// batas region/callee/edge dijaga agar output bounded.
+///
+/// File **Dart di-index dengan full AST** lewat `package:analyzer`
+/// ([DartAstIndex], docs/129): `map`/`find` dari node deklarasi, `refs` dari
+/// identifier + situs invoke, dan `graph` dari node invoke aktual — komentar
+/// dan string literal tidak menghasilkan simbol/referensi/edge. Invoke di luar
+/// fungsi/metode dikategorikan caller `<top-level>`; callee belum di-resolve
+/// secara semantik (pencocokan nama ke definisi, bukan resolusi tipe).
+///
+/// Bahasa lain tetap parser regex per bahasa (def/class Python,
+/// function/class JS-TS, dsb.); `find` = definisi, `refs` = word-boundary.
+/// Read-only, stateless (pindai ulang tiap panggilan agar selalu segar), guard
+/// batas file/ukuran. R6-lite (docs/22 §3) — action `graph`: call-edge graph
+/// deterministik; batas callee/edge dijaga agar output bounded.
 class CodeContextTool implements Tool {
   CodeContextTool({
     required this.workspaceRoot,
@@ -128,7 +134,7 @@ class CodeContextTool implements Tool {
       final buffer = StringBuffer('repo_map: ${files.length} file kode\n');
       var hits = 0;
       for (final f in files) {
-        for (final hit in _symbolsOf(f)) {
+        for (final hit in _symbolHitsOf(f)) {
           if (hits >= limit * 4) break;
           buffer.writeln(hit);
           hits++;
@@ -176,19 +182,41 @@ class CodeContextTool implements Tool {
     var count = 0;
     for (final f in files) {
       if (count >= limit) break;
-      try {
-        final lines = File(f).readAsLinesSync();
-        for (var i = 0; i < lines.length && count < limit; i++) {
-          final isDef = action == 'find' && _isDefinition(lines[i], symbol);
-          final isRef = action == 'refs' && matcher.hasMatch(lines[i]);
-          if (isDef || isRef) {
-            final relPath = p.relative(f, from: workspaceRoot);
-            buffer.writeln('$relPath:${i + 1}: ${_trim(lines[i], 160)}');
+      final relPath = p.relative(f, from: workspaceRoot);
+      final index = _dartIndexOf(f);
+      if (index != null) {
+        // Full AST (Dart): definisi dari node deklarasi, referensi dari
+        // identifier + situs invoke (komentar/string tidak ikut).
+        final lines = _readLines(f);
+        if (action == 'find') {
+          for (final sym in index.symbols) {
+            if (count >= limit) break;
+            if (sym.name != symbol) continue;
+            buffer.writeln(
+                '$relPath:${sym.startLine}: ${_trim(_lineAt(lines, sym.startLine), 160)}');
+            count++;
+          }
+        } else {
+          final lineNumbers =
+              (index.references[symbol] ?? const <int>{}).toList()
+                ..sort();
+          for (final lineNo in lineNumbers) {
+            if (count >= limit) break;
+            buffer.writeln(
+                '$relPath:$lineNo: ${_trim(_lineAt(lines, lineNo), 160)}');
             count++;
           }
         }
-      } on FileSystemException {
         continue;
+      }
+      final lines = _readLines(f);
+      for (var i = 0; i < lines.length && count < limit; i++) {
+        final isDef = action == 'find' && _isDefinition(lines[i], symbol);
+        final isRef = action == 'refs' && matcher.hasMatch(lines[i]);
+        if (isDef || isRef) {
+          buffer.writeln('$relPath:${i + 1}: ${_trim(lines[i], 160)}');
+          count++;
+        }
       }
     }
     if (count == 0) {
@@ -202,23 +230,49 @@ class CodeContextTool implements Tool {
 
   static final _symbolNameOk = RegExp(r'^[_a-zA-Z$][\w$]{0,127}$');
 
-  /// R6-lite — call-edge graph deterministik: pass 1 kumpulkan definisi
-  /// (nama -> lokasi pertama), pass 2 telusuri region tiap definisi
-  /// (baris definisi .. definisi berikutnya, cap [maxRegionLines]) dan
-  /// catat identifier yang cocok dengan nama definisi lain sebagai edge
-  /// caller -> callee. Heuristik regex (bukan AST) — noise mungkin;
-  /// output bounded oleh [maxCalleesPerCaller]/[maxEdgesOut]/[limit].
+  /// R6-lite — call-edge graph deterministik. File Dart memakai **full AST**
+  /// ([DartAstIndex]): edge dari node invoke aktual dengan caller =
+  /// fungsi/metode terdalam (`<top-level>` untuk invoke di luar keduanya);
+  /// bahasa lain tetap region regex lama ([maxRegionLines]). Edge hanya
+  /// dicatat bila callee cocok dengan nama definisi di workspace — belum
+  /// resolusi semantik/tipe. Unik per pasangan caller->callee; output bounded
+  /// oleh [maxCalleesPerCaller]/[maxEdgesOut]/[limit].
   Future<ToolResult> _graph(List<String> files, String symbol, int limit) async {
     final defLocation = <String, String>{};
     final fileLines = <String, List<String>>{};
     final fileDefs = <String, List<(int, String)>>{};
+    final calleesOf = <String, Set<String>>{};
+    final callersOf = <String, Set<String>>{};
+    var edgeCount = 0;
+
+    void addEdge(String caller, String callee) {
+      if (caller == callee || !defLocation.containsKey(callee)) return;
+      if (edgeCount >= maxEdgesOut) return;
+      final callers = callersOf.putIfAbsent(callee, () => <String>{});
+      if (!callers.add(caller)) return; // edge unik per pasangan
+      final callees = calleesOf.putIfAbsent(caller, () => <String>{});
+      if (callees.length >= maxCalleesPerCaller && !callees.contains(callee)) {
+        callers.remove(caller);
+        return;
+      }
+      callees.add(callee);
+      edgeCount++;
+    }
+
+    // Pass 1 — definisi: full AST untuk Dart, regex untuk bahasa lain.
     for (final f in files) {
-      List<String> lines;
-      try {
-        lines = File(f).readAsLinesSync();
-      } on FileSystemException {
+      final relPath = p.relative(f, from: workspaceRoot);
+      final index = _dartIndexOf(f);
+      if (index != null) {
+        for (final sym in index.symbols) {
+          if (defLocation.length < maxNames &&
+              !defLocation.containsKey(sym.name)) {
+            defLocation[sym.name] = '$relPath:${sym.startLine}';
+          }
+        }
         continue;
       }
+      final lines = _readLines(f);
       fileLines[f] = lines;
       final defs = <(int, String)>[];
       for (var i = 0; i < lines.length; i++) {
@@ -233,17 +287,28 @@ class CodeContextTool implements Tool {
         if (name == null) continue;
         defs.add((i, name));
         if (defLocation.length < maxNames && !defLocation.containsKey(name)) {
-          defLocation[name] = '${p.relative(f, from: workspaceRoot)}:${i + 1}';
+          defLocation[name] = '$relPath:${i + 1}';
         }
       }
       fileDefs[f] = defs;
     }
 
-    final identRe = RegExp(r'[_a-zA-Z$][\w$]*');
-    final calleesOf = <String, Set<String>>{};
-    final callersOf = <String, Set<String>>{};
-    var edgeCount = 0;
+    // Pass 2a — edge dari invoke AST (Dart): komentar/string tidak menghasilkan
+    // edge, dan invoke top-level diatribusikan ke `<top-level>`.
     for (final f in files) {
+      final index = _dartIndexOf(f);
+      if (index == null) continue;
+      for (final entry in index.invocationsByCaller.entries) {
+        for (final callee in entry.value) {
+          addEdge(entry.key, callee);
+        }
+      }
+    }
+
+    // Pass 2b — edge region regex (bahasa non-Dart, perilaku lama).
+    final identRe = RegExp(r'[_a-zA-Z$][\w$]*');
+    for (final f in files) {
+      if (_dartIndexOf(f) != null) continue;
       final lines = fileLines[f];
       final defs = fileDefs[f];
       if (lines == null || defs == null || defs.isEmpty) continue;
@@ -252,21 +317,10 @@ class CodeContextTool implements Tool {
         var end = d + 1 < defs.length ? defs[d + 1].$1 : lineIdx + maxRegionLines;
         if (end > lines.length) end = lines.length;
         if (end - lineIdx > maxRegionLines) end = lineIdx + maxRegionLines;
-        final callees = <String>{};
-        for (var i = lineIdx; i < end && callees.length < maxCalleesPerCaller; i++) {
+        for (var i = lineIdx; i < end; i++) {
           for (final m in identRe.allMatches(lines[i])) {
-            final tok = m.group(0)!;
-            if (tok == callerName) continue;
-            if (defLocation.containsKey(tok)) callees.add(tok);
-            if (callees.length >= maxCalleesPerCaller) break;
+            addEdge(callerName, m.group(0)!);
           }
-        }
-        if (callees.isEmpty) continue;
-        calleesOf.putIfAbsent(callerName, () => <String>{}).addAll(callees);
-        for (final c in callees) {
-          if (edgeCount >= maxEdgesOut) break;
-          callersOf.putIfAbsent(c, () => <String>{}).add(callerName);
-          edgeCount++;
         }
       }
     }
@@ -336,6 +390,41 @@ class CodeContextTool implements Tool {
 
     walk(startPath);
     return out;
+  }
+
+  /// Index full AST untuk file Dart; null untuk bahasa lain, file tak
+  /// terbaca, atau parse gagal (pemanggil fallback ke jalur regex).
+  DartAstFileIndex? _dartIndexOf(String filePath) {
+    if (p.extension(filePath) != '.dart') return null;
+    final lines = _readLines(filePath);
+    if (lines.isEmpty) return null;
+    return DartAstIndex.tryParse(lines.join('\n'));
+  }
+
+  List<String> _readLines(String filePath) {
+    try {
+      return File(filePath).readAsLinesSync();
+    } on FileSystemException {
+      return const [];
+    }
+  }
+
+  static String _lineAt(List<String> lines, int oneBased) {
+    final i = oneBased - 1;
+    return i >= 0 && i < lines.length ? lines[i] : '';
+  }
+
+  /// Hits `map` untuk satu file: full AST untuk Dart, regex untuk lainnya.
+  List<String> _symbolHitsOf(String filePath) {
+    final index = _dartIndexOf(filePath);
+    if (index == null) return _symbolsOf(filePath);
+    final lines = _readLines(filePath);
+    final relPath = p.relative(filePath, from: workspaceRoot);
+    return [
+      for (final sym in index.symbols)
+        '$relPath:${sym.startLine}: '
+            '${_trim(_lineAt(lines, sym.startLine), 160)}',
+    ];
   }
 
   List<String> _symbolsOf(String filePath) {

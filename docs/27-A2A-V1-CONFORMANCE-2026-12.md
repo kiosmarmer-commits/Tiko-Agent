@@ -131,6 +131,11 @@ dan `preferredTransport: 'JSONRPC'` di agent card — dengan semantik yang sama
 Setelah conformance A2A v1.0, gap AST chunking dari audit (docs/23 item 3)
 ditutup sejauh mungkin tanpa dependency baru:
 
+**Pembaruan status (2026-12-19, docs/129):** untuk file Dart kini dipakai
+**full AST via `package:analyzer`** (`agent_tools` menambah dependency
+`analyzer: ^12.1.0`, SDK minimal Dart 3.9). Isi lampiran di bawah adalah arsip
+historis AST-lite; untuk bahasa non-Dart AST-lite brace-depth masih dipakai.
+
 - `code_search_tool.dart` kini sadar **brace depth**: batas region definisi
   ditutup saat kurung kembali seimbang (bukan sekadar baris definisi
   berikutnya), string literal satu baris dan komentar `//` dilucuti sebelum

@@ -81,7 +81,10 @@ class PyClass:
     expect(res.isError, isFalse);
     expect(res.content, contains('call_graph: 2 edge'));
     expect(res.content, contains('main (lib/main.dart:'));
-    expect(res.content, contains('run (lib/src/agent_loop.dart:'));
+    // Full AST (docs/129): invoke `AgentLoop()` di baris 7 berada di luar
+    // fungsi/metode → caller `<top-level>`, bukan lagi diatribusikan ke
+    // region regex method `run` seperti heuristik lama.
+    expect(res.content, contains('<top-level>'));
     expect(res.content, contains('-> AgentLoop'));
   });
 
@@ -92,7 +95,8 @@ class PyClass:
     expect(res.content, contains('callees (0):'));
     expect(res.content, contains('callers (2):'));
     expect(res.content, contains('  main -> AgentLoop'));
-    expect(res.content, contains('  run -> AgentLoop'));
+    // AST: caller invoke top-level = `<top-level>` (bukan `run`).
+    expect(res.content, contains('  <top-level> -> AgentLoop'));
   });
 
   test('graph symbol tanpa edge: jawaban jujur tanpa error', () async {

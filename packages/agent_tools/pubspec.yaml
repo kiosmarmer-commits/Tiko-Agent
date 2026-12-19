@@ -5,7 +5,7 @@ publish_to: none
 resolution: workspace
 
 environment:
-  sdk: ^3.8.0
+  sdk: ^3.9.0
 
 dependencies:
   agent_calc:
@@ -14,6 +14,7 @@ dependencies:
     path: ../agent_core
   prediksi:
     path: ../prediksi
+  analyzer: ^12.1.0
   crypto: ^3.0.0
   html: ^0.15.5
   http: ^1.2.2
