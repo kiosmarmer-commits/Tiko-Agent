@@ -75,6 +75,35 @@ void main() {
     expect(find.byKey(const Key('btn-turn-undo')), findsOneWidget);
     await tester.tap(find.byKey(const Key('btn-turn-undo')));
     expect(undone, isTrue);
+    },
+  );
+
+  testWidgets('turn dengan delete_file atau move_copy menampilkan undo', (
+    tester,
+  ) async {
+    final chat = _controllerWithTrace([
+      {
+        'name': 'delete_file',
+        'call_id': 'c-delete',
+        'is_error': false,
+        'status': 'complete',
+        'duration_ms': 5,
+        'path': 'obsolete.txt',
+      },
+      {
+        'name': 'move_copy',
+        'call_id': 'c-move',
+        'is_error': false,
+        'status': 'complete',
+        'duration_ms': 5,
+        'src': 'old.txt',
+        'dest': 'new.txt',
+      },
+    ]);
+    await tester.pumpWidget(_wrap(chat, onUndoTurn: () {}));
+    await tester.tap(find.byKey(const Key('strip-turn-summary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('btn-turn-undo')), findsOneWidget);
   });
 
   testWidgets('turn tanpa tool mutasi file tidak menampilkan tombol undo',

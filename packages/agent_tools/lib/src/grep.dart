@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'path_safety.dart';
 import 'file_safety.dart';
+import 'file_io.dart';
 
 /// grep - regex search across workspace files (read-only, low risk).
 ///
@@ -119,14 +120,17 @@ class GrepTool implements Tool {
         }
         // Hermes file_safety: file sensitif tidak pernah dipindai — isi
         // rahasia (.env, kunci, store kredensial) tidak masuk konteks.
-        if (isSensitiveBasename(name)) continue;
+        if (isSensitiveBasename(name) ||
+            isRuntimeStatePath(p.relative(entry.path, from: root))) {
+          continue;
+        }
         if (globRegex != null && !globRegex.hasMatch(name)) continue;
         final file = File(entry.path);
         String text;
         try {
-          final len = file.lengthSync();
+          final len = await file.length();
           if (len == 0 || len > _maxFileBytes) continue;
-          text = file.readAsStringSync();
+          text = await FileTextIO.readPrefix(file, len);
         } catch (_) {
           continue; // Binary or unreadable.
         }

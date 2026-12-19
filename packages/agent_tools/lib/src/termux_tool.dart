@@ -4,15 +4,21 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 
+import 'file_io.dart';
+import 'file_safety.dart';
+import 'path_safety.dart';
+
 /// Termux tool for Android terminal integration.
 class TermuxTool implements Tool {
   TermuxTool({
     this.termuxPrefix = 'termux-',
     this.timeout = const Duration(seconds: 30),
+    this.maxReadBytes = 1024 * 1024,
   });
 
   final String termuxPrefix;
   final Duration timeout;
+  final int maxReadBytes;
 
 
   @override
@@ -39,6 +45,7 @@ class TermuxTool implements Tool {
           },
           'required': ['action'],
         },
+        risk: 'high',
       );
 
   @override
@@ -74,6 +81,30 @@ class TermuxTool implements Tool {
         callId: '',content: jsonEncode({'error': e.toString()}), isError: true);
     }
   }
+
+  (String?, String?) _resolveWorkspacePath(
+    String path,
+    ToolContext ctx, {
+    required bool write,
+  }) {
+    final relative = path.trim();
+    if (relative.isEmpty) return (null, 'path is required');
+    final resolved = PathSafety.resolveInRoot(ctx.workspacePath, relative);
+    if (resolved == null) {
+      return (null, 'path di luar workspace');
+    }
+    final denial = write ? writeDenial(relative) : readBlockError(relative);
+    if (denial != null || isRuntimeStatePath(relative)) {
+      return (null, denial ?? 'Read denied: state runtime .tiko/ diblokir');
+    }
+    return (resolved, null);
+  }
+
+  ToolResult _pathError(String message) => ToolResult(
+    callId: '',
+    content: jsonEncode({'error': message}),
+    isError: true,
+  );
 
   /// Semua eksekusi proses Termux dibungkus timeout [timeout] (field yang
   /// sebelumnya dideklarasikan tapi tidak dipakai) agar command macet tidak
@@ -159,7 +190,10 @@ class TermuxTool implements Tool {
 
   Future<ToolResult> _listFiles(Map<String, dynamic> args, ToolContext ctx) async {
     final path = args['path'] as String? ?? '.';
-    final result = await _run('ls', ['-la', path]);
+    final resolution = _resolveWorkspacePath(path, ctx, write: false);
+    final resolved = resolution.$1;
+    if (resolved == null) return _pathError(resolution.$2 ?? 'path invalid');
+    final result = await _run('ls', ['-la', resolved]);
     final files = result.stdout.toString().split('\n').where((line) => line.trim().isNotEmpty).toList();
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'listed', 'path': path, 'files': files, 'count': files.length}), isError: result.exitCode != 0);
@@ -167,28 +201,35 @@ class TermuxTool implements Tool {
 
   Future<ToolResult> _readFile(Map<String, dynamic> args, ToolContext ctx) async {
     final path = args['path'] as String?;
-    if (path == null || path.isEmpty) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'path is required'}), isError: true);
-    }
-    final file = File(path);
-    if (!await file.exists()) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'File not found'}), isError: true);
-    }
-    final content = await file.readAsString();
+    if (path == null || path.isEmpty) return _pathError('path is required');
+    final resolution = _resolveWorkspacePath(path, ctx, write: false);
+    final resolved = resolution.$1;
+    if (resolved == null) return _pathError(resolution.$2 ?? 'path invalid');
+    final file = File(resolved);
+    if (!await file.exists()) return _pathError('File not found');
+    final length = await file.length();
+    final content = await FileTextIO.readPrefix(file, maxReadBytes);
     return ToolResult(
-      callId: '',content: jsonEncode({'status': 'read', 'path': path, 'content': content, 'size': content.length}), isError: false);
+      callId: '',content: jsonEncode({'status': 'read', 'path': path, 'content': content, 'size': content.length,
+        'file_size': length,
+        'truncated': length > maxReadBytes,
+      }), isError: false);
   }
 
   Future<ToolResult> _writeFile(Map<String, dynamic> args, ToolContext ctx) async {
     final path = args['path'] as String?;
     final content = args['content'] as String?;
     if (path == null || path.isEmpty || content == null) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'path and content are required'}), isError: true);
+      return _pathError('path and content are required');
     }
-    final file = File(path);
+    if (content.length > 1024 * 1024) {
+      return _pathError('content melebihi batas 1 MiB');
+    }
+    final resolution = _resolveWorkspacePath(path, ctx, write: true);
+    final resolved = resolution.$1;
+    if (resolved == null) return _pathError(resolution.$2 ?? 'path invalid');
+    final file = File(resolved);
+    await file.parent.create(recursive: true);
     await file.writeAsString(content);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'written', 'path': path, 'size': content.length}), isError: false);
@@ -196,15 +237,12 @@ class TermuxTool implements Tool {
 
   Future<ToolResult> _deleteFile(Map<String, dynamic> args, ToolContext ctx) async {
     final path = args['path'] as String?;
-    if (path == null || path.isEmpty) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'path is required'}), isError: true);
-    }
-    final file = File(path);
-    if (!await file.exists()) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'File not found'}), isError: true);
-    }
+    if (path == null || path.isEmpty) return _pathError('path is required');
+    final resolution = _resolveWorkspacePath(path, ctx, write: true);
+    final resolved = resolution.$1;
+    if (resolved == null) return _pathError(resolution.$2 ?? 'path invalid');
+    final file = File(resolved);
+    if (!await file.exists()) return _pathError('File not found');
     await file.delete();
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'deleted', 'path': path}), isError: false);
@@ -213,11 +251,11 @@ class TermuxTool implements Tool {
   Future<ToolResult> _createDirectory(Map<String, dynamic> args, ToolContext ctx) async {
     final path = args['path'] as String?;
     final recursive = args['recursive'] as bool? ?? false;
-    if (path == null || path.isEmpty) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'path is required'}), isError: true);
-    }
-    final dir = Directory(path);
+    if (path == null || path.isEmpty) return _pathError('path is required');
+    final resolution = _resolveWorkspacePath(path, ctx, write: true);
+    final resolved = resolution.$1;
+    if (resolved == null) return _pathError(resolution.$2 ?? 'path invalid');
+    final dir = Directory(resolved);
     await dir.create(recursive: recursive);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'created', 'path': path, 'recursive': recursive}), isError: false);
@@ -226,15 +264,12 @@ class TermuxTool implements Tool {
   Future<ToolResult> _deleteDirectory(Map<String, dynamic> args, ToolContext ctx) async {
     final path = args['path'] as String?;
     final recursive = args['recursive'] as bool? ?? false;
-    if (path == null || path.isEmpty) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'path is required'}), isError: true);
-    }
-    final dir = Directory(path);
-    if (!await dir.exists()) {
-      return ToolResult(
-        callId: '',content: jsonEncode({'error': 'Directory not found'}), isError: true);
-    }
+    if (path == null || path.isEmpty) return _pathError('path is required');
+    final resolution = _resolveWorkspacePath(path, ctx, write: true);
+    final resolved = resolution.$1;
+    if (resolved == null) return _pathError(resolution.$2 ?? 'path invalid');
+    final dir = Directory(resolved);
+    if (!await dir.exists()) return _pathError('Directory not found');
     await dir.delete(recursive: recursive);
     return ToolResult(
       callId: '',content: jsonEncode({'status': 'deleted', 'path': path, 'recursive': recursive}), isError: false);

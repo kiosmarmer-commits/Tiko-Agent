@@ -76,7 +76,12 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
   }
 
   bool get _turnTouchedFiles => widget.chat.lastTurnTrace.any(
-        (t) => t['name'] == 'write_file' || t['name'] == 'patch_file',
+        (t) => const {
+          'write_file',
+          'patch_file',
+          'delete_file',
+          'move_copy',
+        }.contains(t['name']),
       );
 
   @override

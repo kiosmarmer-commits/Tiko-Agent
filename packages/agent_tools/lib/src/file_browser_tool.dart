@@ -5,6 +5,8 @@ import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 
 import 'path_safety.dart';
+import 'file_safety.dart';
+import 'file_io.dart';
 
 /// File browser tool (plugin Hermes-parity): eksplorasi read-only workspace.
 ///
@@ -67,14 +69,14 @@ class FileBrowserTool implements Tool {
     return PathSafety.resolveInRoot(workspacePath, target);
   }
 
-  List<Map<String, dynamic>> _walk(Directory dir, int depth, int maxDepth) {
+  Future<List<Map<String, dynamic>>> _walk(Directory dir, int depth, int maxDepth) async {
     final out = <Map<String, dynamic>>[];
     if (out.length >= maxEntries) return out;
-    final entities = dir.listSync(followLinks: false)
+    final entities = await dir.list(followLinks: false).toList()
       ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
     for (final e in entities) {
       if (out.length >= maxEntries) break;
-      final type = FileSystemEntity.typeSync(e.path, followLinks: true);
+      final type = await FileSystemEntity.type(e.path, followLinks: true);
       final entry = <String, dynamic>{
         'name': p.basename(e.path),
         'type': type == FileSystemEntityType.directory
@@ -84,11 +86,11 @@ class FileBrowserTool implements Tool {
                 : 'other',
       };
       if (type == FileSystemEntityType.file) {
-        entry['size'] = File(e.path).lengthSync();
+        entry['size'] = await File(e.path).length();
       }
       out.add(entry);
       if (type == FileSystemEntityType.directory && depth < maxDepth) {
-        out.addAll(_walk(Directory(e.path), depth + 1, maxDepth));
+        out.addAll(await _walk(Directory(e.path), depth + 1, maxDepth));
       }
     }
     return out;
@@ -98,14 +100,20 @@ class FileBrowserTool implements Tool {
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
     try {
       final action = args['action'] as String?;
-      final resolved = _resolve(ctx.workspacePath, args['path'] as String?);
+      final rawPath = (args['path'] as String? ?? '.').trim();
+      final resolved = _resolve(ctx.workspacePath, rawPath);
       if (resolved == null) return _err('Path di luar workspace atau tidak valid');
+      final policyPath = rawPath == '.' ? '' : rawPath;
+      final readBlock = readBlockError(policyPath);
+      if (readBlock != null || isRuntimeStatePath(policyPath)) {
+        return _err(readBlock ?? 'Read denied: state runtime .tiko/ diblokir');
+      }
       switch (action) {
         case 'tree':
           final depth =
               (args['depth'] as int?) ?? defaultDepth;
           if (depth < 1 || depth > 8) return _err('depth harus 1..8');
-          final entries = _walk(Directory(resolved), 0, depth);
+          final entries = await _walk(Directory(resolved), 0, depth);
           return ToolResult(
             callId: '',
             content: jsonEncode({
@@ -117,41 +125,30 @@ class FileBrowserTool implements Tool {
             isError: false,
           );
         case 'stat':
-          final type =
-              FileSystemEntity.typeSync(resolved, followLinks: true);
+          final type = await FileSystemEntity.type(resolved, followLinks: true);
           if (type == FileSystemEntityType.notFound) {
             return _err('Path tidak ada: $resolved');
           }
-          final stat = FileStat.statSync(resolved);
+          final stat = await FileStat.stat(resolved);
           return ToolResult(
             callId: '',
             content: jsonEncode({
               'path': resolved,
               'type': type == FileSystemEntityType.directory ? 'dir' : 'file',
               if (type == FileSystemEntityType.file)
-                'size': File(resolved).lengthSync(),
+                'size': await File(resolved).length(),
               'modified': stat.modified.toIso8601String(),
             }),
             isError: false,
           );
         case 'preview':
-          final type =
-              FileSystemEntity.typeSync(resolved, followLinks: true);
+          final type = await FileSystemEntity.type(resolved, followLinks: true);
           if (type != FileSystemEntityType.file) {
             return _err('preview hanya untuk file');
           }
           final f = File(resolved);
-          final List<int> bytes;
-          if (f.lengthSync() > maxPreviewBytes) {
-            final raf = f.openSync();
-            try {
-              bytes = raf.readSync(maxPreviewBytes);
-            } finally {
-              raf.closeSync();
-            }
-          } else {
-            bytes = f.readAsBytesSync();
-          }
+          final fileLength = await f.length();
+          final bytes = await FileTextIO.readBytesPrefix(f, maxPreviewBytes);
           final lines = utf8.decode(bytes, allowMalformed: true).split('\n');
           final offset = ((args['offset'] as int?) ?? 0).clamp(0, lines.length);
           final limit = ((args['limit'] as int?) ?? 100).clamp(1, 1000);
@@ -162,7 +159,7 @@ class FileBrowserTool implements Tool {
               'path': resolved,
               'offset': offset,
               'total_lines': lines.length,
-              'truncated_bytes': f.lengthSync() > maxPreviewBytes,
+              'truncated_bytes': fileLength > maxPreviewBytes,
               'lines': slice,
             }),
             isError: false,
@@ -178,6 +175,10 @@ class FileBrowserTool implements Tool {
             if (results.length >= maxEntries) break;
             final rel = p.relative(e.path, from: resolved);
             if (rel.startsWith('..')) continue;
+            if (isSensitiveBasename(p.basename(rel)) ||
+                isRuntimeStatePath(rel)) {
+              continue;
+            }
             if (_globMatch(rel, pattern)) results.add(rel);
           }
           return ToolResult(

@@ -1544,6 +1544,8 @@ class TikoConfig {
     this.requireConfirm = const [
       'write_file',
       'patch_file',
+      'delete_file',
+      'move_copy',
       'shell',
       'http_request',
       'schedule_job',
@@ -3953,6 +3955,8 @@ class TikoConfig {
           : strList(security['require_confirm'], const [
               'write_file',
               'patch_file',
+              'delete_file',
+              'move_copy',
               'shell',
               'http_request',
               'schedule_job',

@@ -337,6 +337,44 @@ void main() {
     expect((files.single as Map)['changed'], isTrue);
   });
 
+  test('C4: move_copy dan delete_file mengisi kartu file berubah', () async {
+    final client = _FakeAgentApiClient()
+      ..streamHandler = (_) async* {
+        yield {'type': 'chat.status', 'state': 'running'};
+        yield {'type': 'chat.toolStart', 'name': 'move_copy'};
+        yield {
+          'type': 'chat.tool',
+          'name': 'move_copy',
+          'is_error': false,
+          'duration_ms': 5,
+          'src': 'old.txt',
+          'dest': 'new.txt',
+        };
+        yield {'type': 'chat.toolStart', 'name': 'delete_file'};
+        yield {
+          'type': 'chat.tool',
+          'name': 'delete_file',
+          'is_error': false,
+          'duration_ms': 5,
+          'path': 'obsolete.txt',
+        };
+        yield {'type': 'text', 'text': 'selesai'};
+        yield {'type': 'done'};
+      };
+    final controller = ChatController(HttpAgentRepository(client));
+    addTearDown(controller.dispose);
+
+    await controller.send('rapikan file');
+
+    final files = jsonDecode(controller.messages.last['files']!) as List;
+    expect(files, hasLength(3));
+    expect(files.every((file) => (file as Map)['changed'] == true), isTrue);
+    expect(
+      files.map((file) => (file as Map)['path']).toSet(),
+      containsAll(['old.txt', 'new.txt', 'obsolete.txt']),
+    );
+  });
+
   test('C4: stop() mengirim cancelTurn dan menandai strip jika busy',
       () async {
     final client = _FakeAgentApiClient()
