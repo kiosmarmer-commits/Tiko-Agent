@@ -1193,6 +1193,12 @@ Future<void> main(List<String> args) async {
     if (rt.config.apiTls) {
       tlsManager = await _setupTlsIfNeeded(rt);
     }
+    if (rt.config.apiMtls && tlsManager == null) {
+      stderr.writeln(
+          'warning: api.mtls=true tetapi api.tls non-aktif/gagal bootstrap; '
+          'enforcement mTLS tidak diaktifkan (fail-closed: HTTP tetap tanpa '
+          'klaim mTLS)');
+    }
     try {
       api = HttpApiServer(
         authToken: token,
@@ -1206,8 +1212,10 @@ Future<void> main(List<String> args) async {
           ...?_envAllowedHosts(),
         ],
         uiCookieLan: rt.config.apiUiCookieLan,
-        securityContext: tlsManager?.buildSecurityContext(),
+        securityContext: tlsManager
+            ?.buildSecurityContext(trustClientCerts: rt.config.apiMtls),
         tlsPort: tlsManager != null ? rt.config.apiTlsPort : 0,
+        requireMtls: tlsManager != null && rt.config.apiMtls,
         caCertProvider: tlsManager == null
             ? null
             : () async => tlsManager!.caCertPem(),
@@ -2399,6 +2407,7 @@ Future<void> main(List<String> args) async {
               'next_run': job.nextRun.toUtc().toIso8601String(),
               'last_run': job.lastRun?.toUtc().toIso8601String(),
               'delivery_state': job.deliveryState,
+              'dead_letter_run_id': job.deadLetterRunId,
               'paused': job.paused,
               'skill': job.skill,
               'last_status': job.lastStatus,
@@ -2528,6 +2537,38 @@ Future<void> main(List<String> args) async {
           if (job == null) return null;
           await rt.jobs.save();
           return job.toJson();
+        },
+        // docs/128 — DLQ scheduler: inspeksi payload gagal kirim, replay
+        // (runId/idempotency key sama) atau discard oleh operator.
+        deadLettersProvider: () async => [
+          for (final job in rt.jobs.deadLetters())
+            {
+              'job_id': job.id,
+              'run_id': job.deadLetterRunId,
+              'text': job.deadLetterText,
+              'at': job.deadLetterAt?.toUtc().toIso8601String(),
+              'error': job.deadLetterError,
+              'channel': job.channel,
+              'prompt': job.prompt,
+            },
+        ],
+        replayDeadLetter: (id) async {
+          try {
+            await rt.jobs.replayDeadLetter(id);
+          } on StateError catch (e) {
+            final message = '$e';
+            if (message.contains('pending delivery')) {
+              throw ApiRequestException(409, 'conflict', message);
+            }
+            throw ApiRequestException(404, 'not_found', message);
+          }
+        },
+        discardDeadLetter: (id) async {
+          try {
+            await rt.jobs.discardDeadLetter(id);
+          } on StateError catch (e) {
+            throw ApiRequestException(404, 'not_found', '$e');
+          }
         },
         securityProvider: () async {
           final snapshot = rt.securitySnapshot();

@@ -1630,6 +1630,7 @@ class TikoConfig {
     this.apiTlsPort = 8443,
     this.apiTlsCaDir = '',
     this.apiClientCerts = false,
+    this.apiMtls = false,
     this.enableImageGeneration = false,
     this.enableVideoGeneration = false,
     this.enableVision = false,
@@ -2551,6 +2552,13 @@ class TikoConfig {
   /// klien adalah operasi operator; endpoint tetap butuh auth + 501 bila
   /// off.
   final bool apiClientCerts;
+
+  /// docs/127 — enforcement mTLS pada listener HTTPS (`api.mtls`). Opt-in,
+  /// default false. Efektif hanya saat `api.tls` aktif: listener HTTPS
+  /// meminta sertifikat klien, request tanpa sertifikat ditolak 401, dan
+  /// listener HTTP plain dimatikan (fail-closed, tanpa bypass). Klien
+  /// wajib memakai sertifikat yang diterbitkan CA lokal (`api.client_certs`).
+  final bool apiMtls;
 
   static const knownProviderTypes = {
     'mock',
@@ -4132,6 +4140,7 @@ class TikoConfig {
         return value.isEmpty ? '' : value;
       }(),
       apiClientCerts: api['client_certs'] == true,
+      apiMtls: api['mtls'] == true,
       lspServers: lspServers,
       formatterRules: Map.unmodifiable(formatterRules),
       apiDiscovery: rawDiscovery == true,

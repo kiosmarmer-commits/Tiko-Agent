@@ -78,10 +78,20 @@ class LocalCaManager {
   }
 
   /// Konteks TLS untuk `HttpServer.bindSecure` (leaf + chain root).
-  SecurityContext buildSecurityContext() {
+  ///
+  /// docs/127 — [trustClientCerts] true menambahkan root CA ke trust store
+  /// konteks sehingga sertifikat klien yang diterbitkan [issueClientCert]
+  /// terverifikasi saat listener di-bind dengan
+  /// `requestClientCertificate: true` (enforcement mTLS di lapisan
+  /// `HttpApiServer.requireMtls`; `HttpServer.bindSecure` hanya bisa
+  /// *meminta* sertifikat, penolakan tanpa sertifikat dilakukan handler).
+  SecurityContext buildSecurityContext({bool trustClientCerts = false}) {
     final ctx = SecurityContext();
     ctx.useCertificateChain(_serverChain.path);
     ctx.usePrivateKey(_serverKey.path);
+    if (trustClientCerts) {
+      ctx.setTrustedCertificates(_caCrt.path);
+    }
     return ctx;
   }
 
@@ -249,9 +259,11 @@ class LocalCaManager {
   // ------------------------------------------------------------------
   // docs/84 — device auth proof-of-possession (PoP)
   //
-  // dart:io tidak mengekspos sertifikat peer pada HttpRequest (HTTP
-  // mTLS enforcement tertahan di dart-lang/sdk#23077), jadi verifikasi
-  // kepemilikan key privat klien dilakukan di lapisan API: perangkat
+  // docs/127 — enforcement mTLS di listener dilakukan lewat
+  // `HttpServer.bindSecure(requestClientCertificate: true)` +
+  // `HttpRequest.certificate` (tersedia di Dart 3.13+); verifikasi
+  // proof-of-possession di lapisan API tetap dipakai sebagai faktor
+  // autentikasi aplikasi (bukan pengganti mTLS): perangkat
   // meminta nonce sekali-pakai, menandatanganinya dengan key privat
   // klien (diterbitkan via [issueClientCert]), dan gateway memverifikasi
   // signature terhadap pubkey di clients/<slug>.crt. Nonce TTL pendek,

@@ -20,15 +20,16 @@ code dan test adalah bukti utama; tidak ada klaim `Implemented` tanpa bukti.
 | Remote connection settings | Implemented | Sudah ada pada **Settings → Connection**. HTTP plain non-loopback ditolak pada client dan form settings. |
 | AI governance draft | Implemented (draft); formal Partial | Risk/system/incident/evaluation ledgers, CLI/API, dan runbook di docs/126. Tidak ada klaim compliance atau monitoring produksi. |
 | Provider preset dan MCP health GUI | Implemented (source); Flutter verification pending | `providerConfig()` memakai dedicated presets endpoint dengan fallback snapshot; `pluginsTools()` merge health MCP saat admin refresh dengan fallback snapshot plugin. Test repository/API client/widget ditambahkan, tetapi belum dijalankan lokal tanpa Flutter SDK. |
-| TLS client mobileconfig GUI | Implemented (source); Flutter/device QA pending | `POST /v1/tls/clients/mobileconfig` dipanggil setelah konfirmasi; plist dikembalikan mentah dan hanya diunduh, tidak disimpan di state atau ditampilkan. Enforcement mTLS tetap Partial seperti tabel di bawah. |
+| TLS client mobileconfig GUI | Implemented (source); Flutter/device QA pending | `POST /v1/tls/clients/mobileconfig` dipanggil setelah konfirmasi; plist dikembalikan mentah dan hanya diunduh, tidak disimpan di state atau ditampilkan. Enforcement mTLS pada listener sudah implemented opt-in via `api.mtls` (docs/127). |
+| Scheduler DLQ API | Implemented (Dart) | `GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay`, `POST /v1/jobs/<id>/dead-letter/discard` di-wire ke `rt.jobs` (docs/128); test store + HTTP lulus. Belum ada kontrol DLQ di GUI Flutter. |
 
 ## 2. Batasan yang masih terbuka
 
 | Item | Status saat ini | Yang harus dilakukan berikutnya |
 |---|---|---|
 | A2UI bidirectional RPC di luar kontrak yang didukung | Not implemented | Definisikan kontrak RPC, autentikasi, validasi, dan test sebelum menambahkan route. |
-| Scheduler exactly-once dan DLQ | Not implemented; delivery at-least-once | Rancang idempotency boundary, recovery setelah crash, dan dead-letter store; jangan mengklaim exactly-once hanya dari retry. |
-| mTLS enforcement | Partial | Penerbitan sertifikat, PKCS#12, dan profil klien sudah ada beserta wiring GUI; gateway masih perlu mekanisme verifikasi peer certificate yang didukung platform. |
+| Scheduler exactly-once end-to-end | Not implemented; delivery at-least-once + DLQ | DLQ sudah implemented (docs/128): payload gagal kirim dipertahankan durabel dengan endpoint inspeksi/replay/discard. Exactly-once tetap tidak diklaim tanpa sink transaksional; replay memakai runId/idempotency key yang sama agar sink dengan dedup menolak duplikat. |
+| mTLS enforcement | Implemented (opt-in, Dart); device QA host-only | `api.mtls: true` (butuh `api.tls`): listener HTTPS meminta sertifikat klien, request tanpa sertifikat ditolak 401 `mtls_required`, HTTP plain dimatikan anti-bypass (docs/127). Round-trip sertifikat nyata lulus di `local_ca_mtls_test.dart`. CRL/OCSP dan QA perangkat nyata tetap di luar cakupan. |
 | Tree-sitter/full AST | Not implemented | AST-lite tetap heuristic; tambahkan parser dan golden corpus bila dibutuhkan. |
 | Native `llama_cpp` capabilities | Partial | FFI chat worker ada; embedding, tool calling, dan capability lain tidak boleh diklaim tanpa implementasi/test. |
 | Native wake-word dan host audio loop | Partial | Subprocess listener/VoiceLoop library ada; capture, playback, dan native engine host belum end-to-end. |

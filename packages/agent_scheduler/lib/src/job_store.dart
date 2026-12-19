@@ -33,6 +33,10 @@ class Job {
     this.lastDeliveryAt,
     this.deliveryError,
     this.deliveryState = 'none',
+    this.deadLetterRunId,
+    this.deadLetterText,
+    this.deadLetterAt,
+    this.deadLetterError,
     this.paused = false,
     this.skill,
     this.bot,
@@ -80,6 +84,16 @@ class Job {
   DateTime? lastDeliveryAt;
   String? deliveryError;
   String deliveryState = 'none'; // none | pending | delivered | failed
+
+  /// docs/128 — dead-letter queue (DLQ) untuk output yang gagal dikirim
+  /// permanen (retry habis atau duplicate_policy=review). Payload + runId
+  /// dipertahankan durabel agar operator bisa inspeksi, replay dengan
+  /// runId/idempotency key yang SAMA (sink dengan dedup menolak duplikat),
+  /// atau discard manual. Null = tidak ada dead letter.
+  String? deadLetterRunId;
+  String? deadLetterText;
+  DateTime? deadLetterAt;
+  String? deadLetterError;
 
   /// Hermes-parity P2: `pause/resume` eksplisit terpisah dari [enabled] —
   /// job berhenti dijadwalkan, tapi status enabled asli tetap terjaga.
@@ -143,6 +157,10 @@ class Job {
     'last_delivery_at': lastDeliveryAt?.toUtc().toIso8601String(),
     'delivery_error': deliveryError,
     'delivery_state': deliveryState,
+    'dead_letter_run_id': deadLetterRunId,
+    'dead_letter_text': deadLetterText,
+    'dead_letter_at': deadLetterAt?.toUtc().toIso8601String(),
+    'dead_letter_error': deadLetterError,
     'paused': paused,
     'skill': skill,
     if (bot != null) 'bot': bot,
@@ -217,6 +235,28 @@ class Job {
     if (deliveryState == 'pending' &&
         (rawDeliveryRunId == null || rawDeliveryRunId.isEmpty)) {
       throw const FormatException('pending delivery requires delivery_run_id');
+    }
+    final rawDeadLetterAt = m['dead_letter_at'];
+    final parsedDeadLetterAt = rawDeadLetterAt == null
+        ? null
+        : rawDeadLetterAt is String
+            ? DateTime.tryParse(rawDeadLetterAt)?.toUtc()
+            : null;
+    if (rawDeadLetterAt != null && parsedDeadLetterAt == null) {
+      throw const FormatException('invalid dead_letter_at');
+    }
+    final rawDeadLetterText = m['dead_letter_text'];
+    if (rawDeadLetterText != null && rawDeadLetterText is! String) {
+      throw const FormatException('invalid dead_letter_text');
+    }
+    final rawDeadLetterError = m['dead_letter_error'];
+    if (rawDeadLetterError != null && rawDeadLetterError is! String) {
+      throw const FormatException('invalid dead_letter_error');
+    }
+    final deadLetterRunId = m['dead_letter_run_id'] as String?;
+    if (deadLetterRunId != null &&
+        (deadLetterRunId.isEmpty || rawDeadLetterText == null)) {
+      throw const FormatException('dead letter requires run_id + text');
     }
     final paused = m['paused'];
     if (paused != null && paused is! bool) {
@@ -314,6 +354,10 @@ class Job {
       lastDeliveryAt: parsedLastDelivery,
       deliveryError: rawDeliveryError as String?,
       deliveryState: deliveryState,
+      deadLetterRunId: deadLetterRunId,
+      deadLetterText: rawDeadLetterText as String?,
+      deadLetterAt: parsedDeadLetterAt,
+      deadLetterError: rawDeadLetterError as String?,
       paused: paused ?? false,
       skill: skill,
       bot: bot,
@@ -1006,7 +1050,10 @@ class JobStore {
 
   /// Menyerah setelah retry habis. Giliran agent sendiri sudah sukses, jadi
   /// run dituntaskan dengan catatan delivery gagal yang durabel, bukan
-  /// di-replay (yang akan menduplikasi giliran agent).
+  /// di-replay (yang akan menduplikasi giliran agent). docs/128 — payload
+  /// output dipindah ke dead-letter queue (bukan dihapus) agar operator
+  /// bisa inspeksi/replay/discard lewat [replayDeadLetter] /
+  /// [discardDeadLetter].
   Future<void> failDeliveryPermanently(
     String id,
     String runId,
@@ -1021,11 +1068,68 @@ class JobStore {
     job
       ..pendingRunAt = null
       ..scheduledAt = null
+      ..deadLetterRunId = runId
+      ..deadLetterText = job.deliveryText
+      ..deadLetterAt = DateTime.now().toUtc()
+      ..deadLetterError = _capDeliveryError(error)
       ..deliveryRunId = null
       ..deliveryText = null
       ..deliveryNextAt = null
       ..deliveryState = 'failed'
       ..deliveryError = _capDeliveryError(error);
+    await save();
+  }
+
+  /// docs/128 — isi DLQ: job dengan output yang gagal dikirim permanen dan
+  /// menunggu tindakan operator (replay atau discard).
+  List<Job> deadLetters() => [
+    for (final job in _jobs.values)
+      if (job.deadLetterRunId != null) job,
+  ];
+
+  /// docs/128 — replay dead letter: output diantrekan ulang ke delivery loop
+  /// dengan runId yang SAMA, sehingga idempotency key
+  /// (`deliveryIdempotencyKey`) tetap stabil dan sink yang mendukung dedup
+  /// menolak duplikat. Bukan exactly-once end-to-end: tanpa sink transaksional
+  /// jendela duplikasi at-least-once tetap ada. Ditolak bila job sedang punya
+  /// delivery pending lain.
+  Future<void> replayDeadLetter(String id) async {
+    final job = _jobs[id];
+    if (job == null) throw StateError('unknown job $id');
+    final runId = job.deadLetterRunId;
+    if (runId == null) {
+      throw StateError('job $id has no dead letter');
+    }
+    if (job.deliveryRunId != null) {
+      throw StateError('job $id already has a pending delivery');
+    }
+    job
+      ..deliveryRunId = runId
+      ..deliveryText = job.deadLetterText
+      ..deliveryAttempts = 0
+      ..deliveryNextAt = DateTime.now().toUtc()
+      ..deliveryState = 'pending'
+      ..deliveryError = null
+      ..deadLetterRunId = null
+      ..deadLetterText = null
+      ..deadLetterAt = null
+      ..deadLetterError = null;
+    await save();
+  }
+
+  /// docs/128 — discard dead letter: operator memutuskan output dibuang.
+  /// Irreversible; job tetap berjalan normal pada jadwal berikutnya.
+  Future<void> discardDeadLetter(String id) async {
+    final job = _jobs[id];
+    if (job == null) throw StateError('unknown job $id');
+    if (job.deadLetterRunId == null) {
+      throw StateError('job $id has no dead letter');
+    }
+    job
+      ..deadLetterRunId = null
+      ..deadLetterText = null
+      ..deadLetterAt = null
+      ..deadLetterError = null;
     await save();
   }
 

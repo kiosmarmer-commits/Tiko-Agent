@@ -13,6 +13,17 @@ wajib.
 
 ### Added
 
+- **Enforcement mTLS opt-in dan scheduler DLQ (docs/127, docs/128)**: config
+  `api.mtls: true` (butuh `api.tls`) mem-bind listener HTTPS dengan
+  `requestClientCertificate: true`, menolak request tanpa sertifikat klien
+  (401 `mtls_required`), dan mematikan HTTP plain anti-bypass. Scheduler kini
+  memiliki dead-letter queue durabel: payload delivery gagal permanen
+  dipertahankan dengan endpoint `GET /v1/jobs/dead-letters`,
+  `POST /v1/jobs/<id>/dead-letter/replay` (runId/idempotency key sama), dan
+  `POST /v1/jobs/<id>/dead-letter/discard`. Exactly-once end-to-end tetap
+  tidak diklaim tanpa sink transaksional. Test round-trip sertifikat nyata
+  (openssl) dan test DLQ store/HTTP ditambahkan; dokumentasi docs/00, docs/05,
+  docs/63, docs/83, docs/84 diperbarui.
 - **Perbaikan wiring GUI lanjutan**: snapshot provider kini menggabungkan
   dedicated presets endpoint dengan fallback, snapshot plugin menggabungkan
   MCP health saat admin refresh dengan fallback, dan TLS Security memiliki

@@ -48,6 +48,7 @@ class HttpApiServer {
     this.uiCookieLan = false,
     this.securityContext,
     this.tlsPort = 0,
+    this.requireMtls = false,
     this.caCertProvider,
     this.tlsTrustInstaller,
     this.tlsStatusProvider,
@@ -188,6 +189,9 @@ class HttpApiServer {
     this.deleteJob,
     this.runJobNow,
     this.pauseJob,
+    this.deadLettersProvider,
+    this.replayDeadLetter,
+    this.discardDeadLetter,
     this.researchRunsProvider,
     this.researchRunGetter,
     this.researchStarter,
@@ -273,6 +277,14 @@ class HttpApiServer {
 
   /// docs/82 — port listener HTTPS (0 = mati walau [securityContext] ada).
   final int tlsPort;
+
+  /// docs/127 — enforcement mTLS fail-closed: listener HTTPS di-bind dengan
+  /// `requestClientCertificate: true`, setiap request tanpa sertifikat
+  /// klien ditolak 401, dan listener HTTP plain dimatikan supaya
+  /// enforcement tidak bisa di-bypass lewat port HTTP. Memerlukan
+  /// [securityContext] yang mempercayai CA penerbit sertifikat klien dan
+  /// [tlsPort] > 0; `start()` melempar [StateError] fail-closed bila tidak.
+  final bool requireMtls;
 
   /// docs/82 — penyedia PEM sertifikat root CA lokal untuk
   /// `GET /v1/tls/ca` (tanpa auth: dipakai justru SEBELUM CA dipercaya
@@ -1756,6 +1768,14 @@ class HttpApiServer {
   final Future<Map<String, dynamic>?> Function(String id, bool paused)?
   pauseJob;
 
+  /// docs/128 — dead-letter queue scheduler. Callback null membuat endpoint
+  /// terkait merespons 501 not_implemented. [replayDeadLetter] /
+  /// [discardDeadLetter] boleh melempar [ApiRequestException] untuk
+  /// menerjemahkan StateError store (404 tidak ada / 409 delivery pending).
+  final Future<List<Map<String, dynamic>>> Function()? deadLettersProvider;
+  final Future<void> Function(String id)? replayDeadLetter;
+  final Future<void> Function(String id)? discardDeadLetter;
+
   /// Security Center callback (GUI-P1-10). Callback null membuat endpoint
   /// terkait merespons 501 not_implemented.
   final Future<Map<String, dynamic>> Function()? securityProvider;
@@ -1819,11 +1839,26 @@ class HttpApiServer {
   final _idempotencyCache = <String, Future<Map<String, dynamic>>>{};
 
   Future<void> start() async {
-    _server = await HttpServer.bind(host, port);
-    _server!.listen(_handle);
+    // docs/127 — mTLS fail-closed: tanpa listener HTTPS yang meminta
+    // sertifikat klien, mode tidak boleh hidup (HTTP plain dimatikan
+    // agar tidak menjadi bypass).
+    if (requireMtls && (securityContext == null || tlsPort <= 0)) {
+      throw StateError(
+        'requireMtls memerlukan securityContext dan tlsPort > 0',
+      );
+    }
+    if (!requireMtls) {
+      _server = await HttpServer.bind(host, port);
+      _server!.listen(_handle);
+    }
     // docs/82 — listener HTTPS tambahan (handler sama, event stream sama).
     if (securityContext != null && tlsPort > 0) {
-      _tlsServer = await HttpServer.bindSecure(host, tlsPort, securityContext!);
+      _tlsServer = await HttpServer.bindSecure(
+        host,
+        tlsPort,
+        securityContext!,
+        requestClientCertificate: requireMtls,
+      );
       _tlsServer!.listen(_handle);
     }
     _eventSubscription = eventStream?.listen((event) {
@@ -2124,6 +2159,12 @@ class HttpApiServer {
   }
 
   Future<void> _handle(HttpRequest req) async {
+    // docs/127 — mTLS fail-closed: tanpa sertifikat klien, request ditolak
+    // sebelum host check/auth handler apa pun.
+    if (requireMtls && req.certificate == null) {
+      _error(req, 401, 'mtls_required', 'client certificate required');
+      return;
+    }
     // docs/81 — refresh cache alamat interface (TTL 60s, hampir gratis)
     // sebelum cek Host agar akses via IP LAN selalu terlihat.
     await _refreshOwnAddresses();
@@ -5496,6 +5537,49 @@ class HttpApiServer {
           return;
         }
         _json(req, await researchStarter!(body));
+      } else if (path == '/v1/jobs/dead-letters' && req.method == 'GET') {
+        // docs/128 — DLQ scheduler: output yang gagal dikirim permanen.
+        if (deadLettersProvider == null) {
+          _error(req, 501, 'not_implemented', 'scheduler not configured');
+          return;
+        }
+        _json(req, {'dead_letters': await deadLettersProvider!()});
+      } else if (path.startsWith('/v1/jobs/') &&
+          req.method == 'POST' &&
+          path.endsWith('/dead-letter/replay')) {
+        // docs/128 — replay dead letter dengan runId/idempotency key sama.
+        if (replayDeadLetter == null) {
+          _error(req, 501, 'not_implemented', 'scheduler not configured');
+          return;
+        }
+        final id = path.substring(
+          '/v1/jobs/'.length,
+          path.length - '/dead-letter/replay'.length,
+        );
+        if (id.isEmpty || id.contains('/')) {
+          _error(req, 400, 'invalid_request', 'invalid job id');
+          return;
+        }
+        await replayDeadLetter!(id);
+        _json(req, {'replayed': true});
+      } else if (path.startsWith('/v1/jobs/') &&
+          req.method == 'POST' &&
+          path.endsWith('/dead-letter/discard')) {
+        // docs/128 — discard dead letter (operator membuang output).
+        if (discardDeadLetter == null) {
+          _error(req, 501, 'not_implemented', 'scheduler not configured');
+          return;
+        }
+        final id = path.substring(
+          '/v1/jobs/'.length,
+          path.length - '/dead-letter/discard'.length,
+        );
+        if (id.isEmpty || id.contains('/')) {
+          _error(req, 400, 'invalid_request', 'invalid job id');
+          return;
+        }
+        await discardDeadLetter!(id);
+        _json(req, {'discarded': true});
       } else if (path == '/v1/jobs' && req.method == 'GET') {
         final jobs =
             await (jobsProvider?.call() ??
