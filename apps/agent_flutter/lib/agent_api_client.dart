@@ -381,13 +381,56 @@ class AgentApiClient {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
-  /// Task kanban (GUI-P1-01): read-only, sumber data identik dengan web UI.
+  /// Task kanban (GUI-P1-01), sumber data identik dengan web UI.
   Future<List<Map<String, dynamic>>> listTasks() async {
     final res = await _http.get(_u('/v1/tasks'), headers: _headers);
     _throwIf(res, 'tasks');
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     final list = json['tasks'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> addTask(String title) async {
+    final res = await _http.post(
+      _u('/v1/tasks'),
+      headers: _headers,
+      body: jsonEncode({'title': title, 'created_by': 'flutter'}),
+    );
+    _throwIf(res, 'add task');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return Map<String, dynamic>.from(json['task'] as Map);
+  }
+
+  Future<Map<String, dynamic>> taskAction(
+    String id,
+    String action, {
+    String? result,
+    String? claimer,
+  }) async {
+    if (!['claim', 'complete', 'fail'].contains(action)) {
+      throw ArgumentError.value(action, 'action');
+    }
+    final res = await _http.post(
+      _u('/v1/tasks/${Uri.encodeComponent(id)}/$action'),
+      headers: _headers,
+      body: jsonEncode({
+        if (result != null) 'result': result,
+        if (claimer != null) 'claimer': claimer,
+      }),
+    );
+    _throwIf(res, 'task $action');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return Map<String, dynamic>.from(json['task'] as Map);
+  }
+
+  Future<bool> deleteTask(String id) async {
+    final res = await _http.delete(
+      _u('/v1/tasks/${Uri.encodeComponent(id)}'),
+      headers: _headers,
+    );
+    _throwIf(res, 'delete task');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return json['ok'] == true;
   }
 
   /// Daftar file log (GUI-P1-02).

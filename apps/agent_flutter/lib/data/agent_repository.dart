@@ -42,6 +42,14 @@ abstract class AgentRepository {
   Future<Map<String, dynamic>?> decidePlan(String id, bool approve);
   Future<List<RuntimeEvent>> events();
   Future<List<TaskItem>> tasks();
+  Future<TaskItem> addTask(String title);
+  Future<TaskItem> taskAction(
+    String id,
+    String action, {
+    String? result,
+    String? claimer,
+  });
+  Future<bool> deleteTask(String id);
   Future<List<LogFileInfo>> logs();
   Future<LogFileContent> logContent(String name);
   Future<List<SkillItem>> skills();
@@ -506,6 +514,32 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<List<TaskItem>> tasks() async =>
       (await _guard(_client.listTasks)).map(TaskItem.fromMap).toList();
+
+  @override
+  Future<TaskItem> addTask(String title) async =>
+      TaskItem.fromMap(await _guard(() => _client.addTask(title)));
+
+  @override
+  Future<TaskItem> taskAction(
+    String id,
+    String action, {
+    String? result,
+    String? claimer,
+  }) async =>
+      TaskItem.fromMap(
+        await _guard(
+          () => _client.taskAction(
+            id,
+            action,
+            result: result,
+            claimer: claimer,
+          ),
+        ),
+      );
+
+  @override
+  Future<bool> deleteTask(String id) =>
+      _guard(() => _client.deleteTask(id));
 
   @override
   Future<List<LogFileInfo>> logs() async =>

@@ -88,6 +88,40 @@ class EmailGateway implements Gateway {
     );
   }
 
+  Future<void> sendFile({
+    required String to,
+    required String filePath,
+    String? caption,
+  }) async {
+    final file = File(filePath);
+    if (!await file.exists()) {
+      throw ArgumentError.value(filePath, 'filePath', 'file not found');
+    }
+    _validateMailbox(to, 'recipient');
+    _validateMailbox(from, 'sender');
+    if (toAllowlist.isNotEmpty && !toAllowlist.contains(to)) {
+      throw StateError('email: recipient not allowed');
+    }
+    final name = file.uri.pathSegments.isEmpty
+        ? 'attachment.bin'
+        : file.uri.pathSegments.last;
+    final safeName = name.replaceAll(RegExp(r'["\\\r\n]'), '_');
+    final subject = (caption == null || caption.trim().isEmpty)
+        ? safeName
+        : caption.trim();
+    if (subject.contains(RegExp(r'[\x00-\x1F\x7F]')) ||
+        utf8.encode(subject).length > 998) {
+      throw ArgumentError.value(subject, 'subject', 'Invalid SMTP header value');
+    }
+    await _smtpSend(
+      to: to,
+      subject: subject,
+      body: caption ?? '',
+      attachmentPath: filePath,
+      attachmentName: safeName,
+    );
+  }
+
   /// Sanitasi idempotencyKey menjadi local-part Message-ID yang aman:
   /// header SMTP tidak boleh memuat karakter kontrol/spasi.
   static String _safeMessageIdKey(String key) {
@@ -114,6 +148,8 @@ class EmailGateway implements Gateway {
     required String subject,
     required String body,
     String idempotencyKey = '',
+    String? attachmentPath,
+    String? attachmentName,
   }) async {
     final hasUsername = username != null;
     final hasPassword = password != null;
@@ -264,7 +300,18 @@ class EmailGateway implements Gateway {
       // SMTP DATA uses CRLF regardless of the host platform. Dot-stuff every
       // body line that begins with '.', including the first line, without
       // relying on replacement-group syntax unsupported by String.replaceAll.
-      final normalizedBody = body
+      final boundary = attachmentPath == null
+          ? null
+          : '----=_Tiko_${DateTime.now().microsecondsSinceEpoch}';
+      final mimeBody = attachmentPath == null
+          ? body
+          : _mimeAttachmentBody(
+              body: body,
+              path: attachmentPath,
+              name: attachmentName ?? 'attachment.bin',
+              boundary: boundary!,
+            );
+      final normalizedBody = mimeBody
           .replaceAll('\r\n', '\n')
           .replaceAll('\r', '\n');
       final stuffedBody = normalizedBody.replaceAllMapped(
@@ -283,7 +330,9 @@ class EmailGateway implements Gateway {
         'Subject: $subject',
         if (safeKey.isNotEmpty) 'Message-ID: <$safeKey@tiko-agent>',
         'MIME-Version: 1.0',
-        'Content-Type: text/plain; charset=utf-8',
+        boundary == null
+            ? 'Content-Type: text/plain; charset=utf-8'
+            : 'Content-Type: multipart/mixed; boundary="$boundary"',
         '',
         ...stuffedBody.split('\n'),
         '.',
@@ -309,6 +358,37 @@ class EmailGateway implements Gateway {
         await responseStream.cancel().timeout(responseTimeout);
       } catch (_) {} // best-effort
     }
+  }
+
+  String _mimeAttachmentBody({
+    required String body,
+    required String path,
+    required String name,
+    required String boundary,
+  }) {
+    final encoded = base64Encode(File(path).readAsBytesSync());
+    final wrapped = encoded.isEmpty
+        ? ''
+        : encoded
+            .replaceAllMapped(
+              RegExp(r'.{1,76}'),
+              (match) => '${match.group(0)}\r\n',
+            )
+            .trimRight();
+    return [
+      '--$boundary',
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      body,
+      '--$boundary',
+      'Content-Type: application/octet-stream',
+      'Content-Transfer-Encoding: base64',
+      'Content-Disposition: attachment; filename="$name"',
+      '',
+      wrapped,
+      '--$boundary--',
+      '',
+    ].join('\r\n');
   }
 
   StreamIterator<String> _smtpResponseLines(Socket socket) =>

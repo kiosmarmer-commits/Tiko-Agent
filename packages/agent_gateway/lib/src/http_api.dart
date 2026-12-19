@@ -88,6 +88,7 @@ class HttpApiServer {
     this.webhookEndpoint,
     this.skillApi,
     this.tasksProvider,
+    this.taskMutator,
     this.missionExecutor,
     this.missionScanner,
     this.missionAutopilotSnapshot,
@@ -1383,6 +1384,12 @@ class HttpApiServer {
 
   /// Agent manager callbacks (P2-05): kanban tasks, log files, log content.
   final Future<List<Map<String, dynamic>>> Function()? tasksProvider;
+  final Future<Map<String, dynamic>?> Function(
+    String action,
+    String? taskId,
+    Map<String, dynamic> body,
+  )?
+  taskMutator;
 
   /// F17 — eksekusi misi otonom: klaim satu kartu misi backlog dan
   /// kerjakan end-to-end. Null → endpoint 501 not_implemented.
@@ -2037,7 +2044,7 @@ class HttpApiServer {
     if (hostname.isEmpty) return false;
     const loopback = {'127.0.0.1', 'localhost', '::1', '[::1]'};
     if (loopback.contains(hostname)) return true;
-    if (hostname == this.host.toLowerCase()) return true;
+    if (hostname == host.toLowerCase()) return true;
     if (_allowedHostSet.contains(hostname)) return true;
     if (!_isLoopbackBind) return _ownAddressesCache.contains(hostname);
     return false;
@@ -2888,6 +2895,107 @@ class HttpApiServer {
             await (tasksProvider?.call() ??
                 Future.value(<Map<String, dynamic>>[]));
         _json(req, {'tasks': tasks});
+      } else if (path == '/v1/tasks' && req.method == 'POST') {
+        final mutator = taskMutator;
+        if (mutator == null) {
+          _error(req, 501, 'not_implemented', 'task mutator not configured');
+          return;
+        }
+        Map<String, dynamic> body;
+        try {
+          final decoded = jsonDecode(await utf8.decoder.bind(req).join());
+          if (decoded is! Map<String, dynamic>) {
+            throw const FormatException('body harus JSON object');
+          }
+          body = decoded;
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        } catch (e) {
+          _error(req, 400, 'invalid_request', 'body JSON tidak valid: $e');
+          return;
+        }
+        if (body['title'] is! String ||
+            (body['title'] as String).trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'title wajib diisi');
+          return;
+        }
+        if (body.containsKey('created_by') && body['created_by'] is! String) {
+          _error(req, 400, 'invalid_request', 'created_by harus string');
+          return;
+        }
+        final result = await mutator('add', null, body);
+        if (result == null) {
+          _error(req, 409, 'conflict', 'task could not be created');
+          return;
+        }
+        req.response.statusCode = 201;
+        _json(req, {'ok': true, 'task': result});
+      } else if (path.startsWith('/v1/tasks/') &&
+          (req.method == 'POST' || req.method == 'DELETE')) {
+        final mutator = taskMutator;
+        if (mutator == null) {
+          _error(req, 501, 'not_implemented', 'task mutator not configured');
+          return;
+        }
+        final segments = path.substring('/v1/tasks/'.length).split('/');
+        final action = req.method == 'DELETE'
+            ? (segments.length == 1 ? 'delete' : null)
+            : (segments.length == 2 &&
+                      ['claim', 'complete', 'fail'].contains(segments[1])
+                  ? segments[1]
+                  : null);
+        if (action == null || segments[0].isEmpty) {
+          _error(req, 400, 'invalid_request', 'invalid task path');
+          return;
+        }
+        final id = Uri.decodeComponent(segments[0]);
+        if (!RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(id)) {
+          _error(req, 400, 'invalid_request', 'invalid task id');
+          return;
+        }
+        Map<String, dynamic> body = <String, dynamic>{};
+        if (req.method == 'POST') {
+          try {
+            final raw = await utf8.decoder.bind(req).join();
+            if (raw.trim().isNotEmpty) {
+              final decoded = jsonDecode(raw);
+              if (decoded is! Map<String, dynamic>) {
+                throw const FormatException('body harus JSON object');
+              }
+              body = decoded;
+            }
+          } on FormatException catch (e) {
+            _error(req, 400, 'invalid_request', '$e');
+            return;
+          } catch (e) {
+            _error(req, 400, 'invalid_request', 'body JSON tidak valid: $e');
+            return;
+          }
+          for (final key in ['result', 'claimer']) {
+            if (body.containsKey(key) && body[key] is! String) {
+              _error(req, 400, 'invalid_request', '$key harus string');
+              return;
+            }
+          }
+        }
+        final result = await mutator(action, id, body);
+        if (result == null ||
+            (action == 'delete' && result['deleted'] != true)) {
+          _error(
+            req,
+            action == 'delete' ? 404 : 409,
+            action == 'delete' ? 'not_found' : 'conflict',
+            action == 'delete'
+                ? 'task not found'
+                : 'task transition is not allowed',
+          );
+          return;
+        }
+        _json(
+          req,
+          action == 'delete' ? {'ok': true} : {'ok': true, 'task': result},
+        );
       } else if (path == '/v1/mission/execute' && req.method == 'POST') {
         if (missionExecutor == null) {
           _error(
@@ -3442,10 +3550,27 @@ class HttpApiServer {
           _error(req, 501, 'not_implemented', 'a2ui surfaces not configured');
           return;
         }
-        final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
-                as Map<String, dynamic>;
-        final doc = await creator(body);
+        Map<String, dynamic> body;
+        try {
+          final decoded = jsonDecode(await utf8.decoder.bind(req).join());
+          if (decoded is! Map<String, dynamic>) {
+            throw const FormatException('body harus JSON object');
+          }
+          body = decoded;
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        } catch (e) {
+          _error(req, 400, 'invalid_request', 'body JSON tidak valid: $e');
+          return;
+        }
+        final Map<String, dynamic> doc;
+        try {
+          doc = await creator(body);
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', e.message);
+          return;
+        }
         req.response.statusCode = doc['exists'] == true ? 200 : 201;
         _json(req, doc);
       } else if (path == '/v1/surfaces/catalogs' && req.method == 'GET') {

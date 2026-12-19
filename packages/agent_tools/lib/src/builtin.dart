@@ -49,6 +49,9 @@ List<Tool> createBuiltinTools({
   VideoProvider? videoProvider,
   bool enableVideoGeneration = false,
   bool enableVision = false,
+  LlmProvider? visionProvider,
+  String? visionModel,
+  Future<List<String>> Function()? visionModelLister,
   bool enableContextFiles = true,
   bool enableContextReferences = true,
   bool enableCodeExecution = false,
@@ -169,7 +172,16 @@ List<Tool> createBuiltinTools({
         apiKey: falApiKey,
         outputDirectory: p.join(root, 'videos'),
       ),
-    if (enableVision && openaiApiKey != null)
+    if (enableVision &&
+        visionProvider != null &&
+        visionProvider.capabilities.vision)
+      ...VisionToolFactory.createForLlm(
+        visionProvider,
+        model: visionModel,
+        modelLister: visionModelLister,
+        outputDirectory: p.join(root, 'vision_cache'),
+      )
+    else if (enableVision && openaiApiKey != null)
       ...VisionToolFactory.create(
         provider: 'openai',
         apiKey: openaiApiKey,

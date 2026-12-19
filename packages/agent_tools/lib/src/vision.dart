@@ -534,6 +534,166 @@ class OpenAIVisionProvider implements VisionProviderInterface {
   }
 }
 
+class LlmVisionProvider implements VisionProviderInterface {
+  LlmVisionProvider(
+    this.llm, {
+    this.model,
+    this.modelLister,
+  });
+
+  final LlmProvider llm;
+  final String? model;
+  final Future<List<String>> Function()? modelLister;
+
+  @override
+  String get name => llm.id;
+
+  @override
+  Future<VisionResult> analyzeImage({
+    required Uint8List imageBytes,
+    String? prompt,
+    String? model,
+  }) async {
+    try {
+      final text = await _complete(
+        prompt ?? 'Describe this image in detail',
+        imageBytes,
+        model,
+      );
+      return VisionResult(
+        success: true,
+        description: text,
+        model: model ?? this.model,
+        provider: name,
+      );
+    } catch (e) {
+      return VisionResult(
+        success: false,
+        error: 'Vision provider $name gagal: $e',
+        model: model ?? this.model,
+        provider: name,
+      );
+    }
+  }
+
+  @override
+  Future<OcrResult> extractText({
+    required Uint8List imageBytes,
+    String? model,
+    String? language,
+  }) async {
+    try {
+      final text = await _complete(
+        'Extract all text from this image. Return only the text without any '
+        'description or commentary.'
+        '${language == null || language.isEmpty ? '' : ' Language: $language.'}',
+        imageBytes,
+        model,
+      );
+      return OcrResult(
+        success: true,
+        text: text,
+        language: language,
+        model: model ?? this.model,
+        provider: name,
+      );
+    } catch (e) {
+      return OcrResult(
+        success: false,
+        error: 'OCR provider $name gagal: $e',
+        language: language,
+        model: model ?? this.model,
+        provider: name,
+      );
+    }
+  }
+
+  @override
+  Future<VisionResult> describeImage(
+    Uint8List imageBytes, {
+    String? model,
+  }) =>
+      analyzeImage(
+        imageBytes: imageBytes,
+        prompt:
+            'Describe this image in detail including objects, colors, and any text.',
+        model: model,
+      );
+
+  @override
+  Future<List<String>> listModels() async {
+    final lister = modelLister;
+    if (lister != null) return lister();
+    final configured = model;
+    return configured == null ? const [] : [configured];
+  }
+
+  Future<String> _complete(
+    String prompt,
+    Uint8List imageBytes,
+    String? requestedModel,
+  ) async {
+    if (!llm.capabilities.vision) {
+      throw StateError('provider $name tidak memiliki capability vision');
+    }
+    final buffer = StringBuffer();
+    await for (final event in llm.chat(
+      ChatRequest(
+        messages: [
+          ChatMessage(
+            role: 'user',
+            content: prompt,
+            images: [
+              ChatImage(
+                base64: base64Encode(imageBytes),
+                mime: _imageMime(imageBytes),
+              ),
+            ],
+          ),
+        ],
+        model: requestedModel ?? model,
+        stream: false,
+      ),
+    )) {
+      if (event is LlmTextDelta) buffer.write(event.delta);
+      if (event is LlmError) throw StateError(event.message);
+    }
+    final text = buffer.toString().trim();
+    if (text.isEmpty) {
+      throw StateError('provider $name mengembalikan teks kosong');
+    }
+    return text;
+  }
+
+  String _imageMime(Uint8List bytes) {
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4e &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length > 6 &&
+        bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46) {
+      return 'image/gif';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    return 'image/jpeg';
+  }
+}
+
 /// Tool for vision capabilities (image analysis, OCR, description)
 class VisionTool implements Tool {
   VisionTool({
@@ -907,5 +1067,34 @@ class VisionToolFactory {
     }
 
     throw ArgumentError('Unsupported provider: $provider');
+  }
+
+  static List<Tool> createForLlm(
+    LlmProvider llm, {
+    String? model,
+    Future<List<String>> Function()? modelLister,
+    String? outputDirectory,
+  }) {
+    final visionProvider = LlmVisionProvider(
+      llm,
+      model: model,
+      modelLister: modelLister,
+    );
+    final config = VisionConfig(
+      defaultProvider: llm.id,
+      imageCacheDirectory: outputDirectory ?? 'vision_cache',
+    );
+    final visionTool = VisionTool(
+      provider: visionProvider,
+      config: config,
+      outputDirectory: outputDirectory,
+    );
+    return [
+      visionTool,
+      ImagePasteTool(
+        visionTool: visionTool,
+        outputDirectory: outputDirectory,
+      ),
+    ];
   }
 }

@@ -983,9 +983,19 @@ class MlxConvertTool implements Tool {
       final base = modelRaw.split('/').last.replaceAll(RegExp(r'\.gguf$'), '');
       outputArg = p.join(ctx.workspacePath, '$base.gguf');
     }
-    final looksLikePath =
-        modelRaw.contains('/') || modelRaw.endsWith('.mlx') || modelRaw.contains('.');
-    if (looksLikePath) {
+    final explicitPath = p.isAbsolute(modelRaw) ||
+        modelRaw.startsWith('./') ||
+        modelRaw.startsWith('../') ||
+        modelRaw.contains('\\') ||
+        RegExp(r'\.(mlx|gguf|safetensors|bin|pt|pth|onnx)$',
+                caseSensitive: false)
+            .hasMatch(modelRaw);
+    final candidate = explicitPath || modelRaw.contains('/')
+        ? PathSafety.resolveInRoot(ctx.workspacePath, modelRaw)
+        : null;
+    final existingWorkspacePath = candidate != null &&
+        (File(candidate).existsSync() || Directory(candidate).existsSync());
+    if (explicitPath || existingWorkspacePath) {
       final resolved = PathSafety.resolveInRoot(ctx.workspacePath, modelRaw);
       if (resolved == null) {
         return const ToolResult(
@@ -995,7 +1005,11 @@ class MlxConvertTool implements Tool {
       }
       modelArg = resolved;
     } else {
-      modelArg = modelRaw;
+      modelArg = modelRaw.startsWith('hf:') ? modelRaw.substring(3) : modelRaw;
+      if (modelArg.isEmpty) {
+        return const ToolResult(
+            callId: '', content: 'error: model wajib', isError: true);
+      }
     }
 
     final ProcessResult proc;

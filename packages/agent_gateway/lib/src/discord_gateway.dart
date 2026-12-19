@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'stt.dart';
 import 'tts.dart';
 
 /// Discord gateway: webhook outbound + Bot Gateway WebSocket inbound (AGD-05).
@@ -15,6 +16,7 @@ class DiscordGateway implements Gateway {
     this.allowedUserIds = const {},
     this.applicationId,
     this.registerSlash = true,
+    this.stt,
     this.tts,
     this.replyVoice = false,
     this.replyVoiceMaxChars = 1000,
@@ -26,6 +28,7 @@ class DiscordGateway implements Gateway {
   final Set<String> allowedUserIds;
   final String? applicationId;
   final bool registerSlash;
+  final SttClient? stt;
 
   /// Balasan suara per-channel (docs/86, docs/89) — provider TTS opsional.
   /// Null = audio reply off (perilaku lama: balasan selalu teks).
@@ -113,7 +116,7 @@ class DiscordGateway implements Gateway {
               _registerSlashCommands();
             }
           } else if (t == 'MESSAGE_CREATE') {
-            _onMessageCreate(d as Map<String, dynamic>);
+            unawaited(_onMessageCreate(d as Map<String, dynamic>));
           } else if (t == 'INTERACTION_CREATE') {
             _onInteraction(d as Map<String, dynamic>);
           }
@@ -176,14 +179,15 @@ class DiscordGateway implements Gateway {
   /// docs/89 — pemroses dispatch `MESSAGE_CREATE`. Publik agar test bisa
   /// mensimulasikan event gateway tanpa WebSocket sungguhan; dipanggil
   /// `_onEvent` untuk `t == 'MESSAGE_CREATE'`.
-  void handleMessageCreate(Map<String, dynamic> d) => _onMessageCreate(d);
+  Future<void> handleMessageCreate(Map<String, dynamic> d) =>
+      _onMessageCreate(d);
 
-  void _onMessageCreate(Map<String, dynamic> d) {
+  Future<void> _onMessageCreate(Map<String, dynamic> d) async {
     if (d['author'] is Map && (d['author'] as Map)['bot'] == true) return;
     final author = d['author'] as Map<String, dynamic>? ?? {};
     final uid = '${author['id']}';
     if (allowedUserIds.isNotEmpty && !allowedUserIds.contains(uid)) return;
-    final content = d['content'] as String? ?? '';
+    var content = d['content'] as String? ?? '';
     final channelId = '${d['channel_id']}';
     // docs/89 — deteksi pesan suara: attachment dengan content_type
     // audio/* (Discord voice note) SEBELUM filter content kosong, karena
@@ -199,6 +203,22 @@ class DiscordGateway implements Gateway {
     } else if (content.isNotEmpty) {
       rememberVoiceChat(channelId, false);
     }
+    if (content.isEmpty && hasVoice && stt != null) {
+      for (final attachment in attachments) {
+        if (attachment is! Map ||
+            !(attachment['content_type']?.toString() ?? '')
+                .startsWith('audio/')) {
+          continue;
+        }
+        final url = attachment['url']?.toString() ?? '';
+        if (url.isEmpty) continue;
+        final transcript = (await _downloadAndStt(url))?.trim() ?? '';
+        if (transcript.isNotEmpty) {
+          content = transcript;
+          break;
+        }
+      }
+    }
     if (content.isEmpty) return;
     _inbound.add(
       InboundMessage(
@@ -213,6 +233,52 @@ class DiscordGateway implements Gateway {
         },
       ),
     );
+  }
+
+  Future<String?> _downloadAndStt(String url) async {
+    final transcriber = stt;
+    if (transcriber == null) return null;
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !{'cdn.discordapp.com', 'media.discordapp.net'}.contains(uri.host)) {
+      return null;
+    }
+    final client = _client ?? http.Client();
+    Directory? temp;
+    try {
+      final headers = <String, String>{
+        if (botToken != null && botToken!.isNotEmpty)
+          'Authorization': 'Bot $botToken',
+      };
+      final response = await client
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode != 200 ||
+          response.bodyBytes.length > 25 * 1024 * 1024) {
+        return null;
+      }
+      temp = await Directory.systemTemp.createTemp('tiko-discord-stt-');
+      final name = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
+      final dot = name.lastIndexOf('.');
+      final rawExtension = dot >= 0 ? name.substring(dot) : '';
+      final extension = RegExp(r'^\.[A-Za-z0-9]{1,10}$')
+              .hasMatch(rawExtension)
+          ? rawExtension
+          : '.audio';
+      final file = File('${temp.path}/audio$extension');
+      await file.writeAsBytes(response.bodyBytes, flush: true);
+      return await transcriber.transcribeFile(file.path);
+    } catch (_) {
+      return null;
+    } finally {
+      if (temp != null) {
+        try {
+          await temp.delete(recursive: true);
+        } catch (_) {} // best-effort: cleanup direktori temporer
+      }
+      if (_client == null) client.close();
+    }
   }
 
   void _onDone() {

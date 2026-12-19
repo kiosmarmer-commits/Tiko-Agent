@@ -1509,6 +1509,23 @@ class TikoRuntime {
         : FormatterEngine(cfg.formatterRules);
     final afterEdit = makeAfterEditHook(lsp: lspMgr, formatter: fmtEngine);
     final todoStore = TodoStore();
+    final visionEntries = providers.entries
+        .where((entry) => entry.value.capabilities.vision)
+        .toList();
+    final visionEntry = visionEntries.isEmpty
+        ? null
+        : visionEntries.firstWhere(
+            (entry) => entry.key == cfg.defaultProvider,
+            orElse: () => visionEntries.first,
+          );
+    final visionLlm = visionEntry?.value;
+    final visionModel = visionEntry == null
+        ? null
+        : cfg.providers[visionEntry.key]?.model;
+    Future<List<String>> Function()? visionModelLister;
+    if (visionLlm is ModelDiscovery) {
+      visionModelLister = (visionLlm as ModelDiscovery).discoverModels;
+    }
 
     final registry = ToolRegistry()
       ..registerAll(createBuiltinTools(
@@ -1531,6 +1548,9 @@ class TikoRuntime {
         enableVideoGeneration: cfg.enableVideoGeneration,
         videoProvider: videoRouter,
         enableVision: cfg.enableVision,
+        visionProvider: visionLlm,
+        visionModel: visionModel,
+        visionModelLister: visionModelLister,
         imageProvider: imageRouter,
       ))
       ..register(MemorySearchTool(memory))
@@ -2371,11 +2391,24 @@ class TikoRuntime {
     // `voice.stt_api_key` (env:VAR); kosong → tool tetap terdaftar tapi
     // menolak fail-closed saat dipakai (error jelas, tanpa panggilan senyap).
     if (cfg.voice.sttProvider.isNotEmpty && rt.registry.get('speech_stt') == null) {
+      final sttApiKey =
+          TikoConfig.resolveSecretRef(cfg.voice.sttApiKeyRef, env: effectiveEnv) ??
+              '';
+      final sttClient = gateway.SttClient.fromEnvironment(
+        effectiveEnv,
+        provider: cfg.voice.sttProvider,
+        apiKey: sttApiKey,
+        baseUrl: cfg.voice.sttBaseUrl,
+        model: cfg.voice.sttModel,
+      );
       rt.registry.register(SpeechSttTool(
         baseUrl: cfg.voice.sttBaseUrl,
         model: cfg.voice.sttModel,
-        apiKey:
-            TikoConfig.resolveSecretRef(cfg.voice.sttApiKeyRef, env: effectiveEnv) ?? '',
+        apiKey: sttApiKey,
+        transcriber: sttClient.hasActiveProvider
+            ? sttClient.transcribeFile
+            : null,
+        provider: cfg.voice.sttProvider,
       ));
     }
     // Meta Catalog (docs/73 jalur A): tool `meta_catalog` hanya terdaftar

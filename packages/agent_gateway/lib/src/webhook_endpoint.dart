@@ -211,7 +211,7 @@ class WebhookEndpoint {
       return;
     }
     var accepted = 0;
-    for (final m in gateway.parseWebhook(raw)) {
+    for (final m in await gateway.parseWebhookWithStt(raw)) {
       await onMessage(
         InboundMessage(
           channel: 'whatsapp',

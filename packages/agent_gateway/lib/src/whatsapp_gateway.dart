@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'stt.dart';
 import 'tts.dart';
 
 /// FR-07 (Multi-Platform Gateway): WhatsApp Business Cloud API (Meta).
@@ -25,6 +27,7 @@ class WhatsAppGateway {
     this.apiVersion = 'v20.0',
     this.client,
     this.signatureVerifier,
+    this.stt,
     this.tts,
     this.replyVoice = false,
     this.replyVoiceMaxChars = 1000,
@@ -38,6 +41,7 @@ class WhatsAppGateway {
 
   /// `f(rawBody, headerValue) -> bool`; validates X-Hub-Signature-256.
   final bool Function(String rawBody, String headerValue)? signatureVerifier;
+  final SttClient? stt;
 
   /// Balasan suara per-channel (docs/86, docs/89) — provider TTS opsional.
   /// Null = audio reply off (perilaku lama: balasan selalu teks).
@@ -198,7 +202,10 @@ class WhatsAppGateway {
 
   /// Extracts inbound text messages from a webhook payload.
   /// Returns records: {from, text, messageId, timestamp}.
-  List<Map<String, String>> parseWebhook(String rawJson) {
+  List<Map<String, String>> parseWebhook(
+    String rawJson, {
+    bool includeVoice = false,
+  }) {
     final out = <Map<String, String>>[];
     dynamic map;
     try {
@@ -223,15 +230,31 @@ class WhatsAppGateway {
           if (m is! Map) continue;
           final from = m['from']?.toString() ?? '';
           final mtype = m['type']?.toString() ?? '';
-          // docs/89 — pesan suara/audio: catat di LRU agar balasan berikutnya
-          // bisa dikirim sebagai audio bila knob aktif (terlepas dari hasil
-          // transkripsi — WhatsApp voice belum punya jalur STT di host).
-          if (from.isNotEmpty && (mtype == 'voice' || mtype == 'audio')) {
-            rememberVoiceChat(from, true);
-          }
-          if (mtype != 'text') continue;
           final id = m['id']?.toString() ?? '';
           final ts = m['timestamp']?.toString() ?? '';
+          if (mtype == 'voice' || mtype == 'audio') {
+            if (from.isNotEmpty) {
+              rememberVoiceChat(from, true);
+              if (includeVoice) {
+                final media = m[mtype];
+                final mediaId = media is Map
+                    ? (media['id']?.toString() ?? '')
+                    : '';
+                if (mediaId.isNotEmpty) {
+                  out.add({
+                    'from': from,
+                    'text': '',
+                    'messageId': id,
+                    'timestamp': ts,
+                    'mediaId': mediaId,
+                    'mediaType': mtype,
+                  });
+                }
+              }
+            }
+            continue;
+          }
+          if (mtype != 'text') continue;
           final text = m['text'] is Map
               ? (m['text']['body']?.toString() ?? '')
               : '';
@@ -248,5 +271,98 @@ class WhatsAppGateway {
       }
     }
     return out;
+  }
+
+  Future<List<Map<String, String>>> parseWebhookWithStt(
+    String rawJson,
+  ) async {
+    final transcriber = stt;
+    final records = parseWebhook(rawJson, includeVoice: transcriber != null);
+    if (transcriber == null) return records;
+    final out = <Map<String, String>>[];
+    for (final record in records) {
+      final mediaId = record['mediaId'];
+      if (mediaId == null) {
+        out.add(record);
+        continue;
+      }
+      final text = (await _transcribeMedia(mediaId))?.trim() ?? '';
+      if (text.isNotEmpty) {
+        out.add({...record, 'text': text});
+      }
+    }
+    return out;
+  }
+
+  Future<String?> _transcribeMedia(String mediaId) async {
+    final transcriber = stt;
+    if (transcriber == null || mediaId.isEmpty) return null;
+    final client = this.client ?? http.Client();
+    Directory? temp;
+    try {
+      final metadataResponse = await client
+          .get(
+            Uri.parse(
+              'https://graph.facebook.com/$apiVersion/$mediaId',
+            ),
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
+          .timeout(const Duration(seconds: 30));
+      if (metadataResponse.statusCode != 200) return null;
+      final metadata = jsonDecode(metadataResponse.body);
+      if (metadata is! Map) return null;
+      final downloadUrl = metadata['url']?.toString() ?? '';
+      final uri = Uri.tryParse(downloadUrl);
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          !{'graph.facebook.com', 'lookaside.fbsbx.com'}.contains(uri.host)) {
+        return null;
+      }
+      final audioResponse = await client
+          .get(
+            uri,
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
+          .timeout(const Duration(seconds: 60));
+      if (audioResponse.statusCode != 200 ||
+          audioResponse.bodyBytes.length > 25 * 1024 * 1024) {
+        return null;
+      }
+      temp = await Directory.systemTemp.createTemp('tiko-wa-stt-');
+      final mime = metadata['mime_type']?.toString() ?? '';
+      final file = File('${temp.path}/audio${_audioExtension(mime)}');
+      await file.writeAsBytes(audioResponse.bodyBytes, flush: true);
+      return await transcriber.transcribeFile(file.path);
+    } catch (_) {
+      return null;
+    } finally {
+      if (temp != null) {
+        try {
+          await temp.delete(recursive: true);
+        } catch (_) {} // best-effort: cleanup direktori temporer
+      }
+      if (this.client == null) client.close();
+    }
+  }
+
+  String _audioExtension(String mime) {
+    switch (mime.split(';').first.trim().toLowerCase()) {
+      case 'audio/ogg':
+      case 'audio/opus':
+        return '.ogg';
+      case 'audio/mpeg':
+      case 'audio/mp3':
+        return '.mp3';
+      case 'audio/mp4':
+      case 'audio/x-m4a':
+        return '.m4a';
+      case 'audio/wav':
+      case 'audio/x-wav':
+        return '.wav';
+      case 'audio/webm':
+        return '.webm';
+      default:
+        return '.audio';
+    }
   }
 }

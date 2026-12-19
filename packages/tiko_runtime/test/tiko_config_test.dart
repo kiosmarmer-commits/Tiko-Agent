@@ -1572,7 +1572,7 @@ providers:
 ''');
       expect(issuesOff, isEmpty);
       expect(off.voice.sttProvider, isEmpty);
-      expect(off.voice.sttBaseUrl, 'https://api.openai.com/v1');
+      expect(off.voice.sttBaseUrl, isEmpty);
       expect(off.voice.sttModel, 'whisper-1');
 
       final (on, issuesOn) = TikoConfig.parse('''

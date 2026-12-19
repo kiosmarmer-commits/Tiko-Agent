@@ -149,7 +149,7 @@ class RuntimeEvent {
       );
 }
 
-/// Task kanban (GUI-P1-01): read-only, sumber data identik dengan web UI.
+/// Task kanban (GUI-P1-01), sumber data identik dengan web UI.
 class TaskItem {
   const TaskItem({
     required this.id,

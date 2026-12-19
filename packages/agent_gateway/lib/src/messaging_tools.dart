@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
-import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import 'email_gateway.dart';
@@ -238,15 +237,18 @@ class SendMessageTool implements Tool {
   static bool _blank(String? v) => v == null || v.trim().isEmpty;
 }
 
-/// `send_file` — kirim file dari workspace via channel. Saat ini didukung:
-/// telegram (sendDocument multipart). Channel lain fail-closed jujur.
-/// Path dijail workspace; ukuran dibatasi 50 MB.
+/// `send_file` — kirim file dari workspace via channel yang mendukung
+/// attachment. Path dijail workspace; ukuran dibatasi 50 MB.
 class SendFileTool implements Tool {
-  SendFileTool({required this.workspaceRoot, Map<String, String>? env})
-      : _env = env;
+  SendFileTool({
+    required this.workspaceRoot,
+    Map<String, String>? env,
+    this.gateways = const {},
+  }) : _env = env;
 
   final String workspaceRoot;
   final Map<String, String>? _env;
+  final Map<String, MessagingGateway> gateways;
 
   Map<String, String> get env => _env ?? Platform.environment;
 
@@ -256,14 +258,22 @@ class SendFileTool implements Tool {
   ToolSpec get spec => const ToolSpec(
         name: 'send_file',
         description:
-            'Kirim file dari workspace ke channel. Saat ini hanya telegram '
-            '(sendDocument). Ukuran maks 50 MB; path dijail workspace.',
+            'Kirim file dari workspace ke telegram/discord/slack/whatsapp/'
+            'email/email_sendgrid yang mendukung attachment. Ukuran maks '
+            '50 MB; path dijail workspace.',
         inputSchema: {
           'type': 'object',
           'properties': {
             'channel': {
               'type': 'string',
-              'enum': ['telegram'],
+              'enum': [
+                'telegram',
+                'discord',
+                'slack',
+                'whatsapp',
+                'email',
+                'email_sendgrid',
+              ],
             },
             'chat_id': {'type': 'string'},
             'path': {'type': 'string', 'description': 'Path file relatif workspace.'},
@@ -287,66 +297,225 @@ class SendFileTool implements Tool {
         isError: true,
       );
     }
-    if (channel != 'telegram') {
-      return ToolResult(
-        callId: '',
-        content: 'kirim file via $channel belum didukung '
-            '(didukung: telegram) — fail-closed',
-        isError: true,
-      );
-    }
-    final token = env['TIKO_TELEGRAM_BOT_TOKEN'];
-    if (token == null || token.trim().isEmpty) {
-      return const ToolResult(
-        callId: '',
-        content: 'channel telegram tidak aktif: env TIKO_TELEGRAM_BOT_TOKEN '
-            'belum diset (fail-closed)',
-        isError: true,
-      );
-    }
     final resolved = _resolve(rel);
     if (resolved == null) {
       return ToolResult(
-          callId: '', content: 'error: path di luar workspace: $rel', isError: true);
+        callId: '',
+        content: 'error: path di luar workspace: $rel',
+        isError: true,
+      );
     }
-    final f = File(resolved);
-    if (!f.existsSync()) {
+    final file = File(resolved);
+    if (!file.existsSync()) {
       return ToolResult(
-          callId: '', content: 'error: file tidak ditemukan: $rel', isError: true);
+        callId: '',
+        content: 'error: file tidak ditemukan: $rel',
+        isError: true,
+      );
     }
-    if (f.lengthSync() > maxFileBytes) {
+    if (file.lengthSync() > maxFileBytes) {
       return const ToolResult(
-          callId: '', content: 'error: file > 50 MB', isError: true);
+        callId: '',
+        content: 'error: file > 50 MB',
+        isError: true,
+      );
     }
-    final client = http.Client();
+    final caption = ((args['caption'] as String?) ?? '').trim();
+    final injected = gateways[channel];
+    if (injected != null) {
+      return _sendFileWithGateway(injected, chatId, caption, resolved);
+    }
+
+    switch (channel) {
+      case 'telegram':
+        final token = env['TIKO_TELEGRAM_BOT_TOKEN'];
+        if (_missing(token)) {
+          return _noFileCredentials(
+            'telegram',
+            'TIKO_TELEGRAM_BOT_TOKEN',
+          );
+        }
+        return _sendFileWithGateway(
+          TelegramGateway(botToken: token!),
+          chatId,
+          caption,
+          resolved,
+        );
+      case 'discord':
+        final hook = env['TIKO_DISCORD_WEBHOOK_URL'];
+        final bot = env['TIKO_DISCORD_BOT_TOKEN'];
+        if (_missing(hook) && _missing(bot)) {
+          return _noFileCredentials(
+            'discord',
+            'TIKO_DISCORD_WEBHOOK_URL atau TIKO_DISCORD_BOT_TOKEN',
+          );
+        }
+        return _sendFileWithGateway(
+          DiscordGateway(webhookUrl: hook, botToken: bot),
+          chatId,
+          caption,
+          resolved,
+        );
+      case 'slack':
+        final token = env['TIKO_SLACK_BOT_TOKEN'];
+        if (_missing(token)) {
+          return _noFileCredentials(
+            'slack',
+            'TIKO_SLACK_BOT_TOKEN (incoming webhook tidak mendukung upload file)',
+          );
+        }
+        return _sendFileWithGateway(
+          SlackGateway(
+            webhookUrl: env['TIKO_SLACK_WEBHOOK_URL'] ?? '',
+            botToken: token,
+          ),
+          chatId,
+          caption,
+          resolved,
+        );
+      case 'whatsapp':
+        final phoneId = env['TIKO_WHATSAPP_PHONE_ID'];
+        final token = env['TIKO_WHATSAPP_TOKEN'];
+        if (_missing(phoneId) || _missing(token)) {
+          return _noFileCredentials(
+            'whatsapp',
+            'TIKO_WHATSAPP_PHONE_ID + TIKO_WHATSAPP_TOKEN',
+          );
+        }
+        return _sendFileWithGateway(
+          WhatsAppGateway(
+            phoneNumberId: phoneId!,
+            accessToken: token!,
+            apiVersion: env['TIKO_WHATSAPP_API_VERSION'] ?? 'v20.0',
+          ),
+          chatId,
+          caption,
+          resolved,
+        );
+      case 'email_sendgrid':
+        final key = env['TIKO_SENDGRID_API_KEY'];
+        final from = env['TIKO_SENDGRID_FROM'];
+        if (_missing(key) || _missing(from)) {
+          return _noFileCredentials(
+            'email_sendgrid',
+            'TIKO_SENDGRID_API_KEY + TIKO_SENDGRID_FROM',
+          );
+        }
+        return _sendFileWithGateway(
+          SendGridEmailGateway(apiKey: key!, fromEmail: from!),
+          chatId,
+          caption,
+          resolved,
+        );
+      case 'email':
+        return _sendSmtpFile(chatId, caption, resolved);
+      default:
+        return ToolResult(
+          callId: '',
+          content: 'channel tidak dikenal: $channel',
+          isError: true,
+        );
+    }
+  }
+
+  Future<ToolResult> _sendFileWithGateway(
+    MessagingGateway gateway,
+    String chatId,
+    String caption,
+    String path,
+  ) async {
     try {
-      final req = http.MultipartRequest(
-        'POST',
-        Uri.parse('https://api.telegram.org/bot$token/sendDocument'),
-      )
-        ..fields['chat_id'] = chatId
-        ..files.add(await http.MultipartFile.fromPath('document', resolved));
-      final caption = ((args['caption'] as String?) ?? '').trim();
-      if (caption.isNotEmpty) req.fields['caption'] = caption;
-      final streamed = await client.send(req).timeout(const Duration(seconds: 90));
-      final body = await streamed.stream.bytesToString();
-      final ok = streamed.statusCode >= 200 && streamed.statusCode < 300;
+      final ok = await gateway.sendMessage(
+        chatId,
+        caption,
+        attachments: [path],
+      );
       return ToolResult(
         callId: '',
         content: ok
-            ? 'file terkirim ke $chatId (${f.lengthSync()} bytes)'
-            : 'gagal kirim: HTTP ${streamed.statusCode} $body',
+            ? 'file terkirim via ${gateway.name} ke $chatId '
+                '(${File(path).lengthSync()} bytes)'
+            : 'gagal kirim file via ${gateway.name}',
         isError: !ok,
       );
     } on TimeoutException {
       return const ToolResult(
-          callId: '', content: 'error: timeout kirim file', isError: true);
+        callId: '',
+        content: 'error: timeout kirim file',
+        isError: true,
+      );
     } catch (e) {
-      return ToolResult(callId: '', content: 'error: $e', isError: true);
-    } finally {
-      client.close();
+      return ToolResult(
+        callId: '',
+        content: 'error: $e',
+        isError: true,
+      );
     }
   }
+
+  Future<ToolResult> _sendSmtpFile(
+    String chatId,
+    String caption,
+    String path,
+  ) async {
+    final host = env['TIKO_SMTP_HOST'];
+    final from = env['TIKO_SMTP_FROM'];
+    if (_missing(host) || _missing(from)) {
+      return _noFileCredentials('email', 'TIKO_SMTP_HOST + TIKO_SMTP_FROM');
+    }
+    final allowlist = (env['TIKO_SMTP_ALLOWLIST'] ?? '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .where((s) => s.isNotEmpty)
+        .toSet();
+    final to = chatId.toLowerCase();
+    if (allowlist.isNotEmpty && !allowlist.contains(to)) {
+      return ToolResult(
+        callId: '',
+        content: 'penerima $to tidak ada di TIKO_SMTP_ALLOWLIST (fail-closed)',
+        isError: true,
+      );
+    }
+    final gateway = EmailGateway(
+      from: from!,
+      host: host!,
+      port: int.tryParse(env['TIKO_SMTP_PORT'] ?? '') ?? 25,
+      toAllowlist: allowlist,
+      defaultTo: chatId,
+      useStartTls: (env['TIKO_SMTP_STARTTLS'] ?? '') == 'true',
+      username: _blank(env['TIKO_SMTP_USER']) ? null : env['TIKO_SMTP_USER'],
+      password: _blank(env['TIKO_SMTP_PASS']) ? null : env['TIKO_SMTP_PASS'],
+    );
+    try {
+      await gateway.sendFile(
+        to: chatId,
+        filePath: path,
+        caption: caption,
+      );
+      return ToolResult(
+        callId: '',
+        content: 'file terkirim via email ke $chatId',
+      );
+    } catch (e) {
+      return ToolResult(
+        callId: '',
+        content: 'gagal kirim file email: $e',
+        isError: true,
+      );
+    } finally {
+      await gateway.close();
+    }
+  }
+
+  ToolResult _noFileCredentials(String channel, String envNames) => ToolResult(
+        callId: '',
+        content: 'channel $channel tidak aktif: env $envNames belum diset '
+            '(fail-closed — tidak ada fallback)',
+        isError: true,
+      );
+
+  static bool _missing(String? value) => value == null || value.trim().isEmpty;
+  static bool _blank(String? value) => value == null || value.trim().isEmpty;
 
   String? _resolve(String rel) {
     final root = p.normalize(Directory(workspaceRoot).absolute.path);
