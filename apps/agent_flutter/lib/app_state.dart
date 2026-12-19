@@ -2261,7 +2261,11 @@ class _AgentAppState extends State<AgentApp> {
           },
         );
       case AppRoute.smartHome:
-        return SmartHomePage(repo: repo, online: chat.online);
+        return SmartHomePage(
+          repo: repo,
+          online: chat.online,
+          eventSource: repo.runtimeEvents,
+        );
       case AppRoute.automations:
         return AutomationPage(
           snapshot: jobsSnapshot,

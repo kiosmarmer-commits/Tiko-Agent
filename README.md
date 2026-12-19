@@ -80,9 +80,11 @@ tiko chat
 
 ### Smart home
 
-`agent_gateway` menyediakan kontrak seragam `SmartHomeProvider` untuk Home Assistant REST/WebSocket, Tuya Cloud HMAC-SHA256, dan SONOFF/eWeLink CUBE/iHost REST/SSE. Google Home didukung melalui jalur Home Assistant: hubungkan Google Home ke Home Assistant lalu gunakan provider Home Assistant.
+`agent_gateway` menyediakan kontrak seragam `SmartHomeProvider` untuk Home Assistant REST/WebSocket, Tuya Cloud HMAC-SHA256, SONOFF/eWeLink CUBE/iHost REST/SSE, dan Google Home SDM. Google Home juga dapat dihubungkan melalui Home Assistant. Kredensial hanya dari environment (`TIKO_HOME_ASSISTANT_URL/TOKEN`, `TIKO_TUYA_*`, `TIKO_EWELINK_*`, `TIKO_GOOGLE_SDM_*`); tanpa env yang lengkap provider terkait tetap tidak aktif.
 
-Provider itu kini user-facing lewat dua jalur (F6, `docs/15` §7): (1) tool `smart_home` ber-risk tinggi yang tunduk pada approval gate runtime (list/get/execute), dan (2) REST `agentd` — `GET /v1/smart-home` (daftar provider), `GET /v1/smart-home/devices[?provider=]`, `GET /v1/smart-home/devices/{provider}/{id}`, `POST /v1/smart-home/devices/{provider}/{id}/execute` — dengan auth token sama seperti endpoint mutasi lain. Kredensial hanya dari environment (`TIKO_HOME_ASSISTANT_URL/TOKEN`, `TIKO_TUYA_*`, `TIKO_EWELINK_*`); tanpa env yang lengkap smart-home tetap tidak aktif.
+Provider user-facing lewat tool `smart_home` dan REST `agentd` (`docs/131`): list/get devices serta `POST /v1/smart-home/devices/{provider}/{id}/execute`. Semua eksekusi REST dan aksi automasi perangkat kini melewati approval broker yang sama. Home Assistant dan eWeLink memiliki push event dengan reconnect; provider lain memakai polling 15 detik sebagai fallback. Event dinormalisasi ke `smart_home.device_changed` dan dapat dibaca Flutter melalui WebSocket authenticated `/v1/stream`.
+
+GUI Smart home memiliki detail/full state yang disamarkan, quick control yang didukung provider, dan dialog JSON fallback. Halaman **Automasi perangkat** menyediakan CRUD rule durable untuk trigger perubahan perangkat atau cron, dengan aksi `notify`, `ai`, dan `device_command`. Endpoint automasi: `GET/POST /v1/smart-home/automations`, `PATCH/DELETE /v1/smart-home/automations/{id}`, `POST .../{id}/run`, dan `GET .../runs`. QA perangkat nyata dan kredensial provider tetap host-only.
 
 ### Security
 

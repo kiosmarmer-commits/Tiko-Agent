@@ -4947,6 +4947,7 @@ class AppLocalizationsId extends AppLocalizations {
   String insightsToolCacheLine(int hits, int misses, int entries) {
     return 'Cache tool: $hits hit · $misses miss · $entries entri';
   }
+
   @override
   String get taskAddTitle => 'Tambah tugas';
 
@@ -4984,206 +4985,352 @@ class AppLocalizationsId extends AppLocalizations {
   String get taskDeleted => 'Tugas dihapus';
 
   @override
-  String get governanceType => "Tipe";
+  String get navRouteGovernance => 'AI governance';
 
   @override
-  String get governanceSeverity => "Severity";
+  String get governanceTitle => 'AI governance';
 
   @override
-  String get navRouteGovernance => "AI governance";
+  String get governanceSubtitleEmpty => 'Belum ada snapshot governance.';
 
   @override
-  String get governanceNoEvaluations => "Belum ada evaluasi.";
+  String get governanceEmpty => 'Snapshot governance belum dimuat.';
 
   @override
-  String get governanceSubtitleEmpty => "Belum ada snapshot governance.";
+  String governanceSubtitle(int risks, int incidents, int evaluations) {
+    return '$risks risiko · $incidents insiden terbuka · $evaluations evaluasi';
+  }
 
   @override
-  String get governanceSystems => "System inventory";
+  String get governanceInitialize => 'Inisialisasi draft';
 
   @override
-  String get governanceNoIncidents => "Belum ada insiden.";
+  String get governanceInitializeHint =>
+      'Buat artifact draft tanpa menimpa data yang sudah ada.';
 
   @override
-  String get governanceSummaryLabel => "Ringkasan";
+  String get governanceInitialized => 'Governance draft telah diinisialisasi.';
 
   @override
-  String get governanceEngageEstop => "Aktifkan ESTOP";
+  String get governancePolicy => 'Policy draft';
 
   @override
-  String get governanceInitializeHint => "Buat artifact draft tanpa menimpa data yang sudah ada.";
+  String governancePolicyLine(String compliance, String automated) {
+    return 'Compliance: $compliance · automated deletion: $automated';
+  }
 
   @override
-  String get governanceEvaluationRecorded => "Evaluasi berhasil dicatat.";
+  String get governanceMonitoringPartial =>
+      'Monitoring produksi belum aktif; governance tetap draft.';
 
   @override
-  String get governanceNotes => "Catatan";
+  String governanceEstop(String status) {
+    return 'ESTOP: $status';
+  }
 
   @override
-  String get governanceNoRisks => "Belum ada risiko.";
+  String get governanceRisks => 'Risk register';
 
   @override
-  String get governanceRecordEvaluation => "Catat evaluasi";
+  String governanceRiskSummary(int count, int high) {
+    return '$count risiko · $high tinggi terbuka';
+  }
 
   @override
-  String get governanceInitialized => "Governance draft telah diinisialisasi.";
+  String governanceRiskLine(
+    String likelihood,
+    String impact,
+    String status,
+    String owner,
+  ) {
+    return '$likelihood/$impact · $status · $owner';
+  }
 
   @override
-  String get governanceBaselineScore => "Baseline skor";
+  String get governanceNoRisks => 'Belum ada risiko.';
 
   @override
-  String get governanceInvalidNumber => "Masukkan angka yang valid.";
+  String get governanceSystems => 'System inventory';
 
   @override
-  String get governanceCreateIncident => "Catat insiden";
+  String governanceSystemSummary(int count) {
+    return '$count sistem';
+  }
 
   @override
-  String get governanceActor => "Actor";
+  String governanceSystemLine(String riskTier, String status, String models) {
+    return '$riskTier · $status · $models model';
+  }
 
   @override
-  String get governanceResolution => "Resolusi";
+  String get governanceNoSystems => 'Belum ada sistem.';
 
   @override
-  String get governanceScore => "Skor";
+  String get governanceIncidents => 'Insiden';
 
   @override
-  String get governanceIncidentResolved => "Insiden berhasil diselesaikan.";
+  String get governanceCreateIncident => 'Catat insiden';
 
   @override
-  String get governanceStatus => "Status";
+  String get governanceResolveIncident => 'Selesaikan insiden';
 
   @override
-  String get governanceRequired => "Field wajib diisi.";
+  String get governanceNoIncidents => 'Belum ada insiden.';
 
   @override
-  String get governancePolicy => "Policy draft";
+  String get governanceType => 'Tipe';
 
   @override
-  String get governanceNoSystems => "Belum ada sistem.";
+  String get governanceSeverity => 'Severity';
 
   @override
-  String get governanceIncidents => "Insiden";
+  String get governanceSummaryLabel => 'Ringkasan';
 
   @override
-  String get governanceEvaluations => "Evaluasi";
+  String get governanceActor => 'Actor';
 
   @override
-  String get governanceIncidentCreated => "Insiden berhasil dicatat.";
+  String get governanceEngageEstop => 'Aktifkan ESTOP';
 
   @override
-  String get governanceInitialize => "Inisialisasi draft";
+  String get governanceResolution => 'Resolusi';
 
   @override
-  String get governanceTitle => "AI governance";
+  String get governanceRequired => 'Field wajib diisi.';
 
   @override
-  String get governanceMonitoringPartial => "Monitoring produksi belum aktif; governance tetap draft.";
+  String get governanceIncidentCreated => 'Insiden berhasil dicatat.';
 
   @override
-  String get governanceRisks => "Risk register";
+  String get governanceIncidentResolved => 'Insiden berhasil diselesaikan.';
 
   @override
-  String get governanceSuite => "Suite";
+  String get governanceEvaluations => 'Evaluasi';
 
   @override
-  String get governanceResolveIncident => "Selesaikan insiden";
+  String get governanceRecordEvaluation => 'Catat evaluasi';
 
   @override
-  String get governanceEmpty => "Snapshot governance belum dimuat.";
+  String get governanceNoEvaluations => 'Belum ada evaluasi.';
 
   @override
-  String governanceSubtitle(int risks, int incidents, int evaluations) => "${risks} risiko · ${incidents} insiden terbuka · ${evaluations} evaluasi";
+  String get governanceSuite => 'Suite';
 
   @override
-  String governancePolicyLine(String compliance, String automated) => "Compliance: ${compliance} · automated deletion: ${automated}";
+  String get governanceStatus => 'Status';
 
   @override
-  String governanceEstop(String status) => "ESTOP: ${status}";
+  String get governanceScore => 'Skor';
 
   @override
-  String governanceRiskSummary(int count, int high) => "${count} risiko · ${high} tinggi terbuka";
+  String get governanceBaselineScore => 'Baseline skor';
 
   @override
-  String governanceRiskLine(String likelihood, String impact, String status, String owner) => "${likelihood}/${impact} · ${status} · ${owner}";
+  String get governanceNotes => 'Catatan';
 
   @override
-  String governanceSystemSummary(int count) => "${count} sistem";
+  String get governanceInvalidNumber => 'Masukkan angka yang valid.';
 
   @override
-  String governanceSystemLine(String riskTier, String status, String models) => "${riskTier} · ${status} · ${models} model";
+  String governanceEvaluationLine(String score, String baseline) {
+    return 'Skor $score/$baseline';
+  }
 
   @override
-  String governanceEvaluationLine(String score, String baseline) => "Skor ${score}/${baseline}";
+  String get governanceEvaluationRecorded => 'Evaluasi berhasil dicatat.';
 
   @override
-  String get voiceProviderCatalogTitle => "Provider TTS daemon";
+  String get voiceProviderCatalogTitle => 'Provider TTS daemon';
 
   @override
-  String get voiceProviderCatalogHint => "Provider aktif ditentukan oleh voice.tts_provider di config daemon; perubahan berlaku setelah restart.";
+  String get voiceProviderCatalogHint =>
+      'Provider aktif ditentukan oleh voice.tts_provider di config daemon; perubahan berlaku setelah restart.';
 
   @override
-  String get voiceProviderUnavailable => "Katalog TTS daemon tidak tersedia. Aktifkan voice.* atau gunakan TTS lokal.";
+  String get voiceProviderUnavailable =>
+      'Katalog TTS daemon tidak tersedia. Aktifkan voice.* atau gunakan TTS lokal.';
 
   @override
-  String get navRouteDeviceAuth => "Autentikasi perangkat";
+  String get navRouteDeviceAuth => 'Autentikasi perangkat';
 
   @override
-  String get deviceAuthTitle => "Autentikasi perangkat";
+  String get deviceAuthTitle => 'Autentikasi perangkat';
 
   @override
-  String get deviceAuthSubtitle => "Verifikasi kepemilikan key privat perangkat (proof-of-possession).";
+  String get deviceAuthSubtitle =>
+      'Verifikasi kepemilikan key privat perangkat (proof-of-possession).';
 
   @override
-  String get deviceAuthHint => "GUI tidak mengekstrak key privat. Buat signature nonce di luar Flutter dengan key klien, lalu tempel signature base64 di sini.";
+  String get deviceAuthHint =>
+      'GUI tidak mengekstrak key privat. Buat signature nonce di luar Flutter dengan key klien, lalu tempel signature base64 di sini.';
 
   @override
-  String get deviceAuthDeviceId => "ID perangkat";
+  String get deviceAuthDeviceId => 'ID perangkat';
 
   @override
-  String get deviceAuthRequestChallenge => "Minta challenge";
+  String get deviceAuthRequestChallenge => 'Minta challenge';
 
   @override
-  String get deviceAuthNonce => "Nonce";
+  String get deviceAuthNonce => 'Nonce';
 
   @override
-  String get deviceAuthExpires => "Kedaluwarsa";
+  String get deviceAuthExpires => 'Kedaluwarsa';
 
   @override
-  String get deviceAuthSignature => "Signature base64";
+  String get deviceAuthSignature => 'Signature base64';
 
   @override
-  String get deviceAuthVerify => "Verifikasi proof";
+  String get deviceAuthVerify => 'Verifikasi proof';
 
   @override
-  String get deviceAuthSuccess => "Proof diterima. Token sesi hanya disimpan di memori halaman ini.";
+  String get deviceAuthSuccess =>
+      'Proof diterima. Token sesi hanya disimpan di memori halaman ini.';
 
   @override
-  String get deviceAuthToken => "Token sesi (jangan dibagikan)";
+  String get deviceAuthToken => 'Token sesi (jangan dibagikan)';
 
   @override
-  String get deviceAuthCopyToken => "Salin token";
+  String get deviceAuthCopyToken => 'Salin token';
 
   @override
-  String get tlsMobileconfigDialogTitle => "Unduh profil iOS klien?";
+  String get tlsMobileconfigDialogTitle => 'Unduh profil iOS klien?';
 
   @override
-  String get tlsMobileconfigDialogWarning => "Profil berisi root CA dan identitas klien (private key). Simpan file hanya di perangkat yang dipercaya.";
+  String get tlsMobileconfigDialogWarning =>
+      'Profil berisi root CA dan identitas klien (private key). Simpan file hanya di perangkat yang dipercaya.';
 
   @override
-  String get tlsMobileconfigConfirm => "Unduh profil";
+  String get tlsMobileconfigConfirm => 'Unduh profil';
 
   @override
-  String get tlsMobileconfigButton => "Profil iOS + sertifikat klien";
+  String get tlsMobileconfigButton => 'Profil iOS + sertifikat klien';
 
   @override
-  String get tlsMobileconfigPreparing => "Mempersiapkan...";
+  String get tlsMobileconfigPreparing => 'Mempersiapkan...';
 
   @override
-  String get tlsMobileconfigDownloadStarted => "Unduhan profil iOS dimulai.";
+  String get tlsMobileconfigDownloadStarted => 'Unduhan profil iOS dimulai.';
 
   @override
-  String get tlsMobileconfigSaved => "Profil iOS disimpan.";
+  String get tlsMobileconfigSaved => 'Profil iOS disimpan.';
 
   @override
-  String get tlsMobileconfigError => "Gagal menerbitkan profil iOS. Periksa koneksi dan konfigurasi TLS.";
+  String get tlsMobileconfigError =>
+      'Gagal menerbitkan profil iOS. Periksa koneksi dan konfigurasi TLS.';
+
+  @override
+  String get smartHomeAutomationsTitle => 'Automasi perangkat';
+
+  @override
+  String get smartHomeAutomationsSubtitle => 'Aturan automasi perangkat';
+
+  @override
+  String get smartHomeAutomationsEmpty => 'Belum ada automasi perangkat.';
+
+  @override
+  String get smartHomeAutomationCreate => 'Tambah automasi';
+
+  @override
+  String get smartHomeAutomationEdit => 'Ubah automasi';
+
+  @override
+  String get smartHomeAutomationName => 'Nama aturan';
+
+  @override
+  String get smartHomeAutomationTrigger => 'Trigger';
+
+  @override
+  String get smartHomeAutomationAction => 'Aksi';
+
+  @override
+  String get smartHomeAutomationDevice => 'Perangkat';
+
+  @override
+  String get smartHomeAutomationCondition => 'Kondisi (JSON)';
+
+  @override
+  String get smartHomeAutomationConfig => 'Konfigurasi aksi (JSON)';
+
+  @override
+  String get smartHomeAutomationCron => 'Cron untuk trigger jadwal';
+
+  @override
+  String get smartHomeAutomationTimezone => 'Timezone';
+
+  @override
+  String get smartHomeAutomationEnabled => 'Aktif';
+
+  @override
+  String get smartHomeAutomationRun => 'Jalankan';
+
+  @override
+  String get smartHomeAutomationCreated => 'Automasi dibuat.';
+
+  @override
+  String get smartHomeAutomationUpdated => 'Automasi diperbarui.';
+
+  @override
+  String get smartHomeAutomationDeleted => 'Automasi dihapus.';
+
+  @override
+  String get smartHomeAutomationRunStarted => 'Automasi dijalankan.';
+
+  @override
+  String get smartHomeAutomationInvalidJson => 'JSON tidak valid.';
+
+  @override
+  String get smartHomeAutomationTriggerDevice => 'Perubahan perangkat';
+
+  @override
+  String get smartHomeAutomationTriggerSchedule => 'Jadwal cron';
+
+  @override
+  String get smartHomeAutomationActionNotify => 'Kirim pesan';
+
+  @override
+  String get smartHomeAutomationActionAi => 'Jalankan AI';
+
+  @override
+  String get smartHomeAutomationActionDevice => 'Kontrol perangkat';
+
+  @override
+  String get smartHomeAutomationRunsTitle => 'Riwayat run';
+
+  @override
+  String get smartHomeAutomationNoRuns => 'Belum ada run.';
+
+  @override
+  String get smartHomeDeviceDetails => 'Detail perangkat';
+
+  @override
+  String get smartHomeDeviceSettings => 'Pengaturan perintah';
+
+  @override
+  String get smartHomeDeviceTurnOn => 'Nyalakan';
+
+  @override
+  String get smartHomeDeviceTurnOff => 'Matikan';
+
+  @override
+  String get smartHomeDeviceNoQuickControl =>
+      'Gunakan pengaturan perintah untuk perangkat ini.';
+
+  @override
+  String get smartHomeDeviceState => 'State';
+
+  @override
+  String get smartHomeRealtime => 'Real-time';
+
+  @override
+  String get smartHomeRealtimeConnected => 'Terhubung';
+
+  @override
+  String get smartHomeRealtimeReconnecting => 'Menyambung ulang';
+
+  @override
+  String get smartHomeAutomationFormHint =>
+      'Condition dan command dapat diedit sebagai JSON. Placeholder device_id, state, dan event didukung di pesan/prompt.';
+
+  @override
+  String get smartHomeAutomationProvider => 'Provider';
 }

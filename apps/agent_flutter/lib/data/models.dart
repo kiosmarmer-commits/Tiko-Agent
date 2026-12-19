@@ -1928,6 +1928,7 @@ class SmartDeviceInfo {
     this.online,
     this.capabilities = const [],
     this.state = const {},
+    this.meta = const {},
   });
 
   final String id;
@@ -1937,6 +1938,7 @@ class SmartDeviceInfo {
   final bool? online;
   final List<String> capabilities;
   final Map<String, Object?> state;
+  final Map<String, Object?> meta;
 
   factory SmartDeviceInfo.fromMap(Map<String, dynamic> map) => SmartDeviceInfo(
         id: '${map['id'] ?? ''}',
@@ -1951,7 +1953,91 @@ class SmartDeviceInfo {
           for (final e in (map['state'] as Map? ?? const {}).entries)
             '${e.key}': e.value,
         },
+        meta: {
+          for (final e in (map['meta'] as Map? ?? const {}).entries)
+            '${e.key}': e.value,
+        },
       );
+
+  SmartDeviceInfo withState(
+    Map<String, Object?> nextState, {
+    bool? online,
+  }) => SmartDeviceInfo(
+        id: id,
+        name: name,
+        provider: provider,
+        category: category,
+        online: online ?? this.online,
+        capabilities: capabilities,
+        state: nextState,
+        meta: meta,
+      );
+}
+
+/// Rule automasi smart-home dari daemon.
+class SmartHomeAutomationRuleInfo {
+  const SmartHomeAutomationRuleInfo({
+    required this.id,
+    required this.name,
+    required this.trigger,
+    required this.action,
+    this.enabled = true,
+    this.provider = '',
+    this.deviceId = '',
+    this.condition = const {},
+    this.config = const {},
+    this.cron,
+    this.timezone = 'UTC',
+    this.nextRun,
+  });
+
+  final String id;
+  final String name;
+  final String trigger;
+  final String action;
+  final bool enabled;
+  final String provider;
+  final String deviceId;
+  final Map<String, Object?> condition;
+  final Map<String, Object?> config;
+  final String? cron;
+  final String timezone;
+  final String? nextRun;
+
+  factory SmartHomeAutomationRuleInfo.fromMap(Map<String, dynamic> map) =>
+      SmartHomeAutomationRuleInfo(
+        id: '${map['id'] ?? ''}',
+        name: '${map['name'] ?? ''}',
+        trigger: '${map['trigger'] ?? 'device_changed'}',
+        action: '${map['action'] ?? ''}',
+        enabled: map['enabled'] as bool? ?? true,
+        provider: '${map['provider'] ?? ''}',
+        deviceId: '${map['device_id'] ?? ''}',
+        condition: {
+          for (final e in (map['condition'] as Map? ?? const {}).entries)
+            '${e.key}': e.value,
+        },
+        config: {
+          for (final e in (map['config'] as Map? ?? const {}).entries)
+            '${e.key}': e.value,
+        },
+        cron: map['cron'] as String?,
+        timezone: '${map['timezone'] ?? 'UTC'}',
+        nextRun: map['next_run'] as String?,
+      );
+
+  Map<String, dynamic> toPayload() => {
+        'name': name,
+        'trigger': trigger,
+        'action': action,
+        'enabled': enabled,
+        'provider': provider,
+        'device_id': deviceId,
+        'condition': condition,
+        'config': config,
+        'cron': cron,
+        'timezone': timezone,
+      };
 }
 
 /// Satu run riset otomatis (Fase D) dari `GET /v1/research/runs`.

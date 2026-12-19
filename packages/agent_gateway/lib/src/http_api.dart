@@ -215,6 +215,12 @@ class HttpApiServer {
     this.smartHomeDevices,
     this.smartHomeDevice,
     this.smartHomeExecute,
+    this.smartHomeAutomations,
+    this.createSmartHomeAutomation,
+    this.updateSmartHomeAutomation,
+    this.deleteSmartHomeAutomation,
+    this.runSmartHomeAutomation,
+    this.smartHomeAutomationRuns,
   });
 
   final MessageHandler onMessage;
@@ -235,6 +241,17 @@ class HttpApiServer {
     Map<String, dynamic> command,
   )?
   smartHomeExecute;
+  final Future<List<Map<String, dynamic>>> Function()? smartHomeAutomations;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic>)?
+  createSmartHomeAutomation;
+  final Future<Map<String, dynamic>?> Function(
+    String id,
+    Map<String, dynamic> body,
+  )?
+  updateSmartHomeAutomation;
+  final Future<bool> Function(String id)? deleteSmartHomeAutomation;
+  final Future<bool> Function(String id)? runSmartHomeAutomation;
+  final Future<List<Map<String, dynamic>>> Function()? smartHomeAutomationRuns;
 
   /// C4 Chat-UX: bila diset, WS `/v1/stream` memakainya (menggantikan
   /// [onMessage]) dan meneruskan frame progress ke klien yang meminta.
@@ -5679,6 +5696,122 @@ class HttpApiServer {
         } else {
           _json(req, job);
         }
+      } else if (path == '/v1/smart-home/automations/runs' &&
+          req.method == 'GET') {
+        if (smartHomeAutomationRuns == null) {
+          _error(req, 501, 'not_implemented', 'smart-home automations not configured');
+          return;
+        }
+        _json(req, {'runs': await smartHomeAutomationRuns!()});
+      } else if (path == '/v1/smart-home/automations' && req.method == 'GET') {
+        if (smartHomeAutomations == null) {
+          _error(req, 501, 'not_implemented', 'smart-home automations not configured');
+          return;
+        }
+        _json(req, {'automations': await smartHomeAutomations!()});
+      } else if (path == '/v1/smart-home/automations' && req.method == 'POST') {
+        if (createSmartHomeAutomation == null) {
+          _error(req, 501, 'not_implemented', 'smart-home automations not configured');
+          return;
+        }
+        Object? body;
+        try {
+          body = jsonDecode(await utf8.decoder.bind(req).join());
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        }
+        if (body is! Map || body.isEmpty) {
+          _error(req, 400, 'invalid_request', 'automation body must be a non-empty object');
+          return;
+        }
+        try {
+          final created = await createSmartHomeAutomation!(
+            Map<String, dynamic>.from(body),
+          );
+          req.response.statusCode = 201;
+          _json(req, created);
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
+      } else if (path.startsWith('/v1/smart-home/automations/')) {
+        final rest = path.substring('/v1/smart-home/automations/'.length);
+        final parts = rest.split('/');
+        if (parts.length == 1 && parts[0].isNotEmpty && req.method == 'PATCH') {
+          if (updateSmartHomeAutomation == null) {
+            _error(req, 501, 'not_implemented', 'smart-home automations not configured');
+            return;
+          }
+          Object? body;
+          try {
+            body = jsonDecode(await utf8.decoder.bind(req).join());
+          } on FormatException catch (e) {
+            _error(req, 400, 'invalid_request', '$e');
+            return;
+          }
+          if (body is! Map || body.isEmpty) {
+            _error(req, 400, 'invalid_request', 'automation body must be a non-empty object');
+            return;
+          }
+          try {
+            final updated = await updateSmartHomeAutomation!(
+              Uri.decodeComponent(parts[0]),
+              Map<String, dynamic>.from(body),
+            );
+            if (updated == null) {
+              _error(req, 404, 'not_found', 'automation not found');
+            } else {
+              _json(req, updated);
+            }
+          } on FormatException catch (e) {
+            _error(req, 400, 'invalid_request', '$e');
+          } on ArgumentError catch (e) {
+            _error(req, 400, 'invalid_request', '$e');
+          } on StateError catch (e) {
+            _error(req, 409, 'conflict', '$e');
+          }
+        } else if (parts.length == 1 &&
+            parts[0].isNotEmpty &&
+            req.method == 'DELETE') {
+          if (deleteSmartHomeAutomation == null) {
+            _error(req, 501, 'not_implemented', 'smart-home automations not configured');
+            return;
+          }
+          final deleted = await deleteSmartHomeAutomation!(
+            Uri.decodeComponent(parts[0]),
+          );
+          if (!deleted) {
+            _error(req, 404, 'not_found', 'automation not found');
+          } else {
+            _json(req, {'deleted': true});
+          }
+        } else if (parts.length == 2 &&
+            parts[0].isNotEmpty &&
+            parts[1] == 'run' &&
+            req.method == 'POST') {
+          if (runSmartHomeAutomation == null) {
+            _error(req, 501, 'not_implemented', 'smart-home automations not configured');
+            return;
+          }
+          try {
+            final ran = await runSmartHomeAutomation!(
+              Uri.decodeComponent(parts[0]),
+            );
+            if (!ran) {
+              _error(req, 404, 'not_found', 'automation not found');
+            } else {
+              _json(req, {'ok': true});
+            }
+          } on StateError catch (e) {
+            _error(req, 409, 'conflict', '$e');
+          }
+        } else {
+          _error(req, 404, 'not_found', 'not found');
+        }
       } else if (path == '/v1/smart-home' && req.method == 'GET') {
         if (smartHomeProviders == null) {
           _error(req, 501, 'not_implemented', 'smart-home not configured');
@@ -5758,7 +5891,13 @@ class HttpApiServer {
         }
         final provider = Uri.decodeComponent(parts[0]);
         final deviceId = Uri.decodeComponent(parts[1]);
-        final body = jsonDecode(await utf8.decoder.bind(req).join());
+        Object? body;
+        try {
+          body = jsonDecode(await utf8.decoder.bind(req).join());
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        }
         if (body is! Map || body.isEmpty) {
           _error(req, 400, 'invalid_request', 'command wajib objek non-kosong');
           return;
