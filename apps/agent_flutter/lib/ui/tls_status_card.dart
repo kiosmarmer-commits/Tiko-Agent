@@ -2,19 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/models.dart';
+import '../l10n/loc.dart';
 import 'link_launcher.dart';
 import 'p12_download.dart';
 
 /// docs/83 — kartu status TLS dashboard (Security): kedaluwarsa CA/leaf,
 /// unduh CA, profil iOS, pasang CA di mesin ini, dan terbitkan sertifikat
-/// klien. String UI literal bahasa Indonesia (l10n menyusul); kartu hanya
-/// tampil bila daemon mengaktifkan `api.tls` (status != null).
+/// klien. String lama tetap literal; string mobileconfig baru memakai ARB.
+/// Kartu hanya tampil bila daemon mengaktifkan `api.tls` (status != null).
 class TlsStatusCard extends StatefulWidget {
   const TlsStatusCard({
     super.key,
     required this.status,
     this.onInstallTrustedCa,
     this.onIssueClientCert,
+    this.onIssueClientMobileConfig,
+    this.onDownloadMobileConfig,
     required this.tlsCaUrl,
     required this.tlsMobileconfigUrl,
   });
@@ -23,6 +26,13 @@ class TlsStatusCard extends StatefulWidget {
   final Future<Map<String, dynamic>> Function()? onInstallTrustedCa;
   final Future<Map<String, dynamic>> Function(String deviceId,
       {String password})? onIssueClientCert;
+  final Future<String> Function(
+    String deviceId, {
+    String password,
+    int days,
+  })? onIssueClientMobileConfig;
+  final Future<String> Function(String filename, String profile)?
+      onDownloadMobileConfig;
   final Uri Function() tlsCaUrl;
   final Uri Function() tlsMobileconfigUrl;
 
@@ -33,6 +43,7 @@ class TlsStatusCard extends StatefulWidget {
 class _TlsStatusCardState extends State<TlsStatusCard> {
   bool _installing = false;
   bool _issuing = false;
+  bool _issuingMobileConfig = false;
   String? _message;
 
   Future<void> _install() async {
@@ -84,6 +95,70 @@ class _TlsStatusCardState extends State<TlsStatusCard> {
       setState(() => _message = 'Gagal: $e');
     } finally {
       if (mounted) setState(() => _issuing = false);
+    }
+  }
+
+  Future<void> _issueClientMobileConfig() async {
+    final action = widget.onIssueClientMobileConfig;
+    if (action == null || _issuingMobileConfig) return;
+    final deviceId = _deviceController.text.trim();
+    if (deviceId.isEmpty) {
+      setState(() => _message = 'Isi nama perangkat dulu.');
+      return;
+    }
+    final loc = locOf(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.tlsMobileconfigDialogTitle),
+        content: Text(loc.tlsMobileconfigDialogWarning),
+        actions: [
+          TextButton(
+            key: const Key('tls-mobileconfig-cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(loc.cancel),
+          ),
+          FilledButton(
+            key: const Key('tls-mobileconfig-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(loc.tlsMobileconfigConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _issuingMobileConfig = true;
+      _message = null;
+    });
+    try {
+      final profile = await action(
+        deviceId,
+        password: _passwordController.text,
+      );
+      if (profile.trim().isEmpty) {
+        throw StateError('empty mobileconfig');
+      }
+      final download =
+          widget.onDownloadMobileConfig ?? downloadMobileConfig;
+      final path = await download(
+        '$deviceId.mobileconfig',
+        profile,
+      );
+      if (!mounted) return;
+      setState(() {
+        _message = path.isEmpty
+            ? loc.tlsMobileconfigDownloadStarted
+            : '${loc.tlsMobileconfigSaved} $path';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message = loc.tlsMobileconfigError);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _issuingMobileConfig = false);
+      }
     }
   }
 
@@ -162,6 +237,7 @@ class _TlsStatusCardState extends State<TlsStatusCard> {
     final status = widget.status;
     if (status == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    final loc = locOf(context);
     String? expiry(String? notAfter, int? daysLeft) {
       if (notAfter == null) return null;
       final days = daysLeft == null ? '' : ' (sisa $daysLeft hari)';
@@ -231,7 +307,8 @@ class _TlsStatusCardState extends State<TlsStatusCard> {
                   ),
               ],
             ),
-            if (widget.onIssueClientCert != null) ...[
+            if (widget.onIssueClientCert != null ||
+                widget.onIssueClientMobileConfig != null) ...[
               const SizedBox(height: 12),
               Text('Sertifikat klien (mTLS)',
                   style: theme.textTheme.titleSmall),
@@ -263,13 +340,26 @@ class _TlsStatusCardState extends State<TlsStatusCard> {
                 ],
               ),
               const SizedBox(height: 8),
-              FilledButton.tonal(
-                key: const Key('tls-issue-client'),
-                onPressed: _issuing ? null : _issueClientCert,
-                child: Text(_issuing
-                    ? 'Menerbitkan...'
-                    : 'Terbitkan sertifikat klien'),
-              ),
+              if (widget.onIssueClientCert != null)
+                FilledButton.tonal(
+                  key: const Key('tls-issue-client'),
+                  onPressed: _issuing ? null : _issueClientCert,
+                  child: Text(_issuing
+                      ? 'Menerbitkan...'
+                      : 'Terbitkan sertifikat klien'),
+                ),
+              if (widget.onIssueClientMobileConfig != null) ...[
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  key: const Key('tls-issue-mobileconfig'),
+                  onPressed:
+                      _issuingMobileConfig ? null : _issueClientMobileConfig,
+                  icon: const Icon(Icons.phone_iphone, size: 18),
+                  label: Text(_issuingMobileConfig
+                      ? loc.tlsMobileconfigPreparing
+                      : loc.tlsMobileconfigButton),
+                ),
+              ],
             ],
             if (_message != null) ...[
               const SizedBox(height: 8),

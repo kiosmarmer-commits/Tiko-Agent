@@ -25,6 +25,7 @@ class SecurityPage extends StatelessWidget {
     this.tlsStatus,
     this.onInstallTrustedCa,
     this.onIssueClientCert,
+    this.onIssueClientMobileConfig,
     this.tlsCaUrl = _defaultTlsCaUrl,
     this.tlsMobileconfigUrl = _defaultTlsMobileconfigUrl,
   });
@@ -45,6 +46,11 @@ class SecurityPage extends StatelessWidget {
   final Future<Map<String, dynamic>> Function()? onInstallTrustedCa;
   final Future<Map<String, dynamic>> Function(String deviceId,
       {String password})? onIssueClientCert;
+  final Future<String> Function(
+    String deviceId, {
+    String password,
+    int days,
+  })? onIssueClientMobileConfig;
   final Uri Function() tlsCaUrl;
   final Uri Function() tlsMobileconfigUrl;
 
@@ -94,6 +100,7 @@ class SecurityPage extends StatelessWidget {
                       status: tlsStatus,
                       onInstallTrustedCa: onInstallTrustedCa,
                       onIssueClientCert: onIssueClientCert,
+                      onIssueClientMobileConfig: onIssueClientMobileConfig,
                       tlsCaUrl: tlsCaUrl,
                       tlsMobileconfigUrl: tlsMobileconfigUrl,
                     ),

@@ -5157,4 +5157,28 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get deviceAuthCopyToken => "Salin token";
+
+  @override
+  String get tlsMobileconfigDialogTitle => "Unduh profil iOS klien?";
+
+  @override
+  String get tlsMobileconfigDialogWarning => "Profil berisi root CA dan identitas klien (private key). Simpan file hanya di perangkat yang dipercaya.";
+
+  @override
+  String get tlsMobileconfigConfirm => "Unduh profil";
+
+  @override
+  String get tlsMobileconfigButton => "Profil iOS + sertifikat klien";
+
+  @override
+  String get tlsMobileconfigPreparing => "Mempersiapkan...";
+
+  @override
+  String get tlsMobileconfigDownloadStarted => "Unduhan profil iOS dimulai.";
+
+  @override
+  String get tlsMobileconfigSaved => "Profil iOS disimpan.";
+
+  @override
+  String get tlsMobileconfigError => "Gagal menerbitkan profil iOS. Periksa koneksi dan konfigurasi TLS.";
 }

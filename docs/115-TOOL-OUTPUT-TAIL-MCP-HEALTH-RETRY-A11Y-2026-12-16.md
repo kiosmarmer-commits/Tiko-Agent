@@ -39,13 +39,16 @@ saat tool selesai) — indikator proses tetap dari frame yang ada.
 
 ## 2. Health server MCP (`GET /v1/mcp/health`)
 
-Endpoint read-only baru di gateway dengan callback `mcpHealthProvider`
+Endpoint read-only di gateway dengan callback `mcpHealthProvider`
 (501 `not_implemented` bila null; agentd meng-wire ke `rt.mcpSnapshot()` —
 status loader nyata: ready/failed/invalid/disabled/empty + detail + jumlah
-tool). Flutter: `fetchMcpHealth()` + `AgentRepository.mcpHealth()` untuk
-klien non-GUI/SDK. Di plugin manager, daftar server config kini dibuka
-ringkasan health — StatusDot + hitungan per kategori (`_McpHealthSummary`)
-dari status loader snapshot yang sudah ada, bukan data simulasi.
+tool). Flutter menyediakan `fetchMcpHealth()` + `AgentRepository.mcpHealth()`
+untuk klien non-GUI/SDK. Selain itu, `HttpAgentRepository.pluginsTools()`
+memanggil health endpoint dan mengganti field `mcp` pada snapshot plugin saat
+admin refresh; bila endpoint tidak tersedia, snapshot `mcp` dari
+`GET /v1/plugins` dipertahankan sebagai fallback. Di plugin manager, daftar
+server config membuka ringkasan health — StatusDot + hitungan per kategori
+(`_McpHealthSummary`) dari status loader snapshot, bukan data simulasi.
 
 ## 3. Retry eksplisit kirim pesan
 
@@ -67,8 +70,9 @@ call-site saat ini). Audit kontras teks muted normal-mode dihitung ulang:
 
 - Tail live streaming output tool (butuh frame progres baru per-chunk; nilai
   tambah kecil dibanding biaya frame).
-- Polling `/v1/mcp/health` periodik di GUI — snapshot plugin sudah membawa
-  data yang sama; endpoint ini untuk SDK/CLI/debug.
+- Timer polling `/v1/mcp/health` terpisah di GUI tidak ditambahkan; health
+  digabungkan dalam alur `pluginsTools()` saat admin refresh yang sudah ada,
+  dengan fallback ke snapshot plugin bila endpoint gagal.
 
 ## Verifikasi
 

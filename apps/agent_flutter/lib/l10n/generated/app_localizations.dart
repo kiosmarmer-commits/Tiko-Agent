@@ -8312,6 +8312,14 @@ abstract class AppLocalizations {
   String get deviceAuthSuccess;
   String get deviceAuthToken;
   String get deviceAuthCopyToken;
+  String get tlsMobileconfigDialogTitle;
+  String get tlsMobileconfigDialogWarning;
+  String get tlsMobileconfigConfirm;
+  String get tlsMobileconfigButton;
+  String get tlsMobileconfigPreparing;
+  String get tlsMobileconfigDownloadStarted;
+  String get tlsMobileconfigSaved;
+  String get tlsMobileconfigError;
 }
 
 class _AppLocalizationsDelegate
