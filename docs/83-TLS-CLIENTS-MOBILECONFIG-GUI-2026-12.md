@@ -30,13 +30,12 @@ Tiga pelengkap fitur TLS docs/82, semua additive dan fail-closed:
   opsional). File di `<ca_dir>/clients/<slug>.{key,crt,p12}`; slug
   deterministik (`clientCertSlug`: lowercase, karakter aman saja).
 - Hanya berlaku bila CA sudah siap (`ensure()`); fail-closed dengan pesan jujur.
-- **Batasan jujur (enforcement mTLS)**: gateway dart:io TIDAK mengekspos
-  sertifikat peer pada `HttpRequest` (`HttpConnectionInfo` hanya
-  remoteAddress/port), sehingga pemaksaan "klien wajib sertifikat" di
-  `HttpServer` belum mungkin tanpa dependensi server TLS pihak ketiga.
-  Sertifikat klien saat ini dipakai untuk import di perangkat/klien yang
-  mendukungnya (mis. `curl --cert`); enforcement di gateway dicatat sebagai
-  **Partial** dan menunggu API dart:io. Status ini jujur di docs, bukan "done".
+- **Pembaruan status (2026-12-19, docs/127)**: batasan di atas berlaku untuk
+  Dart sebelum 3.13. Dart 3.13+ mengekspos `HttpRequest.certificate` dan
+  `HttpServer.bindSecure(requestClientCertificate: true)`, sehingga enforcement
+  mTLS sekarang **implemented (opt-in)** via config `api.mtls: true` — lihat
+  [127-MTLS-ENFORCEMENT-2026-12.md](127-MTLS-ENFORCEMENT-2026-12.md). Catatan
+  historis di atas dipertahankan sebagai arsip, bukan kontrak HEAD.
 
 ## 3. Endpoint baru (semua fail-closed 501 bila provider belum di-wiring)
 
@@ -122,11 +121,12 @@ Tiga pelengkap fitur TLS docs/82, semua additive dan fail-closed:
 
 ## 8. Batasan yang jujur
 
-- Enforcement mTLS di gateway: **Partial** (lihat §2) — issuance penuh,
-  pemaksaan menunggu dukungan dart:io.
+- Enforcement mTLS di gateway: **Implemented (opt-in, Dart 3.13+)** via
+  `api.mtls: true` — lihat docs/127; catatan §2 tentang keterbatasan dart:io
+  adalah arsip historis.
 - Profil publik `GET /v1/tls/mobileconfig` hanya membungkus root CA.
   Identitas klien iOS tersedia melalui profil gabungan ter-autentikasi
   `POST /v1/tls/clients/mobileconfig` (root CA + PKCS#12); enforcement mTLS
-  pada gateway tetap Partial.
+  pada gateway implemented opt-in via `api.mtls` (docs/127).
 - Listener HTTPS tetap tidak di-bind di unit test gateway (butuh sertifikat
   nyata) — tervalidasi via round-trip openssl + CI smoke.

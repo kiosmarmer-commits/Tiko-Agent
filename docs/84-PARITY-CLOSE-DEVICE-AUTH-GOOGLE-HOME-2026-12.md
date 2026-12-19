@@ -63,7 +63,11 @@ tanpa perubahan perilaku macOS/Windows).
 
 ## 3. Device auth proof-of-possession (padanan mTLS, docs/83 §8)
 
-**Batasan jujur tetap**: dart:io tidak mengekspos sertifikat peer pada
+**Pembaruan status (2026-12-19, docs/127)**: keterbatasan dart:io di bawah
+berlaku untuk Dart sebelum 3.13. Dart 3.13+ mengekspos `HttpRequest.certificate`
+sehingga enforcement mTLS di listener sudah implemented (opt-in `api.mtls`) —
+PoP di bawah tetap dipakai sebagai faktor autentikasi aplikasi, bukan pengganti
+mTLS. **Batasan jujur historis**: dart:io tidak mengekspos sertifikat peer pada
 `HttpRequest` (dart-lang/sdk#23077), sehingga enforcement TLS-layer
 dibandingkan di sisi klien tertahan. Sebagai padanan fungsional di lapisan
 API, kepemilikan key privat klien (docs/83) kini diverifikasi per sesi:

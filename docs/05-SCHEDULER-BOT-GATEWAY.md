@@ -4,7 +4,7 @@
 
 ## Status HEAD — audit 2026-12-19
 
-Semantik delivery tetap **at-least-once**, bukan exactly-once. Retry, acknowledgement, dan idempotency key tidak menghapus kemungkinan duplikasi setelah crash di antara penerimaan gateway dan pencatatan ack. Tidak ada DLQ terpisah; lihat [status gap](63-STATUS-GAP.md#2-batasan-yang-masih-terbuka).
+Semantik delivery tetap **at-least-once**, bukan exactly-once. Retry, acknowledgement, dan idempotency key tidak menghapus kemungkinan duplikasi setelah crash di antara penerimaan gateway dan pencatatan ack. Dead-letter queue **sudah ada** (docs/128): payload delivery gagal permanen dipertahankan durabel dengan endpoint inspeksi/replay/discard; exactly-once end-to-end tetap tidak diklaim tanpa sink transaksional. Lihat [status gap](63-STATUS-GAP.md#2-batasan-yang-masih-terbuka).
 
 
 > **Catatan status:** dokumen ini adalah panduan scheduler, gateway, dan API. Source dan test pada commit `73bbec5` adalah kontrak implementasi; status CI harus dibaca dari GitHub Actions.
@@ -21,7 +21,7 @@ Default scheduler pada source: tick setiap **20 detik**, delivery timeout **30 d
 
 Ketika giliran agent sukses, output dimasukkan lebih dulu ke state delivery durabel di `jobs.json`. Scheduler mengklaim delivery (attempt dicatat sebelum send), menunggu gateway meng-ack dengan selesainya `send`, lalu menandai delivered. Kegagalan/timeout di-retry tanpa menjalankan ulang giliran agent. Setelah batas upaya, state menjadi failed permanen dan event `job.delivery_failed` dicatat.
 
-Semantik ini **at-least-once**, bukan exactly-once: crash setelah gateway menerima pesan tetapi sebelum ack tersimpan dapat menghasilkan duplikasi saat replay. Tidak ada dead-letter queue terpisah; status/error tersimpan pada job. Jika tidak ada gateway sink yang cocok, host mempertahankan hasil pada session dan melakukan local ack; hasil tidak dikirim ke gateway lain.
+Semantik ini **at-least-once**, bukan exactly-once: crash setelah gateway menerima pesan tetapi sebelum ack tersimpan dapat menghasilkan duplikasi saat replay. Delivery gagal permanen kini mendarat di dead-letter queue durabel (payload + runId dipertahankan) dengan replay memakai runId/idempotency key yang sama — lihat docs/128. Jika tidak ada gateway sink yang cocok, host mempertahankan hasil pada session dan melakukan local ack; hasil tidak dikirim ke gateway lain.
 
 ## 2. Zona waktu cron
 

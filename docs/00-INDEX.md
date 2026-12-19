@@ -136,6 +136,8 @@ Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik
 | 125 | [124-MEMORY-FASE3-REKURSIF-BUDGET-CACHE-2026-12-18.md](124-MEMORY-FASE3-REKURSIF-BUDGET-CACHE-2026-12-18.md) | MEMORY FASE3 REKURSIF BUDGET CACHE |
 | 126 | [125-GAP-CLOSURE-2026-12-18.md](125-GAP-CLOSURE-2026-12-18.md) | GAP CLOSURE |
 | 127 | [126-AI-GOVERNANCE-2026-12-19.md](126-AI-GOVERNANCE-2026-12-19.md) | AI GOVERNANCE |
+| 128 | [127-MTLS-ENFORCEMENT-2026-12.md](127-MTLS-ENFORCEMENT-2026-12.md) | MTLS ENFORCEMENT |
+| 129 | [128-SCHEDULER-DLQ-2026-12.md](128-SCHEDULER-DLQ-2026-12.md) | SCHEDULER DLQ |
 
 Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sdk/openapi.yaml), [INSTALL.md](../INSTALL.md), dan [arsip analisis paritas Hermes](HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md).
 
@@ -149,7 +151,7 @@ Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sd
 | `packages/agent_memory` | SQLite/JSON stores, FTS/vector, RAG, temporal memory, entity graph | Retrieval heuristic dan provider eksternal memiliki batas serta konfigurasi masing-masing. |
 | `packages/agent_security` | permission, approval, redaction, SSRF, credential and prompt/content guards | Kontrol deterministik bukan jaminan compliance atau keamanan seluruh plugin/host. |
 | `packages/agent_gateway` | channel gateways, webhook, STT/TTS, voice loop, HTTP API | Inbound/outbound dan credential berbeda per channel; native audio host tetap partial. |
-| `packages/agent_scheduler` | cron/timezone, `JobStore`, retry, delivery acknowledgement | Delivery at-least-once; exactly-once dan DLQ belum ada. |
+| `packages/agent_scheduler` | cron/timezone, `JobStore`, retry, delivery acknowledgement, dead-letter queue | Delivery at-least-once + DLQ replay/discard (docs/128); exactly-once end-to-end belum diklaim tanpa sink transaksional. |
 | `packages/tiko_runtime` | `tiko_runtime.dart`, config/composition root, governance, training, benchmark | Wiring runtime harus diverifikasi per entry point; opsi default-off tidak aktif sampai dikonfigurasi. |
 | `apps/agentd` | `bin/agentd.dart`: daemon, gateway wiring, HTTP/WebSocket API | Endpoint yang callback-nya null kembali `501`; jangan menganggap route ada berarti backend tersedia. |
 | `apps/tiko` | `bin/tiko.dart`: CLI lokal dan remote | Perintah remote memerlukan daemon dan transport yang kompatibel. |
@@ -171,8 +173,8 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 | AI governance | Draft controls implemented; formal governance Partial | Risk register, inventory, incident/evaluation ledgers, CLI/API ada di docs/126; halaman Flutter memuat snapshot dan aksi incident/evaluation. Belum ada klaim compliance, monitoring produksi, retensi otomatis, atau sertifikasi. |
 | GUI governance, device PoP, TTS catalog, asset publish | Implemented (source); Flutter verification pending | Route/repository/client dan view baru terhubung; device auth memakai signature eksternal, katalog TTS read-only, dan asset publish memakai MIME allowlist backend. Analyze/test Flutter belum dijalankan di sandbox. |
 | Provider preset dan MCP health pada snapshot GUI | Implemented (source); Flutter verification pending | `HttpAgentRepository.providerConfig()` menggabungkan `GET /v1/providers/presets` dengan fallback snapshot config; `pluginsTools()` menggabungkan `GET /v1/mcp/health` selama admin refresh dengan fallback MCP pada `/v1/plugins`. Test repository baru ditambahkan; belum diklaim lulus lokal tanpa Flutter SDK. |
-| Scheduler delivery | At-least-once | Retry/ack dan idempotensi delivery ada; exactly-once dan dead-letter queue terpisah belum diimplementasikan (docs/05). |
-| mTLS | Partial | Penerbitan sertifikat, PKCS#12, dan profil iOS gabungan sudah di-wire ke GUI melalui endpoint ter-autentikasi; enforcement peer certificate pada gateway belum diimplementasikan (docs/83, docs/84). Flutter/device QA tetap host-only. |
+| Scheduler delivery + DLQ | At-least-once + DLQ implemented | Retry/ack, idempotensi delivery, dan dead-letter queue durabel dengan endpoint inspeksi/replay/discard (`GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay|discard`) sudah di-wire (docs/128). Exactly-once end-to-end tetap tidak diklaim: replay memakai runId/idempotency key yang sama agar sink dengan dedup menolak duplikat. |
+| mTLS | Enforcement implemented (opt-in); Flutter/device QA host-only | `api.mtls: true` (butuh `api.tls`) mem-bind HTTPS dengan `requestClientCertificate: true`, menolak request tanpa sertifikat klien (401 `mtls_required`), dan mematikan listener HTTP plain anti-bypass (docs/127). Penerbitan sertifikat/PKCS#12/profil iOS tetap via endpoint ter-autentikasi (docs/83, docs/84). Round-trip sertifikat nyata diuji di `local_ca_mtls_test.dart`. |
 | Code intelligence | AST-lite, bukan tree-sitter penuh | Chunking brace-depth dan heuristic call graph ada; parser tree-sitter penuh tidak diimplementasikan. |
 | LinkedIn video upload/transcode | Not implemented | Tool menolak video LinkedIn secara fail-closed; tidak ada klaim upload `.mp4` atau transcode. |
 | Native wake-word/host voice loop | Partial | Listener subprocess dan VoiceLoop library ada; capture audio, playback, dan native engine host belum di-wire end-to-end. |
@@ -181,8 +183,8 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 ## Gap yang disengaja tidak diklaim selesai
 
 1. A2UI bidirectional RPC di luar create/update/input/action yang telah divalidasi.
-2. Exactly-once scheduler dan DLQ; semantics saat ini at-least-once dengan idempotensi delivery.
-3. mTLS enforcement pada listener gateway.
+2. Exactly-once scheduler end-to-end; DLQ sudah ada (docs/128), semantics delivery tetap at-least-once dengan idempotensi delivery dan replay runId yang sama.
+3. ~~mTLS enforcement pada listener gateway~~ — selesai opt-in via `api.mtls` (docs/127); yang host-only tetap QA sertifikat pada perangkat nyata.
 4. Tree-sitter/full AST dan native `llama_cpp` capability di luar kontrak FFI yang sudah diuji.
 5. Native wake-word engine serta audio capture/playback host.
 6. LinkedIn `.mp4` upload, asynchronous transcode, dan publishing video.
@@ -194,9 +196,9 @@ Setiap item di atas memerlukan implementasi atau validasi host yang nyata; dokum
 ## Kebijakan dokumen bernomor
 
 - `00-INDEX.md` adalah indeks status working tree dan peta bacaan.
-- Dokumen `01`–`126` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
+- Dokumen `01`–`128` dipertahankan sebagai arsip bernomor; banner arsip mencegah snapshot lama dibaca sebagai kontrak HEAD. Pengecualian: `docs/63-STATUS-GAP.md` adalah status gap hidup.
 - Pembaruan fitur wajib menambahkan bukti source, entry point, konfigurasi, batas, dan test; jangan menghapus catatan historis untuk menyembunyikan divergensi.
-- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `126`.
+- Nomor dokumen tidak boleh duplikat atau lompat; penambahan dokumen baru menggunakan nomor berikutnya setelah `128`.
 
 ## Validasi yang dijalankan pada branch kerja
 

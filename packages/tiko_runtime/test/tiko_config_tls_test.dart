@@ -1,5 +1,6 @@
-// docs/82 — knob config HTTPS/CA lokal: parse `api.tls`, `api.tls_port`,
-// `api.tls_ca_dir` + default fail-closed (semua off).
+// docs/82/127 — knob config HTTPS/CA lokal: parse `api.tls`, `api.tls_port`,
+// `api.tls_ca_dir`, `api.client_certs`, `api.mtls` + default fail-closed
+// (semua off).
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -39,6 +40,7 @@ void main() {
     expect(cfg.apiTlsPort, 8443);
     expect(cfg.apiTlsCaDir, '');
     expect(cfg.apiClientCerts, isFalse);
+    expect(cfg.apiMtls, isFalse);
   });
 
   test('parse section api.tls lengkap', () async {
@@ -48,11 +50,13 @@ api:
   tls_port: 9443
   tls_ca_dir: /tmp/tiko-ca-custom
   client_certs: true
+  mtls: true
 ''')).$1;
     expect(cfg.apiTls, isTrue);
     expect(cfg.apiTlsPort, 9443);
     expect(cfg.apiTlsCaDir, '/tmp/tiko-ca-custom');
     expect(cfg.apiClientCerts, isTrue);
+    expect(cfg.apiMtls, isTrue);
   });
 
   test('tls_port di luar rentang → fallback 8443; ca_dir kosong → ""',
