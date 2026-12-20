@@ -42,6 +42,7 @@ void main() {
                   'days': days,
                   'empty': days > 365,
                   'overview': {'turns': 3},
+                  'otel': {'enabled': false},
                 };
               }
             : null,
@@ -223,6 +224,7 @@ void main() {
     expect(res['status'], 200);
     expect(insightsDays, 30);
     expect(res['body']['overview']['turns'], 3);
+    expect(res['body']['otel']['enabled'], isFalse);
   });
 
   test('insights GET: days dari query + clamp 1..365', () async {
