@@ -104,6 +104,7 @@ class AgentRunStore {
     String? replayOf,
     Map<String, dynamic>? checkpoint,
   }) async {
+    _ensureLoadable();
     final runId =
         id ??
         'ar_${DateTime.now().microsecondsSinceEpoch}_${_uuid.v4().substring(0, 8)}';
@@ -134,11 +135,17 @@ class AgentRunStore {
     };
     _runs[runId] = run;
     _trimRuns();
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      _runs.remove(runId);
+      rethrow;
+    }
     return _copy(run);
   }
 
   Future<void> update(String id, Map<String, dynamic> patch) async {
+    _ensureLoadable();
     final run = _runs[id];
     if (run == null) throw StateError('agent run not found: $id');
     run.addAll(patch);
@@ -150,6 +157,7 @@ class AgentRunStore {
       update(id, {'checkpoint': _copy(checkpoint)});
 
   Future<void> addTrace(String id, Map<String, dynamic> trace) async {
+    _ensureLoadable();
     final run = _runs[id];
     if (run == null) return;
     final traces = run['traces'];
@@ -167,6 +175,7 @@ class AgentRunStore {
     String? runId,
     Map<String, dynamic> decision,
   ) async {
+    _ensureLoadable();
     final entry = _copy(decision);
     entry['at'] ??= DateTime.now().toUtc().toIso8601String();
     if (runId != null) entry['run_id'] = runId;
@@ -188,6 +197,7 @@ class AgentRunStore {
   }
 
   Future<void> addEvaluation(String suite, Map<String, dynamic> report) async {
+    _ensureLoadable();
     final entry = _copy(report);
     entry['suite'] = suite;
     entry['at'] ??= DateTime.now().toUtc().toIso8601String();
@@ -255,12 +265,16 @@ class AgentRunStore {
     'evaluations': _evaluations.map(_copy).toList(),
   };
 
+  void _ensureLoadable() {
+    final error = loadError;
+    if (error != null) {
+      throw StateError('agent run store tidak dapat digunakan: $error');
+    }
+  }
+
   Future<void> _save() {
     final operation = _saveTail.catchError((_) {}).then((_) async {
-      if (loadError != null) {
-        persistenceError = loadError;
-        return;
-      }
+      _ensureLoadable();
       try {
         final file = File(persistPath);
         await file.parent.create(recursive: true);
@@ -276,6 +290,7 @@ class AgentRunStore {
         persistenceError = null;
       } catch (error) {
         persistenceError = '$error';
+        rethrow;
       }
     });
     _saveTail = operation;

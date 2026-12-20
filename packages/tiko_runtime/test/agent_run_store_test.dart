@@ -84,13 +84,40 @@ void main() {
       final broken = AgentRunStore(persistPath: path);
       await broken.load();
       expect(broken.loadError, isNotNull);
-      await broken.create(
-        id: 'run-2',
-        sessionId: 's',
-        channel: 'test',
-        input: 'y',
+      await expectLater(
+        broken.create(id: 'run-2', sessionId: 's', channel: 'test', input: 'y'),
+        throwsA(isA<StateError>()),
       );
+      expect(broken.get('run-2'), isNull);
       expect(await invalid.readAsString(), 'not-json');
+    },
+  );
+
+  test(
+    'write failure is reported instead of returning a durable success',
+    () async {
+      final temp = await Directory.systemTemp.createTemp(
+        'tiko_agent_runs_write_',
+      );
+      addTearDown(() => temp.delete(recursive: true));
+      final blocker = File(p.join(temp.path, 'blocked'));
+      await blocker.writeAsString('not-a-directory');
+      final store = AgentRunStore(
+        persistPath: p.join(blocker.path, 'nested', 'runs.json'),
+      );
+      await store.load();
+
+      await expectLater(
+        store.create(
+          id: 'run-write-failure',
+          sessionId: 's',
+          channel: 'test',
+          input: 'x',
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(store.persistenceError, isNotNull);
+      expect(store.get('run-write-failure'), isNull);
     },
   );
 }
