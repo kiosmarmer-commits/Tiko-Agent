@@ -1003,17 +1003,55 @@ class ChannelInfo {
       );
 }
 
-/// Snapshot job automation (GUI-P1-09): mirror payload `GET /v1/jobs`
-/// — daftar cron job scheduler yang durabel di `jobs.json`.
+class DeadLetterInfo {
+  const DeadLetterInfo({
+    required this.jobId,
+    required this.runId,
+    required this.text,
+    required this.at,
+    required this.error,
+    required this.channel,
+    required this.prompt,
+  });
+
+  final String jobId;
+  final String runId;
+  final String text;
+  final String at;
+  final String error;
+  final String channel;
+  final String prompt;
+
+  factory DeadLetterInfo.fromMap(Map<String, dynamic> map) => DeadLetterInfo(
+        jobId: '${map['job_id'] ?? ''}',
+        runId: '${map['run_id'] ?? ''}',
+        text: '${map['text'] ?? ''}',
+        at: '${map['at'] ?? ''}',
+        error: '${map['error'] ?? ''}',
+        channel: '${map['channel'] ?? ''}',
+        prompt: '${map['prompt'] ?? ''}',
+      );
+}
+
+/// Snapshot job automation (GUI-P1-09): daftar cron job scheduler yang
+/// durabel di `jobs.json` beserta dead-letter queue-nya.
 class JobsSnapshot {
-  const JobsSnapshot({this.jobs = const []});
+  const JobsSnapshot({
+    this.jobs = const [],
+    this.deadLetters = const [],
+  });
 
   final List<JobInfo> jobs;
+  final List<DeadLetterInfo> deadLetters;
 
   factory JobsSnapshot.fromMap(Map<String, dynamic> map) => JobsSnapshot(
         jobs: [
           for (final j in map['jobs'] as List? ?? const [])
             JobInfo.fromMap(Map<String, dynamic>.from(j as Map)),
+        ],
+        deadLetters: [
+          for (final item in map['dead_letters'] as List? ?? const [])
+            DeadLetterInfo.fromMap(Map<String, dynamic>.from(item as Map)),
         ],
       );
 }

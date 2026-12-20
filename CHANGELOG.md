@@ -27,6 +27,12 @@ wajib.
   tidak diklaim tanpa sink transaksional. Test round-trip sertifikat nyata
   (openssl) dan test DLQ store/HTTP ditambahkan; dokumentasi docs/00, docs/05,
   docs/63, docs/83, docs/84 diperbarui.
+- **Kontrol scheduler DLQ di Flutter (docs/132)**: halaman Automations kini
+  menampilkan entri dead-letter queue beserta output/error, konfirmasi replay
+  dan discard, busy state, refresh snapshot, serta fallback untuk daemon lama
+  yang belum menyediakan DLQ API. Replay tetap at-least-once dan exactly-once
+  end-to-end tidak diklaim. Test repository/widget ditambahkan; verifikasi
+  Flutter analyze/test/build tetap memerlukan SDK host.
 - **Perbaikan wiring GUI lanjutan**: snapshot provider kini menggabungkan
   dedicated presets endpoint dengan fallback, snapshot plugin menggabungkan
   MCP health saat admin refresh dengan fallback, dan TLS Security memiliki

@@ -1483,6 +1483,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jobDeleteFailed => 'Failed to delete job';
 
   @override
+  String get deadLetterTitle => 'Dead-letter queue';
+
+  @override
+  String get deadLetterEmpty =>
+      'No failed deliveries waiting for operator action.';
+
+  @override
+  String get deadLetterReplay => 'Replay';
+
+  @override
+  String get deadLetterDiscard => 'Discard';
+
+  @override
+  String get deadLetterReplayTitle => 'Replay failed delivery?';
+
+  @override
+  String get deadLetterReplayBody =>
+      'Re-queue the stored output with the same run ID. Duplicate delivery is still possible.';
+
+  @override
+  String get deadLetterDiscardTitle => 'Discard failed delivery?';
+
+  @override
+  String get deadLetterDiscardBody =>
+      'This permanently discards the stored output. Continue?';
+
+  @override
+  String get deadLetterActionFailed =>
+      'Failed to update dead-letter delivery';
+
+  @override
+  String get deadLetterDone => 'Dead-letter action completed.';
+
+  @override
   String missedAgo(String duration) {
     return 'missed $duration ago';
   }

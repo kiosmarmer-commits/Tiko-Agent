@@ -235,6 +235,9 @@ abstract class AgentRepository {
   Future<bool> runSmartHomeAutomation(String id);
   Future<List<Map<String, dynamic>>> smartHomeAutomationRuns();
   Future<JobsSnapshot> jobs();
+  Future<List<DeadLetterInfo>> deadLetters();
+  Future<void> replayDeadLetter(String id);
+  Future<void> discardDeadLetter(String id);
   Future<SecuritySnapshot> security();
 
   /// AI governance draft: snapshot, initialization, incident, dan evaluation.
@@ -1090,9 +1093,33 @@ class HttpAgentRepository implements AgentRepository {
       RunsSnapshot.fromMap(await _guard(_client.listRuns));
 
   @override
-  Future<JobsSnapshot> jobs() async => JobsSnapshot.fromMap({
-        'jobs': await _guard<List<Map<String, dynamic>>>(_client.listJobs),
-      });
+  Future<JobsSnapshot> jobs() async {
+    final jobs = await _guard<List<Map<String, dynamic>>>(_client.listJobs);
+    var deadLetterItems = <DeadLetterInfo>[];
+    try {
+      deadLetterItems = await this.deadLetters();
+    } on ApiError catch (error) {
+      if (error.code != ApiErrorCode.notImplemented) rethrow;
+    }
+    return JobsSnapshot(
+      jobs: [for (final job in jobs) JobInfo.fromMap(job)],
+      deadLetters: deadLetterItems,
+    );
+  }
+
+  @override
+  Future<List<DeadLetterInfo>> deadLetters() async => [
+        for (final item in await _guard(_client.listDeadLetters))
+          DeadLetterInfo.fromMap(item),
+      ];
+
+  @override
+  Future<void> replayDeadLetter(String id) =>
+      _guard(() => _client.replayDeadLetter(id));
+
+  @override
+  Future<void> discardDeadLetter(String id) =>
+      _guard(() => _client.discardDeadLetter(id));
 
   @override
   Future<JobInfo> createJob(Map<String, dynamic> body) async =>

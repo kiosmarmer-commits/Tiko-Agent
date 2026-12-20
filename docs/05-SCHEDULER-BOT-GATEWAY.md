@@ -4,7 +4,7 @@
 
 ## Status HEAD — audit 2026-12-19
 
-Semantik delivery tetap **at-least-once**, bukan exactly-once. Retry, acknowledgement, dan idempotency key tidak menghapus kemungkinan duplikasi setelah crash di antara penerimaan gateway dan pencatatan ack. Dead-letter queue **sudah ada** (docs/128): payload delivery gagal permanen dipertahankan durabel dengan endpoint inspeksi/replay/discard; exactly-once end-to-end tetap tidak diklaim tanpa sink transaksional. Lihat [status gap](63-STATUS-GAP.md#2-batasan-yang-masih-terbuka).
+Semantik delivery tetap **at-least-once**, bukan exactly-once. Retry, acknowledgement, dan idempotency key tidak menghapus kemungkinan duplikasi setelah crash di antara penerimaan gateway dan pencatatan ack. Dead-letter queue **sudah ada** (docs/128): payload delivery gagal permanen dipertahankan durabel dengan endpoint inspeksi/replay/discard, dan halaman **Automations** Flutter menyediakan kontrol operator dengan konfirmasi (docs/132); exactly-once end-to-end tetap tidak diklaim tanpa sink transaksional. Lihat [status gap](63-STATUS-GAP.md#2-batasan-yang-masih-terbuka).
 
 
 > **Catatan status:** dokumen ini adalah panduan scheduler, gateway, dan API. Source dan test pada commit `73bbec5` adalah kontrak implementasi; status CI harus dibaca dari GitHub Actions.

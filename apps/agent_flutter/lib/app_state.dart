@@ -2291,6 +2291,8 @@ class _AgentAppState extends State<AgentApp> {
             if (job != null) unawaited(refreshAdmin(force: true));
             return job;
           },
+          onReplayDeadLetter: repo.replayDeadLetter,
+          onDiscardDeadLetter: repo.discardDeadLetter,
           surfaceSection: _a2uiSection('automation'),
         );
       case AppRoute.security:
