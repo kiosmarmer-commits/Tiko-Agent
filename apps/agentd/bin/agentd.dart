@@ -2681,6 +2681,16 @@ Future<void> main(List<String> args) async {
           }
         },
         runsProvider: () async => rt.turnInspectorSnapshot(),
+        agentRunsProvider: () async => rt.agentReliabilitySnapshot(),
+        agentRunGetter: (id) async => rt.agentRun(id),
+        agentRunResume: (id) async {
+          final result = await rt.resumeAgentRun(id);
+          return {...result.toJson(), 'run_id': id};
+        },
+        agentRunReplay: (id) async {
+          final result = await rt.replayAgentRun(id);
+          return {...result.toJson(), 'run_id': id, 'replay_of': id};
+        },
         memoryCuratedProvider: () async => rt.memoryExplorer.memoryCuratedGet(),
         memoryCuratedSetProvider: (body) async {
           try {

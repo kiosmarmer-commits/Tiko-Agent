@@ -203,6 +203,10 @@ class HttpApiServer {
     this.artifactsPublishProvider,
     this.artifactsDownloadProvider,
     this.runsProvider,
+    this.agentRunsProvider,
+    this.agentRunGetter,
+    this.agentRunResume,
+    this.agentRunReplay,
     this.memoryCuratedProvider,
     this.memoryCuratedSetProvider,
     this.memoryLayersProvider,
@@ -1823,6 +1827,11 @@ class HttpApiServer {
   /// Run-inspector callback (GUI-P2-04, read-only): snapshot {active, recent,
   /// truncated} — callback null membuat GET /v1/runs merespons 501.
   final Future<Map<String, dynamic>> Function()? runsProvider;
+
+  final Future<Map<String, dynamic>> Function()? agentRunsProvider;
+  final Future<Map<String, dynamic>?> Function(String id)? agentRunGetter;
+  final Future<Map<String, dynamic>> Function(String id)? agentRunResume;
+  final Future<Map<String, dynamic>> Function(String id)? agentRunReplay;
 
   /// Memory Explorer callbacks (GUI-P1-12): kurasi MEMORY.md/USER.md
   /// (read + replace dengan anggaran), entri berlapis (list/add/delete),
@@ -5418,6 +5427,49 @@ class HttpApiServer {
         );
         if (bytes is List) req.response.add(List<int>.from(bytes));
         await req.response.close();
+      } else if (path == '/v1/agentic/runs' && req.method == 'GET') {
+        if (agentRunsProvider == null) {
+          _error(req, 501, 'not_implemented', 'agent runs not configured');
+          return;
+        }
+        _json(req, await agentRunsProvider!());
+      } else if (path.startsWith('/v1/agentic/runs/')) {
+        final rest = path.substring('/v1/agentic/runs/'.length);
+        final parts = rest.split('/');
+        if (parts.length == 1 && parts[0].isNotEmpty && req.method == 'GET') {
+          if (agentRunGetter == null) {
+            _error(req, 501, 'not_implemented', 'agent run getter not configured');
+            return;
+          }
+          final run = await agentRunGetter!(Uri.decodeComponent(parts[0]));
+          if (run == null) {
+            _error(req, 404, 'not_found', 'agent run not found');
+          } else {
+            _json(req, run);
+          }
+        } else if (parts.length == 2 &&
+            parts[0].isNotEmpty &&
+            (parts[1] == 'resume' || parts[1] == 'replay') &&
+            req.method == 'POST') {
+          final callback = parts[1] == 'resume' ? agentRunResume : agentRunReplay;
+          if (callback == null) {
+            _error(req, 501, 'not_implemented', 'agent run action not configured');
+            return;
+          }
+          try {
+            _json(req, await callback(Uri.decodeComponent(parts[0])));
+          } on StateError catch (error) {
+            final message = '$error';
+            _error(
+              req,
+              message.contains('tidak ditemukan') ? 404 : 409,
+              message.contains('tidak ditemukan') ? 'not_found' : 'conflict',
+              message,
+            );
+          }
+        } else {
+          _error(req, 404, 'not_found', 'not found');
+        }
         // Run-inspector endpoint (GUI-P2-04, read-only): live + recent turns.
       } else if (path == '/v1/runs' && req.method == 'GET') {
         final result =

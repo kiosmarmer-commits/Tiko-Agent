@@ -282,6 +282,9 @@ abstract class AgentRepository {
     String? filename,
   });
   Future<RunsSnapshot> runInspector();
+  Future<Map<String, dynamic>> agentRuns();
+  Future<Map<String, dynamic>> resumeAgentRun(String id);
+  Future<Map<String, dynamic>> replayAgentRun(String id);
   Future<JobInfo> createJob(Map<String, dynamic> body);
   Future<JobInfo> updateJob(String id, Map<String, dynamic> body);
   Future<bool> deleteJob(String id);
@@ -1088,6 +1091,17 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<RunsSnapshot> runInspector() async =>
       RunsSnapshot.fromMap(await _guard(_client.listRuns));
+
+  @override
+  Future<Map<String, dynamic>> agentRuns() => _guard(_client.listAgentRuns);
+
+  @override
+  Future<Map<String, dynamic>> resumeAgentRun(String id) =>
+      _guard(() => _client.resumeAgentRun(id));
+
+  @override
+  Future<Map<String, dynamic>> replayAgentRun(String id) =>
+      _guard(() => _client.replayAgentRun(id));
 
   @override
   Future<JobsSnapshot> jobs() async => JobsSnapshot.fromMap({

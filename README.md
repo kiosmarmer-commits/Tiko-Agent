@@ -4,7 +4,7 @@ Tiko-Agent adalah monorepo Dart untuk agent AI lokal-first dengan CLI, daemon HT
 
 Dokumentasi ini membedakan kode yang tersedia, kode yang terhubung ke runtime, dan integrasi yang memerlukan secret atau software host. Source code dan test adalah sumber kebenaran perilaku.
 
-> **Status working tree:** baca [indeks status dan gap](docs/00-INDEX.md#status-audit-working-tree--2026-12-19). Dokumen bernomor `01`–`126` dipertahankan sebagai arsip historis; banner di tiap dokumen mencegah snapshot lama dibaca sebagai kontrak HEAD. [docs/63](docs/63-STATUS-GAP.md) adalah halaman status gap yang hidup.
+> **Status working tree:** baca [indeks status dan gap](docs/00-INDEX.md#status-audit-working-tree--2026-12-19). Dokumen bernomor `01`–`132` dipertahankan sebagai arsip historis; banner di tiap dokumen mencegah snapshot lama dibaca sebagai kontrak HEAD. [docs/63](docs/63-STATUS-GAP.md) adalah halaman status gap yang hidup.
 
 ## Mulai cepat
 
@@ -61,6 +61,7 @@ tiko chat
 - Tool tambahan (docs/29 §5): `html_select` (CSS selector), `email_label` (IMAP UID STORE ±FLAGS), `upload_s3` (SigV4 penuh, kompatibel MinIO), `doc_extract` (PDF/DOCX/XLSX), dan `mlx_convert` (konversi model lokal, fail-closed tanpa binary). Benchmark tool-call dapat dijalankan via `tiko bench` (docs/29 §4).
 - Tool hooks (docs/26 §4): aturan script `pre`/`post` yang berjalan sebelum/sesudah tool dipakai — paritas Claude Code PreToolUse/PostToolUse. Fase `pre` dengan exit 2 menolak tool call; error lain fail-open. Dikelola lewat config `tool_hooks:` atau CRUD live `GET/POST/PATCH/DELETE /v1/tool-hooks*` (GUI: halaman **Tool hooks**).
 - Orkestrasi plan-execute (docs/26 §3): perintah `/plan-execute <tujuan>` menyusun rencana `N. langkah :: kriteria`, mengeksekusi langkah-per-langkah dengan retry sekali, verifikasi akhir, dan laporan markdown jujur. Opt-in via config `agent.plan_execute` (default false). Di CLI juga tersedia `tiko plan <tujuan> [--max-steps N]` — wiring `PlanExecuteOrchestrator` langsung (docs/28); plan tersimpan dapat dilanjutkan tanpa plan ulang via `tiko plan --resume` (docs/29 §6).
+- Reliability agentic (docs/132): run/checkpoint/trace/guardrail/evaluation disimpan atomik, plan-execute dapat di-resume dari state durable, chat dapat di-replay dengan linkage `replay_of`, dan endpoint `/v1/agentic/runs*` serta console **Runs** menampilkan observability. Guardrail input/output/tool/permission menggunakan pipeline yang sama; Flutter verification untuk perubahan ini masih host-only.
 
 ### Memory dan data
 
