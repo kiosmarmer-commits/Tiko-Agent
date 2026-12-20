@@ -116,6 +116,7 @@ agent:
       final report = rt.usageInsights(days: 7);
       expect((report['cache_accounting'] as Map)['enabled'], isFalse);
       expect((report['tool_cache'] as Map)['enabled'], isFalse);
+      expect((report['otel'] as Map)['enabled'], isFalse);
       expect(rt.agentMonitorStatus()['token_efficiency'],
           isA<Map<dynamic, dynamic>>());
     },

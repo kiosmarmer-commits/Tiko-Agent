@@ -113,37 +113,108 @@ class OtlpHttpTraceExporter {
     required this.endpoint,
     this.serviceName = 'tiko-agent',
     this.batchSize = 32,
+    this.maxAttempts = 3,
+    this.retryBackoff = const Duration(milliseconds: 100),
+    this.maxPending = 256,
     Map<String, String>? headers,
-  }) : _headers = headers ?? const {};
+  }) : assert(batchSize > 0),
+       assert(maxAttempts > 0),
+       assert(maxPending > 0),
+       _headers = headers ?? const {};
 
   /// OTLP/HTTP endpoint, e.g. `http://127.0.0.1:4318/v1/traces`.
   final String endpoint;
   final String serviceName;
   final int batchSize;
+  final int maxAttempts;
+  final Duration retryBackoff;
+  final int maxPending;
   final Map<String, String> _headers;
 
   final List<OtelSpan> _pending = [];
   HttpClient? _client;
+  Future<void> _flushTail = Future<void>.value();
+  bool _closed = false;
+  int _droppedSpans = 0;
+  int _exportAttempts = 0;
+  int _exportFailures = 0;
+
+  int get pendingSpans => _pending.length;
+  int get droppedSpans => _droppedSpans;
+  int get exportAttempts => _exportAttempts;
+  int get exportFailures => _exportFailures;
+  Map<String, int> get stats => {
+    'pending_spans': pendingSpans,
+    'dropped_spans': droppedSpans,
+    'export_attempts': exportAttempts,
+    'export_failures': exportFailures,
+  };
 
   /// Buffers a span; flushes when the batch is full. Never throws.
   Future<void> export(OtelSpan span) async {
+    if (_closed) return;
     _pending.add(span);
+    if (_pending.length > maxPending) {
+      final overflow = _pending.length - maxPending;
+      _pending.removeRange(0, overflow);
+      _droppedSpans += overflow;
+    }
     if (_pending.length >= batchSize) {
       await flush();
     }
   }
 
-  /// Sends all pending spans. Failures are swallowed by design.
+  /// Sends all pending spans. Failures are retained for bounded retry.
   Future<void> flush() async {
-    if (_pending.isEmpty) return;
     final batch = List<OtelSpan>.of(_pending);
-    _pending.clear();
+    if (batch.isNotEmpty) {
+      _pending.removeRange(0, batch.length);
+    }
+    final previous = _flushTail;
+    final done = Completer<void>();
+    _flushTail = done.future;
+    await previous;
     try {
-      final client = _client ??= HttpClient()..connectionTimeout = const Duration(seconds: 5);
-      final request = await client.postUrl(Uri.parse(endpoint));
-      request.headers.contentType = ContentType('application', 'json');
-      _headers.forEach(request.headers.set);
-      request.write(jsonEncode({
+      if (batch.isNotEmpty) await _flushBatch(batch);
+    } finally {
+      done.complete();
+    }
+  }
+
+  Future<void> _flushBatch(List<OtelSpan> batch) async {
+    var delivered = false;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      _exportAttempts++;
+      try {
+        await _post(batch);
+        delivered = true;
+        break;
+      } catch (_) {
+        _exportFailures++;
+        if (attempt < maxAttempts && retryBackoff > Duration.zero) {
+          await Future<void>.delayed(retryBackoff * attempt);
+        }
+      }
+    }
+    if (delivered) return;
+    final available = maxPending - _pending.length;
+    if (available <= 0) {
+      _droppedSpans += batch.length;
+      return;
+    }
+    final retained = batch.take(available).toList();
+    _pending.insertAll(0, retained);
+    _droppedSpans += batch.length - retained.length;
+  }
+
+  Future<void> _post(List<OtelSpan> batch) async {
+    final client = _client ??= HttpClient()
+      ..connectionTimeout = const Duration(seconds: 5);
+    final request = await client.postUrl(Uri.parse(endpoint));
+    request.headers.contentType = ContentType('application', 'json');
+    _headers.forEach(request.headers.set);
+    request.write(
+      jsonEncode({
         'resourceSpans': [
           {
             'resource': {
@@ -162,17 +233,17 @@ class OtlpHttpTraceExporter {
             ],
           },
         ],
-      }));
-      final response = await request.close().timeout(const Duration(seconds: 10));
-      // Drain so the socket is reusable; status is intentionally ignored
-      // (observability must be side-effect free for the agent).
-      await response.drain<void>();
-    } catch (_) {
-      // Best-effort: drop the batch on failure.
+      }),
+    );
+    final response = await request.close().timeout(const Duration(seconds: 10));
+    await response.drain<void>();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw HttpException('OTLP collector returned ${response.statusCode}');
     }
   }
 
   Future<void> close() async {
+    _closed = true;
     await flush();
     _client?.close(force: true);
     _client = null;
@@ -188,6 +259,7 @@ class SpanRecorder {
   final Set<Future<void>> _inFlight = {};
 
   bool get isEnabled => _exporter != null;
+  Map<String, int> get stats => _exporter?.stats ?? const <String, int>{};
 
   /// Records one agent turn as a span. [attributes] are filtered through the
   /// privacy allow-list before export.

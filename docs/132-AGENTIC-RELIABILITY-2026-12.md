@@ -1,6 +1,6 @@
 # 132 — Agentic reliability, observability, dan guardrails
 
-> **Status HEAD:** implemented pada source dan test deterministik Dart. Flutter console sudah di-wire di source, tetapi Flutter SDK tidak tersedia pada sandbox verifikasi ini sehingga analyze/test/build Flutter belum diklaim lulus untuk perubahan ini.
+> **Status HEAD:** implemented pada source dan test deterministik Dart. Flutter console sudah di-wire dan job Flutter CI pada basis `main` lulus; physical-device QA tetap host-only.
 
 ## 1. Ruang lingkup
 
@@ -14,7 +14,7 @@ Run inspector lama (`GET /v1/runs`) tetap tersedia. Halaman Flutter **Runs** kin
 
 ## 2. Penyimpanan dan semantik run
 
-Store menggunakan tulis temporary-file lalu rename. Ukuran file dibaca dibatasi 4 MiB; jumlah run, trace per run, guardrail, dan evaluasi dibatasi. Kegagalan persistence tidak diam-diam dianggap sukses: snapshot mengekspos `load_error`/`persistence_error`. Chat tetap best-effort, tetapi resume/replay ditolak fail-closed selama store belum persisten agar checkpoint in-memory tidak disalahartikan sebagai state durable.
+Store menggunakan tulis temporary-file lalu rename. Ukuran file dibaca dibatasi 4 MiB; jumlah run, trace per run, guardrail, dan evaluasi dibatasi. Store yang corrupt/tidak dapat dimuat menolak operasi baru, dan write failure diteruskan ke caller serta terekam sebagai `persistence_error`; run yang gagal dibuat tidak ditinggalkan sebagai status berjalan palsu. Chat tetap best-effort bila pembuatan run awal gagal, tetapi resume/replay langsung melalui runtime ditolak fail-closed selama store belum persisten agar checkpoint in-memory tidak disalahartikan sebagai state durable.
 
 Jenis run:
 
@@ -59,9 +59,9 @@ Flutter `RunsPage` menerima `agentSnapshot` secara opsional agar widget lama dan
 
 Pada branch kerja ini:
 
-- focused store, pipeline, guardrail, REST, dan runtime integration tests lulus;
-- full serial `packages/tiko_runtime/test` + `packages/agent_gateway/test`: **2.185 tests passed, 1 skipped**;
-- focused Dart analyze pada file backend: hanya 3 info diagnostik pre-existing di kode yang tidak diubah;
-- `git diff --check` lulus.
+- focused OTLP, store, runtime, insights, eval gate, plan-execute, dan agentic REST tests lulus melalui `dart run` dengan Dart 3.13.4;
+- focused Dart analyze tidak menemukan error/warning baru; diagnostik info yang tersisa berasal dari kode pre-existing;
+- `git diff --check`, audit empty-catch, dan paritas docs index lulus;
+- runner `dart test` di sandbox hang sebelum mengeksekusi suite, sehingga full-suite dan CI branch harus diverifikasi sebelum merge; tidak ada klaim full-suite lokal.
 
-Flutter widget test `agentic_runs_view_test.dart` ditambahkan, tetapi tidak dapat dieksekusi di sandbox tanpa Flutter SDK. QA perangkat dan build web Flutter tetap host-only untuk perubahan ini.
+Flutter CI pada basis `main` lulus untuk analyze/test/build. Widget dan physical-device QA untuk branch ini tetap diverifikasi melalui CI/host; resume chat mid-loop belum implemented.

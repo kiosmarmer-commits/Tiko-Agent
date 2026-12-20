@@ -157,15 +157,60 @@ void main() {
     final exporter = OtlpHttpTraceExporter(
       endpoint: 'http://127.0.0.1:1/v1/traces',
       batchSize: 1,
+      maxAttempts: 1,
+      retryBackoff: Duration.zero,
     );
-    await exporter.export(OtelSpan(
-      traceId: 't',
-      spanId: 'a' * 16,
-      parentSpanId: '0' * 16,
-      name: 'x',
-      startEpochMs: 0,
-      endEpochMs: 1,
-    ));
+    await exporter.export(
+      OtelSpan(
+        traceId: 't',
+        spanId: 'a' * 16,
+        parentSpanId: '0' * 16,
+        name: 'x',
+        startEpochMs: 0,
+        endEpochMs: 1,
+      ),
+    );
+    expect(exporter.pendingSpans, 1);
+    expect(exporter.exportFailures, 1);
     await exporter.close();
   });
+
+  test(
+    'HTTP errors are retried and recovered without losing the batch',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var requests = 0;
+      server.listen((req) async {
+        requests++;
+        await req.drain<void>();
+        req.response.statusCode = requests == 1 ? 500 : 200;
+        await req.response.close();
+      });
+      addTearDown(() => server.close(force: true));
+      final exporter = OtlpHttpTraceExporter(
+        endpoint: 'http://127.0.0.1:${server.port}/v1/traces',
+        batchSize: 1,
+        maxAttempts: 2,
+        retryBackoff: Duration.zero,
+      );
+
+      await exporter.export(
+        OtelSpan(
+          traceId: 't',
+          spanId: 'a' * 16,
+          parentSpanId: '0' * 16,
+          name: 'x',
+          startEpochMs: 0,
+          endEpochMs: 1,
+        ),
+      );
+
+      expect(requests, 2);
+      expect(exporter.exportAttempts, 2);
+      expect(exporter.exportFailures, 1);
+      expect(exporter.pendingSpans, 0);
+      expect(exporter.droppedSpans, 0);
+      await exporter.close();
+    },
+  );
 }

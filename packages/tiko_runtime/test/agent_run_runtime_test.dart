@@ -120,4 +120,51 @@ agent:
     expect(invalid.text, contains('tidak lengkap'));
     expect(runtime.agentRun('plan-invalid-1')!['status'], 'failed');
   });
+
+  test('resume is rejected when the durable run store is unreadable', () async {
+    final temp = await Directory.systemTemp.createTemp(
+      'tiko_agent_run_unreadable_',
+    );
+    final runsFile = File('${temp.path}/data/agentic/runs.json');
+    await runsFile.parent.create(recursive: true);
+    await runsFile.writeAsString('not-json');
+    final config = File('${temp.path}/agent.yaml');
+    await config.writeAsString('''
+workspace: ${temp.path}
+storage:
+  data_dir: ${temp.path}/data
+providers:
+  default_chat: mock
+  chat:
+    mock:
+      type: mock
+''');
+    final runtime = await TikoRuntime.create(configPath: config.path);
+    addTearDown(() async {
+      await runtime.close();
+      await temp.delete(recursive: true);
+    });
+
+    expect(runtime.agentRuns.loadError, isNotNull);
+    await expectLater(
+      runtime.resumeAgentRun('missing-run'),
+      throwsA(
+        isA<StateError>().having(
+          (error) => '$error',
+          'message',
+          contains('resume ditolak fail-closed'),
+        ),
+      ),
+    );
+    await expectLater(
+      runtime.replayAgentRun('missing-run'),
+      throwsA(
+        isA<StateError>().having(
+          (error) => '$error',
+          'message',
+          contains('replay ditolak'),
+        ),
+      ),
+    );
+  });
 }

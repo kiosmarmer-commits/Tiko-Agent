@@ -1,7 +1,7 @@
 # Indeks Dokumentasi Tiko-Agent
 
-**Audit working tree:** 2026-12-19
-**Basis Git:** `origin/main` @ `c3ef3efa`; perubahan pada branch kerja belum menjadi commit sampai PR digabung.
+**Audit working tree:** 2026-12-20
+**Basis Git:** `origin/main` @ `e44340e`; perubahan pada branch kerja belum menjadi commit sampai PR digabung.
 
 Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik, bukan status implementasi. Dokumen bernomor yang tidak secara eksplisit ditandai sebagai panduan HEAD diperlakukan sebagai arsip historis; baca banner di setiap dokumen dan bagian status di bawah sebelum membuat klaim.
 
@@ -163,7 +163,7 @@ Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sd
 | `apps/agent_flutter` | `lib/main.dart`, repository/API client, views, ARB `id`/`en` | Flutter SDK diperlukan untuk analyze/test/build; source-only tidak diklaim sebagai QA selesai. |
 | `apps/tiko_widgets` | A2UI renderer dan widget reusable | Renderer tidak mengeksekusi aksi sendiri; host tetap memvalidasi dan mengonsumsi aksi. |
 
-## Status audit working tree — 2026-12-19
+## Status audit working tree — 2026-12-20
 
 Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada working tree ini. `Implemented` tidak berarti kredensial, perangkat keras, Flutter SDK, atau layanan eksternal telah divalidasi di host.
 
@@ -176,16 +176,17 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 | Vision melalui provider LLM generik | Implemented (adapter + wiring) | `LlmVisionProvider`, `ChatImage`, factory dan runtime wiring; provider harus memiliki capability `vision`. |
 | Remote/cloud GUI connection | Implemented | Sudah tersedia pada **Settings → Connection**; HTTP plain non-loopback ditolak pada client dan settings. |
 | AI governance | Draft controls implemented; formal governance Partial | Risk register, inventory, incident/evaluation ledgers, CLI/API ada di docs/126; halaman Flutter memuat snapshot dan aksi incident/evaluation. Belum ada klaim compliance, monitoring produksi, retensi otomatis, atau sertifikasi. |
-| Agentic reliability, console, dan guardrails | Implemented (Dart/API); Flutter source-only untuk perubahan ini | Durable run/checkpoint/replay, REST `/v1/agentic/runs`, Runs console, governance evaluation mirror, dan input/output/tool/permission guardrails ada di docs/132. Full serial backend suite lulus; Flutter SDK tidak tersedia pada sandbox sehingga Flutter analyze/test/build belum diklaim. |
+| Agentic reliability, console, dan guardrails | Implemented (Dart/API/Flutter source); Flutter CI lulus; device QA host-only | Durable run/checkpoint/replay, REST `/v1/agentic/runs`, Runs console, governance evaluation mirror, dan guardrails ada di docs/132. Store yang tidak persisten ditolak untuk resume/replay; chat mid-loop resume tetap tidak diklaim. Backend dan Flutter CI lulus pada basis `main`. |
+| OTLP trace export dan telemetry health | Implemented dengan bounded retry; production collector/SLO host-only | HTTP non-2xx dan error transport masuk retry terbatas; antrian dibatasi dan counter kesehatan tersedia pada `GET /v1/insights` sebagai `otel`. Privacy allow-list tetap mengecualikan prompt/answer/raw payload. |
 | GUI governance, device PoP, TTS catalog, asset publish | Implemented (source); Flutter test lulus; QA perangkat host-only | Route/repository/client dan view baru terhubung; device auth memakai signature eksternal, katalog TTS read-only, dan asset publish memakai MIME allowlist backend. Full Flutter test lulus dengan Flutter 3.47.5. |
 | Provider preset dan MCP health pada snapshot GUI | Implemented (source); Flutter test lulus; QA perangkat host-only | `HttpAgentRepository.providerConfig()` menggabungkan `GET /v1/providers/presets` dengan fallback snapshot config; `pluginsTools()` menggabungkan `GET /v1/mcp/health` selama admin refresh dengan fallback MCP pada `/v1/plugins`. Test repository dan full Flutter test lulus dengan Flutter 3.47.5. |
-| Scheduler delivery + DLQ + GUI | At-least-once + DLQ implemented; Flutter source verification pending | Retry/ack, idempotensi delivery, dead-letter queue durabel, endpoint inspeksi/replay/discard (`GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay|discard`), dan kontrol DLQ pada halaman Automations Flutter sudah di-wire (docs/128, docs/133). Backend test lulus; Flutter analyze/test/build belum dijalankan lokal tanpa SDK. Exactly-once end-to-end tetap tidak diklaim: replay memakai runId/idempotency key yang sama agar sink dengan dedup menolak duplikat. |
+| Scheduler delivery + DLQ + GUI | At-least-once + DLQ implemented; Flutter CI lulus; device QA host-only | Retry/ack, idempotensi delivery, dead-letter queue durabel, endpoint inspeksi/replay/discard (`GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay|discard`), dan kontrol DLQ pada halaman Automations Flutter sudah di-wire (docs/128, docs/133). Backend dan Flutter CI lulus pada basis `main`. Exactly-once end-to-end tetap tidak diklaim: replay memakai runId/idempotency key yang sama agar sink dengan dedup menolak duplikat. |
 | mTLS | Enforcement implemented (opt-in); Flutter/device QA host-only | `api.mtls: true` (butuh `api.tls`) mem-bind HTTPS dengan `requestClientCertificate: true`, menolak request tanpa sertifikat klien (401 `mtls_required`), dan mematikan listener HTTP plain anti-bypass (docs/127). Penerbitan sertifikat/PKCS#12/profil iOS tetap via endpoint ter-autentikasi (docs/83, docs/84). Round-trip sertifikat nyata diuji di `local_ca_mtls_test.dart`. |
 | Code intelligence | Full AST untuk Dart (docs/129); bahasa lain AST-lite | `code_context`/`code_search` memakai `package:analyzer` untuk file Dart (simbol, refs, call graph dari invoke aktual, region chunking); komentar/string tidak menghasilkan noise. Callee belum di-resolve semantik; tree-sitter multi-bahasa menjadi Fase 2. |
 | File safety dan I/O besar | Implemented dengan batas bounded (docs/130) | Policy sensitif-file dan `.tiko/` diterapkan pada tool file, artifacts, dan aksi file Termux; mutation/undo dan GUI mengenali delete/move; read/preview/diff/artifacts memakai async dan batas memori. Diff besar adalah ringkasan bounded dan checkpoint tetap fail-open pada batas. Flutter analyze/test/web build lulus lokal; QA perangkat host tetap diperlukan. |
 | LinkedIn video upload/transcode | Not implemented | Tool menolak video LinkedIn secara fail-closed; tidak ada klaim upload `.mp4` atau transcode. |
 | Native wake-word/host voice loop | Partial | Listener subprocess dan VoiceLoop library ada; capture audio, playback, dan native engine host belum di-wire end-to-end. |
-| Flutter verification | Flutter 3.47.5 available; analyze/test/web build lulus | `flutter pub get`, `flutter analyze` (No issues found), full `flutter test` (706 test), dan `flutter build web --release` lulus pada branch `vibe/ui-chat-fixes-7bda56`. QA Android/macOS/perangkat nyata tetap host-only. |
+| Flutter verification | Flutter 3.47.5 CI: analyze/test/web build lulus | Job Flutter analyze, full test, web build, dan desktop build pada CI `main` lulus. QA Android/iOS/desktop dan perangkat nyata tetap host-only; hasil branch kerja diverifikasi ulang sebelum PR digabung. |
 
 ## Gap yang disengaja tidak diklaim selesai
 
@@ -196,7 +197,7 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 5. Native wake-word engine serta audio capture/playback host.
 6. LinkedIn `.mp4` upload, asynchronous transcode, dan publishing video.
 7. Formal AI governance, production monitoring, retention automation, dan compliance attestation.
-8. QA Flutter/perangkat nyata dan metrik staging/LLM produksi.
+8. Physical-device QA dan metrik staging/LLM produksi; Flutter CI sudah lulus, tetapi tidak menggantikan validasi perangkat nyata.
 
 Setiap item di atas memerlukan implementasi atau validasi host yang nyata; dokumentasi tidak boleh mengubahnya menjadi klaim `Implemented` tanpa bukti.
 

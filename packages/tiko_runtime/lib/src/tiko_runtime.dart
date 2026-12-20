@@ -4845,7 +4845,14 @@ class TikoRuntime {
     } catch (error) {
       turnInspector.fail(entry.id, error: _sanitizer.output('$error'));
       if (agentRunReady) {
-        await agentRuns.fail(entry.id, error: _sanitizer.output('$error'));
+        try {
+          await agentRuns.fail(entry.id, error: _sanitizer.output('$error'));
+        } catch (persistenceError) {
+          events.emit('agent_run.persist_error', {
+            'run_id': entry.id,
+            'error': _sanitizer.output('$persistenceError'),
+          });
+        }
       }
       if (!internalCommand) {
         await _recordTurnCost(
@@ -6184,6 +6191,10 @@ class TikoRuntime {
     report['tool_cache'] = _toolResultCache != null
         ? _toolResultCache!.stats()
         : <String, dynamic>{'enabled': false};
+    report['otel'] = <String, dynamic>{
+      'enabled': spans.isEnabled,
+      ...spans.stats,
+    };
     return report;
   }
 
@@ -7390,6 +7401,9 @@ class TikoRuntime {
         confirm,
     void Function(String delta)? onTextDelta,
   }) async {
+    if (!_agentRunPersistenceReady) {
+      throw StateError('agent run store belum persisten; resume ditolak fail-closed');
+    }
     final record = agentRuns.get(id);
     if (record == null) throw StateError('agent run tidak ditemukan: $id');
     if (record['kind'] != 'plan_execute') {
@@ -7412,11 +7426,11 @@ class TikoRuntime {
         confirm,
     void Function(String delta)? onTextDelta,
   }) async {
-    final record = agentRuns.get(id);
-    if (record == null) throw StateError('agent run tidak ditemukan: $id');
     if (!_agentRunPersistenceReady) {
       throw StateError('agent run store belum persisten; replay ditolak');
     }
+    final record = agentRuns.get(id);
+    if (record == null) throw StateError('agent run tidak ditemukan: $id');
     if (record['kind'] != 'chat') {
       throw StateError('plan-execute harus di-resume dari checkpoint');
     }
