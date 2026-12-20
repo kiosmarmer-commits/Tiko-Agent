@@ -561,6 +561,68 @@ paths:
         '400':
           description: Payload invalid
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/agentic/runs:
+    get:
+      summary: Snapshot reliability run agent
+      responses:
+        '200':
+          description: Run, trace, guardrail, evaluasi, dan status persistence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/agentic/runs/{id}:
+    get:
+      summary: Detail satu run agent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Detail run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/agentic/runs/{id}/resume:
+    post:
+      summary: Resume checkpoint plan-execute
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Run dilanjutkan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Checkpoint tidak kompatibel atau store belum persisten
+  /v1/agentic/runs/{id}/replay:
+    post:
+      summary: Replay run chat dengan linkage replay_of
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Run chat direplay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeObject' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Run bukan chat atau store belum persisten
   /v1/stream:
     get:
       summary: Event stream WebSocket

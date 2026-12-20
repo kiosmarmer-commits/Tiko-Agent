@@ -63,7 +63,7 @@ operator" — itu batas yang didukung source.
 - `apps/agent_flutter/lib/agent_api_client.dart`,
   `apps/agent_flutter/lib/data/agent_repository.dart`,
   `apps/agent_flutter/lib/ui/automation_view.dart` — client typed, snapshot
-  DLQ, dan kontrol operator pada halaman Automations (docs/132).
+  DLQ, dan kontrol operator pada halaman Automations (docs/133).
 
 ## 4. Test
 

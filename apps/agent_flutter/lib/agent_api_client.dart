@@ -1602,6 +1602,36 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> listAgentRuns() async {
+    final res = await _http
+        .get(_u('/v1/agentic/runs'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'agentic runs');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> resumeAgentRun(String id) async {
+    final res = await _http
+        .post(
+          _u('/v1/agentic/runs/${Uri.encodeComponent(id)}/resume'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 130));
+    _throwIf(res, 'agentic run resume');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> replayAgentRun(String id) async {
+    final res = await _http
+        .post(
+          _u('/v1/agentic/runs/${Uri.encodeComponent(id)}/replay'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 130));
+    _throwIf(res, 'agentic run replay');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// A2UI surfaces (Fase E3): daftar snapshot surface per sesi.
   Future<List<Map<String, dynamic>>> listSurfaces({String? sessionKey}) async {
     final q = sessionKey == null || sessionKey.isEmpty

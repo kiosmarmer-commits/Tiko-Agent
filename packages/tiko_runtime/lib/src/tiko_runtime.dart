@@ -18,6 +18,8 @@ import 'package:yaml/yaml.dart';
 
 import 'provider_factory.dart';
 import 'run_inspection.dart';
+import 'agent_run_store.dart';
+import 'agent_guardrails.dart';
 import 'mcp_config_manager.dart';
 import 'provider_config_manager.dart';
 import 'smart_home_tool.dart';
@@ -671,10 +673,33 @@ class TikoRuntime {
   final TaintTracker _taint = TaintTracker();
   final SessionLock _lock = SessionLock();
   final SecuritySanitizer _sanitizer = SecuritySanitizer();
-  final OutputRail _outputRail = OutputRail();
 
   /// Run-inspector (GUI-P2-04): live/recent registry of agent turns.
   final TurnInspector turnInspector = TurnInspector();
+  late final AgentRunStore agentRuns = AgentRunStore(
+    persistPath: p.join(dataDir, 'agentic', 'runs.json'),
+  );
+  late final AgentGuardrailPipeline agentGuardrails = AgentGuardrailPipeline(
+    guard: promptGuard,
+    onDecision: _recordAgentGuardrail,
+  );
+
+  void _recordAgentGuardrail(AgentGuardrailDecision decision) {
+    final payload = decision.toJson();
+    unawaited(() async {
+      try {
+        await agentRuns.addGuardrail(decision.runId, payload);
+      } catch (_) {} // best-effort
+    }());
+    events.emit('agent_guardrail.recorded', {
+      'run_id': decision.runId,
+      'session': decision.sessionId,
+      'stage': decision.stage.name,
+      'action': decision.action,
+      'tool': decision.tool,
+      'rule_ids': decision.ruleIds,
+    });
+  }
 
   /// F7 (docs/15 §8) — ledger biaya/token per turn (durabel, JSONL).
   final CostLedger costLedger;
@@ -699,6 +724,10 @@ class TikoRuntime {
     estop: estop,
     audit: audit,
     events: events,
+    onEvaluation: (evaluation) => agentRuns.addEvaluation(
+      evaluation['suite']?.toString() ?? 'governance',
+      evaluation,
+    ),
   );
 
   /// Hermes fase-9 `usage_anchor.py` (C5): persistence anchor usage per
@@ -2126,6 +2155,7 @@ class TikoRuntime {
     );
     rt.approvals = ApprovalBroker(p.join(dataDir, 'approvals.json'));
     await rt.approvals.load();
+    await rt.agentRuns.load();
     rt.smartHomeEvents = SmartHomeEventBridge(
       events: rt.events,
       providers: smartHomeTool.providers,
@@ -4534,6 +4564,7 @@ class TikoRuntime {
     String? personaPrompt,
     List<Attachment> attachments = const [],
     List<Tool> extraTools = const [],
+    String? replayOf,
   }) async {
     // C4 (docs/40) — mcp.lazy_start: server MCP di-start saat interaksi
     // pertama, bukan saat boot (turn-granularity ala Codex); daemon idle
@@ -4561,6 +4592,29 @@ class TikoRuntime {
     // chatWithStatus per-sesi — tidak re-entran ke SessionLock sesi utama.
     // Nonaktif (`agent.plan_execute` false) → diperlakukan sebagai chat
     // biasa (fail-closed, opt-in).
+    final resumeMatch = RegExp(
+      r'^/plan-execute-resume\s+([A-Za-z0-9_-]+)$',
+      caseSensitive: false,
+    ).firstMatch(text.trim());
+    if (resumeMatch != null && config.agentPlanExecute) {
+      final runId = resumeMatch.group(1)!;
+      final record = agentRuns.get(runId);
+      if (record == null) {
+        return ChatRunResult(
+          text: 'Checkpoint rencana tidak ditemukan: $runId',
+          success: false,
+        );
+      }
+      return _planExecuteCommand(
+        _PlanExecuteCommand(goal: '${record['input'] ?? ''}'),
+        sessionId: sessionId,
+        channel: channel,
+        userKey: userKey,
+        confirm: confirm,
+        onTextDelta: onTextDelta,
+        resumeRunId: runId,
+      );
+    }
     final planCmd = _parsePlanExecuteCommand(text);
     if (planCmd != null && config.agentPlanExecute) {
       return _planExecuteCommand(
@@ -4580,6 +4634,33 @@ class TikoRuntime {
       channel: channel,
       input: inputPreview,
     );
+    var agentRunReady = false;
+    try {
+      await agentRuns.create(
+        id: entry.id,
+        sessionId: sessionId,
+        channel: channel,
+        userKey: userKey,
+        input: _sanitizer.output(
+          text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
+        ),
+        replayOf: replayOf,
+        checkpoint: {
+          'input': _sanitizer.output(
+            text.length > 4000 ? '${text.substring(0, 4000)}…' : text,
+          ),
+          'session_id': sessionId,
+          'channel': channel,
+          'user_key': userKey,
+        },
+      );
+      agentRunReady = true;
+    } catch (error) {
+      events.emit('agent_run.persist_error', {
+        'run_id': entry.id,
+        'error': _sanitizer.output('$error'),
+      });
+    }
     try {
       // @ context references (Hermes-parity P3): diekspansi fail-closed
       // sebelum turn dijalankan; perintah internal (`/…`) tidak disentuh.
@@ -4710,6 +4791,15 @@ class TikoRuntime {
           result.text.length > 240 ? '${result.text.substring(0, 240)}…' : result.text,
         ),
       );
+      if (agentRunReady) {
+        await agentRuns.finish(
+          entry.id,
+          success: result.success,
+          tokensUsed: result.tokensUsed,
+          toolCalls: result.toolCallCount,
+          answer: result.text,
+        );
+      }
       if (!internalCommand) {
         await _recordTurnCost(
           session: sessionId,
@@ -4754,6 +4844,9 @@ class TikoRuntime {
       return finalResult;
     } catch (error) {
       turnInspector.fail(entry.id, error: _sanitizer.output('$error'));
+      if (agentRunReady) {
+        await agentRuns.fail(entry.id, error: _sanitizer.output('$error'));
+      }
       if (!internalCommand) {
         await _recordTurnCost(
           session: sessionId,
@@ -5168,11 +5261,14 @@ class TikoRuntime {
       }
       // Content-plane guard: block injection attempts and sanitize the rest.
       final now = DateTime.now().toUtc();
-      final guardVerdict = promptGuard.inspectInput(
+      final guardInspection = agentGuardrails.input(
         text,
         provenance: Provenance.user,
+        runId: turnEntry?.id,
+        sessionId: sessionId,
       );
-      if (guardVerdict.blocked) {
+      final guardVerdict = guardInspection.verdict;
+      if (guardInspection.blocked) {
         _guardBlockedTurns += 1;
         events.emit('guard.blocked', {
           'session': sessionId,
@@ -5186,7 +5282,7 @@ class TikoRuntime {
         );
       }
       if (guardVerdict.sanitizedText != null) _guardSanitizedTurns += 1;
-      final effectiveText = guardVerdict.sanitizedText ?? text;
+      final effectiveText = guardInspection.text;
       anomalyDetector.record(userKey, now);
       if (anomalyDetector.isAnomalous(userKey, now)) {
         return const ChatRunResult(
@@ -5285,29 +5381,39 @@ class TikoRuntime {
         );
       final projCtx = resolveProjectContextFile(workspaceRoot: workspace);
 
-      final sessionGate = VoiEnforceGate(
-        inner: DomainCalibrationGate(
-          inner: _TirithPreGate(
-            gateOverride ?? _botGate(boundBot),
-            tirith,
-            channel,
+      final sessionGate = AgentGuardrailPermissionGate(
+        inner: VoiEnforceGate(
+          inner: DomainCalibrationGate(
+            inner: _TirithPreGate(
+              gateOverride ?? _botGate(boundBot),
+              tirith,
+              channel,
+            ),
+            calibration: domainCalibration,
+            enabled: config.agentDomainCalibration &&
+                config.agentDomainCalibrationGate,
+            onEvent: events.emit,
           ),
-          calibration: domainCalibration,
-          enabled: config.agentDomainCalibration &&
-              config.agentDomainCalibrationGate,
+          voi: voiGate,
+          enabled: config.agentVoiGate && config.agentVoiGateEnforce,
           onEvent: events.emit,
         ),
-        voi: voiGate,
-        enabled: config.agentVoiGate && config.agentVoiGateEnforce,
-        onEvent: events.emit,
+        pipeline: agentGuardrails,
+        runId: turnEntry?.id,
+        sessionId: sessionId,
       );
-      final toolExecutor = toolHookExecutor ??
-          _withToolHooks(
-            RegistryToolExecutor(registry, extraTools: extraTools),
-            config.toolHooks,
-            events,
-            workspace,
-          );
+      final toolExecutor = AgentGuardrailToolExecutor(
+        inner: toolHookExecutor ??
+            _withToolHooks(
+              RegistryToolExecutor(registry, extraTools: extraTools),
+              config.toolHooks,
+              events,
+              workspace,
+            ),
+        pipeline: agentGuardrails,
+        runId: turnEntry?.id,
+        sessionId: sessionId,
+      );
       Future<bool> confirmViaApproval(ToolCall call, Session sess) async {
           final risk = registry.get(call.name)?.spec.risk ?? 'high';
           // Fase 39 (smart approvals): otorisasi tersimpan yang masih aktif
@@ -5653,6 +5759,19 @@ class TikoRuntime {
               // sama yang dilihat model), bukan output mentah tool.
               outputTail: toolOutputTail(_sanitizer.toolResult(call, result.content)),
             );
+            unawaited(() async {
+              try {
+                await agentRuns.addTrace(entry.id, {
+                  'tool': call.name,
+                  'verdict': verdict.verdict.name,
+                  'is_error': result.isError,
+                  'duration_ms': result.durationMs ?? 0,
+                  'output_tail': toolOutputTail(
+                    _sanitizer.toolResult(call, result.content),
+                  ),
+                });
+              } catch (_) {} // best-effort
+            }());
           }
           // F3: post-mortem procedural (verify gagal >=2x lalu sukses).
           postMortem.observe(
@@ -5828,7 +5947,11 @@ class TikoRuntime {
           'rejected': curatedReport.rejected,
         });
       }
-      final outbound = _outputRail.apply(answer);
+      final outbound = agentGuardrails.output(
+        answer,
+        runId: turnEntry?.id,
+        sessionId: sessionId,
+      );
       answer = outbound.text;
       if (outbound.verdict.action != GuardAction.allow || outbound.blocked) {
         events.emit('security.output_rail', {
@@ -7253,6 +7376,63 @@ class TikoRuntime {
     };
   }
 
+  bool get _agentRunPersistenceReady =>
+      agentRuns.loadError == null && agentRuns.persistenceError == null;
+
+  Map<String, dynamic> agentReliabilitySnapshot({int limit = 50}) =>
+      agentRuns.snapshot(limit: limit);
+
+  Map<String, dynamic>? agentRun(String id) => agentRuns.get(id);
+
+  Future<ChatRunResult> resumeAgentRun(
+    String id, {
+    Future<bool> Function(ToolCall call, Session session, String approvalId)?
+        confirm,
+    void Function(String delta)? onTextDelta,
+  }) async {
+    final record = agentRuns.get(id);
+    if (record == null) throw StateError('agent run tidak ditemukan: $id');
+    if (record['kind'] != 'plan_execute') {
+      throw StateError('run chat hanya dapat direplay, bukan di-resume mid-loop');
+    }
+    return _planExecuteCommand(
+      _PlanExecuteCommand(goal: '${record['input'] ?? ''}'),
+      sessionId: '${record['session_id'] ?? ''}',
+      channel: '${record['channel'] ?? 'cli'}',
+      userKey: '${record['user_key'] ?? 'local'}',
+      confirm: confirm,
+      onTextDelta: onTextDelta,
+      resumeRunId: id,
+    );
+  }
+
+  Future<ChatRunResult> replayAgentRun(
+    String id, {
+    Future<bool> Function(ToolCall call, Session session, String approvalId)?
+        confirm,
+    void Function(String delta)? onTextDelta,
+  }) async {
+    final record = agentRuns.get(id);
+    if (record == null) throw StateError('agent run tidak ditemukan: $id');
+    if (!_agentRunPersistenceReady) {
+      throw StateError('agent run store belum persisten; replay ditolak');
+    }
+    if (record['kind'] != 'chat') {
+      throw StateError('plan-execute harus di-resume dari checkpoint');
+    }
+    final input = record['input']?.toString() ?? '';
+    if (input.isEmpty) throw StateError('input run kosong');
+    return chatWithStatus(
+      input,
+      sessionId: '${record['session_id'] ?? 'cli'}:replay',
+      channel: '${record['channel'] ?? 'cli'}',
+      userKey: '${record['user_key'] ?? 'local'}',
+      confirm: confirm,
+      onTextDelta: onTextDelta,
+      replayOf: id,
+    );
+  }
+
   /// Hot-reload konfigurasi provider (GUI-P3): muat ulang `config/agent.yaml`,
   /// rebuild seluruh provider + decision model, lalu tukar router. Berlaku
   /// LANGSUNG untuk turn baru tanpa restart daemon. Section lifecycle
@@ -8002,17 +8182,75 @@ class TikoRuntime {
     Future<bool> Function(ToolCall call, Session session, String approvalId)?
     confirm,
     void Function(String delta)? onTextDelta,
+    String? resumeRunId,
   }) async {
     const maxSteps = 6;
-    if (cmd.goal.isEmpty) {
+    final resumeRecord = resumeRunId == null ? null : agentRuns.get(resumeRunId);
+    if (resumeRunId != null && resumeRecord == null) {
+      return ChatRunResult(
+        text: 'Checkpoint rencana tidak ditemukan: $resumeRunId',
+        success: false,
+      );
+    }
+    if (resumeRunId != null && !_agentRunPersistenceReady) {
+      return const ChatRunResult(
+        text: 'Agent run store belum persisten; resume ditolak fail-closed.',
+        success: false,
+      );
+    }
+    if (resumeRecord != null && resumeRecord['kind'] != 'plan_execute') {
+      return const ChatRunResult(
+        text: 'Run ini bukan plan-execute; gunakan replay untuk run chat.',
+        success: false,
+      );
+    }
+    final requestedGoal = resumeRecord?['input']?.toString() ?? cmd.goal;
+    final goal = _sanitizer.output(
+      requestedGoal.length > 4000
+          ? '${requestedGoal.substring(0, 4000)}…'
+          : requestedGoal,
+    );
+    if (goal.isEmpty) {
       return const ChatRunResult(
         text: 'Pakai: /plan-execute <tujuan>',
         success: false,
       );
     }
+    var runId = resumeRunId ?? '';
+    try {
+      if (resumeRecord == null) {
+        final created = await agentRuns.create(
+          sessionId: sessionId,
+          channel: channel,
+          userKey: userKey,
+          input: goal,
+          kind: 'plan_execute',
+          checkpoint: {
+            'goal': goal,
+            'steps': <Map<String, dynamic>>[],
+            'outcomes': <Map<String, dynamic>>[],
+            'superseded': <Map<String, dynamic>>[],
+            'next_step': 0,
+            'replans': 0,
+            'verification': '',
+          },
+        );
+        runId = created['id'] as String;
+      } else {
+        await agentRuns.markResumed(runId);
+      }
+    } catch (error) {
+      return ChatRunResult(
+        text: 'Tidak dapat menyiapkan checkpoint: ${_sanitizer.output('$error')}',
+        success: false,
+        retryable: true,
+      );
+    }
     events.emit('plan_execute.started', {
       'session': sessionId,
-      'goal': cmd.goal,
+      'goal': goal,
+      'run_id': runId,
+      if (resumeRunId != null) 'resumed': true,
     });
 
     Future<List<PlanStep>> planner(String goal) async {
@@ -8040,7 +8278,7 @@ class TikoRuntime {
       );
       final attempt = await chatWithStatus(
         buildPlanExecuteStepPrompt(
-          goal: cmd.goal,
+          goal: goal,
           step: step,
           total: total,
           priorFailure: priorFailure,
@@ -8098,7 +8336,7 @@ class TikoRuntime {
 
     Future<String> verifier(List<PlanStepOutcome> outcomes) async {
       final verifyRun = await chatWithStatus(
-        buildPlanExecuteVerifyPrompt(goal: cmd.goal, outcomes: outcomes),
+        buildPlanExecuteVerifyPrompt(goal: goal, outcomes: outcomes),
         sessionId: '$sessionId/plan/verify',
         channel: channel,
         userKey: userKey,
@@ -8148,17 +8386,61 @@ class TikoRuntime {
       }
     }
 
+    final checkpoint = resumeRecord?['checkpoint'];
+    PlanExecutePipelineState? resumeState;
+    if (checkpoint is Map) {
+      try {
+        resumeState = PlanExecutePipelineState.fromJson(
+          Map<String, dynamic>.from(checkpoint),
+        );
+      } catch (error) {
+        events.emit('plan_execute.checkpoint_invalid', {
+          'run_id': runId,
+          'error': _sanitizer.output('$error'),
+        });
+      }
+    }
+    if (resumeRunId != null && resumeState == null) {
+      await agentRuns.fail(
+        resumeRunId,
+        error: 'Checkpoint plan-execute tidak lengkap',
+      );
+      return ChatRunResult(
+        text: 'Checkpoint plan-execute tidak lengkap: $resumeRunId',
+        success: false,
+      );
+    }
+
     try {
       final result = await const PlanExecutePipeline(maxReplans: 1).run(
-        goal: cmd.goal,
+        goal: goal,
         planner: planner,
         executor: executor,
         verifier: verifier,
         replanner: replanner,
         refiner: refiner,
+        resume: resumeState,
+        onStateChange: (state) async {
+          await agentRuns.setCheckpoint(runId, state.toJson());
+          await agentRuns.update(runId, {'next_step': state.nextStep});
+        },
+      );
+      final outbound = agentGuardrails.output(
+        result.report,
+        runId: runId,
+        sessionId: sessionId,
+      );
+      final succeeded = result.success && !outbound.blocked;
+      await agentRuns.finish(
+        runId,
+        success: succeeded,
+        tokensUsed: 0,
+        toolCalls: result.outcomes.length,
+        answer: outbound.text,
       );
       events.emit('plan_execute.finished', {
         'session': sessionId,
+        'run_id': runId,
         'ok': result.success,
         'steps': result.outcomes.length,
         'done': result.outcomes.where((o) => o.done).length,
@@ -8166,15 +8448,18 @@ class TikoRuntime {
         'replans': result.replans,
         'refined': result.refined,
       });
-      final outbound = _outputRail.apply(result.report);
       return ChatRunResult(
         text: outbound.text,
-        success: result.success && !outbound.blocked,
+        success: succeeded,
       );
     } catch (error) {
+      if (runId.isNotEmpty) {
+        await agentRuns.fail(runId, error: _sanitizer.output('$error'));
+      }
       final parseEmpty = error.toString().contains('plan_parse_empty');
       events.emit('plan_execute.finished', {
         'session': sessionId,
+        'run_id': runId,
         'ok': false,
         'reason': parseEmpty ? 'plan_parse_empty' : 'execution_error',
       });
