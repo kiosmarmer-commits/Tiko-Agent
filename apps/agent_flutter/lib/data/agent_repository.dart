@@ -1097,7 +1097,7 @@ class HttpAgentRepository implements AgentRepository {
     final jobs = await _guard<List<Map<String, dynamic>>>(_client.listJobs);
     var deadLetterItems = <DeadLetterInfo>[];
     try {
-      deadLetterItems = await this.deadLetters();
+      deadLetterItems = await deadLetters();
     } on ApiError catch (error) {
       if (error.code != ApiErrorCode.notImplemented) rethrow;
     }

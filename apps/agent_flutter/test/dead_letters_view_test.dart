@@ -12,6 +12,7 @@ const _snapshot = JobsSnapshot(
       prompt: 'ringkas berita',
       channel: 'http',
       userKey: 'admin',
+      nextRun: '2026-11-18T13:00:00.000Z',
     ),
   ],
   deadLetters: [

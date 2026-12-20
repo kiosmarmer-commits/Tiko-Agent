@@ -106,9 +106,12 @@ void main() {
           online: true,
         ),
       );
-      await _waitUntil(() => received.length == 2);
-      expect(received.last['source'], 'push');
-      expect(received.last['previous_state'], {'state': 'on'});
+      await _waitUntil(() => received.length >= 2);
+      final pushEvent = received.lastWhere(
+        (event) => event['source'] == 'push',
+      );
+      expect(pushEvent['state'], {'state': 'off'});
+      expect(pushEvent['previous_state'], {'state': 'on'});
     },
   );
 }

@@ -165,7 +165,7 @@ class _AutomationPageState extends State<AutomationPage> {
       setState(() => _busyId = item.jobId);
       await action(item.jobId);
       await widget.onRefresh?.call();
-      if (mounted) {
+      if (context.mounted) {
         showStatusSnack(
           context,
           ok: true,
