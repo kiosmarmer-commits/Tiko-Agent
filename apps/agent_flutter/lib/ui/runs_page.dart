@@ -295,7 +295,7 @@ class _EvaluationTile extends StatelessWidget {
         (report['gate_passed'] == true ? 'pass' : 'fail');
     return ListTile(
       dense: true,
-      leading: const Icon(Icons.factor_outlined),
+      leading: const Icon(Icons.check_circle_outline),
       title: Text('${report['suite'] ?? 'evaluation'}'),
       subtitle: Text('score ${report['score'] ?? '-'} · $status'),
     );
