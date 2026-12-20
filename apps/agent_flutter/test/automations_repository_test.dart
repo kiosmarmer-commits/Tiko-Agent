@@ -38,6 +38,56 @@ void main() {
       expect(snap.jobs[1].enabled, isFalse);
     });
 
+    test('jobs() memuat dead letters typed dari daemon', () async {
+      fake.deadLetters = [
+        {
+          'job_id': 'job-1',
+          'run_id': 'run-1',
+          'text': 'ringkas berita',
+          'at': '2026-11-18T12:00:00.000Z',
+          'error': 'delivery failed',
+          'channel': 'http',
+          'prompt': 'ringkas berita',
+        },
+      ];
+
+      final snap = await repo.jobs();
+
+      expect(snap.deadLetters, hasLength(1));
+      expect(snap.deadLetters.single.jobId, 'job-1');
+      expect(snap.deadLetters.single.runId, 'run-1');
+      expect(snap.deadLetters.single.error, 'delivery failed');
+    });
+
+    test('jobs() tetap bekerja saat daemon lama tidak punya DLQ API', () async {
+      fake.deadLettersErrorCode = 501;
+
+      final snap = await repo.jobs();
+
+      expect(snap.jobs, hasLength(2));
+      expect(snap.deadLetters, isEmpty);
+    });
+
+    test('jobs() tidak menyembunyikan error DLQ selain 501', () async {
+      fake.deadLettersErrorCode = 500;
+
+      try {
+        await repo.jobs();
+        fail('error DLQ harus dipropagasi');
+      } on ApiError catch (e) {
+        expect(e.statusCode, 500);
+      }
+    });
+
+    test('replay dan discard dead letter memanggil endpoint yang benar',
+        () async {
+      await repo.replayDeadLetter('job-1');
+      expect(fake.lastDeadLetterAction, 'replay');
+
+      await repo.discardDeadLetter('job-1');
+      expect(fake.lastDeadLetterAction, 'discard');
+    });
+
     test('createJob memetakan body ke JobInfo (snake_case -> camelCase)',
         () async {
       final job = await repo.createJob({
@@ -97,6 +147,9 @@ class _ApiServer {
   String lastAuthHeader = '';
   Map<String, dynamic>? lastPatchBody;
   bool deleted = false;
+  List<Map<String, dynamic>> deadLetters = [];
+  String? lastDeadLetterAction;
+  int deadLettersErrorCode = 0;
   int nextErrorCode = 0;
   String? nextErrorCodeName;
 
@@ -118,6 +171,34 @@ class _ApiServer {
             'code': nextErrorCodeName ?? 'server',
             'error': 'scheduler not configured',
             'retryable': false,
+          }));
+        } else if (path == '/v1/jobs/dead-letters' && method == 'GET') {
+          if (deadLettersErrorCode != 0) {
+            req.response.statusCode = deadLettersErrorCode;
+            req.response.write(jsonEncode(<String, dynamic>{
+              'ok': false,
+              'code': deadLettersErrorCode == 501
+                  ? 'not_implemented'
+                  : 'server',
+              'error': 'dead letters unavailable',
+              'retryable': false,
+            }));
+          } else {
+            req.response.write(jsonEncode(<String, dynamic>{
+              'dead_letters': deadLetters,
+            }));
+          }
+        } else if (path == '/v1/jobs/job-1/dead-letter/replay' &&
+            method == 'POST') {
+          lastDeadLetterAction = 'replay';
+          req.response.write(jsonEncode(<String, dynamic>{
+            'replayed': true,
+          }));
+        } else if (path == '/v1/jobs/job-1/dead-letter/discard' &&
+            method == 'POST') {
+          lastDeadLetterAction = 'discard';
+          req.response.write(jsonEncode(<String, dynamic>{
+            'discarded': true,
           }));
         } else if (path == '/v1/jobs' && method == 'GET') {
           req.response.write(jsonEncode(<String, dynamic>{

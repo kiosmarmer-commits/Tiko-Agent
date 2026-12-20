@@ -29,6 +29,8 @@ class AutomationPage extends StatefulWidget {
     this.onUpdate,
     this.onDelete,
     this.onRunNow,
+    this.onReplayDeadLetter,
+    this.onDiscardDeadLetter,
   });
 
   final JobsSnapshot? snapshot;
@@ -52,6 +54,9 @@ class AutomationPage extends StatefulWidget {
 
   /// null bila id asing atau job sedang delivery-pending.
   final Future<JobInfo?> Function(String id)? onRunNow;
+
+  final Future<void> Function(String id)? onReplayDeadLetter;
+  final Future<void> Function(String id)? onDiscardDeadLetter;
 
   @override
   State<AutomationPage> createState() => _AutomationPageState();
@@ -78,6 +83,96 @@ class _AutomationPageState extends State<AutomationPage> {
     } finally {
       if (mounted) setState(() => _busyId = null);
     }
+  }
+
+  Widget _deadLettersSection(BuildContext context) {
+    final snapshot = widget.snapshot;
+    if (snapshot == null) return const SizedBox.shrink();
+    final loc = locOf(context);
+    final items = snapshot.deadLetters;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(
+            loc.deadLetterTitle,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: context.simpulMuted,
+            ),
+          ),
+        ),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Text(
+              loc.deadLetterEmpty,
+              style: TextStyle(color: context.simpulMuted, fontSize: 12),
+            ),
+          )
+        else
+          for (final item in items)
+            _DeadLetterCard(
+              item: item,
+              busy: _busyId == item.jobId,
+              onReplay: widget.onReplayDeadLetter == null
+                  ? null
+                  : () => _confirmDeadLetterAction(context, item, true),
+              onDiscard: widget.onDiscardDeadLetter == null
+                  ? null
+                  : () => _confirmDeadLetterAction(context, item, false),
+            ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDeadLetterAction(
+    BuildContext context,
+    DeadLetterInfo item,
+    bool replay,
+  ) async {
+    final loc = locOf(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          replay ? loc.deadLetterReplayTitle : loc.deadLetterDiscardTitle,
+        ),
+        content: Text(
+          replay ? loc.deadLetterReplayBody : loc.deadLetterDiscardBody,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(loc.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(replay ? loc.deadLetterReplay : loc.deadLetterDiscard),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final action = replay
+        ? widget.onReplayDeadLetter
+        : widget.onDiscardDeadLetter;
+    if (action == null) return;
+    await _runAction(() async {
+      setState(() => _busyId = item.jobId);
+      await action(item.jobId);
+      await widget.onRefresh?.call();
+      if (context.mounted) {
+        showStatusSnack(
+          context,
+          ok: true,
+          message: loc.deadLetterDone,
+        );
+      }
+    }, loc.deadLetterActionFailed);
   }
 
   @override
@@ -134,6 +229,7 @@ class _AutomationPageState extends State<AutomationPage> {
                         ),
                       ),
                     ),
+                    _deadLettersSection(context),
                   ],
                 )
               : ListView(
@@ -176,6 +272,7 @@ class _AutomationPageState extends State<AutomationPage> {
                               }, loc.jobTriggerFailed),
                       ),
                     ),
+                    _deadLettersSection(context),
                   ],
                 ),
         ),
@@ -300,6 +397,87 @@ class _AutomationPageState extends State<AutomationPage> {
       if (!ok) throw StateError(loc.jobNotFound);
       await widget.onRefresh?.call();
     }, loc.jobDeleteFailed);
+  }
+}
+
+class _DeadLetterCard extends StatelessWidget {
+  const _DeadLetterCard({
+    required this.item,
+    this.busy = false,
+    this.onReplay,
+    this.onDiscard,
+  });
+
+  final DeadLetterInfo item;
+  final bool busy;
+  final VoidCallback? onReplay;
+  final VoidCallback? onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = locOf(context);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      color: context.simpulPanel,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
+        side: BorderSide(color: context.simpulBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        title: Text(
+          item.prompt,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          '${item.jobId} · ${item.runId} · ${item.channel} · ${item.at}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: context.simpulMuted, fontSize: 12),
+        ),
+        children: [
+          if (item.error.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                item.error,
+                style: TextStyle(color: context.simpulDanger, fontSize: 12),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(item.text, maxLines: 8, overflow: TextOverflow.ellipsis),
+          ),
+          if (onReplay != null || onDiscard != null)
+            Wrap(
+              spacing: 6,
+              children: [
+                if (onReplay != null)
+                  TextButton.icon(
+                    onPressed: busy ? null : onReplay,
+                    icon: const Icon(Icons.replay_outlined, size: 18),
+                    label: Text(loc.deadLetterReplay),
+                  ),
+                if (onDiscard != null)
+                  TextButton.icon(
+                    onPressed: busy ? null : onDiscard,
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: context.simpulDanger,
+                    ),
+                    label: Text(
+                      loc.deadLetterDiscard,
+                      style: TextStyle(color: context.simpulDanger),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
   }
 }
 

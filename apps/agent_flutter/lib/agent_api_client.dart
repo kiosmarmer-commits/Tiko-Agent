@@ -1792,6 +1792,36 @@ class AgentApiClient {
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  Future<List<Map<String, dynamic>>> listDeadLetters() async {
+    final res = await _http
+        .get(_u('/v1/jobs/dead-letters'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'dead letters');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final list = json['dead_letters'] as List<dynamic>? ?? [];
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<void> replayDeadLetter(String id) async {
+    final res = await _http
+        .post(
+          _u('/v1/jobs/${Uri.encodeComponent(id)}/dead-letter/replay'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'replay dead letter');
+  }
+
+  Future<void> discardDeadLetter(String id) async {
+    final res = await _http
+        .post(
+          _u('/v1/jobs/${Uri.encodeComponent(id)}/dead-letter/discard'),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'discard dead letter');
+  }
+
   Future<Map<String, dynamic>> createJob(Map<String, dynamic> body) async {
     final res = await _http
         .post(_u('/v1/jobs'), headers: _headers, body: jsonEncode(body))

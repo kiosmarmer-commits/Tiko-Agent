@@ -1487,6 +1487,40 @@ class AppLocalizationsId extends AppLocalizations {
   String get jobDeleteFailed => 'Gagal menghapus job';
 
   @override
+  String get deadLetterTitle => 'Antrean dead-letter';
+
+  @override
+  String get deadLetterEmpty =>
+      'Tidak ada delivery gagal yang menunggu tindakan operator.';
+
+  @override
+  String get deadLetterReplay => 'Kirim ulang';
+
+  @override
+  String get deadLetterDiscard => 'Buang';
+
+  @override
+  String get deadLetterReplayTitle => 'Kirim ulang delivery gagal?';
+
+  @override
+  String get deadLetterReplayBody =>
+      'Antrekan ulang output dengan run ID yang sama. Duplikasi delivery masih mungkin terjadi.';
+
+  @override
+  String get deadLetterDiscardTitle => 'Buang delivery gagal?';
+
+  @override
+  String get deadLetterDiscardBody =>
+      'Output yang tersimpan akan dibuang permanen. Lanjutkan?';
+
+  @override
+  String get deadLetterActionFailed =>
+      'Gagal mengubah delivery dead-letter';
+
+  @override
+  String get deadLetterDone => 'Aksi dead-letter selesai.';
+
+  @override
   String missedAgo(String duration) {
     return 'terlewat $duration lalu';
   }

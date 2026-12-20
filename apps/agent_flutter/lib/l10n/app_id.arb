@@ -1185,6 +1185,16 @@
   },
   "jobNotFound": "job tidak ditemukan",
   "jobDeleteFailed": "Gagal menghapus job",
+  "deadLetterTitle": "Antrean dead-letter",
+  "deadLetterEmpty": "Tidak ada delivery gagal yang menunggu tindakan operator.",
+  "deadLetterReplay": "Kirim ulang",
+  "deadLetterDiscard": "Buang",
+  "deadLetterReplayTitle": "Kirim ulang delivery gagal?",
+  "deadLetterReplayBody": "Antrekan ulang output dengan run ID yang sama. Duplikasi delivery masih mungkin terjadi.",
+  "deadLetterDiscardTitle": "Buang delivery gagal?",
+  "deadLetterDiscardBody": "Output yang tersimpan akan dibuang permanen. Lanjutkan?",
+  "deadLetterActionFailed": "Gagal mengubah delivery dead-letter",
+  "deadLetterDone": "Aksi dead-letter selesai.",
   "missedAgo": "terlewat {duration} lalu",
   "@missedAgo": {
     "placeholders": {

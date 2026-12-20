@@ -4,7 +4,7 @@ Tiko-Agent adalah monorepo Dart untuk agent AI lokal-first dengan CLI, daemon HT
 
 Dokumentasi ini membedakan kode yang tersedia, kode yang terhubung ke runtime, dan integrasi yang memerlukan secret atau software host. Source code dan test adalah sumber kebenaran perilaku.
 
-> **Status working tree:** baca [indeks status dan gap](docs/00-INDEX.md#status-audit-working-tree--2026-12-19). Dokumen bernomor `01`–`132` dipertahankan sebagai arsip historis; banner di tiap dokumen mencegah snapshot lama dibaca sebagai kontrak HEAD. [docs/63](docs/63-STATUS-GAP.md) adalah halaman status gap yang hidup.
+> **Status working tree:** baca [indeks status dan gap](docs/00-INDEX.md#status-audit-working-tree--2026-12-19). Dokumen bernomor `01`–`133` dipertahankan sebagai arsip historis; banner di tiap dokumen mencegah snapshot lama dibaca sebagai kontrak HEAD. [docs/63](docs/63-STATUS-GAP.md) adalah halaman status gap yang hidup.
 
 ## Mulai cepat
 
@@ -76,7 +76,7 @@ tiko chat
 - Kanban durable memiliki REST mutations untuk add/claim/complete/fail/delete serta kontrol pada Flutter client; verifikasi Flutter memerlukan SDK host.
 - Delivery wrapper menyediakan timeout, retry terbatas, exponential backoff, dan close forwarding.
 - LINE memiliki webhook routing dan validasi HMAC signature.
-- Scheduler mendukung cron, IANA timezone/DST, retry, dan acknowledgement.
+- Scheduler mendukung cron, IANA timezone/DST, retry, acknowledgement, dan dead-letter queue durabel. Halaman **Automations** Flutter menampilkan DLQ dengan konfirmasi replay/discard serta refresh snapshot; replay tetap at-least-once dan exactly-once end-to-end tidak diklaim (docs/128, docs/133). Verifikasi Flutter memerlukan SDK host.
 - Interop A2A (Agent2Agent, docs/26 §1): Agent Card di `/.well-known/agent-card.json` dan JSON-RPC 2.0 di `POST /v1/a2a` — `message/send`, `message/stream` (SSE `text/event-stream` dengan urutan status `submitted → working → completed/failed`), dan `tasks/get`. Conformance A2A v1.0 (docs/27) di server standalone `tiko a2a` maupun endpoint daemon: `tasks/list` (filter + paginasi cursor), `tasks/cancel` (in-flight), dan `tasks/resubscribe` (event pertama objek Task). Agent Card dapat ditandatangani JWS HS256 (sidecar `/.well-known/agent-card.jws`, env `TIKO_A2A_CARD_KEY`; tanpa key → 404 fail-closed) dan daemon mendukung RBAC API keys via env `TIKO_API_KEYS` (role `viewer`/`operator`/`admin`) (docs/29 §2–3).
 
 ### Smart home

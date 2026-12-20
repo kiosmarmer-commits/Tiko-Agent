@@ -2582,6 +2582,17 @@ abstract class AppLocalizations {
   /// **'Gagal menghapus job'**
   String get jobDeleteFailed;
 
+  String get deadLetterTitle;
+  String get deadLetterEmpty;
+  String get deadLetterReplay;
+  String get deadLetterDiscard;
+  String get deadLetterReplayTitle;
+  String get deadLetterReplayBody;
+  String get deadLetterDiscardTitle;
+  String get deadLetterDiscardBody;
+  String get deadLetterActionFailed;
+  String get deadLetterDone;
+
   /// No description provided for @missedAgo.
   ///
   /// In id, this message translates to:

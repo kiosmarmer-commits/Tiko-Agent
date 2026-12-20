@@ -21,7 +21,7 @@ code dan test adalah bukti utama; tidak ada klaim `Implemented` tanpa bukti.
 | AI governance draft | Implemented (draft); formal Partial | Risk/system/incident/evaluation ledgers, CLI/API, dan runbook di docs/126. Tidak ada klaim compliance atau monitoring produksi. |
 | Provider preset dan MCP health GUI | Implemented (source); Flutter verification pending | `providerConfig()` memakai dedicated presets endpoint dengan fallback snapshot; `pluginsTools()` merge health MCP saat admin refresh dengan fallback snapshot plugin. Test repository/API client/widget ditambahkan, tetapi belum dijalankan lokal tanpa Flutter SDK. |
 | TLS client mobileconfig GUI | Implemented (source); Flutter/device QA pending | `POST /v1/tls/clients/mobileconfig` dipanggil setelah konfirmasi; plist dikembalikan mentah dan hanya diunduh, tidak disimpan di state atau ditampilkan. Enforcement mTLS pada listener sudah implemented opt-in via `api.mtls` (docs/127). |
-| Scheduler DLQ API | Implemented (Dart) | `GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay`, `POST /v1/jobs/<id>/dead-letter/discard` di-wire ke `rt.jobs` (docs/128); test store + HTTP lulus. Belum ada kontrol DLQ di GUI Flutter. |
+| Scheduler DLQ API + GUI | Implemented (Dart + Flutter source); Flutter verification pending | `GET /v1/jobs/dead-letters`, `POST /v1/jobs/<id>/dead-letter/replay`, `POST /v1/jobs/<id>/dead-letter/discard` di-wire ke `rt.jobs` (docs/128). Flutter menampilkan DLQ pada halaman Automations dengan konfirmasi replay/discard, busy state, refresh, dan fallback daemon lama 501 (docs/133); test store + HTTP lulus, sedangkan analyze/test Flutter belum dijalankan lokal tanpa SDK. |
 
 ## 2. Batasan yang masih terbuka
 

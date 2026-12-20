@@ -1,6 +1,6 @@
 # 128 — Dead-letter queue (DLQ) scheduler
 
-**Status:** Implemented (Dart) — audit 2026-12-19 working tree
+**Status:** Implemented (Dart + Flutter source); Flutter verification pending — audit 2026-12-19 working tree
 **Relasi dokumen:** [05-SCHEDULER-BOT-GATEWAY.md](05-SCHEDULER-BOT-GATEWAY.md)
 (delivery at-least-once), [63-STATUS-GAP.md](63-STATUS-GAP.md) (status hidup).
 
@@ -60,6 +60,10 @@ operator" — itu batas yang didukung source.
 - `packages/agent_gateway/lib/src/http_api.dart` — tiga endpoint di atas.
 - `apps/agentd/bin/agentd.dart` — wiring callback ke `rt.jobs` + terjemahan
   error 404/409.
+- `apps/agent_flutter/lib/agent_api_client.dart`,
+  `apps/agent_flutter/lib/data/agent_repository.dart`,
+  `apps/agent_flutter/lib/ui/automation_view.dart` — client typed, snapshot
+  DLQ, dan kontrol operator pada halaman Automations (docs/133).
 
 ## 4. Test
 
@@ -72,3 +76,19 @@ operator" — itu batas yang didukung source.
   callback, list/replay/discard, validasi id 400, terjemahan 404/409.
 - Regresi: `packages/agent_scheduler/test/delivery_ack_test.dart`,
   `duplicate_policy_test.dart`.
+- `apps/agent_flutter/test/automations_repository_test.dart` dan
+  `apps/agent_flutter/test/dead_letters_view_test.dart` menambahkan parsing,
+  fallback 501, konfirmasi replay/discard, callback, dan refresh. Test Flutter
+  belum dijalankan di sandbox karena Flutter SDK tidak tersedia.
+
+## 5. Kontrol operator Flutter
+
+Halaman **Automations** menampilkan kartu DLQ dengan job/run ID, channel,
+waktu, error, dan output. Replay dan discard selalu meminta konfirmasi;
+operator melihat busy state, refresh snapshot setelah aksi, dan snackbar hasil.
+Daemon yang tidak memiliki endpoint DLQ (`501 not_implemented`) tetap
+menampilkan daftar job dengan DLQ kosong; error API lain tidak disembunyikan.
+
+Replay tetap memakai runId/idempotency key yang sama dan bersemantik
+at-least-once. GUI tidak mengklaim exactly-once atau jaminan sink tertentu.
+Verifikasi Flutter analyze/test/build dan QA perangkat tetap host-only.
