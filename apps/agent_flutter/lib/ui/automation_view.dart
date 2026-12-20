@@ -416,13 +416,15 @@ class _DeadLetterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
-    return Container(
+    return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      decoration: BoxDecoration(
-        color: context.simpulPanel,
+      color: context.simpulPanel,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SimpulTheme.radiusSmall),
-        border: Border.all(color: context.simpulBorder),
+        side: BorderSide(color: context.simpulBorder),
       ),
+      clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         title: Text(
           item.prompt,
