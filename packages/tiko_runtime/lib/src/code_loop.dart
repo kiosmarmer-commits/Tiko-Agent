@@ -131,7 +131,7 @@ Setelah jawabanmu verifikasi dijalankan lagi.'''.trim();
     SandboxRunner? sandbox,
     int maxIterations = 3,
     Duration verifyTimeout = const Duration(seconds: 180),
-    bool unsandboxedFallback = true,
+    bool unsandboxedFallback = false,
   }) async {
     final clampedMax = maxIterations.clamp(1, 8);
     final taskTrim = task.trim();
@@ -244,7 +244,7 @@ extension CodeLoopWiring on TikoRuntime {
     int maxIterations = 3,
     Duration verifyTimeout = const Duration(seconds: 180),
     int? maxToolCalls,
-    bool unsandboxedVerification = true,
+    bool? unsandboxedVerification,
     Set<String>? extraTools,
     void Function(String toolName)? onToolStart,
     void Function(ToolCallTrace trace)? onToolTrace,
@@ -285,7 +285,7 @@ extension CodeLoopWiring on TikoRuntime {
       ),
       maxIterations: maxIterations,
       verifyTimeout: verifyTimeout,
-      unsandboxedFallback: unsandboxedVerification,
+      unsandboxedFallback: unsandboxedVerification ?? config.sandboxAllowHostExec,
     );
     events.emit('code_loop.finished', result.toJson());
     return result;

@@ -6,6 +6,10 @@ import 'chat_controller.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'theme.dart';
 import 'tool_output_tail.dart';
+import 'activity/activity_glyph.dart';
+import 'activity/live_trace_timeline.dart';
+import 'activity/shimmer_text.dart';
+import 'activity/tool_activity_kind.dart';
 
 /// C4 Chat-UX + UI-UX-M1 + laporan UI/UX (Grok, Des 2026): strip proses
 /// turn kini SATU BARIS — "Bekerja 6 dtk · 3 alat" (elapsed + jumlah tool),
@@ -127,6 +131,11 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
         AgentActivityPhase.stopping => Icons.hourglass_top,
         _ => Icons.auto_awesome_outlined,
       };
+      final ToolActivityKind? activityKind = switch (chat.activityPhase) {
+        AgentActivityPhase.tool => toolActivityKindFor(tool),
+        AgentActivityPhase.approval => ToolActivityKind.approval,
+        _ => null,
+      };
       return Semantics(
         liveRegion: true,
         label: loc.agentStatus(label),
@@ -145,7 +154,9 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
               children: [
                 Row(
                   children: [
-                    if (!reduceMotion && !chat.stopRequested)
+                    if (!reduceMotion &&
+                  !chat.stopRequested &&
+                  _stripShowsSpinner(chat.activityPhase))
                       const SizedBox(
                         width: 14,
                         height: 14,
@@ -158,7 +169,15 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                         opacity: animation,
                         child: ScaleTransition(scale: animation, child: child),
                       ),
-                      child: Icon(
+                      child: activityKind != null
+                    ? ActivityGlyph(
+                        activityKind,
+                        key: ValueKey('strip-glyph-${activityKind.name}'),
+                        size: 18,
+                        color: context.simpulAccent,
+                        animate: !reduceMotion,
+                      )
+                    : Icon(
                         icon,
                         key: ValueKey(chat.activityPhase),
                         size: 18,
@@ -169,7 +188,19 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
+                      child: chat.activityPhase == AgentActivityPhase.processing
+                    ? ShimmerText(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        active: !reduceMotion,
+                        baseColor: context.simpulMuted,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      )
+                    : Text(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -504,65 +535,14 @@ class _TurnProgressStripState extends State<TurnProgressStrip> {
           padding: const EdgeInsets.only(left: 26, right: 8, bottom: 4),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              children: [
-                for (final step in chat.lastTurnTrace.reversed.take(4))
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        step['status'] == 'running'
-                            ? Icons.more_horiz_rounded
-                            : step['is_error'] == true
-                            ? Icons.error_outline
-                            : Icons.check_circle_outline,
-                        size: 13,
-                        color: step['status'] == 'running'
-                            ? context.simpulAccent
-                            : step['is_error'] == true
-                            ? context.simpulDanger
-                            : context.simpulMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _friendlyToolName('${step['name']}'),
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: context.simpulMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      // Rekomendasi: durasi per tool di detail.
-                      if (((step['duration_ms'] as num?)?.toInt() ?? 0) > 0)
-                        Text(
-                          ' ${step['duration_ms']} ms',
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: context.simpulMuted,
-                          ),
-                        ),
-                      // P3: potongan path target bila daemon mengirimkannya.
-                      if ('${step['path'] ?? ''}'.isNotEmpty) ...[
-                        const SizedBox(width: 4),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 140),
-                          child: Text(
-                            _clipPath('${step['path']}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TikoTheme.mono.copyWith(
-                              fontSize: 9,
-                              color: context.simpulMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-              ],
-            ),
+            child: LiveTraceTimeline(
+                steps: _traceSteps(chat.lastTurnTrace),
+                animate: !reduceMotion,
+                accentColor: context.simpulAccent,
+                mutedColor: context.simpulMuted,
+                dangerColor: context.simpulDanger,
+                warnColor: context.simpulWarn,
+              ),
           ),
         ),
       );
@@ -703,16 +683,12 @@ String _friendlyToolName(String? raw) {
 
 // --- P3: kategori tool -> ikon kontekstual ---
 
-bool _isWriteTool(String name) =>
-    name.contains('write') || name.contains('patch') || name.contains('edit');
-bool _isFileTool(String name) =>
-    name.contains('file') || name.contains('read') || name.contains('list');
-bool _isWebTool(String name) =>
-    name.contains('web') || name.contains('search') || name.contains('fetch');
-bool _isShellTool(String name) =>
-    name.contains('shell') || name.contains('bash') || name.contains('run');
-bool _isMemoryTool(String name) => name.contains('memory');
-bool _isMcpTool(String name) => name.contains('mcp');
+bool _isWriteTool(String name) => isWriteToolName(name);
+bool _isFileTool(String name) => isFileToolName(name);
+bool _isWebTool(String name) => isWebToolName(name);
+bool _isShellTool(String name) => isShellToolName(name);
+bool _isMemoryTool(String name) => isMemoryToolName(name);
+bool _isMcpTool(String name) => isMcpToolName(name);
 
 /// P3 (UX agent): pemetaan kategori tool -> ikon kontekstual supaya chip
 /// proses terbaca sekilas (recognition over recall, Nielsen).
@@ -758,4 +734,36 @@ List<String> turnStepSegments(
   add(count(_isMemoryTool), loc.chatStepMemory);
   add(count(_isMcpTool), loc.chatStepMcp);
   return segments;
+}
+
+/// AV-010: spinner 14 px diganti shimmer atau glyph pada fase processing, tool,
+/// dan approval; tetap pada fase lain (submitting, writing, dst.).
+bool _stripShowsSpinner(AgentActivityPhase phase) =>
+    phase != AgentActivityPhase.processing &&
+    phase != AgentActivityPhase.tool &&
+    phase != AgentActivityPhase.approval;
+
+/// AV-030: ubah entri lastTurnTrace menjadi baris timeline. Nama ramah dan
+/// path dipotong dengan fungsi yang sudah ada di berkas ini.
+List<TraceStep> _traceSteps(List<Map<String, dynamic>> trace) {
+  return [
+    for (var i = 0; i < trace.length; i++)
+      TraceStep(
+        id: '$i-${trace[i]['name']}',
+        label: _friendlyToolName('${trace[i]['name']}'),
+        kind: toolActivityKindFor('${trace[i]['name']}'),
+        status: switch ('${trace[i]['status']}') {
+          'running' => TraceStepStatus.running,
+          'interrupted' => TraceStepStatus.interrupted,
+          'failed' => TraceStepStatus.failed,
+          _ => trace[i]['is_error'] == true
+              ? TraceStepStatus.failed
+              : TraceStepStatus.complete,
+        },
+        path: '${trace[i]['path'] ?? ''}'.isEmpty
+            ? null
+            : _clipPath('${trace[i]['path']}'),
+        durationMs: (trace[i]['duration_ms'] as num?)?.toInt(),
+      ),
+  ];
 }

@@ -66,9 +66,17 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
   Uri _generateUri(String modelId, {required bool stream}) => Uri.parse(
     '$baseUrl/models/'
     '${Uri.encodeComponent(modelId)}'
-    '${stream ? ':streamGenerateContent?alt=sse&key=' : ':generateContent?key='}'
-    '$apiKey',
+    '${stream ? ':streamGenerateContent?alt=sse' : ':generateContent'}',
   );
+
+  /// API key dikirim melalui header agar tidak masuk URL, access log, atau
+  /// tracing yang merekam query string.
+  Map<String, String> get _apiKeyHeaders => {'x-goog-api-key': apiKey};
+
+  Map<String, String> get _jsonHeaders => {
+    'Content-Type': 'application/json',
+    ..._apiKeyHeaders,
+  };
 
   @override
   Stream<LlmEvent> chat(ChatRequest req) async* {
@@ -191,7 +199,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     try {
       final res = await client.post(
         _generateUri(modelId, stream: false),
-        headers: {'Content-Type': 'application/json'},
+        headers: _jsonHeaders,
         body: jsonEncode(body),
       );
       _captureRateLimit(res.headers);
@@ -265,7 +273,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     final client = httpClient ?? http.Client();
     try {
       final request = http.Request('POST', _generateUri(modelId, stream: true))
-        ..headers.addAll({'Content-Type': 'application/json'})
+        ..headers.addAll(_jsonHeaders)
         ..body = jsonEncode(body);
       final response = await client
           .send(request)
@@ -302,19 +310,19 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     }
   }
 
-  /// Embedding via `models/{embeddingModel}:embedContent` (keluarga model
-  /// embedding Gemini, default `text-embedding-004`).
+  /// Embedding via `models/{embeddingModel}:embedContent`; API key tetap
+  /// dikirim hanya pada header `x-goog-api-key`.
   @override
   Future<List<double>> embed(String text) async {
     final client = httpClient ?? http.Client();
     try {
       final uri = Uri.parse(
         '$baseUrl/models/'
-        '${Uri.encodeComponent(embeddingModel)}:embedContent?key=$apiKey',
+        '${Uri.encodeComponent(embeddingModel)}:embedContent',
       );
       final res = await client.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: _jsonHeaders,
         body: jsonEncode({
           'content': {
             'parts': [
@@ -335,8 +343,9 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     }
   }
 
-  /// Live model discovery via `GET /v1beta/models?key=` (models.list
-  /// native Gemini). Nama `models/gemini-2.0-flash` dipangkas prefiksnya
+  /// Live model discovery via `GET /v1beta/models?pageSize=1000` (models.list
+  /// native Gemini); API key dikirim pada header `x-goog-api-key`. Nama
+  /// `models/gemini-2.0-flash` dipangkas prefiksnya
   /// agar konsisten dengan id model di wire `:generateContent`. Fail-open:
   /// HTTP >= 400 atau error lain → daftar kosong, tidak pernah throw.
   @override
@@ -345,8 +354,11 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
     try {
       final res = await client
           .get(
-            Uri.parse('$baseUrl/models?pageSize=1000&key=$apiKey'),
-            headers: {'accept': 'application/json'},
+            Uri.parse('$baseUrl/models?pageSize=1000'),
+            headers: {
+              'accept': 'application/json',
+              ..._apiKeyHeaders,
+            },
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode >= 400) return const [];

@@ -22,7 +22,8 @@ void main() {
       expect(normalizeCronInput('every 1h'), '0 * * * *');
       expect(normalizeCronInput('every 6 jam'), '0 */6 * * *');
       expect(normalizeCronInput('every 2 hari'), '0 0 */2 * *');
-      expect(normalizeCronInput('EVERY 2 weeks'), '0 0 * * 1');
+      expect(normalizeCronInput('EVERY 1 week'), '0 0 * * 1');
+      expect(() => normalizeCronInput('EVERY 2 weeks'), throwsFormatException);
     });
 
     test('hourly/daily/weekly/monthly dengan alias Indonesia', () {
@@ -94,4 +95,42 @@ void main() {
       expect(next.hour, 10);
     });
   });
+
+    test('frasa natural menolak token asing, waktu ganda, dan tanggal bulanan invalid', () {
+      expect(() => normalizeCronInput('daily pagi 09:00'), throwsFormatException);
+      expect(() => normalizeCronInput('weekly funday 09:00'), throwsFormatException);
+      expect(() => normalizeCronInput('mingguan senin besok pukul 09:00'), throwsFormatException);
+      expect(() => normalizeCronInput('daily 09:00 10:00'), throwsFormatException);
+      expect(() => normalizeCronInput('weekly 08:00 09:00'), throwsFormatException);
+      expect(() => normalizeCronInput('monthly 31 09:00'), throwsFormatException);
+      expect(() => normalizeCronInput('bulanan 0 09:00'), throwsFormatException);
+      expect(() => normalizeCronInput('monthly 09:00'), throwsFormatException);
+      expect(() => normalizeCronInput('every 3 days please'), throwsFormatException);
+      expect(() => normalizeCronInput('every 2 weeks'), throwsFormatException);
+    });
+
+    test('frasa valid tetap menerima kata penghubung dan batas tanggal 1..28', () {
+      expect(normalizeCronInput('daily at 09:00'), '0 9 * * *');
+      expect(normalizeCronInput('weekly senin pukul 08:30'), '30 8 * * 1');
+      expect(normalizeCronInput('monthly 28 at 06:15'), '15 6 28 * *');
+      expect(normalizeCronInput('bulanan 1 pukul 00:00'), '0 0 1 * *');
+    });
+
+    test('JobStore.add menolak jadwal natural yang ambigu atau invalid', () {
+      final store = JobStore();
+      for (final invalid in ['monthly 31 09:00', 'weekly funday 09:00']) {
+        expect(
+          () => store.add(
+            cron: invalid,
+            prompt: 'uji',
+            channel: 'cli',
+            userKey: 'u',
+          ),
+          throwsFormatException,
+          reason: invalid,
+        );
+      }
+      expect(store.all, isEmpty);
+    });
+
 }

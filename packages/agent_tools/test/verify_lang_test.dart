@@ -11,7 +11,10 @@ void main() {
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('tiko_verifylang_');
-    tool = VerifyProjectTool(workspaceRoot: root.path);
+    tool = VerifyProjectTool(
+        workspaceRoot: root.path,
+        unsandboxedFallback: true, // Explicit host execution for this test.
+      );
     ctx = ToolContext(
       session: Session(id: 's-s19', channel: 'cli', userKey: 'u1'),
       workspacePath: root.path,

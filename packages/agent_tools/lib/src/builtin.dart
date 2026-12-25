@@ -120,7 +120,11 @@ List<Tool> createBuiltinTools({
     ReadFileTool(workspaceRoot: root),
     WriteFileTool(workspaceRoot: root, afterEdit: afterEdit),
     UnzipArchiveTool(workspaceRoot: root),
-    VerifyProjectTool(workspaceRoot: root, sandbox: sandbox),
+    VerifyProjectTool(
+      workspaceRoot: root,
+      sandbox: sandbox,
+      unsandboxedFallback: allowHostExec,
+    ),
     ShellTool(
       sandbox:
           sandbox ?? SandboxRunner(kind: SandboxKind.none, workspacePath: root),

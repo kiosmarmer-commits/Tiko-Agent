@@ -40,6 +40,13 @@ class ShellPolicy {
     final parts = cmd.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
     if (parts.isEmpty) return 'empty argv';
 
+    // Opsi git ini bisa menulis file atau menjalankan program eksternal.
+    if (parts.first == 'git') {
+      for (final arg in parts.skip(1)) {
+        if (_unsafeGitOption(arg)) return 'git option not allowed: $arg';
+      }
+    }
+
     for (final allowed in allowlist) {
       if (parts.length < allowed.length) continue;
       var match = true;
@@ -60,6 +67,14 @@ class ShellPolicy {
   /// True bila teks perintah memuat metacharacter/expansion yang sebabkan
   /// [check] pasti menolaknya — dipakai gate mode guided untuk membedakan
   /// "di luar allowlist" (dikonfirmasi) dari "tidak aman" (ditolak).
+  static bool _unsafeGitOption(String arg) {
+    if (!arg.startsWith('--') || arg == '--text') return false;
+    final name = arg.split('=').first;
+    if (name.length < 4) return false;
+    return const ['--output', '--ext-diff', '--no-index', '--textconv']
+        .any((option) => option.startsWith(name));
+  }
+
   static bool hasMetachar(String command) => _meta.hasMatch(command.trim());
 
   static List<List<String>> fromStringList(List<String> entries) {

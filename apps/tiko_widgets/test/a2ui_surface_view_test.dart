@@ -497,4 +497,148 @@ void _mediaGroup() {
     expect(tester.takeException(), isNull);
     expect(find.byType(CustomPaint), findsWidgets);
   });
+
+  testWidgets('input A2UI menyelaraskan state ketika nilai surface berubah', (
+    tester,
+  ) async {
+    List<A2uiMessage> surface({
+      required String text,
+      required bool checked,
+      required String choice,
+      required double slider,
+      required String date,
+    }) => parseA2uiMessages({
+      'version': '1.0',
+      'createSurface': {
+        'surfaceId': 's-input-sync',
+        'components': [
+          {
+            'id': 'root',
+            'component': 'Column',
+            'children': ['f1', 'c1', 'p1', 's1', 'd1'],
+          },
+          {'id': 'f1', 'component': 'TextField', 'label': 'Nama', 'value': text},
+          {'id': 'c1', 'component': 'CheckBox', 'label': 'Aktif', 'value': checked},
+          {
+            'id': 'p1',
+            'component': 'ChoicePicker',
+            'label': 'Pilihan',
+            'options': [
+              {'label': 'Ya', 'value': 'yes'},
+              {'label': 'Tidak', 'value': 'no'},
+            ],
+            'value': choice,
+          },
+          {
+            'id': 's1',
+            'component': 'Slider',
+            'label': 'Level',
+            'min': 0,
+            'max': 100,
+            'value': slider,
+          },
+          {'id': 'd1', 'component': 'DateTimeInput', 'label': 'Tanggal', 'value': date},
+        ],
+      },
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: A2uiSurfaceStreamView(
+          messages: surface(
+            text: 'Lama',
+            checked: true,
+            choice: 'yes',
+            slider: 10,
+            date: '2025-01-01',
+          ),
+        ),
+      ),
+    ));
+
+    // Verify the old values were actually loaded before replacing the surface.
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Lama');
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 10);
+    expect(find.text('2025-01-01'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: A2uiSurfaceStreamView(
+          messages: surface(
+            text: 'Baru',
+            checked: false,
+            choice: 'no',
+            slider: 75,
+            date: '2026-12-22',
+          ),
+        ),
+      ),
+    ));
+
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Baru');
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isFalse);
+    expect(
+      tester.widget<RadioGroup<String>>(find.byType(RadioGroup<String>)).groupValue,
+      'no',
+    );
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 75);
+    expect(find.text('2026-12-22'), findsOneWidget);
+  });
+
+  testWidgets('painter A2UI repaint saat nilai berubah dengan jumlah titik sama', (
+    tester,
+  ) async {
+    List<A2uiMessage> chart(String kind, List<num> values) => parseA2uiMessages({
+      'version': '1.0',
+      'createSurface': {
+        'surfaceId': 's-chart-$kind',
+        'components': [
+          {
+            'id': 'root',
+            'component': 'Column',
+            'children': ['c1'],
+          },
+          {
+            'id': 'c1',
+            'component': 'Chart',
+            'kind': kind,
+            'points': [
+              {'label': 'A', 'value': values[0]},
+              {'label': 'B', 'value': values[1]},
+              {'label': 'C', 'value': values[2]},
+            ],
+          },
+        ],
+      },
+    });
+
+    for (final kind in ['line', 'area', 'donut', 'scatter']) {
+      final key = ValueKey(
+        kind == 'donut' ? 'a2ui_donut_chart' : 'a2ui_${kind}_chart',
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: A2uiSurfaceStreamView(
+            messages: chart(kind, [0, 10, 5]),
+          ),
+        ),
+      ));
+      final oldPainter =
+          tester.widget<CustomPaint>(find.byKey(key)).painter!;
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: A2uiSurfaceStreamView(
+            messages: chart(kind, [0, 5, 10]),
+          ),
+        ),
+      ));
+      final newPainter =
+          tester.widget<CustomPaint>(find.byKey(key)).painter!;
+
+      expect(newPainter.shouldRepaint(oldPainter), isTrue, reason: kind);
+    }
+  });
+
 }

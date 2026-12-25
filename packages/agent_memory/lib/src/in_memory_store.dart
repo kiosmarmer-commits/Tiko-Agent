@@ -72,7 +72,9 @@ class InMemoryStore
           state: existing.state == 'active' && f.state == 'active'
               ? 'active'
               : 'pending',
-        );
+  validFrom: f.validFrom ?? existing.validFrom,
+  validUntil: f.validUntil ?? existing.validUntil,
+);
         final winnerText = conflict.winner.text;
         if (vectorIndex != null && embedder != null && winnerText.isNotEmpty) {
           final v = await embedder!(winnerText);
@@ -99,7 +101,9 @@ class InMemoryStore
       confidence: f.confidence,
       ttlDays: f.ttlDays,
       state: f.state,
-    );
+  validFrom: f.validFrom,
+  validUntil: f.validUntil,
+);
     // Policy: max 300 chars, no obvious secrets.
     if (fact.text.length > 300) return;
     if (_looksSecret(fact.text)) return;

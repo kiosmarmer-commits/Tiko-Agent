@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../ui/icons/tiko_icon.dart';
 
 /// Single route map (GUI-P0-01): desktop rail, mobile bottom bar and the
 /// mobile More page all derive their destinations from [kAppRoutes] so labels
@@ -54,7 +54,7 @@ class AppRouteInfo {
 
   final AppRoute route;
   final String label;
-  final IconData icon;
+  final TikoGlyph icon;
 
   /// Primary routes appear in the mobile bottom navigation bar; the rest are
   /// grouped under the mobile "More" entry.
@@ -75,19 +75,19 @@ const List<AppRouteInfo> kAppRoutes = [
   AppRouteInfo(
     AppRoute.chat,
     'Chat',
-    Icons.chat_bubble_outline,
+    TikoGlyph.chat,
     section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.dashboard,
     'Workspace',
-    Icons.dashboard_outlined,
+    TikoGlyph.workspace,
     section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.approvals,
     'Approvals',
-    Icons.verified_user_outlined,
+    TikoGlyph.approval,
     // Laporan Grok §6: izin adalah bagian antrian Kerja harian — tab
     // primer di mobile dengan badge, bukan menumpang di More.
     primaryOnMobile: true,
@@ -96,231 +96,231 @@ const List<AppRouteInfo> kAppRoutes = [
   AppRouteInfo(
     AppRoute.surfaces,
     'Interactive UI',
-    Icons.web_asset_outlined,
+    TikoGlyph.web,
     primaryOnMobile: false,
     section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.sessions,
     'Chat history',
-    Icons.forum_outlined,
+    TikoGlyph.chat,
     primaryOnMobile: false,
     section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.tasks,
     'Tasks',
-    Icons.view_kanban_outlined,
+    TikoGlyph.task,
     primaryOnMobile: false,
     section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.skills,
     'Skills',
-    Icons.auto_awesome_outlined,
+    TikoGlyph.skill,
     primaryOnMobile: false,
     section: 'Knowledge',
   ),
   AppRouteInfo(
     AppRoute.lessons,
     'Lessons',
-    Icons.school_outlined,
+    TikoGlyph.info,
     primaryOnMobile: false,
     section: 'Knowledge',
   ),
   AppRouteInfo(
     AppRoute.training,
     'AI training',
-    Icons.model_training_outlined,
+    TikoGlyph.model,
     primaryOnMobile: false,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.bots,
     'Bots',
-    Icons.smart_toy_outlined,
+    TikoGlyph.agent,
     primaryOnMobile: false,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.teams,
     'Bot teams',
-    Icons.groups_outlined,
+    TikoGlyph.team,
     primaryOnMobile: false,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.swarm,
     'Swarm board',
-    Icons.account_tree_outlined,
+    TikoGlyph.workflow,
     primaryOnMobile: false,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.mcpMarketplace,
     'MCP marketplace',
-    Icons.storefront_outlined,
+    TikoGlyph.integrations,
     primaryOnMobile: false,
     section: 'Connections',
   ),
   AppRouteInfo(
     AppRoute.research,
     'Research',
-    Icons.travel_explore_outlined,
+    TikoGlyph.research,
     primaryOnMobile: false,
     section: 'Knowledge',
   ),
   AppRouteInfo(
     AppRoute.providers,
     'Models & providers',
-    Icons.route_outlined,
+    TikoGlyph.provider,
     primaryOnMobile: false,
     section: 'Connections',
   ),
   AppRouteInfo(
     AppRoute.plugins,
     'Extensions',
-    Icons.extension_outlined,
+    TikoGlyph.tool,
     primaryOnMobile: false,
     section: 'Connections',
   ),
   AppRouteInfo(
     AppRoute.channels,
     'Messaging channels',
-    Icons.hub_outlined,
+    TikoGlyph.channels,
     primaryOnMobile: false,
     section: 'Connections',
   ),
   AppRouteInfo(
     AppRoute.smartHome,
     'Smart home',
-    Icons.home_outlined,
+    TikoGlyph.home,
     primaryOnMobile: false,
     section: 'Connections',
   ),
   AppRouteInfo(
     AppRoute.automations,
     'Automations',
-    Icons.schedule_outlined,
+    TikoGlyph.schedule,
     primaryOnMobile: false,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.security,
     'Security',
-    Icons.security_outlined,
+    TikoGlyph.security,
     primaryOnMobile: false,
     section: 'Control',
   ),
   AppRouteInfo(
     AppRoute.audit,
     'Security activity',
-    Icons.receipt_long_outlined,
+    TikoGlyph.logs,
     primaryOnMobile: false,
     section: 'Control',
   ),
   AppRouteInfo(
     AppRoute.governance,
     'AI governance',
-    Icons.policy_outlined,
+    TikoGlyph.governance,
     primaryOnMobile: false,
     section: 'Control',
   ),
   AppRouteInfo(
     AppRoute.deviceAuth,
     'Device authentication',
-    Icons.fingerprint_outlined,
+    TikoGlyph.security,
     primaryOnMobile: false,
     section: 'Control',
   ),
   AppRouteInfo(
     AppRoute.artifacts,
     'Files & outputs',
-    Icons.folder_copy_outlined,
+    TikoGlyph.file,
     primaryOnMobile: false,
     section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.runs,
     'Activity',
-    Icons.play_circle_outline,
+    TikoGlyph.activity,
     primaryOnMobile: true,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.mission,
     'Team runs',
-    Icons.hub_outlined,
+    TikoGlyph.channels,
     primaryOnMobile: false,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.missionBoard,
     'Mission board',
-    Icons.assignment_outlined,
+    TikoGlyph.task,
     primaryOnMobile: false,
     section: 'Agents',
   ),
   AppRouteInfo(
     AppRoute.memory,
     'Memory',
-    Icons.memory_outlined,
+    TikoGlyph.memory,
     primaryOnMobile: false,
     section: 'Knowledge',
   ),
   AppRouteInfo(
     AppRoute.events,
     'Events',
-    Icons.bolt_outlined,
+    TikoGlyph.events,
     primaryOnMobile: false,
     section: 'Control',
   ),
   AppRouteInfo(
     AppRoute.logs,
     'Logs',
-    Icons.article_outlined,
+    TikoGlyph.logs,
     primaryOnMobile: false,
     section: 'Control',
   ),
   AppRouteInfo(
     AppRoute.hooks,
     'Event rules',
-    Icons.webhook_outlined,
+    TikoGlyph.workflow,
     primaryOnMobile: false,
     section: 'Settings',
   ),
   AppRouteInfo(
     AppRoute.toolHooks,
     'Tool hooks',
-    Icons.handyman_outlined,
+    TikoGlyph.tool,
     primaryOnMobile: false,
     section: 'Settings',
   ),
   AppRouteInfo(
     AppRoute.agentConfig,
     'Agent algorithm',
-    Icons.tune_outlined,
+    TikoGlyph.settings,
     primaryOnMobile: false,
     section: 'Settings',
   ),
   AppRouteInfo(
     AppRoute.integrations,
     'Integrations',
-    Icons.integration_instructions_outlined,
+    TikoGlyph.integrations,
     primaryOnMobile: false,
     section: 'Connections',
   ),
   AppRouteInfo(
     AppRoute.listingDraft,
     'Listing drafts',
-    Icons.storefront_outlined,
+    TikoGlyph.integrations,
     primaryOnMobile: false,
     section: 'Workspace',
   ),
   AppRouteInfo(
     AppRoute.settings,
     'Settings',
-    Icons.settings_outlined,
+    TikoGlyph.settings,
     primaryOnMobile: false,
     section: 'Settings',
   ),
@@ -356,7 +356,7 @@ extension AppRoutePresentation on AppRoute {
       kAppRoutes.firstWhere((entry) => entry.route == this);
 
   String get label => info.label;
-  IconData get icon => info.icon;
+  TikoGlyph get icon => info.icon;
   bool get primaryOnMobile => info.primaryOnMobile;
 }
 

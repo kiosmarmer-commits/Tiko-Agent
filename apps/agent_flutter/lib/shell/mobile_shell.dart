@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/app_routes.dart';
 import '../app/route_labels.dart';
 import '../l10n/loc.dart';
+import '../ui/icons/tiko_icon.dart';
 import '../ui/theme.dart';
 
 /// Narrow-layout shell (Android / narrow browser): three daily destinations
@@ -89,7 +90,7 @@ class MobileShell extends StatelessWidget {
 
   static Widget _navIcon(
       AppRouteInfo entry, int pendingApprovals, bool reduceMotion) {
-    final icon = Icon(entry.icon);
+    final icon = TikoIcon(entry.icon);
     if (entry.route == AppRoute.approvals && pendingApprovals > 0) {
       // UI-UX (docs/111): angka badge crossfade saat berubah — paritas
       // dengan rail desktop; reduce motion → tanpa transisi.

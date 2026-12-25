@@ -8,6 +8,7 @@
 // bisa memakai referensi `@file:` dari P3. Runner dapat disuntik untuk test.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'attachment_picker_model.dart';
 
@@ -108,7 +109,11 @@ Future<List<PickedAttachment>> _pickLinux(
 
 Iterable<String> _lines(String raw) => raw
     .split('\n')
-    .map((line) => line.trim().replaceAll('\r', ''))
+    // OS dialogs return CRLF on Windows. Remove only the framing CR; do not
+    // trim path text because leading/trailing spaces are valid filename data.
+    .map((line) => line.endsWith('\r')
+        ? line.substring(0, line.length - 1)
+        : line)
     .where((line) => line.isNotEmpty);
 
 Future<List<PickedAttachment>> _attachmentsFromPaths(
@@ -130,8 +135,40 @@ Future<List<PickedAttachment>> _attachmentsFromPaths(
     }
     final name = file.uri.pathSegments.last;
     try {
-      final bytes = await file.readAsBytes();
-      out.add(PickedAttachment.fromBytes(name, bytes));
+      final mime = attachmentMimeForName(name.trimRight());
+      if (!attachmentMimeAllowed(mime)) {
+        throw AttachmentPickerException(
+          '"$name": tipe file tidak didukung. Yang didukung: teks/*.txt/'
+          'md/json/yaml/toml/code, image png/jpeg/gif/webp.',
+        );
+      }
+
+      // Check metadata before opening content, then enforce the same bound
+      // while streaming to handle a file that grows after the length check.
+      final length = await file.length();
+      if (length > attachmentMaxBytes) {
+        throw AttachmentPickerException(
+          '"$name" terlalu besar ($length byte); '
+          'maksimum $attachmentMaxBytes byte (2 MiB).',
+        );
+      }
+      final builder = BytesBuilder(copy: false);
+      var total = 0;
+      await for (final chunk in file.openRead()) {
+        total += chunk.length;
+        if (total > attachmentMaxBytes) {
+          throw AttachmentPickerException(
+            '"$name" terlalu besar (lebih dari $attachmentMaxBytes byte); '
+            'maksimum $attachmentMaxBytes byte (2 MiB).',
+          );
+        }
+        builder.add(chunk);
+      }
+      out.add(PickedAttachment.fromBytes(
+        name,
+        builder.takeBytes(),
+        mimeHint: mime,
+      ));
     } on AttachmentPickerException {
       rethrow;
     } on Object {

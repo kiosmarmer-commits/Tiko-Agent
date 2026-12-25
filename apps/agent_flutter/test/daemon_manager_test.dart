@@ -43,6 +43,34 @@ void main() {
       expect(DesktopDaemon.readToken(dir.path), long);
     });
 
+
+    test('readToken menolak file token oversized sebelum membaca isinya', () {
+      final dir = Directory.systemTemp.createTempSync('tiko_daemon_oversized');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final dataDir = Directory('${dir.path}/data')..createSync(recursive: true);
+      File('${dataDir.path}/api.token')
+          .writeAsBytesSync(List<int>.filled(4097, 0x41));
+      expect(DesktopDaemon.readToken(dir.path), isNull);
+    });
+
+    test(
+      'readToken tidak mengikuti symlink token file',
+      () {
+        final dir = Directory.systemTemp.createTempSync('tiko_daemon_symlink');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final dataDir = Directory('${dir.path}/data')
+          ..createSync(recursive: true);
+        final outside = File('${dir.path}/outside-secret.txt')
+          ..writeAsStringSync(List.filled(64, 's').join());
+        Link('${dataDir.path}/api.token').createSync(outside.path);
+        expect(DesktopDaemon.readToken(dir.path), isNull);
+        expect(outside.readAsStringSync(), List.filled(64, 's').join());
+      },
+      skip: Platform.isWindows
+          ? 'Symlink creation may require Windows Developer Mode or privilege.'
+          : false,
+    );
+
     test('findAgentdBinary menemukan binary via override', () {
       final dir = Directory.systemTemp.createTempSync('tiko_daemon_bin');
       addTearDown(() => dir.deleteSync(recursive: true));

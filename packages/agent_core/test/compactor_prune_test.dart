@@ -93,6 +93,23 @@ void main() {
     expect(compactor.archivedToolResultKeys.length, 3);
   });
 
+  test('batas arsip negatif dinormalisasi menjadi nol dan prune aman', () {
+    final compactor = Compactor(
+      maxToolResultChars: 10,
+      keepLastToolResults: 0,
+      maxArchivedToolResults: -1,
+    );
+    expect(compactor.maxArchivedToolResults, 0);
+
+    final ctx = _ctxWithToolResults(['a' * 200, 'b' * 200, 'c' * 200]);
+    final out = compactor.pruneToolResults(ctx);
+    expect(
+      out.messages.any((m) => m.content.startsWith('[pruned] tool_result')),
+      isTrue,
+    );
+    expect(compactor.archivedToolResultKeys, isEmpty);
+  });
+
   test('disable lewat flag mematikan prune', () {
     final compactor = Compactor(
       maxToolResultChars: 10,

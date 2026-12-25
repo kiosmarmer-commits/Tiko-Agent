@@ -403,4 +403,106 @@ void main() {
     );
     expect(_hasMarkedSpan(rich.textSpan!), isFalse);
   });
+
+  group('GenUiView form initial values', () {
+    testWidgets('submit menyertakan nilai awal field yang tidak diedit', (
+      tester,
+    ) async {
+      String? actionId;
+      Map<String, dynamic>? submitted;
+      const message = '''
+```genui
+{
+  "type": "form",
+  "id": "profile",
+  "title": "Profil",
+  "fields": [
+    {"name": "name", "label": "Nama", "kind": "text", "initial": "Dina"},
+    {"name": "age", "label": "Usia", "kind": "number", "initial": "25"},
+    {"name": "city", "label": "Kota", "kind": "select", "options": ["Bandung", "Jakarta"], "initial": "Jakarta"}
+  ]
+}
+```
+''';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GenUiMessageView(
+              text: message,
+              onAction: (id, values) {
+                actionId = id;
+                submitted = values;
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Dina'), findsOneWidget);
+      expect(find.text('25'), findsOneWidget);
+      expect(find.text('Jakarta'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Kirim'));
+      await tester.pump();
+
+      expect(actionId, 'profile');
+      expect(submitted, {
+        'name': 'Dina',
+        'age': '25',
+        'city': 'Jakarta',
+      });
+    });
+  });
+
+  group('GenUiView line chart repaint', () {
+    testWidgets('data titik yang berubah dengan jumlah sama dicat ulang', (
+      tester,
+    ) async {
+      const beforeMessage = '''
+```genui
+{
+  "type": "chart",
+  "chart": "line",
+  "points": [
+    {"label": "A", "value": 0},
+    {"label": "B", "value": 10},
+    {"label": "C", "value": 5}
+  ]
+}
+```
+''';
+      const afterMessage = '''
+```genui
+{
+  "type": "chart",
+  "chart": "line",
+  "points": [
+    {"label": "A", "value": 0},
+    {"label": "B", "value": 5},
+    {"label": "C", "value": 10}
+  ]
+}
+```
+''';
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: GenUiMessageView(text: beforeMessage)),
+        ),
+      );
+      final oldPainter = tester
+          .widget<CustomPaint>(find.byKey(const ValueKey('genui_line_chart')))
+          .painter!;
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: GenUiMessageView(text: afterMessage)),
+        ),
+      );
+      final newPainter = tester
+          .widget<CustomPaint>(find.byKey(const ValueKey('genui_line_chart')))
+          .painter!;
+
+      expect(newPainter.shouldRepaint(oldPainter), isTrue);
+    });
+  });
+
 }

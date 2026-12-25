@@ -688,7 +688,8 @@ void main() {
       var status = 200;
       final client = MockClient((req) async {
         expect(req.url.path, '/v1beta/models');
-        expect(req.url.queryParameters['key'], 'k');
+        expect(req.headers['x-goog-api-key'], 'k');
+        expect(req.url.queryParameters.containsKey('key'), isFalse);
         if (status >= 400) return http.Response('boom', status);
         return http.Response(
           jsonEncode({

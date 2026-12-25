@@ -123,17 +123,69 @@ class CheckpointStore {
     return 'cp-${DateTime.now().microsecondsSinceEpoch}-$_seq';
   }
 
-  /// Validasi jail: relatif, tanpa `..` yang lolos, tetap di dalam root.
-  /// Return path absolut yang aman, atau null bila melanggar.
+  /// Validasi jail dengan canonical root dan seluruh komponen yang ada.
+  ///
+  /// Symlink hanya diikuti secara eksplisit bila target kanonisnya tetap di
+  /// dalam workspace. Path hasil berupa path kanonis agar I/O berikutnya tidak
+  /// melewati alias symlink yang sudah diperiksa.
+  /// Ini defense-in-depth, bukan perlindungan penuh terhadap race/TOCTOU.
   String? _resolveInside(String workspaceRoot, String relPath) {
     try {
-      if (relPath.trim().isEmpty) return null;
-      if (p.isAbsolute(relPath)) return null;
-      final root = p.normalize(p.absolute(workspaceRoot));
-      final resolved = p.normalize(p.join(root, relPath));
-      if (resolved == root || !p.isWithin(root, resolved)) return null;
-      return resolved;
+      if (relPath.trim().isEmpty || p.isAbsolute(relPath)) return null;
+
+      final workspace = Directory(workspaceRoot);
+      if (!workspace.existsSync()) return null;
+      final root = p.normalize(workspace.resolveSymbolicLinksSync());
+      final lexical = p.normalize(p.join(root, relPath));
+      if (lexical == root || !p.isWithin(root, lexical)) return null;
+
+      final relative = p.relative(lexical, from: root);
+      final parts = p.split(relative);
+      var current = root;
+
+      for (var index = 0; index < parts.length; index++) {
+        final part = parts[index];
+        if (part.isEmpty || part == '.') continue;
+
+        final candidate = p.join(current, part);
+        final type = FileSystemEntity.typeSync(candidate, followLinks: false);
+
+        // Setelah komponen pertama yang belum ada, tidak ada komponen
+        // turunannya yang bisa eksis. Normalisasi dan cek batas root lagi.
+        if (type == FileSystemEntityType.notFound) {
+          final remaining = parts.skip(index).join(p.separator);
+          final unresolved = p.normalize(p.join(current, remaining));
+          if (unresolved == root || !p.isWithin(root, unresolved)) {
+            return null;
+          }
+          return unresolved;
+        }
+
+        final String canonical;
+        if (type == FileSystemEntityType.link) {
+          canonical = Link(candidate).resolveSymbolicLinksSync();
+        } else if (type == FileSystemEntityType.directory) {
+          canonical = Directory(candidate).resolveSymbolicLinksSync();
+        } else if (type == FileSystemEntityType.file) {
+          if (index < parts.length - 1) return null;
+          canonical = File(candidate).resolveSymbolicLinksSync();
+        } else {
+          return null;
+        }
+
+        current = p.normalize(canonical);
+        if (current != root && !p.isWithin(root, current)) return null;
+
+        // Komponen yang memiliki turunan harus benar-benar direktori.
+        if (index < parts.length - 1 &&
+            FileSystemEntity.typeSync(current, followLinks: false) !=
+                FileSystemEntityType.directory) {
+          return null;
+        }
+      }
+      return current;
     } catch (_) {
+      // Broken link, symlink loop, inaccessible/invalid path ditolak.
       return null;
     }
   }
@@ -148,7 +200,8 @@ class CheckpointStore {
   }) {
     try {
       if (relPath == null) return null;
-      final resolved = _resolveInside(workspaceRoot, relPath);
+      final canonicalRoot = Directory(workspaceRoot).resolveSymbolicLinksSync();
+      final resolved = _resolveInside(canonicalRoot, relPath);
       if (resolved == null) return null;
       final type = FileSystemEntity.typeSync(resolved, followLinks: false);
       if (type == FileSystemEntityType.notFound) {
@@ -162,7 +215,7 @@ class CheckpointStore {
         );
       }
       if (type == FileSystemEntityType.directory) {
-        return _snapshotDirectory(workspaceRoot, resolved, relPath, reason);
+        return _snapshotDirectory(canonicalRoot, resolved, relPath, reason);
       }
       if (type != FileSystemEntityType.file) return null;
       final file = File(resolved);
@@ -188,21 +241,22 @@ class CheckpointStore {
     String relPath,
     String reason,
   ) {
+    final canonicalRoot = Directory(workspaceRoot).resolveSymbolicLinksSync();
     final children = <FileCheckpoint>[];
     for (final entity in Directory(resolved).listSync(followLinks: false)) {
       if (children.length >= maxBatchFiles) return null;
-      final childRelative = p.relative(entity.path, from: workspaceRoot);
+      final childRelative = p.relative(entity.path, from: canonicalRoot);
       final type = FileSystemEntity.typeSync(entity.path, followLinks: false);
       final FileCheckpoint? child;
       if (type == FileSystemEntityType.directory) {
         child = _snapshotDirectory(
-          workspaceRoot,
+          canonicalRoot,
           entity.path,
           childRelative,
           reason,
         );
       } else if (type == FileSystemEntityType.file) {
-        child = snapshotFile(workspaceRoot, childRelative, reason: reason);
+        child = snapshotFile(canonicalRoot, childRelative, reason: reason);
       } else {
         return null;
       }

@@ -204,13 +204,16 @@ class MoveCopyTool implements Tool {
     final isMove = (args['mode'] as String?) != 'copy';
     try {
       await Directory(p.dirname(dest)).create(recursive: true);
+      var skipped = 0;
       if (isMove) {
         await _move(src, dest);
       } else {
-        await _copy(src, dest);
+        skipped = await _copy(src, dest);
       }
+      final note = skipped > 0 ? ' ($skipped symlink/file khusus dilewati)' : '';
       return ToolResult(
-          callId: '', content: '${isMove ? 'moved' : 'copied'} $srcRel -> $destRel');
+          callId: '',
+          content: '${isMove ? 'moved' : 'copied'} $srcRel -> $destRel$note');
     } on FileSystemException catch (e) {
       return ToolResult(
           callId: '', content: 'error: ${e.message}', isError: true);
@@ -227,16 +230,23 @@ class MoveCopyTool implements Tool {
     await _renameEntity(src, dest);
   }
 
-  Future<void> _copy(String src, String dest) async {
-    final type = await FileSystemEntity.type(src, followLinks: true);
+  /// Salin tanpa mengikuti symlink; symlink dan file khusus dilewati.
+  /// Mengembalikan jumlah entri yang dilewati.
+  Future<int> _copy(String src, String dest) async {
+    final type = await FileSystemEntity.type(src, followLinks: false);
     if (type == FileSystemEntityType.directory) {
       await Directory(dest).create(recursive: true);
+      var skipped = 0;
       await for (final e in Directory(src).list(followLinks: false)) {
-        await _copy(e.path, p.join(dest, p.basename(e.path)));
+        skipped += await _copy(e.path, p.join(dest, p.basename(e.path)));
       }
-    } else if (type != FileSystemEntityType.notFound) {
-      await File(src).copy(dest);
+      return skipped;
     }
+    if (type == FileSystemEntityType.file) {
+      await File(src).copy(dest);
+      return 0;
+    }
+    return type == FileSystemEntityType.notFound ? 0 : 1;
   }
 }
 

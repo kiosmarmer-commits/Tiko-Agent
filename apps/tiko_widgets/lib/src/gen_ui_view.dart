@@ -193,6 +193,7 @@ class _GenUiViewState extends State<GenUiView> {
         height: 120,
         width: double.infinity,
         child: CustomPaint(
+          key: const ValueKey('genui_line_chart'),
           painter: _LineChartPainter(
             values: points.map((p) => (p['value'] as num).toDouble()).toList(),
             min: minVal,
@@ -257,8 +258,18 @@ class _GenUiFormState extends State<_GenUiForm> {
     super.initState();
     for (final f in widget.node.data['fields'] as List<Map<String, dynamic>>) {
       final name = f['name'] as String;
-      _controllers[name] =
-          TextEditingController(text: f['initial'] as String? ?? '');
+      final initial = f['initial'] as String? ?? '';
+      _controllers[name] = TextEditingController(text: initial);
+
+      // The form's submit payload must include displayed initial values even
+      // when the user leaves a field untouched. Select values are included
+      // only when the initial option is actually valid.
+      if (f['kind'] == 'select') {
+        final options = (f['options'] as List).cast<String>();
+        if (options.contains(initial)) _values[name] = initial;
+      } else if (initial.isNotEmpty) {
+        _values[name] = initial;
+      }
     }
   }
 
@@ -379,6 +390,16 @@ class _LineChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LineChartPainter oldDelegate) =>
-      oldDelegate.values.length != values.length;
+  bool shouldRepaint(covariant _LineChartPainter oldDelegate) {
+    if (oldDelegate.values.length != values.length ||
+        oldDelegate.min != min ||
+        oldDelegate.span != span ||
+        oldDelegate.color != color) {
+      return true;
+    }
+    for (var i = 0; i < values.length; i++) {
+      if (oldDelegate.values[i] != values[i]) return true;
+    }
+    return false;
+  }
 }

@@ -874,7 +874,7 @@ Setelah jawabanmu, verifikasi objektif dijalankan lagi.''';
     String? verifyCommand,
     int repairIterations = 1,
     Duration verifyTimeout = const Duration(seconds: 180),
-    bool unsandboxedFallback = true,
+    bool unsandboxedFallback = false,
   }) async {
     final goalTrim = goal.trim();
     assert(goalTrim.isNotEmpty, 'goal wajib');
@@ -1562,7 +1562,7 @@ extension BotTeamWiring on TikoRuntime {
     int maxConcurrency = 4,
     int repairIterations = 1,
     Duration verifyTimeout = const Duration(seconds: 180),
-    bool unsandboxedVerification = true,
+    bool? unsandboxedVerification,
     Set<String>? extraCoderTools,
     void Function(String nodeId, String agentId, bool starting)? onNodeEvent,
     int? maxSlotChars,
@@ -1803,7 +1803,7 @@ extension BotTeamWiring on TikoRuntime {
         verifyCommand: verifyCommand,
         repairIterations: repairIterations,
         verifyTimeout: verifyTimeout,
-        unsandboxedFallback: unsandboxedVerification,
+        unsandboxedFallback: unsandboxedVerification ?? config.sandboxAllowHostExec,
       );
     } catch (e) {
       swarmControl.runFinished(

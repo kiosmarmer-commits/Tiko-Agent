@@ -50,6 +50,11 @@ class StrategyRetryController {
   /// Tandai kebutuhan ganti-axis untuk [signature]; mengembalikan pesan
   /// system deterministik yang wajib di-inject ke context.
   String demandChange(String signature) {
+    // Penolakan identik dihitung per signature yang sedang diwajibkan
+    // berubah, bukan lintas beberapa loop berbeda dalam satu turn.
+    if (_requiredChangeSignature != signature) {
+      _rejectedRepeats = 0;
+    }
     _demandedSignatures.add(signature);
     _used += 1;
     _requiredChangeSignature = signature;

@@ -82,7 +82,7 @@ class MatrixPermissionGate implements PermissionGate {
     // + reason; risk critical tetap selalu konfirmasi dua langkah.
     // Shell allowlist operator TETAP berlaku: perintah di luar allowlist
     // atau ber-metacharacter tidak pernah di-auto.
-    final shellCmd = '${call.args['command'] ?? call.args['cmd'] ?? ''}'.trim();
+    final shellCmd = _shellCommand(call);
     final shellOk = call.name != 'shell' ||
         (!shellCmd.isEmpty &&
             !ShellPolicy.hasMetachar(shellCmd) &&
@@ -154,7 +154,7 @@ class MatrixPermissionGate implements PermissionGate {
       }
       // Extra: shell allowlist
       if (call.name == 'shell') {
-        final cmd = (call.args['cmd'] as String?)?.trim() ?? '';
+        final cmd = _shellCommand(call);
         if (!_shellAllowed(call)) {
           return PermissionResult(
             PermissionVerdict.denied,
@@ -231,7 +231,7 @@ class MatrixPermissionGate implements PermissionGate {
   /// dikonfirmasi (bukan ditolak seperti ask); metacharacter/expansion
   /// tetap ditolak keras — bukan interaksi yang pantas diingat-kan.
   Future<PermissionResult> _guidedShell(ToolCall call, Session session) async {
-    final cmd = '${call.args['command'] ?? call.args['cmd'] ?? ''}'.trim();
+    final cmd = _shellCommand(call);
     if (cmd.isEmpty || ShellPolicy.hasMetachar(cmd)) {
       return PermissionResult(
         PermissionVerdict.denied,
@@ -276,8 +276,19 @@ class MatrixPermissionGate implements PermissionGate {
     return 'high';
   }
 
+  /// Yang dievaluasi harus sama dengan yang dieksekusi ShellTool (`cmd`).
+  /// Bila `command` juga ada dan berbeda, kembalikan kosong (fail-closed).
+  String _shellCommand(ToolCall call) {
+    final cmd = call.args['cmd'];
+    final command = call.args['command'];
+    if (cmd != null && command != null && '$cmd'.trim() != '$command'.trim()) {
+      return '';
+    }
+    return '${cmd ?? command ?? ''}'.trim();
+  }
+
   bool _shellAllowed(ToolCall call) {
-    final cmd = '${call.args['command'] ?? call.args['cmd'] ?? ''}';
+    final cmd = _shellCommand(call);
     final policy = ShellPolicy(
       allowlist: ShellPolicy.fromStringList(shellAllowlist),
     );

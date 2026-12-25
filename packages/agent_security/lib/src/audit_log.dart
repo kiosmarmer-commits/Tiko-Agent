@@ -51,7 +51,7 @@ class AuditLog {
                   : resultSummary,
             ),
       'duration_ms': durationMs,
-      'error': error,
+      'error': error == null ? null : redactor.redact(error),
       'taint': taint,
     };
     recent.add(entry);
@@ -76,8 +76,8 @@ class AuditLog {
       if (f is! File) continue;
       final name = p.basename(f.path);
       if (!name.startsWith('audit-') || !name.endsWith('.jsonl')) continue;
-      final stamp = name.substring(6, 14); // YYYYMMDD
       try {
+        final stamp = name.substring(6, 14); // YYYYMMDD
         final dt = DateTime.utc(
           int.parse(stamp.substring(0, 4)),
           int.parse(stamp.substring(4, 6)),

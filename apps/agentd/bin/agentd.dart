@@ -1209,16 +1209,15 @@ Future<void> main(List<String> args) async {
 
     final webRootDir = _findWebRoot();
     // docs/82 — bootstrap CA lokal + sertifikat leaf (api.tls opt-in,
-    // fail-closed: gagal → null, server tetap HTTP biasa).
+    // HTTP fallback hanya boleh aktif bila mTLS tidak diwajibkan.
     LocalCaManager? tlsManager;
     if (rt.config.apiTls) {
       tlsManager = await _setupTlsIfNeeded(rt);
     }
     if (rt.config.apiMtls && tlsManager == null) {
       stderr.writeln(
-          'warning: api.mtls=true tetapi api.tls non-aktif/gagal bootstrap; '
-          'enforcement mTLS tidak diaktifkan (fail-closed: HTTP tetap tanpa '
-          'klaim mTLS)');
+          'error: api.mtls=true tetapi api.tls non-aktif/gagal bootstrap; '
+          'listener HTTP biasa ditolak (fail-closed).');
     }
     try {
       api = HttpApiServer(
@@ -1236,7 +1235,7 @@ Future<void> main(List<String> args) async {
         securityContext: tlsManager
             ?.buildSecurityContext(trustClientCerts: rt.config.apiMtls),
         tlsPort: tlsManager != null ? rt.config.apiTlsPort : 0,
-        requireMtls: tlsManager != null && rt.config.apiMtls,
+        requireMtls: rt.config.apiMtls,
         caCertProvider: tlsManager == null
             ? null
             : () async => tlsManager!.caCertPem(),

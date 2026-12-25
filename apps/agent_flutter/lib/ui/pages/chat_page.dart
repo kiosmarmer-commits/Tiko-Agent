@@ -22,6 +22,7 @@ import '../tiko_mark.dart';
 import '../context_ref_suggest.dart';
 import '../file_card.dart';
 import '../turn_progress_strip.dart';
+import '../activity/streaming_caret.dart';
 import '../voice_service.dart';
 import '../result_snack.dart';
 import '../api_error_present.dart';
@@ -1136,7 +1137,11 @@ class _ChatPageState extends State<ChatPage> {
     final Widget bubbleChild = isAssistant
         ? (isPlaceholder
               ? const _TypingIndicator()
-              : TikoSurfaceOrMessageView(
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TikoSurfaceOrMessageView(
                   text: messageText,
                   highlightQuery: _searchActive ? _searchQuery : null,
                   onAction: (actionId, values) {
@@ -1158,6 +1163,18 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                     );
                   },
+                ),
+                    if (isLastAssistant &&
+                        chat.busy &&
+                        chat.activityPhase == AgentActivityPhase.writing)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: StreamingCaret(
+                          height: 14,
+                          color: context.simpulAccent,
+                        ),
+                      ),
+                  ],
                 ))
         : Column(
             mainAxisSize: MainAxisSize.min,

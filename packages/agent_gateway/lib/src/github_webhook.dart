@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 
 import 'webhook_signature.dart';
+import 'webhook_body.dart';
 
 /// Adapter webhook GitHub. [secret] wajib (≥16 karakter) — tanpa secret
 /// endpoint menolak semua delivery (403). [onMessage] mengirim pesan ke
@@ -58,12 +59,17 @@ class GitHubWebhookAdapter {
       respond(401, {'ok': false, 'error': 'signature tidak ada'});
       return;
     }
-    final raw = await utf8.decoder
-        .bind(req.cast<List<int>>().take(maxBodyBytes ~/ 1024 + 1))
-        .join()
-        .timeout(const Duration(seconds: 15));
-    if (raw.length > maxBodyBytes) {
+    late final String raw;
+    try {
+      raw = await readBoundedWebhookBody(req, maxBytes: maxBodyBytes);
+    } on WebhookBodyTooLargeException {
       respond(413, {'ok': false, 'error': 'body terlalu besar'});
+      return;
+    } on WebhookBodyTimeoutException {
+      respond(408, {'ok': false, 'error': 'batas waktu membaca body terlampaui'});
+      return;
+    } on FormatException {
+      respond(400, {'ok': false, 'error': 'body bukan UTF-8 valid'});
       return;
     }
     if (!WebhookSignature.verifyMeta(

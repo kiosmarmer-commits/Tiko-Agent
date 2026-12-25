@@ -102,10 +102,12 @@ class FtpTransferTool implements Tool {
         : 21;
     final secure = args['secure'] == true;
     final remotePath = ((args['remote_path'] as String?) ?? '').trim();
-    if (remotePath.isEmpty || remotePath.startsWith('/..')) {
+    if (remotePath.isEmpty ||
+        remotePath.startsWith('/..') ||
+        _hasControlChars(remotePath)) {
       return const ToolResult(
         callId: '',
-        content: 'error: remote_path wajib',
+        content: 'error: remote_path wajib dan tanpa karakter kontrol',
         isError: true,
       );
     }
@@ -235,6 +237,8 @@ class FtpTransferTool implements Tool {
 }
 
 /// Exception dari server FTP (balasan 4xx/5xx) atau protokol tidak terduga.
+bool _hasControlChars(String s) => RegExp(r'[\x00-\x1f\x7f]').hasMatch(s);
+
 class FtpException implements Exception {
   const FtpException(this.message);
   final String message;
@@ -439,6 +443,9 @@ class _FtpClient {
   }
 
   Future<_FtpReply> _command(String command) async {
+    if (command.contains('\r') || command.contains('\n')) {
+      throw const FtpException('perintah FTP tidak boleh memuat CR/LF');
+    }
     final control = _control;
     if (control == null) {
       throw const FtpException('koneksi kontrol tertutup');

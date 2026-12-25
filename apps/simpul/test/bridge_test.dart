@@ -109,6 +109,34 @@ void main() {
     expect(text['content'], contains('jaringan saraf'));
   });
 
+
+  test(
+    'read_note menolak symlink yang menunjuk ke luar vault',
+    () async {
+      final note = File('$vault/catatan/satu.md');
+      await note.delete();
+      final outside = File('${tmp.path}/outside-secret.md')
+        ..writeAsStringSync('RAHASIA DI LUAR VAULT');
+      Link(note.path).createSync(outside.path);
+
+      final bridge = SimpulBridge(vaultDir: vault);
+      final response = await request(bridge, 'tools/call', {
+        'name': 'read_note',
+        'arguments': {'path': 'catatan/satu.md'},
+      });
+
+      expect((response['result'] as Map)['isError'], isTrue);
+      final message =
+          ((response['result'] as Map)['content'] as List).first['text'] as String;
+      expect(message, contains('symlink tidak diizinkan'));
+      expect(message, isNot(contains('RAHASIA DI LUAR VAULT')));
+      expect(outside.readAsStringSync(), 'RAHASIA DI LUAR VAULT');
+    },
+    skip: Platform.isWindows
+        ? 'Symlink creation may require Windows Developer Mode or privilege.'
+        : false,
+  );
+
   test('unknown tool and unknown method fail cleanly', () async {
     final bridge = SimpulBridge(vaultDir: vault);
     final badTool = await request(bridge, 'tools/call', {'name': 'nope'});

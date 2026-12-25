@@ -397,6 +397,7 @@ class A2uiSurfaceView extends StatelessWidget {
         height: 120,
         width: double.infinity,
         child: CustomPaint(
+          key: ValueKey('a2ui_${kind}_chart'),
           painter: kind == 'area'
               ? _A2uiAreaPainter(
                   values: values,
@@ -424,6 +425,7 @@ class A2uiSurfaceView extends StatelessWidget {
               width: 120,
               height: 140,
               child: CustomPaint(
+                key: const ValueKey('a2ui_donut_chart'),
                 painter: _A2uiDonutPainter(
                   values: values,
                   color: Theme.of(context).colorScheme.primary,
@@ -460,6 +462,7 @@ class A2uiSurfaceView extends StatelessWidget {
         height: 120,
         width: double.infinity,
         child: CustomPaint(
+          key: const ValueKey('a2ui_scatter_chart'),
           painter: _A2uiScatterPainter(
             values: values,
             min: minVal,
@@ -763,6 +766,18 @@ class _A2uiTextFieldState extends State<_A2uiTextField> {
       TextEditingController(text: widget.initial);
   Timer? _debounce;
 
+  @override
+  void didUpdateWidget(_A2uiTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial) {
+      _debounce?.cancel();
+      _controller.value = TextEditingValue(
+        text: widget.initial,
+        selection: TextSelection.collapsed(offset: widget.initial.length),
+      );
+    }
+  }
+
   void _onChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 600), () {
@@ -817,6 +832,12 @@ class _A2uiCheckBoxState extends State<_A2uiCheckBox> {
   late bool _value = widget.initial;
 
   @override
+  void didUpdateWidget(_A2uiCheckBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial) _value = widget.initial;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Material(
       type: MaterialType.transparency,
@@ -856,6 +877,12 @@ class _A2uiChoicePickerState extends State<_A2uiChoicePicker> {
   String? _value;
 
   @override
+  void didUpdateWidget(_A2uiChoicePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial) _value = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final groupValue = _value ?? widget.initial;
     return RadioGroup<String>(
@@ -870,12 +897,12 @@ class _A2uiChoicePickerState extends State<_A2uiChoicePicker> {
         children: [
           if (widget.label.isNotEmpty) Text(widget.label),
           for (final o in widget.options)
-            RadioListTile<String>(
+            Material(type: MaterialType.transparency, child: RadioListTile<String>(
               dense: true,
               contentPadding: EdgeInsets.zero,
               title: Text(o['label']?.toString() ?? ''),
               value: o['value']?.toString() ?? '',
-            ),
+            )),
         ],
       ),
     );
@@ -903,6 +930,16 @@ class _A2uiSlider extends StatefulWidget {
 
 class _A2uiSliderState extends State<_A2uiSlider> {
   late double _value = widget.initial.clamp(widget.min, widget.max).toDouble();
+
+  @override
+  void didUpdateWidget(_A2uiSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial ||
+        oldWidget.min != widget.min ||
+        oldWidget.max != widget.max) {
+      _value = widget.initial.clamp(widget.min, widget.max).toDouble();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -942,6 +979,12 @@ class _A2uiDateTimeInput extends StatefulWidget {
 
 class _A2uiDateTimeInputState extends State<_A2uiDateTimeInput> {
   late String? _value = widget.initial;
+
+  @override
+  void didUpdateWidget(_A2uiDateTimeInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial) _value = widget.initial;
+  }
 
   Future<void> _pick() async {
     final now = DateTime.now();
@@ -1012,6 +1055,14 @@ IconData _iconFor(String name) => switch (name) {
       _ => Icons.circle,
     };
 
+bool _sameA2uiChartValues(List<double> a, List<double> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 class _A2uiLinePainter extends CustomPainter {
   _A2uiLinePainter({
     required this.values,
@@ -1047,7 +1098,10 @@ class _A2uiLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _A2uiLinePainter oldDelegate) =>
-      oldDelegate.values.length != values.length;
+      oldDelegate.min != min ||
+      oldDelegate.span != span ||
+      oldDelegate.color != color ||
+      !_sameA2uiChartValues(oldDelegate.values, values);
 }
 
 /// Area chart: isian di bawah kurva + garis atas (warisan _A2uiLinePainter).
@@ -1094,7 +1148,10 @@ class _A2uiAreaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _A2uiAreaPainter oldDelegate) =>
-      oldDelegate.values.length != values.length;
+      oldDelegate.min != min ||
+      oldDelegate.span != span ||
+      oldDelegate.color != color ||
+      !_sameA2uiChartValues(oldDelegate.values, values);
 }
 
 /// Donut chart: bagian proporsional terhadap |value| (min 1 segmen tetap
@@ -1144,7 +1201,8 @@ class _A2uiDonutPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _A2uiDonutPainter oldDelegate) =>
-      oldDelegate.values.length != values.length;
+      oldDelegate.color != color ||
+      !_sameA2uiChartValues(oldDelegate.values, values);
 }
 
 /// Scatter (katalog lanjutan): titik (indeks, nilai) dinormalisasi ke box;
@@ -1180,7 +1238,10 @@ class _A2uiScatterPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _A2uiScatterPainter oldDelegate) =>
-      oldDelegate.values.length != values.length;
+      oldDelegate.min != min ||
+      oldDelegate.span != span ||
+      oldDelegate.color != color ||
+      !_sameA2uiChartValues(oldDelegate.values, values);
 }
 
 /// Merender satu surface dari bentuk snapshot REST (`/v1/surfaces/<id>`):

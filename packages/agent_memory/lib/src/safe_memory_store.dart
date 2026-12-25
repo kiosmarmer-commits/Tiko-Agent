@@ -87,6 +87,8 @@ class SafeMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFact
       confidence: fact.confidence,
       ttlDays: fact.ttlDays,
       state: fact.state,
+      validFrom: fact.validFrom,
+      validUntil: fact.validUntil,
     );
   }
 
@@ -127,6 +129,8 @@ class SafeMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFact
           : f.confidence,
       ttlDays: f.ttlDays ?? (f.isUntrusted ? 14 : null),
       state: f.state == 'active' && f.isUntrusted ? 'pending' : f.state,
+      validFrom: f.validFrom,
+      validUntil: f.validUntil,
     ));
   }
 
