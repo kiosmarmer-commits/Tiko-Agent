@@ -316,7 +316,8 @@ void main() {
         workspacePath: '/tmp',
         verifyConcurrent: true,
       );
-      final res = await runner.run(goal: 'tugas', verifyCommand: 'true');
+      final res = await runner.run(goal: 'tugas', unsandboxedFallback: true,
+        verifyCommand: 'true');
       expect(res.success, isTrue);
       expect(res.verifyOk, isTrue);
       expect(res.verifyExitCode, 0);
@@ -339,6 +340,7 @@ void main() {
       );
       final res = await runner.run(
         goal: 'tugas',
+        unsandboxedFallback: true,
         verifyCommand: 'false',
         repairIterations: 1,
       );

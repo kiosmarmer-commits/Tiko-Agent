@@ -355,6 +355,7 @@ void main() {
       );
       final res = await runner.run(
         goal: 'ubah kode',
+        unsandboxedFallback: true,
         verifyCommand: 'sh probe_team.sh',
         repairIterations: 1,
       );
@@ -383,6 +384,7 @@ void main() {
       );
       final res = await runner.run(
         goal: 'kerja',
+        unsandboxedFallback: true,
         verifyCommand: 'sh probe_fail.sh',
         repairIterations: 2,
       );
@@ -412,6 +414,7 @@ void main() {
       );
       final res = await runner.run(
         goal: 'kerja',
+        unsandboxedFallback: true,
         verifyCommand: 'sh probe_big.sh',
       );
       expect(res.verifyOk, isFalse);
@@ -515,5 +518,22 @@ void main() {
       expect(r.isError, isTrue);
       expect(r.content, contains('gagal dijalankan'));
     });
+    test('default host verification is fail-closed without opt-in', () async {
+      final marker = File('${tmp.path}/bot-team-host-exec-must-not-run');
+      final runner = makeRunner(
+        roster: roster,
+        plannerText: () =>
+            '{"tasks":[{"id":"a","prompt":"kerja aman","agent":"coder"}]}',
+      );
+      final result = await runner.run(
+        goal: 'uji host execution default',
+        verifyCommand: 'touch ${marker.path}',
+        repairIterations: 0,
+      );
+      expect(result.verifyOk, isFalse);
+      expect(result.success, isFalse);
+      expect(marker.existsSync(), isFalse);
+    });
+
   });
 }

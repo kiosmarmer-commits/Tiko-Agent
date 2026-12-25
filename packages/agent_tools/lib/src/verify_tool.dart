@@ -191,7 +191,7 @@ Future<VerifyOutcome> runVerification(
   String cmd, {
   required String workspacePath,
   SandboxRunner? sandbox,
-  bool unsandboxedFallback = true,
+  bool unsandboxedFallback = false,
   Duration timeout = const Duration(seconds: 180),
   int maxOutputChars = 8000,
 }) async {
@@ -274,14 +274,13 @@ Future<VerifyOutcome> runVerification(
 
 class VerifyProjectTool implements Tool {
   VerifyProjectTool({required this.workspaceRoot, this.sandbox,
-      this.unsandboxedFallback = true});
+      this.unsandboxedFallback = false});
 
   final String workspaceRoot;
   final SandboxRunner? sandbox;
 
-  /// Bila tidak ada OS sandbox: boleh argv-exec tanpa shell (lihat
-  /// [runVerification]). Default true agar gate verifikasi tersedia
-  /// di host tanpa docker/bwrap; set false untuk mengetat.
+  /// Host execution is an explicit operator opt-in via sandbox.allow_host_exec.
+  /// False keeps verification fail-closed when an OS sandbox is unavailable.
   final bool unsandboxedFallback;
 
   @override

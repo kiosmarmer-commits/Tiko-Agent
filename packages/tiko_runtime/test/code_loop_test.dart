@@ -54,7 +54,8 @@ void main() {
       onTurn: (prompt) async => const ChatRunResult(
         text: 'selesai', success: true, tokensUsed: 7, toolCallCount: 2,
       ),
-    ).run(task: 'rapikan kode', verifyCommand: 'true', maxIterations: 3);
+    ).run(task: 'rapikan kode', unsandboxedFallback: true,
+        verifyCommand: 'true', maxIterations: 3);
     expect(r.success, isTrue);
     expect(r.iterations, 1);
     expect(r.verifyRuns.single.ok, isTrue);
@@ -80,7 +81,8 @@ void main() {
           text: 'coba ${prompts.length}', success: true,
         ));
       },
-    ).run(task: 'perbaiki bug', verifyCommand: 'sh probe_fix.sh',
+    ).run(task: 'perbaiki bug', unsandboxedFallback: true,
+        verifyCommand: 'sh probe_fix.sh',
         maxIterations: 3);
     expect(r.success, isTrue);
     expect(r.iterations, 3);
@@ -100,7 +102,8 @@ void main() {
       onTurn: (prompt) async => const ChatRunResult(
         text: 'coba', success: true,
       ),
-    ).run(task: 'x', verifyCommand: 'sh probe_fix.sh', maxIterations: 2);
+    ).run(task: 'x', unsandboxedFallback: true,
+        verifyCommand: 'sh probe_fix.sh', maxIterations: 2);
     expect(r.success, isFalse);
     expect(r.iterations, 2);
     expect(r.verifyRuns, hasLength(2));
@@ -112,7 +115,8 @@ void main() {
       () async {
     final r = await runner(
       onTurn: (prompt) => Future.error(StateError('provider down')),
-    ).run(task: 'x', verifyCommand: 'true', maxIterations: 3);
+    ).run(task: 'x', unsandboxedFallback: true,
+        verifyCommand: 'true', maxIterations: 3);
     expect(r.success, isFalse);
     expect(r.iterations, 0);
     expect(r.verifyRuns, isEmpty);
@@ -127,7 +131,8 @@ void main() {
       ),
     ).run(
       task: 'x',
-      verifyCommand: 'true && echo injected',
+      unsandboxedFallback: true,
+        verifyCommand: 'true && echo injected',
       maxIterations: 2,
     );
     expect(r.success, isFalse);
@@ -143,7 +148,8 @@ void main() {
         turns++;
         return Future.value(const ChatRunResult(text: 'coba', success: true));
       },
-    ).run(task: 'x', verifyCommand: 'sh probe_fix.sh', maxIterations: 99);
+    ).run(task: 'x', unsandboxedFallback: true,
+        verifyCommand: 'sh probe_fix.sh', maxIterations: 99);
     expect(turns, 8);
     expect(r.iterations, 8);
   });
@@ -161,11 +167,29 @@ void main() {
         return Future.value(const ChatRunResult(text: 'coba', success: true));
       },
       maxOutputChars: 60,
-    ).run(task: 'x', verifyCommand: 'sh probe_fix.sh', maxIterations: 2);
+    ).run(task: 'x', unsandboxedFallback: true,
+        verifyCommand: 'sh probe_fix.sh', maxIterations: 2);
     expect(r.success, isFalse);
     expect(prompts[1], contains('[tail terpotong ke 60 karakter terakhir]'));
     expect(prompts[1], contains('baris-499'));
     expect(prompts[1].contains('baris-0'), isFalse,
         reason: 'kepala output tidak dibawa');
   });
+  test('host verification is not executed without opt-in', () async {
+    final marker = File('${tmp.path}/code-loop-host-exec-must-not-run');
+    final r = await runner(
+      onTurn: (prompt) async => const ChatRunResult(
+        text: 'selesai', success: true,
+      ),
+    ).run(
+      task: 'uji fail-closed',
+      verifyCommand: 'touch ${marker.path}',
+      maxIterations: 1,
+    );
+    expect(r.success, isFalse);
+    expect(r.verifyRuns, hasLength(1));
+    expect(r.verifyRuns.single.ok, isFalse);
+    expect(marker.existsSync(), isFalse);
+  });
+
 }
