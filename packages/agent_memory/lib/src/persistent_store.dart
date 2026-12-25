@@ -188,9 +188,15 @@ class PersistentMemoryStore
       if (line.trim().isEmpty) continue;
       try {
         final m = jsonDecode(line) as Map<String, dynamic>;
+        final storedSessionId = m['session_id'];
+        // The legacy filename sanitizer is not injective. Rows without an
+        // exact session_id cannot be attributed safely and must fail closed.
+        if (storedSessionId is! String || storedSessionId != sessionId) {
+          continue;
+        }
         out.add(
           Message(
-            sessionId: m['session_id'] as String? ?? sessionId,
+            sessionId: storedSessionId,
             role: m['role'] as String? ?? 'user',
             content: m['content'] as String? ?? '',
             toolName: m['tool_name'] as String?,

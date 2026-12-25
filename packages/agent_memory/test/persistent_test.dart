@@ -75,4 +75,46 @@ void main() {
     expect(hit.ttlDays, 90);
     expect(hit.state, 'active');
   });
+
+  test('colliding legacy session filenames never mix message histories', () async {
+    // Both IDs map to "team_alice.jsonl" under the legacy filename sanitizer.
+    const firstSession = 'team/alice';
+    const secondSession = 'team_alice';
+
+    await store.addMessage(
+      Message(
+        sessionId: firstSession,
+        role: 'user',
+        content: 'private note for slash session',
+      ),
+    );
+    await store.addMessage(
+      Message(
+        sessionId: secondSession,
+        role: 'user',
+        content: 'private note for underscored session',
+      ),
+    );
+
+    final reloaded = PersistentMemoryStore(dataDir: tmp.path);
+    final first = await reloaded.loadMessages(firstSession);
+    final second = await reloaded.loadMessages(secondSession);
+
+    expect(first.map((m) => m.content), ['private note for slash session']);
+    expect(second.map((m) => m.content), ['private note for underscored session']);
+    expect(first.every((m) => m.sessionId == firstSession), isTrue);
+    expect(second.every((m) => m.sessionId == secondSession), isTrue);
+  });
+
+  test('legacy message rows without a session id are not attributed', () async {
+    final file = File('${tmp.path}/messages/team_alice.jsonl');
+    await file.writeAsString(
+      '${jsonEncode({'role': 'user', 'content': 'unattributed legacy row'})}\\n',
+      mode: FileMode.append,
+    );
+
+    final reloaded = PersistentMemoryStore(dataDir: tmp.path);
+    expect(await reloaded.loadMessages('team_alice'), isEmpty);
+  });
+
 }

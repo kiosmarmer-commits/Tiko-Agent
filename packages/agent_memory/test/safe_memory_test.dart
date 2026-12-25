@@ -130,4 +130,27 @@ test('TTL-bound facts expire during retrieval', () async {
     'temporary project preference', ownerKey: 'alice');
   expect(hits, isEmpty);
 });
+
+test('SafeMemoryStore preserves bi-temporal validity on write and read', () async {
+  final inner = InMemoryStore();
+  final safe = SafeMemoryStore(inner);
+  final validFrom = DateTime.utc(2025, 1, 1);
+  final validUntil = DateTime.utc(2026, 1, 1);
+
+  await safe.upsertFact(Fact(
+    id: 'temporal-safe',
+    text: 'Employment was at PT Lama',
+    provenance: Provenance.user,
+    validFrom: validFrom,
+    validUntil: validUntil,
+  ));
+
+  expect(inner.facts['temporal-safe']?.validFrom, validFrom);
+  expect(inner.facts['temporal-safe']?.validUntil, validUntil);
+
+  final loaded = await safe.factById('temporal-safe');
+  expect(loaded?.validFrom, validFrom);
+  expect(loaded?.validUntil, validUntil);
+});
+
 }
