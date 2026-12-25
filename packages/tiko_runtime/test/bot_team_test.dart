@@ -456,6 +456,23 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('default host verification is fail-closed without opt-in', () async {
+      final marker = File('${tmp.path}/bot-team-host-exec-must-not-run');
+      final runner = makeRunner(
+        roster: roster,
+        plannerText: () =>
+            '{"tasks":[{"id":"a","prompt":"kerja aman","agent":"coder"}]}',
+      );
+      final result = await runner.run(
+        goal: 'uji host execution default',
+        verifyCommand: 'touch ${marker.path}',
+        repairIterations: 0,
+      );
+      expect(result.verifyOk, isFalse);
+      expect(result.success, isFalse);
+      expect(marker.existsSync(), isFalse);
+    });
   });
 
   group('tool bot_team', () {
@@ -517,22 +534,6 @@ void main() {
       final r = await tool.run({'goal': 'x'}, ctx);
       expect(r.isError, isTrue);
       expect(r.content, contains('gagal dijalankan'));
-    });
-    test('default host verification is fail-closed without opt-in', () async {
-      final marker = File('${tmp.path}/bot-team-host-exec-must-not-run');
-      final runner = makeRunner(
-        roster: roster,
-        plannerText: () =>
-            '{"tasks":[{"id":"a","prompt":"kerja aman","agent":"coder"}]}',
-      );
-      final result = await runner.run(
-        goal: 'uji host execution default',
-        verifyCommand: 'touch ${marker.path}',
-        repairIterations: 0,
-      );
-      expect(result.verifyOk, isFalse);
-      expect(result.success, isFalse);
-      expect(marker.existsSync(), isFalse);
     });
 
   });
