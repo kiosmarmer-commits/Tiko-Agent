@@ -897,12 +897,12 @@ class _A2uiChoicePickerState extends State<_A2uiChoicePicker> {
         children: [
           if (widget.label.isNotEmpty) Text(widget.label),
           for (final o in widget.options)
-            RadioListTile<String>(
+            Material(type: MaterialType.transparency, child: RadioListTile<String>(
               dense: true,
               contentPadding: EdgeInsets.zero,
               title: Text(o['label']?.toString() ?? ''),
               value: o['value']?.toString() ?? '',
-            ),
+            )),
         ],
       ),
     );
