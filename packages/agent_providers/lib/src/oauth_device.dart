@@ -15,6 +15,7 @@ class OAuthDeviceConfig {
     required this.tokenUrl,
     this.scopes = const [],
     this.tokenCachePath,
+    this.requestTimeout = const Duration(seconds: 30),
   });
 
   final String clientId;
@@ -24,6 +25,9 @@ class OAuthDeviceConfig {
 
   /// JSON cache file for the token; when null tokens live in memory only.
   final String? tokenCachePath;
+
+  /// Batas waktu tiap request HTTP (device authorization dan token).
+  final Duration requestTimeout;
 }
 
 class OAuthDeviceFlow {
@@ -55,7 +59,10 @@ class OAuthDeviceFlow {
             'refresh_token': refresh,
             'client_id': config.clientId,
           });
-          return refreshed['access_token'] as String;
+          // Pertahankan refresh_token lama bila server tidak merotasinya.
+          final merged = _withExpiry({...cached, ...refreshed});
+          await _save(merged);
+          return merged['access_token'] as String;
         } on OAuthDeviceException {
           // fall through to a fresh device flow
         }
@@ -70,8 +77,16 @@ class OAuthDeviceFlow {
     final path = config.tokenCachePath;
     if (path == null) return null;
     try {
+      // Jangan ikuti symlink: cache harus berupa file biasa.
+      if (FileSystemEntity.typeSync(path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        return null;
+      }
       final file = File(path);
-      if (!file.existsSync()) return null;
+      if (!Platform.isWindows && (file.statSync().mode & 0x3F) != 0) {
+        // Cache lama dapat dibaca grup/pengguna lain: perketat dulu.
+        if (!_restrictPermissions(path)) return null;
+      }
       _memoryToken = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       return _memoryToken;
     } catch (_) {
@@ -84,24 +99,54 @@ class OAuthDeviceFlow {
     final path = config.tokenCachePath;
     if (path == null) return;
     try {
-      File(path)
-        ..createSync(recursive: true)
-        ..writeAsStringSync(jsonEncode(token));
+      final target = File(path);
+      final dir = target.parent;
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+        if (!_restrictPermissions(dir.path, mode: '700')) return;
+      }
+      // Tulis ke file sementara yang sudah owner-only sebelum diisi, lalu
+      // rename: tidak ada saat token terbaca pengguna lain.
+      final tmp = File('$path.tmp$pid');
+      if (tmp.existsSync()) tmp.deleteSync();
+      tmp.createSync();
+      if (!_restrictPermissions(tmp.path)) {
+        tmp.deleteSync();
+        return; // jangan simpan token bila izin tidak bisa dibatasi
+      }
+      tmp.writeAsStringSync(jsonEncode(token), flush: true);
+      tmp.renameSync(path);
     } catch (_) {
       // cache is best-effort
     }
   }
 
+  /// Membatasi izin ke pemilik (chmod). Di Windows bergantung pada ACL
+  /// profil pengguna dan dianggap berhasil.
+  static bool _restrictPermissions(String path, {String mode = '600'}) {
+    if (Platform.isWindows) return true;
+    try {
+      return Process.runSync('chmod', [mode, path]).exitCode == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Never _timedOut() =>
+      throw OAuthDeviceException('request melebihi batas waktu');
+
   Future<Map<String, dynamic>> _runDeviceFlow() async {
     final client = _client ?? http.Client();
     try {
-      final deviceRes = await client.post(
-        Uri.parse(config.deviceAuthUrl),
-        body: {
-          'client_id': config.clientId,
-          if (config.scopes.isNotEmpty) 'scope': config.scopes.join(' '),
-        },
-      );
+      final deviceRes = await client
+          .post(
+            Uri.parse(config.deviceAuthUrl),
+            body: {
+              'client_id': config.clientId,
+              if (config.scopes.isNotEmpty) 'scope': config.scopes.join(' '),
+            },
+          )
+          .timeout(config.requestTimeout, onTimeout: _timedOut);
       if (deviceRes.statusCode >= 400) {
         throw OAuthDeviceException(
           'device authorization gagal: HTTP ${deviceRes.statusCode}',
@@ -154,7 +199,9 @@ class OAuthDeviceFlow {
   ) async {
     final client = _client ?? http.Client();
     try {
-      final res = await client.post(Uri.parse(config.tokenUrl), body: form);
+      final res = await client
+          .post(Uri.parse(config.tokenUrl), body: form)
+          .timeout(config.requestTimeout, onTimeout: _timedOut);
       if (res.statusCode >= 400) {
         throw OAuthDeviceException(
           'token request gagal: HTTP ${res.statusCode}',
