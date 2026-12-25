@@ -5,6 +5,7 @@ import '../app/route_labels.dart';
 import '../data/models.dart';
 import '../l10n/generated/app_localizations.dart' show AppLocalizations;
 import '../l10n/loc.dart';
+import '../ui/icons/tiko_icon.dart';
 import '../ui/theme.dart';
 import '../ui/tiko_mark.dart';
 
@@ -560,7 +561,7 @@ class _SidebarState extends State<_Sidebar> {
   }
 
   Widget _icon(AppRouteInfo entry) {
-    final icon = Icon(entry.icon, size: 19);
+    final icon = TikoIcon(entry.icon, size: 19);
     if (entry.route == AppRoute.approvals && widget.pendingApprovals > 0) {
       // UI-UX (docs/111): angka badge crossfade saat berubah (muncul/hilang
       // tetap seketika — kehadiran badge adalah sinyal, bukan dekorasi).

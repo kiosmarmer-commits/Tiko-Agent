@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../daemon/desktop_daemon.dart';
 import '../../l10n/generated/app_localizations.dart' show AppLocalizations;
 import '../../l10n/loc.dart';
+import '../icons/tiko_icon.dart';
 import '../page_header.dart';
 import '../session_history_view.dart';
 import '../theme.dart';
@@ -548,11 +549,7 @@ class _MorePageState extends State<MorePage> {
                         ? '!'
                         : '${widget.pendingApprovals}',
                   ),
-                  child: Icon(
-                    widget.approvalStatusUnavailable
-                        ? Icons.warning_amber_rounded
-                        : Icons.verified_user_outlined,
-                  ),
+                  child: TikoIcon(widget.approvalStatusUnavailable ? TikoGlyph.warning : TikoGlyph.approval),
                 ),
                 title: Text(
                   widget.approvalStatusUnavailable
@@ -626,13 +623,9 @@ class _MorePageState extends State<MorePage> {
                                     ? '!'
                                     : '${widget.pendingApprovals}',
                               ),
-                              child: Icon(
-                                widget.approvalStatusUnavailable
-                                    ? Icons.warning_amber_rounded
-                                    : entry.icon,
-                              ),
+                              child: TikoIcon(widget.approvalStatusUnavailable ? TikoGlyph.warning : entry.icon),
                             )
-                          : Icon(entry.icon),
+                          : TikoIcon(entry.icon),
                       title: Text(routeLabel(loc, entry.route)),
                       subtitle: entry.route == AppRoute.approvals
                           ? Text(
