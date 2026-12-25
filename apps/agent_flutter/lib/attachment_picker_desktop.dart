@@ -135,7 +135,7 @@ Future<List<PickedAttachment>> _attachmentsFromPaths(
     }
     final name = file.uri.pathSegments.last;
     try {
-      final mime = attachmentMimeForName(name);
+      final mime = attachmentMimeForName(name.trimRight());
       if (!attachmentMimeAllowed(mime)) {
         throw AttachmentPickerException(
           '"$name": tipe file tidak didukung. Yang didukung: teks/*.txt/'
