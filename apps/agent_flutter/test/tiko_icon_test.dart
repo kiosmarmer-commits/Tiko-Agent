@@ -43,7 +43,6 @@ void main() {
 
   testWidgets('custom icon exposes its supplied semantic label', (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -53,6 +52,7 @@ void main() {
     );
     expect(find.bySemanticsLabel('Warning'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 
   testWidgets('icon takes size from IconTheme and explicit size wins', (
