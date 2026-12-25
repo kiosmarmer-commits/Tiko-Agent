@@ -104,14 +104,15 @@ class Compactor {
     this.maxToolResultChars = 8000,
     this.keepLastToolResults = 2,
     this.keepLastPerTool = const <String, int>{},
-    this.maxArchivedToolResults = 32,
+    int maxArchivedToolResults = 32,
     this.clearAtLeastTokens = 0,
     this.excludeTools = const <String>{},
     this.maxCompactionsPerWindow = 0,
     this.thrashWindow = const Duration(minutes: 5),
     this.recoveredPathLimit = 5,
     this.nudgeAfterToolCalls = 0,
-  });
+  }) : maxArchivedToolResults =
+           maxArchivedToolResults < 0 ? 0 : maxArchivedToolResults;
 
   /// False menonaktifkan kompresi penuh: ctx selalu dilewati tanpa diubah.
   final bool enabled;

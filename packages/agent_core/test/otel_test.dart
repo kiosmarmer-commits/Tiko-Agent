@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,50 @@ import 'package:agent_core/agent_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('response body yang tidak selesai dibatasi dan subscription dibatalkan',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final neverFinish = Completer<void>();
+    var requests = 0;
+    server.listen((req) async {
+      requests++;
+      await req.drain<void>();
+      req.response.statusCode = 200;
+      req.response.write('headers already sent; body remains open');
+      await req.response.flush();
+      await neverFinish.future;
+    });
+    addTearDown(() => server.close(force: true));
+
+    final exporter = OtlpHttpTraceExporter(
+      endpoint: 'http://127.0.0.1:${server.port}/v1/traces',
+      batchSize: 1,
+      maxAttempts: 1,
+      retryBackoff: Duration.zero,
+      requestTimeout: const Duration(milliseconds: 80),
+    );
+
+    await exporter.export(
+      OtelSpan(
+        traceId: 't',
+        spanId: 'b' * 16,
+        parentSpanId: '0' * 16,
+        name: 'stalled_response',
+        startEpochMs: 0,
+        endEpochMs: 1,
+      ),
+    );
+    expect(requests, 1);
+    expect(exporter.exportFailures, 1);
+    expect(exporter.pendingSpans, 1);
+
+    // close() retries the retained batch once, but must remain bounded too.
+    await exporter.close();
+    expect(requests, 2);
+    expect(exporter.exportFailures, 2);
+  });
+
+
   test('otelFilterAttributes drops everything outside the allow-list', () {
     final filtered = otelFilterAttributes({
       'tiko.session_id': 's1',

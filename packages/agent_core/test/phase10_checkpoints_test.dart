@@ -138,6 +138,118 @@ void main() {
       expect(File('${ws.parent.path}/evil.txt').existsSync(), isFalse);
     });
 
+    test(
+      'symlink file ke luar workspace ditolak untuk snapshot dan restore',
+      () {
+        final outside = Directory.systemTemp.createTempSync('tiko_cp_file_link');
+        addTearDown(() => outside.deleteSync(recursive: true));
+        final outsideFile = File('${outside.path}/secret.txt')
+          ..writeAsStringSync('isi-asli');
+        Link('${ws.path}/src/secret-link.txt').createSync(outsideFile.path);
+
+        final store = CheckpointStore();
+        expect(
+          store.snapshotFile(ws.path, 'src/secret-link.txt', reason: 'write_file'),
+          isNull,
+        );
+
+        final forged = FileCheckpoint(
+          id: 'cp-file-symlink-escape',
+          relPath: 'src/secret-link.txt',
+          existed: true,
+          content: 'ditimpa',
+          at: DateTime.now().toUtc(),
+          reason: 'write_file',
+        );
+        final (restored, failed) = store.restore(ws.path, [forged]);
+        expect(restored, isEmpty);
+        expect(failed, ['src/secret-link.txt']);
+        expect(outsideFile.readAsStringSync(), 'isi-asli');
+      },
+      skip: Platform.isWindows
+          ? 'Symlink creation may require Windows Developer Mode or privilege.'
+          : false,
+    );
+
+    test(
+      'snapshot direktori menolak symlink turunan yang menuju ke luar workspace',
+      () {
+        final outside = Directory.systemTemp.createTempSync('tiko_cp_dir_link');
+        addTearDown(() => outside.deleteSync(recursive: true));
+        File('${outside.path}/secret.txt').writeAsStringSync('isi-asli');
+        Link('${ws.path}/src/leak').createSync(outside.path);
+
+        final store = CheckpointStore();
+        expect(store.snapshotFile(ws.path, 'src', reason: 'write_file'), isNull);
+      },
+      skip: Platform.isWindows
+          ? 'Symlink creation may require Windows Developer Mode or privilege.'
+          : false,
+    );
+
+
+    test(
+      'symlink direktori perantara ke luar workspace ditolak untuk snapshot dan restore',
+      () {
+        final outside = Directory.systemTemp.createTempSync('tiko_cp_parent_link');
+        addTearDown(() => outside.deleteSync(recursive: true));
+        final outsideFile = File(outside.path + '/secret.txt')
+          ..writeAsStringSync('isi-asli');
+        Link(ws.path + '/escape').createSync(outside.path);
+
+        final store = CheckpointStore();
+        expect(
+          store.snapshotFile(ws.path, 'escape/secret.txt', reason: 'write_file'),
+          isNull,
+        );
+
+        final forged = FileCheckpoint(
+          id: 'cp-parent-symlink-escape',
+          relPath: 'escape/secret.txt',
+          existed: true,
+          content: 'ditimpa',
+          at: DateTime.now().toUtc(),
+          reason: 'write_file',
+        );
+        final (restored, failed) = store.restore(ws.path, [forged]);
+        expect(restored, isEmpty);
+        expect(failed, ['escape/secret.txt']);
+        expect(outsideFile.readAsStringSync(), 'isi-asli');
+      },
+      skip: Platform.isWindows
+          ? 'Symlink creation may require Windows Developer Mode or privilege.'
+          : false,
+    );
+
+    test(
+      'workspace root yang berupa symlink tetap memetakan snapshot dan restore',
+      () {
+        final rootAlias = Link('${ws.parent.path}/tiko_cp_root_alias');
+        rootAlias.createSync(ws.path);
+        addTearDown(() {
+          if (rootAlias.existsSync()) rootAlias.deleteSync();
+        });
+
+        final store = CheckpointStore();
+        final cp = store.snapshotFile(
+          rootAlias.path,
+          'src/a.txt',
+          reason: 'write_file',
+        );
+        expect(cp, isNotNull);
+        expect(cp!.content, 'isi lama');
+
+        File('${ws.path}/src/a.txt').writeAsStringSync('berubah');
+        final (restored, failed) = store.restore(rootAlias.path, [cp]);
+        expect(failed, isEmpty);
+        expect(restored, ['src/a.txt']);
+        expect(File('${ws.path}/src/a.txt').readAsStringSync(), 'isi lama');
+      },
+      skip: Platform.isWindows
+          ? 'Symlink creation may require Windows Developer Mode or privilege.'
+          : false,
+    );
+
     test('oversize → null snapshot (fail-open)', () {
       final store = CheckpointStore(maxFileBytes: 8);
       File('${ws.path}/src/a.txt').writeAsStringSync('0123456789');

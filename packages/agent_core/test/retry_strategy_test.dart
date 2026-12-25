@@ -128,6 +128,16 @@ void main() {
       expect(c.shouldOfferChange('sig-apa pun'), isTrue);
     });
 
+    test('counter penolakan direset ketika signature loop berubah', () {
+      final c = StrategyRetryController(attempts: 3);
+      c.demandChange('sig-a');
+      expect(c.registerRejectedRepeat(), isFalse);
+
+      c.demandChange('sig-b');
+      expect(c.registerRejectedRepeat(), isFalse);
+      expect(c.registerRejectedRepeat(), isTrue);
+    });
+
     test('attempts 0 = off: tidak pernah menawarkan perubahan', () {
       final c = StrategyRetryController(attempts: 0);
       expect(c.shouldOfferChange('sig-apa pun'), isFalse);

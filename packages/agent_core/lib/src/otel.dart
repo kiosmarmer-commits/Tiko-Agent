@@ -116,10 +116,12 @@ class OtlpHttpTraceExporter {
     this.maxAttempts = 3,
     this.retryBackoff = const Duration(milliseconds: 100),
     this.maxPending = 256,
+    this.requestTimeout = const Duration(seconds: 10),
     Map<String, String>? headers,
   }) : assert(batchSize > 0),
        assert(maxAttempts > 0),
        assert(maxPending > 0),
+       assert(requestTimeout > Duration.zero),
        _headers = headers ?? const {};
 
   /// OTLP/HTTP endpoint, e.g. `http://127.0.0.1:4318/v1/traces`.
@@ -129,6 +131,11 @@ class OtlpHttpTraceExporter {
   final int maxAttempts;
   final Duration retryBackoff;
   final int maxPending;
+
+  /// Total wall-clock cap for POST setup, response headers and body drain.
+  /// A collector that sends headers but never closes its body must not hang
+  /// telemetry flush or process shutdown.
+  final Duration requestTimeout;
   final Map<String, String> _headers;
 
   final List<OtelSpan> _pending = [];
@@ -210,7 +217,10 @@ class OtlpHttpTraceExporter {
   Future<void> _post(List<OtelSpan> batch) async {
     final client = _client ??= HttpClient()
       ..connectionTimeout = const Duration(seconds: 5);
-    final request = await client.postUrl(Uri.parse(endpoint));
+    final watch = Stopwatch()..start();
+    final request = await client
+        .postUrl(Uri.parse(endpoint))
+        .timeout(requestTimeout);
     request.headers.contentType = ContentType('application', 'json');
     _headers.forEach(request.headers.set);
     request.write(
@@ -235,10 +245,46 @@ class OtlpHttpTraceExporter {
         ],
       }),
     );
-    final response = await request.close().timeout(const Duration(seconds: 10));
-    await response.drain<void>();
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException('OTLP collector returned ${response.statusCode}');
+    try {
+      final remaining = requestTimeout - watch.elapsed;
+      if (remaining <= Duration.zero) {
+        throw TimeoutException('OTLP request timed out before response headers');
+      }
+      final response = await request.close().timeout(remaining);
+      final bodyTimeout = requestTimeout - watch.elapsed;
+      if (bodyTimeout <= Duration.zero) {
+        throw TimeoutException('OTLP response body timed out');
+      }
+      await _drainResponse(response, bodyTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('OTLP collector returned ${response.statusCode}');
+      }
+    } on TimeoutException {
+      request.abort();
+      rethrow;
+    }
+  }
+
+  /// Drain the collector response under one wall-clock deadline. Waiting only
+  /// for request.close() is insufficient: it completes after headers arrive,
+  /// while a collector can keep the response body open forever.
+  Future<void> _drainResponse(
+    HttpClientResponse response,
+    Duration timeout,
+  ) async {
+    final iterator = StreamIterator<List<int>>(response);
+    final watch = Stopwatch()..start();
+    try {
+      while (true) {
+        final remaining = timeout - watch.elapsed;
+        if (remaining <= Duration.zero) {
+          throw TimeoutException('OTLP response body timed out');
+        }
+        if (!await iterator.moveNext().timeout(remaining)) break;
+      }
+    } finally {
+      // In particular, detach from a response that has stopped sending data.
+      await iterator.cancel();
     }
   }
 
