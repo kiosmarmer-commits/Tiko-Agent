@@ -167,14 +167,21 @@ providers:
     return configPath;
   }
 
-  /// Reads the daemon API token from `<home>/data/api.token` (plain text,
-  /// owner-only permissions set by the daemon).
+  /// Reads the daemon API token from `<home>/data/api.token`.
+  /// Mirror the runtime ApiTokenStore contract: regular file only, no symlink,
+  /// and a strict size cap before reading. This avoids following a planted
+  /// link or loading an unbounded file into memory.
   static String? readToken(String home) {
     try {
-      final f = File(p.join(home, 'data', 'api.token'));
-      if (!f.existsSync()) return null;
+      final path = p.join(home, 'data', 'api.token');
+      if (FileSystemEntity.typeSync(path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        return null;
+      }
+      final f = File(path);
+      if (f.lengthSync() > 4096) return null;
       final value = f.readAsStringSync().trim();
-      return value.length >= 32 ? value : null;
+      return value.length >= 32 && value.length <= 4096 ? value : null;
     } catch (_) {
       return null;
     }

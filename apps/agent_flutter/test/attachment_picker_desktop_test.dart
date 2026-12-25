@@ -150,6 +150,36 @@ void main() {
       expect(commands.single, startsWith('powershell'));
     });
 
+
+    test('nama file dengan spasi awal/akhir tidak di-trim dari path dialog', () async {
+      if (Platform.isWindows) return;
+      final f = write(' catatan dengan spasi.txt ', 'isi');
+      final (out, _) = await pickWith(
+        ok('${f.path}\n'),
+        platform: 'linux',
+      );
+      expect(out.single.name, ' catatan dengan spasi.txt ');
+      expect(out.single.dataBase64, isNotEmpty);
+    });
+
+    test('file lebih besar dari batas ditolak sebelum seluruhnya dibaca', () async {
+      final f = File('${temp.path}/besar.txt')
+        ..writeAsBytesSync(List<int>.filled(attachmentMaxBytes + 1, 65));
+      expect(
+        () => pickChatAttachments(
+          runner: (_, __) async => ok('${f.path}\n'),
+          platformOverride: 'linux',
+        ),
+        throwsA(
+          isA<AttachmentPickerException>().having(
+            (e) => e.message,
+            'message',
+            contains('terlalu besar'),
+          ),
+        ),
+      );
+    });
+
     test('path yang hilang → pesan jujur', () async {
       expect(
         () => pickChatAttachments(
