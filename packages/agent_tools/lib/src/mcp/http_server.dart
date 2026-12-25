@@ -227,6 +227,12 @@ class McpHttpServer {
 
   Future<void> serve() async {
     if (isServing) return;
+    if (!_isLoopbackHost(host) && !_hasAcceptableTokenLength) {
+      throw StateError(
+        'Bind non-loopback ($host) wajib memakai authToken dengan panjang '
+        'minimal 32 karakter ASCII printable tanpa spasi',
+      );
+    }
     final server = await HttpServer.bind(host, port);
     _server = server;
     server.listen(
@@ -275,10 +281,34 @@ class McpHttpServer {
     return 'mcp-${bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
   }
 
+  /// Ambang panjang/karakter minimum; ini tidak mengukur entropi token.
+  bool get _hasAcceptableTokenLength {
+    final token = authToken;
+    return token != null && RegExp(r'^[!-~]{32,}$').hasMatch(token);
+  }
+
+  bool get _hasToken => authToken != null && authToken!.isNotEmpty;
+
+  static bool _isLoopbackHost(String value) =>
+      value == 'localhost' ||
+      (InternetAddress.tryParse(value)?.isLoopback ?? false);
+
+  /// Tanpa token, Origin browser non-loopback ditolak (DNS rebinding).
+  bool _originAllowed(HttpRequest req) {
+    final origin = req.headers.value('origin');
+    if (_hasAcceptableTokenLength || origin == null) return true;
+    return _isLoopbackHost(Uri.tryParse(origin)?.host ?? '');
+  }
+
   Future<void> _handle(HttpRequest req) async {
     try {
       if (req.uri.path != path) {
         req.response.statusCode = HttpStatus.notFound;
+        await req.response.close();
+        return;
+      }
+      if (!_originAllowed(req)) {
+        req.response.statusCode = HttpStatus.forbidden;
         await req.response.close();
         return;
       }
@@ -329,14 +359,17 @@ class McpHttpServer {
       await req.response.close();
       return;
     }
-    final body = await utf8.decoder
-        .bind(req)
-        .fold<StringBuffer>(StringBuffer(), (b, c) => b..write(c));
-    if (body.length > maxBodyBytes) {
-      req.response.statusCode = HttpStatus.requestEntityTooLarge;
-      await req.response.close();
-      return;
+    // Batas dihitung dalam byte, saat diterima (juga untuk chunked).
+    final bytes = <int>[];
+    await for (final chunk in req) {
+      if (bytes.length + chunk.length > maxBodyBytes) {
+        req.response.statusCode = HttpStatus.requestEntityTooLarge;
+        await req.response.close();
+        return;
+      }
+      bytes.addAll(chunk);
     }
+    final body = utf8.decode(bytes);
 
     _reapExpired();
 
