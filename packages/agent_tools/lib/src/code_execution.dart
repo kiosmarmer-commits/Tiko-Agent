@@ -601,6 +601,26 @@ class DockerCodeExecutionProvider implements CodeExecutionProvider {
   final String dockerImage;
   final int timeoutSeconds;
 
+  // Nilai environment dikirim lewat environment proses docker CLI
+  // (key-only `-e KEY`) agar tidak muncul di argv/ps. Karena itu nama yang
+  // memengaruhi CLI docker sendiri ditolak.
+  static final _envKeyPattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+
+  static String? _invalidDockerEnvKey(Map<String, String>? environment) {
+    for (final key in environment?.keys ?? const <String>[]) {
+      final upper = key.toUpperCase();
+      if (!_envKeyPattern.hasMatch(key) ||
+          upper == 'PATH' ||
+          upper == 'HOME' ||
+          upper.startsWith('DOCKER_') ||
+          upper.startsWith('LD_') ||
+          upper.startsWith('DYLD_')) {
+        return key;
+      }
+    }
+    return null;
+  }
+
   @override
   String get name => 'docker';
 
@@ -680,10 +700,14 @@ class DockerCodeExecutionProvider implements CodeExecutionProvider {
         '-w',
         '/tmp/tiko_code',
       ];
-      if (environment != null && environment.isNotEmpty) {
-        for (final entry in environment.entries) {
-          dockerArgs.addAll(['-e', '${entry.key}=${entry.value}']);
-        }
+      final badEnvKey = _invalidDockerEnvKey(environment);
+      if (badEnvKey != null) {
+        return await fail(
+          'nama environment tidak valid atau dicadangkan: $badEnvKey',
+        );
+      }
+      for (final key in environment?.keys ?? const <String>[]) {
+        dockerArgs.addAll(['-e', key]); // key-only; nilai lewat env proses
       }
       // Nama container unik agar bisa di-force-remove saat timeout — kill
       // CLI docker saja membiarkan container jalan terus.
@@ -693,6 +717,7 @@ class DockerCodeExecutionProvider implements CodeExecutionProvider {
       final (result, timedOut) = await runProcessWithTimeout(
         'docker',
         dockerArgs,
+        environment: environment,
         timeout: timeout ?? Duration(seconds: config.timeoutSeconds),
       );
       if (timedOut) {
@@ -768,10 +793,17 @@ class DockerCodeExecutionProvider implements CodeExecutionProvider {
           '/tmp/tiko_code',
         ];
 
-        if (environment != null && environment.isNotEmpty) {
-          for (final entry in environment.entries) {
-            dockerArgs.addAll(['-e', '${entry.key}=${entry.value}']);
-          }
+        final badEnvKey = _invalidDockerEnvKey(environment);
+        if (badEnvKey != null) {
+          return CodeExecutionResult(
+            success: false,
+            error: 'nama environment tidak valid atau dicadangkan: $badEnvKey',
+            exitCode: -1,
+            executionTimeMs: stopwatch.elapsedMilliseconds,
+          );
+        }
+        for (final key in environment?.keys ?? const <String>[]) {
+          dockerArgs.addAll(['-e', key]); // key-only; nilai lewat env proses
         }
 
         final String command;
@@ -800,6 +832,7 @@ class DockerCodeExecutionProvider implements CodeExecutionProvider {
         final (result, timedOut) = await runProcessWithTimeout(
           'docker',
           dockerArgs,
+          environment: environment,
           timeout: timeout ?? Duration(seconds: config.timeoutSeconds),
         );
         if (timedOut) {
