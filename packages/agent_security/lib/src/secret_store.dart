@@ -40,10 +40,20 @@ class SecretStore {
   /// Counter nama tmp unik (hindari race rename antar write konkuren).
   static int _writeSeq = 0;
 
-  Future<void> write(String key, String value) async {
-    final all = await _readAll();
-    all[key] = value;
-    await _writeAll(all);
+  // Antrean per path supaya tulis bersamaan tidak saling menimpa.
+  static final Map<String, Future<void>> _pendingWrites = {};
+
+  Future<void> write(String key, String value) {
+    final previous = _pendingWrites[path] ?? Future<void>.value();
+    final next = previous
+        .catchError((_) {}) // best-effort: galat lama sudah dilaporkan
+        .then((_) async {
+      final all = await _readAll();
+      all[key] = value;
+      await _writeAll(all);
+    });
+    _pendingWrites[path] = next;
+    return next;
   }
 
   Future<String?> read(String key) async {

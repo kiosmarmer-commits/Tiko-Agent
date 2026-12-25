@@ -46,6 +46,11 @@ class SecretRedactor {
     'credential',
     'credentials',
     'authorization',
+    'proxy_authorization',
+    'x_api_key',
+    'x_auth_token',
+    'cookie',
+    'set_cookie',
   };
 
   /// Candidate card numbers; only redacted when the Luhn checksum passes so
