@@ -134,6 +134,28 @@ class SshTransferTool implements Tool {
         isError: true,
       );
     }
+    if (_controlChars.hasMatch(remotePath) || _controlChars.hasMatch(host)) {
+      return const ToolResult(
+        callId: '',
+        content: 'error: karakter kontrol tidak diizinkan pada host/remote_path',
+        isError: true,
+      );
+    }
+    if (!_hostPattern.hasMatch(host)) {
+      return const ToolResult(
+        callId: '',
+        content: 'error: format host tidak valid',
+        isError: true,
+      );
+    }
+    if (protocol == 'scp' && _scpUnsafe.hasMatch(remotePath)) {
+      return const ToolResult(
+        callId: '',
+        content:
+            'error: remote_path tidak aman untuk scp; gunakan protocol sftp',
+        isError: true,
+      );
+    }
     final port = (args['port'] is int && (args['port'] as int) > 0)
         ? args['port'] as int
         : 22;
@@ -217,8 +239,8 @@ class SshTransferTool implements Tool {
         acceptNew: args['accept_new_host_key'] == true,
       );
       final batch = mode == 'download'
-          ? 'get "$remotePath" "$resolved"\n'
-          : 'put "$resolved" "$remotePath"\n';
+          ? 'get ${_sftpQuote(remotePath)} ${_sftpQuote(resolved)}\n'
+          : 'put ${_sftpQuote(resolved)} ${_sftpQuote(remotePath)}\n';
       result = _runner != null
           ? await _runner(argv, stdin: protocol == 'sftp' ? batch : null)
           : protocol == 'sftp'
@@ -254,6 +276,20 @@ class SshTransferTool implements Tool {
           : 'upload sukses: $rel → $host:$remotePath',
     );
   }
+
+  static final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
+
+  // Host tidak boleh berawalan '-' (dibaca ssh sebagai opsi), termasuk
+  // pada bagian user sebelum '@'.
+  static final _hostPattern = RegExp(
+    r'^(?:[A-Za-z0-9_][A-Za-z0-9._+-]*@)?[A-Za-z0-9_\[][A-Za-z0-9._:\[\]-]*$',
+  );
+
+  // scp lama meneruskan path ke shell remote.
+  static final _scpUnsafe = RegExp(r'''[\s;&|$`"'\\<>(){}*?!]''');
+
+  static String _sftpQuote(String s) =>
+      '"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"';
 
   Future<List<String>> _buildArgv({
     required String protocol,
