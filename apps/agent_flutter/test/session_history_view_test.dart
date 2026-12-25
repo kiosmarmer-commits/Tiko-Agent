@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:agent_flutter/data/models.dart';
 import 'package:agent_flutter/ui/session_history_view.dart';
 import 'package:flutter/material.dart';
@@ -314,5 +315,128 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(compacted, ['s1']);
+  });
+
+  testWidgets('mode pilih mereset filter sebelum frame pertama', (tester) async {
+    await _pump(
+      tester,
+      SessionHistoryView(
+        sessions: [
+          _session('s-pin', title: 'Pinned', pinned: true),
+          _session('s-normal', title: 'Normal'),
+        ],
+        current: '',
+        online: true,
+        loading: false,
+        onRefresh: () async {},
+        onSelect: (_) {},
+        onRename: (_, __) async {},
+        onDelete: (_) async {},
+        onBulkDelete: (_) async {},
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('chip-history-view-pinned')));
+    await tester.pump();
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(find.text('Normal'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('btn-history-select')));
+    await tester.pump();
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(find.text('Normal'), findsOneWidget);
+    expect(
+      tester.widget<ChoiceChip>(find.byKey(const Key('chip-history-view-all')))
+          .selected,
+      isTrue,
+    );
+  });
+
+  testWidgets('hasil pencarian lama tidak menimpa query terbaru', (tester) async {
+    final requests = <String, Completer<List<Map<String, dynamic>>>>{};
+    Future<List<Map<String, dynamic>>> search(
+      String query, {
+      required int limit,
+    }) => (requests[query] ??= Completer<List<Map<String, dynamic>>>()).future;
+
+    await _pump(
+      tester,
+      SessionHistoryView(
+        sessions: [_session('s1', title: 'Percakapan')],
+        current: '',
+        online: true,
+        loading: false,
+        onRefresh: () async {},
+        onSelect: (_) {},
+        onRename: (_, __) async {},
+        onDelete: (_) async {},
+        onSearchMessages: search,
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'beta');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+
+    requests['beta']!.complete([
+      {
+        'session_id': 's1',
+        'title': 'Hasil beta',
+        'snippet': 'beta ditemukan',
+        'role': 'assistant',
+      },
+    ]);
+    await tester.pump();
+    expect(find.text('Hasil beta'), findsOneWidget);
+
+    requests['alpha']!.complete([
+      {
+        'session_id': 's1',
+        'title': 'Hasil alpha',
+        'snippet': 'alpha lama',
+        'role': 'assistant',
+      },
+    ]);
+    await tester.pump();
+    expect(find.text('Hasil beta'), findsOneWidget);
+    expect(find.text('Hasil alpha'), findsNothing);
+  });
+
+  testWidgets('clear membatalkan hasil pencarian yang masih berjalan', (tester) async {
+    final pending = Completer<List<Map<String, dynamic>>>();
+    await _pump(
+      tester,
+      SessionHistoryView(
+        sessions: [_session('s1', title: 'Percakapan')],
+        current: '',
+        online: true,
+        loading: false,
+        onRefresh: () async {},
+        onSelect: (_) {},
+        onRename: (_, __) async {},
+        onDelete: (_) async {},
+        onSearchMessages: (_, {required int limit}) => pending.future,
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Hapus pencarian'));
+    await tester.pump();
+    pending.complete([
+      {
+        'session_id': 's1',
+        'title': 'Hasil alpha',
+        'snippet': 'alpha lama',
+        'role': 'assistant',
+      },
+    ]);
+    await tester.pump();
+    expect(find.byKey(const Key('history-message-results')), findsNothing);
+    expect(find.text('Hasil alpha'), findsNothing);
   });
 }

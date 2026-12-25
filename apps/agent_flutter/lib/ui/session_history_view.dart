@@ -73,24 +73,49 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
   bool _searchingMessages = false;
   bool _messageHitsRan = false;
   String? _messageSearchError;
+  int _messageSearchGeneration = 0;
+
+  void _onSearchChanged(String _) {
+    // Invalidate any in-flight request immediately. Results are only valid for
+    // the exact query that started them.
+    _messageSearchGeneration++;
+    setState(() {
+      _messageHits = [];
+      _searchingMessages = false;
+      _messageHitsRan = false;
+      _messageSearchError = null;
+    });
+  }
 
   Future<void> _runMessageSearch(String query) async {
     final handler = widget.onSearchMessages;
-    if (handler == null || query.trim().isEmpty) return;
+    final normalizedQuery = query.trim();
+    if (handler == null || normalizedQuery.isEmpty) return;
+    final generation = ++_messageSearchGeneration;
     setState(() {
       _searchingMessages = true;
+      _messageHits = [];
+      _messageHitsRan = false;
       _messageSearchError = null;
     });
     try {
-      final hits = await handler(query.trim(), limit: 20);
-      if (!mounted) return;
+      final hits = await handler(normalizedQuery, limit: 20);
+      if (!mounted ||
+          generation != _messageSearchGeneration ||
+          search.text.trim() != normalizedQuery) {
+        return;
+      }
       setState(() {
         _messageHits = hits;
         _searchingMessages = false;
         _messageHitsRan = true;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted ||
+          generation != _messageSearchGeneration ||
+          search.text.trim() != normalizedQuery) {
+        return;
+      }
       setState(() {
         _messageHits = [];
         _searchingMessages = false;
@@ -179,13 +204,6 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
           .add(session);
     }
     final selectingNow = selecting && widget.onBulkDelete != null;
-    if (selectingNow && viewFilter != 'all') {
-      viewFilter = 'all';
-    }
-    if (selectingNow && (channelFilter != null || metaFilter != null)) {
-      channelFilter = null;
-      metaFilter = null;
-    }
     final content = Column(
       children: [
         if (!widget.embedded)
@@ -208,8 +226,16 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                         ? loc.deselectTooltip
                         : loc.selectConversationsTooltip,
                     onPressed: () => setState(() {
-                      selecting = !selecting;
+                      final enteringSelection = !selecting;
+                      selecting = enteringSelection;
                       selectedIds.clear();
+                      if (enteringSelection) {
+                        // Keep bulk-selection scope explicit and consistent
+                        // from the very first rendered frame.
+                        viewFilter = 'all';
+                        channelFilter = null;
+                        metaFilter = null;
+                      }
                     }),
                     icon: Icon(
                       selectingNow ? Icons.close_outlined : Icons.checklist,
@@ -249,7 +275,7 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
           ),
           child: TextField(
             controller: search,
-            onChanged: (_) => setState(() {}),
+            onChanged: _onSearchChanged,
             onSubmitted: (value) => unawaited(_runMessageSearch(value)),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
@@ -264,8 +290,10 @@ class _SessionHistoryViewState extends State<SessionHistoryView> {
                       tooltip: loc.clearSearchTooltip,
                       onPressed: () {
                         search.clear();
+                        _messageSearchGeneration++;
                         setState(() {
                           _messageHits = [];
+                          _searchingMessages = false;
                           _messageHitsRan = false;
                           _messageSearchError = null;
                         });
