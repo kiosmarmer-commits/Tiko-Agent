@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -37,6 +39,39 @@ class HttpRequestTool implements Tool {
     timeoutSec: 30,
     maxOutputChars: 50000,
   );
+
+  // Header yang terikat ke origin; dibuang saat redirect lintas origin.
+  static const _sensitiveHeaders = {
+    'authorization',
+    'cookie',
+    'proxy-authorization',
+    'x-api-key',
+    'x-auth-token',
+    'api-key',
+  };
+
+  static bool _sameOrigin(Uri a, Uri b) =>
+      a.scheme == b.scheme &&
+      a.host.toLowerCase() == b.host.toLowerCase() &&
+      a.port == b.port;
+
+  /// Baca body dengan batas byte; null bila melebihi `maxBytes`.
+  Future<http.Response?> _readBounded(http.StreamedResponse streamed) async {
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in streamed.stream) {
+      if (builder.length + chunk.length > _ssrf.maxBytes) return null;
+      builder.add(chunk);
+    }
+    return http.Response.bytes(
+      builder.takeBytes(),
+      streamed.statusCode,
+      headers: streamed.headers,
+      request: streamed.request,
+      isRedirect: streamed.isRedirect,
+      persistentConnection: streamed.persistentConnection,
+      reasonPhrase: streamed.reasonPhrase,
+    );
+  }
 
   @override
   Future<ToolResult> run(Map<String, dynamic> args, ToolContext ctx) async {
@@ -132,8 +167,16 @@ class HttpRequestTool implements Tool {
         }
         final streamed =
             await client.send(req).timeout(const Duration(seconds: 25));
-        res = await http.Response.fromStream(streamed)
+        res = await _readBounded(streamed)
             .timeout(const Duration(seconds: 25));
+        if (res == null) {
+          return ToolResult(
+            callId: '',
+            content:
+                'http_request error: response terlalu besar (maks ${_ssrf.maxBytes} byte)',
+            isError: true,
+          );
+        }
         if (res.statusCode >= 300 && res.statusCode < 400) {
           final loc = res.headers['location'];
           if (loc == null || loc.isEmpty) break;
@@ -152,6 +195,11 @@ class HttpRequestTool implements Tool {
             currentMethod = 'GET';
             currentBody = null;
             headers.remove('content-length');
+          }
+          if (!_sameOrigin(current, next)) {
+            headers.removeWhere(
+              (k, _) => _sensitiveHeaders.contains(k.toLowerCase()),
+            );
           }
           current = next;
           continue;
