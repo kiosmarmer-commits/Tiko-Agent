@@ -287,8 +287,6 @@ class McpHttpServer {
     return token != null && RegExp(r'^[!-~]{32,}$').hasMatch(token);
   }
 
-  bool get _hasToken => authToken != null && authToken!.isNotEmpty;
-
   static bool _isLoopbackHost(String value) =>
       value == 'localhost' ||
       (InternetAddress.tryParse(value)?.isLoopback ?? false);
