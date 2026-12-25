@@ -190,7 +190,8 @@ class CronExpression {
 /// - `every N menit|minute|min` -> `*/N * * * *` (N=1 -> `* * * * *`)
 /// - `every N jam|hour|h`       -> `0 */N * * *` (N=1 -> `0 * * * *`)
 /// - `every N hari|day`         -> `0 0 */N * *`
-/// - `every N minggu|week`      -> `0 0 * * 1`
+/// - `every 1 minggu|week`     -> `0 0 * * 1`; N > 1 ditolak karena
+///   cron 5-field tidak menyimpan anchor interval dua-mingguan
 /// - `hourly` / `tiap jam`      -> `0 * * * *`
 /// - `daily|harian [at|pukul] HH:MM` -> `M H * * *`
 /// - `weekly|mingguan [dow] [at|pukul] HH:MM` -> `M H * * D`
@@ -216,7 +217,10 @@ String normalizeCronInput(String input) {
     String? time;
     for (final t in tokens) {
       final maybe = parseTime(t);
-      if (maybe != null && time == null) {
+      if (maybe != null) {
+        if (time != null) {
+          throw FormatException('cron natural: lebih dari satu waktu HH:MM: "$input"');
+        }
         time = maybe;
         continue;
       }
@@ -244,7 +248,10 @@ String normalizeCronInput(String input) {
     if (count < 1 || count > 1440) {
       throw FormatException('cron natural: jumlah harus 1..1440: "$input"');
     }
-    final unit = rest.isNotEmpty ? rest.first : '';
+    if (rest.length != 1) {
+      throw FormatException('cron natural: format interval tidak valid: "$input"');
+    }
+    final unit = rest.first;
     switch (unit) {
       case 'menit':
       case 'minute':
@@ -267,6 +274,11 @@ String normalizeCronInput(String input) {
       case 'week':
       case 'weeks':
       case 'w':
+        if (count != 1) {
+          throw FormatException(
+            'cron natural: interval lebih dari 1 minggu memerlukan scheduler interval, bukan cron mingguan: "$input"',
+          );
+        }
         return '0 0 * * 1';
       default:
         throw FormatException(
@@ -301,14 +313,16 @@ String normalizeCronInput(String input) {
   }
   if (lead == 'monthly' || lead == 'bulanan') {
     final rest = splitTime(words.sublist(1));
-    var dom = 1;
-    if (rest.isNotEmpty &&
-        int.tryParse(rest.first) != null &&
-        int.parse(rest.first) >= 1 &&
-        int.parse(rest.first) <= 28) {
-      dom = int.parse(rest.first);
-      rest.removeAt(0);
+    if (rest.isEmpty ||
+        int.tryParse(rest.first) == null ||
+        int.parse(rest.first) < 1 ||
+        int.parse(rest.first) > 28) {
+      throw FormatException(
+        'cron natural: monthly memerlukan tanggal 1..28: "$input"',
+      );
     }
+    final dom = int.parse(rest.first);
+    rest.removeAt(0);
     final time = _timeAfter(rest, parseTime, input);
     return '${time[1]} ${time[0]} $dom * *';
   }
@@ -324,11 +338,15 @@ List<String> _timeAfter(
 ) {
   String? time;
   for (final t in tokens) {
+    if (t == 'at' || t == 'pukul') continue;
     final maybe = parseTime(t);
-    if (maybe != null) {
-      time = maybe;
-      break;
+    if (maybe == null) {
+      throw FormatException('cron natural: token tidak dikenal "$t": "$input"');
     }
+    if (time != null) {
+      throw FormatException('cron natural: lebih dari satu waktu HH:MM: "$input"');
+    }
+    time = maybe;
   }
   if (time == null) {
     throw FormatException(

@@ -3,10 +3,28 @@
 // dengan runId/idempotency key yang SAMA, atau di-discard oleh operator.
 // Exactly-once end-to-end TIDAK diklaim: tanpa sink transaksional jendela
 // duplikasi at-least-once tetap ada; dedup hanya di sink yang mendukung.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:agent_scheduler/agent_scheduler.dart';
 import 'package:test/test.dart';
+
+
+class _DelayedSaveStore extends JobStore {
+  bool delayNextSave = false;
+  final saveStarted = Completer<void>();
+  final releaseSave = Completer<void>();
+
+  @override
+  Future<void> save() async {
+    if (delayNextSave) {
+      delayNextSave = false;
+      if (!saveStarted.isCompleted) saveStarted.complete();
+      await releaseSave.future;
+    }
+    await super.save();
+  }
+}
 
 void main() {
   Job forceDue(JobStore store) {
@@ -199,4 +217,118 @@ void main() {
     expect(store.deadLetters(), isEmpty);
     expect(store.get(job.id)!.deliveryState, 'delivered');
   });
+
+  test('start menunggu DLQ durable sebelum tick memproses job lain', () async {
+
+    final store = _DelayedSaveStore();
+    final recoveryJob = store.add(
+      cron: '* * * * *',
+      prompt: 'delivery sedang in-flight',
+      channel: 'cli',
+      userKey: 'u',
+    );
+    recoveryJob.nextRun = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
+    await store.claimDuePersisted(DateTime.now().toUtc());
+    await store.awaitDelivery(recoveryJob.id, 'run-inflight', 'payload sensitif');
+    recoveryJob
+      ..deliveryAttempts = 1
+      ..deliveryNextAt = null;
+
+    final nextJob = store.add(
+      cron: '* * * * *',
+      prompt: 'job berikutnya',
+      channel: 'cli',
+      userKey: 'u',
+    );
+    nextJob.nextRun = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
+
+    final handled = <String>[];
+    final jobHandled = Completer<void>();
+    final delivered = <String>[];
+    final scheduler = Scheduler(
+      store: store,
+      onJob: (message, job) async {
+        handled.add(job.id);
+        if (!jobHandled.isCompleted) jobHandled.complete();
+      },
+      deliver: (job, runId, sessionKey, text) async {
+        delivered.add(runId);
+      },
+      duplicatePolicy: DeliveryDuplicatePolicy.review,
+    );
+    store.delayNextSave = true;
+
+    scheduler.start();
+    await store.saveStarted.future.timeout(const Duration(seconds: 1));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(handled, isEmpty,
+        reason: 'tick pertama harus menunggu state DLQ selesai ditulis');
+    expect(delivered, isEmpty);
+
+    store.releaseSave.complete();
+    await jobHandled.future.timeout(const Duration(seconds: 1));
+    await scheduler.shutdown(timeout: const Duration(seconds: 2));
+
+    expect(store.deadLetters(), hasLength(1));
+    expect(store.deadLetters().single.deadLetterRunId, 'run-inflight');
+    expect(handled, contains(nextJob.id));
+    expect(delivered, isEmpty);
+  });
+
+  test('tick langsung tanpa start juga menunggu DLQ durable', () async {
+
+    final store = _DelayedSaveStore();
+    final recoveryJob = store.add(
+      cron: '* * * * *',
+      prompt: 'delivery sedang in-flight',
+      channel: 'cli',
+      userKey: 'u',
+    );
+    recoveryJob.nextRun = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
+    await store.claimDuePersisted(DateTime.now().toUtc());
+    await store.awaitDelivery(recoveryJob.id, 'run-inflight', 'payload sensitif');
+    recoveryJob
+      ..deliveryAttempts = 1
+      ..deliveryNextAt = null;
+
+    final nextJob = store.add(
+      cron: '* * * * *',
+      prompt: 'job berikutnya',
+      channel: 'cli',
+      userKey: 'u',
+    );
+    nextJob.nextRun = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
+
+    final handled = <String>[];
+    final jobHandled = Completer<void>();
+    final delivered = <String>[];
+    final scheduler = Scheduler(
+      store: store,
+      onJob: (message, job) async {
+        handled.add(job.id);
+        if (!jobHandled.isCompleted) jobHandled.complete();
+      },
+      deliver: (job, runId, sessionKey, text) async {
+        delivered.add(runId);
+      },
+      duplicatePolicy: DeliveryDuplicatePolicy.review,
+    );
+    store.delayNextSave = true;
+
+    final tick = scheduler.tick();
+    await store.saveStarted.future.timeout(const Duration(seconds: 1));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(handled, isEmpty,
+        reason: 'tick publik tidak boleh melewati recovery startup');
+    expect(delivered, isEmpty);
+
+    store.releaseSave.complete();
+    await tick.timeout(const Duration(seconds: 2));
+
+    expect(store.deadLetters(), hasLength(1));
+    expect(store.deadLetters().single.deadLetterRunId, 'run-inflight');
+    expect(handled, contains(nextJob.id));
+    expect(delivered, isEmpty);
+  });
+
 }

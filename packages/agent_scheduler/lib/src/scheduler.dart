@@ -104,11 +104,21 @@ class Scheduler {
   bool _tickInFlight = false;
   bool _stopped = false;
   Future<void>? _activeTick;
+  Future<void> _startupRecovery = Future<void>.value();
+  bool _recoveryStarted = false;
+
+  Future<void> _ensureStartupRecovery() {
+    if (!_recoveryStarted) {
+      _recoveryStarted = true;
+      _startupRecovery = _recoverInFlightDeliveries();
+    }
+    return _startupRecovery;
+  }
 
   void start() {
     if (_timer != null) return;
     _stopped = false;
-    _recoverInFlightDeliveries();
+    _ensureStartupRecovery();
     _timer = Timer.periodic(tickInterval, (_) {
       unawaited(tick().catchError((Object _) {
         // Timer callback must not leak an unhandled asynchronous error.
@@ -127,12 +137,12 @@ class Scheduler {
   /// sebelumnya mati. Policy `resend` membiarkannya jatuh tempo lagi
   /// (perilaku at-least-once); policy `review` menandainya gagal permanen
   /// dengan penjelasan — tanpa kirim ulang otomatis.
-  void _recoverInFlightDeliveries() {
+  Future<void> _recoverInFlightDeliveries() async {
     if (duplicatePolicy != DeliveryDuplicatePolicy.review) return;
     for (final job in store.inFlightDeliveries()) {
       final runId = job.deliveryRunId!;
       try {
-        store.failDeliveryPermanently(
+        await store.failDeliveryPermanently(
           job.id,
           runId,
           'delivery mungkin sudah terkirim sebelum daemon mati '
@@ -141,6 +151,7 @@ class Scheduler {
         );
       } catch (e) {
         stderr.writeln('scheduler: audit event pemulihan gagal: $e');
+        rethrow; // fail-closed: jangan mulai tick bila DLQ belum durable
       }
       try {
         onDeliveryFailed?.call(
@@ -158,7 +169,7 @@ class Scheduler {
   Future<void> tick() {
     if (_stopped || _tickInFlight) return Future<void>.value();
     _tickInFlight = true;
-    final work = _runTick();
+    final work = _runTickAfterRecovery();
     _activeTick = work;
     return work.whenComplete(() {
       if (identical(_activeTick, work)) _activeTick = null;
@@ -176,6 +187,12 @@ class Scheduler {
       // Runtime shutdown remains bounded; durable pending_run_at and the
       // queued delivery are replayed by the next daemon.
     }
+  }
+
+  Future<void> _runTickAfterRecovery() async {
+    await _ensureStartupRecovery();
+    if (_stopped) return;
+    await _runTick();
   }
 
   Future<void> _runTick() async {
