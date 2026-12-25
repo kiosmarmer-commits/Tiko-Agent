@@ -7,6 +7,7 @@ import 'custom_webhook.dart';
 import 'github_webhook.dart';
 import 'slack_gateway.dart';
 import 'webhook_signature.dart';
+import 'webhook_body.dart';
 import 'whatsapp_gateway.dart';
 import 'line_gateway.dart';
 import 'teams_gateway.dart';
@@ -115,7 +116,8 @@ class WebhookEndpoint {
       _deny(req, 403, 'line webhook not configured');
       return;
     }
-    final raw = await utf8.decoder.bind(req).join();
+    final raw = await _readBody(req);
+    if (raw == null) return;
     final signature = req.headers.value('x-line-signature') ?? '';
     if (!LineGateway.verifySignature(secret, raw, signature)) {
       _deny(req, 401, 'invalid signature');
@@ -154,7 +156,8 @@ class WebhookEndpoint {
       _deny(req, 401, 'invalid bearer token');
       return;
     }
-    final raw = await utf8.decoder.bind(req).join();
+    final raw = await _readBody(req);
+    if (raw == null) return;
     Map<String, dynamic> payload;
     try {
       payload = jsonDecode(raw) as Map<String, dynamic>;
@@ -199,7 +202,8 @@ class WebhookEndpoint {
       _deny(req, 403, 'whatsapp webhook not configured');
       return;
     }
-    final raw = await utf8.decoder.bind(req).join();
+    final raw = await _readBody(req);
+    if (raw == null) return;
     final header = req.headers.value('x-hub-signature-256') ?? '';
     final ok = WebhookSignature.verifyMeta(
       rawBody: raw,
@@ -232,7 +236,8 @@ class WebhookEndpoint {
       _deny(req, 403, 'slack webhook not configured');
       return;
     }
-    final raw = await utf8.decoder.bind(req).join();
+    final raw = await _readBody(req);
+    if (raw == null) return;
     final sig = req.headers.value('x-slack-signature') ?? '';
     final ts = req.headers.value('x-slack-request-timestamp') ?? '';
     final ok = WebhookSignature.verifySlack(
@@ -268,6 +273,21 @@ class WebhookEndpoint {
       );
     }
     _json(req, {'ok': true});
+  }
+
+  static const int maxBodyBytes = defaultWebhookMaxBodyBytes;
+
+  Future<String?> _readBody(HttpRequest req) async {
+    try {
+      return await readBoundedWebhookBody(req, maxBytes: maxBodyBytes);
+    } on WebhookBodyTooLargeException {
+      _deny(req, 413, 'body too large');
+    } on WebhookBodyTimeoutException {
+      _deny(req, 408, 'request body timeout');
+    } on FormatException {
+      _deny(req, 400, 'invalid UTF-8 body');
+    }
+    return null;
   }
 
   void _deny(HttpRequest req, int status, String message) {

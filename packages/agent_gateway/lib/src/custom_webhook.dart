@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 
 import 'webhook_signature.dart';
+import 'webhook_body.dart';
 
 /// Konfigurasi satu endpoint webhook custom.
 class CustomWebhookConfig {
@@ -124,12 +125,17 @@ class CustomWebhookRegistry {
       _json(req, 405, {'ok': false, 'error': 'wajib POST'});
       return;
     }
-    final raw = await utf8.decoder
-        .bind(req.cast<List<int>>().take(maxBodyBytes ~/ 1024 + 1))
-        .join()
-        .timeout(const Duration(seconds: 15));
-    if (raw.length > maxBodyBytes) {
+    late final String raw;
+    try {
+      raw = await readBoundedWebhookBody(req, maxBytes: maxBodyBytes);
+    } on WebhookBodyTooLargeException {
       _json(req, 413, {'ok': false, 'error': 'body terlalu besar'});
+      return;
+    } on WebhookBodyTimeoutException {
+      _json(req, 408, {'ok': false, 'error': 'batas waktu membaca body terlampaui'});
+      return;
+    } on FormatException {
+      _json(req, 400, {'ok': false, 'error': 'body bukan UTF-8 valid'});
       return;
     }
 
