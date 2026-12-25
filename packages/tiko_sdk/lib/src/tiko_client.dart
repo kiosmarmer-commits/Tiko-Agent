@@ -242,20 +242,38 @@ class TikoClient {
 
   Future<String> _readBody(HttpClientResponse res) async {
     final builder = BytesBuilder(copy: false);
+    final iterator = StreamIterator<List<int>>(res);
+    final stopwatch = Stopwatch()..start();
     var total = 0;
-    await for (final chunk in res) {
-      total += chunk.length;
-      if (total > maxOutputBytes) {
-        await res.drain<void>().catchError((_) {});
-        throw ApiException(
-          statusCode: res.statusCode,
-          code: 'response_too_large',
-          message: 'Body respons melebihi batas $maxOutputBytes byte',
-        );
+    try {
+      while (true) {
+        final remaining = timeout - stopwatch.elapsed;
+        if (remaining <= Duration.zero) {
+          throw TimeoutException(
+            'Waktu baca body respons TikoClient melebihi $timeout',
+            timeout,
+          );
+        }
+        final hasChunk = await iterator.moveNext().timeout(remaining);
+        if (!hasChunk) break;
+
+        final chunk = iterator.current;
+        if (chunk.length > maxOutputBytes - total) {
+          throw ApiException(
+            statusCode: res.statusCode,
+            code: 'response_too_large',
+            message: 'Body respons melebihi batas $maxOutputBytes byte',
+          );
+        }
+        total += chunk.length;
+        builder.add(chunk);
       }
-      builder.add(chunk);
+      return utf8.decode(builder.takeBytes(), allowMalformed: true);
+    } finally {
+      // Cancel rather than drain: a rejected response may be arbitrarily
+      // large or never finish. Cancellation also runs on timeout.
+      await iterator.cancel();
     }
-    return utf8.decode(builder.takeBytes(), allowMalformed: true);
   }
 
   Future<void> _backoff(int status, int? retryAfter, int attempt) {

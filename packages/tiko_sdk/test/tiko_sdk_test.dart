@@ -87,6 +87,17 @@ void main() {
     } else if (path == '/v1/missing') {
       _json(req, {'error': {'code': 'not_found', 'message': 'hilang'}},
           status: 404);
+    } else if (path == '/slow-body') {
+      req.response.headers.contentType = ContentType.json;
+      req.response.write('{"partial":');
+      await req.response.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      req.response.write('"done":true}');
+      await req.response.close();
+    } else if (path == '/large-body') {
+      req.response.headers.contentType = ContentType.json;
+      req.response.add(List<int>.filled(1024 * 1024, 0x41));
+      await req.response.close();
     } else if (path == '/v1/chat/completions') {
       _json(req, {
         'id': 'chatcmpl-1',
@@ -197,6 +208,43 @@ void main() {
       onTimeout: () => throw TimeoutException('WS-DIAG: close hang'),
     );
     print('WS-TEST: close selesai');
+  });
+
+
+  test('timeout membatasi body yang macet setelah header HTTP diterima', () async {
+    client.close();
+    client = TikoClient(
+      baseUrl: Uri.parse('http://127.0.0.1:${server.port}'),
+      apiKey: 'kunci-rahasia',
+      timeout: const Duration(milliseconds: 120),
+      maxRetries: 0,
+    );
+
+    final watch = Stopwatch()..start();
+    await expectLater(
+      client.get('/slow-body'),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+  });
+
+  test('body yang melampaui batas dibatalkan tanpa drain sisa respons', () async {
+    client.close();
+    client = TikoClient(
+      baseUrl: Uri.parse('http://127.0.0.1:${server.port}'),
+      apiKey: 'kunci-rahasia',
+      timeout: const Duration(seconds: 2),
+      maxRetries: 0,
+      maxOutputBytes: 64,
+    );
+
+    await expectLater(
+      client.get('/large-body'),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.code, 'code', 'response_too_large'),
+      ),
+    );
   });
 
   test('chat.completions meneruskan body OpenAI apa adanya', () async {

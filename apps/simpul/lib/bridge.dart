@@ -450,14 +450,44 @@ class SimpulBridge {
     if (decision != AiAccessDecision.allow) {
       throw AiAccessDenied(decision, path);
     }
-    final canonicalVault = p.canonicalize(vaultDir);
-    final requested = p.canonicalize(p.join(vaultDir, path));
+    // Resolve the vault root itself so a legitimate symlink used as the
+    // configured root remains supported. From that point onward, reject
+    // symlinks in every requested path component: canonicalize() alone only
+    // removes dot segments and does not prevent a link from escaping the vault
+    // (or aliasing a note whose access policy differs).
+    final canonicalVault = Directory(vaultDir).resolveSymbolicLinksSync();
+    final requested = p.normalize(p.join(canonicalVault, path));
     if (requested != canonicalVault && !p.isWithin(canonicalVault, requested)) {
       throw ArgumentError('path keluar dari vault: $path');
     }
+
+    final relative = p.relative(requested, from: canonicalVault);
+    final parts = p.split(relative);
+    var current = canonicalVault;
+    for (var i = 0; i < parts.length; i++) {
+      final part = parts[i];
+      if (part.isEmpty || part == '.') continue;
+      current = p.join(current, part);
+      final type = FileSystemEntity.typeSync(current, followLinks: false);
+      if (type == FileSystemEntityType.link) {
+        throw ArgumentError('symlink tidak diizinkan pada path vault: $path');
+      }
+      if (i < parts.length - 1 && type != FileSystemEntityType.directory) {
+        throw StateError('komponen direktori tidak ditemukan: $path');
+      }
+      if (i == parts.length - 1 && type != FileSystemEntityType.file) {
+        throw StateError('catatan tidak ditemukan: $path');
+      }
+    }
+
     final file = File(requested);
-    if (!file.existsSync()) {
-      throw StateError('catatan tidak ditemukan: $path');
+    // Recheck the final resolved location after walking components. This is
+    // defense in depth; a race-free guarantee requires descriptor-relative
+    // filesystem APIs, which Dart's portable File API does not expose.
+    final resolved = file.resolveSymbolicLinksSync();
+    if (resolved != requested ||
+        (resolved != canonicalVault && !p.isWithin(canonicalVault, resolved))) {
+      throw ArgumentError('symlink tidak diizinkan pada path vault: $path');
     }
     var text = await _readNoteText(file);
     if (text.length > _maxReadChars) {
