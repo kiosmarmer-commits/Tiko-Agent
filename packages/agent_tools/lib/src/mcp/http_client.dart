@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import '../ssrf.dart';
 import 'legacy_sse_client.dart';
 import 'oauth.dart';
 import 'transport.dart';
@@ -38,9 +39,9 @@ class BoundedHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final response = await inner.send(request);
-    if (request.method == 'GET') return response;
+    // GET dipakai stream SSE panjang: batas berlaku per event.
     return http.StreamedResponse(
-      _limit(response.stream, request.url),
+      _limit(response.stream, request.url, perEvent: request.method == 'GET'),
       response.statusCode,
       contentLength: response.contentLength,
       request: response.request,
@@ -51,12 +52,26 @@ class BoundedHttpClient extends http.BaseClient {
     );
   }
 
-  Stream<List<int>> _limit(Stream<List<int>> source, Uri url) async* {
+  Stream<List<int>> _limit(
+    Stream<List<int>> source,
+    Uri url, {
+    required bool perEvent,
+  }) async* {
     var total = 0;
+    var lineEmpty = true;
     await for (final chunk in source) {
-      total += chunk.length;
-      if (total > maxBytes) {
-        throw http.ClientException('respons melebihi $maxBytes byte', url);
+      for (final byte in chunk) {
+        total++;
+        if (total > maxBytes) {
+          throw http.ClientException('respons melebihi $maxBytes byte', url);
+        }
+        if (byte == 0x0A) {
+          // Baris kosong menutup satu event SSE.
+          if (perEvent && lineEmpty) total = 0;
+          lineEmpty = true;
+        } else if (byte != 0x0D) {
+          lineEmpty = false;
+        }
       }
       yield chunk;
     }
@@ -201,8 +216,15 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
 
   String? get lastEventId => _lastEventId;
 
-  http.Client get _client =>
-      BoundedHttpClient(httpClient ?? (_ownedClient ??= http.Client()));
+  /// URL dari katalog runtime: koneksinya dikunci ke IP yang sudah diperiksa.
+  static final pinnedUrls = <String>{};
+
+  http.Client get _client => BoundedHttpClient(
+        httpClient ??
+            (_ownedClient ??= pinnedUrls.contains(baseUrl)
+                ? GuardedClient()
+                : http.Client()),
+      );
 
   /// Session id yang diberikan server saat initialize, bila ada.
   String? get sessionId => _sessionId;
