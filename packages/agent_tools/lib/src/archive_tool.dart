@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:archive/archive.dart';
