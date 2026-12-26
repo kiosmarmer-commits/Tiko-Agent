@@ -2,7 +2,41 @@ import 'dart:async';
 
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
+
 /// SSRF protection helpers (AGD-04 §7, AGD-07 C-08).
+/// Host di [trustedHosts] (dipilih pengguna) dipakai apa adanya; host lain hanya
+/// lewat koneksi yang IP-nya sudah diperiksa, termasuk setiap redirect.
+class GuardedClient extends http.BaseClient {
+  GuardedClient({
+    this.trustedHosts = const {},
+    this.followRedirects = true,
+    SsrfGuard? guard,
+  }) : guard = guard ?? SsrfGuard();
+
+  final Set<String> trustedHosts;
+  final bool followRedirects;
+  final SsrfGuard guard;
+  late final http.Client _plain = http.Client();
+  late final http.Client _pinned = IOClient(
+    guard.pinnedHttpClient()..findProxy = ((_) => 'DIRECT'),
+  );
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (!followRedirects) request.followRedirects = false;
+    final trusted = trustedHosts.contains(request.url.host);
+    return (trusted ? _plain : _pinned).send(request);
+  }
+
+  @override
+  void close() {
+    _plain.close();
+    _pinned.close();
+  }
+}
+
 class SsrfGuard {
   SsrfGuard({
     this.maxRedirects = 3,
