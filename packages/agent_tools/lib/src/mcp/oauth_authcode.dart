@@ -279,7 +279,21 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   /// URL otorisasi terakhir yang dibangkitkan (untuk diagnostik/test).
   Uri? lastAuthorizeUrl;
 
-  http.Client get _client => _ownedClient ?? http.Client();
+  late final http.Client _guarded = GuardedClient(
+    followRedirects: false,
+    trustedHosts: {
+      for (final url in [
+        config.serverUrl,
+        config.authorizationUrl,
+        config.tokenUrl,
+        config.registrationUrl,
+        config.clientId,
+      ])
+        if (url != null) Uri.tryParse(url)?.host ?? '',
+    },
+  );
+
+  http.Client get _client => _ownedClient ?? _guarded;
 
   bool get _hasFreshToken =>
       _cachedToken != null && _clock().isBefore(_expiresAt);
