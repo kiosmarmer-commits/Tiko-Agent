@@ -5,6 +5,7 @@ import 'package:agent_core/agent_core.dart';
 
 import '../registry.dart';
 import '../sandbox.dart';
+import '../ssrf.dart';
 import 'registry_mcp.dart';
 
 /// Katalog persisten server MCP yang dihubungkan agent saat runtime
@@ -213,6 +214,8 @@ class McpConnectTool implements Tool {
           'koneksi runtime hanya endpoint terenkripsi)',
         );
       }
+      final blocked = await SsrfGuard().checkUrl(url);
+      if (blocked != null) return _err('url ditolak: $blocked');
       cfgMap['url'] = url;
     }
     final before = loader.statuses.length;
