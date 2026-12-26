@@ -358,6 +358,9 @@ class McpToolLoader {
   McpToolServer? _httpClient(String id, Map<String, dynamic> cfg) {
     final resolved = _resolveHttpConfig(id, cfg);
     if (resolved == null) return null;
+    if (cfg['source'] == 'runtime') {
+      HttpMcpClient.pinnedUrls.add(resolved.url);
+    }
     if (answerServerRequests) {
       return EnhancedHttpMcpClient(
         baseUrl: resolved.url,
@@ -381,6 +384,8 @@ class McpToolLoader {
   /// konfigurasi yang sama dengan [HttpMcpClient] sehingga validasi URL,
   /// headers, dan oauth identik.
   LegacySseMcpClient? _legacySseClient(String id, Map<String, dynamic> cfg) {
+    // Klien legacy belum bisa dikunci ke IP: tidak dipakai untuk runtime.
+    if (cfg['source'] == 'runtime') return null;
     final resolved = _resolveHttpConfig(id, cfg);
     if (resolved == null) return null;
     return LegacySseMcpClient(
