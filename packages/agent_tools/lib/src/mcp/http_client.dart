@@ -56,10 +56,11 @@ class BoundedHttpClient extends http.BaseClient {
     Stream<List<int>> source,
     Uri url, {
     required bool perEvent,
-  }) async* {
+  }) {
     var total = 0;
     var lineEmpty = true;
-    await for (final chunk in source) {
+    // map (bukan async*) agar cancel langsung diteruskan ke stream SSE yang diam.
+    return source.map((chunk) {
       for (final byte in chunk) {
         total++;
         if (total > maxBytes) {
@@ -73,8 +74,8 @@ class BoundedHttpClient extends http.BaseClient {
           lineEmpty = false;
         }
       }
-      yield chunk;
-    }
+      return chunk;
+    });
   }
 
   @override
