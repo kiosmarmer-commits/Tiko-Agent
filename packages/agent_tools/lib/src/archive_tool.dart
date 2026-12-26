@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
@@ -172,7 +173,8 @@ class UnzipArchiveTool implements Tool {
           continue;
         }
         final target = p.normalize(p.join(destResolved, entry.name));
-        if (!p.isWithin(destResolved, target)) {
+        if (!p.isWithin(destResolved, target) ||
+            _hasLink(destResolved, target)) {
           rejected++;
           continue;
         }
@@ -224,6 +226,13 @@ class UnzipArchiveTool implements Tool {
     String destRel,
     _SingleCodec single,
   ) async {
+    if (zipFile.lengthSync() > maxTotalBytes) {
+      return ToolResult(
+        callId: '',
+        content: 'error: arsip melebihi batas $maxTotalBytes byte (anti-bomb)',
+        isError: true,
+      );
+    }
     final bytes = zipFile.readAsBytesSync();
     final List<int> plain;
     try {
@@ -285,6 +294,46 @@ class UnzipArchiveTool implements Tool {
           '${_displayRel(workspaceRoot, target)} (${plain.length} byte)',
     );
   }
+}
+
+/// True bila [base] atau komponen di bawahnya menuju [target] adalah symlink.
+bool _hasLink(String base, String target) {
+  var current = base;
+  if (FileSystemEntity.isLinkSync(current)) return true;
+  for (final part in p.split(p.relative(target, from: base))) {
+    current = p.join(current, part);
+    if (FileSystemEntity.isLinkSync(current)) return true;
+  }
+  return false;
+}
+
+/// Gunzip bertahap; berhenti begitu keluaran melewati [max] byte.
+List<int> _gunzipBounded(List<int> bytes, int max) {
+  final out = _BoundedSink(max);
+  final input = gzip.decoder.startChunkedConversion(out);
+  for (var i = 0; i < bytes.length; i += 4096) {
+    input.add(bytes.sublist(i, i + 4096 < bytes.length ? i + 4096 : bytes.length));
+  }
+  input.close();
+  return out.data.takeBytes();
+}
+
+class _BoundedSink extends ByteConversionSink {
+  _BoundedSink(this.max);
+
+  final int max;
+  final data = BytesBuilder();
+
+  @override
+  void add(List<int> chunk) {
+    if (data.length + chunk.length > max) {
+      throw FormatException('hasil dekompresi melebihi batas $max byte (anti-bomb)');
+    }
+    data.add(chunk);
+  }
+
+  @override
+  void close() {}
 }
 
 String _displayRel(String root, String absolute) {
@@ -393,7 +442,10 @@ bool _tarHeaderValid(List<int> bytes) {
 _SingleCodec? _singleFileCodec(String rel) {
   final lower = rel.toLowerCase();
   if (lower.endsWith('.gz') && !lower.endsWith('.tar.gz')) {
-    return _SingleCodec('.gz', GZipDecoder().decodeBytes);
+    return _SingleCodec(
+      '.gz',
+      (b) => _gunzipBounded(b, UnzipArchiveTool.maxTotalBytes),
+    );
   }
   if (lower.endsWith('.bz2') && !lower.endsWith('.tar.bz2')) {
     return _SingleCodec('.bz2', BZip2Decoder().decodeBytes);
@@ -412,10 +464,13 @@ _SingleCodec? _singleFileCodec(String rel) {
 /// semua format (archive package menyatukan antarmukanya).
 List<ArchiveFile> _readEntries(File file, String rel) {
   final lower = rel.toLowerCase();
+  if (file.lengthSync() > UnzipArchiveTool.maxTotalBytes) {
+    throw const FormatException('arsip terlalu besar (anti-bomb)');
+  }
   final bytes = file.readAsBytesSync();
   _validateSignature(lower, bytes);
   if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
-    final gz = GZipDecoder().decodeBytes(bytes);
+    final gz = _gunzipBounded(bytes, UnzipArchiveTool.maxTotalBytes * 2);
     return TarDecoder().decodeBytes(gz).files.toList();
   }
   if (lower.endsWith('.tar.bz2') ||
