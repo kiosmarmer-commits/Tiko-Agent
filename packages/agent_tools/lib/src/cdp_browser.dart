@@ -6,6 +6,7 @@ import 'package:agent_core/agent_core.dart';
 
 import 'browser_permissions.dart';
 import 'browser_recording.dart';
+import 'pinned_proxy.dart';
 
 /// FR-06 (CDP Browser Engine): drives a local headless Chromium/Chrome via
 /// the Chrome DevTools Protocol over WebSocket + JSON-RPC 2.0.
@@ -43,6 +44,7 @@ class CdpSession {
   final String? profileDir;
 
   Process? _process;
+  PinnedProxy? _proxy;
   WebSocket? _ws;
   int _nextId = 1;
   final _pending = <int, Completer<Map<String, dynamic>>>{};
@@ -116,6 +118,8 @@ class CdpSession {
         final userDataDir =
             resolveProfileDir(profileDir) ??
             await Directory.systemTemp.createTemp('tiko-cdp-');
+        final proxyPort =
+            allowPrivateUrls ? null : await (_proxy ??= PinnedProxy()).start();
         final proc = await Process.start(executable, [
           if (headless) '--headless=new' else '--headless=old',
           '--remote-debugging-port=0',
@@ -124,6 +128,11 @@ class CdpSession {
           '--no-default-browser-check',
           '--disable-gpu',
           '--disable-dev-shm-usage',
+          if (proxyPort != null) ...[
+            '--proxy-server=http://127.0.0.1:$proxyPort',
+            '--proxy-bypass-list=<-loopback>',
+            '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+          ],
           if (Platform.environment['TIKO_CHROME_NO_SANDBOX'] == '1')
             '--no-sandbox',
           '--user-data-dir=${userDataDir.path}',
@@ -419,6 +428,8 @@ class CdpSession {
     try {
       await ws?.close();
     } catch (_) {} // best-effort
+    await _proxy?.close();
+    _proxy = null;
     final proc = _process;
     _process = null;
     try {
