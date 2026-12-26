@@ -114,6 +114,8 @@ class SsrfGuard {
         final port = proxyPort ?? (url.scheme == 'https' ? 443 : 80);
         socketFuture = _plainConnect(proxyHost, port, url);
       }
+      // Error bisa muncul sebelum HttpClient memasang pendengarnya.
+      socketFuture.ignore();
       return ConnectionTask.fromSocket(socketFuture, () {
         unawaited(
           socketFuture
