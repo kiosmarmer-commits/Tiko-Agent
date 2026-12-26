@@ -443,16 +443,17 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     final tmp = File(
       '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tmpSeq++}.tmp',
     );
-    await tmp.writeAsString(jsonEncode(tokens), flush: true);
-    try {
+    await tmp.create(exclusive: true);
+    if (!Platform.isWindows) {
       final chmod = await Process.run('chmod', ['600', tmp.path]);
-      // best-effort: bila chmod gagal (mis. platform tanpa POSIX), lanjut.
       if (chmod.exitCode != 0) {
-        // diabaikan; file tmp tetap di-rename
+        await tmp.delete();
+        throw const McpOAuthFlowException(
+          'Gagal membatasi izin file token; token tidak disimpan',
+        );
       }
-    } catch (_) {
-      // best-effort
     }
+    await tmp.writeAsString(jsonEncode(tokens), flush: true);
     await tmp.rename(file.path);
   }
 
