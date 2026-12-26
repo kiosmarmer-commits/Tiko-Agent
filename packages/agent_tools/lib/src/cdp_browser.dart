@@ -124,7 +124,8 @@ class CdpSession {
           '--no-default-browser-check',
           '--disable-gpu',
           '--disable-dev-shm-usage',
-          '--no-sandbox',
+          if (Platform.environment['TIKO_CHROME_NO_SANDBOX'] == '1')
+            '--no-sandbox',
           '--user-data-dir=${userDataDir.path}',
           'about:blank',
         ]);
