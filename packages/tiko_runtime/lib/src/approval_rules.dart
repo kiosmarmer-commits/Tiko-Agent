@@ -96,6 +96,16 @@ class ApprovalRules {
     await file.writeAsString('$buffer\n', flush: true);
   }
 
+  /// Harus sama dengan yang dieksekusi ShellTool (`cmd`); beda = kosong.
+  static String _shellCommand(ToolCall call) {
+    final cmd = call.args['cmd'];
+    final command = call.args['command'];
+    if (cmd != null && command != null && '$cmd'.trim() != '$command'.trim()) {
+      return '';
+    }
+    return '${cmd ?? command ?? ''}'.trim();
+  }
+
   /// Cocokkan call ke aturan. Shell hanya cocok bila prefix argv/awal
   /// perintah sama dengan yang diingat.
   bool matches(ToolCall call, {String? sessionId}) {
@@ -106,10 +116,17 @@ class ApprovalRules {
       if (rule.scope == 'session') {
         if (sessionId == null || rule.sessionId != sessionId) continue;
       }
-      if (rule.tool == 'shell' && rule.cmdPrefix != null) {
-        final cmd =
-            '${call.args['command'] ?? call.args['cmd'] ?? ''}'.trim();
-        if (!cmd.startsWith(rule.cmdPrefix!)) continue;
+      if (rule.tool == 'shell') {
+        final cmd = _shellCommand(call);
+        if (cmd.isEmpty) continue; // fail-closed
+        final prefix = rule.cmdPrefix;
+        // Perintah berantai/substitusi hanya boleh cocok persis.
+        if (prefix != null &&
+            cmd != prefix &&
+            (!cmd.startsWith('$prefix ') ||
+                cmd.contains(RegExp(r'[;&|<>`$\n\r]')))) {
+          continue;
+        }
       }
       return true;
     }
@@ -127,8 +144,9 @@ class ApprovalRules {
     await load();
     String? prefix;
     if (call.name == 'shell') {
-      final cmd = '${call.args['command'] ?? call.args['cmd'] ?? ''}'.trim();
-      if (cmd.isNotEmpty) prefix = cmd;
+      final cmd = _shellCommand(call);
+      if (cmd.isEmpty) return; // jangan simpan aturan shell tanpa batas
+      prefix = cmd;
     }
     _rules.add(ApprovalRule(
       tool: call.name,

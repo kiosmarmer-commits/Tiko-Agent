@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:archive/archive.dart';
-import 'package:lzma/lzma.dart' as lzma_codec;
+import 'package:lzma/src/lzma.dart' as lzma_impl;
 import 'package:path/path.dart' as p;
 
 import 'path_safety.dart';
@@ -162,7 +165,7 @@ class UnzipArchiveTool implements Tool {
           rejected++;
           continue;
         }
-        if (entry.size > maxPerEntryBytes) {
+        if (entry.size < 0 || entry.size > maxPerEntryBytes) {
           truncated = true;
           continue;
         }
@@ -172,7 +175,8 @@ class UnzipArchiveTool implements Tool {
           continue;
         }
         final target = p.normalize(p.join(destResolved, entry.name));
-        if (!p.isWithin(destResolved, target)) {
+        if (!p.isWithin(destResolved, target) ||
+            _hasLink(destResolved, target)) {
           rejected++;
           continue;
         }
@@ -224,6 +228,13 @@ class UnzipArchiveTool implements Tool {
     String destRel,
     _SingleCodec single,
   ) async {
+    if (zipFile.lengthSync() > maxTotalBytes) {
+      return ToolResult(
+        callId: '',
+        content: 'error: arsip melebihi batas $maxTotalBytes byte (anti-bomb)',
+        isError: true,
+      );
+    }
     final bytes = zipFile.readAsBytesSync();
     final List<int> plain;
     try {
@@ -275,7 +286,8 @@ class UnzipArchiveTool implements Tool {
       );
     }
     await outFile.parent.create(recursive: true);
-    final tmp = File('$target.part');
+    final tmp = File('$target.${Random.secure().nextInt(1 << 32)}.part');
+    tmp.createSync(exclusive: true);
     await tmp.writeAsBytes(plain, flush: true);
     await tmp.rename(target);
     return ToolResult(
@@ -284,6 +296,115 @@ class UnzipArchiveTool implements Tool {
           'Diekstrak 1 file dari ${p.basename(rel)} → '
           '${_displayRel(workspaceRoot, target)} (${plain.length} byte)',
     );
+  }
+}
+
+/// True bila [base] atau komponen di bawahnya menuju [target] adalah symlink.
+bool _hasLink(String base, String target) {
+  var current = base;
+  if (FileSystemEntity.isLinkSync(current)) return true;
+  for (final part in p.split(p.relative(target, from: base))) {
+    current = p.join(current, part);
+    if (FileSystemEntity.isLinkSync(current)) return true;
+  }
+  return false;
+}
+
+/// Gunzip bertahap; berhenti begitu keluaran melewati [max] byte.
+List<int> _gunzipBounded(List<int> bytes, int max) {
+  final out = _BoundedSink(max);
+  final input = gzip.decoder.startChunkedConversion(out);
+  for (var i = 0; i < bytes.length; i += 4096) {
+    input.add(bytes.sublist(i, i + 4096 < bytes.length ? i + 4096 : bytes.length));
+  }
+  input.close();
+  return out.data.takeBytes();
+}
+
+class _BoundedSink extends ByteConversionSink {
+  _BoundedSink(this.max);
+
+  final int max;
+  final data = BytesBuilder();
+
+  @override
+  void add(List<int> chunk) {
+    if (data.length + chunk.length > max) {
+      throw FormatException('hasil dekompresi melebihi batas $max byte (anti-bomb)');
+    }
+    data.add(chunk);
+  }
+
+  @override
+  void close() {}
+}
+
+/// Dekompresi satu format dengan batas keluaran [max] byte.
+List<int> decodeBounded(String ext, List<int> bytes, int max) {
+  if (ext == '.gz') return _gunzipBounded(bytes, max);
+  try {
+    if (ext == '.bz2') {
+      return BZip2Decoder().decodeBytes(bytes, maxOutputSize: max);
+    }
+    if (ext == '.xz') {
+      return XZDecoder().decodeBytes(bytes, maxOutputSize: max);
+    }
+    return _unlzmaBounded(bytes, max);
+  } on FormatException {
+    rethrow;
+  } catch (e) {
+    throw FormatException('gagal atau melebihi batas $max byte (anti-bomb): $e');
+  }
+}
+
+List<int> _unlzmaBounded(List<int> bytes, int max) {
+  if (bytes.length < 13) {
+    throw const FormatException('berkas .lzma terlalu pendek');
+  }
+  // Ukuran kamus dialokasikan di awal, jadi harus dibatasi juga.
+  final dictionary =
+      bytes[1] | (bytes[2] << 8) | (bytes[3] << 16) | (bytes[4] << 24);
+  if (dictionary > UnzipArchiveTool.maxTotalBytes) {
+    throw const FormatException('kamus LZMA terlalu besar (anti-bomb)');
+  }
+  final out = _BoundedLzmaOut(max);
+  lzma_impl.decompress(lzma_impl.InStream(bytes), out);
+  return out.sink.data.takeBytes();
+}
+
+class _BoundedLzmaOut extends lzma_impl.OutStream {
+  _BoundedLzmaOut(int max) : sink = _BoundedSink(max);
+
+  final _BoundedSink sink;
+
+  @override
+  void write(int value) => sink.add([value]);
+
+  @override
+  void writeBlock(List<int> buffer, int offset, int size) {
+    if (size > 0) sink.add(buffer.sublist(offset, offset + size));
+  }
+}
+
+/// ZipDecoder membaca target symlink saat decode, jadi ukurannya dicek dulu.
+void checkZipSymlinks(List<int> bytes) {
+  for (var i = 0; i + 46 <= bytes.length; i++) {
+    if (bytes[i] != 0x50 ||
+        bytes[i + 1] != 0x4B ||
+        bytes[i + 2] != 1 ||
+        bytes[i + 3] != 2) {
+      continue;
+    }
+    final unix = bytes[i + 5] == 3;
+    final type = (bytes[i + 40] | (bytes[i + 41] << 8)) & 0xF000;
+    if (!unix || type != 0xA000) continue;
+    final size = bytes[i + 24] |
+        (bytes[i + 25] << 8) |
+        (bytes[i + 26] << 16) |
+        (bytes[i + 27] << 24);
+    if (size > 4096) {
+      throw const FormatException('symlink zip terlalu besar (anti-bomb)');
+    }
   }
 }
 
@@ -393,16 +514,19 @@ bool _tarHeaderValid(List<int> bytes) {
 _SingleCodec? _singleFileCodec(String rel) {
   final lower = rel.toLowerCase();
   if (lower.endsWith('.gz') && !lower.endsWith('.tar.gz')) {
-    return _SingleCodec('.gz', GZipDecoder().decodeBytes);
+    return _SingleCodec(
+      '.gz',
+      (b) => _gunzipBounded(b, UnzipArchiveTool.maxTotalBytes),
+    );
   }
   if (lower.endsWith('.bz2') && !lower.endsWith('.tar.bz2')) {
-    return _SingleCodec('.bz2', BZip2Decoder().decodeBytes);
+    return _SingleCodec('.bz2', (b) => decodeBounded('.bz2', b, UnzipArchiveTool.maxTotalBytes));
   }
   if (lower.endsWith('.xz') && !lower.endsWith('.tar.xz')) {
-    return _SingleCodec('.xz', XZDecoder().decodeBytes);
+    return _SingleCodec('.xz', (b) => decodeBounded('.xz', b, UnzipArchiveTool.maxTotalBytes));
   }
   if (lower.endsWith('.lzma')) {
-    return _SingleCodec('.lzma', lzma_codec.lzma.decode);
+    return _SingleCodec('.lzma', (b) => decodeBounded('.lzma', b, UnzipArchiveTool.maxTotalBytes));
   }
   return null;
 }
@@ -412,26 +536,30 @@ _SingleCodec? _singleFileCodec(String rel) {
 /// semua format (archive package menyatukan antarmukanya).
 List<ArchiveFile> _readEntries(File file, String rel) {
   final lower = rel.toLowerCase();
+  if (file.lengthSync() > UnzipArchiveTool.maxTotalBytes) {
+    throw const FormatException('arsip terlalu besar (anti-bomb)');
+  }
   final bytes = file.readAsBytesSync();
   _validateSignature(lower, bytes);
   if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
-    final gz = GZipDecoder().decodeBytes(bytes);
+    final gz = _gunzipBounded(bytes, UnzipArchiveTool.maxTotalBytes * 2);
     return TarDecoder().decodeBytes(gz).files.toList();
   }
   if (lower.endsWith('.tar.bz2') ||
       lower.endsWith('.tbz2') ||
       lower.endsWith('.tbz')) {
-    final bz2 = BZip2Decoder().decodeBytes(bytes);
+    final bz2 = decodeBounded('.bz2', bytes, UnzipArchiveTool.maxTotalBytes * 2);
     return TarDecoder().decodeBytes(bz2).files.toList();
   }
   if (lower.endsWith('.tar.xz') || lower.endsWith('.txz')) {
-    final xz = XZDecoder().decodeBytes(bytes);
+    final xz = decodeBounded('.xz', bytes, UnzipArchiveTool.maxTotalBytes * 2);
     return TarDecoder().decodeBytes(xz).files.toList();
   }
   if (lower.endsWith('.tar')) {
     return TarDecoder().decodeBytes(bytes).files.toList();
   }
   if (lower.endsWith('.zip')) {
+    checkZipSymlinks(bytes);
     return ZipDecoder().decodeBytes(bytes).files.toList();
   }
   if (_singleFileCodec(rel) != null) {

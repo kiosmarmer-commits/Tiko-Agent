@@ -28,6 +28,44 @@ import 'stdio_client.dart'
 /// - accepts single JSON, JSON batch, and text/event-stream responses;
 /// - collects server notifications that arrive alongside responses;
 /// - terminates the session with a best-effort DELETE on close.
+/// Membatasi ukuran respons. GET dilewati karena dipakai stream SSE panjang.
+class BoundedHttpClient extends http.BaseClient {
+  BoundedHttpClient(this.inner, {this.maxBytes = 8 * 1024 * 1024});
+
+  final http.Client inner;
+  final int maxBytes;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await inner.send(request);
+    if (request.method == 'GET') return response;
+    return http.StreamedResponse(
+      _limit(response.stream, request.url),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  Stream<List<int>> _limit(Stream<List<int>> source, Uri url) async* {
+    var total = 0;
+    await for (final chunk in source) {
+      total += chunk.length;
+      if (total > maxBytes) {
+        throw http.ClientException('respons melebihi $maxBytes byte', url);
+      }
+      yield chunk;
+    }
+  }
+
+  @override
+  void close() => inner.close();
+}
+
 class HttpMcpClient implements McpTransport, McpCapabilityServer {
   HttpMcpClient({
     required this.baseUrl,
@@ -163,7 +201,8 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
 
   String? get lastEventId => _lastEventId;
 
-  http.Client get _client => httpClient ?? (_ownedClient ??= http.Client());
+  http.Client get _client =>
+      BoundedHttpClient(httpClient ?? (_ownedClient ??= http.Client()));
 
   /// Session id yang diberikan server saat initialize, bila ada.
   String? get sessionId => _sessionId;

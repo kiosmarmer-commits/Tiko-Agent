@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
@@ -143,8 +144,7 @@ class DownloadFileTool implements Tool {
     }
 
     final target = File(resolved);
-    final partPath = '$resolved.part';
-    final part = File(partPath);
+    final part = File('$resolved.${Random.secure().nextInt(1 << 32)}.part');
     try {
       await target.parent.create(recursive: true);
     } on FileSystemException catch (e) {
@@ -243,6 +243,7 @@ class DownloadFileTool implements Tool {
       }
 
       var written = 0;
+      part.createSync(exclusive: true);
       final sink = part.openWrite();
       try {
         await for (final chunk in response.stream) {
