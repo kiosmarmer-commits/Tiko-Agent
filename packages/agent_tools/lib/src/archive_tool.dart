@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:archive/archive.dart';
@@ -284,7 +285,8 @@ class UnzipArchiveTool implements Tool {
       );
     }
     await outFile.parent.create(recursive: true);
-    final tmp = File('$target.part');
+    final tmp = File('$target.${Random.secure().nextInt(1 << 32)}.part');
+    tmp.createSync(exclusive: true);
     await tmp.writeAsBytes(plain, flush: true);
     await tmp.rename(target);
     return ToolResult(

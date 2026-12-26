@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:archive/archive.dart';
@@ -220,7 +221,8 @@ class ZipArchiveTool implements Tool {
         entriesAdded = files.length;
       }
       await destFile.parent.create(recursive: true);
-      final tmp = File('$destResolved.part');
+      final tmp = File('$destResolved.${Random.secure().nextInt(1 << 32)}.part');
+      tmp.createSync(exclusive: true);
       await tmp.writeAsBytes(encoded, flush: true);
       await tmp.rename(destResolved);
       final sizeNote = encoded.length;
