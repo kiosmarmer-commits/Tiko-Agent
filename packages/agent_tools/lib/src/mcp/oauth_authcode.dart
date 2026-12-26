@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../ssrf.dart';
 import 'oauth.dart';
 
 int _tmpSeq = 0;
@@ -188,6 +189,28 @@ class McpOAuthAuthorizationCodeConfig {
 /// Token disimpan sebagai JSON mode 0600 (pola sama dengan SecretStore),
 /// ditulis atomik (tmp + rename). Untuk host yang punya penyimpanan secret
 /// lebih aman, sediakan [persistOverride]/[loadOverride].
+/// URL dari metadata server tidak dipercaya: wajib HTTPS, bukan IP privat.
+/// Loopback hanya boleh bila server MCP-nya sendiri loopback.
+bool isSafeDiscoveredUrl(String url, {required String serverUrl}) {
+  bool loopback(String host) =>
+      host == 'localhost' ||
+      (InternetAddress.tryParse(host)?.isLoopback ?? false);
+  final uri = Uri.tryParse(url);
+  if (uri == null ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasFragment) {
+    return false;
+  }
+  final localServer = loopback(Uri.parse(serverUrl).host);
+  if (loopback(uri.host)) {
+    return localServer && (uri.scheme == 'http' || uri.scheme == 'https');
+  }
+  if (uri.scheme != 'https') return false;
+  final ip = InternetAddress.tryParse(uri.host);
+  return ip == null || !SsrfGuard.isPrivateOrReserved(ip);
+}
+
 class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   McpOAuthAuthorizationCode(
     this.config, {
@@ -487,6 +510,12 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
       final meta = await _fetchWellKnown(candidate);
       final servers = meta?['authorization_servers'];
       if (servers is List && servers.isNotEmpty && servers.first is String) {
+        if (!isSafeDiscoveredUrl(servers.first as String,
+            serverUrl: config.serverUrl)) {
+          throw const McpOAuthFlowException(
+            'authorization_servers dari metadata tidak aman',
+          );
+        }
         final authServer = Uri.parse(servers.first as String);
         for (final c in _wellKnownCandidates(
           authServer,
@@ -513,6 +542,14 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     final token = authServerMeta['token_endpoint'];
     if (authorization is! String || token is! String) return null;
     final registrationEndpoint = authServerMeta['registration_endpoint'];
+    for (final url in [authorization, token, registrationEndpoint]) {
+      if (url is String &&
+          !isSafeDiscoveredUrl(url, serverUrl: config.serverUrl)) {
+        throw const McpOAuthFlowException(
+          'Endpoint OAuth dari metadata tidak aman',
+        );
+      }
+    }
     final challenges = authServerMeta['code_challenge_methods_supported'];
     final issuer = authServerMeta['issuer'];
     return (
