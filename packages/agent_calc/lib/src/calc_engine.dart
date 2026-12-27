@@ -70,6 +70,11 @@ final class CalcEngine {
       return _errorResult(e);
     } on FormatException catch (e) {
       return _fromFormatException(e);
+    } catch (e) {
+      // Kontrak: evaluate() tidak pernah melempar ke pemanggil.
+      return _errorResult(
+        CalcException(CalcErrorCodes.domain, 'Gagal menghitung: $e'),
+      );
     }
   }
 
