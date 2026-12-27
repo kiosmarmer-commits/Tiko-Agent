@@ -17,6 +17,21 @@ int _tmpSeq = 0;
 /// ada lagi ditandai `exited (unknown)`, yang masih hidup tetap bisa
 /// dipantau. Env proses di-scope eksplisit (includeParentEnvironment=false)
 /// agar tidak membocorkan environment penuh host ke proses anak.
+/// PID bisa dipakai ulang: pastikan perintahnya masih sama sebelum disinyal.
+bool processCommandMatches(int pid, String command) {
+  try {
+    final actual = File('/proc/$pid/cmdline')
+        .readAsStringSync()
+        .split('\x00')
+        .where((s) => s.isNotEmpty)
+        .join(' ');
+    return actual.isNotEmpty &&
+        (actual == command || actual.endsWith(' $command'));
+  } on FileSystemException {
+    return false;
+  }
+}
+
 class BackgroundProcess {
   BackgroundProcess({
     required this.id,
@@ -103,8 +118,10 @@ class BackgroundProcess {
       final proc = _process;
       if (proc != null) {
         proc.kill(signal);
-      } else {
+      } else if (processCommandMatches(pid, command)) {
         Process.killPid(pid, signal);
+      } else {
+        exitNote = 'pid $pid tidak cocok lagi; tidak dikirimi sinyal';
       }
     } on Exception {
       // Proses mungkin sudah mati sendiri.
