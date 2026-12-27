@@ -91,9 +91,10 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
   }
 
   Future<String?> resolveKey() async {
-    if (apiKey != null && apiKey!.isNotEmpty) return apiKey;
+    // Pool sudah memuat api_key sebagai entri pertama; dahulukan agar rotasi berlaku.
     final pool = credentialPool;
     if (pool != null && pool.length > 0) return pool.current;
+    if (apiKey != null && apiKey!.isNotEmpty) return apiKey;
     final tp = tokenProvider;
     if (tp != null) return await tp();
     return null;
