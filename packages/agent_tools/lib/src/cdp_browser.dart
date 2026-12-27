@@ -14,6 +14,16 @@ import 'pinned_proxy.dart';
 /// No external browser-driver dependencies: the browser is launched with
 /// `--remote-debugging-port=0` and the endpoint is parsed from the
 /// "DevTools listening on ws://..." stderr line.
+/// Endpoint CDP memberi kendali penuh: ws tanpa TLS hanya untuk loopback.
+bool isSafeCdpEndpoint(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty) return false;
+  if (uri.scheme == 'wss') return true;
+  return uri.scheme == 'ws' &&
+      (uri.host == 'localhost' ||
+          (InternetAddress.tryParse(uri.host)?.isLoopback ?? false));
+}
+
 class CdpSession {
   CdpSession({
     this.chromePath,
@@ -107,6 +117,11 @@ class CdpSession {
     try {
       final String wsUrl;
       if (wsEndpoint != null && wsEndpoint!.isNotEmpty) {
+        if (!isSafeCdpEndpoint(wsEndpoint!)) {
+          throw ArgumentError(
+            'wsEndpoint harus wss://, atau ws:// ke loopback',
+          );
+        }
         wsUrl = wsEndpoint!;
       } else {
         final executable = chromePath ?? await findChrome();
