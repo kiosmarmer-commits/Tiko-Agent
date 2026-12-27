@@ -103,6 +103,10 @@ class Backtest {
     List<Candle> data, {
     double modalAwal = 1.0,
   }) {
+    // assert mati di rilis, jadi parameter divalidasi juga saat berjalan.
+    if (mulai < 1 || interval < 1) {
+      throw ArgumentError('mulai dan interval harus >= 1');
+    }
     final n = data.length;
     if (n <= mulai + 1) {
       throw ArgumentError(
