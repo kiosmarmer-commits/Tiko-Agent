@@ -34,7 +34,18 @@ class McpRuntimeCatalog {
   void save(List<Map<String, dynamic>> servers) {
     final file = File(path);
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(jsonEncode(servers), flush: true);
+    // Simpan salinan katalog rusak sebelum ditimpa.
+    if (file.existsSync()) {
+      try {
+        jsonDecode(file.readAsStringSync());
+      } on FormatException {
+        file.copySync('$path.corrupt');
+      }
+    }
+    final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp')
+      ..createSync(exclusive: true)
+      ..writeAsStringSync(jsonEncode(servers), flush: true);
+    tmp.renameSync(path);
   }
 
   bool remove(String id) {
