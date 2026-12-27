@@ -137,14 +137,17 @@ class McpFingerprintStore {
 
   final String path;
   Map<String, Map<String, String>>? _cache;
+  bool _corrupt = false;
 
   Map<String, Map<String, String>> _load() {
     return _cache ??= () {
       try {
         final text = File(path).readAsStringSync();
         final decoded = jsonDecode(text);
-        if (decoded is! Map<String, dynamic>)
+        if (decoded is! Map<String, dynamic>) {
+          _corrupt = true;
           return <String, Map<String, String>>{};
+        }
         final out = <String, Map<String, String>>{};
         decoded.forEach((serverId, tools) {
           if (tools is Map<String, dynamic>) {
@@ -157,7 +160,8 @@ class McpFingerprintStore {
       } on FileSystemException {
         return <String, Map<String, String>>{}; // best-effort: belum ada file
       } on FormatException {
-        return <String, Map<String, String>>{}; // best-effort: file korup
+        _corrupt = true;
+        return <String, Map<String, String>>{};
       }
     }();
   }
@@ -167,6 +171,7 @@ class McpFingerprintStore {
   /// Tool baru (belum ada di snapshot) TIDAK dianggap berubah.
   List<String> changedTools(String serverId, List<McpToolInfo> tools) {
     final known = _load()[serverId] ?? const {};
+    if (_corrupt) return [for (final info in tools) info.name];
     final changed = <String>[];
     for (final info in tools) {
       final old = known[info.name];
@@ -180,6 +185,12 @@ class McpFingerprintStore {
   /// Gagal IO dilempar ke pemanggil — loader melaporkannya jujur di status.
   void commit(String serverId, List<McpToolInfo> tools) {
     final data = _load();
+    if (_corrupt) {
+      throw FileSystemException(
+        'File fingerprint rusak; periksa lalu hapus',
+        path,
+      );
+    }
     data[serverId] = {
       for (final info in tools) info.name: McpToolGuard.fingerprint(info),
     };
