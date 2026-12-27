@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// Hasil satu pemanggilan tool di sisi server MCP.
 class McpToolResult {
@@ -91,6 +92,45 @@ class McpAgentTool {
 /// - `ping` → result `{}`.
 ///
 /// Log apa pun harus ke stderr — stdout murni untuk framing JSON-RPC.
+/// Seperti LineSplitter, tetapi baris di atas [maxBytes] dibuang tanpa ditampung.
+Stream<String> boundedLines(
+  Stream<List<int>> input, {
+  int maxBytes = 4 * 1024 * 1024,
+}) {
+  final buffer = BytesBuilder();
+  var dropping = false;
+  void flush(EventSink<String> sink) {
+    var line = utf8.decode(buffer.takeBytes(), allowMalformed: true);
+    if (line.endsWith('\r')) line = line.substring(0, line.length - 1);
+    sink.add(line);
+  }
+
+  return input.transform(
+    StreamTransformer<List<int>, String>.fromHandlers(
+      handleData: (chunk, sink) {
+        for (final byte in chunk) {
+          if (byte == 0x0A) {
+            if (!dropping) flush(sink);
+            dropping = false;
+          } else if (!dropping) {
+            if (buffer.length >= maxBytes) {
+              dropping = true;
+              buffer.clear();
+              sink.add('{terlalu-besar'); // dibalas Parse error
+            } else {
+              buffer.addByte(byte);
+            }
+          }
+        }
+      },
+      handleDone: (sink) {
+        if (buffer.isNotEmpty) flush(sink);
+        sink.close();
+      },
+    ),
+  );
+}
+
 class McpAgent {
   McpAgent({
     required this.serverName,
@@ -104,7 +144,7 @@ class McpAgent {
             // stdin must be line-delimited: utf8.decoder alone emits decoded
             // chunks (possibly several JSON messages at once), so a
             // LineSplitter is required for real stdio pipes.
-            stdin.transform(utf8.decoder).transform(const LineSplitter()),
+            boundedLines(stdin),
         _output = output ?? ((line) => stdout.writeln(line));
 
   static const _defaultProtocolVersion = '2024-11-05';
@@ -130,6 +170,7 @@ class McpAgent {
   void Function(Map<String, dynamic> notification)? onNotification;
 
   StreamSubscription<String>? _subscription;
+  int _inFlight = 0;
 
   bool get isServing => _subscription != null;
 
@@ -168,10 +209,15 @@ class McpAgent {
       _output(jsonEncode(_error(null, -32700, 'Parse error: JSON tidak valid')));
       return;
     }
+    if (message['id'] != null && _inFlight >= 64) {
+      _output(jsonEncode(_error(message['id'], -32000, 'Server sibuk')));
+      return;
+    }
+    _inFlight++;
     unawaited(
       _dispatch(message).then((response) {
         if (response != null) _output(jsonEncode(response));
-      }),
+      }).whenComplete(() => _inFlight--),
     );
   }
 
