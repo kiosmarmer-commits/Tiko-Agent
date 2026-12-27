@@ -472,7 +472,7 @@ class PrediksiLstmTool implements Tool {
     try {
       final data = _parseCandles(args['candles']);
       final metode = MetodeLSTM(
-        horizon: (args['horizon'] as num?)?.toInt() ?? 5,
+        horizon: ((args['horizon'] as num?)?.toInt() ?? 5).clamp(1, 365),
         epoch: ((args['epoch'] as num?)?.toInt() ?? 25).clamp(1, 100),
         maksLatih: ((args['maks_latih'] as num?)?.toInt() ?? 400)
             .clamp(80, 2000),
@@ -538,7 +538,7 @@ class PrediksiMonteCarloTool implements Tool {
       final sim = MonteCarlo(
         jumlahJalur: ((args['jalur'] as num?)?.toInt() ?? 5000)
             .clamp(100, 50000),
-        horizon: (args['horizon'] as num?)?.toInt() ?? 21,
+        horizon: ((args['horizon'] as num?)?.toInt() ?? 21).clamp(1, 365),
         mode:
             modeStr == 'bootstrap' ? ModeSimulasi.bootstrap : ModeSimulasi.gbm,
         benih: (args['benih'] as num?)?.toInt() ?? 42,
@@ -609,7 +609,7 @@ class PrediksiArimaTool implements Tool {
       final metode = Arima(
         p: ((args['p'] as num?)?.toInt() ?? 2).clamp(0, 10),
         d: ((args['d'] as num?)?.toInt() ?? 1).clamp(0, 3),
-        horizon: (args['horizon'] as num?)?.toInt() ?? 5,
+        horizon: ((args['horizon'] as num?)?.toInt() ?? 5).clamp(1, 365),
       );
       final s = metode.analisis(data);
       return _ok(callId, _sinyalToMap(s));
