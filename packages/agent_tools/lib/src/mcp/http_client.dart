@@ -663,6 +663,9 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
     } catch (_) {} // best-effort
 
     final sid = _sessionId;
+    final deleteHeaders = _sessionHeaders(
+      accept: 'application/json, text/event-stream',
+    );
     _sessionId = null;
     _started = false;
     _starting = null;
@@ -676,13 +679,7 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
         await client
             .delete(
               Uri.parse(baseUrl),
-              headers: {
-                ..._customHeaders,
-                'accept': 'application/json, text/event-stream',
-                'mcp-session-id': sid,
-                if (_protocolNegotiated)
-                  'mcp-protocol-version': _negotiatedProtocolVersion,
-              },
+              headers: deleteHeaders,
             )
             .timeout(const Duration(seconds: 5));
       }
