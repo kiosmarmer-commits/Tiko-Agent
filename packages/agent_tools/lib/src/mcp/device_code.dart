@@ -119,7 +119,8 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
   void Function(String verificationUri, String userCode)?
       onAuthorizationRequired;
 
-  http.Client get _client => _ownedClient ?? http.Client();
+  late final http.Client _fallback = http.Client();
+  http.Client get _client => _ownedClient ?? _fallback;
 
   bool get _hasFreshToken =>
       _cachedToken != null && _clock().isBefore(_expiresAt);

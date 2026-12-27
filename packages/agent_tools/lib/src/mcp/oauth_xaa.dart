@@ -88,6 +88,7 @@ class McpOAuthXaa implements McpOAuthTokenSource {
 
   final McpOAuthXaaConfig config;
   final http.Client? _client;
+  http.Client? _fallback;
   final DateTime Function()? _clock;
 
   String? _cachedToken;
@@ -108,7 +109,7 @@ class McpOAuthXaa implements McpOAuthTokenSource {
         code: 'no_id_jag',
       );
     }
-    final res = await (_client ?? http.Client())
+    final res = await (_client ?? (_fallback ??= http.Client()))
         .post(
           Uri.parse(config.tokenUrl),
           headers: {
