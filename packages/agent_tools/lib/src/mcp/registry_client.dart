@@ -57,8 +57,21 @@ class McpRegistryClient {
 
     http.Response response;
     try {
-      response = await http.Response.fromStream(
-        await client.send(request).timeout(timeout),
+      final streamed = await client.send(request).timeout(timeout);
+      final bytes = <int>[];
+      await for (final chunk in streamed.stream.timeout(timeout)) {
+        bytes.addAll(chunk);
+        if (bytes.length > maxResponseBytes) {
+          return const McpRegistryResult(
+            ok: false,
+            error: 'respons registry melebihi batas ukuran',
+          );
+        }
+      }
+      response = http.Response.bytes(
+        bytes,
+        streamed.statusCode,
+        headers: streamed.headers,
       );
     } on TimeoutException {
       return const McpRegistryResult(

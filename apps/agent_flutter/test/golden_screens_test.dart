@@ -94,14 +94,20 @@ void main() {
     onDecide: (_, _) async {},
   );
 
+  // Relatif ke hari ini agar label umur dan grup tidak berubah seiring tanggal.
+  String ago(int days, [int minutes = 0]) => DateTime.now()
+      .subtract(Duration(days: days, minutes: minutes))
+      .toUtc()
+      .toIso8601String();
+
   Widget sessionsChild() => SessionsPage(
-    sessions: const [
+    sessions: [
       SessionSummary(
         id: 'flutter:default',
         title: 'Sesi utama',
         channel: 'desktop',
-        updatedAt: '2026-12-20T08:10:00Z',
-        createdAt: '2026-12-20T08:00:00Z',
+        updatedAt: ago(3),
+        createdAt: ago(3, 10),
         turns: 12,
         provider: 'mistral',
         model: 'mistral-large',
@@ -111,8 +117,8 @@ void main() {
         id: 'flutter:refactor',
         title: 'Refactor agent_tools',
         channel: 'desktop',
-        updatedAt: '2026-12-20T07:30:00Z',
-        createdAt: '2026-12-20T07:00:00Z',
+        updatedAt: ago(3, 40),
+        createdAt: ago(3, 70),
         turns: 6,
         provider: 'mistral',
         model: 'mistral-large',
@@ -121,8 +127,8 @@ void main() {
         id: 'flutter:arsip',
         title: 'Riset MCP eksternal',
         channel: 'desktop',
-        updatedAt: '2026-12-19T18:00:00Z',
-        createdAt: '2026-12-19T17:00:00Z',
+        updatedAt: ago(4),
+        createdAt: ago(4, 60),
         turns: 3,
         provider: 'mistral',
         model: 'mistral-large',

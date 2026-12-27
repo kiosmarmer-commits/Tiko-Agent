@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
@@ -27,6 +28,106 @@ typedef ArchiveProcessRunner =
     Future<ProcessResult> Function(String executable, List<String> args);
 
 typedef ArchiveBinaryProbe = Future<bool> Function(String binary);
+
+/// Jalankan biner arsip; proses dimatikan saat tenggat atau kuota terlampaui.
+Future<ProcessResult> runArchiveProcess(
+  String executable,
+  List<String> args, {
+  required Duration timeout,
+  String? watchDir,
+  int maxBytes = 256 * 1024 * 1024,
+}) async {
+  final process = await Process.start(executable, args);
+  await process.stdin.close();
+  final out = <int>[];
+  final err = <int>[];
+  void collect(List<int> into, List<int> chunk) {
+    if (into.length < 64 * 1024) into.addAll(chunk);
+  }
+
+  final subs = [
+    process.stdout.listen((chunk) => collect(out, chunk)),
+    process.stderr.listen((chunk) => collect(err, chunk)),
+  ];
+  final drained = Future.wait([for (final s in subs) s.asFuture<void>()]);
+  int? code;
+  final exit = process.exitCode.then((c) => code = c);
+  final watch = Stopwatch()..start();
+
+  bool overQuota() {
+    if (watchDir == null) return false;
+    var total = 0;
+    try {
+      for (final e in Directory(watchDir)
+          .listSync(recursive: true, followLinks: false)) {
+        if (e is File) total += e.lengthSync();
+      }
+    } on FileSystemException {
+      return false; // file sedang dipindah; dicek lagi di putaran berikut
+    }
+    return total > maxBytes;
+  }
+
+  Future<Never> abort(Exception reason) async {
+    process.kill(ProcessSignal.sigkill);
+    for (final s in subs) {
+      await s.cancel();
+    }
+    throw reason;
+  }
+
+  while (code == null) {
+    if (watch.elapsed >= timeout) await abort(TimeoutException('timeout'));
+    if (overQuota()) {
+      await abort(const FileSystemException('hasil ekstraksi melebihi kuota'));
+    }
+    await Future.any<void>([
+      exit,
+      Future<void>.delayed(const Duration(milliseconds: 200)),
+    ]);
+  }
+  await drained.timeout(const Duration(seconds: 2), onTimeout: () => <void>[]);
+  if (overQuota()) {
+    throw const FileSystemException('hasil ekstraksi melebihi kuota');
+  }
+  return ProcessResult(
+    process.pid,
+    code!,
+    utf8.decode(out, allowMalformed: true),
+    utf8.decode(err, allowMalformed: true),
+  );
+}
+
+/// Pindahkan hasil staging ke [dest]. Mengembalikan alasan penolakan atau null.
+String? promoteStaging(String source, String dest) {
+  bool linked(String path) => FileSystemEntity.isLinkSync(path);
+  final type = FileSystemEntity.typeSync(source, followLinks: false);
+  if (type == FileSystemEntityType.file) {
+    if (linked(dest)) return 'tujuan adalah symlink';
+    File(source).renameSync(dest);
+    return null;
+  }
+  if (type != FileSystemEntityType.directory) return 'tidak ada hasil ekstraksi';
+  final entries =
+      Directory(source).listSync(recursive: true, followLinks: false);
+  if (entries.any((e) => e is Link)) return 'arsip berisi symlink';
+  if (linked(dest)) return 'tujuan adalah symlink';
+  Directory(dest).createSync(recursive: true);
+  for (final entry in entries) {
+    var current = dest;
+    for (final part in p.split(p.relative(entry.path, from: source))) {
+      current = p.join(current, part);
+      if (linked(current)) return 'tujuan melewati symlink';
+    }
+    if (entry is Directory) {
+      Directory(current).createSync(recursive: true);
+    } else if (entry is File) {
+      Directory(p.dirname(current)).createSync(recursive: true);
+      entry.renameSync(current);
+    }
+  }
+  return null;
+}
 
 class ArchiveExternalTool implements Tool {
   const ArchiveExternalTool({
@@ -201,25 +302,48 @@ class ArchiveExternalTool implements Tool {
       );
     }
 
+    // Ekstraksi ditampung di staging berkuota sebelum dipindah ke tujuan.
+    Directory? staging;
+    var target = destResolved;
+    if (operation == 'extract' && _runner == null) {
+      final parent = Directory(p.dirname(destResolved!))
+        ..createSync(recursive: true);
+      staging = parent.createTempSync('.extract-');
+      target = p.join(staging.path, 'out');
+      if (format != 'zst') Directory(target).createSync();
+    }
+
     final argv = _buildArgv(
       binary: binary,
       format: format,
       operation: operation,
       archivePath: resolved,
-      dest: destResolved,
+      dest: target,
     );
 
+    try {
     ProcessResult result;
     try {
       if (_runner != null) {
         result = await _runner(argv.$1, argv.$2);
       } else {
-        result = await Process.run(argv.$1, argv.$2).timeout(timeout);
+        result = await runArchiveProcess(
+          argv.$1,
+          argv.$2,
+          timeout: timeout,
+          watchDir: staging?.path,
+        );
       }
     } on TimeoutException {
       return ToolResult(
         callId: '',
         content: 'error: $binary timeout setelah ${timeout.inSeconds}s',
+        isError: true,
+      );
+    } on FileSystemException catch (e) {
+      return ToolResult(
+        callId: '',
+        content: 'error: $binary dihentikan: ${e.message}',
         isError: true,
       );
     } on ProcessException catch (e) {
@@ -242,6 +366,17 @@ class ArchiveExternalTool implements Tool {
         isError: true,
       );
     }
+    if (staging != null) {
+      final problem =
+          promoteStaging(p.join(staging.path, 'out'), destResolved!);
+      if (problem != null) {
+        return ToolResult(
+          callId: '',
+          content: 'error: $problem',
+          isError: true,
+        );
+      }
+    }
     final out = '${result.stdout}'.trim();
     switch (operation) {
       case 'list':
@@ -259,6 +394,11 @@ class ArchiveExternalTool implements Tool {
           callId: '',
           content: 'create sukses: $rel → $destRel',
         );
+    }
+    } finally {
+      if (staging != null && staging.existsSync()) {
+        staging.deleteSync(recursive: true);
+      }
     }
   }
 

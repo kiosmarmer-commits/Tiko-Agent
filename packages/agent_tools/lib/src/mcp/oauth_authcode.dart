@@ -1034,8 +1034,10 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     final refresh = decoded['refresh_token'];
     if (refresh is String && refresh.isNotEmpty) _refreshToken = refresh;
     final expiresIn = decoded['expires_in'];
-    final seconds = expiresIn is int && expiresIn > 60 ? expiresIn : 300;
-    _expiresAt = _clock().add(Duration(seconds: seconds - 60));
+    final seconds = expiresIn is int && expiresIn > 0
+              ? expiresIn - (expiresIn > 600 ? 60 : expiresIn ~/ 10)
+              : 240;
+    _expiresAt = _clock().add(Duration(seconds: seconds));
     await _persist();
     return _cachedToken!;
   }

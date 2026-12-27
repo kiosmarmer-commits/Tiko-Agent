@@ -42,6 +42,12 @@ class ShellPolicy {
 
     // Opsi git ini bisa menulis file atau menjalankan program eksternal.
     if (parts.first == 'git') {
+      // -c dan sejenisnya sebelum subperintah bisa menjalankan program lain.
+      if (parts.length > 1 &&
+          parts[1].startsWith('-') &&
+          parts[1] != '--version') {
+        return 'git option not allowed: ${parts[1]}';
+      }
       for (final arg in parts.skip(1)) {
         if (_unsafeGitOption(arg)) return 'git option not allowed: $arg';
       }

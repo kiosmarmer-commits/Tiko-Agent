@@ -36,6 +36,25 @@ class ApiRequestException implements Exception {
 }
 
 /// HTTP + WebSocket API + static web UI for beginners.
+/// Batasi ukuran body request; melewati batas dibalas 413.
+Stream<List<int>> boundedRequestBody(
+  Stream<List<int>> source, {
+  int maxBytes = 16 * 1024 * 1024,
+}) {
+  var total = 0;
+  return source.map((chunk) {
+    total += chunk.length;
+    if (total > maxBytes) {
+      throw ApiRequestException(
+        413,
+        'invalid_request',
+        'body melebihi $maxBytes byte',
+      );
+    }
+    return chunk;
+  });
+}
+
 class HttpApiServer {
   HttpApiServer({
     required this.onMessage,
@@ -2371,7 +2390,7 @@ class HttpApiServer {
       }
       Map<String, dynamic> body;
       try {
-        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        final raw = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
         if (raw is! Map<String, dynamic>) {
           _error(req, 400, 'invalid_request', 'body harus JSON object');
           return;
@@ -2414,7 +2433,7 @@ class HttpApiServer {
       }
       Map<String, dynamic> body;
       try {
-        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        final raw = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
         if (raw is! Map<String, dynamic>) {
           _error(req, 400, 'invalid_request', 'body harus JSON object');
           return;
@@ -2461,7 +2480,7 @@ class HttpApiServer {
       }
       Map<String, dynamic> body;
       try {
-        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        final raw = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
         if (raw is! Map<String, dynamic>) {
           _error(req, 400, 'invalid_request', 'body harus JSON object');
           return;
@@ -2500,7 +2519,7 @@ class HttpApiServer {
       }
       Map<String, dynamic> body;
       try {
-        final raw = jsonDecode(await utf8.decoder.bind(req).join());
+        final raw = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
         if (raw is! Map<String, dynamic>) {
           _error(req, 400, 'invalid_request', 'body harus JSON object');
           return;
@@ -2735,7 +2754,7 @@ class HttpApiServer {
         _json(req, {'query': q, 'hits': hits});
       } else if (path == '/v1/sessions/delete-bulk' && req.method == 'POST') {
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final ids = [
           for (final id in (body['ids'] as List? ?? const []))
@@ -2902,7 +2921,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final title = body['title'] as String?;
         final pinned = body['pinned'] is bool ? body['pinned'] as bool : null;
@@ -2970,7 +2989,7 @@ class HttpApiServer {
         }
         Map<String, dynamic> body;
         try {
-          final decoded = jsonDecode(await utf8.decoder.bind(req).join());
+          final decoded = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
           if (decoded is! Map<String, dynamic>) {
             throw const FormatException('body harus JSON object');
           }
@@ -3024,7 +3043,7 @@ class HttpApiServer {
         Map<String, dynamic> body = <String, dynamic>{};
         if (req.method == 'POST') {
           try {
-            final raw = await utf8.decoder.bind(req).join();
+            final raw = await utf8.decoder.bind(boundedRequestBody(req)).join();
             if (raw.trim().isNotEmpty) {
               final decoded = jsonDecode(raw);
               if (decoded is! Map<String, dynamic>) {
@@ -3074,7 +3093,7 @@ class HttpApiServer {
           return;
         }
         Map<String, dynamic> body = const {};
-        final raw = await utf8.decoder.bind(req).join();
+        final raw = await utf8.decoder.bind(boundedRequestBody(req)).join();
         if (raw.trim().isNotEmpty) {
           try {
             body = jsonDecode(raw) as Map<String, dynamic>;
@@ -3161,7 +3180,7 @@ class HttpApiServer {
           return;
         }
         Map<String, dynamic> body = const {};
-        final raw = await utf8.decoder.bind(req).join();
+        final raw = await utf8.decoder.bind(boundedRequestBody(req)).join();
         if (raw.trim().isNotEmpty) {
           try {
             body = jsonDecode(raw) as Map<String, dynamic>;
@@ -3216,7 +3235,7 @@ class HttpApiServer {
         final parts = path.substring('/v1/plans/'.length).split('/');
         final id = parts.first;
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final allow = body['approve'] == true || path.endsWith('/approve');
         final actor =
@@ -3238,7 +3257,7 @@ class HttpApiServer {
       } else if (path.startsWith('/v1/approvals/') && req.method == 'POST') {
         final id = path.substring('/v1/approvals/'.length).split('/').first;
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final allow = body['approve'] == true || path.endsWith('/approve');
         final actor =
@@ -3250,7 +3269,7 @@ class HttpApiServer {
         _json(req, {'ok': ok, 'id': id, 'approve': allow});
       } else if (path == '/v1/messages' && req.method == 'POST') {
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final text = body['text'] as String? ?? '';
         final sessionKey = body['session_key'] as String? ?? 'http:default';
@@ -3323,7 +3342,7 @@ class HttpApiServer {
         // Tiko. Auth + Host allowlist + bind loopback sama dengan /v1 lain.
         Map<String, dynamic> body;
         try {
-          final decoded = jsonDecode(await utf8.decoder.bind(req).join());
+          final decoded = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
           if (decoded is! Map<String, dynamic>) {
             throw const FormatException('body harus JSON object');
           }
@@ -3575,7 +3594,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final sessionKey = body['session_key'] as String? ?? '';
         final actionId = body['action_id'] as String? ?? '';
@@ -3619,7 +3638,7 @@ class HttpApiServer {
         }
         Map<String, dynamic> body;
         try {
-          final decoded = jsonDecode(await utf8.decoder.bind(req).join());
+          final decoded = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
           if (decoded is! Map<String, dynamic>) {
             throw const FormatException('body harus JSON object');
           }
@@ -3789,7 +3808,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         _validateBotPayload(body, forCreate: true);
         final profile = await createBot!(body);
@@ -3836,7 +3855,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         _validateBotPayload(body, forCreate: false);
         final updated = await updateBot!(id, body);
@@ -3874,7 +3893,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final sessionId = body['session_id'];
         if (sessionId is! String || sessionId.trim().isEmpty) {
@@ -3932,7 +3951,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         _validateTeamPayload(body, forCreate: true);
         final doc = await createTeam!(body);
@@ -3962,7 +3981,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final runId = (body['run_id'] as String?)?.trim() ?? '';
         if (runId.isEmpty) {
@@ -3991,7 +4010,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final goal = (body['goal'] as String?)?.trim() ?? '';
         if (goal.isEmpty) {
@@ -4042,7 +4061,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         _validateTeamPayload(body, forCreate: false);
         final updated = await updateTeam!(id, body);
@@ -4118,7 +4137,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final sessionId = body['session_id'];
         final provider = body['provider'];
@@ -4171,7 +4190,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final text = body['text'];
         final voice = body['voice'];
         final model = body['model'];
@@ -4230,7 +4249,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final id = body['id'];
         if (id is! String || id.trim().isEmpty) {
           _error(req, 400, 'invalid_request', 'id wajib diisi');
@@ -4280,7 +4299,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         try {
           _json(
             req,
@@ -4373,7 +4392,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final name = body['name'];
         final allow = body['allow'];
         if (name is! String || name.trim().isEmpty) {
@@ -4411,7 +4430,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final id = body['id'];
         if (id is! String || id.trim().isEmpty) {
           _error(req, 400, 'invalid_request', 'id wajib diisi');
@@ -4447,7 +4466,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final updates = body['updates'];
         if (updates is! Map || updates.isEmpty) {
           _error(
@@ -4506,7 +4525,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final enabled = body['enabled'];
         if (enabled is! bool) {
           _error(req, 400, 'invalid_request', 'enabled wajib boolean');
@@ -4525,7 +4544,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final tool = body['tool'];
         final enabled = body['enabled'];
         if (tool is! String || tool.trim().isEmpty) {
@@ -4557,7 +4576,7 @@ class HttpApiServer {
           return;
         }
         final body = _validatePluginConsentPayload(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result = await pluginConsentSetter!(
           body['plugin'] as String,
@@ -4588,7 +4607,7 @@ class HttpApiServer {
           return;
         }
         final rule = _validateHookRulePayload(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result = await hookAddProvider!(rule);
         _json(req, {'ok': true, ...result});
@@ -4598,7 +4617,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final rawIndex = body['index'];
         if (rawIndex is! int) {
           _error(req, 400, 'invalid_request', 'index wajib integer');
@@ -4613,7 +4632,7 @@ class HttpApiServer {
         }
         final index = _parseHookIndex(path);
         final rule = _validateHookRulePayload(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result = await hookUpdateProvider!(index, rule);
         _json(req, {'ok': true, ...result});
@@ -4645,7 +4664,7 @@ class HttpApiServer {
           return;
         }
         final rule = _validateToolHookPayload(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result = await toolHookAddProvider!(rule);
         _json(req, {'ok': true, ...result});
@@ -4661,7 +4680,7 @@ class HttpApiServer {
         }
         final index = _parseToolHookIndex(path);
         final rule = _validateToolHookPayload(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result = await toolHookUpdateProvider!(index, rule);
         _json(req, {'ok': true, ...result});
@@ -4702,7 +4721,7 @@ class HttpApiServer {
           return;
         }
         final url = _validateFeedUrlPayload(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result = await feedAddHandler!(url);
         _json(req, {'ok': true, ...result});
@@ -4758,7 +4777,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         if (body.isEmpty) {
           _error(req, 400, 'invalid_request', 'body env wajib diisi');
           return;
@@ -4809,7 +4828,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final name = body['name'];
         if (name is! String || name.trim().isEmpty) {
@@ -4861,7 +4880,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final name = body['name'];
         if (name is! String || name.trim().isEmpty) {
@@ -4924,7 +4943,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final engaged = body['engaged'];
         if (engaged is! bool) {
           _error(req, 400, 'invalid_request', '"engaged" wajib boolean');
@@ -4976,7 +4995,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         try {
           _json(
             req,
@@ -5006,7 +5025,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final minReinforce = body['min_reinforce'];
         if (minReinforce != null && minReinforce is! int) {
           _error(req, 400, 'invalid_request', '"min_reinforce" harus integer');
@@ -5036,7 +5055,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final mime = body['mime'];
         final dataB64 = body['data_base64'];
         final filename = body['filename'];
@@ -5108,7 +5127,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         final action = body['action']?.toString() ?? '';
         final scope = body['scope']?.toString() ?? '';
         final actor = body['actor']?.toString() ?? 'gui';
@@ -5142,7 +5161,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         try {
           final result = await trainingBuildStarter!(
             body.cast<String, dynamic>(),
@@ -5162,7 +5181,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         try {
           final result = await trainingInduceStarter!(
             body.cast<String, dynamic>(),
@@ -5182,7 +5201,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join()) as Map? ?? const {};
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
         try {
           final result = await trainingUnlearnHandler!(
             body.cast<String, dynamic>(),
@@ -5194,7 +5213,7 @@ class HttpApiServer {
       } else if (path == '/v1/governance' ||
           path.startsWith('/v1/governance/')) {
         Future<Map<String, dynamic>> readBody() async {
-          final raw = jsonDecode(await utf8.decoder.bind(req).join());
+          final raw = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
           if (raw is! Map) {
             throw ArgumentError('body JSON object wajib');
           }
@@ -5379,7 +5398,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final filePath = _parseArtifactsPath(
           '${body['path'] ?? ''}',
@@ -5492,7 +5511,7 @@ class HttpApiServer {
         _json(req, result);
       } else if (path == '/v1/memory/curated' && req.method == 'PATCH') {
         final body = _validateMemoryCuratedPatch(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result =
             await (memoryCuratedSetProvider?.call(body) ??
@@ -5515,7 +5534,7 @@ class HttpApiServer {
         _json(req, result);
       } else if (path == '/v1/memory/layers' && req.method == 'POST') {
         final body = _validateMemoryLayerPayload(
-          jsonDecode(await utf8.decoder.bind(req).join()),
+          jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()),
         );
         final result =
             await (memoryLayerAddProvider?.call(body) ??
@@ -5590,7 +5609,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         final question = (body['question'] as String?)?.trim() ?? '';
         if (question.isEmpty) {
@@ -5664,7 +5683,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         _validateJobPayload(body, forCreate: true);
         final job = await createJob!(body);
@@ -5681,7 +5700,7 @@ class HttpApiServer {
           return;
         }
         final body =
-            jsonDecode(await utf8.decoder.bind(req).join())
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
                 as Map<String, dynamic>;
         _validateJobPayload(body, forCreate: false);
         final updated = await updateJob!(id, body);
@@ -5768,7 +5787,7 @@ class HttpApiServer {
         }
         Object? body;
         try {
-          body = jsonDecode(await utf8.decoder.bind(req).join());
+          body = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
         } on FormatException catch (e) {
           _error(req, 400, 'invalid_request', '$e');
           return;
@@ -5800,7 +5819,7 @@ class HttpApiServer {
           }
           Object? body;
           try {
-            body = jsonDecode(await utf8.decoder.bind(req).join());
+            body = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
           } on FormatException catch (e) {
             _error(req, 400, 'invalid_request', '$e');
             return;
@@ -5945,7 +5964,7 @@ class HttpApiServer {
         final deviceId = Uri.decodeComponent(parts[1]);
         Object? body;
         try {
-          body = jsonDecode(await utf8.decoder.bind(req).join());
+          body = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
         } on FormatException catch (e) {
           _error(req, 400, 'invalid_request', '$e');
           return;
@@ -6240,7 +6259,7 @@ class HttpApiServer {
     }
     Object? decoded;
     try {
-      decoded = jsonDecode(await utf8.decoder.bind(req).join());
+      decoded = jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join());
     } on FormatException {
       _a2aRpcError(req, null, -32700, 'Parse error');
       return;

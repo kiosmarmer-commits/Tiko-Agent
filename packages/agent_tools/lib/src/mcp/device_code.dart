@@ -119,7 +119,8 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
   void Function(String verificationUri, String userCode)?
       onAuthorizationRequired;
 
-  http.Client get _client => _ownedClient ?? http.Client();
+  late final http.Client _fallback = http.Client();
+  http.Client get _client => _ownedClient ?? _fallback;
 
   bool get _hasFreshToken =>
       _cachedToken != null && _clock().isBefore(_expiresAt);
@@ -252,8 +253,9 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
       final expiresIn = decoded['expires_in'];
       _expiresAt = _clock().add(
         Duration(
-          seconds:
-              expiresIn is int && expiresIn > 60 ? expiresIn - 60 : 3000,
+          seconds: expiresIn is int && expiresIn > 0
+              ? expiresIn - (expiresIn > 600 ? 60 : expiresIn ~/ 10)
+              : 3000,
         ),
       );
       return _PollGranted(accessToken);
