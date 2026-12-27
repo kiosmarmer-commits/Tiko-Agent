@@ -381,13 +381,27 @@ final class CalcFunctions {
         BigInt.from(x) ~/ BigInt.from(gcdSmall(x, y)) * BigInt.from(y),
       );
     },
-    'ncr': (a, _) {
+    'ncr': (a, ctx) {
       _need(a, 'ncr', 2, 2);
-      return Dec.fromBigInt(ncr(_asInt(a[0], 'ncr'), _asInt(a[1], 'ncr')));
+      final n = _asInt(a[0], 'ncr');
+      if (n > ctx.limits.maxFactorial) {
+        throw CalcException(
+          CalcErrorCodes.limit,
+          'ncr: n melebihi batas (maksimum ${ctx.limits.maxFactorial})',
+        );
+      }
+      return Dec.fromBigInt(ncr(n, _asInt(a[1], 'ncr')));
     },
-    'npr': (a, _) {
+    'npr': (a, ctx) {
       _need(a, 'npr', 2, 2);
-      return Dec.fromBigInt(npr(_asInt(a[0], 'npr'), _asInt(a[1], 'npr')));
+      final n = _asInt(a[0], 'npr');
+      if (n > ctx.limits.maxFactorial) {
+        throw CalcException(
+          CalcErrorCodes.limit,
+          'npr: n melebihi batas (maksimum ${ctx.limits.maxFactorial})',
+        );
+      }
+      return Dec.fromBigInt(npr(n, _asInt(a[1], 'npr')));
     },
     'mod': (a, _) {
       _need(a, 'mod', 2, 2);
