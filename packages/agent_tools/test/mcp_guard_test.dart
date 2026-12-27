@@ -99,13 +99,16 @@ void main() {
       expect(a, b);
     });
 
-    test('file korup dianggap kosong (recovery), commit menimpa', () {
-      final path = '${tmp.path}/fp.json';
-      File(path).writeAsStringSync('{korup');
-      final store = McpFingerprintStore(path);
-      expect(store.changedTools('srv', [tool('v1')]), isEmpty);
-      store.commit('srv', [tool('v1')]);
-      expect(jsonDecode(File(path).readAsStringSync()), isA<Map>());
+    test('file korup: gagal tertutup, tidak ditimpa', () {
+      final dir = Directory.systemTemp.createTempSync('fp_korup');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/fp.json';
+      File(path).writeAsStringSync('{rusak');
+      expect(
+        () => McpFingerprintStore(path).commit('s', const []),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(File(path).readAsStringSync(), '{rusak');
     });
   });
 
