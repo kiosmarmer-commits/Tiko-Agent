@@ -252,8 +252,9 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
       final expiresIn = decoded['expires_in'];
       _expiresAt = _clock().add(
         Duration(
-          seconds:
-              expiresIn is int && expiresIn > 60 ? expiresIn - 60 : 3000,
+          seconds: expiresIn is int && expiresIn > 0
+              ? expiresIn - (expiresIn > 600 ? 60 : expiresIn ~/ 10)
+              : 3000,
         ),
       );
       return _PollGranted(accessToken);
