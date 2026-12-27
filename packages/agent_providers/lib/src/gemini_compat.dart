@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
+import 'bounded_error_body.dart';
 import 'model_discovery.dart';
 
 /// Gemini generateContent adapter (paritas Hermes `gemini_adapter`).
@@ -280,7 +281,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
           .timeout(const Duration(hours: 1));
       _captureRateLimit(response.headers);
       if (response.statusCode >= 400) {
-        final errBody = await response.stream.bytesToString();
+        final errBody = await readStreamedErrorBody(response);
         yield LlmError(
           'Gemini HTTP ${response.statusCode}: $errBody',
           code: '${response.statusCode}',
