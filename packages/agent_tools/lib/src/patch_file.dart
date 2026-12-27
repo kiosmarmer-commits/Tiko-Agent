@@ -135,9 +135,16 @@ class PatchFileTool implements Tool {
       }
     }
     await file.copy(backupPath);
-    await file.writeAsString(
-      replaceAll ? text.replaceAll(old, neu) : text.replaceFirst(old, neu),
+    // Tulis ke file sementara lalu rename agar tidak pernah setengah jadi.
+    // copy() mempertahankan mode file (mis. bit executable).
+    final staged = await file.copy(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
     );
+    await staged.writeAsString(
+      replaceAll ? text.replaceAll(old, neu) : text.replaceFirst(old, neu),
+      flush: true,
+    );
+    await staged.rename(file.path);
     final summary = replaceAll
         ? 'Patched $rel ($count penggantian)'
         : 'Patched $rel';
