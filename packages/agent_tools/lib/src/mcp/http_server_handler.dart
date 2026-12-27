@@ -280,6 +280,9 @@ class McpServerRequestHandler {
     if (tool == null) {
       throw Exception('Tool not found: $name');
     }
+    if (tool.spec.risk != 'low') {
+      throw Exception('Tool $name tidak diizinkan untuk server MCP');
+    }
 
     // Execute the tool
     final ctx = ToolContext(
@@ -304,6 +307,7 @@ class McpServerRequestHandler {
   Future<Map<String, dynamic>> _handleToolsList() async {
     return {
       'tools': toolRegistry.specs
+          .where((spec) => spec.risk == 'low')
           .map(
             (spec) => {
               'name': spec.name,
