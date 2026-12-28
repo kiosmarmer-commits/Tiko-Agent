@@ -81,7 +81,8 @@ class McpOAuthXaaConfig {
 /// Sumber token leg-2 XAA — implementasi [McpOAuthTokenSource] sehingga
 /// bisa dipakai sebagai pengganti langsung client_credentials /
 /// authorization_code di konfigurasi server MCP.
-class McpOAuthXaa implements McpOAuthTokenSource {
+class McpOAuthXaa
+    implements McpOAuthTokenSource, McpClosableTokenSource {
   McpOAuthXaa(this.config, {http.Client? client, DateTime Function()? clock})
       : _client = client,
         _clock = clock;
@@ -160,6 +161,12 @@ class McpOAuthXaa implements McpOAuthTokenSource {
         ? now.add(Duration(seconds: expiresIn.toInt()))
         : null;
     return accessToken;
+  }
+
+  @override
+  void close() {
+    _fallback?.close();
+    _fallback = null;
   }
 
   @override

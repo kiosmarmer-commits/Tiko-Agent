@@ -9,6 +9,11 @@ import 'package:http/http.dart' as http;
 /// - [McpOAuthClientCredentials]: grant `client_credentials` (machine-to-machine).
 /// - [McpOAuthAuthorizationCode]: grant `authorization_code` + PKCE (login
 ///   browser, kompatibel dengan penyedia OAuth umum seperti GitHub/Notion/Google).
+/// Sumber token yang menyimpan klien HTTP sendiri dan harus ditutup.
+abstract class McpClosableTokenSource {
+  void close();
+}
+
 abstract class McpOAuthTokenSource {
   /// Returns a valid bearer token, fetching/refreshing when needed.
   Future<String> token();
