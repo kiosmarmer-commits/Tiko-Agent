@@ -68,7 +68,11 @@ class SecretStore {
 
   Future<Map<String, String>> _readAll() async {
     final f = File(path);
-    if (!await f.exists()) return {};
+    if (!await f.exists()) {
+      final backup = File('$path.bak');
+      if (!await backup.exists()) return {};
+      await backup.rename(path); // pulihkan penggantian yang terputus
+    }
     final raw = await f.readAsBytes();
     if (_hasMagic(raw)) {
       return _readV2(raw);
@@ -160,8 +164,19 @@ class SecretStore {
     try {
       await tmp.rename(target.path);
     } on FileSystemException {
-      if (await target.exists()) await target.delete();
-      await tmp.rename(target.path);
+      // File lama disisihkan dulu, baru dihapus setelah pengganti terpasang.
+      final backup = File('${target.path}.bak');
+      if (await target.exists()) {
+        if (await backup.exists()) await backup.delete();
+        await target.rename(backup.path);
+      }
+      try {
+        await tmp.rename(target.path);
+      } on FileSystemException {
+        if (await backup.exists()) await backup.rename(target.path);
+        rethrow;
+      }
+      if (await backup.exists()) await backup.delete();
     }
   }
 
