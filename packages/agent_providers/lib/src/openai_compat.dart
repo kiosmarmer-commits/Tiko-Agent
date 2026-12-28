@@ -260,6 +260,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
 
     await for (final chunk
         in response.stream
+          .timeout(streamIdleTimeout)
             .transform(utf8.decoder)
             .transform(const LineSplitter())) {
       final line = chunk.trim();

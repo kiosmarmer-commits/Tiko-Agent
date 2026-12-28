@@ -77,3 +77,6 @@ Future<String> readStreamedErrorBody(
 
   return utf8.decode(chunks.takeBytes(), allowMalformed: true);
 }
+
+/// Jeda terlama tanpa data sebelum stream model dianggap macet.
+const streamIdleTimeout = Duration(minutes: 3);
