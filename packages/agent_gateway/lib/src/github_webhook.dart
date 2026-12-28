@@ -35,6 +35,7 @@ class GitHubWebhookAdapter {
   final String sessionKey;
 
   static const maxBodyBytes = 256 * 1024;
+  final _replay = ReplayGuard();
 
   /// Tangani delivery GitHub. Selalu menutup response.
   Future<void> handle(HttpRequest req) async {
@@ -93,6 +94,10 @@ class GitHubWebhookAdapter {
       return;
     }
 
+    if (!_replay.claim(signature)) {
+      respond(200, {'ok': true, 'duplicate': true});
+      return;
+    }
     final event = req.headers.value('x-github-event') ?? 'unknown';
     final action = payload['action']?.toString() ?? '';
     if (event == 'ping') {
@@ -128,6 +133,7 @@ class GitHubWebhookAdapter {
       ));
       respond(200, {'ok': true, 'event': event, 'delivered': true});
     } catch (e) {
+      _replay.release(signature); // gagal: kiriman ulang boleh
       respond(500, {'ok': false, 'error': 'dispatch gagal: $e'});
     }
   }
