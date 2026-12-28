@@ -76,6 +76,7 @@ class CustomWebhookRegistry {
   final void Function(String type, Map<String, dynamic> data)? emit;
 
   static const maxBodyBytes = 256 * 1024;
+  final _replay = ReplayGuard();
   static const maxTextChars = 16000;
 
   /// Muat konfigurasi (fail-soft): file hilang/korup → kosong; entri tidak
@@ -168,6 +169,11 @@ class CustomWebhookRegistry {
       return;
     }
 
+    final replayKey = hmacOk ? '$id:$sig' : null;
+    if (replayKey != null && !_replay.claim(replayKey)) {
+      _json(req, 200, {'ok': true, 'duplicate': true});
+      return;
+    }
     try {
       switch (cfg.mode) {
         case 'session':
@@ -204,6 +210,10 @@ class CustomWebhookRegistry {
       }
     } catch (e) {
       _json(req, 500, {'ok': false, 'error': 'dispatch gagal: $e'});
+    } finally {
+      if (replayKey != null && req.response.statusCode != 200) {
+        _replay.release(replayKey);
+      }
     }
   }
 

@@ -211,7 +211,8 @@ bool isSafeDiscoveredUrl(String url, {required String serverUrl}) {
   return ip == null || !SsrfGuard.isPrivateOrReserved(ip);
 }
 
-class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
+class McpOAuthAuthorizationCode
+    implements McpOAuthTokenSource, McpClosableTokenSource {
   McpOAuthAuthorizationCode(
     this.config, {
     http.Client? client,
@@ -279,7 +280,8 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
   /// URL otorisasi terakhir yang dibangkitkan (untuk diagnostik/test).
   Uri? lastAuthorizeUrl;
 
-  late final http.Client _guarded = GuardedClient(
+  http.Client? _guarded;
+  http.Client _newGuarded() => GuardedClient(
     followRedirects: false,
     trustedHosts: {
       for (final url in [
@@ -293,7 +295,7 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
     },
   );
 
-  http.Client get _client => _ownedClient ?? _guarded;
+  http.Client get _client => _ownedClient ?? (_guarded ??= _newGuarded());
 
   bool get _hasFreshToken =>
       _cachedToken != null && _clock().isBefore(_expiresAt);
@@ -347,6 +349,12 @@ class McpOAuthAuthorizationCode implements McpOAuthTokenSource {
       }
     }
     return _interactiveAuthorization();
+  }
+
+  @override
+  void close() {
+    _guarded?.close();
+    _guarded = null;
   }
 
   @override

@@ -85,7 +85,8 @@ class McpOAuthDeviceCodeConfig {
 /// jeda awal dari `interval` respons device endpoint, `slow_down` menambah
 /// 5 detik, `authorization_pending` melanjutkan, `expired_token` dan
 /// `access_denied` gagal permanen.
-class McpOAuthDeviceCode implements McpOAuthTokenSource {
+class McpOAuthDeviceCode
+    implements McpOAuthTokenSource, McpClosableTokenSource {
   McpOAuthDeviceCode(
     this.config, {
     http.Client? client,
@@ -119,8 +120,8 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
   void Function(String verificationUri, String userCode)?
       onAuthorizationRequired;
 
-  late final http.Client _fallback = http.Client();
-  http.Client get _client => _ownedClient ?? _fallback;
+  http.Client? _fallback;
+  http.Client get _client => _ownedClient ?? (_fallback ??= http.Client());
 
   bool get _hasFreshToken =>
       _cachedToken != null && _clock().isBefore(_expiresAt);
@@ -137,6 +138,12 @@ class McpOAuthDeviceCode implements McpOAuthTokenSource {
     } finally {
       if (identical(_fetchingToken, fetch)) _fetchingToken = null;
     }
+  }
+
+  @override
+  void close() {
+    _fallback?.close();
+    _fallback = null;
   }
 
   @override

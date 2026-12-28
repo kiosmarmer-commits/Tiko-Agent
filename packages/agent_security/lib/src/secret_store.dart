@@ -43,32 +43,36 @@ class SecretStore {
   // Antrean per path supaya tulis bersamaan tidak saling menimpa.
   static final Map<String, Future<void>> _pendingWrites = {};
 
-  Future<void> write(String key, String value) {
+  Future<void> write(String key, String value) => _serialized(() async {
+        final all = await _readAll();
+        all[key] = value;
+        await _writeAll(all);
+      });
+
+  // read juga diantrekan karena migrasi format lama ikut menulis.
+  Future<String?> read(String key) =>
+      _serialized(() async => (await _readAll())[key]);
+
+  Future<void> delete() => _serialized(() async {
+        for (final f in [File(path), File('$path.bak')]) {
+          if (await f.exists()) await f.delete();
+        }
+      });
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
     final previous = _pendingWrites[path] ?? Future<void>.value();
-    final next = previous
-        .catchError((_) {}) // best-effort: galat lama sudah dilaporkan
-        .then((_) async {
-      final all = await _readAll();
-      all[key] = value;
-      await _writeAll(all);
-    });
-    _pendingWrites[path] = next;
+    final next = previous.then((_) => action());
+    _pendingWrites[path] = next.then<void>((_) {}, onError: (Object _) {});
     return next;
-  }
-
-  Future<String?> read(String key) async {
-    final all = await _readAll();
-    return all[key];
-  }
-
-  Future<void> delete() async {
-    final f = File(path);
-    if (await f.exists()) await f.delete();
   }
 
   Future<Map<String, String>> _readAll() async {
     final f = File(path);
-    if (!await f.exists()) return {};
+    if (!await f.exists()) {
+      final backup = File('$path.bak');
+      if (!await backup.exists()) return {};
+      await backup.rename(path); // pulihkan penggantian yang terputus
+    }
     final raw = await f.readAsBytes();
     if (_hasMagic(raw)) {
       return _readV2(raw);
@@ -160,8 +164,19 @@ class SecretStore {
     try {
       await tmp.rename(target.path);
     } on FileSystemException {
-      if (await target.exists()) await target.delete();
-      await tmp.rename(target.path);
+      // File lama disisihkan dulu, baru dihapus setelah pengganti terpasang.
+      final backup = File('${target.path}.bak');
+      if (await target.exists()) {
+        if (await backup.exists()) await backup.delete();
+        await target.rename(backup.path);
+      }
+      try {
+        await tmp.rename(target.path);
+      } on FileSystemException {
+        if (await backup.exists()) await backup.rename(target.path);
+        rethrow;
+      }
+      if (await backup.exists()) await backup.delete();
     }
   }
 

@@ -348,7 +348,20 @@ class PromptGuard {
         excerpt: _excerpt(match.group(0) ?? ''),
       ));
     }
-    return _verdict(text, findings);
+    final verdict = _verdict(text, findings);
+    if (verdict.action != GuardAction.sanitize) return verdict;
+    // Sanitize wajib menghasilkan teks bersih; kalau tidak bisa, blokir.
+    var cleaned = normalized;
+    for (final rule in _injectionRules) {
+      cleaned = cleaned.replaceAll(rule.pattern, '[REMOVED:${rule.id}]');
+    }
+    return GuardVerdict(
+      action:
+          cleaned == normalized ? GuardAction.block : GuardAction.sanitize,
+      severity: verdict.severity,
+      findings: findings,
+      sanitizedText: cleaned == normalized ? null : cleaned,
+    );
   }
 
   static List<GuardFinding> _scanRules(

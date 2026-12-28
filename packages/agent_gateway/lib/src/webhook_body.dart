@@ -77,3 +77,31 @@ Future<String> readBoundedWebhookBody(
     await subscription.cancel();
   }
 }
+
+/// Tolak kiriman bertanda tangan yang sama dalam jendela [ttl] (dalam memori).
+class ReplayGuard {
+  ReplayGuard({
+    this.ttl = const Duration(minutes: 10),
+    this.maxEntries = 10000,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final Duration ttl;
+  final int maxEntries;
+  final DateTime Function() _clock;
+  final _seen = <String, DateTime>{};
+
+  /// false bila [key] sudah pernah diklaim dan belum kedaluwarsa.
+  bool claim(String key) {
+    final now = _clock();
+    _seen.removeWhere((_, at) => now.difference(at) > ttl);
+    if (_seen.containsKey(key)) return false;
+    while (_seen.length >= maxEntries) {
+      _seen.remove(_seen.keys.first);
+    }
+    _seen[key] = now;
+    return true;
+  }
+
+  void release(String key) => _seen.remove(key);
+}

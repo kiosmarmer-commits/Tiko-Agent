@@ -688,6 +688,10 @@ class HttpMcpClient implements McpTransport, McpCapabilityServer {
     } finally {
       _ownedClient?.close();
       _ownedClient = null;
+      final source = oauth;
+      if (source is McpClosableTokenSource) {
+        (source as McpClosableTokenSource).close();
+      }
       notifications.clear();
       serverRequests.clear();
       transportErrors.clear();
