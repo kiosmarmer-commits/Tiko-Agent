@@ -429,9 +429,6 @@ jobs:
           - os: windows-latest
             platform: windows
             agentd_out: agentd.exe
-          - os: macos-latest
-            platform: macos
-            agentd_out: agentd
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
@@ -469,9 +466,6 @@ jobs:
             Windows)
               cp agentd-bundle/${{ matrix.agentd_out }} apps/agent_flutter/build/windows/x64/runner/Release/
               ;;
-            macOS)
-              cp agentd-bundle/${{ matrix.agentd_out }} apps/agent_flutter/build/macos/Build/Products/Release/agent_flutter.app/Contents/Resources/agentd
-              ;;
           esac
       - name: Upload desktop artifact (Linux)
         if: runner.os == 'Linux'
@@ -485,8 +479,45 @@ jobs:
         with:
           name: agent_flutter-windows
           path: apps/agent_flutter/build/windows/x64/runner/Release/
+  # Runner macOS GitHub memiliki kuota terbatas (job bisa ter-cancel/queued
+  # lama). Build tetap dijalankan, tetapi kegagalan tidak memblokir PR.
+  flutter-desktop-macos:
+    name: Flutter desktop build (macos)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          cache: true
+      - name: Compile bundled agentd daemon (self-contained, P2-4)
+        shell: bash
+        run: |
+          dart pub get
+          mkdir -p agentd-bundle
+          dart compile exe apps/agentd/bin/agentd.dart -o agentd-bundle/agentd
+      - name: Generate desktop platform scaffolding
+        working-directory: apps/agent_flutter
+        shell: bash
+        run: flutter create --platforms=macos --org dev.tiko .
+      - name: Build desktop app
+        working-directory: apps/agent_flutter
+        shell: bash
+        run: flutter build macos --release
+      - name: Generate build provenance attestation for agentd (SLSA)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: agentd-bundle/agentd
+      - name: Bundle agentd binary into the app artifact
+        shell: bash
+        run: cp agentd-bundle/agentd apps/agent_flutter/build/macos/Build/Products/Release/agent_flutter.app/Contents/Resources/agentd
       - name: Upload desktop artifact (macOS)
-        if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
           name: agent_flutter-macos
