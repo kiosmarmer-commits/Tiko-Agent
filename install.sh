@@ -3,25 +3,28 @@
 # Tiko-Agent — installer sekali-perintah (E5, terinspirasi installer Hermes).
 #
 # Pemakaian:
-#   bash install.sh                       # install lengkap ke ~/.local/bin
+#   bash install.sh                       # install + panduan interaktif
+#   bash install.sh --yes                 # otomatis: pasang paket pendukung, tanpa tanya
+#   bash install.sh --non-interactive     # tanpa tanya, tanpa pasang paket (CI)
 #   bash install.sh --prefix /opt/tiko    # lokasi biner kustom
 #   bash install.sh --skip-dart-install   # pakai dart yang sudah ada
-#   bash install.sh --no-path             # jangan ubah shell rc
+#   bash install.sh --no-path             # jangan ubah shell rc / buat tautan
 #
 # Yang dilakukan:
-#   1. (Opsional) Pasang Dart SDK stabil (pin 3.13.4, sama dengan CI) ke
+#   1. Cek alat pendukung (curl, unzip) dan ruang disk.
+#   2. (Opsional) Pasang Dart SDK stabil (pin 3.13.4, sama dengan CI) ke
 #      ~/.tiko/dart-sdk bila `dart` tidak ada / versinya < 3.8.
-#   2. `dart pub get` untuk seluruh workspace.
-#   3. Compile biner release: tiko, agentd (dart compile exe).
-#   4. Pasang biner ke direktori prefix (default ~/.local/bin).
-#   5. Smoke test `--help` untuk tiap biner.
-#   6. Pastikan prefix biner ada di PATH (set shell rc, kecuali --no-path).
+#   3. `dart pub get`, lalu compile biner release: tiko, agentd.
+#   4. Pasang ke prefix (default ~/.local/bin), lalu smoke test `--help`.
+#   5. Buat `tiko` langsung dikenali: tautan di folder yang sudah ada di PATH,
+#      atau daftarkan prefix ke shell rc.
+#   6. Uji sandbox (bubblewrap/docker) benar-benar jalan, bukan sekadar ada.
+#   7. Di terminal interaktif: panduan setup provider, doctor, dan chat.
 #
 # Yang TIDAK dilakukan (jujur):
-#   - Tidak memasang Flutter SDK / membangun client Flutter (apps/agent_flutter
-#     butuh Flutter 3.47.5 — lihat INSTALL.md).
-#   - Tidak mengonfigurasi provider LLM / API key — jalankan
-#     `tiko setup --provider mock` (atau ollama) setelah install.
+#   - Tidak memasang Flutter SDK / membangun client Flutter (lihat INSTALL.md).
+#   - Tidak menyimpan API key dan tidak mengaktifkan allow_host_exec.
+# Log: ~/.tiko/install.log
 # =============================================================================
 set -euo pipefail
 
@@ -29,9 +32,16 @@ REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
 DART_VERSION="3.13.4"
 DART_MIN_MAJOR=3
 DART_MIN_MINOR=8
+SYSTEM_PREFIX="${PREFIX:-}"
 PREFIX="${HOME}/.local/bin"
 SKIP_DART_INSTALL=0
 NO_PATH=0
+ASSUME_YES=0
+NON_INTERACTIVE=0
+ORIG_PATH="$PATH"
+# Termux memakai variabel PREFIX sendiri; simpan sebelum ditimpa.
+TERMUX_PREFIX=""
+[[ "$SYSTEM_PREFIX" == *com.termux* ]] && TERMUX_PREFIX="$SYSTEM_PREFIX"
 
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m  ✓\033[0m %s\n' "$*"; }
@@ -40,16 +50,85 @@ die()  { printf '\033[1;31m  ✗ %s\033[0m\n' "$*" >&2; exit 1; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --prefix) PREFIX="$2"; shift 2 ;;
+    --prefix) [[ $# -ge 2 ]] || die "--prefix butuh nilai"; PREFIX="$2"; shift 2 ;;
+    --yes|-y) ASSUME_YES=1; shift ;;
+    --non-interactive) NON_INTERACTIVE=1; shift ;;
     --skip-dart-install) SKIP_DART_INSTALL=1; shift ;;
     --no-path) NO_PATH=1; shift ;;
     --help|-h)
-      sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) die "argumen tidak dikenal: $1 (lihat --help)" ;;
   esac
 done
+
+# ---------------------------------------------------------------------------
+# 0. Interaksi, log, dan alat pendukung.
+# ---------------------------------------------------------------------------
+interactive() { [[ "$NON_INTERACTIVE" == 0 && "$ASSUME_YES" == 0 && -t 0 && -t 1 ]]; }
+
+confirm() { # confirm "pertanyaan" -> 0 bila setuju
+  [[ "$ASSUME_YES" == 1 ]] && return 0
+  interactive || return 1
+  local ans=""
+  read -r -p "  ? $1 [Y/n] " ans || return 1
+  [[ -z "$ans" || "$ans" =~ ^[Yy] ]]
+}
+
+pkg_install() { # pkg_install <paket...>
+  local sudo=()
+  if [[ -n "$TERMUX_PREFIX" ]]; then
+    pkg install -y "$@"
+    return
+  fi
+  if [[ "$(id -u)" != 0 ]]; then
+    command -v sudo >/dev/null 2>&1 || return 1
+    sudo=(sudo)
+  fi
+  if command -v apt-get >/dev/null 2>&1; then
+    ${sudo[@]+"${sudo[@]}"} apt-get update -qq &&
+      ${sudo[@]+"${sudo[@]}"} apt-get install -y "$@"
+  elif command -v dnf >/dev/null 2>&1; then
+    ${sudo[@]+"${sudo[@]}"} dnf install -y "$@"
+  elif command -v pacman >/dev/null 2>&1; then
+    ${sudo[@]+"${sudo[@]}"} pacman -S --noconfirm "$@"
+  elif command -v apk >/dev/null 2>&1; then
+    ${sudo[@]+"${sudo[@]}"} apk add "$@"
+  else
+    return 1
+  fi
+}
+
+LOG_FILE="${HOME}/.tiko/install.log"
+STEP="persiapan"
+mkdir -p "${HOME}/.tiko"
+: > "$LOG_FILE"
+trap 'rc=$?; if [[ $rc -ne 0 ]]; then
+  printf "\n  Instalasi gagal pada tahap: %s\n  Log: %s\n  Aman dijalankan ulang: bash install.sh\n" "$STEP" "$LOG_FILE" >&2
+fi' EXIT
+
+run_logged() { # jalankan, tampilkan 20 baris terakhir bila gagal
+  if ! "$@" >>"$LOG_FILE" 2>&1; then
+    tail -n 20 "$LOG_FILE" >&2
+    return 1
+  fi
+}
+
+check_tools() {
+  local missing=() t
+  for t in curl unzip; do
+    command -v "$t" >/dev/null 2>&1 || missing+=("$t")
+  done
+  if [[ ${#missing[@]} -gt 0 ]] && confirm "Pasang alat yang belum ada: ${missing[*]}?"; then
+    pkg_install "${missing[@]}" || warn "gagal memasang ${missing[*]}; memakai fallback python3"
+  fi
+  local free_kb
+  free_kb="$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')"
+  if [[ "$free_kb" =~ ^[0-9]+$ && "$free_kb" -lt 2000000 ]]; then
+    warn "ruang kosong kurang dari 2 GB; unduhan atau compile bisa gagal"
+  fi
+}
 
 # ---------------------------------------------------------------------------
 # 1. Pastikan Dart SDK memadai.
@@ -154,6 +233,32 @@ PYEOF
   ok "Dart $(dart --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1) terpasang di ${dest}/dart-sdk"
 }
 
+# Dart dari instalasi sebelumnya belum tentu ada di PATH terminal ini.
+[[ -x "${HOME}/.tiko/dart-sdk/bin/dart" ]] && export PATH="${HOME}/.tiko/dart-sdk/bin:${PATH}"
+
+STEP="cek alat"
+check_tools
+
+has_sqlite() {
+  [[ "$(uname -s)" != Linux || -n "$TERMUX_PREFIX" ]] && return 0
+  local f
+  for f in /lib/libsqlite3.so.0 /usr/lib/libsqlite3.so.0 /usr/lib64/libsqlite3.so.0 \
+    /lib/*-linux-gnu/libsqlite3.so.0 /usr/lib/*-linux-gnu/libsqlite3.so.0; do
+    [[ -e "$f" ]] && return 0
+  done
+  return 1
+}
+
+# Tanpa libsqlite3, memori agent jatuh ke penyimpanan cadangan.
+if ! has_sqlite && confirm "Pasang libsqlite3 (database memori agent)?"; then
+  if command -v apt-get >/dev/null 2>&1; then sqlite_pkg=libsqlite3-0
+  elif command -v pacman >/dev/null 2>&1; then sqlite_pkg=sqlite
+  else sqlite_pkg=sqlite-libs; fi
+  pkg_install "$sqlite_pkg" >>"$LOG_FILE" 2>&1 || warn "gagal memasang $sqlite_pkg (lihat $LOG_FILE)"
+fi
+has_sqlite || warn "libsqlite3 tidak ada: memori memakai penyimpanan cadangan (JSON)"
+
+STEP="Dart SDK"
 say "Memeriksa Dart SDK..."
 if dart_ok; then
   ok "Dart $(dart --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1) sudah ada"
@@ -167,28 +272,34 @@ fi
 # 2. Resolusi dependensi workspace.
 # ---------------------------------------------------------------------------
 cd "$REPO_ROOT"
+STEP="dependensi"
 say "dart pub get (workspace)..."
-dart pub get
+run_logged dart --suppress-analytics pub get
 ok "Dependensi ter-resolve"
 
 # ---------------------------------------------------------------------------
 # 3. Compile biner release.
 # ---------------------------------------------------------------------------
 say "Compile biner release (bisa beberapa menit)..."
+STEP="compile"
 mkdir -p build
-dart compile exe apps/tiko/bin/tiko.dart -o build/tiko >/dev/null
+run_logged dart --suppress-analytics compile exe apps/tiko/bin/tiko.dart -o build/tiko
 ok "build/tiko"
-dart compile exe apps/agentd/bin/agentd.dart -o build/agentd >/dev/null
+run_logged dart --suppress-analytics compile exe apps/agentd/bin/agentd.dart -o build/agentd
 ok "build/agentd"
 
 # ---------------------------------------------------------------------------
 # 4. Pasang ke prefix.
 # ---------------------------------------------------------------------------
 say "Memasang ke ${PREFIX}..."
+STEP="pemasangan"
 mkdir -p "$PREFIX"
+PREFIX="$(cd "$PREFIX" && pwd)"
 for b in tiko agentd; do
-  cp -f "build/$b" "${PREFIX}/$b"
-  chmod +x "${PREFIX}/$b"
+  # Salin lalu rename: aman walau biner lama sedang berjalan.
+  cp -f "build/$b" "${PREFIX}/$b.new"
+  chmod +x "${PREFIX}/$b.new"
+  mv -f "${PREFIX}/$b.new" "${PREFIX}/$b"
   ok "${PREFIX}/$b"
 done
 
@@ -216,6 +327,7 @@ run_with_timeout() {
   fi
 }
 
+STEP="smoke test"
 say "Smoke test --help (timeout 30s per biner)..."
 for b in tiko agentd; do
   run_with_timeout 30 "${PREFIX}/$b" --help >/dev/null 2>&1 ||
@@ -223,69 +335,119 @@ for b in tiko agentd; do
   ok "$b --help ok"
 done
 
-ensure_prefix_path() {
-  case ":$PATH:" in
-    *":${PREFIX}:"*)
-      ok "${PREFIX} sudah ada di PATH"
-      return
-      ;;
-  esac
-  local rc target="" stamped=0
-  export PATH="${PREFIX}:${PATH}"
-  for rc in "${HOME}/.bashrc" "${HOME}/.zshrc" "${HOME}/.profile"; do
-    if [[ -f "$rc" ]] && grep -qs "Tiko-Agent bin prefix" "$rc"; then
-      stamped=1
-    fi
-  done
-  if [[ "$stamped" == 1 ]]; then
-    ok "PATH ${PREFIX} sudah terdaftar di shell rc"
-  else
-    for rc in "${HOME}/.bashrc" "${HOME}/.zshrc" "${HOME}/.profile"; do
-      if [[ -f "$rc" ]]; then target="$rc"; break; fi
+# ---------------------------------------------------------------------------
+# 6. Buat `tiko` dikenali.
+# ---------------------------------------------------------------------------
+# PATH yang diubah di sini TIDAK berlaku di terminal pemanggil. Karena itu
+# utamakan tautan di folder yang sudah ada di PATH pengguna.
+RELOAD_HINT=""
+
+in_orig_path() { case ":${ORIG_PATH}:" in *":$1:"*) return 0 ;; *) return 1 ;; esac; }
+
+link_into_path() {
+  local dir b target ok_all
+  for dir in ${TERMUX_PREFIX:+"${TERMUX_PREFIX}/bin"} /usr/local/bin "${HOME}/bin"; do
+    in_orig_path "$dir" && [[ -d "$dir" && -w "$dir" ]] || continue
+    ok_all=1
+    for b in tiko agentd; do
+      target="${dir}/$b"
+      # Jangan timpa program lain yang bukan tautan buatan kita.
+      if [[ -e "$target" || -L "$target" ]] && [[ "$(readlink "$target" 2>/dev/null)" != "${PREFIX}/$b" ]]; then
+        ok_all=0
+      fi
     done
-    if [[ -z "$target" ]]; then
-      target="${HOME}/.bashrc"
-      : > "$target"
-    fi
-    printf '\n# Tiko-Agent bin prefix\nexport PATH="%s:$PATH"\n' "$PREFIX" >> "$target"
-    warn "PATH biner ${PREFIX} ditambahkan ke ${target}"
-    warn "Jalankan: source ${target}  (atau buka terminal baru) agar 'tiko' dikenali"
-  fi
-  case ":$PATH:" in
-    *":${PREFIX}:"*) ok "PATH sesi berjalan memuat ${PREFIX}" ;;
-    *) warn "${PREFIX} tak kena ke PATH sesi berjalan" ;;
-  esac
+    [[ "$ok_all" == 1 ]] || continue
+    for b in tiko agentd; do ln -sfn "${PREFIX}/$b" "${dir}/$b"; done
+    ok "tiko dan agentd langsung bisa dipakai (tautan di ${dir})"
+    return 0
+  done
+  return 1
 }
 
-if [[ "$NO_PATH" == 1 ]]; then
-  case ":$PATH:" in
-    *":${PREFIX}:"*) ok "${PREFIX} sudah ada di PATH" ;;
-    *) warn "--no-path: ${PREFIX} BELUM di PATH - atur sendiri: export PATH=\"${PREFIX}:\$PATH\"" ;;
+register_rc() {
+  local rc added=0 login_rc="${HOME}/.profile" line
+  line="export PATH=\"${PREFIX}:\$PATH\""
+  [[ -f "${HOME}/.bashrc" ]] || : > "${HOME}/.bashrc"
+  [[ -f "$login_rc" ]] || : > "$login_rc"
+  for rc in "${HOME}/.bashrc" "${HOME}/.zshrc" "$login_rc"; do
+    [[ -f "$rc" ]] || continue
+    if ! grep -qsF "$line" "$rc"; then
+      printf '\n# Tiko-Agent bin prefix\n%s\n' "$line" >> "$rc"
+      added=1
+    fi
+  done
+  [[ "$added" == 1 ]] && ok "PATH ${PREFIX} didaftarkan di shell rc"
+  RELOAD_HINT="source ~/.bashrc"
+  case "${SHELL:-}" in *zsh) RELOAD_HINT="source ~/.zshrc" ;; esac
+}
+
+STEP="PATH"
+if in_orig_path "$PREFIX"; then
+  ok "${PREFIX} sudah ada di PATH"
+elif [[ "$NO_PATH" == 1 ]]; then
+  warn "--no-path: ${PREFIX} BELUM di PATH - atur sendiri: export PATH=\"${PREFIX}:\$PATH\""
+elif ! link_into_path; then
+  register_rc
+fi
+export PATH="${PREFIX}:${PATH}"
+
+# ---------------------------------------------------------------------------
+# 7. Sandbox: diuji benar-benar jalan.
+# ---------------------------------------------------------------------------
+STEP="sandbox"
+bwrap_works() { command -v bwrap >/dev/null 2>&1 && bwrap --ro-bind / / true >/dev/null 2>&1; }
+docker_works() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
+
+if [[ -z "$TERMUX_PREFIX" && "$(uname -s)" == Linux ]] && ! command -v bwrap >/dev/null 2>&1 && ! docker_works; then
+  if confirm "Pasang bubblewrap agar tool shell/MCP bisa berjalan aman?"; then
+    pkg_install bubblewrap >>"$LOG_FILE" 2>&1 || warn "gagal memasang bubblewrap (lihat $LOG_FILE)"
+  fi
+fi
+
+if bwrap_works; then
+  ok "sandbox OS: bubblewrap berfungsi"
+elif docker_works; then
+  ok "sandbox OS: docker berfungsi"
+else
+  warn "sandbox OS tidak berfungsi - tool shell/script/MCP ditolak (fail-closed). Chat tetap jalan."
+  if command -v bwrap >/dev/null 2>&1; then
+    warn "  bubblewrap terpasang tetapi tidak bisa membuat sandbox di sistem ini"
+    warn "  (umum pada proot/Android dan sebagian container)."
+  else
+    warn "  Pasang bubblewrap atau Docker."
+  fi
+  warn "  Opsi berisiko: sandbox.allow_host_exec: true di agent.yaml (lihat docs/15)."
+fi
+
+# ---------------------------------------------------------------------------
+# 8. Panduan awal (hanya terminal interaktif).
+# ---------------------------------------------------------------------------
+STEP="panduan"
+TIKO="${PREFIX}/tiko"
+
+wizard() {
+  local choice=""
+  printf '\n  Pilih provider awal:\n    1) mock   - coba tanpa model (disarankan untuk tes)\n    2) ollama - model lokal\n    3) atur sendiri lewat menu (API cloud)\n    4) lewati\n'
+  read -r -p "  ? Pilihan [1] " choice || return 0
+  case "${choice:-1}" in
+    1) "$TIKO" setup --provider mock --smoke || warn "setup mock gagal" ;;
+    2) "$TIKO" setup --provider ollama || warn "setup ollama gagal (pastikan Ollama berjalan)" ;;
+    3) "$TIKO" settings || warn "menu pengaturan ditutup dengan galat" ;;
+    *) return 0 ;;
   esac
-else
-  ensure_prefix_path
+  if confirm "Periksa kesehatan (tiko doctor)?"; then
+    "$TIKO" doctor || warn "doctor melaporkan masalah (lihat di atas)"
+  fi
+  if confirm "Mulai chat sekarang?"; then
+    "$TIKO" chat || true
+  fi
+}
+
+printf '\nInstalasi selesai.\n'
+if interactive; then
+  wizard
 fi
-
-if command -v bwrap >/dev/null 2>&1; then
-  ok "sandbox OS: bubblewrap tersedia"
-elif command -v docker >/dev/null 2>&1; then
-  ok "sandbox OS: docker tersedia"
-else
-  warn "sandbox OS tidak ditemukan - tool shell/script/MCP berjalan fail-closed."
-  warn "  Aktifkan kembali: sudo apt-get install -y bubblewrap  (Debian/Ubuntu)"
-  warn "  atau pasang Docker; atau set sandbox.allow_host_exec: true di agent.yaml"
-  warn "  (opt-in risiko diemban operator - lihat docs/15)."
-fi
-
-cat <<'EOF'
-
-Instalasi selesai. Langkah berikutnya:
-
-  tiko setup --provider mock     # konfigurasi awal (tanpa LLM nyata)
-  tiko settings                  # menu pengaturan interaktif di terminal
-  tiko doctor                    # periksa kesehatan runtime
-  tiko chat                      # mulai percakapan
-
-Provider nyata (Ollama / API cloud): lihat INSTALL.md bagian konfigurasi.
-Client Flutter (opsional): lihat INSTALL.md — butuh Flutter 3.47.5.
-EOF
+printf '\nPerintah berikutnya:\n'
+[[ -n "$RELOAD_HINT" ]] && printf '  %s    # WAJIB dulu di terminal ini (atau buka terminal baru)\n' "$RELOAD_HINT"
+printf '  tiko setup --provider mock\n  tiko doctor\n  tiko chat\n'
+printf '\nProvider cloud: lihat INSTALL.md. Log instalasi: %s\n' "$LOG_FILE"
