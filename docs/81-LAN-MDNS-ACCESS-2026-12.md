@@ -54,8 +54,9 @@ trailing dot dibuang).
 - Bind non-loopback: cookie **tidak** diterbitkan kecuali
   `ui_cookie_lan: true`. Tanpa gerbang, perangkat LAN wajib memakai
   bearer token (GUI punya kolom token di settings).
-- Dengan gerbang: dashboard terbuka untuk seisi jaringan — hanya untuk
-  jaringan rumah yang dipercaya; di jaringan publik/kantor jangan aktif.
+- Dengan gerbang: cookie hanya diterbitkan melalui listener HTTPS. HTTP
+  non-loopback tetap memakai bearer token dan tidak menerbitkan cookie.
+  Aktifkan hanya pada jaringan yang dipercaya; jangan pada jaringan publik/kantor.
 
 ### 2.4 mDNS responder (pure Dart, tanpa dependency)
 
@@ -88,7 +89,8 @@ mendukung, tambahkan entri hosts manual di perangkat tersebut.
 2. Restart daemon. Log akan mencetak `mDNS: tiko.local di-announce di LAN`.
 3. Dari HP/laptop lain (Wi-Fi yang sama): buka `http://tiko.local:8787`.
 4. Masukkan bearer token (tersimpan di `data/api.token`) di settings GUI.
-   Bila `ui_cookie_lan: true`, sesi otomatis tanpa token.
+   Cookie otomatis tanpa token hanya tersedia melalui HTTPS dengan
+   `ui_cookie_lan: true`; HTTP LAN tidak menerbitkan cookie.
 5. URL tanpa port (`http://tiko.local`) butuh reverse proxy di port 80 —
    di luar Tiko (Caddy: `tiko.local { reverse_proxy 127.0.0.1:8787 }`).
 
@@ -100,8 +102,9 @@ mendukung, tambahkan entri hosts manual di perangkat tersebut.
   berlaku, tetapi permukaan serangan bertambah — aktifkan hanya di
   jaringan yang dipercaya.
 - mDNS A record tidak terautentikasi (DNS spoofing di LAN mungkin);
-  transport tetap HTTP — untuk HTTPS di LAN, pakai reverse proxy dengan
-  sertifikat (di luar scope Tiko).
+  bearer token via HTTP tetap berisiko — untuk HTTPS di LAN, pakai reverse
+  proxy dengan sertifikat (di luar scope Tiko). Cookie UI hanya diterbitkan
+  melalui listener HTTPS.
 - mDNS responder ini subset minimal: tanpa probe/konflik RFC 6762 penuh
   dan tanpa PTR/SRV (`_http._tcp`) — cukup untuk resolv nama; discovery
   layanan (muncul di daftar "printer/airplay") tidak diiklankan.
@@ -111,10 +114,11 @@ mendukung, tambahkan entri hosts manual di perangkat tersebut.
 ## 5. Test
 
 - `http_api_lan_host_test.dart` (gateway): Host tiko.local/IP LAN/loopback
-  diterima; host asing 421; default tanpa config tetap 421; cookie UI
-  diterbitkan sesuai gerbang (loopback lama, LAN butuh `ui_cookie_lan`);
-  cookie+Origin cocok lulus auth (501 provider null, bukan 401); Origin
-  asing 401; normalisasi multi-host.
+  diterima; host asing 421; default tanpa config tetap 421; HTTP LAN tidak
+  menerbitkan cookie meski `ui_cookie_lan` aktif, sedangkan loopback tetap
+  kompatibel; Origin asing 401; normalisasi multi-host.
+- `http_api_secure_cookie_test.dart` — round-trip CA lokal membuktikan
+  cookie LAN hanya diterbitkan melalui HTTPS dan memiliki atribut `Secure`.
 - `mdns_responder_test.dart`: byte-level response (flags AA, QDCOUNT,
   RDATA IPv4, loopback difilter, label tanpa compression), parse query
   (A/ANY dijawab, AAAA/PTR/hostname lain/response packet/pointer ditolak).

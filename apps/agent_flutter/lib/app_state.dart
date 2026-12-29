@@ -1266,19 +1266,11 @@ class _AgentAppState extends State<AgentApp> {
     required String base,
     required String tok,
   }) async {
-    final uri = Uri.tryParse(base);
-    final loopback = uri != null &&
-        const {'127.0.0.1', 'localhost', '::1', '[::1]'}.contains(uri.host);
-    if (uri == null ||
-        !uri.hasAuthority ||
-        uri.host.isEmpty ||
-        !const ['http', 'https'].contains(uri.scheme) ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment) {
+    final validation = validateApiBase(base);
+    if (validation.error == ApiBaseUrlError.invalid) {
       throw ArgumentError('API base URL tidak valid');
     }
-    if (uri.scheme == 'http' && !loopback) {
+    if (validation.error == ApiBaseUrlError.insecure) {
       throw ArgumentError(
         'HTTP non-loopback ditolak; gunakan HTTPS untuk daemon remote',
       );

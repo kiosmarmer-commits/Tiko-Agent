@@ -45,7 +45,18 @@ TOKEN="$(tr -d '\r\n' < ../../data/api.token)"
 flutter run --dart-define=API_TOKEN="$TOKEN" --dart-define=API_BASE=http://127.0.0.1:8787
 ```
 
-Android Emulator yang mengakses daemon pada komputer host: gunakan `API_BASE=http://10.0.2.2:8787`. Perangkat fisik memerlukan alamat server yang dapat dijangkau dan konfigurasi jaringan yang aman.
+Android Emulator yang mengakses daemon pada komputer host: gunakan `API_BASE=http://10.0.2.2:8787`; alias ini juga diterima melalui Settings pada Android. Perangkat fisik dan daemon remote lainnya memerlukan HTTPS serta konfigurasi jaringan yang aman.
+
+## Desktop
+
+Build platform desktop pada OS yang sesuai, misalnya Linux:
+
+```bash
+flutter create --platforms=linux --org dev.tiko .
+flutter build linux --release
+```
+
+Tempatkan binary `agentd` (atau `agentd.exe` di Windows) di sebelah executable aplikasi, atau di `Contents/Resources` untuk macOS. Aplikasi akan menggunakan binary tersebut tanpa membutuhkan absolute path CI. Web UI dan aplikasi native tetap terhubung ke daemon yang sama.
 
 ## Validasi
 

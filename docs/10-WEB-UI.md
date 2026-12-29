@@ -25,7 +25,7 @@ dart run apps/agentd/bin/agentd.dart --api
 
 ## 3. Sesi cookie same-origin (tanpa token)
 
-- Saat `_serveStatic` menyajikan `index.html`, respons memuat `Set-Cookie: tiko_web_session=<acak>; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`; nilai acak 32 byte per proses daemon (ganti setelah restart).
+- Saat `_serveStatic` menyajikan `index.html`, respons memuat `Set-Cookie: tiko_web_session=<acak>; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`; listener HTTPS menambahkan `Secure`. Nilai acak 32 byte per proses daemon (ganti setelah restart). Cookie LAN non-loopback hanya diterbitkan melalui HTTPS dengan `api.ui_cookie_lan: true`.
 - `_auth` menerima Bearer **atau** cookie tersebut. Permintaan yang membawa header `Origin` hanya diterima jika origin-nya loopback (`127.0.0.1`, `localhost`, `::1`) atau host bind daemon — lapis kedua di atas browser yang tidak mengirim cookie `SameSite=Strict` untuk permintaan cross-site; bind loopback + Host allowlist tetap lapis pertama. Opsi "tanpa auth di loopback" ditolak karena POST cross-site simple-request dapat melewati preflight. Token API utama tidak pernah tersimpan di cookie.
 - Alur chat: cookie → `POST /v1/auth/ticket` → ticket sekali pakai TTL 30 detik → upgrade WebSocket `/v1/stream?ticket=`.
 

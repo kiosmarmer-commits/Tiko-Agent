@@ -115,7 +115,7 @@ cd Tiko-Agent
 bash scripts/termux_setup.sh
 ```
 
-Helper `termux_setup.sh` memperbarui paket, memastikan paket `dart`, `git`, `curl`, dan menjalankan `dart pub get`. Setelahnya buat konfigurasi:
+Helper `termux_setup.sh` memperbarui paket, memastikan paket `dart`, `git`, `curl`, dan menjalankan `dart pub get`. Secara default helper menyiapkan CLI/daemon saja. Untuk membangun Web UI juga, gunakan `bash scripts/termux_setup.sh --with-web` pada environment yang sudah memiliki Flutter SDK. Setelahnya buat konfigurasi:
 
 ```bash
 dart run apps/tiko/bin/tiko.dart setup --provider mock
@@ -126,13 +126,13 @@ dart run apps/tiko/bin/tiko.dart config validate
 dart run apps/tiko/bin/tiko.dart doctor
 ```
 
-Jalankan daemon + UI:
+Jalankan daemon:
 
 ```bash
 bash scripts/run_agentd.sh
 ```
 
-Buka `http://127.0.0.1:8787/` dari browser pada perangkat yang sama. API token berada di `data/api.token`; file tersebut harus tetap privat. `termux-wake-lock` dapat membantu menjaga proses, tetapi tidak menjamin Android tidak menghentikan daemon.
+API tetap dapat digunakan tanpa Web build. Jika Web UI belum di-build, script mencetak peringatan dan `/` akan mengembalikan 404 sampai `flutter build web --release` selesai atau `WEB_ROOT` disetel. Setelah Web UI tersedia, buka `http://127.0.0.1:8787/` dari browser pada perangkat yang sama. API token berada di `data/api.token`; file tersebut harus tetap privat. `termux-wake-lock` dapat membantu menjaga proses, tetapi tidak menjamin Android tidak menghentikan daemon.
 
 ## 4. Web UI
 
@@ -157,7 +157,7 @@ TOKEN="$(tr -d '\r\n' < ../../data/api.token)"
 flutter run --dart-define=API_TOKEN="$TOKEN" --dart-define=API_BASE=http://127.0.0.1:8787
 ```
 
-Untuk Android Emulator yang mengakses daemon di komputer host, ganti base URL ke `http://10.0.2.2:8787`. Untuk perangkat fisik, gunakan alamat host yang dapat dijangkau perangkat dan jangan membuka port tanpa perlindungan.
+Untuk Android Emulator yang mengakses daemon di komputer host, ganti base URL ke `http://10.0.2.2:8787`; URL alias emulator ini juga diterima di Settings pada Android. Untuk perangkat fisik atau daemon remote lainnya, gunakan HTTPS dan alamat host yang dapat dijangkau perangkat tanpa membuka port tanpa perlindungan.
 
 Build Flutter Web:
 
@@ -169,7 +169,7 @@ flutter test
 flutter build web --release
 ```
 
-Hasil build ini menjadi satu-satunya web dashboard agentd: setelah daemon dijalankan, UI tersedia di `http://127.0.0.1:8787/` (browser terbuka otomatis) tanpa perlu memasukkan token; bila build belum ada, daemon mencetak instruksi build. Rincian di `docs/10-WEB-UI.md`.
+Hasil build ini menjadi satu-satunya web dashboard agentd: setelah daemon dijalankan, UI tersedia di `http://127.0.0.1:8787/` (browser terbuka otomatis) tanpa perlu memasukkan token; bila build belum ada, daemon mencetak instruksi build. Cookie LAN non-loopback hanya diterbitkan melalui HTTPS dengan `api.ui_cookie_lan: true`; HTTP LAN tetap memerlukan bearer token. Rincian di `docs/10-WEB-UI.md`.
 
 ## 6. Smart home dan gateway tambahan
 

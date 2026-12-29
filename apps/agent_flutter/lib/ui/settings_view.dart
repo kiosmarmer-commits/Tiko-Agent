@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../connection/api_base_validator.dart';
 import '../daemon/desktop_daemon.dart';
 import '../daemon/token_secret.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -297,26 +298,8 @@ class _SettingsViewState extends State<SettingsView> {
                     hintText: 'http://127.0.0.1:8787',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (value) {
-                    final uri = Uri.tryParse((value ?? '').trim());
-                    if (uri == null ||
-                        !uri.hasAuthority ||
-                        uri.host.isEmpty ||
-                        !const ['http', 'https'].contains(uri.scheme) ||
-                        uri.userInfo.isNotEmpty ||
-                        uri.hasQuery ||
-                        uri.hasFragment ||
-                        (uri.scheme == 'http' &&
-                            !const {
-                              '127.0.0.1',
-                              'localhost',
-                              '::1',
-                              '[::1]',
-                            }.contains(uri.host))) {
-                      return loc.invalidUrl;
-                    }
-                    return null;
-                  },
+                  validator: (value) =>
+                      validateApiBase(value ?? '').isValid ? null : loc.invalidUrl,
                 ),
                 const SizedBox(height: SimpulTheme.l),
                 TextFormField(
