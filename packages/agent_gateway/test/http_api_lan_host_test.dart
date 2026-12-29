@@ -99,7 +99,8 @@ void main() {
     expect(res.headers.value('set-cookie'), isNull);
   });
 
-  test('cookie UI diterbitkan bila uiCookieLan: true', () async {
+  test('cookie UI tidak diterbitkan via HTTP non-loopback walau gerbang aktif',
+      () async {
     final lanServer = HttpApiServer(
       onMessage: (_) async => 'ok',
       authToken: 'manager-token-0123456789abcdef',
@@ -114,7 +115,7 @@ void main() {
     addTearDown(lanServer.stop);
     final (status, res) = await getRaw(lanServer, 'tiko.local:8787', '/');
     expect(status, 200);
-    expect(res.headers.value('set-cookie'), contains('tiko_web_session='));
+    expect(res.headers.value('set-cookie'), isNull);
   });
 
   test('cookie UI tetap diterbitkan di bind loopback (perilaku lama)',
@@ -124,8 +125,7 @@ void main() {
     expect(res.headers.value('set-cookie'), contains('tiko_web_session='));
   });
 
-  test('cookie dari tiko.local + Origin cocok → API lulus auth (501 provider '
-      'null membuktikan bukan 401)', () async {
+  test('HTTP LAN tanpa cookie tidak memberi sesi otomatis', () async {
     final lanServer = HttpApiServer(
       onMessage: (_) async => 'ok',
       authToken: 'manager-token-0123456789abcdef',
@@ -139,39 +139,25 @@ void main() {
     await lanServer.start();
     addTearDown(lanServer.stop);
     final (_, index) = await getRaw(lanServer, 'tiko.local:8787', '/');
-    final cookie = index.headers.value('set-cookie')!;
-    final value = cookie.split(';').first.trim();
+    expect(index.headers.value('set-cookie'), isNull);
     final (status, _) = await getRaw(
       lanServer,
       'tiko.local:8787',
       '/v1/insights',
       headers: {
-        'cookie': value,
         'origin': 'http://tiko.local:8787',
       },
     );
-    expect(status, 501);
+    expect(status, 401);
   });
 
   test('cookie + Origin asing → 401 (Origin allowlist tetap fail-closed)',
       () async {
-    final lanServer = HttpApiServer(
-      onMessage: (_) async => 'ok',
-      authToken: 'manager-token-0123456789abcdef',
-      host: '0.0.0.0',
-      port: 0,
-      allowedHosts: const ['tiko.local'],
-      uiCookieLan: true,
-      webRoot: webRoot.path,
-      ownAddressesProvider: () async => ['192.168.1.10', '127.0.0.1'],
-    );
-    await lanServer.start();
-    addTearDown(lanServer.stop);
-    final (_, index) = await getRaw(lanServer, 'tiko.local:8787', '/');
+    final (_, index) = await getRaw(loopbackServer, 'localhost', '/');
     final cookie = index.headers.value('set-cookie')!.split(';').first.trim();
     final (status, _) = await getRaw(
-      lanServer,
-      'tiko.local:8787',
+      loopbackServer,
+      'localhost',
       '/v1/insights',
       headers: {
         'cookie': cookie,

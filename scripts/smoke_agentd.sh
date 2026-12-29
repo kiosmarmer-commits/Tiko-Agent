@@ -13,6 +13,40 @@ agentd_cmd=(dart run apps/agentd/bin/agentd.dart)
 if [[ -x build/agentd ]]; then
   agentd_cmd=(build/agentd)
 fi
+if [[ -n "${AGENTD_BIN:-}" ]]; then
+  agentd_cmd=("$AGENTD_BIN")
+fi
+if [[ -n "${TIKO_BIN:-}" ]]; then
+  tiko_cmd=("$TIKO_BIN")
+else
+  tiko_cmd=(dart run apps/tiko/bin/tiko.dart)
+fi
+
+run_with_timeout() {
+  local secs="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$@"
+    return
+  fi
+  "$@" &
+  local pid=$!
+  ( sleep "$secs" && kill "$pid" 2>/dev/null ) &
+  local watcher=$!
+  local rc=0
+  if wait "$pid"; then
+    rc=0
+  else
+    rc=$?
+  fi
+  kill "$watcher" 2>/dev/null || true
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -P "$watcher" 2>/dev/null || true
+  fi
+  wait "$watcher" 2>/dev/null || true
+  return "$rc"
+}
+
 cleanup() {
   if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
     kill -TERM "$pid" 2>/dev/null || true
@@ -28,7 +62,7 @@ cleanup() {
 trap cleanup EXIT
 
 config="$tmp/config/agent.yaml"
-timeout 180 dart run apps/tiko/bin/tiko.dart --config "$config" setup --provider mock
+run_with_timeout 180 "${tiko_cmd[@]}" --config "$config" setup --provider mock
 
 TIKO_CONFIG="$config" API_PORT="$port" API_TOKEN="$token" \
   "${agentd_cmd[@]}" --api >"$tmp/agentd.log" 2>&1 &
@@ -60,14 +94,14 @@ if command -v stat >/dev/null 2>&1 && stat -c '%a' "$tmp/data/api.token" >/dev/n
 fi
 curl --silent --show-error --fail --max-time 20 -H "$auth" "$base/v1/doctor" | grep -q '"ram"'
 curl --silent --show-error --fail --max-time 20 -H "$auth" "$base/v1/approvals" | grep -q '"approvals"'
-cli_approvals="$(timeout 120 dart run apps/tiko/bin/tiko.dart --config "$config" approvals)"
+cli_approvals="$(run_with_timeout 120 "${tiko_cmd[@]}" --config "$config" approvals)"
 printf '%s\n' "$cli_approvals" | grep -q 'tidak ada approval'
 reply="$(curl --silent --show-error --fail --max-time 20 -H "$auth" -H 'Content-Type: application/json' \
   -d '{"text":"halo","session_key":"ci:smoke","user_key":"ci"}' \
   "$base/v1/messages")"
 printf '%s\n' "$reply" | grep -qi 'mock agent'
 
-stop_result="$(timeout 120 dart run apps/tiko/bin/tiko.dart --config "$config" daemon stop)"
+stop_result="$(run_with_timeout 120 "${tiko_cmd[@]}" --config "$config" daemon stop)"
 printf '%s\n' "$stop_result" | grep -q 'stopped'
 # Bounded graceful-exit wait: an unbounded wait here previously stalled CI.
 graceful=0

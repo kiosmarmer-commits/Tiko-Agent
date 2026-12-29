@@ -106,6 +106,7 @@ void main() {
     expect(setCookie, contains('SameSite=Strict'));
     expect(setCookie, contains('Path=/'));
     expect(setCookie, contains('Max-Age=86400'));
+    expect(setCookie, isNot(contains('Secure')));
   });
 
   test('API menerima cookie sesi tanpa Bearer (dashboard tanpa token)', () async {

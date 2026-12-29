@@ -1,88 +1,241 @@
 #!/usr/bin/env bash
 # G4 (docs/39) — installer biner Tiko-Agent ala `curl | bash`:
-# unduh binary release terbaru (nama predictible ala OpenCode), verifikasi
-# SHA256, lalu pasang ke ~/.local/bin.
+# unduh binary release terbaru, verifikasi SHA256, lalu pasang ke ~/.local/bin.
 #
 # Pemakaian:
 #   curl -fsSL https://raw.githubusercontent.com/kiosmarmer-commits/Tiko-Agent/main/scripts/install.sh | bash
-#   bash install.sh [--prefix DIR] [--version TAG]
+#   bash install.sh [--prefix DIR] [--version TAG] [--verify-provenance]
 set -euo pipefail
 
 REPO="kiosmarmer-commits/Tiko-Agent"
 PREFIX="${HOME}/.local"
 VERSION="latest"
+VERIFY_PROVENANCE=0
+
+fail() {
+  printf 'GAGAL: %s\n' "$*" >&2
+  exit 1
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --prefix) PREFIX="$2"; shift 2 ;;
-    --version) VERSION="$2"; shift 2 ;;
-    *) echo "opsi tak dikenal: $1" >&2; exit 2 ;;
+    --prefix)
+      [[ $# -ge 2 ]] || fail "--prefix butuh nilai"
+      PREFIX="$2"
+      shift 2
+      ;;
+    --version)
+      [[ $# -ge 2 ]] || fail "--version butuh nilai"
+      VERSION="$2"
+      shift 2
+      ;;
+    --verify-provenance)
+      VERIFY_PROVENANCE=1
+      shift
+      ;;
+    *) fail "opsi tak dikenal: $1" ;;
   esac
 done
 
-# Deteksi platform → sufiks nama artifact release (harus cocok dengan
-# pola build di .github/workflows/release.yml: tiko-<os>-<arch>).
 os="$(uname -s)"
 arch="$(uname -m)"
 case "${os}" in
   Linux) platform_os="linux" ;;
   Darwin) platform_os="darwin" ;;
-  *) echo "OS tidak didukung: ${os}" >&2; exit 1 ;;
+  MINGW64_NT*|MSYS_NT*|CYGWIN_NT*) platform_os="windows" ;;
+  *) fail "OS tidak didukung: ${os}" ;;
 esac
 case "${arch}" in
   x86_64|amd64) platform_arch="x64" ;;
   aarch64|arm64) platform_arch="arm64" ;;
-  *) echo "Arsitektur tidak didukung: ${arch}" >&2; exit 1 ;;
+  *) fail "Arsitektur tidak didukung: ${arch}" ;;
+esac
+
+case "${platform_os}-${platform_arch}" in
+  linux-x64)
+    tiko_artifact="tiko-linux-x64"
+    agentd_artifact="agentd-linux-x64"
+    bin_ext=""
+    ;;
+  darwin-arm64)
+    tiko_artifact="tiko-darwin-arm64"
+    agentd_artifact="agentd-darwin-arm64"
+    bin_ext=""
+    ;;
+  windows-x64)
+    tiko_artifact="tiko-windows-x64.exe"
+    agentd_artifact="agentd-windows-x64.exe"
+    bin_ext=".exe"
+    ;;
+  *)
+    fail "Platform ${platform_os}-${platform_arch} belum memiliki artifact release yang didukung"
+    ;;
 esac
 
 base_url="https://github.com/${REPO}/releases"
 if [[ "${VERSION}" == "latest" ]]; then
   download_url="${base_url}/latest/download"
 else
+  [[ "${VERSION}" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]] ||
+    fail "format --version tidak valid: ${VERSION}"
   download_url="${base_url}/download/${VERSION}"
 fi
 
 bin_dir="${PREFIX}/bin"
-mkdir -p "${bin_dir}"
 tmp_dir="$(mktemp -d)"
-trap 'rm -rf "${tmp_dir}"' EXIT
+stage_dir=""
+backup_dir=""
+installed=()
+
+run_with_timeout() {
+  local secs="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$@"
+    return
+  fi
+  "$@" &
+  local pid=$!
+  ( sleep "$secs" && kill "$pid" 2>/dev/null ) &
+  local watcher=$!
+  local rc=0
+  if wait "$pid"; then
+    rc=0
+  else
+    rc=$?
+  fi
+  kill "$watcher" 2>/dev/null || true
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -P "$watcher" 2>/dev/null || true
+  fi
+  wait "$watcher" 2>/dev/null || true
+  return "$rc"
+}
+
+restore_previous() {
+  local name
+  for name in "${installed[@]}"; do
+    if [[ -f "${backup_dir}/${name}" || -L "${backup_dir}/${name}" ]]; then
+      mv -f "${backup_dir}/${name}" "${bin_dir}/${name}" || true
+    else
+      rm -f "${bin_dir}/${name}" || true
+    fi
+  done
+}
+
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  if [[ $rc -ne 0 && ${#installed[@]} -gt 0 ]]; then
+    set +e
+    restore_previous
+    set -e
+  fi
+  [[ -z "${stage_dir}" ]] || rm -rf "$stage_dir"
+  [[ -z "${backup_dir}" ]] || rm -rf "$backup_dir"
+  rm -rf "$tmp_dir"
+  exit "$rc"
+}
+trap cleanup EXIT
+
+download() {
+  local name="$1"
+  if ! curl -fsSL --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 \
+    --output "${tmp_dir}/${name}" "${download_url}/${name}"; then
+    fail "unduhan ${name} gagal"
+  fi
+}
 
 echo "Mengunduh Tiko-Agent (${platform_os}-${platform_arch}) ..."
-for name in "tiko-${platform_os}-${platform_arch}" "agentd-${platform_os}-${platform_arch}" "SHA256SUMS"; do
-  curl -fsSL "${download_url}/${name}" -o "${tmp_dir}/${name}"
+artifacts=("$tiko_artifact" "$agentd_artifact" "SHA256SUMS")
+if [[ "$VERIFY_PROVENANCE" == 1 ]]; then
+  artifacts+=(
+    "${tiko_artifact}.attestation.jsonl"
+    "${agentd_artifact}.attestation.jsonl"
+  )
+fi
+for name in "${artifacts[@]}"; do
+  download "$name"
 done
 
-# Verifikasi checksum fail-closed: SHA256SUMS wajib ada DAN berisi entri
-# untuk platform ini. Tanpa entri, instalasi dibatalkan — binary tak
-# terverifikasi tidak boleh dipasang (jangan pernah lewati verifikasi).
-if [[ ! -s "${tmp_dir}/SHA256SUMS" ]]; then
-  echo "GAGAL: SHA256SUMS tidak terunduh / kosong; instalasi dibatalkan (fail-closed)." >&2
-  exit 1
-fi
-if ! grep -q "tiko-${platform_os}-${platform_arch}" "${tmp_dir}/SHA256SUMS"; then
-  echo "GAGAL: SHA256SUMS tidak berisi entri platform ${platform_os}-${platform_arch}; instalasi dibatalkan (fail-closed)." >&2
-  exit 1
-fi
-# sha256sum tidak ada di macOS stok (namanya shasum -a 256); pilih yang ada.
+[[ -s "${tmp_dir}/SHA256SUMS" ]] || fail "SHA256SUMS tidak terunduh atau kosong"
+
 if command -v sha256sum >/dev/null 2>&1; then
-  sha_cmd="sha256sum -c"
+  sha_cmd=(sha256sum -c)
 elif command -v shasum >/dev/null 2>&1; then
-  sha_cmd="shasum -a 256 -c"
+  sha_cmd=(shasum -a 256 -c)
 else
-  echo "GAGAL: tidak ada sha256sum/shasum; instalasi dibatalkan (fail-closed)." >&2
-  exit 1
+  fail "tidak ada sha256sum/shasum; instalasi dibatalkan"
 fi
-(cd "${tmp_dir}" && grep -E "tiko-${platform_os}-${platform_arch}|agentd-${platform_os}-${platform_arch}" SHA256SUMS | $sha_cmd - >/dev/null) \
-  || { echo "Verifikasi SHA256 gagal; unduhan dibatalkan." >&2; exit 1; }
-echo "SHA256 terverifikasi."
 
-install -m 0755 "${tmp_dir}/tiko-${platform_os}-${platform_arch}" "${bin_dir}/tiko"
-install -m 0755 "${tmp_dir}/agentd-${platform_os}-${platform_arch}" "${bin_dir}/agentd" 2>/dev/null \
-  || echo "Peringatan: binary agentd tidak tersedia untuk platform ini."
+verify_file="${tmp_dir}/SHA256SUMS.verify"
+: > "$verify_file"
+for name in "$tiko_artifact" "$agentd_artifact"; do
+  entry="$(awk -v name="$name" '
+    {
+      file = $2
+      sub(/^\*/, "", file)
+      if (file == name && length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/) print $0
+    }
+  ' "${tmp_dir}/SHA256SUMS")"
+  count="$(printf '%s\n' "$entry" | awk 'NF { n++ } END { print n + 0 }')"
+  [[ "$count" == "1" ]] ||
+    fail "SHA256SUMS harus memuat satu entri exact untuk ${name}"
+  printf '%s\n' "$entry" >> "$verify_file"
+  [[ -s "${tmp_dir}/${name}" ]] || fail "binary ${name} tidak tersedia"
+done
 
-echo "Terpasang di ${bin_dir}/tiko (dan agentd bila tersedia)."
+if ! (cd "${tmp_dir}" && "${sha_cmd[@]}" SHA256SUMS.verify >/dev/null); then
+  fail "Verifikasi SHA256 gagal; unduhan dibatalkan"
+fi
+echo "SHA256 terverifikasi untuk tiko dan agentd."
+
+if [[ "$VERIFY_PROVENANCE" == 1 ]]; then
+  command -v gh >/dev/null 2>&1 ||
+    fail "--verify-provenance memerlukan GitHub CLI (gh)"
+  for name in "$tiko_artifact" "$agentd_artifact"; do
+    if ! gh attestation verify "${tmp_dir}/${name}" \
+      --repo "$REPO" \
+      --bundle "${tmp_dir}/${name}.attestation.jsonl" \
+      --signer-repo "$REPO" \
+      --signer-workflow "${REPO}/.github/workflows/release.yml"; then
+      fail "verifikasi provenance gagal untuk ${name}"
+    fi
+  done
+  echo "Provenance SLSA terverifikasi untuk tiko dan agentd."
+fi
+
+mkdir -p "$bin_dir"
+stage_dir="$(mktemp -d "${bin_dir}/.install.XXXXXX")"
+backup_dir="$(mktemp -d "${bin_dir}/.backup.XXXXXX")"
+bin_tiko="tiko${bin_ext}"
+bin_agentd="agentd${bin_ext}"
+
+cp "${tmp_dir}/${tiko_artifact}" "${stage_dir}/${bin_tiko}"
+cp "${tmp_dir}/${agentd_artifact}" "${stage_dir}/${bin_agentd}"
+chmod +x "${stage_dir}/${bin_tiko}" "${stage_dir}/${bin_agentd}"
+
+if ! run_with_timeout 30 "${stage_dir}/${bin_tiko}" version >/dev/null 2>&1; then
+  fail "smoke test tiko version gagal"
+fi
+if ! run_with_timeout 30 "${stage_dir}/${bin_agentd}" --help >/dev/null 2>&1; then
+  fail "smoke test agentd --help gagal"
+fi
+
+for name in "$bin_tiko" "$bin_agentd"; do
+  if [[ -e "${bin_dir}/${name}" || -L "${bin_dir}/${name}" ]]; then
+    cp -a "${bin_dir}/${name}" "${backup_dir}/${name}"
+  fi
+  installed+=("$name")
+  mv -f "${stage_dir}/${name}" "${bin_dir}/${name}"
+done
+
+if ! run_with_timeout 30 "${bin_dir}/${bin_tiko}" version >/dev/null 2>&1; then
+  fail "smoke test binary terpasang gagal"
+fi
+
+echo "Terpasang di ${bin_dir}/${bin_tiko} dan ${bin_dir}/${bin_agentd}."
 case ":${PATH}:" in
   *":${bin_dir}:"*) ;;
   *) echo "Catatan: tambahkan ${bin_dir} ke PATH Anda." ;;
 esac
-"${bin_dir}/tiko" version || true

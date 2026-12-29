@@ -13,6 +13,7 @@ import 'agent_api_client.dart';
 import 'asset_upload.dart';
 import 'app/app_routes.dart';
 import 'app/route_labels.dart';
+import 'connection/api_base_validator.dart';
 import 'daemon/desktop_daemon.dart';
 import 'daemon/token_secret.dart';
 import 'data/admin_event_feed.dart';
@@ -103,11 +104,17 @@ ChatLabels _chatLabels(AppLocalizations loc) => ChatLabels(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   var token = const String.fromEnvironment('API_TOKEN', defaultValue: '');
-  var base = const String.fromEnvironment('API_BASE');
+  final configuredBase = const String.fromEnvironment('API_BASE');
+  var base = configuredBase;
   if (base.isEmpty) {
     // Jalur A fase 1: saat dilayani agentd (same-origin), pakai origin
     // halaman; di luar web, fallback ke daemon loopback default.
     base = kIsWeb ? Uri.base.origin : 'http://127.0.0.1:8787';
+  }
+  if (configuredBase.isNotEmpty && !validateApiBase(configuredBase).isValid) {
+    throw ArgumentError(
+      'API_BASE tidak valid atau menggunakan HTTP non-loopback',
+    );
   }
   // Self-contained desktop bootstrap (Hermes-parity): spawn/reuse the bundled
   // agentd daemon so the app works without a manually started daemon. Falls

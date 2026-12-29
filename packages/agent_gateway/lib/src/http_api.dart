@@ -1894,7 +1894,7 @@ class HttpApiServer {
     }
     if (!requireMtls) {
       _server = await HttpServer.bind(host, port);
-      _server!.listen(_handle);
+      _server!.listen((req) => _handle(req));
     }
     // docs/82 — listener HTTPS tambahan (handler sama, event stream sama).
     if (securityContext != null && tlsPort > 0) {
@@ -1904,7 +1904,7 @@ class HttpApiServer {
         securityContext!,
         requestClientCertificate: requireMtls,
       );
-      _tlsServer!.listen(_handle);
+      _tlsServer!.listen((req) => _handle(req, secure: true));
     }
     _eventSubscription = eventStream?.listen((event) {
       // Flutter chat uses the same persisted approval ID as the admin page.
@@ -2172,11 +2172,12 @@ class HttpApiServer {
 
   /// (docs/81) Apakah cookie UI boleh diterbitkan untuk request ini:
   /// bind loopback selalu boleh (perilaku lama); bind non-loopback butuh
-  /// gerbang eksplisit [uiCookieLan] — di LAN tanpa gerbang ini, perangkat
-  /// lain tetap bisa memakai bearer token tapi tidak mendapat sesi otomatis.
-  bool _uiCookieIssuanceAllowed(HttpRequest req) {
+  /// gerbang eksplisit [uiCookieLan] dan listener HTTPS. Perangkat LAN tanpa
+  /// kedua syarat itu tetap bisa memakai bearer token tapi tidak mendapat
+  /// sesi cookie otomatis.
+  bool _uiCookieIssuanceAllowed(HttpRequest req, {bool secure = false}) {
     if (_isLoopbackBind) return true;
-    if (!uiCookieLan) return false;
+    if (!uiCookieLan || !secure) return false;
     return _hostAllowed(req);
   }
 
@@ -2203,7 +2204,7 @@ class HttpApiServer {
     return started;
   }
 
-  Future<void> _handle(HttpRequest req) async {
+  Future<void> _handle(HttpRequest req, {bool secure = false}) async {
     // docs/127 — mTLS fail-closed: tanpa sertifikat klien, request ditolak
     // sebelum host check/auth handler apa pun.
     if (requireMtls && req.certificate == null) {
@@ -2252,7 +2253,7 @@ class HttpApiServer {
 
     // Static UI (no auth for assets — local bind only)
     if (req.method == 'GET' && _isStatic(path)) {
-      await _serveStatic(req, path);
+      await _serveStatic(req, path, secure: secure);
       return;
     }
 
@@ -6076,7 +6077,11 @@ class HttpApiServer {
     }
   }
 
-  Future<void> _serveStatic(HttpRequest req, String path) async {
+  Future<void> _serveStatic(
+    HttpRequest req,
+    String path, {
+    bool secure = false,
+  }) async {
     final root = webRoot;
     if (root == null) {
       req.response.statusCode = 404;
@@ -6127,11 +6132,13 @@ class HttpApiServer {
     );
     req.response.headers.set('X-Content-Type-Options', 'nosniff');
     req.response.headers.set('Cache-Control', 'no-cache');
-    if (rel == 'index.html' && _uiCookieIssuanceAllowed(req)) {
+    if (rel == 'index.html' &&
+        _uiCookieIssuanceAllowed(req, secure: secure)) {
+      final secureAttribute = secure ? '; Secure' : '';
       req.response.headers.set(
         HttpHeaders.setCookieHeader,
         '$_uiCookieName=$_uiSecret; HttpOnly; SameSite=Strict; '
-        'Path=/; Max-Age=$_uiCookieMaxAge',
+        'Path=/; Max-Age=$_uiCookieMaxAge$secureAttribute',
       );
     }
     await req.response.addStream(file.openRead());
