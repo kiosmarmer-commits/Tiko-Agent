@@ -15,7 +15,7 @@
 #   2. (Opsional) Pasang Dart SDK stabil (pin 3.13.4, sama dengan CI) ke
 #      ~/.tiko/dart-sdk bila `dart` tidak ada / versinya < 3.8.
 #   3. `dart pub get`, lalu compile biner release: tiko, agentd.
-#   4. Pasang ke prefix (default ~/.local/bin), lalu smoke test `--help`.
+#   4. Smoke test staging dan daemon loopback, lalu pasang atomik ke prefix.
 #   5. Buat `tiko` langsung dikenali: tautan di folder yang sudah ada di PATH,
 #      atau daftarkan prefix ke shell rc.
 #   6. Uji sandbox (bubblewrap/docker) benar-benar jalan, bukan sekadar ada.
@@ -104,9 +104,36 @@ LOG_FILE="${HOME}/.tiko/install.log"
 STEP="persiapan"
 mkdir -p "${HOME}/.tiko"
 : > "$LOG_FILE"
-trap 'rc=$?; if [[ $rc -ne 0 ]]; then
-  printf "\n  Instalasi gagal pada tahap: %s\n  Log: %s\n  Aman dijalankan ulang: bash install.sh\n" "$STEP" "$LOG_FILE" >&2
-fi' EXIT
+STAGE_DIR=""
+BACKUP_DIR=""
+INSTALLED=()
+
+restore_previous() {
+  local name
+  for name in "${INSTALLED[@]}"; do
+    if [[ -f "${BACKUP_DIR}/${name}" || -L "${BACKUP_DIR}/${name}" ]]; then
+      mv -f "${BACKUP_DIR}/${name}" "${PREFIX}/${name}" || true
+    else
+      rm -f "${PREFIX}/${name}" || true
+    fi
+  done
+}
+
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  set +e
+  if [[ $rc -ne 0 && ${#INSTALLED[@]} -gt 0 ]]; then
+    restore_previous
+  fi
+  [[ -z "$STAGE_DIR" ]] || rm -rf "$STAGE_DIR"
+  [[ -z "$BACKUP_DIR" ]] || rm -rf "$BACKUP_DIR"
+  if [[ $rc -ne 0 ]]; then
+    printf "\n  Instalasi gagal pada tahap: %s\n  Log: %s\n  Aman dijalankan ulang: bash install.sh\n" "$STEP" "$LOG_FILE" >&2
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
 
 run_logged() { # jalankan, tampilkan 20 baris terakhir bila gagal
   if ! "$@" >>"$LOG_FILE" 2>&1; then
@@ -145,7 +172,7 @@ dart_ok() {
 }
 
 install_dart() {
-  local os arch url zip
+  local os arch url zip expected actual published pin_file platform_key
   case "$(uname -s)" in
     Linux) os="linux" ;;
     Darwin) os="macos" ;;
@@ -156,6 +183,11 @@ install_dart() {
     aarch64|arm64) arch="arm64" ;;
     *) die "arsitektur tidak didukung: $(uname -m)" ;;
   esac
+  platform_key="${os}-${arch}"
+  pin_file="${REPO_ROOT}/config/dart-sdk-sha256"
+  expected="$(awk -v key="$platform_key" '$1 == key { print $2 }' "$pin_file")"
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] ||
+    die "pin SHA256 untuk ${platform_key} tidak valid di ${pin_file}"
   url="https://storage.googleapis.com/dart-archive/channels/stable/release/${DART_VERSION}/sdk/dartsdk-${os}-${arch}-release.zip"
   local dest="${HOME}/.tiko"
   mkdir -p "$dest"
@@ -165,9 +197,12 @@ install_dart() {
   # Checksum SHA-256 resmi dart-archive diunduh dan diverifikasi — kunci
   # kontras dengan verify_deps.py yang menegakkan sha256 untuk deps pub.
   if command -v curl >/dev/null 2>&1; then
-    curl --fail --location --silent --show-error --output "$zip" "$url" ||
+    curl --fail --location --silent --show-error \
+      --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 \
+      --output "$zip" "$url" ||
       die "unduhan gagal (curl)"
     curl --fail --location --silent --show-error \
+      --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 \
       --output "${zip}.sha256sum" "${url}.sha256sum" ||
       die "unduhan checksum gagal — SDK tidak diverifikasi, instalasi dibatalkan"
   elif command -v python3 >/dev/null 2>&1; then
@@ -192,10 +227,10 @@ PYEOF
     die "butuh curl atau python3 untuk mengunduh Dart SDK"
   fi
 
-  say "Verifikasi checksum SHA-256..."
-  local expected actual
-  expected="$(awk '{print $1}' "${zip}.sha256sum" | head -1)"
-  [ -n "$expected" ] || die "checksum kosong — unduhan tidak terverifikasi"
+  say "Verifikasi checksum SHA-256 terhadap pin..."
+  published="$(awk 'NR == 1 { print $1 }' "${zip}.sha256sum")"
+  [[ "$published" == "$expected" ]] ||
+    die "checksum resmi tidak cocok dengan pin ${platform_key}"
   if command -v sha256sum >/dev/null 2>&1; then
     actual="$(sha256sum "$zip" | awk '{print $1}')"
   elif command -v shasum >/dev/null 2>&1; then
@@ -221,14 +256,15 @@ PYEOF
   rm -f "$zip"
 
   export PATH="${dest}/dart-sdk/bin:${PATH}"
-  # Persist ke shell rc bila belum ada.
-  local rc
-  for rc in "${HOME}/.bashrc" "${HOME}/.zshrc"; do
-    if [[ -f "$rc" ]] && ! grep -q '\.tiko/dart-sdk/bin' "$rc"; then
-      printf '\n# Tiko-Agent (Dart SDK)\nexport PATH="%s/.tiko/dart-sdk/bin:$PATH"\n' "$HOME" >> "$rc"
-      warn "PATH Dart ditambahkan ke ${rc} — buka terminal baru agar aktif"
-    fi
-  done
+  if [[ "$NO_PATH" == 0 ]]; then
+    local rc
+    for rc in "${HOME}/.bashrc" "${HOME}/.zshrc"; do
+      if [[ -f "$rc" ]] && ! grep -q '\.tiko/dart-sdk/bin' "$rc"; then
+        printf '\n# Tiko-Agent (Dart SDK)\nexport PATH="%s/.tiko/dart-sdk/bin:$PATH"\n' "$HOME" >> "$rc"
+        warn "PATH Dart ditambahkan ke ${rc} — buka terminal baru agar aktif"
+      fi
+    done
+  fi
   dart_ok || die "Dart SDK terpasang tetapi tidak memadai"
   ok "Dart $(dart --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1) terpasang di ${dest}/dart-sdk"
 }
@@ -238,6 +274,8 @@ PYEOF
 
 STEP="cek alat"
 check_tools
+command -v python3 >/dev/null 2>&1 ||
+  die "python3 diperlukan untuk verifikasi dependensi"
 
 has_sqlite() {
   [[ "$(uname -s)" != Linux || -n "$TERMUX_PREFIX" ]] && return 0
@@ -272,6 +310,13 @@ fi
 # 2. Resolusi dependensi workspace.
 # ---------------------------------------------------------------------------
 cd "$REPO_ROOT"
+STEP="supply chain"
+say "Verifikasi dependensi dan pin supply-chain..."
+command -v python3 >/dev/null 2>&1 ||
+  die "python3 diperlukan untuk verifikasi dependensi"
+run_logged python3 scripts/verify_deps.py --strict --root .
+ok "Audit supply-chain lulus"
+
 STEP="dependensi"
 say "dart pub get (workspace)..."
 run_logged dart --suppress-analytics pub get
@@ -289,50 +334,79 @@ run_logged dart --suppress-analytics compile exe apps/agentd/bin/agentd.dart -o 
 ok "build/agentd"
 
 # ---------------------------------------------------------------------------
-# 4. Pasang ke prefix.
+# 4. Staging, smoke test, dan pemasangan atomik.
 # ---------------------------------------------------------------------------
-say "Memasang ke ${PREFIX}..."
-STEP="pemasangan"
+say "Menyiapkan staging dan smoke test..."
+STEP="staging"
 mkdir -p "$PREFIX"
 PREFIX="$(cd "$PREFIX" && pwd)"
+STAGE_DIR="$(mktemp -d "${PREFIX}/.install.XXXXXX")"
+BACKUP_DIR="$(mktemp -d "${PREFIX}/.backup.XXXXXX")"
 for b in tiko agentd; do
-  # Salin lalu rename: aman walau biner lama sedang berjalan.
+  cp -f "build/$b" "${STAGE_DIR}/$b"
+  chmod +x "${STAGE_DIR}/$b"
+done
+
+run_with_timeout() {
+  local secs="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$@"
+    return
+  fi
+  "$@" &
+  local pid=$!
+  ( sleep "$secs" && kill "$pid" 2>/dev/null ) &
+  local watcher=$!
+  local rc=0
+  if wait "$pid"; then
+    rc=0
+  else
+    rc=$?
+  fi
+  kill "$watcher" 2>/dev/null || true
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -P "$watcher" 2>/dev/null || true
+  fi
+  wait "$watcher" 2>/dev/null || true
+  return "$rc"
+}
+
+STEP="smoke test"
+say "Smoke test staging --help (timeout 30s per biner)..."
+for b in tiko agentd; do
+  run_with_timeout 30 "${STAGE_DIR}/$b" --help >/dev/null 2>&1 ||
+    die "biner staging $b gagal smoke --help"
+  ok "$b staging --help ok"
+done
+
+say "Smoke test daemon loopback..."
+smoke_port="${TIKO_SMOKE_PORT:-$((20000 + $$ % 20000))}"
+run_logged env \
+  AGENTD_BIN="${STAGE_DIR}/agentd" \
+  TIKO_BIN="${STAGE_DIR}/tiko" \
+  TIKO_SMOKE_PORT="$smoke_port" \
+  bash scripts/smoke_agentd.sh
+ok "daemon loopback smoke ok"
+
+say "Memasang ke ${PREFIX}..."
+STEP="pemasangan"
+for b in tiko agentd; do
+  if [[ -e "${PREFIX}/$b" || -L "${PREFIX}/$b" ]]; then
+    cp -a "${PREFIX}/$b" "${BACKUP_DIR}/$b"
+  fi
+  INSTALLED+=("$b")
   cp -f "build/$b" "${PREFIX}/$b.new"
   chmod +x "${PREFIX}/$b.new"
   mv -f "${PREFIX}/$b.new" "${PREFIX}/$b"
   ok "${PREFIX}/$b"
 done
 
-# ---------------------------------------------------------------------------
-# 5. Smoke test.
-# ---------------------------------------------------------------------------
-run_with_timeout() {
-  local secs="$1"; shift
-  if command -v timeout >/dev/null 2>&1; then
-    timeout "$secs" "$@"
-  else
-    "$@" &
-    local pid=$!
-    ( sleep "$secs" && kill "$pid" 2>/dev/null ) &
-    local watcher=$!
-    wait "$pid"
-    local rc=$?
-    kill "$watcher" 2>/dev/null
-    # sleep anak watcher jangan ditinggal yatim.
-    if command -v pkill >/dev/null 2>&1; then
-      pkill -P "$watcher" 2>/dev/null
-    fi
-    wait "$watcher" 2>/dev/null
-    return "$rc"
-  fi
-}
-
-STEP="smoke test"
-say "Smoke test --help (timeout 30s per biner)..."
+say "Smoke test binary terpasang..."
 for b in tiko agentd; do
   run_with_timeout 30 "${PREFIX}/$b" --help >/dev/null 2>&1 ||
-    die "biner $b gagal smoke --help (exit non-zero atau timeout)"
-  ok "$b --help ok"
+    die "biner terpasang $b gagal smoke --help"
+  ok "$b terpasang --help ok"
 done
 
 # ---------------------------------------------------------------------------

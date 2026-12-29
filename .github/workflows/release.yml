@@ -10,11 +10,14 @@ permissions:
 
 jobs:
   linux:
-    name: Build linux binaries and Android APK
+    name: Build Linux binaries, Android APK, and desktop app
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.4
@@ -22,13 +25,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.5
           cache: true
 
+      - name: Install Linux desktop dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev clang cmake
+
       - name: Resolve workspace dependencies
         run: dart pub get
+
+      - name: Verify supply chain
+        run: python3 scripts/verify_deps.py --strict --root .
+
       - name: Verify tests before release
         run: dart test packages/agent_security/test packages/agent_core/test
 
@@ -47,7 +58,48 @@ jobs:
           flutter create --platforms=android --org id.kiosmarmer.tiko .
           flutter pub get
           flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk ../../dist/tiko-agent-android.apk
+
+      - name: Sign Android release APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?ANDROID_KEYSTORE_BASE64 secret is required}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD secret is required}"
+          : "${ANDROID_KEY_ALIAS:?ANDROID_KEY_ALIAS secret is required}"
+          : "${ANDROID_KEY_PASSWORD:?ANDROID_KEY_PASSWORD secret is required}"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          apksigner="$(find "$sdk_root" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          [[ -n "$apksigner" ]] || { echo "apksigner tidak ditemukan" >&2; exit 1; }
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$tmp_dir/release.jks"
+          "$apksigner" sign \
+            --ks "$tmp_dir/release.jks" \
+            --ks-pass "pass:${ANDROID_KEYSTORE_PASSWORD}" \
+            --key-pass "pass:${ANDROID_KEY_PASSWORD}" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --out dist/tiko-agent-android.apk \
+            apps/agent_flutter/build/app/outputs/flutter-apk/app-release.apk
+          "$apksigner" verify --verbose dist/tiko-agent-android.apk
+
+      - name: Build Linux desktop app
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p agentd-bundle
+          dart compile exe apps/agentd/bin/agentd.dart -o agentd-bundle/agentd
+          cd apps/agent_flutter
+          flutter create --platforms=linux --org dev.tiko .
+          flutter pub get
+          flutter build linux --release
+          cp ../../agentd-bundle/agentd build/linux/x64/release/bundle/
+          cd ../..
+          python3 -m zipfile -c dist/tiko-desktop-linux-x64.zip apps/agent_flutter/build/linux/x64/release/bundle
 
       - name: Upload dist (linux)
         uses: actions/upload-artifact@v4
@@ -57,22 +109,28 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: Build macos binaries (arm64)
+    name: Build macOS binaries and desktop app (arm64)
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          cache: true
 
       - name: Resolve workspace dependencies
         run: dart pub get
 
-      # Nama artifact mengikuti pola scripts/install.sh: <app>-darwin-<arch>.
-      # dart compile exe menarget arsitektur runner; runner macOS saat ini
-      # arm64, jadi hanya tiko-darwin-arm64 yang diproduksi (x64 butuh
-      # runner Intel yang sudah tidak tersedia di GitHub-hosted).
+      - name: Verify supply chain
+        run: python3 scripts/verify_deps.py --strict --root .
+
       - name: Compile release binaries
         run: |
           set -euo pipefail
@@ -80,6 +138,20 @@ jobs:
           dart compile exe apps/tiko/bin/tiko.dart -o dist/tiko-darwin-arm64
           dart compile exe apps/agentd/bin/agentd.dart -o dist/agentd-darwin-arm64
           dart compile exe apps/simpul/bin/simpul.dart -o dist/simpul-darwin-arm64
+
+      - name: Build macOS desktop app
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p agentd-bundle
+          dart compile exe apps/agentd/bin/agentd.dart -o agentd-bundle/agentd
+          cd apps/agent_flutter
+          flutter create --platforms=macos --org dev.tiko .
+          flutter pub get
+          flutter build macos --release
+          cp ../../agentd-bundle/agentd build/macos/Build/Products/Release/agent_flutter.app/Contents/Resources/agentd
+          cd ../..
+          python3 -m zipfile -c dist/tiko-desktop-macos-arm64.zip apps/agent_flutter/build/macos/Build/Products/Release/agent_flutter.app
 
       - name: Upload dist (macos)
         uses: actions/upload-artifact@v4
@@ -89,17 +161,27 @@ jobs:
           if-no-files-found: error
 
   windows:
-    name: Build windows binaries (x64)
+    name: Build Windows binaries and desktop app (x64)
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          cache: true
 
       - name: Resolve workspace dependencies
         run: dart pub get
+
+      - name: Verify supply chain
+        run: python3 scripts/verify_deps.py --strict --root .
 
       - name: Compile release binaries
         shell: bash
@@ -110,6 +192,20 @@ jobs:
           dart compile exe apps/agentd/bin/agentd.dart -o dist/agentd-windows-x64.exe
           dart compile exe apps/simpul/bin/simpul.dart -o dist/simpul-windows-x64.exe
 
+      - name: Build Windows desktop app
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p agentd-bundle
+          dart compile exe apps/agentd/bin/agentd.dart -o agentd-bundle/agentd.exe
+          cd apps/agent_flutter
+          flutter create --platforms=windows --org dev.tiko .
+          flutter pub get
+          flutter build windows --release
+          cp ../../agentd-bundle/agentd.exe build/windows/x64/runner/Release/agentd.exe
+          cd ../..
+          python -m zipfile -c dist/tiko-desktop-windows-x64.zip apps/agent_flutter/build/windows/x64/runner/Release
+
       - name: Upload dist (windows)
         uses: actions/upload-artifact@v4
         with:
@@ -118,20 +214,28 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Create GitHub release
+    name: Validate and create GitHub release
     needs: [linux, macos, windows]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
       - name: Collect build artifacts
         uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+
+      - name: Validate release manifest and generate checksums
+        run: python3 scripts/release_manifest.py --dist dist --write-sums
 
       - name: Generate build provenance attestations (SLSA)
         uses: actions/attest-build-provenance@v2
@@ -147,13 +251,56 @@ jobs:
             dist/agentd-windows-x64.exe
             dist/simpul-windows-x64.exe
             dist/tiko-agent-android.apk
+            dist/tiko-desktop-linux-x64.zip
+            dist/tiko-desktop-macos-arm64.zip
+            dist/tiko-desktop-windows-x64.zip
+
+      - name: Download attestation bundles
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          artifacts=(
+            tiko-linux-x64
+            agentd-linux-x64
+            simpul-linux-x64
+            tiko-darwin-arm64
+            agentd-darwin-arm64
+            simpul-darwin-arm64
+            tiko-windows-x64.exe
+            agentd-windows-x64.exe
+            simpul-windows-x64.exe
+            tiko-agent-android.apk
+            tiko-desktop-linux-x64.zip
+            tiko-desktop-macos-arm64.zip
+            tiko-desktop-windows-x64.zip
+          )
+          for artifact in "${artifacts[@]}"; do
+            tmp_dir="$(mktemp -d)"
+            downloaded=0
+            for attempt in 1 2 3 4 5; do
+              if (cd "$tmp_dir" && gh attestation download "${GITHUB_WORKSPACE}/dist/${artifact}" --repo "${GITHUB_REPOSITORY}"); then
+                downloaded=1
+                break
+              fi
+              sleep 5
+            done
+            [[ "$downloaded" == 1 ]] || { echo "attestation tidak tersedia untuk ${artifact}" >&2; exit 1; }
+            bundle="$(find "$tmp_dir" -maxdepth 1 -type f -name '*.jsonl' -print -quit)"
+            [[ -n "$bundle" ]] || { echo "bundle attestation kosong untuk ${artifact}" >&2; exit 1; }
+            cp "$bundle" "dist/${artifact}.attestation.jsonl"
+            rm -rf "$tmp_dir"
+          done
+
+      - name: Regenerate checksums with attestation bundles
+        run: python3 scripts/release_manifest.py --dist dist --write-sums
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sha256sum dist/* > dist/SHA256SUMS
           gh release create "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${GITHUB_REF_NAME}" \

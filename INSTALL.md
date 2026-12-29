@@ -23,8 +23,8 @@ bash install.sh --help                   # daftar lengkap
 
 Yang dilakukan installer: pasang Dart SDK stabil (pin 3.13.4, sama dengan CI)
 ke `~/.tiko/dart-sdk` bila `dart` tidak ada/terlalu tua, `dart pub get`,
-compile `tiko`/`agentd` ke `build/`, pasang ke prefix, smoke
-test `--help`, dan memastikan prefix biner ada di PATH (set shell rc;
+compile `tiko`/`agentd` ke `build/`, smoke test staging dan daemon
+loopback, pasang atomik ke prefix, lalu pastikan prefix biner ada di PATH (set shell rc;
 lewati dengan `--no-path`). Bila `tiko: command not found` muncul setelah
 install, jalankan `source ~/.bashrc` (atau buka terminal baru) — installer
 telah menambahkan `export PATH="$HOME/.local/bin:$PATH"` ke shell rc.
@@ -37,9 +37,26 @@ memilih tipe provider, lalu menyimpan config + `gateway.env` (permission 600)
 dengan konfirmasi timpa bila config sudah ada. `gateway.env` dimuat otomatis
 oleh runtime/daemon saat start (variabel yang sudah ada di shell tetap menang).
 
+## 0a. Binary release dan provenance
+
+Installer release selalu mewajibkan checksum yang exact untuk `tiko` dan
+`agentd`. Untuk memverifikasi provenance SLSA juga, gunakan GitHub CLI dan
+flag eksplisit:
+
+```bash
+bash scripts/install.sh --verify-provenance
+```
+
+Release Android membutuhkan secret CI `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, dan `ANDROID_KEY_PASSWORD`.
+Secret tidak boleh ditulis ke repository atau dicetak di log. Workflow release
+akan gagal jika signing tidak tersedia, bukan mempublikasikan APK tanpa
+signature.
+
 ## 1. Persyaratan
 
 - Git.
+- Python 3 untuk audit supply-chain pada installer.
 - Dart SDK minimal sesuai constraint root `pubspec.yaml`: `^3.8.0`. CI snapshot memakai Dart 3.13.4.
 - Client Flutter (`apps/agent_flutter`) butuh Dart `^3.11.0` (karena `shared_preferences
   2.5.6`) — praktisnya Flutter 3.47.5 atau lebih baru, sama dengan snapshot CI.

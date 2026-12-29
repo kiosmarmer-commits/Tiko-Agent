@@ -33,6 +33,12 @@ jobs:
           set -euo pipefail
           for script in scripts/*.sh; do bash -n "$script"; done
           python3 -m compileall -q scripts tools/mock_mcp_server
+      - name: Test release installer with offline fixtures
+        run: python3 scripts/test_installers.py -v
+      - name: Test root installer with offline fixtures
+        run: python3 scripts/test_root_installer.py -v
+      - name: Test release artifact manifest
+        run: python3 scripts/test_release_manifest.py -v
       - name: Resolve workspace dependencies
         run: dart pub get
       - name: Audit empty-catch (A8)

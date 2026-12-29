@@ -97,6 +97,10 @@ wajib.
   5 rekomendasi riset 56 proyek GitHub — 4 lainnya terverifikasi sudah
   implemented (docs/85 §1).
 
+### Fixed
+
+- **Hardening installer dan release (step 1–4)**: installer release kini mewajibkan checksum exact untuk `tiko` dan `agentd`, mendukung verifikasi provenance SLSA opsional, serta menolak artifact/platform yang tidak lengkap. Release workflow memvalidasi manifest, membundel desktop, menandatangani APK Android, dan menerbitkan checksum serta attestation. Root installer menghormati `--no-path`, memakai timeout unduhan, smoke test staging/daemon, rollback binary, pin SHA-256 Dart SDK, dan audit dependensi strict sebelum compile.
+
 ### Removed
 
 - **Hapus `POST /v1/confirm`** (tindak lanjut docs/75): endpoint legacy
