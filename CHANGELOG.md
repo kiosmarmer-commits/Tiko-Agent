@@ -13,6 +13,12 @@ wajib.
 
 ### Added
 
+- **Ganti provider default langsung dari GUI (GUI-P3)**: Provider Manager kini
+  memiliki tombol "Jadikan provider default" pada setiap provider non-default.
+  Tombol memanggil endpoint baru `POST /v1/providers/config/default` yang
+  menulis `providers.default_chat` secara atomik dengan revisi (target harus
+  terdefinisi dan enabled), lalu UI mencoba hot-reload agar berlaku tanpa
+  restart. Selector provider/model per-sesi di header chat tetap tersedia.
 - **Production readiness: durable run fail-closed dan OTLP retry**: store agentic yang corrupt atau gagal ditulis tidak lagi menghasilkan status run palsu; resume/replay langsung ditolak saat state tidak persisten. Exporter OTLP kini memakai retry terbatas, antrian bounded, validasi HTTP status, dan counter kesehatan melalui `GET /v1/insights`. Chat mid-loop resume, live production eval/staging, governance formal, dan physical-device QA tetap menjadi batas yang dicatat dengan jujur.
 - **Agentic reliability, console, dan guardrails (docs/132)**: run/checkpoint/trace/guardrail/evaluation disimpan atomik, plan-execute dapat di-resume tanpa plan ulang, chat dapat di-replay dengan linkage `replay_of`, endpoint `/v1/agentic/runs*` serta console **Runs** menampilkan observability, dan pipeline input/output/tool/permission mencatat keputusan tanpa raw payload. Governance evaluation ikut dimirror; Flutter verification untuk perubahan ini tetap host-only.
 - **Smart-home real-time, approval, dan automasi perangkat (docs/131)**: REST execute kini memakai approval broker yang sama, event Home Assistant/eWeLink dan polling fallback dinormalisasi ke runtime/Flutter, GUI memiliki detail/full state yang disamarkan serta quick control, dan rule durable mendukung trigger perangkat/cron untuk notifikasi, AI, atau command perangkat. Endpoint automasi CRUD/run dan tes integrasi/widget ditambahkan; QA kredensial/provider nyata tetap host-only.
@@ -99,6 +105,14 @@ wajib.
 
 ### Fixed
 
+- **Validasi API key provider lokal dan error simpan GUI**: provider dengan
+  `base_url` loopback/private (Ollama/LM Studio lokal, `openai_compat`
+  tanpa autentikasi) tidak lagi ditolak saat disimpan karena "butuh API
+  key". Null-assertion di `app_state` saat simpan konfigurasi provider
+  dihapus agar error daemon yang sebenarnya ditampilkan ke user, bukan
+  pesan "Null check operator used on a null value". Empat test manager
+  ditambahkan; file l10n generated diperbarui manual karena Flutter SDK
+  host tidak tersedia di lingkungan build.
 - **Hardening installer dan release (step 1–4)**: installer release kini mewajibkan checksum exact untuk `tiko` dan `agentd`, mendukung verifikasi provenance SLSA opsional, serta menolak artifact/platform yang tidak lengkap. Release workflow memvalidasi manifest, membundel desktop, menandatangani APK Android, dan menerbitkan checksum serta attestation. Root installer menghormati `--no-path`, memakai timeout unduhan, smoke test staging/daemon, rollback binary, pin SHA-256 Dart SDK, dan audit dependensi strict sebelum compile.
 - **Setup platform, validasi koneksi, dan cookie HTTPS (step 5–7)**: Termux memisahkan CLI/API dari build Web opsional, desktop CI tidak menyematkan path workspace, validator API base URL digunakan bersama oleh startup/Settings/state dengan pengecualian emulator Android, dan cookie LAN non-loopback hanya diterbitkan melalui HTTPS dengan atribut `Secure`.
 

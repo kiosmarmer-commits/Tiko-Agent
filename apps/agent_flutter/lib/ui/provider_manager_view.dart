@@ -30,6 +30,7 @@ class ProviderManagerPage extends StatefulWidget {
     this.onSetSessionProvider,
     this.loadProviderConfig,
     this.onUpsertProviderConfig,
+    this.onSetDefaultProvider,
     this.onDeleteProviderConfig,
     this.onTestProvider,
     this.onReloadProviders,
@@ -51,6 +52,10 @@ class ProviderManagerPage extends StatefulWidget {
   final Future<ProviderConfigSnapshot?> Function()? loadProviderConfig;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   onUpsertProviderConfig;
+  /// Jadikan entry sebagai `providers.default_chat` (GUI-P3). Null → tombol
+  /// jadikan-default disembunyikan (daemon lama).
+  final Future<Map<String, dynamic>> Function(String id)?
+  onSetDefaultProvider;
   final Future<Map<String, dynamic>> Function(String id)?
   onDeleteProviderConfig;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
@@ -135,6 +140,34 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     } catch (e) {
       if (!mounted) return;
       showStatusSnack(context, ok: false, message: '$e');
+    }
+  }
+
+  /// Jadikan provider sebagai default_chat. Tersimpan via daemon lalu dicoba
+  /// hot-reload; bila reload gagal, perubahan tetap tersimpan (restart needed).
+  Future<void> _setDefault(ProviderConfigEntry entry) async {
+    final loc = locOf(context);
+    final setter = widget.onSetDefaultProvider;
+    if (setter == null) return;
+    try {
+      await setter(entry.id);
+      await _reloadConfig();
+      final hotApplied = await _tryHotReload();
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: true,
+        message: hotApplied
+            ? loc.providerDefaultSetOk(entry.id)
+            : loc.providerDefaultSetRestart(entry.id),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.providerDefaultSetFailed('$e'),
+      );
     }
   }
 
@@ -314,6 +347,16 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ),
+                        if (entry.id != config.defaultId &&
+                            widget.onSetDefaultProvider != null)
+                          IconButton(
+                            key: Key(
+                              'provider-config-set-default-${entry.id}',
+                            ),
+                            tooltip: loc.providerSetDefaultTooltip,
+                            onPressed: () => _setDefault(entry),
+                            icon: const Icon(Icons.star_border, size: 18),
                           ),
                         IconButton(
                           tooltip: loc.providerConfigEditTooltip,

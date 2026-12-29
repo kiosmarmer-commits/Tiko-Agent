@@ -644,6 +644,15 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> setDefaultProvider(String id) async {
+    final res = await _http
+        .post(_u('/v1/providers/config/default'),
+            headers: _headers, body: jsonEncode({'id': id}))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'set default provider');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> deleteProviderConfig(String id) async {
     final res = await _http
         .delete(_u('/v1/providers/config/${Uri.encodeComponent(id)}'),

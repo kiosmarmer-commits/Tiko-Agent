@@ -6115,6 +6115,30 @@ abstract class AppLocalizations {
   /// **'Hapus provider'**
   String get providerConfigDeleteTooltip;
 
+  /// No description provided for @providerSetDefaultTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Jadikan provider default'**
+  String get providerSetDefaultTooltip;
+
+  /// No description provided for @providerDefaultSetOk.
+  ///
+  /// In id, this message translates to:
+  /// **'{id} sekarang jadi provider default.'**
+  String providerDefaultSetOk(String id);
+
+  /// No description provided for @providerDefaultSetRestart.
+  ///
+  /// In id, this message translates to:
+  /// **'{id} tersimpan sebagai provider default. Restart daemon agar aktif.'**
+  String providerDefaultSetRestart(String id);
+
+  /// No description provided for @providerDefaultSetFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengatur provider default: {error}'**
+  String providerDefaultSetFailed(String error);
+
   /// No description provided for @providerConfigSaved.
   ///
   /// In id, this message translates to:

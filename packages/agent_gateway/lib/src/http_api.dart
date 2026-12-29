@@ -144,6 +144,7 @@ class HttpApiServer {
     this.providerConfigProvider,
     this.providerConfigWriter,
     this.providerConfigDeleter,
+    this.providerDefaultWriter,
     this.providerTestHandler,
     this.providerPresetsProvider,
     this.providerReloadHandler,
@@ -1565,6 +1566,8 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerConfigWriter;
   final Future<Map<String, dynamic>> Function(String id)? providerConfigDeleter;
+  final Future<Map<String, dynamic>> Function(String id)?
+  providerDefaultWriter;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerTestHandler;
   final Future<Map<String, dynamic>> Function()? providerPresetsProvider;
@@ -4261,6 +4264,32 @@ class HttpApiServer {
             req,
             await providerConfigWriter!(Map<String, dynamic>.from(body)),
           );
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
+      } else if (path == '/v1/providers/config/default' &&
+          req.method == 'POST') {
+        // Jadikan provider sebagai default_chat (GUI-P3). Callback null → 501.
+        if (providerDefaultWriter == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
+        final id = body['id'];
+        if (id is! String || id.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'id wajib diisi');
+          return;
+        }
+        try {
+          _json(req, await providerDefaultWriter!(id));
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {

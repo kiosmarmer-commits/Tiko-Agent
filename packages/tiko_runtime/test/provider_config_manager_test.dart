@@ -179,4 +179,54 @@ security:
 
     await server.close(force: true);
   });
+
+  test('upsert openai_compat base_url lokal tanpa API key diterima', () async {
+    final result = await manager.upsert({
+      'id': 'ollama_local',
+      'type': 'openai_compat',
+      'base_url': 'http://127.0.0.1:11434/v1',
+      'model': 'qwen2.5:3b',
+    });
+    expect(result['ok'], isTrue);
+    final (_, issues) = TikoConfig.load(configPath);
+    expect(issues.where((i) => i.fatal), isEmpty, reason: '$issues');
+  });
+
+  test('upsert openai_compat base_url publik tanpa API key ditolak', () async {
+    await expectLater(
+      manager.upsert({
+        'id': 'openai-custom',
+        'type': 'openai_compat',
+        'base_url': 'https://api.openai.com/v1',
+      }),
+      throwsArgumentError,
+    );
+  });
+
+  test('setDefault mengubah default_chat dan config tetap valid', () async {
+    await manager.upsert({
+      'id': 'ollama_local',
+      'type': 'openai_compat',
+      'base_url': 'http://127.0.0.1:11434/v1',
+    });
+    final result = await manager.setDefault('ollama_local');
+    expect(result['ok'], isTrue);
+    expect(manager.snapshot()['default'], 'ollama_local');
+    final (_, issues) = TikoConfig.load(configPath);
+    expect(issues.where((i) => i.fatal), isEmpty, reason: '$issues');
+  });
+
+  test('setDefault menolak provider tidak ada atau disabled', () async {
+    await expectLater(manager.setDefault('tidak-ada'), throwsStateError);
+    await manager.upsert({
+      'id': 'ollama_local',
+      'type': 'openai_compat',
+      'base_url': 'http://127.0.0.1:11434/v1',
+      'enabled': false,
+    });
+    await expectLater(
+      manager.setDefault('ollama_local'),
+      throwsStateError,
+    );
+  });
 }

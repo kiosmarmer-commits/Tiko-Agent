@@ -74,6 +74,7 @@ abstract class AgentRepository {
   /// daemon + probe koneksi. Payload heterogen (upsert/test) → Map.
   Future<ProviderConfigSnapshot> providerConfig();
   Future<Map<String, dynamic>> upsertProviderConfig(Map<String, dynamic> body);
+  Future<Map<String, dynamic>> setDefaultProvider(String id);
   Future<Map<String, dynamic>> deleteProviderConfig(String id);
   Future<Map<String, dynamic>> testProviderConnection(
     Map<String, dynamic> body,
@@ -677,6 +678,10 @@ class HttpAgentRepository implements AgentRepository {
     Map<String, dynamic> body,
   ) =>
       _guard(() => _client.upsertProviderConfig(body));
+
+  @override
+  Future<Map<String, dynamic>> setDefaultProvider(String id) =>
+      _guard(() => _client.setDefaultProvider(id));
 
   @override
   Future<Map<String, dynamic>> deleteProviderConfig(String id) =>

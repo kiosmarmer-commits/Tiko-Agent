@@ -120,9 +120,16 @@ class ProviderConfigManager {
       }
     }
 
-    final needsKey = !_noKeyTypes.contains(type);
+    final existingEntry = _readChatMap()[id];
+    final effectiveBaseUrl = baseUrlRaw.isNotEmpty
+        ? baseUrlRaw
+        : (existingEntry is Map ? '${existingEntry['base_url'] ?? ''}' : '');
+    // Provider dengan base_url loopback/private (Ollama/LM Studio lokal)
+    // tidak wajib API key — banyak endpoint lokal memang tanpa autentikasi.
+    final needsKey =
+        !_noKeyTypes.contains(type) && !_isLocalBaseUrl(effectiveBaseUrl);
     if (needsKey && (apiKeyRef == null || apiKeyRef.isEmpty)) {
-      final existing = _existingRef(_readChatMap()[id]);
+      final existing = _existingRef(existingEntry);
       if (existing == null || existing.isEmpty) {
         throw ArgumentError(
           "provider '$type' butuh API key — isi kolom API key atau set "
@@ -187,6 +194,46 @@ class ProviderConfigManager {
     };
   }
 
+  /// Jadikan provider sebagai `providers.default_chat`. Target harus sudah
+  /// terdefinisi di `providers.chat` dan enabled. Perubahan tersimpan atomik
+  /// dengan revisi; berlaku setelah hot-reload/restart daemon.
+  Future<Map<String, dynamic>> setDefault(String id) async {
+    final clean = id.trim();
+    if (!_idRe.hasMatch(clean)) {
+      throw ArgumentError('id provider tidak valid');
+    }
+    final entry = _readChatMap()[clean];
+    if (entry == null) {
+      throw StateError("provider '$clean' tidak ditemukan di config");
+    }
+    if (entry['enabled'] == false) {
+      throw StateError(
+        "provider '$clean' disabled — aktifkan dulu sebelum jadi default",
+      );
+    }
+    final store = ConfigStore(
+      configPath: configPath,
+      revisionsDir: p.join(dataDir, 'config_revisions'),
+    );
+    final (:revision, :issues) = await store.replacePath(
+      'providers.default_chat',
+      clean,
+      actor: 'gui',
+      note: 'set default provider $clean',
+    );
+    final fatal = issues.where((i) => i.fatal).toList();
+    if (fatal.isNotEmpty) {
+      throw StateError('config hasil perubahan tidak valid: $fatal');
+    }
+    return {
+      'ok': true,
+      'id': clean,
+      'revision': revision,
+      'restart_required': true,
+      'hot_reload_endpoint': '/v1/providers/config/reload',
+    };
+  }
+
   /// Probe koneksi provider sebelum disimpan (GUI "Test koneksi"): GET
   /// endpoint model catalog dengan key yang diketik user. Tanpa side effect.
   Future<Map<String, dynamic>> testConnection(
@@ -229,6 +276,29 @@ class ProviderConfigManager {
   }
 
   static const _noKeyTypes = {'mock', 'ollama_native', 'llamacpp', 'moa'};
+
+  /// True untuk base URL loopback/private (Ollama, LM Studio, gateway LAN).
+  static bool _isLocalBaseUrl(String raw) {
+    if (raw.isEmpty) return false;
+    final host = Uri.tryParse(raw)?.host.toLowerCase() ?? '';
+    if (host.isEmpty) return false;
+    if (host == 'localhost' ||
+        host == '::1' ||
+        host == '[::1]' ||
+        host.startsWith('127.')) {
+      return true;
+    }
+    if (host.startsWith('10.') ||
+        host.startsWith('192.168.') ||
+        host.startsWith('169.254.')) {
+      return true;
+    }
+    if (host.startsWith('172.')) {
+      final second = int.tryParse(host.split('.')[1]);
+      if (second != null && second >= 16 && second <= 31) return true;
+    }
+    return false;
+  }
 
   Map<String, dynamic> _entryJson(
     String id,

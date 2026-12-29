@@ -1862,6 +1862,32 @@
   "@providerConfigEditTooltip": {},
   "providerConfigDeleteTooltip": "Delete provider",
   "@providerConfigDeleteTooltip": {},
+  "providerSetDefaultTooltip": "Make this the default provider",
+  "@providerSetDefaultTooltip": {},
+  "providerDefaultSetOk": "{id} is now the default provider.",
+  "@providerDefaultSetOk": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultSetRestart": "{id} saved as the default provider. Restart the daemon to activate.",
+  "@providerDefaultSetRestart": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultSetFailed": "Failed to set default provider: {error}",
+  "@providerDefaultSetFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "providerConfigSaved": "Provider {id} saved (revision r{rev}). Restart the daemon to activate it.",
   "@providerConfigSaved": {
     "placeholders": {
