@@ -36,7 +36,7 @@ Perintah utama:
                               workspace + dependency, recovery config)
   chat [prompt]              chat (mode auto: embedded)
   run <prompt>
-  daemon start|stop|restart|status
+  daemon start|stop|restart|status [--open-browser]
   ui                         cetak URL UI
   doctor [--probe] [--fix [--bin A,B | --preset core|all]]
   review [--base BRANCH] [--staged]
@@ -1250,19 +1250,23 @@ Future<void> main(List<String> argv) async {
 
     case 'daemon':
       if (args.isEmpty) {
-        stderr.writeln('daemon start|stop|restart|status');
+        stderr.writeln('daemon start|stop|restart|status [--open-browser]');
         exitCode = 2;
         return;
       }
       final sub = args.first;
+      final openBrowser = args.skip(1).contains('--open-browser');
+      final startEnv = openBrowser
+          ? <String, String>{'TIKO_OPEN_BROWSER': '1'}
+          : null;
       Map<String, dynamic> r;
       switch (sub) {
         case 'start':
-          r = await daemon.start();
+          r = await daemon.start(environment: startEnv);
         case 'stop':
           r = await daemon.stop();
         case 'restart':
-          r = await daemon.restart();
+          r = await daemon.restart(environment: startEnv);
         case 'status':
           r = await daemon.status();
         default:

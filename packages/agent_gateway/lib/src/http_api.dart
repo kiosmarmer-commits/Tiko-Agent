@@ -2736,7 +2736,17 @@ class HttpApiServer {
       } else if (path == '/v1/a2a' && req.method == 'POST') {
         await _handleA2a(req);
       } else if (path == '/v1/status') {
-        _json(req, statusProvider?.call() ?? {'ok': true});
+        final base = statusProvider?.call() ?? {'ok': true};
+        // Info Web UI agar CLI/monitor bisa membedakan "API sehat" dari
+        // "UI tersedia" tanpa menebak dari response 404.
+        final uiHost = host == '0.0.0.0' || host == '::' ? '127.0.0.1' : host;
+        _json(req, {
+          ...base,
+          'web_ui': {
+            'available': webRoot != null,
+            if (webRoot != null) 'url': 'http://$uiHost:$port/',
+          },
+        });
       } else if (path == '/v1/sessions' && req.method == 'GET') {
         final sessions =
             await (listSessions?.call() ??
@@ -6042,6 +6052,9 @@ class HttpApiServer {
     final safeMessage = message.length > 500
         ? '${message.substring(0, 500)}…'
         : message;
+    // Catat error API ke stderr (tercaptur di daemon.log) tanpa body/secret,
+    // supaya troubleshooting tidak perlu replay request manual.
+    stderr.writeln('[api:error] ${req.method} ${req.uri.path} -> $status $code');
     req.response.statusCode = status;
     _json(req, {
       'ok': false,

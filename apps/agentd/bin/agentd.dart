@@ -3820,6 +3820,8 @@ String? _findWebRoot() {
     'apps/agent_flutter/build/web',
     '${Directory.current.path}/apps/agent_flutter/build/web',
     '../apps/agent_flutter/build/web',
+    // cwd = apps/agent_flutter (build langsung di direktori project Flutter)
+    'build/web',
   ]) {
     if (File('$c/index.html').existsSync()) return c;
   }

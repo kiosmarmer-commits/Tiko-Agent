@@ -13,6 +13,7 @@ wajib.
 
 ### Added
 
+- **Kenyamanan daemon & bundle Web UI release**: flag `tiko daemon start|restart --open-browser` untuk auto-membuka browser (default tetap tidak auto-buka); `/v1/status` kini memuat `web_ui {available, url}` agar CLI/monitor membedakan API sehat dari UI tersedia; error API dicatat ke `daemon.log` (`[api:error] method path -> status code`) tanpa body/secret; release workflow membundel `tiko-web-ui.zip` (build Web di job linux + attestation SLSA) agar instalasi release tidak memerlukan Flutter SDK lokal.
 - **Ganti provider default langsung dari GUI (GUI-P3)**: Provider Manager kini
   memiliki tombol "Jadikan provider default" pada setiap provider non-default.
   Tombol memanggil endpoint baru `POST /v1/providers/config/default` yang
@@ -105,6 +106,7 @@ wajib.
 
 ### Fixed
 
+- **Daemon start false positive & resolusi path**: `tiko daemon start` kini menolak lebih awal dengan aksi `port_in_use` bila port sudah dipakai proses lain (lock absen/stale) dan memverifikasi proses spawn masih hidup sebelum melaporkan `running: true`; `TIKO_CONFIG` fallback ke repo root bila config tidak ditemukan di cwd; `_findWebRoot` menambah kandidat `build/web` untuk daemon yang di-start dari `apps/agent_flutter`.
 - **Validasi API key provider lokal dan error simpan GUI**: provider dengan
   `base_url` loopback/private (Ollama/LM Studio lokal, `openai_compat`
   tanpa autentikasi) tidak lagi ditolak saat disimpan karena "butuh API

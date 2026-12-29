@@ -146,6 +146,17 @@ Default host API adalah `127.0.0.1`, default port `8787` (dapat diubah melalui `
 
 Jangan ubah `API_HOST` menjadi `0.0.0.0` kecuali memahami risiko, mengamankan jaringan, dan menambahkan TLS/reverse proxy yang sesuai.
 
+**Bundle Web UI pada release**: release GitHub menerbitkan asset `tiko-web-ui.zip` (hasil `flutter build web --release` dari CI, beserta attestation SLSA) sehingga tidak perlu memasang Flutter SDK lokal. Unduh dan ekstrak, lalu arahkan daemon ke bundle tersebut:
+
+```bash
+# unduh asset tiko-web-ui.zip dari release terbaru, lalu:
+unzip tiko-web-ui.zip -d "$HOME/.tiko/web"
+export WEB_ROOT="$HOME/.tiko/web/apps/agent_flutter/build/web"
+tiko daemon restart
+```
+
+Verifikasi availability UI tanpa menebak dari 404: `curl -s http://127.0.0.1:8787/v1/status -H "Authorization: Bearer $(cat data/api.token)"` menampilkan field `web_ui {available, url}`. Untuk auto-membuka browser saat start: `tiko daemon start --open-browser`.
+
 ## 5. Flutter Android / Web
 
 Jalankan daemon dahulu, lalu terminal kedua:
