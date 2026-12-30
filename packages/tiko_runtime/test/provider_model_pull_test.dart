@@ -30,7 +30,7 @@ providers:
       type: openai_compat
       base_url: "https://example.com/v1"
       model: remote-1
-      api_key: dummy-test-key
+      api_key: env:TIKO_TEST_DUMMY_KEY
 ''');
     rt = await TikoRuntime.create(configPath: '${temp.path}/agent.yaml');
   });
