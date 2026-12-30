@@ -80,6 +80,7 @@ class ProviderConfig {
   /// `reasoning_effort`. Default false: banyak backend strict (mis.
   /// endpoint OpenAI-compat Google/Gemini) menolak field asing ini dengan
   /// HTTP 400. Hanya nyalakan bila backend memang mendukungnya.
+  final bool openAiHints;
 
   /// Per-model timeout override in seconds.
   final Map<String, int> modelTimeouts;
