@@ -212,8 +212,25 @@ Workflow CI melakukan strict Dart analysis, test seluruh workspace member yang m
 
 ## 7a. Self-update (`tiko update`) dan service systemd
 
-Repo yang sudah di-clone bisa memperbarui dirinya sendiri tanpa mengulang
-install.sh:
+`tiko update` memiliki dua mode, dipilih otomatis:
+
+- **Mode source** — dijalankan di dalam repo Tiko (working tree bersih):
+  fetch + merge `--ff-only` + pub get + compile + install atomik.
+- **Mode release** — di luar repo, atau pakai flag `--release`: mengunduh
+  biner langsung dari GitHub release terbaru (tanpa git clone), memverifikasi
+  SHA256 exact (+ provenance SLSA dengan `--verify-provenance`), smoke test
+  staged, install atomik dengan rollback, dan opsional ekstraksi
+  `tiko-web-ui.zip` ke `<prefix>/share/tiko-web`.
+
+```bash
+tiko update                # auto-detect mode; release mode tanpa git clone
+tiko update --release      # paksa mode release walau di dalam repo
+tiko update --dry-run      # tampilkan rencana tanpa efek samping
+tiko update --no-restart   # jangan restart daemon otomatis
+tiko update --prefix /opt/tiko/bin
+```
+
+Mode source (repo yang sudah di-clone):
 
 ```bash
 tiko update                # fetch + merge --ff-only + pub get + compile
