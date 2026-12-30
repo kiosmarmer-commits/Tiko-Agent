@@ -425,17 +425,27 @@ class ChatController extends ChangeNotifier {
           _flushDelta(aiIndex);
             final toolName = ev['name'] as String? ?? '';
             final callId = ev['call_id'] as String?;
-            final runningIndex = callId != null && callId.isNotEmpty
-                ? lastTurnTrace.lastIndexWhere(
-                    (tool) =>
-                        tool['status'] == 'running' &&
-                        tool['call_id'] == callId,
-                  )
-                : lastTurnTrace.lastIndexWhere(
-                    (tool) =>
-                        tool['status'] == 'running' &&
-                        tool['name'] == toolName,
-                  );
+            var runningIndex = lastTurnTrace.lastIndexWhere(
+              (tool) =>
+                  tool['status'] == 'running' &&
+                  callId != null &&
+                  callId.isNotEmpty &&
+                  tool['call_id'] == callId,
+            );
+            if (runningIndex < 0) {
+              runningIndex = lastTurnTrace.lastIndexWhere(
+                (tool) =>
+                    tool['status'] == 'running' && tool['name'] == toolName,
+              );
+            }
+            if (runningIndex < 0) {
+              // Fallback terakhir: tutup entri running paling lama supaya
+              // tidak bocor saat call_id/name event tidak cocok — mencegah
+              // jumlah alat menumpuk dan nama tool aktif terus berubah.
+              runningIndex = lastTurnTrace.indexWhere(
+                (tool) => tool['status'] == 'running',
+              );
+            }
             final activeCallId = runningIndex < 0
                 ? callId
                 : lastTurnTrace[runningIndex]['call_id'] as String?;
