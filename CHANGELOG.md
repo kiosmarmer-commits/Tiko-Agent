@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Tool `calc` kini diwajibkan untuk SEMUA aritmetika** — deskripsi tool sebelumnya hanya mewajibkan pemakaian untuk aritmetika non-trivial, sehingga model wajar menjawab `1+1` langsung tanpa tool. Deskripsi kini melarang jawaban hitungan mental untuk semua perhitungan, termasuk yang terlihat sederhana.
+
 - **Tool calling Ollama native dilengkapi untuk multi-turn** — provider sebelumnya tidak mengirim `tool_calls` assistant di history dan `tool_name` di tool message, serta ID tool call bisa duplikat (`hashCode` nama). Kini history memuat `tool_calls` + `tool_name`, dan setiap tool call mendapat ID unik per indeks. Termasuk 2 test baru (history/declarations dan ID unik).
 
 - **UI chat: pencocokan event tool lebih robust** — event completion `chat.tool` yang `call_id`/name-nya tidak cocok dengan `toolStart` sebelumnya kini fallback ke pencocokan nama lalu entri *running* paling lama, mencegah entri running bocor (jumlah alat menumpuk dan nama tool aktif terus berubah di strip proses).

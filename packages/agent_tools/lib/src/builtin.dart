@@ -265,8 +265,9 @@ class CalcTool implements Tool {
   ToolSpec get spec => const ToolSpec(
     name: 'calc',
     description: 'Hitung ekspresi matematika secara eksak. WAJIB dipakai '
-        'untuk semua aritmetika bukan-trivial (perkalian besar, desimal, '
-        'persen, pangkat, akar). Mendukung format Indonesia: '
+        'untuk SEMUA perhitungan aritmetika — termasuk yang terlihat '
+        'sederhana seperti 1+1; jangan pernah menjawab hasil hitungan '
+        'secara mental. Mendukung format Indonesia: '
         '1.500.000,50 ; 2 juta ; 5rb ; 15% dari 2 juta.',
     inputSchema: {
       'type': 'object',
