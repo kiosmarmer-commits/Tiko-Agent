@@ -121,3 +121,31 @@ providers:
       api_key: env:GEMINI_API_KEY
       model: gemini-2.0-flash
 ```
+
+## Checklist audit provider stateful (agar tidak kerja dua kali)
+
+Setiap kali memperbaiki bug provider, wajib cek pola yang sama di SEMUA
+provider sebelum menutup pekerjaan — jangan hanya di provider yang dilaporkan.
+Pola yang sudah teridentifikasi sejauh ini:
+
+1. **Field hint non-standar yang dikirim otomatis** — `prompt_cache_key`,
+   `service_tier`, `reasoning_effort` (transport OpenAI-compat). Solusi:
+   opt-in per provider `openai_hints: true` (default false).
+2. **Metadata response yang harus dikembalikan** — `thoughtSignature` Gemini
+   pada part `functionCall`. Solusi: simpan di `ToolCall.thoughtSignature`,
+   parse dari provider, kembalikan di part level follow-up, pertahankan lewat
+   sanitasi/approval/serialisasi.
+3. **Extended thinking legacy** — `thinking.type: enabled` + budget di
+   Anthropic & Bedrock. Solusi: opt-in per provider `thinking_enabled: true`
+   (default false) karena Claude 4.7+ menolak request tersebut (HTTP 400).
+
+Checklist verifikasi untuk setiap pola:
+- Field/metadata TIDAK ikut terkirim secara otomatis (default off).
+- Ada test yang membuktikan field tidak bocor saat non-aktif DAN ikut
+  terkirim saat opt-in.
+- Serialisasi model (`ToolCall`/`ChatMessage`) tidak menjatuhkan metadata.
+
+**Keterbatasan yang dicatat jujur:** jika `thinking_enabled: true` diaktifkan,
+blok thinking dari response Anthropic/Bedrock belum dilestarikan di history
+turn berikutnya — round-trip thinking block adalah feature terpisah dan belum
+diimplementasikan.

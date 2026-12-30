@@ -208,6 +208,7 @@ class ProviderFactory {
           secretAccessKey: secretKey,
           sessionToken: _secret(c.sessionTokenRef),
           requestTimeout: timeout,
+          thinkingEnabled: c.thinkingEnabled,
           capabilities: _capabilities(c, preset, streaming: true, effectiveType: 'bedrock'),
         );
       case 'ollama_native':
@@ -248,6 +249,7 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'https://api.anthropic.com',
           promptCache: promptCache,
           rateLimitTracker: rateLimitTracker,
+          thinkingEnabled: c.thinkingEnabled,
         );
       case 'gemini':
         final key = _secret(c.apiKeyRef);

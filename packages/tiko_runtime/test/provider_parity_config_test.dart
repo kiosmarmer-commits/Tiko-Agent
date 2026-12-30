@@ -96,6 +96,42 @@ providers:
       expect(cfg.providers['local']?.openAiHints, isFalse);
     });
 
+    test('thinking_enabled default off dan opt-in lewat config', () {
+      const base = '''
+providers:
+  default_chat: claude
+  chat:
+    claude:
+      type: anthropic
+      api_key: "env:ANTHROPIC_API_KEY"
+      model: claude-sonnet-4-20250514
+''';
+      final env = const {'ANTHROPIC_API_KEY': 'test-key'};
+      final def = _buildWithEnv(base, env, 'claude');
+      expect(def, isA<AnthropicProvider>());
+      expect((def as AnthropicProvider).thinkingEnabled, isFalse);
+      final on = _buildWithEnv('$base      thinking_enabled: true\n',
+          env, 'claude') as AnthropicProvider;
+      expect(on.thinkingEnabled, isTrue);
+    });
+
+    test('thinking_enabled non-boolean ditolak', () {
+      final (cfg, issues) = TikoConfig.parse('''
+providers:
+  default_chat: claude
+  chat:
+    claude:
+      type: anthropic
+      api_key: "env:ANTHROPIC_API_KEY"
+      thinking_enabled: "ya"
+''');
+      expect(
+        issues.any((i) => i.path.contains('thinking_enabled')),
+        isTrue,
+      );
+      expect(cfg.providers['claude']?.thinkingEnabled, isFalse);
+    });
+
     test('stream_idle_timeout_sec invalid ditolak', () {
       final (cfg, issues) = TikoConfig.parse('''
 providers:
