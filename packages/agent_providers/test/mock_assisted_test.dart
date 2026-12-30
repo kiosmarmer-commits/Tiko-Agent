@@ -72,7 +72,9 @@ void main() {
           .whereType<LlmTextDelta>()
           .map((e) => e.delta)
           .join();
-      expect(text, contains('100'));
+      expect(text, contains('provider LLM'));
+      expect(text, isNot(contains('</untrusted_data>')));
+      expect(text, isNot(contains('Hasil (mock) dari tool')));
       expect(_finishReasonOf(events), 'stop');
     });
 

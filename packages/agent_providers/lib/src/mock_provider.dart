@@ -118,10 +118,15 @@ enum MockScenario { plain, assisted, singleTool, multiTool, loopTrap }
 Stream<LlmEvent> _assistedTurn(ChatRequest req, ChatMessage lastUser) async* {
   // Turn kedua: tool result sudah masuk — rangkum hasil tool untuk user.
   if (lastUser.role == 'tool') {
-    final result = lastUser.content.trim();
-    yield LlmTextDelta('Hasil (mock) dari tool: $result.');
+    // Jangan dump hasil tool mentah ke chat — bisa memuat markup internal
+    // (<untrusted_data>) atau output besar yang merusak tampilan. Mock
+    // cukup memberi pesan jujur yang bersih.
     yield const LlmTextDelta(
-      ' Saya masih agent mock — sambungkan provider LLM untuk percakapan penuh.',
+      'Tool sudah dijalankan, tetapi ringkasan hasil baru bisa dibuat '
+      'setelah provider LLM disambungkan. ',
+    );
+    yield const LlmTextDelta(
+      'Saya masih agent mock — sambungkan provider LLM untuk percakapan penuh.',
     );
     yield const LlmUsage(TokenUsage(prompt: 60, completion: 24, total: 84));
     yield const LlmDone();
