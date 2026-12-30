@@ -1,8 +1,20 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:agent_providers/agent_providers.dart';
+import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+
+/// Client palsu yang mengembalikan response 200 dengan stream yang TIDAK
+/// pernah mengirim chunk dan TIDAK pernah ditutup — mensimulasikan provider
+/// yang macet di tengah streaming tanpa melibatkan socket.
+class _HangingClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final controller = StreamController<List<int>>();
+    return http.StreamedResponse(controller.stream, 200);
+  }
+}
 
 /// Idle timeout streaming: provider yang tidak mengirim chunk SSE dalam
 /// [idleTimeout] harus menghasilkan LlmError berkode `stream_idle_timeout`
@@ -10,30 +22,12 @@ import 'package:test/test.dart';
 /// ("No stream event").
 void main() {
   group('OpenAiCompatProvider stream idle timeout', () {
-    late HttpServer server;
-
-    setUp(() async {
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      // Terima request, kirim header 200, lalu GANTUNG: tidak ada chunk,
-      // koneksi tetap terbuka — mensimulasikan model yang lambat/macet.
-      server.listen((req) async {
-        await req.drain<void>();
-        req.response.statusCode = 200;
-        req.response.headers.contentType = ContentType('text', 'event-stream');
-        await req.response.flush();
-        // Sengaja tidak menulis chunk dan tidak menutup response.
-      });
-    });
-
-    tearDown(() async {
-      await server.close(force: true);
-    });
-
     test('idle timeout jadi LlmError stream_idle_timeout', () async {
       final p = OpenAiCompatProvider(
         id: 'ollama_local',
-        baseUrl: 'http://127.0.0.1:${server.port}/v1',
+        baseUrl: 'http://127.0.0.1:11434/v1',
         model: 'm',
+        httpClient: _HangingClient(),
         idleTimeout: const Duration(milliseconds: 150),
       );
       final events = await p
@@ -55,8 +49,9 @@ void main() {
     test('idle timeout kustom dihormati (bukan default 3 menit)', () async {
       final p = OpenAiCompatProvider(
         id: 'ollama_local',
-        baseUrl: 'http://127.0.0.1:${server.port}/v1',
+        baseUrl: 'http://127.0.0.1:11434/v1',
         model: 'm',
+        httpClient: _HangingClient(),
         idleTimeout: const Duration(milliseconds: 150),
       );
       final sw = Stopwatch()..start();
@@ -69,7 +64,7 @@ void main() {
           )
           .drain<void>();
       sw.stop();
-      // Harus gagal dalam hitungan ratusan ms, bukan 3 menit.
+      // Harus selesai dalam hitungan ratusan ms, bukan 3 menit.
       expect(sw.elapsed.inSeconds, lessThan(10));
     });
   });
