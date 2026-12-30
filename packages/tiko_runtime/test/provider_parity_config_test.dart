@@ -58,7 +58,7 @@ providers:
           const Duration(seconds: 600));
     });
 
-    test('prompt_cache_key default off dan opt-in lewat config', () {
+    test('openai_hints default off dan opt-in lewat config', () {
       const base = '''
 providers:
   default_chat: local
@@ -68,14 +68,17 @@ providers:
       base_url: "https://generativelanguage.googleapis.com/v1beta/openai"
       model: gemini-2.0-flash
 ''';
-      final def = _buildWithEnv(base, const {}, 'local') as OpenAiCompatProvider;
+      final def =
+          _buildWithEnv(base, const {}, 'local') as OpenAiCompatProvider;
       expect(def.promptCache, isNull);
-      final on = _buildWithEnv('$base      prompt_cache_key: true\n',
+      expect(def.openAiHints, isFalse);
+      final on = _buildWithEnv('$base      openai_hints: true\n',
           const {}, 'local') as OpenAiCompatProvider;
       expect(on.promptCache, isNotNull);
+      expect(on.openAiHints, isTrue);
     });
 
-    test('prompt_cache_key non-boolean ditolak', () {
+    test('openai_hints non-boolean ditolak', () {
       final (cfg, issues) = TikoConfig.parse('''
 providers:
   default_chat: local
@@ -84,13 +87,13 @@ providers:
       type: openai_compat
       base_url: "http://127.0.0.1:11434/v1"
       model: m1
-      prompt_cache_key: "ya"
+      openai_hints: "ya"
 ''');
       expect(
-        issues.any((i) => i.path.contains('prompt_cache_key')),
+        issues.any((i) => i.path.contains('openai_hints')),
         isTrue,
       );
-      expect(cfg.providers['local']?.promptCacheKey, isFalse);
+      expect(cfg.providers['local']?.openAiHints, isFalse);
     });
 
     test('stream_idle_timeout_sec invalid ditolak', () {

@@ -27,6 +27,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     this.tokenProvider,
     this.requestTimeout,
     this.idleTimeout,
+    this.openAiHints = false,
     this.modelTimeouts = const {},
     this.rateLimitTracker,
     Capabilities? capabilities,
@@ -58,6 +59,13 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
   /// [streamIdleTimeout] (3 menit). Naikkan untuk model lokal yang lambat
   /// (mis. ollama di CPU) lewat config `stream_idle_timeout_sec`.
   final Duration? idleTimeout;
+
+  /// Kirim hint khusus OpenAI (`prompt_cache_key`, `service_tier`,
+  /// `reasoning_effort`) ke backend OpenAI-compat. Default false: backend
+  /// strict (mis. endpoint OpenAI-compat Google/Gemini) menolak field asing
+  /// ini dengan HTTP 400. Nyalakan lewat config `openai_hints: true` hanya
+  /// bila backend memang mendukungnya.
+  final bool openAiHints;
 
   /// Per-model timeout override (seconds), checked with `req.model ?? model`.
   final Map<String, int> modelTimeouts;
@@ -205,7 +213,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
       }
     }
     String? cacheKey;
-    if (cache != null && systemPrompt != null) {
+    if (openAiHints && cache != null && systemPrompt != null) {
       cache.observe(model: req.model ?? model, systemPrompt: systemPrompt);
       cacheKey = cache.cacheKey(
         model: req.model ?? model,
@@ -236,12 +244,18 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
             .toList(),
       if (req.toolChoice != null) 'tool_choice': req.toolChoice,
       // Hermes fast mode: tier wire hanya saat jendela terbuka / tier
-      // static — request normal tidak pernah berubah bentuk.
-      if (req.serviceTier != null && req.serviceTier!.isNotEmpty)
+      // static — request normal tidak pernah berubah bentuk. Hanya dikirim
+      // bila backend mengaktifkan hint OpenAI (`openai_hints`).
+      if (openAiHints &&
+          req.serviceTier != null &&
+          req.serviceTier!.isNotEmpty)
         'service_tier': req.serviceTier,
       // Hermes `reasoning_effort.py`: dikirim hanya bila eksplisit; di-
       // clamp ke kosakata wire OpenAI-compat (never escalate, never none).
-      if (req.reasoningEffort != null && req.reasoningEffort!.trim().isNotEmpty)
+      // Backend strict menolak field ini — hanya bila `openai_hints` aktif.
+      if (openAiHints &&
+          req.reasoningEffort != null &&
+          req.reasoningEffort!.trim().isNotEmpty)
         'reasoning_effort': clampEffort(
           req.reasoningEffort,
           openAiCompatWireEfforts,

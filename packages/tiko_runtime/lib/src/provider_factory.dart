@@ -65,12 +65,11 @@ class ProviderFactory {
           ? Duration(seconds: c.streamIdleTimeoutSec!)
           : null;
 
-  /// Prompt cache hint OpenAI `prompt_cache_key` hanya dipasang bila
-  /// diaktifkan eksplisit lewat config `prompt_cache_key: true` — default
-  /// off supaya backend strict (Gemini OpenAI-compat, dsb.) tidak menolak
-  /// field asing dengan HTTP 400.
+  /// Hint khusus OpenAI hanya dipasang bila diaktifkan eksplisit lewat
+  /// config `openai_hints: true` — default off supaya backend strict
+  /// (Gemini OpenAI-compat, dsb.) tidak menolak field asing dengan HTTP 400.
   PromptCacheManager? _cacheHint(ProviderConfig c) =>
-      c.promptCacheKey ? promptCache : null;
+      c.openAiHints ? promptCache : null;
 
   /// Capability default per transport, dioverride config `tool_calling` /
   /// `vision` (null = auto). Klaim jujur: `llamacpp` (llama-server tanpa
@@ -148,6 +147,7 @@ class ProviderFactory {
           model: model ?? 'qwen2.5:3b',
           apiKey: _secret(c.apiKeyRef),
           promptCache: _cacheHint(c),
+          openAiHints: c.openAiHints,
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
@@ -178,6 +178,7 @@ class ProviderFactory {
           model: model ?? 'gpt-4o',
           apiKey: _secret(c.apiKeyRef),
           promptCache: _cacheHint(c),
+          openAiHints: c.openAiHints,
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
@@ -225,6 +226,7 @@ class ProviderFactory {
           model: model ?? 'local-adapter',
           apiKey: _secret(c.apiKeyRef),
           promptCache: _cacheHint(c),
+          openAiHints: c.openAiHints,
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           requestTimeout: timeout,

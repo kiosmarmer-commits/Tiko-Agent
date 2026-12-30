@@ -13,7 +13,7 @@ wajib.
 
 ### Fixed
 
-- **Hint `prompt_cache_key` kini opt-in per provider**: preset `gemini` (endpoint OpenAI-compat Google) sebelumnya selalu mengirim field `prompt_cache_key` saat ada system prompt, sehingga Gemini API menolak request dengan HTTP 400 `Invalid JSON payload ... Unknown name "prompt_cache_key"` dan chat jatuh ke fallback mock. Field hint OpenAI ini kini hanya dikirim bila provider di-set `prompt_cache_key: true` di `providers.chat.<id>` (default false) pada transport `openai_compat`, `openai_responses`, `azure`, dan `llamacpp`; transport native Anthropic/Gemini tidak terpengaruh. Termasuk test parse + wiring config.
+- **Hint khusus OpenAI kini opt-in per provider (`openai_hints`)**: preset `gemini` (endpoint OpenAI-compat Google) sebelumnya selalu mengirim field `prompt_cache_key` saat ada system prompt, sehingga Gemini API menolak request dengan HTTP 400 `Invalid JSON payload ... Unknown name "prompt_cache_key"` dan chat jatuh ke fallback mock. Audit provider menemukan field sejenis `service_tier` dan `reasoning_effort` juga berisiko ditolak backend strict bila `agent.service_tier`/`agent.reasoning_effort` di-set global. Ketiga hint kini hanya dikirim bila provider di-set `openai_hints: true` di `providers.chat.<id>` (default false) pada transport `openai_compat`, `azure`, dan `llamacpp`; transport native Anthropic/Gemini dan field native Responses API tidak terpengaruh. Termasuk test parse + wiring config dan test provider bahwa field hint tidak bocor saat non-aktif.
 
 ### Added
 

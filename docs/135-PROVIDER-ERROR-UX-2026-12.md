@@ -90,7 +90,7 @@ dengan error mentah Dart SDK `TimeoutException: No stream event`. Sekarang:
   provider disimpan ulang lewat GUI. Edit knob langsung di
   `config/agent.yaml`.
 
-## Kompatibilitas `prompt_cache_key` (Gemini & backend strict)
+## Kompatibilitas hint OpenAI (Gemini & backend strict)
 
 Preset `gemini` memakai endpoint OpenAI-compat resmi Google
 (`generativelanguage.googleapis.com/v1beta/openai`). Sebelumnya provider
@@ -98,11 +98,18 @@ OpenAI-compat selalu mengirim field hint `prompt_cache_key` bila ada system
 prompt, sehingga Google menolak request: HTTP 400 `Invalid JSON payload
 received. Unknown name "prompt_cache_key"` dan chat jatuh ke fallback.
 
-Sekarang hint tersebut **opt-in**: hanya dikirim bila provider di-set
-`prompt_cache_key: true` di `providers.chat.<id>` (default `false`), pada
-transport `openai_compat`, `openai_responses`, `azure`, dan `llamacpp`.
-Transport native `anthropic`/`gemini` tidak terpengaruh. Nyalakan hanya bila
-backend memang mendukung field OpenAI tersebut.
+Audit provider menemukan field sejenis yang berisiko ditolak backend strict:
+`service_tier` dan `reasoning_effort` (terkirim bila `agent.service_tier` /
+`agent.reasoning_effort` di-set global atau lewat override `/reasoning`).
+Provider lain (deepseek, openrouter, mistral, bedrock, gemini native,
+anthropic native, ollama native, dsb.) hanya mengirim field standar API
+masing-masing — tidak ditemukan field asing serupa.
+
+Sekarang ketiganya (`prompt_cache_key`, `service_tier`, `reasoning_effort`)
+**opt-in** lewat config provider `openai_hints: true` (default `false`) pada
+transport `openai_compat`, `azure`, dan `llamacpp`. Nyalakan hanya bila
+backend memang mendukung field OpenAI tersebut. Transport native
+`anthropic`/`gemini` dan field native Responses API tidak terpengaruh.
 
 Bila masih menggunakan preset Gemini sebelum fix ini di-merge, workaround:
 ganti ke transport native di `config/agent.yaml`:
