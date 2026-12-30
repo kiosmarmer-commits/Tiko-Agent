@@ -8,7 +8,7 @@ import 'package:tiko/self_update.dart';
 import 'package:test/test.dart';
 
 const tikoScript =
-    '#!/usr/bin/env bash\nif [[ "${1:-}" == "version" ]]; then echo "9.9.9"; fi\necho ok\n';
+    '#!/usr/bin/env bash\nif [[ "\${1:-}" == "version" ]]; then echo "9.9.9"; fi\necho ok\n';
 const agentdScript = '#!/usr/bin/env bash\necho ok\n';
 
 /// Fake GitHub release di loopback: endpoint latest + unduhan asset.
@@ -104,9 +104,14 @@ void main() {
   group('unit', () {
     test('releaseArtifactsFor mapping & fail-closed', () {
       expect(releaseArtifactsFor('linux', 'x64')?.tiko, 'tiko-linux-x64');
+      expect(releaseArtifactsFor('linux', 'x86_64')?.tiko, 'tiko-linux-x64');
       expect(
         releaseArtifactsFor('macos', 'arm64')?.agentd,
         'agentd-darwin-arm64',
+      );
+      expect(
+        releaseArtifactsFor('macos', 'aarch64')?.tiko,
+        'tiko-darwin-arm64',
       );
       expect(releaseArtifactsFor('windows', 'x64')?.binExt, '.exe');
       expect(releaseArtifactsFor('linux', 'arm64'), isNull);

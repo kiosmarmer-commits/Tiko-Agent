@@ -36,7 +36,7 @@ const _smokeTimeout = Duration(seconds: 30);
   String arch,
 ) {
   final normalizedOs = os.toLowerCase();
-  final normalizedArch = arch.toLowerCase();
+  final normalizedArch = _normArch(arch);
   if (normalizedOs == 'linux' && normalizedArch == 'x64') {
     return (
       tiko: 'tiko-linux-x64',
@@ -95,6 +95,31 @@ class ReleaseUpdateReport {
 }
 
 String _normVersion(String v) => v.trim().replaceFirst(RegExp('^v'), '');
+
+String _normArch(String a) {
+  final v = a.toLowerCase();
+  if (v == 'x86_64' || v == 'amd64' || v == 'x64') return 'x64';
+  if (v == 'aarch64' || v == 'arm64') return 'arm64';
+  return v;
+}
+
+/// Deteksi arsitektur host: `uname -m` di POSIX, env Windows; fallback x64.
+/// Dart SDK tidak menyediakan getter arsitektur di [Platform].
+String _detectArch() {
+  if (Platform.isWindows) {
+    final pa = Platform.environment['PROCESSOR_ARCHITECTURE'] ?? '';
+    if (pa.toLowerCase().contains('arm')) return 'arm64';
+    return 'x64';
+  }
+  try {
+    final r = Process.runSync('uname', ['-m']);
+    if (r.exitCode == 0) {
+      final out = r.stdout.toString().trim();
+      if (out.isNotEmpty) return out;
+    }
+  } catch (_) {}
+  return 'x64';
+}
 
 /// Ambil hash SHA256 dengan basename exact dari isi SHA256SUMS; null bila tidak
 /// ada entri yang valid.
@@ -190,14 +215,14 @@ Future<ReleaseUpdateReport> runReleaseUpdate({
 
   final artifacts = releaseArtifactsFor(
     os ?? Platform.operatingSystem,
-    arch ?? Platform.architecture,
+    arch ?? _detectArch(),
   );
   if (artifacts == null) {
     return ReleaseUpdateReport(
       ok: false,
       log: log,
       error: 'Platform ${os ?? Platform.operatingSystem}-'
-          '${arch ?? Platform.architecture} belum didukung release update',
+          '${arch ?? _detectArch()} belum didukung release update',
     );
   }
 
