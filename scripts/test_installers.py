@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -275,6 +276,34 @@ class ReleaseInstallerTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("belum memiliki artifact", result.stderr)
         self.assert_not_installed(config)
+
+    def test_web_bundle_installed_when_available_and_verified(self):
+        config = self.make_release()
+        web_content = "apps/agent_flutter/build/web/index.html"
+        zip_path = self.fixtures / "tiko-web-ui.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr(web_content, "<html>tiko</html>")
+        digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        with open(self.fixtures / "SHA256SUMS", "a", encoding="utf-8") as f:
+            f.write(f"{digest}  tiko-web-ui.zip\n")
+        result = self.run_installer(config)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        extracted = self.prefix / "share" / "tiko-web" / web_content
+        self.assertTrue(extracted.exists())
+        self.assertIn("WEB_ROOT", result.stdout)
+
+    def test_web_bundle_bad_checksum_skipped_but_binaries_installed(self):
+        config = self.make_release()
+        zip_path = self.fixtures / "tiko-web-ui.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("apps/agent_flutter/build/web/index.html", "<html>tiko</html>")
+        with open(self.fixtures / "SHA256SUMS", "a", encoding="utf-8") as f:
+            f.write(f"{'0' * 64}  tiko-web-ui.zip\n")
+        result = self.run_installer(config)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.prefix / "bin" / config["bin_tiko"]).exists())
+        self.assertTrue((self.prefix / "bin" / config["bin_agentd"]).exists())
+        self.assertFalse((self.prefix / "share" / "tiko-web").exists())
 
 
 if __name__ == "__main__":

@@ -6080,6 +6080,29 @@ class HttpApiServer {
     }
   }
 
+  /// Format satu baris log error API. Mode teks default; mode JSON
+  /// (`TIKO_LOG_FORMAT=json`) menghasilkan JSON Lines untuk parsing/monitoring.
+  /// Tanpa body/secret — hanya metadata request.
+  static String apiErrorLogLine(
+    String method,
+    String path,
+    int status,
+    String code, {
+    bool json = false,
+  }) {
+    if (json) {
+      return jsonEncode({
+        'ts': DateTime.now().toUtc().toIso8601String(),
+        'event': 'api_error',
+        'method': method,
+        'path': path,
+        'status': status,
+        'code': code,
+      });
+    }
+    return '[api:error] $method $path -> $status $code';
+  }
+
   /// Error model typed (GUI-P0-03): setiap error membawa `code` standar
   /// (unauthorized/forbidden/not_found/invalid_request/not_implemented/
   /// conflict/rate_limited/server) dan `retryable`. Kunci `error` dengan pesan
@@ -6099,7 +6122,15 @@ class HttpApiServer {
         : message;
     // Catat error API ke stderr (tercaptur di daemon.log) tanpa body/secret,
     // supaya troubleshooting tidak perlu replay request manual.
-    stderr.writeln('[api:error] ${req.method} ${req.uri.path} -> $status $code');
+    stderr.writeln(
+      apiErrorLogLine(
+        req.method,
+        req.uri.path,
+        status,
+        code,
+        json: Platform.environment['TIKO_LOG_FORMAT'] == 'json',
+      ),
+    );
     req.response.statusCode = status;
     _json(req, {
       'ok': false,

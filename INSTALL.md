@@ -146,7 +146,7 @@ Default host API adalah `127.0.0.1`, default port `8787` (dapat diubah melalui `
 
 Jangan ubah `API_HOST` menjadi `0.0.0.0` kecuali memahami risiko, mengamankan jaringan, dan menambahkan TLS/reverse proxy yang sesuai.
 
-**Bundle Web UI pada release**: release GitHub menerbitkan asset `tiko-web-ui.zip` (hasil `flutter build web --release` dari CI, beserta attestation SLSA) sehingga tidak perlu memasang Flutter SDK lokal. Unduh dan ekstrak, lalu arahkan daemon ke bundle tersebut:
+**Bundle Web UI pada release**: release GitHub menerbitkan asset `tiko-web-ui.zip` (hasil `flutter build web --release` dari CI, beserta attestation SLSA) sehingga tidak perlu memasang Flutter SDK lokal. Installer release (`scripts/install.sh`) otomatis mengunduh, memverifikasi SHA256, dan mengekstrak bundle ke `<prefix>/share/tiko-web` bila tersedia — kegagalan tidak membatalkan instalasi biner. `tiko update` juga membangun Web UI bila Flutter SDK terpasang (fail-soft). Secara manual: Unduh dan ekstrak, lalu arahkan daemon ke bundle tersebut:
 
 ```bash
 # unduh asset tiko-web-ui.zip dari release terbaru, lalu:

@@ -219,6 +219,19 @@ Future<void> main(List<String> args) async {
     'provider=${rt.config.defaultProvider} memory=${rt.memoryBackend} '
     'profile=${rt.resourceProfile} workspace=${rt.workspace}',
   );
+  if (Platform.environment['TIKO_LOG_FORMAT'] == 'json') {
+    stdout.writeln(
+      jsonEncode({
+        'ts': DateTime.now().toUtc().toIso8601String(),
+        'event': 'daemon_start',
+        'version': tikoVersion,
+        'provider': rt.config.defaultProvider,
+        'memory': rt.memoryBackend,
+        'profile': rt.resourceProfile,
+        'workspace': rt.workspace,
+      }),
+    );
+  }
 
   // Jobs/scheduler/tools are owned by the shared TikoRuntime.
   rt.registry.register(PlanTaskTool(PlanExecute(_primaryLlm(rt))));

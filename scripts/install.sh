@@ -239,3 +239,33 @@ case ":${PATH}:" in
   *":${bin_dir}:"*) ;;
   *) echo "Catatan: tambahkan ${bin_dir} ke PATH Anda." ;;
 esac
+
+# Web UI opsional (fail-soft): unduh bundle release tiko-web-ui.zip bila
+# tersedia dan terverifikasi SHA256SUMS. Kegagalan unduh/verifikasi/ekstraksi
+# tidak pernah membatalkan instalasi biner.
+web_zip="tiko-web-ui.zip"
+web_dir="${PREFIX}/share/tiko-web"
+if curl -fsSL --connect-timeout 15 --max-time 300 --retry 1 \
+  --output "${tmp_dir}/${web_zip}" "${download_url}/${web_zip}"; then
+  web_entry="$(awk -v name="${web_zip}" '
+    {
+      file = $2
+      sub(/^\*/, "", file)
+      if (file == name && length($1) == 64 && $1 ~ /^[0-9a-fA-F]+$/) print $0
+    }
+  ' "${tmp_dir}/SHA256SUMS")"
+  if [[ -z "${web_entry}" ]]; then
+    echo "Catatan: ${web_zip} tanpa entri SHA256SUMS; Web UI dilewati." >&2
+  elif ! (cd "${tmp_dir}" && printf '%s\n' "${web_entry}" > web.verify && "${sha_cmd[@]}" web.verify >/dev/null); then
+    echo "Catatan: verifikasi SHA256 ${web_zip} gagal; Web UI dilewati." >&2
+  elif ! command -v python3 >/dev/null 2>&1; then
+    echo "Catatan: python3 tidak tersedia untuk ekstraksi Web UI; lewati." >&2
+  elif mkdir -p "${web_dir}" && (cd "${web_dir}" && python3 -m zipfile -e "${tmp_dir}/${web_zip}" .); then
+    echo "Web UI terpasang di ${web_dir}."
+    echo "Aktifkan: export WEB_ROOT=\"${web_dir}/apps/agent_flutter/build/web\" && tiko daemon restart"
+  else
+    echo "Catatan: ekstraksi ${web_zip} gagal; biner tetap terpasang." >&2
+  fi
+else
+  echo "Catatan: ${web_zip} tidak tersedia di release ini; Web UI dilewati." >&2
+fi
