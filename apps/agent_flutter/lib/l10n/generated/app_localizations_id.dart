@@ -3646,6 +3646,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get providerConfigDeleteTooltip => 'Hapus provider';
 
   @override
+  String get providerSetDefaultTooltip => 'Jadikan provider default';
+
+  @override
+  String providerDefaultSetOk(String id) {
+    return '$id sekarang jadi provider default.';
+  }
+
+  @override
+  String providerDefaultSetRestart(String id) {
+    return '$id tersimpan sebagai provider default. Restart daemon agar aktif.';
+  }
+
+  @override
+  String providerDefaultSetFailed(String error) {
+    return 'Gagal mengatur provider default: $error';
+  }
+
+  @override
   String providerConfigSaved(String id, int rev) {
     return 'Provider $id tersimpan (revisi r$rev). Restart daemon agar aktif.';
   }

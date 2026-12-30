@@ -3078,6 +3078,32 @@
   "@providerConfigEditTooltip": {},
   "providerConfigDeleteTooltip": "Hapus provider",
   "@providerConfigDeleteTooltip": {},
+  "providerSetDefaultTooltip": "Jadikan provider default",
+  "@providerSetDefaultTooltip": {},
+  "providerDefaultSetOk": "{id} sekarang jadi provider default.",
+  "@providerDefaultSetOk": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultSetRestart": "{id} tersimpan sebagai provider default. Restart daemon agar aktif.",
+  "@providerDefaultSetRestart": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "providerDefaultSetFailed": "Gagal mengatur provider default: {error}",
+  "@providerDefaultSetFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "providerConfigSaved": "Provider {id} tersimpan (revisi r{rev}). Restart daemon agar aktif.",
   "@providerConfigSaved": {
     "placeholders": {

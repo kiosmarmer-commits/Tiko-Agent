@@ -101,6 +101,17 @@ jobs:
           cd ../..
           python3 -m zipfile -c dist/tiko-desktop-linux-x64.zip apps/agent_flutter/build/linux/x64/release/bundle
 
+      - name: Build Web UI bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apps/agent_flutter
+          flutter create --platforms=web --org dev.tiko .
+          flutter pub get
+          flutter build web --release
+          cd ../..
+          python3 -m zipfile -c dist/tiko-web-ui.zip apps/agent_flutter/build/web
+
       - name: Upload dist (linux)
         uses: actions/upload-artifact@v4
         with:
@@ -254,6 +265,7 @@ jobs:
             dist/tiko-desktop-linux-x64.zip
             dist/tiko-desktop-macos-arm64.zip
             dist/tiko-desktop-windows-x64.zip
+            dist/tiko-web-ui.zip
 
       - name: Download attestation bundles
         shell: bash
@@ -275,6 +287,7 @@ jobs:
             tiko-desktop-linux-x64.zip
             tiko-desktop-macos-arm64.zip
             tiko-desktop-windows-x64.zip
+            tiko-web-ui.zip
           )
           for artifact in "${artifacts[@]}"; do
             tmp_dir="$(mktemp -d)"

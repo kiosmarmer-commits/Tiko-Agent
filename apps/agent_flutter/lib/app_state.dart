@@ -2219,8 +2219,18 @@ class _AgentAppState extends State<AgentApp> {
               return null;
             }
           },
-          onUpsertProviderConfig: (body) async =>
-              (await _upsertProviderConfig(body))!,
+          onUpsertProviderConfig: (body) async {
+            final result = await _upsertProviderConfig(body);
+            if (result == null) {
+              throw StateError('konfigurasi provider tidak tersimpan');
+            }
+            return result;
+          },
+          onSetDefaultProvider: (id) async {
+            final result = await repo.setDefaultProvider(id);
+            unawaited(refreshAdmin(force: true));
+            return result;
+          },
           onDeleteProviderConfig: (id) async {
             final result = await repo.deleteProviderConfig(id);
             unawaited(refreshAdmin(force: true));

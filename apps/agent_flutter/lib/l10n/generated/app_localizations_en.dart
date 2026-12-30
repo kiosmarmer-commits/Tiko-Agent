@@ -3642,6 +3642,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerConfigDeleteTooltip => 'Delete provider';
 
   @override
+  String get providerSetDefaultTooltip => 'Make this the default provider';
+
+  @override
+  String providerDefaultSetOk(String id) {
+    return '$id is now the default provider.';
+  }
+
+  @override
+  String providerDefaultSetRestart(String id) {
+    return '$id saved as the default provider. Restart the daemon to activate.';
+  }
+
+  @override
+  String providerDefaultSetFailed(String error) {
+    return 'Failed to set default provider: $error';
+  }
+
+  @override
   String providerConfigSaved(String id, int rev) {
     return 'Provider $id saved (revision r$rev). Restart the daemon to activate it.';
   }

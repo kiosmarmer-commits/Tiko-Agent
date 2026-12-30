@@ -142,6 +142,20 @@ class DaemonManager {
       } catch (_) {} // best-effort
     }
 
+    // Port sudah dijawab endpoint sehat tetapi tidak ada daemon yang kita
+    // kenal (lock absen/stale, mis. daemon di-start dari cwd lain): spawn
+    // baru hanya gagal bind, dan health check bisa menyesatkan jadi success.
+    // Tolak lebih awal dengan pesan yang actionable.
+    if (await _apiHealthy(healthHost, apiPort)) {
+      return {
+        'running': false,
+        'action': 'port_in_use',
+        'detail':
+            'port $apiPort sudah dipakai proses lain; hentikan daemon lama '
+            'atau ubah api.port',
+      };
+    }
+
     await Directory(dataDir).create(recursive: true);
     final logPath = p.join(dataDir, 'daemon.log');
     final log = File(logPath).openWrite(mode: FileMode.append);
@@ -153,14 +167,13 @@ class DaemonManager {
       env['API_TOKEN'] = configuredToken;
     }
     env['AGENT_UI'] = '1';
-    // Daemon programatik: jangan auto-buka browser web dashboard.
-    env['TIKO_NO_BROWSER'] = '1';
+    // Daemon programatik: jangan auto-buka browser kecuali user eksplisit
+    // meminta lewat TIKO_OPEN_BROWSER=1 (mis. `tiko daemon start --open-browser`).
+    if (launchEnv['TIKO_OPEN_BROWSER'] != '1') {
+      env['TIKO_NO_BROWSER'] = '1';
+    }
     env['API_PORT'] = '$apiPort';
-    env['TIKO_CONFIG'] = p.absolute(
-      workspaceRoot != null && p.isAbsolute(configPath)
-          ? configPath
-          : p.join(workspaceRoot ?? Directory.current.path, configPath),
-    );
+    env['TIKO_CONFIG'] = p.absolute(_resolveConfigPath());
 
     final plan = launchPlan(
       dataDir: dataDir,
@@ -194,6 +207,12 @@ class DaemonManager {
       // Runtime init (MCP, gateway, memory) bisa lebih lambat dari lock, jadi
       // success ditentukan health dengan lock sebagai syarat.
       if (st['running'] == true && await _apiHealthy(healthHost, apiPort)) {
+        // Health bisa dijawab daemon lama; pastikan proses yang kita spawn
+        // masih hidup sebelum melaporkan success.
+        if (!RuntimeLock.isAlive(proc.pid)) {
+          exitedBeforeReady = true;
+          break;
+        }
         return {
           'running': true,
           'action': 'started',
@@ -233,6 +252,21 @@ class DaemonManager {
       'log': logPath,
       'detail': detail,
     };
+  }
+
+  /// Resolusi config daemon: path absolut dipakai apa adanya; path relatif
+  /// dicari di cwd dulu, lalu fallback ke repo root agar start dari direktori
+  /// lain tetap menemukan `config/agent.yaml`.
+  String _resolveConfigPath() {
+    if (p.isAbsolute(configPath)) return configPath;
+    final cwdCandidate = p.join(Directory.current.path, configPath);
+    if (File(cwdCandidate).existsSync()) return cwdCandidate;
+    final root = workspaceRoot ?? findRepoRoot();
+    if (root != null) {
+      final repoCandidate = p.join(root, configPath);
+      if (File(repoCandidate).existsSync()) return repoCandidate;
+    }
+    return cwdCandidate;
   }
 
   Future<Map<String, dynamic>> stop() async {
@@ -285,13 +319,15 @@ class DaemonManager {
     };
   }
 
-  Future<Map<String, dynamic>> restart() async {
+  Future<Map<String, dynamic>> restart({
+    Map<String, String>? environment,
+  }) async {
     final result = await stop();
     if (result['stopped'] != true) {
       return {'restarted': false, 'action': 'stop_failed', 'stop': result};
     }
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    return start();
+    return start(environment: environment);
   }
 
 
