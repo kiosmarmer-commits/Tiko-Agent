@@ -42,6 +42,40 @@ providers:
       expect(c.discoverModels, isTrue);
     });
 
+    test('stream_idle_timeout_sec ter-parse dan sampai ke provider', () {
+      final p = _buildWithEnv('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m1
+      stream_idle_timeout_sec: 600
+''', const {}, 'local');
+      expect(p, isA<OpenAiCompatProvider>());
+      expect((p as OpenAiCompatProvider).idleTimeout,
+          const Duration(seconds: 600));
+    });
+
+    test('stream_idle_timeout_sec invalid ditolak', () {
+      final (cfg, issues) = TikoConfig.parse('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m1
+      stream_idle_timeout_sec: "enam ratus"
+''');
+      expect(
+        issues.any((i) => i.path.contains('stream_idle_timeout_sec')),
+        isTrue,
+      );
+      expect(cfg.providers['local']?.streamIdleTimeoutSec, isNull);
+    });
+
     test('field Bedrock + OAuth ter-parse dari YAML', () {
       final (cfg, issues) = TikoConfig.parse('''
 providers:

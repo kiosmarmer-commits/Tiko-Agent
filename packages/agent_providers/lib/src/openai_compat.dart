@@ -26,6 +26,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     this.credentialPool,
     this.tokenProvider,
     this.requestTimeout,
+    this.idleTimeout,
     this.modelTimeouts = const {},
     this.rateLimitTracker,
     Capabilities? capabilities,
@@ -52,6 +53,11 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
 
   /// Provider-wide request timeout (connection + response headers).
   final Duration? requestTimeout;
+
+  /// Idle timeout antar chunk SSE saat streaming. Null = default global
+  /// [streamIdleTimeout] (3 menit). Naikkan untuk model lokal yang lambat
+  /// (mis. ollama di CPU) lewat config `stream_idle_timeout_sec`.
+  final Duration? idleTimeout;
 
   /// Per-model timeout override (seconds), checked with `req.model ?? model`.
   final Map<String, int> modelTimeouts;
@@ -119,7 +125,9 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     for (var attempt = 1; attempt <= attempts; attempt++) {
       final key = await resolveKey();
       final headers = await headersFor(key);
-      final events = _chat(req, headers);
+      final events = req.stream
+          ? _guardIdleTimeout(_chat(req, headers))
+          : _chat(req, headers);
       if (attempt == attempts) {
         yield* events;
         return;
@@ -141,6 +149,28 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
 
   bool _shouldRotate(String? code) =>
       code == '401' || code == '403' || code == '429';
+
+  /// Bungkus stream agar `TimeoutException` dari `Stream.timeout` Dart SDK
+  /// (pesan mentah "No stream event") berubah menjadi [LlmError] deskriptif
+  /// berkode `stream_idle_timeout`, lengkap dengan saran perbaikan. Dipakai
+  /// hanya untuk request streaming agar timeout non-stream tetap apa adanya.
+  Stream<LlmEvent> _guardIdleTimeout(Stream<LlmEvent> source) async* {
+    try {
+      await for (final e in source) {
+        yield e;
+      }
+    } on TimeoutException {
+      final idle = idleTimeout ?? streamIdleTimeout;
+      yield LlmError(
+        'Provider $id gagal streaming: tidak ada event dalam '
+        '${idle.inSeconds} detik (stream idle timeout) atau response headers '
+        'timeout. Untuk model lokal yang lambat/masih loading, naikkan '
+        'stream_idle_timeout_sec (dan request_timeout_sec bila perlu) di '
+        'config provider, lalu coba lagi.',
+        code: 'stream_idle_timeout',
+      );
+    }
+  }
 
   /// Vision: message dengan [ChatMessage.images] dikirim sebagai content
   /// array (text + image_url data URL); pesan biasa tetap bentuk lama.
@@ -260,7 +290,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
 
     await for (final chunk
         in response.stream
-          .timeout(streamIdleTimeout)
+          .timeout(idleTimeout ?? streamIdleTimeout)
             .transform(utf8.decoder)
             .transform(const LineSplitter())) {
       final line = chunk.trim();

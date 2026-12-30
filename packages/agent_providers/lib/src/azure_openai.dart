@@ -17,6 +17,7 @@ class AzureOpenAIProvider extends OpenAiCompatProvider {
     super.credentialPool,
     super.tokenProvider,
     super.requestTimeout,
+    super.idleTimeout,
     super.modelTimeouts,
     super.capabilities,
     this.apiVersion = '2024-10-21',

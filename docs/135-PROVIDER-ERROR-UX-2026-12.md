@@ -62,3 +62,30 @@ error terakhir (`last_error` dari health provider). Aksi yang tersedia:
   `canPullModel`/`configuredModelOf`, penolakan provider unknown, nama
   invalid, provider non-Ollama, Ollama non-loopback, dan bentuk katalog.
 - Kunci l10n ID/EN berparitas untuk seluruh string UI baru.
+
+## Stream idle timeout (`stream_idle_timeout_sec`)
+
+Chat streaming yang tidak menerima chunk SSE dalam 3 menit sebelumnya gagal
+dengan error mentah Dart SDK `TimeoutException: No stream event`. Sekarang:
+
+- Timeout diubah menjadi `LlmError` berkode `stream_idle_timeout` dengan
+  pesan deskriptif + saran perbaikan (terlihat di banner error chat lewat
+  event `provider.fallback`).
+- Setiap provider mendukung knob config `stream_idle_timeout_sec` (detik)
+  di `providers.chat.<id>` untuk model lokal yang lambat:
+  ```yaml
+  providers:
+    chat:
+      ollama_local:
+        type: openai_compat
+        base_url: "http://127.0.0.1:11434/v1"
+        model: qwen3.5:0.8b
+        stream_idle_timeout_sec: 600
+  ```
+- Diterapkan pada transport `openai_compat`, `openai_responses`, `azure`,
+  dan `llamacpp`. Default tetap 3 menit bila knob tidak diisi.
+- Catatan: simpan provider dari GUI Provider Manager saat ini membangun
+  ulang entry dari field tetap — field kustom YAML seperti
+  `stream_idle_timeout_sec` (dan `request_timeout_sec`) akan hilang bila
+  provider disimpan ulang lewat GUI. Edit knob langsung di
+  `config/agent.yaml`.

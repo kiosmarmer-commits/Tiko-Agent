@@ -58,6 +58,13 @@ class ProviderFactory {
           ? Duration(seconds: c.requestTimeoutSec!)
           : null;
 
+  /// Idle timeout streaming (`stream_idle_timeout_sec`); null = default
+  /// provider (3 menit).
+  Duration? _idleTimeout(ProviderConfig c) =>
+      c.streamIdleTimeoutSec != null && c.streamIdleTimeoutSec! > 0
+          ? Duration(seconds: c.streamIdleTimeoutSec!)
+          : null;
+
   /// Capability default per transport, dioverride config `tool_calling` /
   /// `vision` (null = auto). Klaim jujur: `llamacpp` (llama-server tanpa
   /// --jinja) default tanpa tool; vision hanya transport yang benar-benar
@@ -138,6 +145,7 @@ class ProviderFactory {
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: effectiveType),
         );
@@ -152,6 +160,7 @@ class ProviderFactory {
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: effectiveType),
         );
@@ -165,6 +174,7 @@ class ProviderFactory {
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: effectiveType),
           apiVersion: c.apiVersion ?? '2024-10-21',
@@ -211,6 +221,7 @@ class ProviderFactory {
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: 'llamacpp'),
         );
