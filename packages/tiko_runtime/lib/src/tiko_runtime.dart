@@ -3947,6 +3947,118 @@ class TikoRuntime {
     };
   }
 
+  /// Base URL provider Ollama (native atau OpenAI-compat); null bila bukan.
+  String? _ollamaBaseUrlOf(String providerId) => switch (_router.providers[providerId]) {
+        final OpenAiCompatProvider p => p.baseUrl,
+        final OllamaNativeProvider p => p.baseUrl,
+        _ => null,
+      };
+
+  /// Guard fail-closed: hanya Ollama dengan base URL loopback yang diizinkan
+  /// untuk aksi pull model dari GUI (mencegah eksekusi ke endpoint remote).
+  bool _isOllamaLoopback(String baseUrl) {
+    final host = Uri.tryParse(baseUrl)?.host.toLowerCase() ?? '';
+    return host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '::1' ||
+        host == '[::1]';
+  }
+
+  /// Apakah provider mendukung aksi "download model" dari GUI.
+  bool canPullModel(String providerId) {
+    final baseUrl = _ollamaBaseUrlOf(providerId);
+    return baseUrl != null && _isOllamaLoopback(baseUrl);
+  }
+
+  /// Model yang dikonfigurasi untuk provider (ditampilkan di GUI).
+  String? configuredModelOf(String providerId) => switch (_router.providers[providerId]) {
+        final OpenAiCompatProvider p => p.model,
+        final OllamaNativeProvider p => p.model,
+        final AnthropicProvider p => p.model,
+        final GeminiProvider p => p.model,
+        _ => null,
+      };
+
+  /// Discovery model untuk SEMUA provider terkonfigurasi sekaligus (GUI):
+  /// user tidak perlu mengisi model manual. Fail-open per provider; hasil
+  /// memakai cache discovery yang sama dengan discovery per-provider.
+  Future<Map<String, dynamic>> discoverAllProviderModels() async {
+    final out = <String, dynamic>{};
+    for (final id in _router.providers.keys) {
+      try {
+        final r = await discoverProviderModels(id);
+        out[id] = {
+          'models': r['models'] ?? const <String>[],
+          if (r['configured_model'] != null)
+            'configured_model': r['configured_model'],
+          'can_pull': canPullModel(id),
+        };
+      } catch (e) {
+        out[id] = {'models': const <String>[], 'error': '$e'};
+      }
+    }
+    return {'providers': out};
+  }
+
+  String _tailOutput(String s) {
+    final t = s.trim();
+    if (t.length <= 2000) return t;
+    return t.substring(t.length - 2000);
+  }
+
+  /// Download model di provider Ollama lokal (`ollama pull <model>`).
+  /// Guard: hanya Ollama loopback + validasi nama model (argv tanpa shell).
+  Future<Map<String, dynamic>> pullProviderModel(
+    String providerId,
+    String model,
+  ) async {
+    final id = providerId.trim().toLowerCase();
+    if (!_router.providers.containsKey(id)) {
+      throw StateError('provider tidak dikenal: $id');
+    }
+    final clean = model.trim();
+    if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$').hasMatch(clean)) {
+      throw ArgumentError('nama model tidak valid');
+    }
+    if (!canPullModel(id)) {
+      throw StateError(
+        'pull model hanya didukung untuk provider Ollama lokal '
+        '(base_url loopback)',
+      );
+    }
+    late ProcessResult result;
+    try {
+      result = await Process.run('ollama', ['pull', clean])
+          .timeout(const Duration(minutes: 10));
+    } on ProcessException catch (e) {
+      return {
+        'ok': false,
+        'provider': id,
+        'model': clean,
+        'error': 'ollama CLI tidak tersedia: ${e.message}',
+      };
+    } on TimeoutException {
+      return {
+        'ok': false,
+        'provider': id,
+        'model': clean,
+        'error': 'ollama pull timeout (10 menit)',
+      };
+    }
+    // Invalidasi cache agar discovery berikutnya langsung melihat model baru.
+    _modelCatalog.remove(id);
+    return {
+      'ok': result.exitCode == 0,
+      'provider': id,
+      'model': clean,
+      'exit_code': result.exitCode,
+      if (result.stdout.toString().trim().isNotEmpty)
+        'output': _tailOutput(result.stdout.toString()),
+      if (result.stderr.toString().trim().isNotEmpty)
+        'error_output': _tailOutput(result.stderr.toString()),
+    };
+  }
+
   /// Unified provider health (P1): [CircuitBreaker] adapter over the SAME
   /// [ProviderHealth] state the Router uses for selection/fallback. Any
   /// surface that calls a provider directly (scheduler delivery, gateway
@@ -7481,6 +7593,8 @@ class TikoRuntime {
     config = newCfg;
     decision = newDecision;
     _routerInstance = null;
+    // Config berubah → katalog model discovery harus segar kembali.
+    _modelCatalog.clear();
     return {
       'ok': true,
       'providers': providerIds(),

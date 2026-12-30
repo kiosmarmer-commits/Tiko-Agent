@@ -194,6 +194,15 @@ class ChatController extends ChangeNotifier {
   String? retryText;
   List<ChatAttachmentPayload> retryAttachments = const [];
 
+  /// Error provider terakhir yang memicu fallback (event `provider.fallback`
+  /// dari daemon). Null berarti tidak ada banner error aktif di chat.
+  Map<String, dynamic>? providerError;
+
+  void dismissProviderError() {
+    providerError = null;
+    notifyListeners();
+  }
+
   /// Akumulasi jawaban lama yang menunggu dititipkan sebagai varian turn
   /// (dari [regenerateLast]); ditulis ke pesan user (`variants`) saat
   /// jawaban baru selesai, dibuang saat turn gagal/dihentikan. Dibawa

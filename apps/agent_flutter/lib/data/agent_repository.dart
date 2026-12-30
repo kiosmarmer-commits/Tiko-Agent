@@ -356,6 +356,15 @@ abstract class AgentRepository {
   /// Live push event runtime via WebSocket admin feed (GUI-P2-06).
   Stream<Map<String, dynamic>> runtimeEvents();
 
+  /// Katalog model SEMUA provider (GUI) — user tidak mengisi model manual.
+  Future<Map<String, dynamic>> allProviderModels();
+
+  /// Download model di provider Ollama lokal (guard di daemon).
+  Future<Map<String, dynamic>> pullProviderModel(
+    String providerId,
+    String model,
+  );
+
   /// LEARN-01: feedback 👍/👎 tingkat turn (session) — skill metrics
   /// durabel + ledger self-evolution.
   Future<Map<String, dynamic>> sendSessionFeedback(
@@ -1323,4 +1332,15 @@ class HttpAgentRepository implements AgentRepository {
 
   @override
   Stream<Map<String, dynamic>> runtimeEvents() => _client.streamEvents();
+
+  @override
+  Future<Map<String, dynamic>> allProviderModels() =>
+      _guard(_client.fetchAllProviderModels);
+
+  @override
+  Future<Map<String, dynamic>> pullProviderModel(
+    String providerId,
+    String model,
+  ) =>
+      _guard(() => _client.pullProviderModel(providerId, model));
 }

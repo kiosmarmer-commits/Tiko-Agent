@@ -6193,6 +6193,72 @@ abstract class AppLocalizations {
   /// **'Rollback gagal: {error}'**
   String providerRollbackFailed(String error);
 
+  /// No description provided for @providerFallbackBanner.
+  ///
+  /// In id, this message translates to:
+  /// **'{from} gagal: {error} — jawaban dari {to} (fallback).'**
+  String providerFallbackBanner(String from, String to, String error);
+
+  /// No description provided for @pickProviderModelTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih provider & model'**
+  String get pickProviderModelTitle;
+
+  /// No description provided for @providerSwitched.
+  ///
+  /// In id, this message translates to:
+  /// **'Provider/model diubah: {provider} · {model}'**
+  String providerSwitched(String provider, String model);
+
+  /// No description provided for @actionChangeModel.
+  ///
+  /// In id, this message translates to:
+  /// **'Ganti model'**
+  String get actionChangeModel;
+
+  /// No description provided for @actionChangeProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Ganti provider'**
+  String get actionChangeProvider;
+
+  /// No description provided for @actionDownloadModel.
+  ///
+  /// In id, this message translates to:
+  /// **'Download model'**
+  String get actionDownloadModel;
+
+  /// No description provided for @pullConfirmTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Download model {model}?'**
+  String pullConfirmTitle(String model);
+
+  /// No description provided for @pullConfirmBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Model akan diunduh ke Ollama lokal. Proses bisa memakan waktu dan kuota.'**
+  String get pullConfirmBody;
+
+  /// No description provided for @pullConfirmAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Download'**
+  String get pullConfirmAction;
+
+  /// No description provided for @pullOk.
+  ///
+  /// In id, this message translates to:
+  /// **'Model {model} berhasil diunduh.'**
+  String pullOk(String model);
+
+  /// No description provided for @pullFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Download model gagal: {error}'**
+  String pullFailed(String error);
+
   /// No description provided for @providerConfigSaved.
   ///
   /// In id, this message translates to:

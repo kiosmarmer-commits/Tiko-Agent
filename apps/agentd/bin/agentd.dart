@@ -1820,6 +1820,8 @@ Future<void> main(List<String> args) async {
                           .maxContext,
                     },
                   'health': health[id],
+                  'model': rt.configuredModelOf(id),
+                  'can_pull': rt.canPullModel(id),
                 },
             ],
             'tiers': {
@@ -1831,6 +1833,20 @@ Future<void> main(List<String> args) async {
           };
         },
         providerModels: (providerId) => rt.discoverProviderModels(providerId),
+        allProviderModelsProvider: () => rt.discoverAllProviderModels(),
+        providerModelPullHandler: (providerId, model) async {
+          try {
+            return await rt.pullProviderModel(providerId, model);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
+          } on StateError catch (e) {
+            throw ApiRequestException(409, 'conflict', '$e');
+          }
+        },
         mcpRegistrySearchHandler: (query, limit, name) async {
           final tool = McpRegistrySearchTool();
           final r = await tool.run({

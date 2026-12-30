@@ -138,6 +138,8 @@ class HttpApiServer {
     this.cancelTeamRun,
     this.providersProvider,
     this.providerModels,
+    this.allProviderModelsProvider,
+    this.providerModelPullHandler,
     this.sessionProviderSetter,
     this.voiceTtsProvider,
     this.voiceTtsProvidersProvider,
@@ -1524,6 +1526,15 @@ class HttpApiServer {
   /// Live model discovery per provider (Hermes-parity); null → 501.
   final Future<Map<String, dynamic>> Function(String providerId)?
   providerModels;
+
+  /// Discovery model untuk SEMUA provider sekaligus (GUI); null → 501.
+  final Future<Map<String, dynamic>> Function()? allProviderModelsProvider;
+
+  /// Pull model di provider Ollama lokal; null → 501.
+  final Future<Map<String, dynamic>> Function(
+    String providerId,
+    String model,
+  )? providerModelPullHandler;
 
   /// [model] null/'' berarti pakai model default provider.
   final Future<bool> Function(
@@ -4121,6 +4132,56 @@ class HttpApiServer {
                   'provider manager not configured',
                 )));
         _json(req, snapshot);
+      } else if (path == '/v1/providers/models' && req.method == 'GET') {
+        // Katalog model SEMUA provider (GUI): user tidak mengisi manual.
+        // Harus dipasang SEBELUM route suffix `/models` per-provider.
+        if (allProviderModelsProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider manager not configured',
+          );
+          return;
+        }
+        _json(req, await allProviderModelsProvider!());
+      } else if (req.method == 'POST' &&
+          path.startsWith('/v1/providers/') &&
+          path.endsWith('/models/pull')) {
+        // Download model di provider Ollama lokal (guard di handler runtime).
+        final providerId = path.substring(
+          '/v1/providers/'.length,
+          path.length - '/models/pull'.length,
+        );
+        if (providerId.isEmpty || providerId.contains('/')) {
+          _error(req, 404, 'not_found', 'endpoint tidak ditemukan');
+          return;
+        }
+        if (providerModelPullHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join())
+                as Map<String, dynamic>? ??
+            const {};
+        final model = body['model'];
+        if (model is! String || model.trim().isEmpty) {
+          _error(req, 400, 'invalid_request', 'model wajib diisi');
+          return;
+        }
+        try {
+          _json(req, await providerModelPullHandler!(providerId, model));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
       } else if (req.method == 'GET' &&
           path.startsWith('/v1/providers/') &&
           path.endsWith('/models')) {

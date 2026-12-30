@@ -3696,6 +3696,49 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String providerFallbackBanner(String from, String to, String error) {
+    return '$from failed: $error — answer from $to (fallback).';
+  }
+
+  @override
+  String get pickProviderModelTitle => 'Pick provider & model';
+
+  @override
+  String providerSwitched(String provider, String model) {
+    return 'Provider/model changed: $provider · $model';
+  }
+
+  @override
+  String get actionChangeModel => 'Change model';
+
+  @override
+  String get actionChangeProvider => 'Change provider';
+
+  @override
+  String get actionDownloadModel => 'Download model';
+
+  @override
+  String pullConfirmTitle(String model) {
+    return 'Download model $model?';
+  }
+
+  @override
+  String get pullConfirmBody => 'The model will be downloaded to local Ollama. This may take time and bandwidth.';
+
+  @override
+  String get pullConfirmAction => 'Download';
+
+  @override
+  String pullOk(String model) {
+    return 'Model $model downloaded successfully.';
+  }
+
+  @override
+  String pullFailed(String error) {
+    return 'Model download failed: $error';
+  }
+
+  @override
   String providerConfigSaved(String id, int rev) {
     return 'Provider $id saved (revision r$rev). Restart the daemon to activate it.';
   }

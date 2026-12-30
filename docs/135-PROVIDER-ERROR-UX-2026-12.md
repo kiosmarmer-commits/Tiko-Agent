@@ -1,0 +1,64 @@
+# Provider Error UX & Katalog Model Otomatis
+
+> Status: dokumentasi fitur GUI/daemon untuk penanganan kegagalan provider
+> saat chat dan discovery model otomatis. Berlaku untuk daemon `agentd`
+> dan GUI Flutter (`apps/agent_flutter`).
+
+## Masalah yang diselesaikan
+
+Saat provider chat yang di-override gagal (mis. model Ollama tidak
+ter-install → HTTP 404), fallback chain runtime tetap menjawab via provider
+cadangan (mis. `mock`). Tanpa visibilitas, user mengira override provider/
+model diabaikan. Selain itu user harus mengisi nama model manual karena
+tidak ada daftar model yang terambil otomatis.
+
+## Perilaku baru
+
+### Banner error di chat
+
+Event `provider.fallback` dari daemon memunculkan banner di halaman chat
+yang memuat provider gagal (`from`), provider jawaban fallback (`to`), dan
+error terakhir (`last_error` dari health provider). Aksi yang tersedia:
+
+- **Ganti model** — membuka picker katalog provider+model.
+- **Ganti provider** — sheet provider dari snapshot `/v1/providers`.
+- **Download model** — hanya tampil bila provider adalah Ollama loopback
+  (`can_pull: true`) dan memiliki model terkonfigurasi; meminta konfirmasi
+  sebelum menjalankan `ollama pull`.
+- **Coba lagi** — mengulang turn terakhir dengan override yang sama.
+- **Tutup** — menghapus banner.
+
+### Katalog model semua provider
+
+- `GET /v1/providers/models` mengembalikan katalog model SEMUA provider
+  terkonfigurasi: `{providers: {<id>: {models, configured_model?, can_pull?}}}`.
+  Discovery memakai cache yang sama dengan endpoint per-provider
+  (`GET /v1/providers/<id>/models`, TTL 15 menit, fail-open per provider).
+- Picker provider/model di header chat kini tergrup per provider dari
+  katalog ini — user tidak mengisi nama model manual. Opsi "default"
+  melepas override sesi. Provider aktif ditandai ikon centang.
+- Snapshot `GET /v1/providers` kini memuat `model` (model terkonfigurasi)
+  dan `can_pull` per provider.
+
+### Download model (guard fail-closed)
+
+- `POST /v1/providers/<id>/models/pull` dengan body `{"model": "..."}`.
+- Hanya provider Ollama (native atau OpenAI-compat) dengan base URL
+  loopback (`localhost`, `127.0.0.1`, `::1`) yang diizinkan.
+- Nama model divalidasi regex `^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$`;
+  eksekusi memakai argv tanpa shell (`ollama pull <model>`), timeout 10
+  menit. `ArgumentError` → 400, `StateError` → 409, handler tidak
+  terkonfigurasi → 501.
+- Cache katalog model diinvalidasi setelah pull agar discovery berikutnya
+  langsung melihat model baru; config reload juga mengosongkan cache.
+
+## Verifikasi
+
+- `packages/agent_gateway/test/http_api_provider_catalog_test.dart`:
+  katalog semua provider, auth 401, route per-provider tetap bekerja,
+  pull tanpa model 400, pull valid, pemetaan error 400/409, path invalid
+  404.
+- `packages/tiko_runtime/test/provider_model_pull_test.dart`: guard
+  `canPullModel`/`configuredModelOf`, penolakan provider unknown, nama
+  invalid, provider non-Ollama, Ollama non-loopback, dan bentuk katalog.
+- Kunci l10n ID/EN berparitas untuk seluruh string UI baru.

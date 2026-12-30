@@ -191,6 +191,20 @@ class _AgentAppState extends State<AgentApp> {
         final type = '${event['type'] ?? ''}';
         final at = '${event['at'] ?? ''}';
         if (type.isEmpty) return;
+        if (type == 'provider.fallback' && mounted) {
+          // Banner error chat: provider gagal & fallback chain aktif.
+          final health = event['failed_provider_health'];
+          setState(() {
+            chat.providerError = {
+              'from': '${event['from'] ?? ''}',
+              'to': event['to'] == null ? null : '${event['to']}',
+              'reason': '${event['reason'] ?? ''}',
+              'last_error': health is Map
+                  ? '${health['last_error'] ?? ''}'
+                  : '',
+            };
+          });
+        }
         final last = events.isEmpty ? null : events.last;
         if (last != null && last.type == type && last.at == at) return;
         if (!mounted) return;
@@ -1367,76 +1381,15 @@ class _AgentAppState extends State<AgentApp> {
   }
 
   /// Pemilih model/provider per-sesi (GUI-P3) di header chat, parity
-  /// Hermes `/model`: provider harus terkonfigurasi; bila endpoint
-  /// `/v1/providers/<id>/models` mengembalikan daftar model (discovery
-  /// live, cache 15 menit), user memilih model spesifik; bila discovery
-  /// tidak tersedia (fail-open) lanjut dengan model default provider.
+  /// Hermes `/model`: picker tergrup SEMUA provider+model dari discovery
+  /// daemon (`GET /v1/providers/models`) — user tidak mengisi manual.
   Future<void> _selectChatProvider(String providerId) async {
-    try {
-      List<String> models = const [];
-      try {
-        models = await repo.providerModels(providerId);
-      } catch (_) {
-        models = const [];
-      }
-      String? model;
-      if (models.isNotEmpty && mounted) {
-        model = await showModalBottomSheet<String>(
-          context: context,
-          showDragHandle: true,
-          builder: (sheetContext) => SafeArea(
-            // ListView.builder: daftar model bisa ratusan entri (discovery
-            // live) — hanya baris terlihat yang di-build.
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: models.length + 1,
-              itemBuilder: (sheetContext, index) {
-                if (index == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: Text(
-                      _locOf(context).modelAvailableTitle(providerId),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  );
-                }
-                final m = models[index - 1];
-                return ListTile(
-                  key: Key('opt-chat-model-$m'),
-                  dense: true,
-                  title: Text(m, style: const TextStyle(fontSize: 13)),
-                  onTap: () => Navigator.pop(sheetContext, m),
-                );
-              },
-            ),
-          ),
-        );
-        if (model == null) return;
-      }
-      if (!mounted) return;
-      final ok = await repo.setSessionProvider(
-        sessionKey,
-        providerId,
-        model: model,
-      );
-      if (!ok && mounted) {
-        setState(
-          () => adminError = _locOf(context).providerNotFound(providerId),
-        );
-        return;
-      }
-      if (mounted) setState(() => adminError = null);
-      await refreshAdmin(force: true);
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => adminError = _locOf(context).providerSwitchFailed('$error'),
-        );
-      }
-    }
+    await showProviderModelPicker(
+      context,
+      repo,
+      sessionKey,
+      currentProvider: providerId,
+    );
   }
 
   Future<bool> _sendSkillFeedback(String slug, bool positive) async {
