@@ -109,6 +109,7 @@ wajib.
 
 ### Fixed
 
+- **CI macOS tidak lagi memblokir PR**: job `Flutter desktop build (macos)` di ci.yml kini hanya berjalan di push main/schedule (`if: github.event_name != 'pull_request'`) karena cancellation runner karena kuota tetap menandai run gagal walau `continue-on-error` aktif. Build macOS release tetap di release.yml.
 - **Daemon start false positive & resolusi path**: `tiko daemon start` kini menolak lebih awal dengan aksi `port_in_use` bila port sudah dipakai proses lain (lock absen/stale) dan memverifikasi proses spawn masih hidup sebelum melaporkan `running: true`; `TIKO_CONFIG` fallback ke repo root bila config tidak ditemukan di cwd; `_findWebRoot` menambah kandidat `build/web` untuk daemon yang di-start dari `apps/agent_flutter`.
 - **Validasi API key provider lokal dan error simpan GUI**: provider dengan
   `base_url` loopback/private (Ollama/LM Studio lokal, `openai_compat`
