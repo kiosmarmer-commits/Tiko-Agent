@@ -21,6 +21,7 @@ class OpenAiResponsesProvider extends OpenAiCompatProvider {
     super.credentialPool,
     super.tokenProvider,
     super.requestTimeout,
+    super.idleTimeout,
     super.modelTimeouts,
     super.rateLimitTracker,
     super.capabilities,
@@ -166,7 +167,7 @@ class OpenAiResponsesProvider extends OpenAiCompatProvider {
 
     await for (final chunk
         in response.stream
-          .timeout(streamIdleTimeout)
+          .timeout(idleTimeout ?? streamIdleTimeout)
             .transform(utf8.decoder)
             .transform(const LineSplitter())) {
       final line = chunk.trim();

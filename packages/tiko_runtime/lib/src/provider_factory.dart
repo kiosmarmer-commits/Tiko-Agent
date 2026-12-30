@@ -58,6 +58,19 @@ class ProviderFactory {
           ? Duration(seconds: c.requestTimeoutSec!)
           : null;
 
+  /// Idle timeout streaming (`stream_idle_timeout_sec`); null = default
+  /// provider (3 menit).
+  Duration? _idleTimeout(ProviderConfig c) =>
+      c.streamIdleTimeoutSec != null && c.streamIdleTimeoutSec! > 0
+          ? Duration(seconds: c.streamIdleTimeoutSec!)
+          : null;
+
+  /// Hint khusus OpenAI hanya dipasang bila diaktifkan eksplisit lewat
+  /// config `openai_hints: true` — default off supaya backend strict
+  /// (Gemini OpenAI-compat, dsb.) tidak menolak field asing dengan HTTP 400.
+  PromptCacheManager? _cacheHint(ProviderConfig c) =>
+      c.openAiHints ? promptCache : null;
+
   /// Capability default per transport, dioverride config `tool_calling` /
   /// `vision` (null = auto). Klaim jujur: `llamacpp` (llama-server tanpa
   /// --jinja) default tanpa tool; vision hanya transport yang benar-benar
@@ -133,11 +146,13 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'http://127.0.0.1:11434/v1',
           model: model ?? 'qwen2.5:3b',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
+          openAiHints: c.openAiHints,
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: effectiveType),
         );
@@ -147,11 +162,12 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'https://api.openai.com/v1',
           model: model ?? 'gpt-5-codex',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: effectiveType),
         );
@@ -161,10 +177,12 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'https://YOUR-RESOURCE.openai.azure.com',
           model: model ?? 'gpt-4o',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
+          openAiHints: c.openAiHints,
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: effectiveType),
           apiVersion: c.apiVersion ?? '2024-10-21',
@@ -207,10 +225,12 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'http://127.0.0.1:8080/v1',
           model: model ?? 'local-adapter',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
+          openAiHints: c.openAiHints,
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           requestTimeout: timeout,
+          idleTimeout: _idleTimeout(c),
           modelTimeouts: c.modelTimeouts,
           capabilities: _capabilities(c, preset, effectiveType: 'llamacpp'),
         );

@@ -19,6 +19,8 @@ class ProviderConfig {
     this.enabled = true,
     this.apiKeyRefs = const [],
     this.requestTimeoutSec,
+    this.streamIdleTimeoutSec,
+    this.openAiHints = false,
     this.modelTimeouts = const {},
     this.contextLength,
     this.discoverModels = false,
@@ -66,6 +68,19 @@ class ProviderConfig {
   /// Provider-wide request timeout in seconds (Hermes-parity
   /// `request_timeout_seconds`).
   final int? requestTimeoutSec;
+
+  /// Idle timeout antar chunk SSE streaming dalam detik
+  /// (`stream_idle_timeout_sec`). Null = default provider (3 menit).
+  /// Naikkan untuk model lokal lambat (ollama di CPU) yang tidak mengirim
+  /// token dalam beberapa menit.
+  final int? streamIdleTimeoutSec;
+
+  /// Kirim hint khusus OpenAI ke backend OpenAI-compat
+  /// (`openai_hints: true`): `prompt_cache_key`, `service_tier`, dan
+  /// `reasoning_effort`. Default false: banyak backend strict (mis.
+  /// endpoint OpenAI-compat Google/Gemini) menolak field asing ini dengan
+  /// HTTP 400. Hanya nyalakan bila backend memang mendukungnya.
+  final bool openAiHints;
 
   /// Per-model timeout override in seconds.
   final Map<String, int> modelTimeouts;
@@ -3062,6 +3077,20 @@ class TikoConfig {
             'harus berupa integer detik',
           ));
         }
+        final streamIdleValue = v['stream_idle_timeout_sec'];
+        if (streamIdleValue != null && streamIdleValue is! int) {
+          issues.add(ConfigIssue(
+            'providers.chat.$id.stream_idle_timeout_sec',
+            'harus berupa integer detik',
+          ));
+        }
+        final openAiHintsValue = v['openai_hints'];
+        if (openAiHintsValue != null && openAiHintsValue is! bool) {
+          issues.add(ConfigIssue(
+            'providers.chat.$id.openai_hints',
+            'harus berupa boolean',
+          ));
+        }
         final modelTimeouts = <String, int>{};
         final mtValue = v['model_timeouts'];
         if (mtValue is YamlMap) {
@@ -3185,6 +3214,9 @@ class TikoConfig {
           enabled: enabledValue is bool ? enabledValue : true,
           apiKeyRefs: extraKeyRefs,
           requestTimeoutSec: timeoutValue is int ? timeoutValue : null,
+          streamIdleTimeoutSec:
+              streamIdleValue is int ? streamIdleValue : null,
+          openAiHints: openAiHintsValue is bool ? openAiHintsValue : false,
           modelTimeouts: modelTimeouts,
           contextLength: contextValue is int ? contextValue : null,
           discoverModels: discoverValue == true,

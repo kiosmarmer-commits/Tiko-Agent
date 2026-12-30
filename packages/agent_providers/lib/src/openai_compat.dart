@@ -26,6 +26,8 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     this.credentialPool,
     this.tokenProvider,
     this.requestTimeout,
+    this.idleTimeout,
+    this.openAiHints = false,
     this.modelTimeouts = const {},
     this.rateLimitTracker,
     Capabilities? capabilities,
@@ -52,6 +54,18 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
 
   /// Provider-wide request timeout (connection + response headers).
   final Duration? requestTimeout;
+
+  /// Idle timeout antar chunk SSE saat streaming. Null = default global
+  /// [streamIdleTimeout] (3 menit). Naikkan untuk model lokal yang lambat
+  /// (mis. ollama di CPU) lewat config `stream_idle_timeout_sec`.
+  final Duration? idleTimeout;
+
+  /// Kirim hint khusus OpenAI (`prompt_cache_key`, `service_tier`,
+  /// `reasoning_effort`) ke backend OpenAI-compat. Default false: backend
+  /// strict (mis. endpoint OpenAI-compat Google/Gemini) menolak field asing
+  /// ini dengan HTTP 400. Nyalakan lewat config `openai_hints: true` hanya
+  /// bila backend memang mendukungnya.
+  final bool openAiHints;
 
   /// Per-model timeout override (seconds), checked with `req.model ?? model`.
   final Map<String, int> modelTimeouts;
@@ -119,7 +133,9 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     for (var attempt = 1; attempt <= attempts; attempt++) {
       final key = await resolveKey();
       final headers = await headersFor(key);
-      final events = _chat(req, headers);
+      final events = req.stream
+          ? _guardIdleTimeout(_chat(req, headers))
+          : _chat(req, headers);
       if (attempt == attempts) {
         yield* events;
         return;
@@ -141,6 +157,28 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
 
   bool _shouldRotate(String? code) =>
       code == '401' || code == '403' || code == '429';
+
+  /// Bungkus stream agar `TimeoutException` dari `Stream.timeout` Dart SDK
+  /// (pesan mentah "No stream event") berubah menjadi [LlmError] deskriptif
+  /// berkode `stream_idle_timeout`, lengkap dengan saran perbaikan. Dipakai
+  /// hanya untuk request streaming agar timeout non-stream tetap apa adanya.
+  Stream<LlmEvent> _guardIdleTimeout(Stream<LlmEvent> source) async* {
+    try {
+      await for (final e in source) {
+        yield e;
+      }
+    } on TimeoutException {
+      final idle = idleTimeout ?? streamIdleTimeout;
+      yield LlmError(
+        'Provider $id gagal streaming: tidak ada event dalam '
+        '${idle.inSeconds} detik (stream idle timeout) atau response headers '
+        'timeout. Untuk model lokal yang lambat/masih loading, naikkan '
+        'stream_idle_timeout_sec (dan request_timeout_sec bila perlu) di '
+        'config provider, lalu coba lagi.',
+        code: 'stream_idle_timeout',
+      );
+    }
+  }
 
   /// Vision: message dengan [ChatMessage.images] dikirim sebagai content
   /// array (text + image_url data URL); pesan biasa tetap bentuk lama.
@@ -175,7 +213,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
       }
     }
     String? cacheKey;
-    if (cache != null && systemPrompt != null) {
+    if (openAiHints && cache != null && systemPrompt != null) {
       cache.observe(model: req.model ?? model, systemPrompt: systemPrompt);
       cacheKey = cache.cacheKey(
         model: req.model ?? model,
@@ -206,12 +244,18 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
             .toList(),
       if (req.toolChoice != null) 'tool_choice': req.toolChoice,
       // Hermes fast mode: tier wire hanya saat jendela terbuka / tier
-      // static — request normal tidak pernah berubah bentuk.
-      if (req.serviceTier != null && req.serviceTier!.isNotEmpty)
+      // static — request normal tidak pernah berubah bentuk. Hanya dikirim
+      // bila backend mengaktifkan hint OpenAI (`openai_hints`).
+      if (openAiHints &&
+          req.serviceTier != null &&
+          req.serviceTier!.isNotEmpty)
         'service_tier': req.serviceTier,
       // Hermes `reasoning_effort.py`: dikirim hanya bila eksplisit; di-
       // clamp ke kosakata wire OpenAI-compat (never escalate, never none).
-      if (req.reasoningEffort != null && req.reasoningEffort!.trim().isNotEmpty)
+      // Backend strict menolak field ini — hanya bila `openai_hints` aktif.
+      if (openAiHints &&
+          req.reasoningEffort != null &&
+          req.reasoningEffort!.trim().isNotEmpty)
         'reasoning_effort': clampEffort(
           req.reasoningEffort,
           openAiCompatWireEfforts,
@@ -260,7 +304,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
 
     await for (final chunk
         in response.stream
-          .timeout(streamIdleTimeout)
+          .timeout(idleTimeout ?? streamIdleTimeout)
             .transform(utf8.decoder)
             .transform(const LineSplitter())) {
       final line = chunk.trim();
