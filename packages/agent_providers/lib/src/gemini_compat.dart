@@ -138,6 +138,10 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
             for (final c in m.toolCalls!)
               {
                 'functionCall': {'name': c.name, 'args': c.args},
+                // Signature harus dikembalikan di part level agar Google
+                // tidak menolak follow-up function call (HTTP 400).
+                if (c.thoughtSignature != null)
+                  'thoughtSignature': c.thoughtSignature,
               },
           ],
         });
@@ -246,6 +250,9 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
             args:
                 (call['args'] as Map<String, dynamic>?) ??
                 const <String, dynamic>{},
+            thoughtSignature:
+                part['thoughtSignature'] as String? ??
+                call['thoughtSignature'] as String?,
           ),
         );
       }

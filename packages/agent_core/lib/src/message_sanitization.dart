@@ -110,7 +110,14 @@ List<ChatMessage> sanitizeChatMessages(List<ChatMessage> messages) {
         });
         if (coerced != c.name || argsChanged) {
           msgChanged = true;
-          sanitizedCalls.add(ToolCall(id: c.id, name: coerced, args: args));
+          sanitizedCalls.add(
+            ToolCall(
+              id: c.id,
+              name: coerced,
+              args: args,
+              thoughtSignature: c.thoughtSignature,
+            ),
+          );
         } else {
           sanitizedCalls.add(c);
         }
