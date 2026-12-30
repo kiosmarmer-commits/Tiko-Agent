@@ -2,9 +2,10 @@
 ///
 /// Alur (fail-closed, urutan dipilih agar biner lama tidak pernah rusak):
 ///
-/// 1. **Precheck** — pastikan repo git valid dan working tree bersih
-///    (`git status --porcelain` kosong); tree kotor ditolak karena
-///    `--ff-only` pasti gagal dan menimpa pekerjaan user adalah tabu.
+/// 1. **Precheck** — pastikan repo git valid dan branch terdeteksi. Working
+///    tree kotor TIDAK lagi menolak update: perubahan tracked sementara
+///    di-autostash oleh `git merge --autostash` dan dikembalikan sesudah
+///    merge (file untracked seperti config/data tidak disentuh).
 /// 2. **Deteksi branch + up-to-date** — HEAD sama dengan `origin/<branch>`
 ///    berarti sudah terbaru: tidak ada ESTOP, tidak ada compile (idempoten).
 /// 3. **ESTOP** — engage sentinel `<dataDir>/ESTOP` (reason `self-update`)
@@ -130,7 +131,7 @@ UpdateArgs? parseUpdateArgs(
 /// Daftar langkah update (deterministik; dipakai `--dry-run` dan eksekusi).
 List<String> buildUpdateStepLabels() => const [
       'git fetch origin',
-      'git merge --ff-only origin/<branch>',
+      'git merge --ff-only --autostash origin/<branch>',
       'dart pub get',
       'dart compile exe apps/tiko/bin/tiko.dart -o build/tiko',
       'dart compile exe apps/agentd/bin/agentd.dart -o build/agentd',
@@ -258,12 +259,9 @@ Future<SelfUpdateReport> runSelfUpdate({
       );
     }
     if (dirty.stdout.trim().isNotEmpty) {
-      return SelfUpdateReport(
-        ok: false,
-        branch: branch,
-        log: log,
-        error: 'working tree kotor — commit/stash dulu agar --ff-only aman',
-      );
+      say('working tree kotor terdeteksi — perubahan tracked sementara '
+          'akan di-autostash oleh git merge dan dikembalikan sesudahnya '
+          '(file untracked tidak ikut di-stash).');
     }
 
     if (dryRun) {
@@ -329,11 +327,11 @@ Future<SelfUpdateReport> runSelfUpdate({
       say('ESTOP sudah engaged sebelumnya — tidak diubah, juga tidak dilepas.');
     }
 
-    // --- 4. ff-only merge ----------------------------------------------------
+    // --- 4. ff-only merge (autostash: perubahan lokal sementara) --------
     final merge = await _run(
       runner,
       'git',
-      ['merge', '--ff-only', 'origin/$branch'],
+      ['merge', '--ff-only', '--autostash', 'origin/$branch'],
       repoRoot,
       say,
       timeout: _shortTimeout,
@@ -344,8 +342,10 @@ Future<SelfUpdateReport> runSelfUpdate({
         branch,
         estop,
         estopEngagedByUpdate,
-        'git merge --ff-only gagal (branch lokal divergen?) — '
-            'tarik manual lalu ulangi: ${_tail(merge?.stderr)}',
+        'git merge --ff-only gagal (branch lokal divergen, atau file '
+            'untracked tertimpa update?) — tarik manual lalu ulangi. Bila '
+            'autostash tertinggal: git stash list / git stash pop: '
+            '${_tail(merge?.stderr)}',
       );
     }
 
