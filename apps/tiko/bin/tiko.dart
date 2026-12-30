@@ -1118,6 +1118,7 @@ Future<void> main(List<String> argv) async {
         dryRun: updateArgs.dryRun,
         isDaemonRunning: updateIsDaemonRunning,
         restartDaemon: updateRestartDaemon,
+        daemonSmoke: true,
         onLog: (line) => stdout.writeln(line),
       );
       emit(

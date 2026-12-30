@@ -13,9 +13,10 @@
 ///    release di `finally` kecuali ESTOP sudah engaged sebelumnya.
 /// 4. **Build semua dulu** — `pub get` + compile 3 biner ke `build/`; satu
 ///    langkah gagal → abort SEBELUM instalasi (biner terpasang tetap utuh).
-/// 5. **Install atomik** — salin ke `<prefix>/<name>.tiko-update` lalu
-///    rename menimpa target (atomic replace POSIX; proses yang sedang
-///    memakai file lama tidak terganggu).
+/// 5. **Install aman** — lock cross-process mencegah update paralel; tiap
+///    biner di-stage + chmod +x + smoke test STAGED sebelum binary lama
+///    disentuh; install atomik dengan backup + rollback lintas biner;
+///    smoke daemon loopback best-effort; hint PATH bila prefix belum di PATH.
 /// 6. **Smoke test** — `<prefix>/<name> --help` per biner (timeout 30s).
 /// 7. **Restart daemon** — hanya bila daemon tereksekusi jalan sebelum
 ///    update dan `--no-restart` tidak diset; restart via [DaemonManager]
@@ -26,6 +27,7 @@
 /// samping (tanpa ESTOP, tanpa fetch, tanpa tulis file).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -135,8 +137,8 @@ List<String> buildUpdateStepLabels() => const [
       'dart pub get',
       'dart compile exe apps/tiko/bin/tiko.dart -o build/tiko',
       'dart compile exe apps/agentd/bin/agentd.dart -o build/agentd',
-      'install biner ke prefix (atomic replace)',
-      'smoke test --help per biner',
+      'smoke test staged + install atomik dengan rollback',
+      'smoke test terpasang + daemon loopback (best-effort)',
       'build Web UI (bila Flutter SDK tersedia, fail-soft)',
       'restart daemon (bila sebelumnya berjalan)',
     ];
@@ -200,6 +202,8 @@ Future<SelfUpdateReport> runSelfUpdate({
   Future<bool> Function()? isDaemonRunning,
   Future<bool> Function()? restartDaemon,
   void Function(String line)? onLog,
+  Duration lockTimeout = const Duration(seconds: 5),
+  bool daemonSmoke = false,
 }) async {
   final log = <String>[];
   void say(String line) {
@@ -222,6 +226,7 @@ Future<SelfUpdateReport> runSelfUpdate({
   final estop = Estop(dataDir);
   var estopEngagedByUpdate = false;
   var estopStillEngaged = false;
+  LockTicket? updateLock;
 
   try {
     // --- 1. Precheck repo ---------------------------------------------------
@@ -277,7 +282,23 @@ Future<SelfUpdateReport> runSelfUpdate({
       );
     }
 
-    // --- 2. Up-to-date check (sebelum ESTOP supaya idempoten tanpa efek) ---
+    // --- 2. Lock update: cegah dua proses update berjalan bersamaan --------
+    try {
+      updateLock = await CrossProcessLock(
+        '$dataDir/tiko-update',
+        timeout: lockTimeout,
+      ).acquire();
+    } on TimeoutException {
+      return SelfUpdateReport(
+        ok: false,
+        branch: branch,
+        log: log,
+        error: 'update lain sedang berjalan (lock $dataDir/tiko-update.lock) — '
+            'tunggu selesai lalu ulangi.',
+      );
+    }
+
+    // --- 3. Up-to-date check (sebelum ESTOP supaya idempoten tanpa efek) ---
     say('fetch origin (branch $branch)...');
     final fetch = await _run(
       runner,
@@ -396,32 +417,47 @@ Future<SelfUpdateReport> runSelfUpdate({
       built.add(e.key);
     }
 
-    // --- 6. Install atomik + smoke -------------------------------------------
-    final installed = <String>[];
+    // --- 6. Stage + smoke staged + install atomik dengan rollback -----------
     final installDirIo = Directory(installDir);
-    if (!installDirIo.existsSync()) {
-      installDirIo.createSync(recursive: true);
+    final backupDir = Directory('$installDir/.tiko-update-backup');
+    try {
+      if (!installDirIo.existsSync()) {
+        installDirIo.createSync(recursive: true);
+      }
+      if (!backupDir.existsSync()) {
+        backupDir.createSync(recursive: true);
+      }
+    } catch (e) {
+      return _abort(
+        log,
+        branch,
+        estop,
+        estopEngagedByUpdate,
+        'install/backup dir di $installDir tidak bisa dibuat: $e',
+      );
     }
+
+    // 6a. Stage + smoke test STAGED: binary lama belum disentuh sama sekali.
+    final staged = <String, String>{};
     for (final name in built) {
       final src = File('$repoRoot/build/$name');
       final tmp = File('$installDir/.$name.tiko-update');
-      final dst = File('$installDir/$name');
       try {
         if (tmp.existsSync()) tmp.deleteSync();
         src.copySync(tmp.path);
-        tmp.renameSync(dst.path);
+        await _makeExecutable(runner, tmp.path, repoRoot, say);
       } catch (e) {
         return _abort(
           log,
           branch,
           estop,
           estopEngagedByUpdate,
-          'install $name ke $installDir gagal: $e',
+          'stage $name gagal (binary lama aman): $e',
         );
       }
       final smoke = await _run(
         runner,
-        dst.path,
+        tmp.path,
         ['--help'],
         repoRoot,
         say,
@@ -433,15 +469,86 @@ Future<SelfUpdateReport> runSelfUpdate({
           branch,
           estop,
           estopEngagedByUpdate,
-          'smoke test $name --help gagal (exit ${smoke?.exitCode}): '
-              '${_tail(smoke?.stderr)}',
+          'smoke test staged $name --help gagal — binary lama TIDAK '
+              'disentuh: ${_tail(smoke?.stderr)}',
         );
       }
-      installed.add(dst.path);
-      say('ter-install: ${dst.path}');
+      staged[name] = tmp.path;
     }
 
-    // --- 6b. Web UI opsional (fail-soft) -------------------------------------
+    // 6b. Install atomik dengan backup + rollback lintas biner.
+    final installed = <String>[];
+    try {
+      for (final name in built) {
+        final dst = File('$installDir/$name');
+        final backup = File('${backupDir.path}/$name');
+        if (dst.existsSync()) {
+          dst.copySync(backup.path);
+        }
+        installed.add(name);
+        _replaceFile(staged[name]!, dst.path);
+        final smoke = await _run(
+          runner,
+          dst.path,
+          ['--help'],
+          repoRoot,
+          say,
+          timeout: const Duration(seconds: 30),
+        );
+        if (smoke == null || smoke.exitCode != 0) {
+          throw StateError(
+            'smoke test terpasang $name --help gagal: ${_tail(smoke?.stderr)}',
+          );
+        }
+        say('ter-install: ${dst.path}');
+      }
+    } catch (e) {
+      // Rollback: kembalikan backup atau hapus binary baru yang gagal.
+      for (final name in installed) {
+        final dst = File('$installDir/$name');
+        final backup = File('${backupDir.path}/$name');
+        try {
+          if (backup.existsSync()) {
+            backup.copySync(dst.path);
+          } else if (dst.existsSync()) {
+            dst.deleteSync();
+          }
+        } catch (_) {} // best-effort: rollback tetap dicoba untuk biner lain
+      }
+      return _abort(
+        log,
+        branch,
+        estop,
+        estopEngagedByUpdate,
+        'install gagal, rollback dilakukan: $e',
+      );
+    }
+    for (final tmpPath in staged.values) {
+      final tmp = File(tmpPath);
+      if (tmp.existsSync()) {
+        try {
+          tmp.deleteSync();
+        } catch (_) {} // best-effort: file staged sisa tidak menghalangi update
+      }
+    }
+    say('backup binary sebelumnya disimpan di ${backupDir.path}');
+
+    // 6c. Smoke daemon loopback (best-effort, never membatalkan update).
+    final agentdPath = '$installDir/agentd';
+    if (daemonSmoke &&
+        built.contains('agentd') &&
+        File(agentdPath).existsSync()) {
+      await _smokeDaemonLoopback(agentdPath, say);
+    }
+
+    // 6d. Hint PATH bila install dir belum terdaftar di PATH.
+    if (!_isInPath(installDir)) {
+      say('hint: $installDir belum di PATH — tambahkan '
+          'export PATH="$installDir:\$PATH" ke shell Anda agar `tiko`/'
+          '`agentd` ter-resolve.');
+    }
+
+    // --- 6e. Web UI opsional (fail-soft) -------------------------------------
     // Update biner tidak pernah gagal karena Web UI: tanpa Flutter SDK user
     // diarahkan ke bundle release `tiko-web-ui.zip`.
     await _updateWebUi(repoRoot, runner, say);
@@ -496,6 +603,8 @@ Future<SelfUpdateReport> runSelfUpdate({
       log: log,
       error: 'update gagal: $e',
     );
+  } finally {
+    await updateLock?.release();
   }
 }
 
@@ -595,6 +704,130 @@ Future<UpdateProcOut?> _run(
   } catch (e) {
     say('proses gagal: $e');
     return null;
+  }
+}
+
+/// Pastikan file staged executable (bit +x) sebelum smoke/install. Windows
+/// tidak memerlukan chmod; di POSIX kegagalan chmod adalah error nyata.
+Future<void> _makeExecutable(
+  UpdateProcRunner runner,
+  String path,
+  String workingDirectory,
+  void Function(String) say,
+) async {
+  if (Platform.isWindows) return;
+  final r = await _run(
+    runner,
+    'chmod',
+    ['+x', path],
+    workingDirectory,
+    say,
+    timeout: const Duration(seconds: 30),
+  );
+  if (r == null || r.exitCode != 0) {
+    throw StateError('chmod +x gagal untuk $path');
+  }
+}
+
+/// Rename atomik tmp → dst. Windows kadang menolak rename yang menimpa file
+/// existing; fallback hapus dst lalu rename ulang. Backup dst sudah diambil
+/// sebelum pemanggilan ini sehingga rollback tetap mungkin.
+void _replaceFile(String tmpPath, String dstPath) {
+  final tmp = File(tmpPath);
+  final dst = File(dstPath);
+  try {
+    tmp.renameSync(dst.path);
+  } on FileSystemException {
+    if (!dst.existsSync()) rethrow;
+    dst.deleteSync();
+    tmp.renameSync(dst.path);
+  }
+}
+
+/// True bila [dir] terdaftar di PATH environment proses.
+bool _isInPath(String dir) {
+  final normalized = dir.replaceAll('\\', '/');
+  final path = Platform.environment['PATH'] ?? '';
+  return path
+      .split(File.pathSeparator)
+      .any((p) => p.replaceAll('\\', '/') == normalized);
+}
+
+/// Smoke daemon loopback best-effort: start agentd terpasang dengan config
+/// temporer (provider mock, port bebas) dan poll `/health`. Gagal/tidak
+/// merespons TIDAK pernah membatalkan update — hanya dicatat di log.
+Future<void> _smokeDaemonLoopback(
+  String agentdPath,
+  void Function(String) say,
+) async {
+  Directory? temp;
+  Process? proc;
+  try {
+    final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = socket.port;
+    await socket.close();
+    temp = await Directory.systemTemp.createTemp('tiko-update-smoke-');
+    final tempPath = temp.path.replaceAll('\\', '/');
+    final configDir = Directory('${temp.path}/config')..createSync();
+    final configFile = File('${configDir.path}/agent.yaml');
+    await configFile.writeAsString('''
+profile: default
+workspace: "$tempPath/workspace"
+storage:
+  data_dir: "$tempPath/data"
+api:
+  port: $port
+providers:
+  default_chat: mock
+  chat:
+    mock:
+      type: mock
+''');
+    proc = await Process.start(
+      agentdPath,
+      [],
+      workingDirectory: temp.path,
+      environment: {
+        ...Platform.environment,
+        'TIKO_CONFIG': configFile.path,
+        'API_PORT': '$port',
+      },
+    );
+    unawaited(proc.stdout.drain<void>());
+    unawaited(proc.stderr.drain<void>());
+    final client = HttpClient();
+    final deadline = DateTime.now().add(const Duration(seconds: 25));
+    var healthy = false;
+    while (DateTime.now().isBefore(deadline)) {
+      try {
+        final req = await client.getUrl(
+          Uri.parse('http://127.0.0.1:$port/health'),
+        );
+        final res = await req.close().timeout(const Duration(seconds: 3));
+        if (res.statusCode == 200) {
+          healthy = true;
+          break;
+        }
+      } catch (_) {} // best-effort: daemon belum siap, coba lagi
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    client.close(force: true);
+    if (healthy) {
+      say('smoke daemon loopback OK (port $port).');
+    } else {
+      say('smoke daemon loopback tidak merespons dalam 25 detik — update '
+          'biner tetap sukses; periksa config dengan `tiko doctor`.');
+    }
+  } catch (e) {
+    say('smoke daemon loopback error (diabaikan, update tetap sukses): $e');
+  } finally {
+    proc?.kill();
+    final dir = temp;
+    if (dir != null && dir.existsSync()) {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (_) {} // best-effort: temp dir sisa tidak menghalangi update
+    }
   }
 }
 
