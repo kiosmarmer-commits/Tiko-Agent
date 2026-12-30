@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Tool calling Ollama native dilengkapi untuk multi-turn** — provider sebelumnya tidak mengirim `tool_calls` assistant di history dan `tool_name` di tool message, serta ID tool call bisa duplikat (`hashCode` nama). Kini history memuat `tool_calls` + `tool_name`, dan setiap tool call mendapat ID unik per indeks. Termasuk 2 test baru (history/declarations dan ID unik).
+
 - **UI chat: pencocokan event tool lebih robust** — event completion `chat.tool` yang `call_id`/name-nya tidak cocok dengan `toolStart` sebelumnya kini fallback ke pencocokan nama lalu entri *running* paling lama, mencegah entri running bocor (jumlah alat menumpuk dan nama tool aktif terus berubah di strip proses).
 
 - **Output tool di fallback mock kini disanitasi sebelum ditampilkan** — mock sebelumnya menumpahkan hasil tool mentah (bisa memuat tag internal `<untrusted_data>` dan output besar) sehingga bubble chat terlihat berantakan; kini hasil di-strip dari tag internal dan dipotong panjangnya (eval gate tetap valid karena isi hasil tetap echo). Ditambah sanitasi di UI chat yang strip envelope internal `<untrusted_data>` dari teks assistant, dan parse `thoughtSignature` Gemini lebih defensif (varian snake_case).

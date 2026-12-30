@@ -70,10 +70,23 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
       final messages = request.messages
           .map(
             (m) => {
-              'role': m.role == 'tool' ? 'tool' : m.role,
+              'role': m.role,
               'content': m.content,
               if (m.name != null) 'name': m.name,
-              // Vision Ollama native: array gambar base64 per pesan.
+              // Tool response: sertakan tool_name agar Ollama mengaitkan
+              // hasil dengan pemanggilan yang benar.
+              if (m.role == 'tool' && m.name != null) 'tool_name': m.name,
+              // History assistant dengan tool call WAJIB memuat tool_calls
+              // agar model memahami tool result pada turn berikutnya.
+              if (m.role == 'assistant' &&
+                  m.toolCalls != null &&
+                  m.toolCalls!.isNotEmpty)
+                'tool_calls': [
+                  for (final c in m.toolCalls!)
+                    {
+                      'function': {'name': c.name, 'arguments': c.args},
+                    },
+                ],
               if (m.images != null && m.images!.isNotEmpty && m.role == 'user')
                 'images': [for (final i in m.images!) i.base64],
             },
@@ -158,8 +171,8 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
     if (content.isNotEmpty) yield LlmTextDelta(content);
     final toolCalls = msg['tool_calls'] as List<dynamic>?;
     if (toolCalls != null) {
-      for (final tc in toolCalls) {
-        final m = tc as Map<String, dynamic>;
+      for (var i = 0; i < toolCalls.length; i++) {
+        final m = toolCalls[i] as Map<String, dynamic>;
         final fn = m['function'] as Map<String, dynamic>? ?? {};
         final name = fn['name'] as String? ?? '';
         var args = <String, dynamic>{};
@@ -177,7 +190,9 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
         }
         yield LlmToolCall(
           ToolCall(
-            id: m['id'] as String? ?? 'call_${name.hashCode}',
+            // Ollama sering tidak mengirim id — buat unik per indeks agar
+            // beberapa panggilan tool dengan nama sama tidak bertabrakan.
+            id: m['id'] as String? ?? 'call_${name}_$i',
             name: name,
             args: args,
           ),
