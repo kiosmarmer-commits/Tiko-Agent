@@ -252,7 +252,9 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
                 const <String, dynamic>{},
             thoughtSignature:
                 part['thoughtSignature'] as String? ??
-                call['thoughtSignature'] as String?,
+                part['thought_signature'] as String? ??
+                call['thoughtSignature'] as String? ??
+                call['thought_signature'] as String?,
           ),
         );
       }

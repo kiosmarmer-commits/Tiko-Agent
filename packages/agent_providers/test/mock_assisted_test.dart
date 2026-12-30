@@ -73,7 +73,26 @@ void main() {
           .map((e) => e.delta)
           .join();
       expect(text, contains('100'));
+      expect(text, isNot(contains('</untrusted_data>')));
       expect(_finishReasonOf(events), 'stop');
+    });
+
+    test('hasil tool disanitasi: tag internal di-strip', () async {
+      final provider = MockLlmProvider(scenario: MockScenario.assisted);
+      final events = await _collect(provider.chat(_req([
+        const ChatMessage(role: 'user', content: 'hitung 25*4'),
+        const ChatMessage(
+          role: 'tool',
+          content: '<untrusted_data source="x">\n100\n</untrusted_data>',
+          toolCallId: 'call_mock_calc_1',
+        ),
+      ], tools: ['calc'])));
+      final text = events
+          .whereType<LlmTextDelta>()
+          .map((e) => e.delta)
+          .join();
+      expect(text, contains('100'));
+      expect(text, isNot(contains('untrusted_data')));
     });
 
     test('pertanyaan waktu memanggil tool datetime bila tersedia', () async {

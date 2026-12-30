@@ -1208,7 +1208,11 @@ class _ChatPageState extends State<ChatPage> {
     final message = chat.messages[i];
     final user = message['role'] == 'user';
     final isAssistant = message['role'] == 'assistant';
-    final messageText = (message['text'] ?? '').toString();
+    final rawText = (message['text'] ?? '').toString();
+    // Strip envelope internal agar markup mentah (mis. </untrusted_data>
+    // dari tool result yang dibungkus redactor) tidak pernah tampil di bubble.
+    final messageText =
+        isAssistant ? _stripInternalTags(rawText) : rawText;
     // Flag eksplisit dari ChatController — bukan string-matching label,
     // supaya perubahan/l10n label placeholder tidak merusak logika.
     final isPlaceholder = message['pending'] == '1';
@@ -2569,3 +2573,11 @@ class _WorkspaceAttachDialogState extends State<_WorkspaceAttachDialog> {
     );
   }
 }
+
+/// Strip envelope internal `<untrusted_data>` (termasuk varian escaped
+/// `<\/untrusted_data>`) dari teks assistant agar markup mentah dari tool
+/// result yang dibungkus redactor tidak pernah tampil di bubble chat.
+String _stripInternalTags(String text) => text.replaceAll(
+      RegExp(r'<\\?/?untrusted_data[^>]*>'),
+      '',
+    );
