@@ -277,7 +277,11 @@ void main() {
           headers: {'content-type': 'application/json'},
         );
       });
-      final p = AnthropicProvider(apiKey: 'k', httpClient: client);
+      final p = AnthropicProvider(
+        apiKey: 'k',
+        httpClient: client,
+        thinkingEnabled: true,
+      );
       await p
           .chat(const ChatRequest(
             messages: [ChatMessage(role: 'user', content: 'hai')],
@@ -572,6 +576,7 @@ void main() {
         model: 'anthropic.claude-sonnet-4-20250514-v1:0',
         accessKeyId: 'AKIA-test',
         secretAccessKey: 'secret-test',
+        thinkingEnabled: true,
         httpClient: _FakeClient((req) async {
           bodies.add(jsonDecode(req.body) as Map<String, dynamic>);
           return http.Response(
