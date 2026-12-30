@@ -3104,6 +3104,51 @@
       }
     }
   },
+  "providerRevisionsTitle": "Riwayat revisi config",
+  "@providerRevisionsTitle": {},
+  "providerRevisionsEmpty": "Belum ada revisi config.",
+  "@providerRevisionsEmpty": {},
+  "providerRollbackTooltip": "Rollback ke revisi ini",
+  "@providerRollbackTooltip": {},
+  "providerRollbackConfirmTitle": "Rollback ke revisi r{rev}?",
+  "@providerRollbackConfirmTitle": {
+    "placeholders": {
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerRollbackConfirmBody": "Config akan kembali ke state revisi tersebut sebagai commit baru. Riwayat tetap tersimpan.",
+  "@providerRollbackConfirmBody": {},
+  "providerRollbackConfirmAction": "Rollback",
+  "@providerRollbackConfirmAction": {},
+  "providerRollbackOk": "Rollback ke r{rev} berhasil (revisi baru r{newRev}).",
+  "@providerRollbackOk": {
+    "placeholders": {
+      "rev": {
+        "type": "int"
+      },
+      "newRev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerRollbackRestart": "Rollback ke r{rev} tersimpan. Restart daemon agar aktif.",
+  "@providerRollbackRestart": {
+    "placeholders": {
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerRollbackFailed": "Rollback gagal: {error}",
+  "@providerRollbackFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "providerConfigSaved": "Provider {id} tersimpan (revisi r{rev}). Restart daemon agar aktif.",
   "@providerConfigSaved": {
     "placeholders": {

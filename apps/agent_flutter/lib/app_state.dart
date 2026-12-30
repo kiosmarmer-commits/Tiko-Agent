@@ -2231,6 +2231,18 @@ class _AgentAppState extends State<AgentApp> {
             unawaited(refreshAdmin(force: true));
             return result;
           },
+          loadProviderRevisions: () async {
+            try {
+              return await repo.providerRevisions();
+            } catch (_) {
+              return null;
+            }
+          },
+          onRollbackProviderConfig: (revision) async {
+            final result = await repo.rollbackProviderConfig(revision);
+            unawaited(refreshAdmin(force: true));
+            return result;
+          },
           onDeleteProviderConfig: (id) async {
             final result = await repo.deleteProviderConfig(id);
             unawaited(refreshAdmin(force: true));

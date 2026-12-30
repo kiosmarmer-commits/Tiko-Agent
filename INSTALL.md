@@ -146,7 +146,7 @@ Default host API adalah `127.0.0.1`, default port `8787` (dapat diubah melalui `
 
 Jangan ubah `API_HOST` menjadi `0.0.0.0` kecuali memahami risiko, mengamankan jaringan, dan menambahkan TLS/reverse proxy yang sesuai.
 
-**Bundle Web UI pada release**: release GitHub menerbitkan asset `tiko-web-ui.zip` (hasil `flutter build web --release` dari CI, beserta attestation SLSA) sehingga tidak perlu memasang Flutter SDK lokal. Unduh dan ekstrak, lalu arahkan daemon ke bundle tersebut:
+**Bundle Web UI pada release**: release GitHub menerbitkan asset `tiko-web-ui.zip` (hasil `flutter build web --release` dari CI, beserta attestation SLSA) sehingga tidak perlu memasang Flutter SDK lokal. Installer release (`scripts/install.sh`) otomatis mengunduh, memverifikasi SHA256, dan mengekstrak bundle ke `<prefix>/share/tiko-web` bila tersedia — kegagalan tidak membatalkan instalasi biner. `tiko update` juga membangun Web UI bila Flutter SDK terpasang (fail-soft). Secara manual: Unduh dan ekstrak, lalu arahkan daemon ke bundle tersebut:
 
 ```bash
 # unduh asset tiko-web-ui.zip dari release terbaru, lalu:
@@ -212,8 +212,25 @@ Workflow CI melakukan strict Dart analysis, test seluruh workspace member yang m
 
 ## 7a. Self-update (`tiko update`) dan service systemd
 
-Repo yang sudah di-clone bisa memperbarui dirinya sendiri tanpa mengulang
-install.sh:
+`tiko update` memiliki dua mode, dipilih otomatis:
+
+- **Mode source** — dijalankan di dalam repo Tiko (working tree bersih):
+  fetch + merge `--ff-only` + pub get + compile + install atomik.
+- **Mode release** — di luar repo, atau pakai flag `--release`: mengunduh
+  biner langsung dari GitHub release terbaru (tanpa git clone), memverifikasi
+  SHA256 exact (+ provenance SLSA dengan `--verify-provenance`), smoke test
+  staged, install atomik dengan rollback, dan opsional ekstraksi
+  `tiko-web-ui.zip` ke `<prefix>/share/tiko-web`.
+
+```bash
+tiko update                # auto-detect mode; release mode tanpa git clone
+tiko update --release      # paksa mode release walau di dalam repo
+tiko update --dry-run      # tampilkan rencana tanpa efek samping
+tiko update --no-restart   # jangan restart daemon otomatis
+tiko update --prefix /opt/tiko/bin
+```
+
+Mode source (repo yang sudah di-clone):
 
 ```bash
 tiko update                # fetch + merge --ff-only + pub get + compile

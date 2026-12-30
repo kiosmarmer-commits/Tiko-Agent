@@ -136,6 +136,7 @@ List<String> buildUpdateStepLabels() => const [
       'dart compile exe apps/agentd/bin/agentd.dart -o build/agentd',
       'install biner ke prefix (atomic replace)',
       'smoke test --help per biner',
+      'build Web UI (bila Flutter SDK tersedia, fail-soft)',
       'restart daemon (bila sebelumnya berjalan)',
     ];
 
@@ -440,6 +441,11 @@ Future<SelfUpdateReport> runSelfUpdate({
       say('ter-install: ${dst.path}');
     }
 
+    // --- 6b. Web UI opsional (fail-soft) -------------------------------------
+    // Update biner tidak pernah gagal karena Web UI: tanpa Flutter SDK user
+    // diarahkan ke bundle release `tiko-web-ui.zip`.
+    await _updateWebUi(repoRoot, runner, say);
+
     // --- 7. Restart daemon bila perlu ----------------------------------------
     var daemonRestarted = false;
     if (restart && isDaemonRunning != null && restartDaemon != null) {
@@ -490,6 +496,58 @@ Future<SelfUpdateReport> runSelfUpdate({
       log: log,
       error: 'update gagal: $e',
     );
+  }
+}
+
+/// Build Web UI bila Flutter SDK tersedia. Fail-soft: kegagalan atau SDK
+/// tidak terpasang tidak membatalkan update biner; user diarahkan ke bundle
+/// release `tiko-web-ui.zip` sebagai alternatif tanpa Flutter.
+Future<void> _updateWebUi(
+  String repoRoot,
+  UpdateProcRunner runner,
+  void Function(String) say,
+) async {
+  try {
+    final flutter = await _run(
+      runner,
+      'flutter',
+      ['--version'],
+      repoRoot,
+      say,
+      timeout: const Duration(seconds: 30),
+    );
+    if (flutter == null || flutter.exitCode != 0) {
+      say('Flutter SDK tidak tersedia — lewati build Web UI. Untuk Web UI '
+          'tanpa Flutter: unduh asset tiko-web-ui.zip dari GitHub release '
+          'lalu setel WEB_ROOT ke hasil ekstraknya.');
+      return;
+    }
+    final appDir = '$repoRoot/apps/agent_flutter';
+    final pub = await _run(runner, 'flutter', ['pub', 'get'], appDir, say);
+    if (pub == null || pub.exitCode != 0) {
+      say('flutter pub get gagal — Web UI tidak di-build '
+          '(update biner tetap sukses).');
+      return;
+    }
+    final build = await _run(
+      runner,
+      'flutter',
+      ['build', 'web', '--release'],
+      appDir,
+      say,
+      timeout: _compileTimeout,
+    );
+    final webRoot = '$appDir/build/web';
+    if (build == null ||
+        build.exitCode != 0 ||
+        !File('$webRoot/index.html').existsSync()) {
+      say('flutter build web gagal — Web UI tidak di-build '
+          '(update biner tetap sukses).');
+      return;
+    }
+    say('Web UI ter-build di $webRoot — restart daemon agar aktif.');
+  } catch (e) {
+    say('build Web UI error (diabaikan, update tetap sukses): $e');
   }
 }
 

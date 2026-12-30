@@ -260,6 +260,47 @@ void main() {
       expect(runner.called('git', ['merge', '--ff-only']), isTrue);
     });
 
+    test('sukses tanpa Flutter SDK: Web UI di-skip dengan hint, update tetap ok',
+        () async {
+      final dataDir = '${tmp.path}/data';
+      final prefix = '${tmp.path}/bin';
+      Directory(prefix).createSync();
+      final runner = FakeRunner((exe, argv) {
+        if (exe == 'git' && argv.contains('--is-inside-work-tree')) {
+          return _out(0, 'true\n');
+        }
+        if (exe == 'git' && argv.contains('--abbrev-ref')) return _out(0, 'main\n');
+        if (exe == 'git' && argv.contains('--porcelain')) return _out(0, '');
+        if (exe == 'git' && argv.contains('fetch')) return _out(0);
+        if (exe == 'git' && argv.contains('HEAD')) return _out(0, 'aaa\n');
+        if (exe == 'git' && argv.contains('origin/main')) return _out(0, 'bbb\n');
+        if (exe == 'git' && argv.contains('--ff-only')) return _out(0);
+        if (exe == 'dart' && argv.contains('pub')) return _out(0);
+        if (exe == 'dart' && argv.contains('compile')) {
+          final oi = argv.indexOf('-o');
+          File(argv[oi + 1]).parent.createSync(recursive: true);
+          File(argv[oi + 1]).writeAsStringSync('BINER');
+          return _out(0);
+        }
+        if (exe == 'flutter') return _out(127, '', 'not found');
+        return _out(0);
+      });
+      final r = await runSelfUpdate(
+        repoRoot: tmp.path,
+        dataDir: dataDir,
+        runner: runner.fn,
+        prefix: prefix,
+        restart: false,
+      );
+      expect(r.ok, isTrue);
+      expect(r.installed.length, 2);
+      expect(
+        r.log.any((l) => l.contains('Flutter SDK tidak tersedia')),
+        isTrue,
+      );
+      expect(runner.called('flutter', ['build']), isFalse);
+    });
+
     test('ESTOP sudah engaged sebelumnya: tidak dilepas update', () async {
       final dataDir = '${tmp.path}/data';
       Directory(dataDir).createSync();

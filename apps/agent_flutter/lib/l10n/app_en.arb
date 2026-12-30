@@ -1888,6 +1888,51 @@
       }
     }
   },
+  "providerRevisionsTitle": "Config revision history",
+  "@providerRevisionsTitle": {},
+  "providerRevisionsEmpty": "No config revisions yet.",
+  "@providerRevisionsEmpty": {},
+  "providerRollbackTooltip": "Roll back to this revision",
+  "@providerRollbackTooltip": {},
+  "providerRollbackConfirmTitle": "Roll back to revision r{rev}?",
+  "@providerRollbackConfirmTitle": {
+    "placeholders": {
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerRollbackConfirmBody": "Config will return to that revision state as a new commit. History is preserved.",
+  "@providerRollbackConfirmBody": {},
+  "providerRollbackConfirmAction": "Roll back",
+  "@providerRollbackConfirmAction": {},
+  "providerRollbackOk": "Rollback to r{rev} succeeded (new revision r{newRev}).",
+  "@providerRollbackOk": {
+    "placeholders": {
+      "rev": {
+        "type": "int"
+      },
+      "newRev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerRollbackRestart": "Rollback to r{rev} saved. Restart the daemon to activate.",
+  "@providerRollbackRestart": {
+    "placeholders": {
+      "rev": {
+        "type": "int"
+      }
+    }
+  },
+  "providerRollbackFailed": "Rollback failed: {error}",
+  "@providerRollbackFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "providerConfigSaved": "Provider {id} saved (revision r{rev}). Restart the daemon to activate it.",
   "@providerConfigSaved": {
     "placeholders": {

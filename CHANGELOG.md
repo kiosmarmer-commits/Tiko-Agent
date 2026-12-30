@@ -13,6 +13,10 @@ wajib.
 
 ### Added
 
+- **Release-channel self-update (`tiko update`)**: instalasi binary kini bisa update mandiri tanpa git clone — auto-detect mode source (compile dari repo) vs mode release (unduh biner dari GitHub release latest via API); mode release memverifikasi SHA256 exact (+ provenance opsional `--verify-provenance`), ESTOP sebelum mutasi, smoke test staged, install atomik dengan rollback, dan opsional ekstraksi `tiko-web-ui.zip` ke `<prefix>/share/tiko-web`. Flag `--release` memaksa mode release. Modul `release_update.dart` + test loopback HTTP server (sukses, checksum mismatch, up-to-date, API gagal, dry-run, zip-slip protection).
+- **Web UI di self-update & installer release + log JSON opsional**: `tiko update` kini mencoba build Web UI bila Flutter SDK tersedia (fail-soft; tanpa Flutter diarahkan ke bundle `tiko-web-ui.zip` dari release); installer release (`scripts/install.sh`) mengunduh, memverifikasi SHA256, dan mengekstrak `tiko-web-ui.zip` ke `<prefix>/share/tiko-web` beserta hint `WEB_ROOT` (kegagalan unduh/verifikasi/ekstraksi tidak membatalkan biner); log error API dan event startup daemon mendukung `TIKO_LOG_FORMAT=json` (JSON Lines dengan metadata saja, tanpa body/secret). Foreground service Android belum diimplementasikan: project native Android tidak di-check-in di repo (di-generate saat build CI) sehingga memerlukan perubahan native terpisah yang tidak dapat diverifikasi di lingkungan build ini.
+- **Runbook troubleshooting & rollback config dari GUI**: docs/134 merangkum gejala→penyebab→solusi dari insiden nyata (web UI 404, port orphan, error simpan provider); endpoint baru `GET /v1/providers/config/revisions` dan `POST /v1/providers/config/rollback`; section "Riwayat revisi config" di Provider Manager dengan aksi rollback berkonfirmasi (commit actor `rollback`, riwayat append-only) beserta l10n ID/EN.
+- **Test E2E daemon start**: `daemon_manager_start_test.dart` memverifikasi penolakan `port_in_use` dengan endpoint sehat palsu di loopback, termasuk jaminan tidak ada lock/proses baru saat start ditolak.
 - **Kenyamanan daemon & bundle Web UI release**: flag `tiko daemon start|restart --open-browser` untuk auto-membuka browser (default tetap tidak auto-buka); `/v1/status` kini memuat `web_ui {available, url}` agar CLI/monitor membedakan API sehat dari UI tersedia; error API dicatat ke `daemon.log` (`[api:error] method path -> status code`) tanpa body/secret; release workflow membundel `tiko-web-ui.zip` (build Web di job linux + attestation SLSA) agar instalasi release tidak memerlukan Flutter SDK lokal.
 - **Ganti provider default langsung dari GUI (GUI-P3)**: Provider Manager kini
   memiliki tombol "Jadikan provider default" pada setiap provider non-default.
@@ -106,6 +110,7 @@ wajib.
 
 ### Fixed
 
+- **CI macOS tidak lagi memblokir PR**: job `Flutter desktop build (macos)` di ci.yml kini hanya berjalan di push main/schedule (`if: github.event_name != 'pull_request'`) karena cancellation runner karena kuota tetap menandai run gagal walau `continue-on-error` aktif. Build macOS release tetap di release.yml.
 - **Daemon start false positive & resolusi path**: `tiko daemon start` kini menolak lebih awal dengan aksi `port_in_use` bila port sudah dipakai proses lain (lock absen/stale) dan memverifikasi proses spawn masih hidup sebelum melaporkan `running: true`; `TIKO_CONFIG` fallback ke repo root bila config tidak ditemukan di cwd; `_findWebRoot` menambah kandidat `build/web` untuk daemon yang di-start dari `apps/agent_flutter`.
 - **Validasi API key provider lokal dan error simpan GUI**: provider dengan
   `base_url` loopback/private (Ollama/LM Studio lokal, `openai_compat`

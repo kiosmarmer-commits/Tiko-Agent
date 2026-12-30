@@ -653,6 +653,27 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  Future<List<Map<String, dynamic>>> fetchProviderRevisions() async {
+    final res = await _http
+        .get(_u('/v1/providers/config/revisions'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    _throwIf(res, 'provider revisions');
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    return [
+      for (final e in (decoded['revisions'] as List? ?? const []))
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
+  }
+
+  Future<Map<String, dynamic>> rollbackProviderConfig(int revision) async {
+    final res = await _http
+        .post(_u('/v1/providers/config/rollback'),
+            headers: _headers, body: jsonEncode({'revision': revision}))
+        .timeout(const Duration(seconds: 15));
+    _throwIf(res, 'rollback provider config');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>> deleteProviderConfig(String id) async {
     final res = await _http
         .delete(_u('/v1/providers/config/${Uri.encodeComponent(id)}'),

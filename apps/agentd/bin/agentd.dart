@@ -219,6 +219,19 @@ Future<void> main(List<String> args) async {
     'provider=${rt.config.defaultProvider} memory=${rt.memoryBackend} '
     'profile=${rt.resourceProfile} workspace=${rt.workspace}',
   );
+  if (Platform.environment['TIKO_LOG_FORMAT'] == 'json') {
+    stdout.writeln(
+      jsonEncode({
+        'ts': DateTime.now().toUtc().toIso8601String(),
+        'event': 'daemon_start',
+        'version': tikoVersion,
+        'provider': rt.config.defaultProvider,
+        'memory': rt.memoryBackend,
+        'profile': rt.resourceProfile,
+        'workspace': rt.workspace,
+      }),
+    );
+  }
 
   // Jobs/scheduler/tools are owned by the shared TikoRuntime.
   rt.registry.register(PlanTaskTool(PlanExecute(_primaryLlm(rt))));
@@ -1914,6 +1927,38 @@ Future<void> main(List<String> args) async {
           }
           try {
             return await manager.setDefault(id);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
+          } on StateError catch (e) {
+            throw ApiRequestException(409, 'conflict', '$e');
+          }
+        },
+        providerRevisionsProvider: () async {
+          final manager = rt.providerConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          return manager.history();
+        },
+        providerRollbackHandler: (revision) async {
+          final manager = rt.providerConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.rollback(revision);
           } on ArgumentError catch (e) {
             throw ApiRequestException(
               400,

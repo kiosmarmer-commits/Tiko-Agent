@@ -145,6 +145,8 @@ class HttpApiServer {
     this.providerConfigWriter,
     this.providerConfigDeleter,
     this.providerDefaultWriter,
+    this.providerRevisionsProvider,
+    this.providerRollbackHandler,
     this.providerTestHandler,
     this.providerPresetsProvider,
     this.providerReloadHandler,
@@ -1568,6 +1570,10 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function(String id)? providerConfigDeleter;
   final Future<Map<String, dynamic>> Function(String id)?
   providerDefaultWriter;
+  final Future<List<Map<String, dynamic>>> Function()?
+  providerRevisionsProvider;
+  final Future<Map<String, dynamic>> Function(int revision)?
+  providerRollbackHandler;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerTestHandler;
   final Future<Map<String, dynamic>> Function()? providerPresetsProvider;
@@ -4305,6 +4311,45 @@ class HttpApiServer {
         } on StateError catch (e) {
           _error(req, 409, 'conflict', '$e');
         }
+      } else if (path == '/v1/providers/config/revisions' &&
+          req.method == 'GET') {
+        // Riwayat revisi config untuk UI rollback (GUI-P3). Callback null → 501.
+        if (providerRevisionsProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        _json(req, {'revisions': await providerRevisionsProvider!()});
+      } else if (path == '/v1/providers/config/rollback' &&
+          req.method == 'POST') {
+        // Rollback config ke revisi tertentu; commit baru actor 'rollback'.
+        if (providerRollbackHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
+        final rev = body['revision'];
+        if (rev is! num || rev <= 0) {
+          _error(req, 400, 'invalid_request', 'revision harus bilangan positif');
+          return;
+        }
+        try {
+          _json(req, await providerRollbackHandler!(rev.toInt()));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
       } else if (req.method == 'DELETE' &&
           path.startsWith('/v1/providers/config/')) {
         final id = path.substring('/v1/providers/config/'.length);
@@ -6035,6 +6080,29 @@ class HttpApiServer {
     }
   }
 
+  /// Format satu baris log error API. Mode teks default; mode JSON
+  /// (`TIKO_LOG_FORMAT=json`) menghasilkan JSON Lines untuk parsing/monitoring.
+  /// Tanpa body/secret — hanya metadata request.
+  static String apiErrorLogLine(
+    String method,
+    String path,
+    int status,
+    String code, {
+    bool json = false,
+  }) {
+    if (json) {
+      return jsonEncode({
+        'ts': DateTime.now().toUtc().toIso8601String(),
+        'event': 'api_error',
+        'method': method,
+        'path': path,
+        'status': status,
+        'code': code,
+      });
+    }
+    return '[api:error] $method $path -> $status $code';
+  }
+
   /// Error model typed (GUI-P0-03): setiap error membawa `code` standar
   /// (unauthorized/forbidden/not_found/invalid_request/not_implemented/
   /// conflict/rate_limited/server) dan `retryable`. Kunci `error` dengan pesan
@@ -6054,7 +6122,15 @@ class HttpApiServer {
         : message;
     // Catat error API ke stderr (tercaptur di daemon.log) tanpa body/secret,
     // supaya troubleshooting tidak perlu replay request manual.
-    stderr.writeln('[api:error] ${req.method} ${req.uri.path} -> $status $code');
+    stderr.writeln(
+      apiErrorLogLine(
+        req.method,
+        req.uri.path,
+        status,
+        code,
+        json: Platform.environment['TIKO_LOG_FORMAT'] == 'json',
+      ),
+    );
     req.response.statusCode = status;
     _json(req, {
       'ok': false,

@@ -14,6 +14,8 @@ dependencies:
     path: ../../packages/agent_security
   agent_tools:
     path: ../../packages/agent_tools
+  archive: ^4.7.1
+  crypto: ^3.0.0
   path: ^1.9.0
   tiko_runtime:
     path: ../../packages/tiko_runtime

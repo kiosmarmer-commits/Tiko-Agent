@@ -22,6 +22,7 @@ import 'package:tiko/eval_optimize_cli.dart';
 import 'package:tiko/profile_cli.dart';
 import 'package:tiko/tiko_cli.dart';
 import 'package:tiko/self_update.dart';
+import 'package:tiko/release_update.dart';
 import 'package:tiko/training_cycle.dart';
 
 const _usage = '''
@@ -1040,24 +1041,73 @@ Future<void> main(List<String> argv) async {
       return;
 
     case 'update':
-      // V1 otonomi — self-update ber-ESTOP: fetch/pull → pub get → compile
-      // semua biner → install atomik → smoke → restart daemon (bila jalan).
+      // Self-update ber-ESTOP dengan auto-detect mode:
+      // - di dalam repo Tiko (source) → compile dari source (runSelfUpdate);
+      // - di luar repo atau --release → unduh biner dari GitHub release
+      //   (runReleaseUpdate), tanpa git clone sama sekali.
+      const updateUsage =
+          'update [--prefix DIR] [--no-restart] [--dry-run] [--release] [--verify-provenance]';
       if (args.contains('--help') || args.contains('-h')) {
-        stdout.writeln('update [--prefix DIR] [--no-restart] [--dry-run]');
+        stdout.writeln(updateUsage);
         return;
       }
+      final forceRelease = args.contains('--release');
+      final verifyProvenance = args.contains('--verify-provenance');
+      final filteredArgs = args
+          .where((a) => a != '--release' && a != '--verify-provenance')
+          .toList();
       final updateArgs = parseUpdateArgs(
-        args,
+        filteredArgs,
         onUnknown: (m) => stderr.writeln('[tiko update] $m'),
       );
       if (updateArgs == null) {
-        stderr.writeln('update [--prefix DIR] [--no-restart] [--dry-run]');
+        stderr.writeln(updateUsage);
         exitCode = 2;
         return;
       }
       Future<bool> updateIsDaemonRunning() async {
         final lockInfo = await daemon.lock.read();
         return lockInfo != null && RuntimeLock.isAlive(lockInfo.pid);
+      }
+      Future<bool> updateRestartDaemon() async {
+        final r = await daemon.restart();
+        return r['running'] == true;
+      }
+      var sourceMode = false;
+      if (!forceRelease) {
+        try {
+          final probe = await defaultUpdateProcRunner(
+            'git',
+            ['rev-parse', '--is-inside-work-tree'],
+            workingDirectory: rt.workspace,
+          );
+          sourceMode = probe.exitCode == 0 &&
+              probe.stdout.trim() == 'true' &&
+              File(p.join(rt.workspace, 'apps/tiko/bin/tiko.dart'))
+                  .existsSync();
+        } catch (_) {
+          sourceMode = false;
+        }
+      }
+      if (!sourceMode) {
+        final releaseReport = await runReleaseUpdate(
+          dataDir: rt.dataDir,
+          prefix: updateArgs.prefix,
+          restart: updateArgs.restart,
+          dryRun: updateArgs.dryRun,
+          verifyProvenance: verifyProvenance,
+          isDaemonRunning: updateIsDaemonRunning,
+          restartDaemon: updateRestartDaemon,
+          onLog: (line) => stdout.writeln(line),
+        );
+        emit(
+          releaseReport.toJson(),
+          releaseReport.ok
+              ? 'update selesai${releaseReport.upToDate ? ' (sudah terbaru)' : ''}.'
+              : 'update gagal: ${releaseReport.error}',
+        );
+        if (!releaseReport.ok) exitCode = 1;
+        return;
       }
       final updateReport = await runSelfUpdate(
         repoRoot: rt.workspace,
@@ -1067,10 +1117,7 @@ Future<void> main(List<String> argv) async {
         restart: updateArgs.restart,
         dryRun: updateArgs.dryRun,
         isDaemonRunning: updateIsDaemonRunning,
-        restartDaemon: () async {
-          final r = await daemon.restart();
-          return r['running'] == true;
-        },
+        restartDaemon: updateRestartDaemon,
         onLog: (line) => stdout.writeln(line),
       );
       emit(

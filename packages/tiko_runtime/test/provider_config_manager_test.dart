@@ -229,4 +229,30 @@ security:
       throwsStateError,
     );
   });
+
+  test('rollback mengembalikan config ke revisi sebelumnya', () async {
+    await manager.upsert({
+      'id': 'ollama_local',
+      'type': 'openai_compat',
+      'base_url': 'http://127.0.0.1:11434/v1',
+    });
+    expect(manager.snapshot()['default'], 'mock');
+    await manager.setDefault('ollama_local');
+    expect(manager.snapshot()['default'], 'ollama_local');
+
+    final history = await manager.history();
+    expect(history.length, greaterThanOrEqualTo(2));
+
+    final result = await manager.rollback(1);
+    expect(result['ok'], isTrue);
+    expect(result['rolled_back_to'], 1);
+    expect(manager.snapshot()['default'], 'mock');
+    final (_, issues) = TikoConfig.load(configPath);
+    expect(issues.where((i) => i.fatal), isEmpty, reason: '$issues');
+  });
+
+  test('rollback menolak revision tidak ditemukan atau tidak valid', () async {
+    await expectLater(manager.rollback(99), throwsStateError);
+    await expectLater(manager.rollback(0), throwsArgumentError);
+  });
 }
