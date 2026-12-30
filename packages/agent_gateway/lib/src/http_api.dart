@@ -145,6 +145,8 @@ class HttpApiServer {
     this.providerConfigWriter,
     this.providerConfigDeleter,
     this.providerDefaultWriter,
+    this.providerRevisionsProvider,
+    this.providerRollbackHandler,
     this.providerTestHandler,
     this.providerPresetsProvider,
     this.providerReloadHandler,
@@ -1568,6 +1570,10 @@ class HttpApiServer {
   final Future<Map<String, dynamic>> Function(String id)? providerConfigDeleter;
   final Future<Map<String, dynamic>> Function(String id)?
   providerDefaultWriter;
+  final Future<List<Map<String, dynamic>>> Function()?
+  providerRevisionsProvider;
+  final Future<Map<String, dynamic>> Function(int revision)?
+  providerRollbackHandler;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
   providerTestHandler;
   final Future<Map<String, dynamic>> Function()? providerPresetsProvider;
@@ -4300,6 +4306,45 @@ class HttpApiServer {
         }
         try {
           _json(req, await providerDefaultWriter!(id));
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '${e.message ?? e}');
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+        }
+      } else if (path == '/v1/providers/config/revisions' &&
+          req.method == 'GET') {
+        // Riwayat revisi config untuk UI rollback (GUI-P3). Callback null → 501.
+        if (providerRevisionsProvider == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        _json(req, {'revisions': await providerRevisionsProvider!()});
+      } else if (path == '/v1/providers/config/rollback' &&
+          req.method == 'POST') {
+        // Rollback config ke revisi tertentu; commit baru actor 'rollback'.
+        if (providerRollbackHandler == null) {
+          _error(
+            req,
+            501,
+            'not_implemented',
+            'provider config manager not configured',
+          );
+          return;
+        }
+        final body =
+            jsonDecode(await utf8.decoder.bind(boundedRequestBody(req)).join()) as Map? ?? const {};
+        final rev = body['revision'];
+        if (rev is! num || rev <= 0) {
+          _error(req, 400, 'invalid_request', 'revision harus bilangan positif');
+          return;
+        }
+        try {
+          _json(req, await providerRollbackHandler!(rev.toInt()));
         } on ArgumentError catch (e) {
           _error(req, 400, 'invalid_request', '${e.message ?? e}');
         } on StateError catch (e) {

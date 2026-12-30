@@ -13,6 +13,8 @@ wajib.
 
 ### Added
 
+- **Runbook troubleshooting & rollback config dari GUI**: docs/134 merangkum gejala→penyebab→solusi dari insiden nyata (web UI 404, port orphan, error simpan provider); endpoint baru `GET /v1/providers/config/revisions` dan `POST /v1/providers/config/rollback`; section "Riwayat revisi config" di Provider Manager dengan aksi rollback berkonfirmasi (commit actor `rollback`, riwayat append-only) beserta l10n ID/EN.
+- **Test E2E daemon start**: `daemon_manager_start_test.dart` memverifikasi penolakan `port_in_use` dengan endpoint sehat palsu di loopback, termasuk jaminan tidak ada lock/proses baru saat start ditolak.
 - **Kenyamanan daemon & bundle Web UI release**: flag `tiko daemon start|restart --open-browser` untuk auto-membuka browser (default tetap tidak auto-buka); `/v1/status` kini memuat `web_ui {available, url}` agar CLI/monitor membedakan API sehat dari UI tersedia; error API dicatat ke `daemon.log` (`[api:error] method path -> status code`) tanpa body/secret; release workflow membundel `tiko-web-ui.zip` (build Web di job linux + attestation SLSA) agar instalasi release tidak memerlukan Flutter SDK lokal.
 - **Ganti provider default langsung dari GUI (GUI-P3)**: Provider Manager kini
   memiliki tombol "Jadikan provider default" pada setiap provider non-default.

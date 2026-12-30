@@ -234,6 +234,41 @@ class ProviderConfigManager {
     };
   }
 
+  /// Riwayat revisi config (GUI): daftar commit dari ConfigStore, terbaru
+  /// dulu. Meta memuat revision, actor, note, at, parent.
+  Future<List<Map<String, dynamic>>> history({int limit = 30}) =>
+      ConfigStore(
+        configPath: configPath,
+        revisionsDir: p.join(dataDir, 'config_revisions'),
+      ).history(limit: limit);
+
+  /// Rollback config ke revisi tertentu. Commit baru dibuat dengan actor
+  /// 'rollback' (riwayat tetap append-only, tidak menghapus sejarah).
+  Future<Map<String, dynamic>> rollback(int revision) async {
+    if (revision <= 0) {
+      throw ArgumentError('revision harus berupa bilangan positif');
+    }
+    final store = ConfigStore(
+      configPath: configPath,
+      revisionsDir: p.join(dataDir, 'config_revisions'),
+    );
+    if (!await File(p.join(store.revisionsDir, 'r$revision.yaml')).exists()) {
+      throw StateError('revision r$revision tidak ditemukan');
+    }
+    final result = await store.rollback(revision);
+    final fatal = result.issues.where((i) => i.fatal).toList();
+    if (fatal.isNotEmpty) {
+      throw StateError('config hasil rollback tidak valid: $fatal');
+    }
+    return {
+      'ok': true,
+      'revision': result.revision,
+      'rolled_back_to': revision,
+      'restart_required': true,
+      'hot_reload_endpoint': '/v1/providers/config/reload',
+    };
+  }
+
   /// Probe koneksi provider sebelum disimpan (GUI "Test koneksi"): GET
   /// endpoint model catalog dengan key yang diketik user. Tanpa side effect.
   Future<Map<String, dynamic>> testConnection(

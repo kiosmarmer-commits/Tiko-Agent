@@ -31,6 +31,8 @@ class ProviderManagerPage extends StatefulWidget {
     this.loadProviderConfig,
     this.onUpsertProviderConfig,
     this.onSetDefaultProvider,
+    this.loadProviderRevisions,
+    this.onRollbackProviderConfig,
     this.onDeleteProviderConfig,
     this.onTestProvider,
     this.onReloadProviders,
@@ -56,6 +58,10 @@ class ProviderManagerPage extends StatefulWidget {
   /// jadikan-default disembunyikan (daemon lama).
   final Future<Map<String, dynamic>> Function(String id)?
   onSetDefaultProvider;
+  /// Riwayat revisi config untuk section rollback. Null → section disembunyikan.
+  final Future<List<Map<String, dynamic>>?> Function()? loadProviderRevisions;
+  final Future<Map<String, dynamic>> Function(int revision)?
+  onRollbackProviderConfig;
   final Future<Map<String, dynamic>> Function(String id)?
   onDeleteProviderConfig;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
@@ -74,12 +80,32 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
   bool _configLoading = false;
   bool _configUnavailable = false;
   String? _configError;
+  List<Map<String, dynamic>>? _revisions;
+  bool _revisionsLoading = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.loadProviderConfig != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reloadConfig());
+    }
+    if (widget.loadProviderRevisions != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reloadRevisions());
+    }
+  }
+
+  Future<void> _reloadRevisions() async {
+    final loader = widget.loadProviderRevisions;
+    if (loader == null || _revisionsLoading) return;
+    setState(() => _revisionsLoading = true);
+    try {
+      final list = await loader();
+      if (!mounted) return;
+      setState(() => _revisions = list);
+    } catch (_) {
+      if (mounted) setState(() => _revisions = null);
+    } finally {
+      if (mounted) setState(() => _revisionsLoading = false);
     }
   }
 
@@ -248,6 +274,58 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     }
   }
 
+  /// Rollback config ke revisi terpilih setelah konfirmasi. Commit baru
+  /// dibuat dengan actor 'rollback'; riwayat tetap append-only.
+  Future<void> _rollbackRevision(Map<String, dynamic> entry) async {
+    final loc = locOf(context);
+    final setter = widget.onRollbackProviderConfig;
+    if (setter == null) return;
+    final rev = (entry['revision'] as num?)?.toInt() ?? 0;
+    if (rev <= 0) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.providerRollbackConfirmTitle(rev)),
+        content: Text(loc.providerRollbackConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(loc.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(loc.providerRollbackConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final result = await setter(rev);
+      await _reloadConfig();
+      await _reloadRevisions();
+      final hotApplied = await _tryHotReload();
+      if (!mounted) return;
+      final newRev = result['revision'] is int
+          ? result['revision'] as int
+          : rev;
+      showStatusSnack(
+        context,
+        ok: true,
+        message: hotApplied
+            ? loc.providerRollbackOk(rev, newRev)
+            : loc.providerRollbackRestart(rev),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.providerRollbackFailed('$e'),
+      );
+    }
+  }
+
   Widget _buildConfigSection(AppLocalizations loc) {
     if (widget.loadProviderConfig == null) return const SizedBox.shrink();
     if (_configUnavailable) {
@@ -377,6 +455,83 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
     );
   }
 
+  /// Section riwayat revisi config dengan aksi rollback per revisi (GUI-P3).
+  /// Revisi paling baru (HEAD) tidak menampilkan tombol rollback.
+  Widget _buildRevisionsSection(AppLocalizations loc) {
+    if (widget.loadProviderRevisions == null) return const SizedBox.shrink();
+    final revisions = _revisions;
+    return _SectionCard(
+      title: loc.providerRevisionsTitle,
+      trailing: _revisionsLoading
+          ? const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : IconButton(
+              key: const Key('provider-revisions-reload'),
+              tooltip: loc.reloadTooltip,
+              onPressed: _reloadRevisions,
+              icon: const Icon(Icons.sync, size: 18),
+            ),
+      child: revisions == null
+          ? Text(
+              loc.providerConfigLoadFailed,
+              style: TextStyle(color: context.simpulMuted, fontSize: 12),
+            )
+          : revisions.isEmpty
+              ? Text(
+                  loc.providerRevisionsEmpty,
+                  style: TextStyle(color: context.simpulMuted, fontSize: 12),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < revisions.length; i++) ...[
+                      ListTile(
+                        key: Key('provider-revision-${revisions[i]['revision']}'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          Icons.history,
+                          size: 18,
+                          color: context.simpulMuted,
+                        ),
+                        title: Text(
+                          'r${revisions[i]['revision']}',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        subtitle: Text(
+                          [
+                            '${revisions[i]['actor'] ?? '-'}',
+                            if (revisions[i]['note'] != null)
+                              '${revisions[i]['note']}',
+                            if (revisions[i]['at'] != null)
+                              '${revisions[i]['at']}',
+                          ].join(' · '),
+                          style: TextStyle(
+                            color: context.simpulMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                        trailing: i > 0 &&
+                                widget.onRollbackProviderConfig != null
+                            ? IconButton(
+                                key: Key(
+                                  'provider-revision-rollback-${revisions[i]['revision']}',
+                                ),
+                                tooltip: loc.providerRollbackTooltip,
+                                onPressed: () => _rollbackRevision(revisions[i]),
+                                icon: const Icon(Icons.undo, size: 18),
+                              )
+                            : null,
+                      ),
+                      const Divider(height: 1),
+                    ],
+                  ],
+                ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = locOf(context);
@@ -425,6 +580,7 @@ class _ProviderManagerPageState extends State<ProviderManagerPage> {
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     _buildConfigSection(loc),
+                    _buildRevisionsSection(loc),
                     ...snapshot.providers.map(
                       (p) => _ProviderCard(
                         provider: p,

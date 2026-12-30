@@ -75,6 +75,8 @@ abstract class AgentRepository {
   Future<ProviderConfigSnapshot> providerConfig();
   Future<Map<String, dynamic>> upsertProviderConfig(Map<String, dynamic> body);
   Future<Map<String, dynamic>> setDefaultProvider(String id);
+  Future<List<Map<String, dynamic>>> providerRevisions();
+  Future<Map<String, dynamic>> rollbackProviderConfig(int revision);
   Future<Map<String, dynamic>> deleteProviderConfig(String id);
   Future<Map<String, dynamic>> testProviderConnection(
     Map<String, dynamic> body,
@@ -682,6 +684,14 @@ class HttpAgentRepository implements AgentRepository {
   @override
   Future<Map<String, dynamic>> setDefaultProvider(String id) =>
       _guard(() => _client.setDefaultProvider(id));
+
+  @override
+  Future<List<Map<String, dynamic>>> providerRevisions() =>
+      _guard(_client.fetchProviderRevisions);
+
+  @override
+  Future<Map<String, dynamic>> rollbackProviderConfig(int revision) =>
+      _guard(() => _client.rollbackProviderConfig(revision));
 
   @override
   Future<Map<String, dynamic>> deleteProviderConfig(String id) =>

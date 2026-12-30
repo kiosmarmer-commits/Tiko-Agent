@@ -3660,6 +3660,42 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get providerRevisionsTitle => 'Config revision history';
+
+  @override
+  String get providerRevisionsEmpty => 'No config revisions yet.';
+
+  @override
+  String get providerRollbackTooltip => 'Roll back to this revision';
+
+  @override
+  String providerRollbackConfirmTitle(int rev) {
+    return 'Roll back to revision r$rev?';
+  }
+
+  @override
+  String get providerRollbackConfirmBody =>
+      'Config will return to that revision state as a new commit. History is preserved.';
+
+  @override
+  String get providerRollbackConfirmAction => 'Roll back';
+
+  @override
+  String providerRollbackOk(int rev, int newRev) {
+    return 'Rollback to r$rev succeeded (new revision r$newRev).';
+  }
+
+  @override
+  String providerRollbackRestart(int rev) {
+    return 'Rollback to r$rev saved. Restart the daemon to activate.';
+  }
+
+  @override
+  String providerRollbackFailed(String error) {
+    return 'Rollback failed: $error';
+  }
+
+  @override
   String providerConfigSaved(String id, int rev) {
     return 'Provider $id saved (revision r$rev). Restart the daemon to activate it.';
   }

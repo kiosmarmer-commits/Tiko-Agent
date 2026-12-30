@@ -3664,6 +3664,42 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get providerRevisionsTitle => 'Riwayat revisi config';
+
+  @override
+  String get providerRevisionsEmpty => 'Belum ada revisi config.';
+
+  @override
+  String get providerRollbackTooltip => 'Rollback ke revisi ini';
+
+  @override
+  String providerRollbackConfirmTitle(int rev) {
+    return 'Rollback ke revisi r$rev?';
+  }
+
+  @override
+  String get providerRollbackConfirmBody =>
+      'Config akan kembali ke state revisi tersebut sebagai commit baru. Riwayat tetap tersimpan.';
+
+  @override
+  String get providerRollbackConfirmAction => 'Rollback';
+
+  @override
+  String providerRollbackOk(int rev, int newRev) {
+    return 'Rollback ke r$rev berhasil (revisi baru r$newRev).';
+  }
+
+  @override
+  String providerRollbackRestart(int rev) {
+    return 'Rollback ke r$rev tersimpan. Restart daemon agar aktif.';
+  }
+
+  @override
+  String providerRollbackFailed(String error) {
+    return 'Rollback gagal: $error';
+  }
+
+  @override
   String providerConfigSaved(String id, int rev) {
     return 'Provider $id tersimpan (revisi r$rev). Restart daemon agar aktif.';
   }

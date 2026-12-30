@@ -6139,6 +6139,60 @@ abstract class AppLocalizations {
   /// **'Gagal mengatur provider default: {error}'**
   String providerDefaultSetFailed(String error);
 
+  /// No description provided for @providerRevisionsTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Riwayat revisi config'**
+  String get providerRevisionsTitle;
+
+  /// No description provided for @providerRevisionsEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada revisi config.'**
+  String get providerRevisionsEmpty;
+
+  /// No description provided for @providerRollbackTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Rollback ke revisi ini'**
+  String get providerRollbackTooltip;
+
+  /// No description provided for @providerRollbackConfirmTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Rollback ke revisi r{rev}?'**
+  String providerRollbackConfirmTitle(int rev);
+
+  /// No description provided for @providerRollbackConfirmBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Config akan kembali ke state revisi tersebut sebagai commit baru. Riwayat tetap tersimpan.'**
+  String get providerRollbackConfirmBody;
+
+  /// No description provided for @providerRollbackConfirmAction.
+  ///
+  /// In id, this message translates to:
+  /// **'Rollback'**
+  String get providerRollbackConfirmAction;
+
+  /// No description provided for @providerRollbackOk.
+  ///
+  /// In id, this message translates to:
+  /// **'Rollback ke r{rev} berhasil (revisi baru r{newRev}).'**
+  String providerRollbackOk(int rev, int newRev);
+
+  /// No description provided for @providerRollbackRestart.
+  ///
+  /// In id, this message translates to:
+  /// **'Rollback ke r{rev} tersimpan. Restart daemon agar aktif.'**
+  String providerRollbackRestart(int rev);
+
+  /// No description provided for @providerRollbackFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Rollback gagal: {error}'**
+  String providerRollbackFailed(String error);
+
   /// No description provided for @providerConfigSaved.
   ///
   /// In id, this message translates to:

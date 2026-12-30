@@ -1924,6 +1924,38 @@ Future<void> main(List<String> args) async {
             throw ApiRequestException(409, 'conflict', '$e');
           }
         },
+        providerRevisionsProvider: () async {
+          final manager = rt.providerConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          return manager.history();
+        },
+        providerRollbackHandler: (revision) async {
+          final manager = rt.providerConfigManager;
+          if (manager == null) {
+            throw ApiRequestException(
+              501,
+              'not_implemented',
+              'config file tidak tersedia untuk runtime ini',
+            );
+          }
+          try {
+            return await manager.rollback(revision);
+          } on ArgumentError catch (e) {
+            throw ApiRequestException(
+              400,
+              'invalid_request',
+              '${e.message ?? e}',
+            );
+          } on StateError catch (e) {
+            throw ApiRequestException(409, 'conflict', '$e');
+          }
+        },
         providerConfigDeleter: (id) async {
           final manager = rt.providerConfigManager;
           if (manager == null) {
