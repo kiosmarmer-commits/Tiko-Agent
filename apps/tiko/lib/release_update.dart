@@ -157,7 +157,7 @@ Future<List<int>> httpGetBytes(
       await res.drain<void>();
       throw HttpException('HTTP ${res.statusCode} untuk $url');
     }
-    return res.fold<List<int>>(<int>[], (b, d) => b..addAll(d));
+    return await res.fold<List<int>>(<int>[], (b, d) => b..addAll(d));
   } finally {
     client.close(force: true);
   }

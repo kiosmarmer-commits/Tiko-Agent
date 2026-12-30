@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:tiko/release_update.dart';
-import 'package:tiko/self_update.dart';
 import 'package:test/test.dart';
 
 const tikoScript =
@@ -92,7 +91,7 @@ Map<String, List<int>> makeReleaseFiles({
         content.length,
         content,
       ));
-    final zipBytes = ZipEncoder().encode(archive)!;
+    final zipBytes = ZipEncoder().encode(archive);
     files['tiko-web-ui.zip'] = zipBytes;
     sums.writeln('${sha256.convert(zipBytes).toString()}  tiko-web-ui.zip');
   }
@@ -130,7 +129,7 @@ void main() {
       final tmp = Directory.systemTemp.createTempSync('zip-slip-test');
       addTearDown(() => tmp.deleteSync(recursive: true));
       final zip = File('${tmp.path}/evil.zip')
-        ..writeAsBytesSync(ZipEncoder().encode(archive)!);
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
       expect(
         () => extractZipSecure(zip, '${tmp.path}/out'),
         throwsStateError,
