@@ -118,15 +118,12 @@ enum MockScenario { plain, assisted, singleTool, multiTool, loopTrap }
 Stream<LlmEvent> _assistedTurn(ChatRequest req, ChatMessage lastUser) async* {
   // Turn kedua: tool result sudah masuk — rangkum hasil tool untuk user.
   if (lastUser.role == 'tool') {
-    // Jangan dump hasil tool mentah ke chat — bisa memuat markup internal
-    // (<untrusted_data>) atau output besar yang merusak tampilan. Mock
-    // cukup memberi pesan jujur yang bersih.
+    // Echo hasil tool setelah disanitasi (tag internal di-strip) dan
+    // dipotong — jangan dump output mentah yang besar/bermarkup ke chat.
+    final result = _cleanToolResult(lastUser.content);
+    yield LlmTextDelta('Hasil (mock) dari tool: $result.');
     yield const LlmTextDelta(
-      'Tool sudah dijalankan, tetapi ringkasan hasil baru bisa dibuat '
-      'setelah provider LLM disambungkan. ',
-    );
-    yield const LlmTextDelta(
-      'Saya masih agent mock — sambungkan provider LLM untuk percakapan penuh.',
+      ' Saya masih agent mock — sambungkan provider LLM untuk percakapan penuh.',
     );
     yield const LlmUsage(TokenUsage(prompt: 60, completion: 24, total: 84));
     yield const LlmDone();
@@ -301,4 +298,18 @@ class NoopMemory implements MemoryStore {
 
   @override
   Future<void> afterTurn(Session session) async {}
+}
+
+/// Bersihkan hasil tool sebelum ditampilkan mock: strip envelope internal
+/// `<untrusted_data>` (termasuk varian escaped) dan potong panjang agar
+/// chat tidak dipenuhi output mentah yang besar atau bermarkup.
+String _cleanToolResult(String content) {
+  var cleaned = content
+      .replaceAll(RegExp(r'<\\?/?untrusted_data[^>]*>'), '')
+      .trim();
+  const maxChars = 280;
+  if (cleaned.length > maxChars) {
+    cleaned = '${cleaned.substring(0, maxChars).trimRight()}…';
+  }
+  return cleaned;
 }
