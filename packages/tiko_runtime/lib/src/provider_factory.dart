@@ -65,6 +65,13 @@ class ProviderFactory {
           ? Duration(seconds: c.streamIdleTimeoutSec!)
           : null;
 
+  /// Prompt cache hint OpenAI `prompt_cache_key` hanya dipasang bila
+  /// diaktifkan eksplisit lewat config `prompt_cache_key: true` — default
+  /// off supaya backend strict (Gemini OpenAI-compat, dsb.) tidak menolak
+  /// field asing dengan HTTP 400.
+  PromptCacheManager? _cacheHint(ProviderConfig c) =>
+      c.promptCacheKey ? promptCache : null;
+
   /// Capability default per transport, dioverride config `tool_calling` /
   /// `vision` (null = auto). Klaim jujur: `llamacpp` (llama-server tanpa
   /// --jinja) default tanpa tool; vision hanya transport yang benar-benar
@@ -140,7 +147,7 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'http://127.0.0.1:11434/v1',
           model: model ?? 'qwen2.5:3b',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
@@ -155,7 +162,7 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'https://api.openai.com/v1',
           model: model ?? 'gpt-5-codex',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
@@ -170,7 +177,7 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'https://YOUR-RESOURCE.openai.azure.com',
           model: model ?? 'gpt-4o',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
           credentialPool: pool,
           tokenProvider: oauth?.getAccessToken,
           requestTimeout: timeout,
@@ -217,7 +224,7 @@ class ProviderFactory {
           baseUrl: baseUrl ?? 'http://127.0.0.1:8080/v1',
           model: model ?? 'local-adapter',
           apiKey: _secret(c.apiKeyRef),
-          promptCache: promptCache,
+          promptCache: _cacheHint(c),
           rateLimitTracker: rateLimitTracker,
           credentialPool: pool,
           requestTimeout: timeout,

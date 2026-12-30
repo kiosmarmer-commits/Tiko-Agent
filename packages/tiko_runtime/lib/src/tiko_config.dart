@@ -20,6 +20,7 @@ class ProviderConfig {
     this.apiKeyRefs = const [],
     this.requestTimeoutSec,
     this.streamIdleTimeoutSec,
+    this.promptCacheKey = false,
     this.modelTimeouts = const {},
     this.contextLength,
     this.discoverModels = false,
@@ -73,6 +74,12 @@ class ProviderConfig {
   /// Naikkan untuk model lokal lambat (ollama di CPU) yang tidak mengirim
   /// token dalam beberapa menit.
   final int? streamIdleTimeoutSec;
+
+  /// Kirim hint OpenAI `prompt_cache_key` ke backend OpenAI-compat
+  /// (`prompt_cache_key: true`). Default false: banyak backend strict
+  /// (mis. endpoint OpenAI-compat Google/Gemini) menolak field asing ini
+  /// dengan HTTP 400. Hanya nyalakan bila backend memang mendukungnya.
+  final bool promptCacheKey;
 
   /// Per-model timeout override in seconds.
   final Map<String, int> modelTimeouts;
@@ -3076,6 +3083,13 @@ class TikoConfig {
             'harus berupa integer detik',
           ));
         }
+        final promptCacheKeyValue = v['prompt_cache_key'];
+        if (promptCacheKeyValue != null && promptCacheKeyValue is! bool) {
+          issues.add(ConfigIssue(
+            'providers.chat.$id.prompt_cache_key',
+            'harus berupa boolean',
+          ));
+        }
         final modelTimeouts = <String, int>{};
         final mtValue = v['model_timeouts'];
         if (mtValue is YamlMap) {
@@ -3201,6 +3215,9 @@ class TikoConfig {
           requestTimeoutSec: timeoutValue is int ? timeoutValue : null,
           streamIdleTimeoutSec:
               streamIdleValue is int ? streamIdleValue : null,
+          promptCacheKey: promptCacheKeyValue is bool
+              ? promptCacheKeyValue
+              : false,
           modelTimeouts: modelTimeouts,
           contextLength: contextValue is int ? contextValue : null,
           discoverModels: discoverValue == true,

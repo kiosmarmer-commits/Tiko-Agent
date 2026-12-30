@@ -58,6 +58,41 @@ providers:
           const Duration(seconds: 600));
     });
 
+    test('prompt_cache_key default off dan opt-in lewat config', () {
+      const base = '''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "https://generativelanguage.googleapis.com/v1beta/openai"
+      model: gemini-2.0-flash
+''';
+      final def = _buildWithEnv(base, const {}, 'local') as OpenAiCompatProvider;
+      expect(def.promptCache, isNull);
+      final on = _buildWithEnv('$base      prompt_cache_key: true\n',
+          const {}, 'local') as OpenAiCompatProvider;
+      expect(on.promptCache, isNotNull);
+    });
+
+    test('prompt_cache_key non-boolean ditolak', () {
+      final (cfg, issues) = TikoConfig.parse('''
+providers:
+  default_chat: local
+  chat:
+    local:
+      type: openai_compat
+      base_url: "http://127.0.0.1:11434/v1"
+      model: m1
+      prompt_cache_key: "ya"
+''');
+      expect(
+        issues.any((i) => i.path.contains('prompt_cache_key')),
+        isTrue,
+      );
+      expect(cfg.providers['local']?.promptCacheKey, isFalse);
+    });
+
     test('stream_idle_timeout_sec invalid ditolak', () {
       final (cfg, issues) = TikoConfig.parse('''
 providers:

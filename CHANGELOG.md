@@ -11,6 +11,10 @@ wajib.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Hint `prompt_cache_key` kini opt-in per provider**: preset `gemini` (endpoint OpenAI-compat Google) sebelumnya selalu mengirim field `prompt_cache_key` saat ada system prompt, sehingga Gemini API menolak request dengan HTTP 400 `Invalid JSON payload ... Unknown name "prompt_cache_key"` dan chat jatuh ke fallback mock. Field hint OpenAI ini kini hanya dikirim bila provider di-set `prompt_cache_key: true` di `providers.chat.<id>` (default false) pada transport `openai_compat`, `openai_responses`, `azure`, dan `llamacpp`; transport native Anthropic/Gemini tidak terpengaruh. Termasuk test parse + wiring config.
+
 ### Added
 
 - **Stream idle timeout yang bisa dikonfigurasi + error deskriptif**: chat streaming yang tidak menerima chunk SSE dalam 3 menit sebelumnya gagal dengan error mentah Dart SDK `TimeoutException: No stream event`. Sekarang timeout berubah menjadi `LlmError` berkode `stream_idle_timeout` dengan pesan dan saran perbaikan yang jelas, dan setiap provider mendukung knob config `stream_idle_timeout_sec` (detik) untuk model lokal yang lambat (ollama di CPU, model masih loading, atau context besar). Diterapkan pada transport `openai_compat`, `openai_responses`, `azure`, dan `llamacpp` beserta test loopback server yang menggantung dan test parse config.

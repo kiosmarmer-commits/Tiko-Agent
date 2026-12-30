@@ -89,3 +89,28 @@ dengan error mentah Dart SDK `TimeoutException: No stream event`. Sekarang:
   `stream_idle_timeout_sec` (dan `request_timeout_sec`) akan hilang bila
   provider disimpan ulang lewat GUI. Edit knob langsung di
   `config/agent.yaml`.
+
+## Kompatibilitas `prompt_cache_key` (Gemini & backend strict)
+
+Preset `gemini` memakai endpoint OpenAI-compat resmi Google
+(`generativelanguage.googleapis.com/v1beta/openai`). Sebelumnya provider
+OpenAI-compat selalu mengirim field hint `prompt_cache_key` bila ada system
+prompt, sehingga Google menolak request: HTTP 400 `Invalid JSON payload
+received. Unknown name "prompt_cache_key"` dan chat jatuh ke fallback.
+
+Sekarang hint tersebut **opt-in**: hanya dikirim bila provider di-set
+`prompt_cache_key: true` di `providers.chat.<id>` (default `false`), pada
+transport `openai_compat`, `openai_responses`, `azure`, dan `llamacpp`.
+Transport native `anthropic`/`gemini` tidak terpengaruh. Nyalakan hanya bila
+backend memang mendukung field OpenAI tersebut.
+
+Bila masih menggunakan preset Gemini sebelum fix ini di-merge, workaround:
+ganti ke transport native di `config/agent.yaml`:
+```yaml
+providers:
+  chat:
+    gemini:
+      type: gemini
+      api_key: env:GEMINI_API_KEY
+      model: gemini-2.0-flash
+```
