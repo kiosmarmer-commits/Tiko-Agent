@@ -51,8 +51,8 @@ void main() {
     test('urutan: build semua sebelum install', () {
       final labels = buildUpdateStepLabels();
       final buildIdx = labels.indexWhere((l) => l.startsWith('dart compile'));
-      final installIdx = labels.indexWhere((l) => l.startsWith('install'));
-      final smokeIdx = labels.indexWhere((l) => l.startsWith('smoke'));
+      final installIdx = labels.indexWhere((l) => l.contains('install atomik'));
+      final smokeIdx = labels.indexWhere((l) => l.contains('terpasang'));
       expect(buildIdx, greaterThan(-1));
       expect(installIdx, greaterThan(buildIdx));
       expect(smokeIdx, greaterThan(installIdx));
@@ -89,30 +89,129 @@ void main() {
       expect(r.error, contains('bukan repo git'));
     });
 
-    test('working tree kotor → ditolak tanpa menyentuh ESTOP', () async {
+    test('working tree kotor + sudah up-to-date → ok, tanpa merge', () async {
       final dataDir = Directory('${tmp.path}/data')..createSync();
-      final dataDirPath = dataDir.path;
-      final estopBefore = File('$dataDirPath/ESTOP').existsSync();
+      final runner = FakeRunner((exe, argv) {
+        if (exe == 'git' && argv.contains('--is-inside-work-tree')) {
+          return _out(0, 'true\n');
+        }
+        if (exe == 'git' && argv.contains('--abbrev-ref')) {
+          return _out(0, 'main\n');
+        }
+        if (exe == 'git' && argv.contains('--porcelain')) {
+          return _out(0, ' M apps/tiko/bin/tiko.dart\n');
+        }
+        if (exe == 'git' && argv.contains('fetch')) return _out(0);
+        if (exe == 'git' && argv.contains('HEAD')) return _out(0, 'abc123\n');
+        if (exe == 'git' && argv.contains('origin/main')) {
+          return _out(0, 'abc123\n');
+        }
+        return _out(0);
+      });
       final r = await runSelfUpdate(
         repoRoot: tmp.path,
-        dataDir: dataDirPath,
-        runner: FakeRunner((exe, argv) {
-          if (exe == 'git' && argv.contains('--is-inside-work-tree')) {
-            return _out(0, 'true\n');
-          }
-          if (exe == 'git' && argv.contains('--abbrev-ref')) {
-            return _out(0, 'main\n');
-          }
-          if (exe == 'git' && argv.contains('--porcelain')) {
-            return _out(0, ' M apps/tiko/bin/tiko.dart\n');
-          }
+        dataDir: dataDir.path,
+        runner: runner.fn,
+      );
+      expect(r.ok, isTrue);
+      expect(r.upToDate, isTrue);
+      expect(runner.called('git', ['merge']), isFalse);
+      expect(r.estopEngagedByUpdate, isFalse);
+    });
+
+    test('working tree kotor + ada update → merge memakai --autostash',
+        () async {
+      final dataDir = '${tmp.path}/data';
+      final runner = FakeRunner((exe, argv) {
+        if (exe == 'git' && argv.contains('--is-inside-work-tree')) {
+          return _out(0, 'true\n');
+        }
+        if (exe == 'git' && argv.contains('--abbrev-ref')) return _out(0, 'main\n');
+        if (exe == 'git' && argv.contains('--porcelain')) {
+          return _out(0, ' M apps/tiko/bin/tiko.dart\n');
+        }
+        if (exe == 'git' && argv.contains('fetch')) return _out(0);
+        if (exe == 'git' && argv.contains('HEAD')) return _out(0, 'aaa\n');
+        if (exe == 'git' && argv.contains('origin/main')) return _out(0, 'bbb\n');
+        if (exe == 'git' && argv.contains('--ff-only')) return _out(0);
+        if (exe == 'dart' && argv.contains('pub')) return _out(0);
+        if (exe == 'dart' && argv.contains('compile')) {
+          return _out(1, '', 'Error: compilation failed');
+        }
+        return _out(0);
+      });
+      final r = await runSelfUpdate(
+        repoRoot: tmp.path,
+        dataDir: dataDir,
+        runner: runner.fn,
+        isDaemonRunning: () async => false,
+      );
+      // Tree kotor tidak lagi menolak update; alur lanjut sampai compile.
+      expect(runner.called('git', ['merge', '--autostash']), isTrue);
+      expect(r.error, contains('compile'));
+      expect(File('$dataDir/ESTOP').existsSync(), isFalse);
+    });
+
+    test('smoke terpasang gagal → rollback memulihkan binary lama', () async {
+      final dataDir = '${tmp.path}/data';
+      final prefix = '${tmp.path}/bin';
+      Directory(prefix).createSync();
+      File('$prefix/tiko').writeAsStringSync('LAMA-TIKO');
+      File('$prefix/agentd').writeAsStringSync('LAMA-AGENTD');
+      var buildCounter = 0;
+      final runner = FakeRunner((exe, argv) {
+        if (exe == 'git' && argv.contains('--is-inside-work-tree')) {
+          return _out(0, 'true\n');
+        }
+        if (exe == 'git' && argv.contains('--abbrev-ref')) {
+          return _out(0, 'main\n');
+        }
+        if (exe == 'git' && argv.contains('--porcelain')) return _out(0, '');
+        if (exe == 'git' && argv.contains('fetch')) return _out(0);
+        if (exe == 'git' && argv.contains('HEAD')) return _out(0, 'aaa\n');
+        if (exe == 'git' && argv.contains('origin/main')) return _out(0, 'bbb\n');
+        if (exe == 'git' && argv.contains('--ff-only')) return _out(0);
+        if (exe == 'dart' && argv.contains('pub')) return _out(0);
+        if (exe == 'dart' && argv.contains('compile')) {
+          final oi = argv.indexOf('-o');
+          File(argv[oi + 1]).parent.createSync(recursive: true);
+          File(argv[oi + 1]).writeAsStringSync('BARU-$buildCounter');
+          buildCounter++;
           return _out(0);
-        }).fn,
+        }
+        // Hanya smoke TERPASANG agentd yang gagal; staged & tiko tetap ok.
+        if (exe == '$prefix/agentd' && argv.contains('--help')) {
+          return _out(1, '', 'smoke boom');
+        }
+        return _out(0);
+      });
+      final r = await runSelfUpdate(
+        repoRoot: tmp.path,
+        dataDir: dataDir,
+        runner: runner.fn,
+        prefix: prefix,
+        isDaemonRunning: () async => false,
       );
       expect(r.ok, isFalse);
-      expect(r.error, contains('working tree kotor'));
-      expect(r.estopEngagedByUpdate, isFalse);
-      expect(File('$dataDirPath/ESTOP').existsSync(), estopBefore);
+      expect(r.error, contains('rollback'));
+      expect(File('$prefix/tiko').readAsStringSync(), 'LAMA-TIKO');
+      expect(File('$prefix/agentd').readAsStringSync(), 'LAMA-AGENTD');
+      expect(File('$dataDir/ESTOP').existsSync(), isFalse);
+    });
+
+    test('lock update sudah dipegang → ditolak tanpa fetch', () async {
+      final dataDir = Directory('${tmp.path}/data')..createSync();
+      File('${dataDir.path}/tiko-update.lock').writeAsStringSync('held');
+      final runner = upToDateRunner();
+      final r = await runSelfUpdate(
+        repoRoot: tmp.path,
+        dataDir: dataDir.path,
+        runner: runner.fn,
+        lockTimeout: const Duration(milliseconds: 200),
+      );
+      expect(r.ok, isFalse);
+      expect(r.error, contains('update lain sedang berjalan'));
+      expect(runner.called('git', ['fetch']), isFalse);
     });
 
     test('HEAD == origin → up-to-date, tanpa ESTOP dan tanpa compile', () async {

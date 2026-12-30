@@ -14,6 +14,8 @@ wajib.
 ### Fixed
 
 - **Hint khusus OpenAI kini opt-in per provider (`openai_hints`)**: preset `gemini` (endpoint OpenAI-compat Google) sebelumnya selalu mengirim field `prompt_cache_key` saat ada system prompt, sehingga Gemini API menolak request dengan HTTP 400 `Invalid JSON payload ... Unknown name "prompt_cache_key"` dan chat jatuh ke fallback mock. Audit provider menemukan field sejenis `service_tier` dan `reasoning_effort` juga berisiko ditolak backend strict bila `agent.service_tier`/`agent.reasoning_effort` di-set global. Ketiga hint kini hanya dikirim bila provider di-set `openai_hints: true` di `providers.chat.<id>` (default false) pada transport `openai_compat`, `azure`, dan `llamacpp`; transport native Anthropic/Gemini dan field native Responses API tidak terpengaruh. Termasuk test parse + wiring config dan test provider bahwa field hint tidak bocor saat non-aktif.
+- **`tiko update` sekarang otomatis saat working tree kotor**: sebelumnya update ditolak dengan perintah `commit/stash dulu`. Sekarang merge memakai `git merge --ff-only --autostash` — perubahan tracked sementara di-stash otomatis dan dikembalikan sesudah merge; file untracked (config/data) tidak disentuh. Pesan error merge juga memuat petunjuk pemulihan bila autostash tertinggal. Termasuk test baru.
+- **Instalasi `tiko update` kini tahan kegagalan parsial**: smoke test pada file **staged** sebelum binary lama diganti, backup + **rollback lintas biner** bila install/smoke terpasang gagal, chmod `+x` eksplisit, fallback rename untuk Windows, **lock cross-process** terhadap update paralel, smoke daemon loopback best-effort, dan hint PATH bila prefix belum di PATH. Termasuk test rollback dan lock contention.
 
 ### Added
 
