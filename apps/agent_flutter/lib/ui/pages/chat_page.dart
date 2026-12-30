@@ -25,6 +25,7 @@ import '../turn_progress_strip.dart';
 import '../activity/streaming_caret.dart';
 import '../voice_service.dart';
 import '../result_snack.dart';
+import 'provider_model_picker.dart';
 import '../api_error_present.dart';
 import 'package:tiko_widgets/tiko_widgets.dart';
 
@@ -617,6 +618,184 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  /// Banner error provider dari event `provider.fallback`: menampilkan pesan
+  /// gagal beserta aksi ganti model, ganti provider, download model (Ollama
+  /// loopback), dan coba lagi.
+  Widget _buildProviderErrorBanner(
+    BuildContext context,
+    ChatController chat,
+  ) {
+    final err = chat.providerError;
+    if (err == null) return const SizedBox.shrink();
+    final loc = AppLocalizations.of(context)!;
+    final from = '${err['from'] ?? ''}';
+    final to = '${err['to'] ?? '-'}';
+    final lastError = '${err['last_error'] ?? ''}';
+    String? configuredModel;
+    var canPull = false;
+    for (final p in widget.providerSnapshot?.providers ??
+        const <ProviderItem>[]) {
+      if (p.id == from) {
+        configuredModel = p.model;
+        canPull = p.canPull;
+      }
+    }
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      color: context.simpulDanger.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              loc.providerFallbackBanner(from, to, lastError),
+              style: TextStyle(fontSize: 13, color: context.simpulDanger),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                if (widget.onSelectProvider != null)
+                  TextButton.icon(
+                    key: const Key('btn-provider-change-model'),
+                    onPressed: () => showProviderModelPicker(
+                      context,
+                      chat.repo,
+                      widget.sessionKey,
+                    ),
+                    icon: const Icon(Icons.swap_horiz, size: 18),
+                    label: Text(loc.actionChangeModel),
+                  ),
+                TextButton.icon(
+                  key: const Key('btn-provider-change-provider'),
+                  onPressed: () => _showProviderSheet(context, chat),
+                  icon: const Icon(Icons.groups, size: 18),
+                  label: Text(loc.actionChangeProvider),
+                ),
+                if (canPull && configuredModel != null)
+                  TextButton.icon(
+                    key: const Key('btn-provider-download-model'),
+                    onPressed: () => _confirmPullModel(
+                      context,
+                      chat,
+                      from,
+                      configuredModel!,
+                    ),
+                    icon: const Icon(Icons.download, size: 18),
+                    label: Text(loc.actionDownloadModel),
+                  ),
+                TextButton.icon(
+                  key: const Key('btn-provider-retry'),
+                  onPressed: chat.retryText == null
+                      ? null
+                      : () => unawaited(
+                            chat.retryLast(sessionKey: widget.sessionKey),
+                          ),
+                  icon: const Icon(Icons.replay, size: 18),
+                  label: Text(loc.retry),
+                ),
+                TextButton(
+                  key: const Key('btn-provider-dismiss-error'),
+                  onPressed: chat.dismissProviderError,
+                  child: Text(loc.close),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Sheet pilihan provider lain untuk override sesi.
+  Future<void> _showProviderSheet(
+    BuildContext context,
+    ChatController chat,
+  ) async {
+    final loc = AppLocalizations.of(context)!;
+    final providers = widget.providerSnapshot?.providers ??
+        const <ProviderItem>[];
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final p in providers)
+              ListTile(
+                key: Key('pick-provider-${p.id}'),
+                dense: true,
+                title: Text(
+                  p.id,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                subtitle: p.model == null
+                    ? null
+                    : Text(
+                        p.model!,
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                onTap: () => Navigator.of(sheetContext).pop(p.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    final ok = await chat.repo.setSessionProvider(widget.sessionKey, picked);
+    if (!context.mounted) return;
+    chat.dismissProviderError();
+    if (!ok) {
+      showStatusSnack(
+        context,
+        ok: false,
+        message: loc.providerNotFound(picked),
+      );
+    }
+  }
+
+  /// Konfirmasi + eksekusi download model di provider Ollama lokal.
+  Future<void> _confirmPullModel(
+    BuildContext context,
+    ChatController chat,
+    String providerId,
+    String model,
+  ) async {
+    final loc = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.pullConfirmTitle(model)),
+        content: Text(loc.pullConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(loc.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(loc.pullConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final result = await chat.repo.pullProviderModel(providerId, model);
+    if (!context.mounted) return;
+    final ok = result['ok'] == true;
+    final detail = '${result['error'] ?? result['error_output'] ?? result['output'] ?? 'unknown'}';
+    showStatusSnack(
+      context,
+      ok: ok,
+      message: ok ? loc.pullOk(model) : loc.pullFailed(detail),
+    );
+    if (ok) chat.dismissProviderError();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -734,6 +913,7 @@ class _ChatPageState extends State<ChatPage> {
               }),
             ),
           ),
+        _buildProviderErrorBanner(context, chat),
         Expanded(
           child: chat.messages.isEmpty
               ? _buildEmptyChat(context, chat)

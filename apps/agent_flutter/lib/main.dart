@@ -70,6 +70,7 @@ import 'ui/settings_view.dart';
 import 'ui/smart_home_view.dart';
 import 'ui/uiux_studio.dart';
 import 'ui/pages/chat_page.dart';
+import 'ui/pages/provider_model_picker.dart';
 import 'ui/pages/shell_pages.dart';
 
 import 'ui/theme.dart';

@@ -599,6 +599,30 @@ class AgentApiClient {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
+  /// Katalog model SEMUA provider terkonfigurasi sekaligus (GUI).
+  Future<Map<String, dynamic>> fetchAllProviderModels() async {
+    final res = await _http
+        .get(_u('/v1/providers/models'), headers: _headers)
+        .timeout(const Duration(seconds: 20));
+    _throwIf(res, 'all provider models');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> pullProviderModel(
+    String providerId,
+    String model,
+  ) async {
+    final res = await _http
+        .post(
+          _u('/v1/providers/${Uri.encodeComponent(providerId)}/models/pull'),
+          headers: _headers,
+          body: jsonEncode({'model': model}),
+        )
+        .timeout(const Duration(minutes: 11));
+    _throwIf(res, 'pull provider model');
+    return jsonDecode(res.body) as Map<String, dynamic>;
+  }
+
   /// [providerArg] adalah id provider atau `default` (lepas override);
   /// [model] opsional (hasil discovery); false bila provider tidak dikenal
   /// (404).

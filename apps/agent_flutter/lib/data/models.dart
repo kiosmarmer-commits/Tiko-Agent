@@ -459,6 +459,8 @@ class ProviderItem {
     this.streaming = true,
     this.maxContext = 0,
     this.health,
+    this.model,
+    this.canPull = false,
   });
 
   final String id;
@@ -467,6 +469,8 @@ class ProviderItem {
   final bool streaming;
   final int maxContext;
   final ProviderHealthInfo? health;
+  final String? model;
+  final bool canPull;
 
   factory ProviderItem.fromMap(Map<String, dynamic> map) {
     final caps = Map<String, dynamic>.from(
@@ -483,6 +487,8 @@ class ProviderItem {
           ? null
           : ProviderHealthInfo.fromMap(
               Map<String, dynamic>.from(map['health'] as Map)),
+      model: map['model'] == null ? null : '${map['model']}',
+      canPull: map['can_pull'] == true,
     );
   }
 }

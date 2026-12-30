@@ -3700,6 +3700,49 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String providerFallbackBanner(String from, String to, String error) {
+    return '$from gagal: $error — jawaban dari $to (fallback).';
+  }
+
+  @override
+  String get pickProviderModelTitle => 'Pilih provider & model';
+
+  @override
+  String providerSwitched(String provider, String model) {
+    return 'Provider/model diubah: $provider · $model';
+  }
+
+  @override
+  String get actionChangeModel => 'Ganti model';
+
+  @override
+  String get actionChangeProvider => 'Ganti provider';
+
+  @override
+  String get actionDownloadModel => 'Download model';
+
+  @override
+  String pullConfirmTitle(String model) {
+    return 'Download model $model?';
+  }
+
+  @override
+  String get pullConfirmBody => 'Model akan diunduh ke Ollama lokal. Proses bisa memakan waktu dan kuota.';
+
+  @override
+  String get pullConfirmAction => 'Download';
+
+  @override
+  String pullOk(String model) {
+    return 'Model $model berhasil diunduh.';
+  }
+
+  @override
+  String pullFailed(String error) {
+    return 'Download model gagal: $error';
+  }
+
+  @override
   String providerConfigSaved(String id, int rev) {
     return 'Provider $id tersimpan (revisi r$rev). Restart daemon agar aktif.';
   }

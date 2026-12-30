@@ -1933,6 +1933,67 @@
       }
     }
   },
+  "providerFallbackBanner": "{from} failed: {error} — answer from {to} (fallback).",
+  "@providerFallbackBanner": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pickProviderModelTitle": "Pick provider & model",
+  "@pickProviderModelTitle": {},
+  "providerSwitched": "Provider/model changed: {provider} · {model}",
+  "@providerSwitched": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "actionChangeModel": "Change model",
+  "@actionChangeModel": {},
+  "actionChangeProvider": "Change provider",
+  "@actionChangeProvider": {},
+  "actionDownloadModel": "Download model",
+  "@actionDownloadModel": {},
+  "pullConfirmTitle": "Download model {model}?",
+  "@pullConfirmTitle": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "pullConfirmBody": "The model will be downloaded to local Ollama. This may take time and bandwidth.",
+  "@pullConfirmBody": {},
+  "pullConfirmAction": "Download",
+  "@pullConfirmAction": {},
+  "pullOk": "Model {model} downloaded successfully.",
+  "@pullOk": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "pullFailed": "Model download failed: {error}",
+  "@pullFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "providerConfigSaved": "Provider {id} saved (revision r{rev}). Restart the daemon to activate it.",
   "@providerConfigSaved": {
     "placeholders": {

@@ -3149,6 +3149,67 @@
       }
     }
   },
+  "providerFallbackBanner": "{from} gagal: {error} — jawaban dari {to} (fallback).",
+  "@providerFallbackBanner": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pickProviderModelTitle": "Pilih provider & model",
+  "@pickProviderModelTitle": {},
+  "providerSwitched": "Provider/model diubah: {provider} · {model}",
+  "@providerSwitched": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "actionChangeModel": "Ganti model",
+  "@actionChangeModel": {},
+  "actionChangeProvider": "Ganti provider",
+  "@actionChangeProvider": {},
+  "actionDownloadModel": "Download model",
+  "@actionDownloadModel": {},
+  "pullConfirmTitle": "Download model {model}?",
+  "@pullConfirmTitle": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "pullConfirmBody": "Model akan diunduh ke Ollama lokal. Proses bisa memakan waktu dan kuota.",
+  "@pullConfirmBody": {},
+  "pullConfirmAction": "Download",
+  "@pullConfirmAction": {},
+  "pullOk": "Model {model} berhasil diunduh.",
+  "@pullOk": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "pullFailed": "Download model gagal: {error}",
+  "@pullFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "providerConfigSaved": "Provider {id} tersimpan (revisi r{rev}). Restart daemon agar aktif.",
   "@providerConfigSaved": {
     "placeholders": {
