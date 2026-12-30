@@ -117,7 +117,7 @@ String _detectArch() {
       final out = r.stdout.toString().trim();
       if (out.isNotEmpty) return out;
     }
-  } catch (_) {}
+  } catch (_) {} // best-effort: uname tidak selalu tersedia; fallback x64.
   return 'x64';
 }
 
