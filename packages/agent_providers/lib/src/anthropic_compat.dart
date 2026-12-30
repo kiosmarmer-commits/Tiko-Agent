@@ -23,6 +23,7 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
     this.httpClient,
     this.promptCache,
     this.rateLimitTracker,
+    this.thinkingEnabled = false,
   });
 
   final String apiKey;
@@ -37,6 +38,13 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
   /// Hermes `rate_limit_tracker`: header `x-ratelimit-*` dari setiap respons
   /// dicatat ke tracker bersama untuk /usage. Null = tidak dilacak.
   final RateLimitTracker? rateLimitTracker;
+
+  /// Kirim konfigurasi extended thinking legacy (`thinking.type: enabled`
+  /// + `budget_tokens`) bila reasoning effort eksplisit. Default false:
+  /// extended thinking budget manual sudah deprecated — Claude 4.7+ menolak
+  /// request yang memuatnya dengan HTTP 400. Nyalakan lewat config provider
+  /// `thinking_enabled: true` hanya untuk model yang masih mendukungnya.
+  final bool thinkingEnabled;
 
   void _captureRateLimit(Map<String, String> headers) {
     final tracker = rateLimitTracker;
@@ -167,7 +175,9 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
     // Deviasi sadar: jalur adaptive (Claude 4.6+, output_config.effort)
     // tidak di-port — tanpa katalog versi per-model, Tiko selalu memakai
     // jalur budget manual; `none` → field off wire (bukan disable block).
-    final budget = anthropicThinkingBudgetFor(req.reasoningEffort);
+    final budget = thinkingEnabled
+        ? anthropicThinkingBudgetFor(req.reasoningEffort)
+        : null;
     final baseMaxTokens = req.maxTokens ?? 4096;
     final effectiveMaxTokens = budget == null
         ? baseMaxTokens

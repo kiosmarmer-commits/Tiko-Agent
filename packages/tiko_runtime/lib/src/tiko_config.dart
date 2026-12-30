@@ -21,6 +21,7 @@ class ProviderConfig {
     this.requestTimeoutSec,
     this.streamIdleTimeoutSec,
     this.openAiHints = false,
+    this.thinkingEnabled = false,
     this.modelTimeouts = const {},
     this.contextLength,
     this.discoverModels = false,
@@ -81,6 +82,13 @@ class ProviderConfig {
   /// endpoint OpenAI-compat Google/Gemini) menolak field asing ini dengan
   /// HTTP 400. Hanya nyalakan bila backend memang mendukungnya.
   final bool openAiHints;
+
+  /// Kirim extended thinking legacy Anthropic/Bedrock
+  /// (`thinking_enabled: true`): `thinking.type: enabled` + budget dari
+  /// reasoning effort. Default false karena jalur budget manual sudah
+  /// deprecated — Claude 4.7+ menolak request yang memuatnya (HTTP 400).
+  /// Nyalakan hanya untuk model yang masih mendukungnya.
+  final bool thinkingEnabled;
 
   /// Per-model timeout override in seconds.
   final Map<String, int> modelTimeouts;
@@ -3091,6 +3099,13 @@ class TikoConfig {
             'harus berupa boolean',
           ));
         }
+        final thinkingEnabledValue = v['thinking_enabled'];
+        if (thinkingEnabledValue != null && thinkingEnabledValue is! bool) {
+          issues.add(ConfigIssue(
+            'providers.chat.$id.thinking_enabled',
+            'harus berupa boolean',
+          ));
+        }
         final modelTimeouts = <String, int>{};
         final mtValue = v['model_timeouts'];
         if (mtValue is YamlMap) {
@@ -3217,6 +3232,9 @@ class TikoConfig {
           streamIdleTimeoutSec:
               streamIdleValue is int ? streamIdleValue : null,
           openAiHints: openAiHintsValue is bool ? openAiHintsValue : false,
+          thinkingEnabled: thinkingEnabledValue is bool
+              ? thinkingEnabledValue
+              : false,
           modelTimeouts: modelTimeouts,
           contextLength: contextValue is int ? contextValue : null,
           discoverModels: discoverValue == true,

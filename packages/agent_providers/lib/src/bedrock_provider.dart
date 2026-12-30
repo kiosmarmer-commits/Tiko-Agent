@@ -29,6 +29,7 @@ class BedrockProvider implements LlmProvider {
     this.endpoint,
     this.httpClient,
     this.requestTimeout,
+    this.thinkingEnabled = false,
     Capabilities? capabilities,
   }) : capabilities =
            capabilities ??
@@ -52,6 +53,12 @@ class BedrockProvider implements LlmProvider {
   final String? endpoint;
   final http.Client? httpClient;
   final Duration? requestTimeout;
+
+  /// Kirim extended thinking legacy (`additionalModelRequestFields.thinking`
+  /// + budget) bila reasoning effort eksplisit. Default false: jalur budget
+  /// manual sudah deprecated di Claude 4.7+ (HTTP 400). Nyalakan lewat config
+  /// provider `thinking_enabled: true` hanya untuk model yang mendukungnya.
+  final bool thinkingEnabled;
 
   @override
   final Capabilities capabilities;
@@ -327,7 +334,9 @@ class BedrockProvider implements LlmProvider {
     // Reasoning Claude di Bedrock lewat parameter native provider pada
     // Converse (`additionalModelRequestFields`): budget dari effort canonical
     // (`none` → field off wire, sama seperti adapter Anthropic langsung).
-    final budget = anthropicThinkingBudgetFor(req.reasoningEffort);
+    final budget = thinkingEnabled
+        ? anthropicThinkingBudgetFor(req.reasoningEffort)
+        : null;
     String? system;
     final messages = <Map<String, dynamic>>[];
     for (final m in req.messages) {
