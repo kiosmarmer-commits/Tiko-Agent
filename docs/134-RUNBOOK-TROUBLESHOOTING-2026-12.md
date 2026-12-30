@@ -114,3 +114,17 @@
 | Revisi config | `<data>/config_revisions/` (`r<N>.yaml` + `r<N>.meta.json`) |
 | Config aktif | `config/agent.yaml` di repo root |
 | Env secret provider | `<data>/gateway.env` (0600) |
+
+### 9. `tiko update` gagal: working tree kotor / merge gagal
+
+- **Penyebab lama**: `tiko update` (mode source) menolak bekerja saat
+  working tree kotor karena `git pull --ff-only` tidak aman dengan
+  perubahan lokal. Solusi lama merepotkan: commit/stash manual dulu.
+- **Sekarang (otomatis)**: update memakai `git merge --ff-only
+  --autostash` — perubahan tracked sementara di-stash otomatis dan
+  dikembalikan sesudah merge. File untracked (`config/`, `data/`) tidak
+  disentuh. Tidak perlu bersih-bersih manual lagi.
+- **Bila merge tetap gagal**: penyebab umum adalah file untracked yang
+  tertimpa update, atau branch lokal divergen. Pulihkan stash bila
+  tertinggal dengan `git stash list` lalu `git stash pop`, selesaikan
+  konflik manual, lalu ulangi `tiko update`.
