@@ -139,6 +139,10 @@ Pola yang sudah teridentifikasi sejauh ini:
    Anthropic & Bedrock. Solusi: opt-in per provider `thinking_enabled: true`
    (default false) karena Claude 4.7+ menolak request tersebut (HTTP 400).
 
+4. **Tool calling multi-turn native** — Ollama native harus mengirim
+   `tool_calls` assistant di history + `tool_name` di tool message, dan ID
+   tool call harus unik per indeks (Ollama sering tidak mengirim id).
+
 Checklist verifikasi untuk setiap pola:
 - Field/metadata TIDAK ikut terkirim secara otomatis (default off).
 - Ada test yang membuktikan field tidak bocor saat non-aktif DAN ikut
