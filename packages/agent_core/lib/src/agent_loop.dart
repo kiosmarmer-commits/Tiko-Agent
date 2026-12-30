@@ -1012,6 +1012,7 @@ class AgentLoop {
             id: received.id,
             name: received.name,
             args: Map<String, dynamic>.from(received.args),
+            thoughtSignature: received.thoughtSignature,
           );
           if (_deadline.isExpired) {
             _lastTurnEndReason = 'deadline';
@@ -1103,7 +1104,12 @@ class AgentLoop {
             final sanitizedArgs = Map<String, dynamic>.from(call.args)
               ..remove('_capability_id');
             allowed.add(
-              ToolCall(id: call.id, name: call.name, args: sanitizedArgs),
+              ToolCall(
+                id: call.id,
+                name: call.name,
+                args: sanitizedArgs,
+                thoughtSignature: call.thoughtSignature,
+              ),
             );
           } else {
             success = false;

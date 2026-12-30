@@ -228,11 +228,22 @@ String compressDescription(String description, int maxChars) {
 }
 
 class ToolCall {
-  const ToolCall({required this.id, required this.name, required this.args});
+  const ToolCall({
+    required this.id,
+    required this.name,
+    required this.args,
+    this.thoughtSignature,
+  });
 
   final String id;
   final String name;
   final Map<String, dynamic> args;
+
+  /// Thought signature Gemini (part-level `thoughtSignature`) yang harus
+  /// dikembalikan apa adanya pada request follow-up function call, bila
+  /// tidak Google menolak dengan HTTP 400 "missing a thought_signature".
+  /// Null untuk provider non-Gemini.
+  final String? thoughtSignature;
 
   String get argsHash {
     final sorted = jsonEncode(args);
@@ -243,6 +254,7 @@ class ToolCall {
     'id': id,
     'type': 'function',
     'function': {'name': name, 'arguments': jsonEncode(args)},
+    if (thoughtSignature != null) 'thoughtSignature': thoughtSignature,
   };
 
   factory ToolCall.fromJson(Map<String, dynamic> json) {
@@ -262,6 +274,9 @@ class ToolCall {
           'call_${DateTime.now().millisecondsSinceEpoch}_${_fallbackCallSeq++}',
       name: fn['name'] as String? ?? '',
       args: args,
+      thoughtSignature:
+          json['thoughtSignature'] as String? ??
+          json['thought_signature'] as String?,
     );
   }
 }
