@@ -749,7 +749,7 @@ bool _isInPath(String dir) {
   final normalized = dir.replaceAll('\\', '/');
   final path = Platform.environment['PATH'] ?? '';
   return path
-      .split(File.pathSeparator)
+      .split(Platform.pathSeparator)
       .any((p) => p.replaceAll('\\', '/') == normalized);
 }
 
