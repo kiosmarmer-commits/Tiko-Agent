@@ -431,6 +431,7 @@ class RegistryToolExecutor implements ToolExecutor {
         content: content,
         isError: result.isError,
         durationMs: sw.elapsedMilliseconds,
+        discoveredTools: result.isError ? const [] : result.discoveredTools,
       );
     } catch (e) {
       sw.stop();
@@ -479,6 +480,7 @@ class RegistryToolExecutor implements ToolExecutor {
         content: content,
         isError: result.isError,
         durationMs: sw.elapsedMilliseconds,
+        discoveredTools: result.isError ? const [] : result.discoveredTools,
       );
     } catch (e) {
       sw.stop();

@@ -225,6 +225,7 @@ class MicroCompactor {
       tools: ctx.tools,
       session: ctx.session..summary = _rollingSummary,
       systemPrompt: ctx.systemPrompt,
+      toolFilter: ctx.toolFilter,
     )..recentToolCalls.addAll(ctx.recentToolCalls);
   }
 

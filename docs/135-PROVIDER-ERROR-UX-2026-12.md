@@ -147,6 +147,17 @@ Pola yang sudah teridentifikasi sejauh ini:
    yang hanya berisi batasan tanpa kapan tool dipakai; selalu sertakan kapan
    tool WAJIB dipanggil (pola `memory_add` dan `calc`). Batasan keamanan yang
    memang disengaja (kredensial hanya dari env, SQL read-only) tetap boleh.
+6. **Schema tools dan korelasi result hilang di adapter** — semua adapter
+   OpenAI-compatible wajib mengirim `tools`/`tool_choice` serta
+   `tool_call_id`/`name`; gunakan serializer bersama dan wire test lintas
+   provider, bukan perbaikan satu adapter saja.
+7. **Dynamic discovery tidak masuk request berikutnya** — schema dari
+   `tool_search` harus dimuat ke `AgentContext.tools` dengan menghormati
+   filter/disabled tools dan tidak diambil dari result error/guardrail blok.
+8. **Capability dan batch parallel** — provider non-tool tidak menerima schema
+   maupun riwayat tool; fallback memprioritaskan capable provider, dan satu
+   respons parallel dipertahankan sebagai satu assistant message dengan beberapa
+   tool calls.
 
 Checklist verifikasi untuk setiap pola:
 - Field/metadata TIDAK ikut terkirim secara otomatis (default off).

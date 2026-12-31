@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Kontrak tool calling provider diperbaiki menyeluruh** — adapter OpenAI-compatible sekarang mengirim `tools`/`tool_choice` dan mempertahankan `tool_call_id`/`name` pada tool result melalui serializer bersama, termasuk OpenRouter, Mistral, MiniMax, dan adapter clone. `tool_search` memuat schema yang ditemukan ke request berikutnya dengan menghormati tool filter, parallel tool calls dikembalikan sebagai satu batch yang berkorelasi, provider non-tool tidak menerima schema maupun riwayat tool, dan kegagalan simpan memori eksplisit kini tercatat di log daemon.
+
 - **Tools selalu tersedia untuk model di setiap turn chat** — sebelumnya ketika router memutuskan `needTools = false`, daftar tools dikirim **kosong** ke model sehingga AI sama sekali tidak bisa menggunakan tool (calc, memory_add, web_search, dsb.) dan hanya bisa menjawab teks. Kini tools selalu disertakan (subset relevansi tetap membatasi jumlahnya), dan tool inti (`tool_search`, `calc`, `memory_add`, `memory_search`, `web_search`) selalu ikut dalam subset. Termasuk test regresi.
 
 - **System prompt kini menginstruksikan penggunaan tool memori** — model tetap mengklaim tidak bisa menyimpan memori meski tool terdaftar; system prompt kini secara eksplisit memerintahkan `memory_add` saat user meminta mengingat/menyimpan informasi, sehingga perilaku model tidak lagi bergantung pada interpretasi deskripsi tool semata.

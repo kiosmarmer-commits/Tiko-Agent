@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
+import 'openai_compat_wire.dart';
 
 /// GMI provider adapter.
 ///
@@ -39,24 +40,7 @@ class GMIProvider implements LlmProvider {
   Stream<LlmEvent> chat(ChatRequest req) async* {
     final client = httpClient ?? http.Client();
     try {
-      final messages = <Map<String, dynamic>>[];
-      for (final m in req.messages) {
-        final message = <String, dynamic>{
-          'role': _mapRole(m.role),
-          'content': m.content,
-        };
-        if (m.toolCalls != null && m.toolCalls!.isNotEmpty) {
-          message['tool_calls'] = [
-            for (final tc in m.toolCalls!)
-              {
-                'id': tc.id,
-                'type': 'function',
-                'function': {'name': tc.name, 'arguments': jsonEncode(tc.args)},
-              },
-          ];
-        }
-        messages.add(message);
-      }
+      final messages = openAiCompatMessages(req.messages, roleMapper: _mapRole);
 
       final body = <String, dynamic>{
         'model': req.model ?? model,
@@ -65,6 +49,8 @@ class GMIProvider implements LlmProvider {
         'temperature': req.temperature ?? 0.7,
         'stream': true,
       };
+
+      addOpenAiCompatToolFields(body, req);
 
       body.removeWhere((key, value) => value == null);
 

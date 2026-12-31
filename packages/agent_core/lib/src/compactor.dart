@@ -357,6 +357,7 @@ class Compactor {
       tools: ctx.tools,
       session: ctx.session,
       systemPrompt: ctx.systemPrompt,
+      toolFilter: ctx.toolFilter,
     )..recentToolCalls.addAll(ctx.recentToolCalls);
   }
 
@@ -579,6 +580,7 @@ class Compactor {
       tools: ctx.tools,
       session: ctx.session..summary = summaryText,
       systemPrompt: ctx.systemPrompt,
+      toolFilter: ctx.toolFilter,
     )..recentToolCalls.addAll(ctx.recentToolCalls);
   }
 

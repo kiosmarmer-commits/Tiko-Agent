@@ -58,6 +58,28 @@ void main() {
     // match on the shared "file" token but never above it.
     expect(result.content.indexOf('write_file'),
         lessThan(result.content.indexOf('read_file')));
+    expect(result.discoveredTools.map((spec) => spec.name),
+        contains('write_file'));
+  });
+
+  test('RegistryToolExecutor mempertahankan schema hasil tool_search', () async {
+    final specs = [_spec('write_file', 'Tulis file')];
+    final registry = ToolRegistry()
+      ..register(ToolSearchTool(() => specs));
+    final executor = RegistryToolExecutor(registry);
+    final result = await executor.run(
+      const ToolCall(
+        id: 'search-1',
+        name: 'tool_search',
+        args: {'query': 'tulis file'},
+      ),
+      ToolContext(
+        session: Session(id: 's1', channel: 'test', userKey: 'u'),
+        workspacePath: '/tmp',
+      ),
+    );
+
+    expect(result.discoveredTools.single.name, 'write_file');
   });
 
   test('ToolSearchTool rejects an empty query', () async {

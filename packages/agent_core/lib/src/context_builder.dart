@@ -12,12 +12,18 @@ class AgentContext {
     required this.tools,
     required this.session,
     this.systemPrompt = '',
+    this.toolFilter,
   });
 
   final List<ChatMessage> messages;
   final List<ToolSpec> tools;
   final Session session;
   final String systemPrompt;
+
+  /// Nama tool yang diizinkan oleh host. Schema hasil tool_search hanya
+  /// boleh ditambahkan bila namanya berada dalam filter ini. Bila null,
+  /// hanya schema yang sudah ada di [tools] yang diizinkan (fail-closed).
+  final Set<String>? toolFilter;
   final List<ToolCall> recentToolCalls = [];
 
   ChatRequest toRequest() {
@@ -43,10 +49,67 @@ class AgentContext {
       );
     return AgentContext(
       messages: next,
-      tools: tools,
+      tools: _mergeDiscoveredTools(
+        result.isError ? const <ToolSpec>[] : result.discoveredTools,
+      ),
       session: session,
       systemPrompt: systemPrompt,
+      toolFilter: toolFilter,
     )..recentToolCalls.addAll(recentToolCalls);
+  }
+
+  /// Menambahkan satu batch tool call dari respons model yang sama. Satu
+  /// assistant message memuat seluruh call, diikuti tool message dengan ID
+  /// masing-masing sesuai kontrak OpenAI/LangGraph.
+  AgentContext withToolResults(
+    Iterable<({ToolCall call, ToolResult result})> results,
+  ) {
+    final entries = results.toList();
+    if (entries.isEmpty) return this;
+    final next = List<ChatMessage>.from(messages)
+      ..add(
+        ChatMessage(
+          role: 'assistant',
+          content: '',
+          toolCalls: [for (final entry in entries) entry.call],
+        ),
+      );
+    final discovered = <ToolSpec>[];
+    for (final entry in entries) {
+      next.add(
+        ChatMessage(
+          role: 'tool',
+          content: entry.result.content,
+          toolCallId: entry.call.id,
+          name: entry.call.name,
+        ),
+      );
+      if (!entry.result.isError) {
+        discovered.addAll(entry.result.discoveredTools);
+      }
+    }
+    return AgentContext(
+      messages: next,
+      tools: _mergeDiscoveredTools(discovered),
+      session: session,
+      systemPrompt: systemPrompt,
+      toolFilter: toolFilter,
+    )..recentToolCalls.addAll([
+        ...recentToolCalls,
+        for (final entry in entries) entry.call,
+      ]);
+  }
+
+  List<ToolSpec> _mergeDiscoveredTools(Iterable<ToolSpec> discovered) {
+    if (discovered.isEmpty) return tools;
+    final merged = List<ToolSpec>.from(tools);
+    final names = tools.map((tool) => tool.name).toSet();
+    final allowed = toolFilter ?? tools.map((tool) => tool.name).toSet();
+    for (final spec in discovered) {
+      if (!allowed.contains(spec.name)) continue;
+      if (names.add(spec.name)) merged.add(spec);
+    }
+    return merged;
   }
 }
 
@@ -164,7 +227,7 @@ class ContextBuilder {
 
     msgs.add(ChatMessage(role: 'user', content: userText));
 
-    final tools = route.needTools ? _availableTools : <ToolSpec>[];
+    final tools = _availableTools;
 
     final sys = StringBuffer(systemPrompt);
     // docs/104: daftar skill tersedia — bila host tidak menyuntik
