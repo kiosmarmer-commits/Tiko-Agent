@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **System prompt kini menginstruksikan penggunaan tool memori** — model tetap mengklaim tidak bisa menyimpan memori meski tool terdaftar; system prompt kini secara eksplisit memerintahkan `memory_add` saat user meminta mengingat/menyimpan informasi, sehingga perilaku model tidak lagi bergantung pada interpretasi deskripsi tool semata.
+
 - **Deskripsi tool memori diperjelas** — `memory_add` kini secara eksplisit mewajibkan pemanggilan saat user meminta mengingat/menyimpan informasi. Fungsi memori (`memory_search`, `memory_add`, `memory_update`) memang sudah terdaftar dan aktif di runtime; perubahan ini memastikan model benar-benar menggunakannya daripada mengklaim tidak bisa menyimpan memori.
 
 - **Banner error provider lebih ringkas dan selalu bisa ditutup** — error JSON mentah yang sangat panjang kini diringkas (ekstrak `error.message` + potong panjang), area teks dibatasi tinggi dengan scroll internal, dan tombol tutup ditambahkan di pojok banner agar selalu terlihat dan bisa di-scroll/ditutup.
