@@ -157,6 +157,7 @@ void main() {
         MemoryLayerType.semantic,
         'Preferensi user: jawaban selalu dalam Bahasa Indonesia',
         importance: 0.9,
+        ownerKey: 'tester',
       );
     final ctx = await RuntimeContext(
       buildRegistry(),

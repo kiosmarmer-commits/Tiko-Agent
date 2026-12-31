@@ -33,6 +33,7 @@ void main() {
       await runtime.memory.upsertFact(const Fact(
         id: 'candidate-fact',
         text: 'Candidate fact awaiting user review',
+        ownerKey: 'user-1',
         provenance: Provenance.agent,
         state: 'pending',
       ));
