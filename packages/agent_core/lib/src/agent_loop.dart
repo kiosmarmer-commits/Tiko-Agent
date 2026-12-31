@@ -41,6 +41,7 @@ import 'cache_accounting.dart';
 import 'adaptive_effort.dart';
 import 'tool_result_cache.dart';
 import 'prefix_stability.dart';
+import 'memory_ingestion.dart';
 
 /// Configuration for the agent loop.
 class AgentConfig {
