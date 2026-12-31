@@ -143,6 +143,11 @@ Pola yang sudah teridentifikasi sejauh ini:
    `tool_calls` assistant di history + `tool_name` di tool message, dan ID
    tool call harus unik per indeks (Ollama sering tidak mengirim id).
 
+5. **Deskripsi tool restriktif tanpa petunjuk pakai** — hindari deskripsi
+   yang hanya berisi batasan tanpa kapan tool dipakai; selalu sertakan kapan
+   tool WAJIB dipanggil (pola `memory_add` dan `calc`). Batasan keamanan yang
+   memang disengaja (kredensial hanya dari env, SQL read-only) tetap boleh.
+
 Checklist verifikasi untuk setiap pola:
 - Field/metadata TIDAK ikut terkirim secara otomatis (default off).
 - Ada test yang membuktikan field tidak bocor saat non-aktif DAN ikut
