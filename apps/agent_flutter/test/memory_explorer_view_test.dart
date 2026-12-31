@@ -68,6 +68,34 @@ void main() {
     expect(find.text('m-1 \u00b7 preference'), findsOneWidget);
   });
 
+  testWidgets('kandidat pending menampilkan aksi tinjau', (tester) async {
+    var reviewed = false;
+    await tester.pumpWidget(wrap(MemoryExplorerPage(
+      memories: const [
+        MemoryFact(
+          id: 'm-pending',
+          text: 'Kandidat dari agen',
+          kind: 'fact',
+          state: 'pending',
+          provenance: 'agent',
+        ),
+      ],
+      online: true,
+      loading: false,
+      onReview: (id, approve) async {
+        reviewed = id == 'm-pending' && approve;
+        return null;
+      },
+    )));
+
+    expect(find.textContaining('Menunggu tinjau'), findsOneWidget);
+    expect(find.byKey(const Key('btn-approve-memory-m-pending')), findsOneWidget);
+    expect(find.byKey(const Key('btn-reject-memory-m-pending')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('btn-approve-memory-m-pending')));
+    await tester.pumpAndSettle();
+    expect(reviewed, isTrue);
+  });
+
   testWidgets('tab Kurasi menampilkan budget + isi file', (tester) async {
     await tester.pumpWidget(wrap(MemoryExplorerPage(
       memories: const [],

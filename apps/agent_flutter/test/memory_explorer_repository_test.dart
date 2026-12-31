@@ -37,6 +37,13 @@ void main() {
       expect(fake.lastAuthHeader, 'Bearer t');
     });
 
+    test('reviewMemory POST approve body + path', () async {
+      expect(await repo.reviewMemory('m1', approve: true), isTrue);
+      expect(fake.lastMethod, 'POST');
+      expect(fake.lastPath, '/v1/memories/m1/review');
+      expect(fake.lastBody, {'approve': true});
+    });
+
     test('setCuratedMemory PATCH body + refresh snapshot', () async {
       final info = await repo.setCuratedMemory(file: 'user', text: 'baru');
       expect(fake.sawPatchCurated, isTrue);
@@ -199,6 +206,9 @@ class _ApiServer {
       '/v1/memory/layers' =>
         lastQuery.isEmpty ? _layersPayload : _queriedLayersPayload,
       '/v1/memory/rag' => _ragPayload,
+      _ when req.uri.path.startsWith('/v1/memories/') &&
+          req.uri.path.endsWith('/review') =>
+        {'ok': true, 'id': 'm 1', 'approved': true},
       _ when req.uri.path.startsWith('/v1/memory/layers/') =>
         {'ok': true, 'id': req.uri.path.split('/').last},
       _ => const <String, dynamic>{},

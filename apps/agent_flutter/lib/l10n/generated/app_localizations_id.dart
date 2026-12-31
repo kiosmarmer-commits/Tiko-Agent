@@ -1732,6 +1732,27 @@ class AppLocalizationsId extends AppLocalizations {
       'Fakta ini akan dihapus dari penyimpanan Tiko.';
 
   @override
+  String get rejectMemory => 'Tolak';
+
+  @override
+  String get memoryReviewSuccess => 'Keputusan tinjau memori tersimpan.';
+
+  @override
+  String memoryReviewFailed(String error) {
+    return 'Gagal meninjau memori: $error';
+  }
+
+  @override
+  String get memoryReviewNotFound =>
+      'Memori tidak ditemukan atau sudah berubah.';
+
+  @override
+  String get memoryPendingStatus => 'Menunggu tinjau';
+
+  @override
+  String get memoryRejectedStatus => 'Ditolak';
+
+  @override
   String get noSnapshot => 'Belum ada snapshot — tekan refresh.';
 
   @override

@@ -121,16 +121,27 @@ class MemoryFact {
     required this.id,
     this.text = '',
     this.kind = '',
+    this.state = 'active',
+    this.provenance = 'unknown',
+    this.confidence = 0.7,
   });
 
   final String id;
   final String text;
   final String kind;
+  final String state;
+  final String provenance;
+  final double confidence;
 
   factory MemoryFact.fromMap(Map<String, dynamic> map) => MemoryFact(
         id: '${map['id'] ?? ''}',
         text: '${map['text'] ?? ''}',
         kind: '${map['kind'] ?? ''}',
+        state: '${map['state'] ?? 'active'}',
+        provenance: '${map['provenance'] ?? 'unknown'}',
+        confidence: map['confidence'] is num
+            ? (map['confidence'] as num).toDouble()
+            : 0.7,
       );
 }
 

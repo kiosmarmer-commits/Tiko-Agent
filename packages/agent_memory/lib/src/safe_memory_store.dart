@@ -2,7 +2,12 @@ import 'package:agent_core/agent_core.dart';
 import 'package:agent_security/agent_security.dart';
 
 /// Wraps any [MemoryStore] with secret redaction + provenance hygiene.
-class SafeMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
+class SafeMemoryStore
+    implements
+        MemoryStore,
+        OwnerScopedMemoryStore,
+        MemoryFactDeleter,
+        MemoryFactReview {
   SafeMemoryStore(this.inner, {ContentSanitizer? sanitizer})
       : sanitizer = sanitizer ?? SecuritySanitizer();
 
@@ -132,6 +137,21 @@ class SafeMemoryStore implements MemoryStore, OwnerScopedMemoryStore, MemoryFact
       validFrom: f.validFrom,
       validUntil: f.validUntil,
     ));
+  }
+
+  @override
+  Future<bool> reviewFact(
+    String id, {
+    required String state,
+    Provenance? provenance,
+  }) {
+    final reviewable = inner;
+    if (reviewable is! MemoryFactReview) return Future.value(false);
+    return (reviewable as MemoryFactReview).reviewFact(
+      id,
+      state: state,
+      provenance: provenance,
+    );
   }
 
   @override

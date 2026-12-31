@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart' hide Session;
 import 'package:uuid/uuid.dart';
 
 import 'drift_schema.dart';
+import 'memory_validation.dart';
 import 'sqlite_loader.dart';
 import 'sqlite_vec_index.dart';
 import 'vector_index.dart';
@@ -17,7 +18,11 @@ import 'vector_index.dart';
 /// Fusion (FR-10 / ALG-03), matching the fusion already used by
 /// [InMemoryStore] and [PersistentMemoryStore].
 class SqliteMemoryStore
-    implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
+    implements
+        MemoryStore,
+        OwnerScopedMemoryStore,
+        MemoryFactDeleter,
+        MemoryFactReview {
   SqliteMemoryStore._(this.db, {this.vectorIndex, this.embedder});
 
   final Database db;
@@ -119,19 +124,7 @@ class SqliteMemoryStore
 
   @override
   Future<void> upsertFact(Fact f) async {
-    if (f.text.length > 300) {
-      // Jangan buang diam-diam: caller yang mengira tersimpan akan
-      // berasumsi salah. Fakta panjang tetap ditolak (guard bloat), tapi
-      // alasannya harus terlihat di log.
-      stderr.writeln(
-        'sqlite_store: fakta ditolak (panjang ${f.text.length} > 300 char)',
-      );
-      return;
-    }
-    if (_looksSecret(f.text)) {
-      stderr.writeln('sqlite_store: fakta ditolak (pola kredensial)');
-      return;
-    }
+    validateMemoryFactText(f.text);
 
     // dedup by simple equality
     final existing = db.select(
@@ -577,6 +570,26 @@ class SqliteMemoryStore
   }
 
   @override
+  Future<bool> reviewFact(
+    String id, {
+    required String state,
+    Provenance? provenance,
+  }) async {
+    final existing = await factById(id);
+    if (existing == null) return false;
+    final reviewed = factWithReview(
+      existing,
+      state: state,
+      provenance: provenance,
+    );
+    db.execute(
+      'UPDATE facts SET state = ?, provenance = ? WHERE id = ?',
+      [reviewed.state, reviewed.provenance.name, id],
+    );
+    return true;
+  }
+
+  @override
   Future<bool> deleteFact(String id) async {
     final rows = db.select(
       'SELECT rowid, text FROM facts WHERE id = ? LIMIT 1',
@@ -644,18 +657,6 @@ class SqliteMemoryStore
   }
 
   void close() => db.dispose();
-
-  bool _looksSecret(String t) {
-    // Kata "password"/"secret" yang sekadar disebut (mis. "saya lupa
-    // password wifi") bukan rahasia — hanya pola kredensial eksplisit
-    // (penugasan nilai atau format kunci API) yang ditolak.
-    final credentialPattern = RegExp(
-      r'(?:api[_-]?key|passwd|password|secret|token|bearer)\s*[=:]\s*\S+'
-      r'|\bsk-[a-zA-Z0-9_\-]{20,}\b',
-      caseSensitive: false,
-    );
-    return credentialPattern.hasMatch(t);
-  }
 
   static String _escapeLike(String s) =>
       s.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');

@@ -3,11 +3,17 @@ import 'dart:math' as math;
 import 'package:agent_core/agent_core.dart';
 import 'package:uuid/uuid.dart';
 
+import 'memory_validation.dart';
+
 /// In-memory MemoryStore with simple token FTS + optional embeddings (M2 foundation).
 ///
 /// Production path will swap to drift + SQLite FTS5 (see schema.sql).
 class InMemoryStore
-    implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
+    implements
+        MemoryStore,
+        OwnerScopedMemoryStore,
+        MemoryFactDeleter,
+        MemoryFactReview {
   InMemoryStore({
     this.vectorIndex,
     this.embedder,
@@ -44,6 +50,7 @@ class InMemoryStore
 
   @override
   Future<void> upsertFact(Fact f) async {
+    validateMemoryFactText(f.text);
     // Dedup by high textual overlap (simple).
     for (final existing in facts.values) {
       if (existing.ownerKey == f.ownerKey &&
@@ -104,10 +111,6 @@ class InMemoryStore
   validFrom: f.validFrom,
   validUntil: f.validUntil,
 );
-    // Policy: max 300 chars, no obvious secrets.
-    if (fact.text.length > 300) return;
-    if (_looksSecret(fact.text)) return;
-
     facts[id] = fact;
     if (vectorIndex != null && embedder != null) {
       final v = await embedder!(fact.text);
@@ -206,6 +209,22 @@ class InMemoryStore
 
   @override
   Future<Fact?> factById(String id) async => facts[id];
+
+  @override
+  Future<bool> reviewFact(
+    String id, {
+    required String state,
+    Provenance? provenance,
+  }) async {
+    final existing = facts[id];
+    if (existing == null) return false;
+    facts[id] = factWithReview(
+      existing,
+      state: state,
+      provenance: provenance,
+    );
+    return true;
+  }
 
   @override
   Future<void> deleteFact(String id) async {
@@ -437,15 +456,5 @@ class InMemoryStore
     final inter = ta.intersection(tb).length;
     final union = ta.union(tb).length;
     return union == 0 ? 0 : inter / union;
-  }
-
-  bool _looksSecret(String text) {
-    final patterns = [
-      RegExp(r'sk-[a-zA-Z0-9]{20,}'),
-      RegExp(r'api[_-]?key\s*[:=]', caseSensitive: false),
-      RegExp(r'password\s*[:=]', caseSensitive: false),
-      RegExp(r'\b\d{13,19}\b'), // crude card number
-    ];
-    return patterns.any((p) => p.hasMatch(text));
   }
 }

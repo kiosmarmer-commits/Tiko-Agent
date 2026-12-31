@@ -2941,6 +2941,42 @@ abstract class AppLocalizations {
   /// **'Fakta ini akan dihapus dari penyimpanan Tiko.'**
   String get deleteMemoryBody;
 
+  /// No description provided for @rejectMemory.
+  ///
+  /// In id, this message translates to:
+  /// **'Tolak'**
+  String get rejectMemory;
+
+  /// No description provided for @memoryReviewSuccess.
+  ///
+  /// In id, this message translates to:
+  /// **'Keputusan tinjau memori tersimpan.'**
+  String get memoryReviewSuccess;
+
+  /// No description provided for @memoryReviewFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal meninjau memori: {error}'**
+  String memoryReviewFailed(String error);
+
+  /// No description provided for @memoryReviewNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Memori tidak ditemukan atau sudah berubah.'**
+  String get memoryReviewNotFound;
+
+  /// No description provided for @memoryPendingStatus.
+  ///
+  /// In id, this message translates to:
+  /// **'Menunggu tinjau'**
+  String get memoryPendingStatus;
+
+  /// No description provided for @memoryRejectedStatus.
+  ///
+  /// In id, this message translates to:
+  /// **'Ditolak'**
+  String get memoryRejectedStatus;
+
   /// No description provided for @noSnapshot.
   ///
   /// In id, this message translates to:

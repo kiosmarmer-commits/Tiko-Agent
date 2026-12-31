@@ -1394,6 +1394,19 @@
   "deleteMemoryTooltip": "Hapus memori",
   "deleteMemoryTitle": "Hapus memori?",
   "deleteMemoryBody": "Fakta ini akan dihapus dari penyimpanan Tiko.",
+  "rejectMemory": "Tolak",
+  "memoryReviewSuccess": "Keputusan tinjau memori tersimpan.",
+  "memoryReviewFailed": "Gagal meninjau memori: {error}",
+  "@memoryReviewFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryReviewNotFound": "Memori tidak ditemukan atau sudah berubah.",
+  "memoryPendingStatus": "Menunggu tinjau",
+  "memoryRejectedStatus": "Ditolak",
   "noSnapshot": "Belum ada snapshot — tekan refresh.",
   "charsBudget": "{used}/{budget} karakter",
   "@charsBudget": {

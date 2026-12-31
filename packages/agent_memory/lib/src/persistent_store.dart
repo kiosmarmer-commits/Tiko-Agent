@@ -6,12 +6,17 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import 'fts_index.dart';
+import 'memory_validation.dart';
 
 int _tmpSeq = 0;
 
 /// Disk-backed MemoryStore (AGD-04). Messages + facts as JSON files.
 class PersistentMemoryStore
-    implements MemoryStore, OwnerScopedMemoryStore, MemoryFactDeleter {
+    implements
+        MemoryStore,
+        OwnerScopedMemoryStore,
+        MemoryFactDeleter,
+        MemoryFactReview {
   PersistentMemoryStore({
     required this.dataDir,
     this.vectorIndex,
@@ -213,8 +218,7 @@ class PersistentMemoryStore
   @override
   Future<void> upsertFact(Fact f) async {
     await _ready;
-    if (f.text.length > 300) return;
-    if (_looksSecret(f.text)) return;
+    validateMemoryFactText(f.text);
 
     for (final existing in facts.values) {
       if (existing.ownerKey == f.ownerKey &&
@@ -447,6 +451,24 @@ class PersistentMemoryStore
   }
 
   @override
+  Future<bool> reviewFact(
+    String id, {
+    required String state,
+    Provenance? provenance,
+  }) async {
+    await _ready;
+    final existing = facts[id];
+    if (existing == null) return false;
+    facts[id] = factWithReview(
+      existing,
+      state: state,
+      provenance: provenance,
+    );
+    await _saveFacts();
+    return true;
+  }
+
+  @override
   Future<bool> deleteFact(String id) async {
     await _ready;
     if (facts.remove(id) == null) return false;
@@ -527,14 +549,6 @@ class PersistentMemoryStore
       if (a == candidate || b == candidate) return candidate;
     }
     return Provenance.unknown;
-  }
-
-  bool _looksSecret(String t) {
-    final lower = t.toLowerCase();
-    return lower.contains('api_key') ||
-        lower.contains('password') ||
-        lower.contains('secret') ||
-        RegExp(r'sk-[a-zA-Z0-9]{20,}').hasMatch(t);
   }
 
   Set<String> _tokens(String s) => s

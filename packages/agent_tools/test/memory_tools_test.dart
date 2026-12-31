@@ -1,4 +1,5 @@
 import 'package:agent_core/agent_core.dart';
+import 'package:agent_memory/agent_memory.dart';
 import 'package:agent_tools/agent_tools.dart';
 import 'package:test/test.dart';
 
@@ -16,6 +17,30 @@ void main() {
     expect(store.fact!.provenance, Provenance.agent);
     expect(store.fact!.state, 'pending');
     expect(store.fact!.confidence, lessThanOrEqualTo(0.5));
+  });
+
+  test('memory_add verifies the pending candidate in a real store', () async {
+    final store = InMemoryStore();
+    final result = await MemoryAddTool(store).run(
+      {'text': 'User prefers concise reports'},
+      context,
+    );
+
+    expect(result.isError, isFalse);
+    expect(result.content, contains('tersimpan untuk ditinjau'));
+    expect(store.facts.values.single.state, 'pending');
+    expect(store.facts.values.single.provenance, Provenance.agent);
+  });
+
+  test('memory_add reports a rejected write instead of claiming success', () async {
+    final store = _RejectingMemoryStore();
+    final result = await MemoryAddTool(store).run(
+      {'text': 'User prefers unsafe defaults'},
+      context,
+    );
+
+    expect(result.isError, isTrue);
+    expect(result.content, contains('Gagal menyimpan kandidat memori'));
   });
 
   test('memory_search wraps and neutralizes untrusted stored text', () async {
@@ -37,7 +62,7 @@ void main() {
   });
 }
 
-class _MemoryStore implements MemoryStore {
+class _MemoryStore implements MemoryStore, MemoryFactDeleter {
   Fact? fact;
   List<MemoryHit> hits = const [];
 
@@ -53,5 +78,20 @@ class _MemoryStore implements MemoryStore {
   @override
   Future<void> upsertFact(Fact f) async {
     fact = f;
+  }
+
+  @override
+  Future<Fact?> factById(String id) async => fact?.id == id ? fact : null;
+
+  @override
+  Future<void> deleteFact(String id) async {
+    if (fact?.id == id) fact = null;
+  }
+}
+
+class _RejectingMemoryStore extends _MemoryStore {
+  @override
+  Future<void> upsertFact(Fact f) async {
+    throw StateError('ditolak oleh store');
   }
 }

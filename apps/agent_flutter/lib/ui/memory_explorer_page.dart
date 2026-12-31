@@ -25,6 +25,7 @@ class MemoryExplorerPage extends StatefulWidget {
     this.error,
     this.onRefresh,
     this.onDelete,
+    this.onReview,
     this.onSaveCurated,
     this.onAddLayer,
     this.onDeleteLayer,
@@ -39,6 +40,7 @@ class MemoryExplorerPage extends StatefulWidget {
   final String? error;
   final Future<void> Function()? onRefresh;
   final Future<void> Function(String id)? onDelete;
+  final Future<String?> Function(String id, bool approve)? onReview;
   final Future<String?> Function(String file, String text)? onSaveCurated;
   final Future<String?> Function(Map<String, dynamic> body)? onAddLayer;
   final Future<String?> Function(String id)? onDeleteLayer;
@@ -298,14 +300,81 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
     );
   }
 
+  Future<void> _reviewMemory(String id, bool approve) async {
+    final review = widget.onReview;
+    if (review == null) return;
+    final error = await review(id, approve);
+    if (!mounted) return;
+    if (error != null) {
+      _toast(error, error: true);
+      return;
+    }
+    _toast(locOf(context).memoryReviewSuccess);
+  }
+
+  Future<void> _deleteMemory(String id) async {
+    final remove = widget.onDelete;
+    if (remove == null) return;
+    final loc = locOf(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.deleteMemoryTitle),
+        content: Text(loc.deleteMemoryBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(loc.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(loc.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await remove(id);
+  }
+
   Widget _buildFacts(BuildContext context) {
+    final loc = locOf(context);
     if (widget.memories.isEmpty) {
-      return StatusViews.empty(context, message: locOf(context).emptyLabel);
+      return StatusViews.empty(context, message: loc.emptyLabel);
     }
     return ListView.builder(
       itemCount: widget.memories.length,
       itemBuilder: (context, i) {
         final memory = widget.memories[i];
+        final stateSuffix = switch (memory.state) {
+          'pending' => ' · ${loc.memoryPendingStatus}',
+          'rejected' => ' · ${loc.memoryRejectedStatus}',
+          _ => '',
+        };
+        final provenanceSuffix = memory.provenance == 'unknown'
+            ? ''
+            : ' · ${memory.provenance}';
+        final actions = <Widget>[
+          if (memory.state == 'pending' && widget.onReview != null) ...[
+            IconButton(
+              key: Key('btn-approve-memory-${memory.id}'),
+              tooltip: loc.approveButton,
+              icon: const Icon(Icons.check_circle_outline),
+              onPressed: () => _reviewMemory(memory.id, true),
+            ),
+            IconButton(
+              key: Key('btn-reject-memory-${memory.id}'),
+              tooltip: loc.rejectMemory,
+              icon: const Icon(Icons.cancel_outlined),
+              onPressed: () => _reviewMemory(memory.id, false),
+            ),
+          ],
+          if (widget.onDelete != null)
+            IconButton(
+              tooltip: loc.deleteMemoryTooltip,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteMemory(memory.id),
+            ),
+        ];
         return ListTile(
           title: Text(
             memory.text,
@@ -313,39 +382,13 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            '${memory.id} \u00b7 ${memory.kind}',
+            '${memory.id} · ${memory.kind}$stateSuffix$provenanceSuffix',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: widget.onDelete == null
+          trailing: actions.isEmpty
               ? null
-              : IconButton(
-                  tooltip: locOf(context).deleteMemoryTooltip,
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        title: Text(locOf(context).deleteMemoryTitle),
-                        content: Text(
-                          locOf(context).deleteMemoryBody,
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () =>
-                                Navigator.pop(dialogContext, false),
-                            child: Text(locOf(context).cancel),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(dialogContext, true),
-                            child: Text(locOf(context).delete),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed == true) await widget.onDelete!(memory.id);
-                  },
-                ),
+              : Row(mainAxisSize: MainAxisSize.min, children: actions),
         );
       },
     );

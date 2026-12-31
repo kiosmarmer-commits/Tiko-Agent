@@ -1,6 +1,7 @@
 library;
 
 export 'src/in_memory_store.dart';
+export 'src/memory_validation.dart';
 export 'src/entity_graph.dart';
 export 'src/langextract.dart';
 export 'src/minhash_dedup.dart';

@@ -16,10 +16,13 @@ void main() {
     expect(hits.first.text, contains('Jakarta'));
   });
 
-  test('rejects secret-like facts', () async {
+  test('rejects secret-like facts explicitly', () async {
     final store = InMemoryStore();
-    await store.upsertFact(
-      const Fact(id: 'x', text: 'api_key=sk-abcdefghijklmnopqrstuvwxyz'),
+    await expectLater(
+      store.upsertFact(
+        const Fact(id: 'x', text: 'api_key=sk-abcdefghijklmnopqrstuvwxyz'),
+      ),
+      throwsArgumentError,
     );
     expect(store.facts, isEmpty);
   });
