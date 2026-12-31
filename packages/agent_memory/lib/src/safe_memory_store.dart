@@ -163,8 +163,9 @@ class SafeMemoryStore
     String? kind,
     double? importance,
   }) {
-    final editable = inner;
-    if (editable is! MemoryFactEditor) return Future.value(false);
+    final MemoryFactEditor? editable =
+        inner is MemoryFactEditor ? inner : null;
+    if (editable == null) return Future.value(false);
     final redacted = _redactor.redact(text);
     final safeText = sanitizer.toolResult(
       const ToolCall(id: 'mem-edit', name: 'memory', args: {}),

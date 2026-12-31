@@ -4628,7 +4628,8 @@ class TikoRuntime {
     final base = _baseMemory;
     final store = base is SafeMemoryStore ? base.inner : base;
     if (store is! MemoryFactReview) return false;
-    final deleter = store is MemoryFactDeleter ? store : null;
+    final MemoryFactDeleter? deleter =
+        store is MemoryFactDeleter ? store : null;
     if (deleter != null) {
       final existing = await deleter.factById(id);
       if (existing == null) return false;
@@ -4646,7 +4647,7 @@ class TikoRuntime {
             'fakta legacy memerlukan owner eksplisit sebelum disetujui',
           );
         }
-        final editor = base is MemoryFactEditor
+        final MemoryFactEditor? editor = base is MemoryFactEditor
             ? base
             : store is MemoryFactEditor
                 ? store
@@ -4680,8 +4681,10 @@ class TikoRuntime {
       throw ArgumentError.value(ownerKey, 'ownerKey', 'owner must not be empty');
     }
     final base = _baseMemory;
-    final deleter = base is MemoryFactDeleter ? base : null;
-    final editor = base is MemoryFactEditor ? base : null;
+    final MemoryFactDeleter? deleter =
+        base is MemoryFactDeleter ? base : null;
+    final MemoryFactEditor? editor =
+        base is MemoryFactEditor ? base : null;
     if (deleter == null || editor == null) return false;
     final existing = await deleter.factById(id);
     if (existing == null) return false;

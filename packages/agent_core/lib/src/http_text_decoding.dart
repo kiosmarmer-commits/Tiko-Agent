@@ -11,8 +11,8 @@ String decodeHttpText(
   final declared = _charsetFromContentType(contentType);
   final meta = isHtml ? _charsetFromHtml(bytes) : null;
   final candidates = [declared, meta].whereType<String>().toList();
-  final utf8 = _tryUtf8(bytes);
-  if (utf8 != null) return utf8;
+  final decodedUtf8 = _tryUtf8(bytes);
+  if (decodedUtf8 != null) return decodedUtf8;
 
   for (final charset in candidates) {
     if (_isLatin1(charset)) {
