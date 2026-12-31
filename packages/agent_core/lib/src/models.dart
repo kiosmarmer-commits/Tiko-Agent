@@ -287,12 +287,17 @@ class ToolResult {
     required this.content,
     this.isError = false,
     this.durationMs,
+    this.discoveredTools = const [],
   });
 
   final String callId;
   final String content;
   final bool isError;
   final int? durationMs;
+
+  /// Schema tool yang ditemukan oleh meta-tool seperti tool_search. Context
+  /// memuat schema ini ke request berikutnya tanpa mengubah eksekusi registry.
+  final List<ToolSpec> discoveredTools;
 
   factory ToolResult.denied(PermissionResult verdict) => ToolResult(
     callId: '',

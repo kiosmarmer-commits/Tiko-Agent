@@ -86,6 +86,42 @@ class ChatRequest {
   /// [clampEffort]; bentuk wire (`reasoning_effort` / `reasoning.effort` /
   /// `thinking.budget_tokens`) tetap lokal di provider.
   final String? reasoningEffort;
+
+  /// Request tanpa tool calling untuk provider yang tidak mendukungnya.
+  /// Pesan tool dan tool call dibuang; teks assistant yang tersisa tetap
+  /// dipertahankan agar konteks percakapan tidak rusak.
+  ChatRequest withoutToolCalling() {
+    final cleaned = <ChatMessage>[];
+    for (final message in messages) {
+      if (message.role == 'tool') continue;
+      final calls = message.toolCalls;
+      if (calls != null && calls.isNotEmpty) {
+        if (message.content.isNotEmpty) {
+          cleaned.add(
+            ChatMessage(
+              role: message.role,
+              content: message.content,
+              name: message.name,
+              images: message.images,
+            ),
+          );
+        }
+        continue;
+      }
+      cleaned.add(message);
+    }
+    return ChatRequest(
+      messages: cleaned,
+      tools: const [],
+      toolChoice: null,
+      maxTokens: maxTokens,
+      temperature: temperature,
+      stream: stream,
+      model: model,
+      serviceTier: serviceTier,
+      reasoningEffort: reasoningEffort,
+    );
+  }
 }
 
 /// Abstract LLM chat provider (provider-agnostic, P-01).

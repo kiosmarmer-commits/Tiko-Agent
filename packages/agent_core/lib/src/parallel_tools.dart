@@ -57,6 +57,7 @@ class ParallelToolRunner {
               content: result.content,
               isError: result.isError,
               durationMs: result.durationMs,
+              discoveredTools: result.discoveredTools,
             );
       return (call: call, result: normalized);
     } catch (error) {

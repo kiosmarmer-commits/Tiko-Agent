@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
+import 'openai_compat_wire.dart';
 
 import 'model_discovery.dart';
 
@@ -40,28 +41,10 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
     final client = httpClient ?? http.Client();
     try {
       // Convert AgentCore messages to Mistral format
-      final messages = <Map<String, dynamic>>[];
-      for (final m in req.messages) {
-        final message = <String, dynamic>{
-          'role': _mapRole(m.role),
-          'content': m.content,
-        };
-        // Add tool calls if present
-        if (m.toolCalls != null && m.toolCalls!.isNotEmpty) {
-          message['tool_calls'] = [
-            for (final tc in m.toolCalls!)
-              {
-                'id': tc.id,
-                'type': 'function',
-                'function': {'name': tc.name, 'arguments': jsonEncode(tc.args)},
-              },
-          ];
-        }
-        messages.add(message);
-      }
+      final messages = openAiCompatMessages(req.messages, roleMapper: _mapRole);
 
       // Build request body
-      final body = {
+      final body = <String, dynamic>{
         'model': req.model ?? model,
         'messages': messages,
         'max_tokens': req.maxTokens,
@@ -71,6 +54,8 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
       };
 
       // Remove null values
+      addOpenAiCompatToolFields(body, req);
+
       body.removeWhere((key, value) => value == null);
 
       final uri = Uri.parse('$baseUrl/v1/chat/completions');

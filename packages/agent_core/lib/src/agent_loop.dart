@@ -763,6 +763,7 @@ class AgentLoop {
               tools: ctx.tools,
               session: ctx.session,
               systemPrompt: ctx.systemPrompt,
+              toolFilter: ctx.toolFilter,
             )..recentToolCalls.addAll(ctx.recentToolCalls);
           }
         } catch (_) {} // best-effort: rencana gagal ≠ turn gagal
@@ -1004,6 +1005,7 @@ class AgentLoop {
         final allowed = <ToolCall>[];
         final denied =
             <({ToolCall call, ToolResult result, PermissionResult verdict})>[];
+        final pendingResults = <({ToolCall call, ToolResult result})>[];
         for (final received in resp.toolCalls) {
           // Normalize to a mutable args map: the approval path injects a
           // capability token into call.args, and provider models may emit
@@ -1039,7 +1041,7 @@ class AgentLoop {
             );
             metrics?.recordTool(error: true);
             success = false;
-            ctx = ctx.withToolResult(call, rejected);
+            pendingResults.add((call: call, result: rejected));
             if (_strategyRetry.registerRejectedRepeat()) {
               _lastTurnEndReason = 'loop_detected';
               await reply(
@@ -1095,7 +1097,7 @@ class AgentLoop {
               result,
             );
             metrics?.recordTool(error: true);
-            ctx = ctx.withToolResult(call, result);
+            pendingResults.add((call: call, result: result));
           } else if (verdict.verdict == PermissionVerdict.allowed) {
             // Capability is validated and consumed by the gate; it must not
             // reach tool adapters, tool output, or persisted execution traces.
@@ -1117,7 +1119,7 @@ class AgentLoop {
             denied.add((call: call, result: result, verdict: verdict));
             audit?.call(call, verdict, result);
             metrics?.recordTool(error: true);
-            ctx = ctx.withToolResult(call, result);
+            pendingResults.add((call: call, result: result));
           }
         }
 
@@ -1191,6 +1193,7 @@ class AgentLoop {
                   content: sanitizer!.toolResult(call, result.content),
                   isError: result.isError,
                   durationMs: result.durationMs,
+                  discoveredTools: result.discoveredTools,
                 );
           final trace = ToolCallTrace(
             callId: call.id,
@@ -1207,35 +1210,39 @@ class AgentLoop {
             taintMark?.call(session.id);
           }
           _budget.tickToolCall();
-          ctx = ctx.withToolResult(call, safeResult);
+          pendingResults.add((call: call, result: safeResult));
           _recordFileMutation(call, result);
-          if (_loopDetector.isLooping(ctx.recentToolCalls)) {
-            // Fase 52 — S4: sebelum berhenti, beri SATU reprompt wajib
-            // ganti-axis (tool/dekomposisi/abstraksi/eskalasi). Signature
-            // yang sama tidak pernah diberi dua kesempatan.
-            final loopSignature = ctx.recentToolCalls.isEmpty
-                ? ''
-                : StrategyRetryController.callSignature(
-                    ctx.recentToolCalls.last,
-                  );
-            if (_strategyRetry.shouldOfferChange(loopSignature)) {
-              final nudge = _strategyRetry.demandChange(loopSignature);
-              ctx = AgentContext(
-                messages: [
-                  ...ctx.messages,
-                  ChatMessage(role: 'system', content: nudge),
-                ],
-                tools: ctx.tools,
-                session: ctx.session,
-                systemPrompt: ctx.systemPrompt,
-              )..recentToolCalls.addAll(ctx.recentToolCalls);
-              continue agentLoop;
-            }
-            _lastTurnEndReason = 'loop_detected';
-            await reply(m, 'Loop terdeteksi (tool+args sama ≥3×). Berhenti.');
-            success = false;
-            break agentLoop;
+        }
+        ctx = ctx.withToolResults(
+          _orderedToolResults(resp.toolCalls, pendingResults),
+        );
+        if (_loopDetector.isLooping(ctx.recentToolCalls)) {
+          // Fase 52 — S4: sebelum berhenti, beri SATU reprompt wajib
+          // ganti-axis (tool/dekomposisi/abstraksi/eskalasi). Signature
+          // yang sama tidak pernah diberi dua kesempatan.
+          final loopSignature = ctx.recentToolCalls.isEmpty
+              ? ''
+              : StrategyRetryController.callSignature(
+                  ctx.recentToolCalls.last,
+                );
+          if (_strategyRetry.shouldOfferChange(loopSignature)) {
+            final nudge = _strategyRetry.demandChange(loopSignature);
+            ctx = AgentContext(
+              messages: [
+                ...ctx.messages,
+                ChatMessage(role: 'system', content: nudge),
+              ],
+              tools: ctx.tools,
+              session: ctx.session,
+              systemPrompt: ctx.systemPrompt,
+              toolFilter: ctx.toolFilter,
+            )..recentToolCalls.addAll(ctx.recentToolCalls);
+            continue agentLoop;
           }
+          _lastTurnEndReason = 'loop_detected';
+          await reply(m, 'Loop terdeteksi (tool+args sama ≥3×). Berhenti.');
+          success = false;
+          break agentLoop;
         }
 
         // Kompresi konteks memakai LLM aktif turn ini sebagai peringkas
@@ -1258,6 +1265,7 @@ class AgentLoop {
             tools: ctx.tools,
             session: ctx.session,
             systemPrompt: ctx.systemPrompt,
+            toolFilter: ctx.toolFilter,
           )..recentToolCalls.addAll(ctx.recentToolCalls);
         }
       }
@@ -1326,8 +1334,8 @@ class AgentLoop {
         await memory.addMessage(
           Message(sessionId: session.id, role: 'assistant', content: answer),
         );
-      } catch (_) {
-        // persistence is best-effort; the answer was already delivered
+      } catch (error) {
+        stderr.writeln('agent_loop: gagal menyimpan riwayat sesi: $error');
       }
     }
     final explicitMemory = _explicitMemoryRequest(m.text);
@@ -1345,8 +1353,8 @@ class AgentLoop {
           confidence: 0.9,
           state: 'active',
         ));
-      } catch (_) {
-        // A memory failure must not invalidate an already delivered answer.
+      } catch (error) {
+        stderr.writeln('agent_loop: gagal menyimpan memori eksplisit: $error');
       }
     }
     await memory.afterTurn(session);
@@ -1468,6 +1476,26 @@ class AgentLoop {
     }
     final path = call.args['path'];
     return [path is String ? path : null];
+  }
+
+  List<({ToolCall call, ToolResult result})> _orderedToolResults(
+    List<ToolCall> calls,
+    List<({ToolCall call, ToolResult result})> results,
+  ) {
+    final byId = <String, List<({ToolCall call, ToolResult result})>>{};
+    for (final result in results) {
+      byId.putIfAbsent(result.call.id, () => []).add(result);
+    }
+    final used = <String, int>{};
+    final ordered = <({ToolCall call, ToolResult result})>[];
+    for (final call in calls) {
+      final matches = byId[call.id];
+      final index = used[call.id] ?? 0;
+      if (matches == null || index >= matches.length) continue;
+      ordered.add(matches[index]);
+      used[call.id] = index + 1;
+    }
+    return ordered;
   }
 
   void _recordFileMutation(ToolCall call, ToolResult result) {
@@ -1602,11 +1630,14 @@ class AgentLoop {
     if (config.imageEviction) {
       useCtx = _withImageEviction(useCtx);
     }
-    final request = _withReasoningEffort(
-      _withServiceTier(
-        useCtx.toRequest(),
-        _fastTierFor(llm.id),
+    final request = _withProviderCapabilities(
+      _withReasoningEffort(
+        _withServiceTier(
+          useCtx.toRequest(),
+          _fastTierFor(llm.id),
+        ),
       ),
+      llm,
     );
     // GAP-1b (docs/42): stabilitas prefix (opt-in) sebelum sanitasi.
     final orderedMessages = config.stabilizePrefix
@@ -1680,10 +1711,16 @@ class AgentLoop {
         tools: ctx.tools,
         session: ctx.session,
         systemPrompt: ctx.systemPrompt,
+        toolFilter: ctx.toolFilter,
       )..recentToolCalls.addAll(ctx.recentToolCalls);
     } catch (_) {
       return ctx;
     }
+  }
+
+  ChatRequest _withProviderCapabilities(ChatRequest request, LlmProvider llm) {
+    if (llm.capabilities.toolCalling) return request;
+    return request.withoutToolCalling();
   }
 
   ChatRequest _withServiceTier(ChatRequest r, String? tier) {

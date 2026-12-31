@@ -609,6 +609,7 @@ class RuntimeContext extends ContextBuilder {
       tools: specs,
       session: ctx.session,
       systemPrompt: system,
+      toolFilter: allSpecs.map((spec) => spec.name).toSet(),
     );
   }
 

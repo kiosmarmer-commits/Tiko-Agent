@@ -311,6 +311,7 @@ class Router {
     final id = _pickPrimary(
       prefer: prefer,
       tier: tier,
+      needTools: needTools,
       needsVision: needsVision,
       // Load-balancing berbobot (docs/67) hanya menerpa pemilihan tanpa pin
       // eksplisit per-call — pin sesi/bot tetap otoritatif.
@@ -386,26 +387,39 @@ class Router {
     // Provider dalam masa cooldown rate-limit dilewati pada pass pertama;
     // bila SEMUA kandidat cooling, pass kedua fail-open agar turn tetap
     // berusaha (cooldown bukan circuit breaker).
-    for (final pass in const [1, 2]) {
-      for (final id in decision.fallbackIds) {
-        if (id == failedId || exclude.contains(id)) continue;
-        if (pass == 1 && isCoolingDown(id)) continue;
-        final candidate = providers[id];
-        if (candidate != null && _h(id).tryAcquire()) {
-          selected = candidate;
-          break;
+    for (final toolPass in const [1, 2]) {
+      for (final pass in const [1, 2]) {
+        for (final id in decision.fallbackIds) {
+          if (id == failedId || exclude.contains(id)) continue;
+          if (pass == 1 && isCoolingDown(id)) continue;
+          final candidate = providers[id];
+          if (toolPass == 1 &&
+              decision.needTools &&
+              (candidate == null || !candidate.capabilities.toolCalling)) {
+            continue;
+          }
+          if (candidate != null && _h(id).tryAcquire()) {
+            selected = candidate;
+            break;
+          }
         }
-      }
-      if (selected != null) break;
-      for (final entry in providers.entries) {
-        if (entry.key == failedId || exclude.contains(entry.key)) continue;
-        if (pass == 1 && isCoolingDown(entry.key)) continue;
-        if (_h(entry.key).tryAcquire()) {
-          selected = entry.value;
-          break;
+        if (selected != null) break;
+        for (final entry in providers.entries) {
+          if (entry.key == failedId || exclude.contains(entry.key)) continue;
+          if (pass == 1 && isCoolingDown(entry.key)) continue;
+          if (toolPass == 1 &&
+              decision.needTools &&
+              !entry.value.capabilities.toolCalling) {
+            continue;
+          }
+          if (_h(entry.key).tryAcquire()) {
+            selected = entry.value;
+            break;
+          }
         }
+        if (selected != null) break;
       }
-      if (selected != null) break;
+      if (selected != null || !decision.needTools) break;
     }
     final event = <String, dynamic>{
       'from': failedId,
@@ -444,6 +458,7 @@ class Router {
   String _pickPrimary({
     String? prefer,
     required int tier,
+    bool needTools = false,
     bool needsVision = false,
     bool allowWeighted = false,
   }) {
@@ -463,16 +478,21 @@ class Router {
         if (!_h(entry.key).selectable) continue;
         candidates.add(entry.key);
       }
-      final picked = _weightedPick(candidates);
+      final capable = needTools
+          ? candidates.where(_toolCapable).toList()
+          : candidates;
+      final picked = _weightedPick(capable.isEmpty ? candidates : capable);
       if (picked != null && _h(picked).tryAcquire()) {
         _weightedPicks[picked] = (_weightedPicks[picked] ?? 0) + 1;
         return picked;
       }
     }
 
+    final hasToolCapableProvider = providers.keys.any(_toolCapable);
     if (prefer != null &&
         providers.containsKey(prefer) &&
         (!needsVision || providers[prefer]?.capabilities.vision == true) &&
+        (!needTools || !hasToolCapableProvider || _toolCapable(prefer)) &&
         _h(prefer).tryAcquire()) {
       return prefer;
     }
@@ -484,8 +504,9 @@ class Router {
       var bestScore = -1.0;
       for (final entry in providers.entries) {
         if (!entry.value.capabilities.vision) continue;
+        if (needTools && !_toolCapable(entry.key)) continue;
         if (isCoolingDown(entry.key)) continue;
-        final s = _score(entry.key, needTools: tier >= 2);
+        final s = _score(entry.key, needTools: needTools || tier >= 2);
         if (s > bestScore && _h(entry.key).selectable) {
           bestScore = s;
           bestVision = entry.key;
@@ -499,20 +520,25 @@ class Router {
     // is only an observation and is not safe as an admission decision.
     String? best;
     var bestScore = -1.0;
-    // Pass 1: tanpa provider yang sedang cooldown rate-limit; pass 2
-    // fail-open bila semuanya cooling.
-    for (final pass in const [1, 2]) {
-      best = null;
-      bestScore = -1.0;
-      for (final id in providers.keys) {
-        if (pass == 1 && isCoolingDown(id)) continue;
-        final s = _score(id, needTools: tier >= 2);
-        if (s > bestScore && _h(id).selectable) {
-          bestScore = s;
-          best = id;
+    for (final toolPass in const [1, 2]) {
+      // Pass 1: tanpa provider yang sedang cooldown rate-limit; pass 2
+      // fail-open bila semuanya cooling. Pada turn ber-tool, pass capable
+      // didahulukan sebelum fallback ke provider non-tool.
+      for (final pass in const [1, 2]) {
+        best = null;
+        bestScore = -1.0;
+        for (final id in providers.keys) {
+          if (pass == 1 && isCoolingDown(id)) continue;
+          if (toolPass == 1 && needTools && !_toolCapable(id)) continue;
+          final s = _score(id, needTools: needTools || tier >= 2);
+          if (s > bestScore && _h(id).selectable) {
+            bestScore = s;
+            best = id;
+          }
         }
+        if (best != null && _h(best).tryAcquire()) return best;
       }
-      if (best != null && _h(best).tryAcquire()) return best;
+      if (!needTools) break;
     }
 
     // All configured providers are open or their half-open probe is already
@@ -546,6 +572,9 @@ class Router {
   /// host docs/67). Kosong berarti weighted selection belum pernah terpakai.
   Map<String, int> weightedPickSnapshot() =>
       Map<String, int>.unmodifiable(_weightedPicks);
+
+  bool _toolCapable(String id) =>
+      providers[id]?.capabilities.toolCalling ?? false;
 
   double _score(String id, {required bool needTools}) {
     final p = providers[id];

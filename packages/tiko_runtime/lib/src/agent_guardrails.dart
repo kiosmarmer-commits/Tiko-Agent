@@ -154,6 +154,7 @@ class AgentGuardrailPipeline {
       content: outbound.text,
       isError: result.isError,
       durationMs: result.durationMs,
+      discoveredTools: result.discoveredTools,
     );
   }
 

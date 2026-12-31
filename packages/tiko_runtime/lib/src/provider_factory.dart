@@ -99,6 +99,23 @@ class ProviderFactory {
       };
 
   LlmProvider build(ProviderConfig c) {
+    final provider = _build(c);
+    if (c.toolCalling == null && c.vision == null) return provider;
+    final capabilities = Capabilities(
+      toolCalling: c.toolCalling ?? provider.capabilities.toolCalling,
+      vision: c.vision ?? provider.capabilities.vision,
+      logprobs: provider.capabilities.logprobs,
+      streaming: provider.capabilities.streaming,
+      jsonSchemaOutput: provider.capabilities.jsonSchemaOutput,
+      maxContext: c.contextLength ?? provider.capabilities.maxContext,
+    );
+    if (provider is ModelDiscovery) {
+      return _ConfiguredModelDiscoveryProvider(provider, capabilities);
+    }
+    return _ConfiguredProvider(provider, capabilities);
+  }
+
+  LlmProvider _build(ProviderConfig c) {
     final preset = findProviderPreset(c.type);
     final rawType = preset?.transport ?? c.type;
     final effectiveType = switch (rawType) {
@@ -686,3 +703,36 @@ MockScenario _mockScenario(String? raw) => switch (raw) {
       'loop_trap' => MockScenario.loopTrap,
       _ => MockScenario.plain,
     };
+
+class _ConfiguredProvider implements LlmProvider {
+  _ConfiguredProvider(this.inner, this.capabilities);
+
+  final LlmProvider inner;
+  @override
+  final Capabilities capabilities;
+
+  @override
+  String get id => inner.id;
+
+  @override
+  Stream<LlmEvent> chat(ChatRequest request) {
+    if (capabilities.toolCalling) return inner.chat(request);
+    return inner.chat(request.withoutToolCalling());
+  }
+
+  @override
+  Future<List<double>> embed(String text) => inner.embed(text);
+}
+
+class _ConfiguredModelDiscoveryProvider extends _ConfiguredProvider
+    implements ModelDiscovery {
+  _ConfiguredModelDiscoveryProvider(LlmProvider inner, Capabilities capabilities)
+      : super(inner, capabilities);
+
+  @override
+  Future<List<String>> discoverModels() {
+    final discovery = inner;
+    if (discovery is ModelDiscovery) return discovery.discoverModels();
+    return Future.value(const <String>[]);
+  }
+}

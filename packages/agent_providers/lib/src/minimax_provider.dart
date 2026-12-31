@@ -5,6 +5,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
 import 'model_discovery.dart';
+import 'openai_compat_wire.dart';
 
 /// MiniMax AI provider adapter.
 /// Supports MiniMax's API-compatible endpoints
@@ -35,30 +36,20 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
   @override
   Future<List<double>> embed(String text) async => const [];
 
+  String get _apiRoot {
+    final base = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    return base.endsWith('/v1') ? base : '$base/v1';
+  }
+
   @override
   Stream<LlmEvent> chat(ChatRequest req) async* {
     final client = httpClient ?? http.Client();
     try {
-      // Convert AgentCore messages to MiniMax format
-      final messages = <Map<String, dynamic>>[];
-      for (final m in req.messages) {
-        final message = <String, dynamic>{
-          'sender_type': _mapSenderType(m.role),
-          'sender_name': _getSenderName(m.role),
-          'text': m.content,
-        };
-        // Add tool calls if present
-        if (m.toolCalls != null && m.toolCalls!.isNotEmpty) {
-          message['function_calls'] = [
-            for (final tc in m.toolCalls!)
-              {'id': tc.id, 'name': tc.name, 'arguments': jsonEncode(tc.args)},
-          ];
-        }
-        messages.add(message);
-      }
+      final messages = openAiCompatMessages(req.messages);
 
-      // Build request body
-      final body = {
+      final body = <String, dynamic>{
         'model': req.model ?? model,
         'stream': true,
         'messages': messages,
@@ -66,10 +57,10 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
         'max_tokens': req.maxTokens,
       };
 
-      // Remove null values
+      addOpenAiCompatToolFields(body, req);
       body.removeWhere((key, value) => value == null);
 
-      final uri = Uri.parse('$baseUrl/v1/chat/completions');
+      final uri = Uri.parse('$_apiRoot/chat/completions');
       final res = await client
           .post(
             uri,
@@ -104,27 +95,31 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
               final choiceMap = choice as Map<String, dynamic>;
               final delta = choiceMap['delta'] as Map<String, dynamic>?;
               if (delta != null) {
-                // Handle text delta
-                if (delta.containsKey('text')) {
-                  yield LlmTextDelta(delta['text'] as String? ?? '');
+                final text = delta['content'] ?? delta['text'];
+                if (text is String && text.isNotEmpty) {
+                  yield LlmTextDelta(text);
                 }
-                // Handle tool calls
-                if (delta.containsKey('function_calls')) {
-                  final toolCalls =
-                      delta['function_calls'] as List<dynamic>? ?? [];
-                  // Tool call streaming datang terfragmen antar chunk;
-                  // dikumpulkan per index lalu di-emit utuh sebelum LlmDone.
-                  for (final tc in toolCalls) {
-                    final tcMap = tc as Map<String, dynamic>;
-                    final idx = (tcMap['index'] as num?)?.toInt() ?? 0;
-                    final buf = toolBuf.putIfAbsent(
-                      idx,
-                      () => _ToolCallBuffer(),
-                    );
-                    buf.id = (tcMap['id'] as String?) ?? buf.id;
-                    buf.name = (tcMap['name'] as String?) ?? buf.name;
-                    buf.arguments.write((tcMap['arguments'] as String?) ?? '');
-                  }
+                final toolCalls =
+                    (delta['tool_calls'] ?? delta['function_calls'])
+                        as List<dynamic>? ??
+                    [];
+                for (final tc in toolCalls) {
+                  final tcMap = tc as Map<String, dynamic>;
+                  final function =
+                      tcMap['function'] as Map<String, dynamic>? ?? {};
+                  final idx = (tcMap['index'] as num?)?.toInt() ?? 0;
+                  final buf = toolBuf.putIfAbsent(
+                    idx,
+                    () => _ToolCallBuffer(),
+                  );
+                  buf.id = (tcMap['id'] as String?) ?? buf.id;
+                  buf.name =
+                      (tcMap['name'] as String?) ??
+                      (function['name'] as String?) ??
+                      buf.name;
+                  final arguments =
+                      tcMap['arguments'] ?? function['arguments'];
+                  if (arguments is String) buf.arguments.write(arguments);
                 }
               }
             }
@@ -156,35 +151,6 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
     }
   }
 
-  String _mapSenderType(String role) {
-    switch (role) {
-      case 'system':
-      case 'assistant':
-        return 'BOT';
-      case 'user':
-        return 'USER';
-      case 'tool':
-        return 'FUNCTION';
-      default:
-        return 'USER';
-    }
-  }
-
-  String _getSenderName(String role) {
-    switch (role) {
-      case 'system':
-        return 'System';
-      case 'assistant':
-        return 'Assistant';
-      case 'user':
-        return 'User';
-      case 'tool':
-        return 'Function';
-      default:
-        return role;
-    }
-  }
-
   /// List available models from the API
   /// Alias [listModels] untuk kontrak [ModelDiscovery]; fail-open ditangani
   /// pemanggil runtime (discoverProviderModels) sesuai kontrak interface.
@@ -196,7 +162,7 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
     try {
       final res = await client
           .get(
-            Uri.parse('$baseUrl/v1/models'),
+            Uri.parse('$_apiRoot/models'),
             headers: {'Authorization': 'Bearer $apiKey'},
           )
           .timeout(requestTimeout);

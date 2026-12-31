@@ -282,6 +282,7 @@ class ToolSearchTool implements Tool {
       content: payload.isEmpty
           ? 'Tidak ada tool yang cocok untuk "$query".'
           : jsonEncode(payload),
+      discoveredTools: matches,
     );
   }
 

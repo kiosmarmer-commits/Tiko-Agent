@@ -67,7 +67,11 @@ class ToolResultCache {
       return null;
     }
     hits++;
-    return ToolResult(callId: call.id, content: e.content);
+    return ToolResult(
+      callId: call.id,
+      content: e.content,
+      discoveredTools: e.discoveredTools,
+    );
   }
 
   void put(ToolCall call, ToolResult result) {
@@ -79,6 +83,7 @@ class ToolResultCache {
     _store[key] = _CacheEntry(
       content: result.content,
       expiresAt: DateTime.now().toUtc().add(ttl),
+      discoveredTools: result.discoveredTools,
     );
   }
 
@@ -96,9 +101,14 @@ class ToolResultCache {
 }
 
 class _CacheEntry {
-  const _CacheEntry({required this.content, required this.expiresAt});
+  const _CacheEntry({
+    required this.content,
+    required this.expiresAt,
+    this.discoveredTools = const [],
+  });
   final String content;
   final DateTime expiresAt;
+  final List<ToolSpec> discoveredTools;
 }
 
 /// Wrapper [ToolExecutor] yang menyajikan hasil cache untuk call yang

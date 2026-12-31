@@ -49,6 +49,21 @@ void main() {
     ).build(session, message, route);
 
     expect(ctx.tools.map((t) => t.name), ['tool_a']);
+    expect(ctx.toolFilter, {'tool_a'});
+  });
+
+  test('filter context mencakup extraTools yang diizinkan host', () async {
+    final ctx = await RuntimeContext(
+      buildRegistry(),
+      memory: InMemoryStore(),
+      toolFilter: {'tool_a'},
+      extraTools: [_FakeTool('extra_host_tool')],
+      toolSubsetThreshold: 1,
+      toolSubsetK: 1,
+    ).build(session, message, route);
+
+    expect(ctx.toolFilter, containsAll(['tool_a', 'extra_host_tool']));
+    expect(ctx.toolFilter, isNot(contains('tool_b')));
   });
 
   test('tanpa toolFilter semua specs diekspos', () async {
@@ -58,6 +73,7 @@ void main() {
     ).build(session, message, route);
 
     expect(ctx.tools.map((t) => t.name).toSet(), {'tool_a', 'tool_b'});
+    expect(ctx.toolFilter, {'tool_a', 'tool_b'});
   });
 
   test('personaPrompt di-append ke system prompt', () async {

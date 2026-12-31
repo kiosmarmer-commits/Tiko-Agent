@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
+import 'openai_compat_wire.dart';
 
 import 'model_discovery.dart';
 
@@ -49,24 +50,7 @@ class HuggingFaceProvider implements LlmProvider, ModelDiscovery {
     }
     final client = httpClient ?? http.Client();
     try {
-      final messages = <Map<String, dynamic>>[];
-      for (final m in req.messages) {
-        final message = <String, dynamic>{
-          'role': _mapRole(m.role),
-          'content': m.content,
-        };
-        if (m.toolCalls != null && m.toolCalls!.isNotEmpty) {
-          message['tool_calls'] = [
-            for (final tc in m.toolCalls!)
-              {
-                'id': tc.id,
-                'type': 'function',
-                'function': {'name': tc.name, 'arguments': jsonEncode(tc.args)},
-              },
-          ];
-        }
-        messages.add(message);
-      }
+      final messages = openAiCompatMessages(req.messages, roleMapper: _mapRole);
 
       final body = <String, dynamic>{
         'model': req.model ?? model,
@@ -75,6 +59,8 @@ class HuggingFaceProvider implements LlmProvider, ModelDiscovery {
         'temperature': req.temperature ?? 0.7,
         'stream': true,
       }..removeWhere((key, value) => value == null);
+
+      addOpenAiCompatToolFields(body, req);
 
       final res = await client
           .post(
