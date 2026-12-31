@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Banner error provider lebih ringkas dan selalu bisa ditutup** — error JSON mentah yang sangat panjang kini diringkas (ekstrak `error.message` + potong panjang), area teks dibatasi tinggi dengan scroll internal, dan tombol tutup ditambahkan di pojok banner agar selalu terlihat dan bisa di-scroll/ditutup.
+
 - **Tool `calc` kini diwajibkan untuk SEMUA aritmetika** — deskripsi tool sebelumnya hanya mewajibkan pemakaian untuk aritmetika non-trivial, sehingga model wajar menjawab `1+1` langsung tanpa tool. Deskripsi kini melarang jawaban hitungan mental untuk semua perhitungan, termasuk yang terlihat sederhana.
 
 - **Tool calling Ollama native dilengkapi untuk multi-turn** — provider sebelumnya tidak mengirim `tool_calls` assistant di history dan `tool_name` di tool message, serta ID tool call bisa duplikat (`hashCode` nama). Kini history memuat `tool_calls` + `tool_name`, dan setiap tool call mendapat ID unik per indeks. Termasuk 2 test baru (history/declarations dan ID unik).

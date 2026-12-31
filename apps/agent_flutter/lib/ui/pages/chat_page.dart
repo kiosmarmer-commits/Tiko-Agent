@@ -649,9 +649,35 @@ class _ChatPageState extends State<ChatPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              loc.providerFallbackBanner(from, to, lastError),
-              style: TextStyle(fontSize: 13, color: context.simpulDanger),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 120),
+                    child: SingleChildScrollView(
+                      child: Text(
+                        loc.providerFallbackBanner(
+                          from,
+                          to,
+                          _summarizeProviderError(lastError),
+                        ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.simpulDanger,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Tombol tutup selalu terlihat di pojok, tidak bergantung scroll.
+                IconButton(
+                  key: const Key('btn-provider-dismiss-error-icon'),
+                  icon: const Icon(Icons.close, size: 20),
+                  tooltip: loc.close,
+                  onPressed: chat.dismissProviderError,
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -2581,3 +2607,27 @@ String _stripInternalTags(String text) => text.replaceAll(
       RegExp(r'<\\?/?untrusted_data[^>]*>'),
       '',
     );
+
+/// Ringkas error provider agar banner tidak menampilkan JSON mentah yang
+/// panjang: ekstrak `error.message` dari body JSON bila ada, lalu potong.
+String _summarizeProviderError(String raw) {
+  var text = raw.trim();
+  final brace = text.indexOf('{');
+  if (brace >= 0) {
+    try {
+      final json = jsonDecode(text.substring(brace)) as Map<String, dynamic>;
+      final err = json['error'];
+      if (err is Map && err['message'] is String) {
+        final status = text.startsWith('HTTP')
+            ? text.substring(0, brace).trim()
+            : '';
+        text = '$status ${err['message']}'.trim();
+      }
+    } catch (_) {} // best-effort: fallback ke truncate teks mentah
+  }
+  const maxChars = 240;
+  if (text.length > maxChars) {
+    text = '${text.substring(0, maxChars).trimRight()}…';
+  }
+  return text;
+}
