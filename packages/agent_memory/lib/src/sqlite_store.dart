@@ -10,7 +10,6 @@ import 'drift_schema.dart';
 import 'memory_validation.dart';
 import 'sqlite_loader.dart';
 import 'sqlite_vec_index.dart';
-import 'vector_index.dart';
 
 /// SQLite + FTS5 MemoryStore (AGD-04). Falls back if native lib missing.
 ///
@@ -22,7 +21,8 @@ class SqliteMemoryStore
         MemoryStore,
         OwnerScopedMemoryStore,
         MemoryFactDeleter,
-        MemoryFactReview {
+        MemoryFactReview,
+        MemoryFactEditor {
   SqliteMemoryStore._(this.db, {this.vectorIndex, this.embedder});
 
   final Database db;
@@ -308,6 +308,7 @@ class SqliteMemoryStore
 
     // Ranked list #1 — FTS5 BM25 (rank 1 = best; lower bm25 is better).
     final ftsRanked = <MemoryHit>[];
+    var ftsFailed = false;
     try {
       final rows = db.select(
         '''
@@ -348,12 +349,8 @@ class SqliteMemoryStore
         );
       }
     } catch (_) {
-      // LIKE fallback (FTS5 may be unavailable on a minimal SQLite build).
-      // Wildcard user di-escape agar query seperti "100%" tidak menjadi
-      // pola LIKE; escape hanya berlaku bila FTS gagal dipakai.
+      ftsFailed = true;
       final likePattern = '%${_escapeLike(query)}%';
-      // T4: fallback LIKE tanpa ranking BM25 — setidaknya deterministik
-      // (importance turun, lalu terbaru) daripada urutan rowid arbitrer.
       final rows = db.select(
         '''SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at, valid_from, valid_until
            FROM facts WHERE text LIKE ? ESCAPE '\\' AND (? IS NULL OR owner_key = ?)
@@ -381,6 +378,16 @@ class SqliteMemoryStore
           ),
         );
       }
+    }
+    if (!ftsFailed && ftsRanked.isEmpty) {
+      ftsRanked.addAll(
+        _fallbackTextSearch(
+          query,
+          ownerKey: ownerKey,
+          asOf: at ?? now,
+          k: k,
+        ),
+      );
     }
 
     // Ranked list #2 — vector cosine similarity (rank 1 = best).
@@ -464,6 +471,66 @@ class SqliteMemoryStore
     if (vecRanked.isEmpty) return ftsRanked.take(k).toList();
     if (ftsRanked.isEmpty) return vecRanked.take(k).toList();
     return _rrf([ftsRanked, vecRanked], top: k);
+  }
+
+  List<MemoryHit> _fallbackTextSearch(
+    String query, {
+    required String? ownerKey,
+    required DateTime asOf,
+    required int k,
+  }) {
+    final queryTokens = unicodeTokenSet(query, cjkBigrams: true);
+    if (queryTokens.isEmpty || k < 1) return const [];
+    final rows = db.select(
+      '''SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at, valid_from, valid_until
+         FROM facts ORDER BY id''',
+    );
+    final hits = <MemoryHit>[];
+    for (final row in rows) {
+      final owner = row['owner_key'] as String?;
+      if (ownerKey != null && owner != ownerKey) continue;
+      final createdAt = DateTime.tryParse(
+        row['created_at']?.toString() ?? '',
+      )?.toUtc();
+      final ttlDays = row['ttl_days'] as int?;
+      if (ttlDays != null &&
+          (createdAt == null ||
+              !createdAt.add(Duration(days: ttlDays)).isAfter(asOf))) {
+        continue;
+      }
+      final validFrom = DateTime.tryParse(
+        row['valid_from']?.toString() ?? '',
+      )?.toUtc();
+      final validUntil = DateTime.tryParse(
+        row['valid_until']?.toString() ?? '',
+      )?.toUtc();
+      if (validFrom != null && asOf.isBefore(validFrom)) continue;
+      if (validUntil != null && !asOf.isBefore(validUntil)) continue;
+      final text = row['text'] as String? ?? '';
+      final textTokens = unicodeTokenSet(text, cjkBigrams: true);
+      final overlap = queryTokens.where(textTokens.contains).length;
+      if (overlap == 0) continue;
+      final importance = (row['importance'] as num?)?.toDouble() ?? 0.5;
+      hits.add(
+        MemoryHit(
+          id: row['id'] as String,
+          text: text,
+          score: (overlap / queryTokens.length) *
+              (0.5 + 0.5 * importance),
+          provenance: Fact.provenanceFromName(row['provenance']),
+          confidence: (row['confidence'] as num?)?.toDouble() ?? 0.7,
+          state: row['state'] as String? ?? 'active',
+          ttlDays: ttlDays,
+          ownerKey: owner,
+          createdAt: createdAt,
+        ),
+      );
+    }
+    hits.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : a.id.compareTo(b.id);
+    });
+    return hits.take(k).toList();
   }
 
   /// Reciprocal Rank Fusion — same formula as [InMemoryStore] and
@@ -590,6 +657,82 @@ class SqliteMemoryStore
   }
 
   @override
+  Future<bool> editFact(
+    String id, {
+    required String text,
+    String? ownerKey,
+    String? kind,
+    double? importance,
+  }) async {
+    final existing = await factById(id);
+    if (existing == null) return false;
+    validateMemoryFactText(text);
+    final currentOwner = existing.ownerKey?.trim();
+    final requestedOwner = ownerKey?.trim();
+    if (currentOwner == null || currentOwner.isEmpty) {
+      if (requestedOwner == null || requestedOwner.isEmpty) return false;
+    } else if (requestedOwner != null && requestedOwner != currentOwner) {
+      return false;
+    }
+    final effectiveOwner = currentOwner == null || currentOwner.isEmpty
+        ? requestedOwner
+        : currentOwner;
+    final confidence = existing.confidence.clamp(0.0, 0.3).toDouble();
+    final rows = db.select(
+      'SELECT rowid, text FROM facts WHERE id = ? LIMIT 1',
+      [id],
+    );
+    db.execute(
+      '''UPDATE facts
+         SET text = ?, kind = ?, importance = ?, owner_key = ?, state = 'pending', provenance = 'agent', confidence = ?
+         WHERE id = ?''',
+      [
+        text,
+        kind ?? existing.kind,
+        importance ?? existing.importance,
+        effectiveOwner,
+        confidence,
+        id,
+      ],
+    );
+    if (!_ftsTriggersActive && rows.isNotEmpty) {
+      try {
+        db.execute(
+          "INSERT INTO facts_fts(facts_fts, rowid, text) VALUES('delete', ?, ?)",
+          [rows.first['rowid'], rows.first['text']],
+        );
+        db.execute(
+          'INSERT INTO facts_fts(rowid, text) SELECT rowid, text FROM facts WHERE id = ?',
+          [id],
+        );
+      } catch (_) {
+        // best-effort: facts remains authoritative when FTS5 is unavailable.
+      }
+    }
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) {
+      await (index as VectorIndexRemover).remove(id);
+    }
+    try {
+      db.execute('DELETE FROM embeddings WHERE id = ?', [id]);
+    } catch (_) {
+      // best-effort: older databases may not have an embeddings table.
+    }
+    if (vectorIndex != null && embedder != null) {
+      final vector = await embedder!(text);
+      if (vector.isNotEmpty) {
+        final meta = <String, Object?>{
+          'text': text,
+          'owner_key': effectiveOwner,
+        };
+        await vectorIndex!.upsert(id, vector, meta);
+        _persistEmbedding(id, vector, meta);
+      }
+    }
+    return true;
+  }
+
+  @override
   Future<bool> deleteFact(String id) async {
     final rows = db.select(
       'SELECT rowid, text FROM facts WHERE id = ? LIMIT 1',
@@ -620,11 +763,9 @@ class SqliteMemoryStore
     } catch (_) {
       // best-effort: tabel embeddings mungkin belum ada di db lama
     }
-    final idx = vectorIndex;
-    if (idx is SqliteVecIndex) {
-      await idx.remove(id);
-    } else if (idx is BruteForceVectorIndex) {
-      await idx.remove(id);
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) {
+      await (index as VectorIndexRemover).remove(id);
     }
     return true;
   }

@@ -268,12 +268,8 @@ class ContextPager {
     return out;
   }
 
-  static final RegExp _tokenPattern = RegExp(r'[a-z0-9]+');
-
-  static Set<String> _contentTokens(String s) => _tokenPattern
-      .allMatches(s.toLowerCase())
-      .map((m) => m.group(0)!)
-      .toSet();
+  static Set<String> _contentTokens(String s) =>
+      unicodeTokenSet(s, cjkBigrams: true);
 
   /// Status paging: jumlah entry paged per sesi (observability).
   Map<String, dynamic> status({String? sessionId}) {

@@ -104,3 +104,11 @@ Modul-modul ini bertingkat kematangan berbeda (sebagian opt-in/off default); jan
 - SQLite FTS5 bergantung build/library SQLite native di device; JSON fallback bukan jaminan performa atau kesetaraan query.
 - SqliteVecIndex adalah durable vector index default saat SQLite tersedia; brute-force fallback digunakan jika sqlite-vec extension tidak tersedia.
 - SearXNG perlu mengaktifkan format JSON di `settings.yml`; HTTP 403 bukan pemicu Tavily fallback.
+
+## 12. Unicode, decoding HTTP, dan kurasi edit fakta
+
+Tokenizer bersama di `agent_core` mempertahankan huruf/angka Unicode dan menambahkan bigram untuk run CJK. InMemoryStore, PersistentMemoryStore, FtsIndex, layered memory, context pager, RAG expansion/rerank, dan MemoryReranker memakai tokenizer tersebut. SQLite FTS5 tetap menjadi jalur utama; bila FTS5 gagal, fallback LIKE literal mempertahankan escape wildcard serta filter TTL, validitas, dan owner. Bila FTS5 berhasil tetapi mengembalikan nol hasil, fallback leksikal Unicode memeriksa TTL, validitas, dan owner sebelum ranking deterministik. Ini memperbaiki query Japanese/Chinese/Korean yang tidak ber-spasi, tetapi bukan jaminan kualitas semantic retrieval untuk semua bahasa.
+
+`decodeHttpText` dan wrapper tool HTTP mengutamakan byte UTF-8 yang valid, lalu menangani label Latin-1/ASCII dan meta charset HTML. Shift_JIS, GBK, dan charset legacy lain tidak diimplementasikan dan tidak boleh diklaim didukung. Perbaikan ini mengurangi mojibake pada tool web/HTTP; screenshot saja tidak membuktikan hop chat/provider tertentu, sehingga transcript mentah masih diperlukan untuk verifikasi end-to-end.
+
+Fakta dapat diedit melalui `PATCH /v1/memories/<id>` dan dialog Memory Explorer. Edit mempertahankan ID/metadata yang tidak diubah, menulis `state=pending` dan `provenance=agent`, serta memperbarui FTS/vektor; fakta baru tidak langsung menjadi memori tepercaya sebelum review. Fakta legacy dengan `owner_key=NULL` hanya dapat dilengkapi owner melalui edit eksplisit. Approval tanpa owner untuk fakta legacy ditolak. Fanout memori eksternal juga menolak rekord owner lain maupun rekord tanpa owner pada owner-scoped search.

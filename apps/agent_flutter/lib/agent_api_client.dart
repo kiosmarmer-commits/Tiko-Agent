@@ -1968,6 +1968,25 @@ class AgentApiClient {
     return json['ok'] == true;
   }
 
+  Future<bool> editMemory(
+    String id, {
+    required String text,
+    String? ownerKey,
+  }) async {
+    final safeId = Uri.encodeComponent(id);
+    final res = await _http.patch(
+      _u('/v1/memories/$safeId'),
+      headers: _headers,
+      body: jsonEncode({
+        'text': text,
+        if (ownerKey != null) 'owner_key': ownerKey,
+      }),
+    ).timeout(const Duration(seconds: 10));
+    _throwIf(res, 'edit memory');
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return json['ok'] == true;
+  }
+
   /// Memory Explorer (GUI-P1-12): isi kurasi MEMORY.md/USER.md + budget.
   Future<Map<String, dynamic>> memoryCurated() async {
     final res = await _http

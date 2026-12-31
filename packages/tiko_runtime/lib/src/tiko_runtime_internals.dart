@@ -595,7 +595,7 @@ class RuntimeContext extends ContextBuilder {
     if (interrupted != null && interrupted.isNotEmpty) {
       ctx.messages.add(ChatMessage(role: 'system', content: interrupted));
     }
-    final extras = await _retrievedContext(m.text);
+    final extras = await _retrievedContext(m.text, userKey: session.userKey);
     if (subsetActive) {
       system = '$system\n\nDaftar tool di atas adalah subset paling relevan '
           'dengan permintaan ini. Untuk menemukan tool lain, panggil '
@@ -673,7 +673,7 @@ class RuntimeContext extends ContextBuilder {
     }
   }
 
-  Future<String> _retrievedContext(String query) async {
+  Future<String> _retrievedContext(String query, {required String userKey}) async {
     if (query.trim().isEmpty) return '';
     final blocks = <String>[];
     final lessons = reflectionEngine?.buildContextPrompt(query) ?? '';
@@ -726,9 +726,13 @@ class RuntimeContext extends ContextBuilder {
       }
     }
     final layered = layeredMemory;
-    if (layered != null) {
+    if (layered != null && userKey.trim().isNotEmpty) {
       try {
-        final hits = layered.retrieve(query, k: 4);
+        final hits = layered.retrieve(
+          query,
+          k: 4,
+          ownerKey: userKey,
+        );
         if (hits.isNotEmpty) {
           blocks.add(
             'Memori berlapis relevan:\n'
@@ -861,7 +865,7 @@ class _PluginHookGate implements PermissionGate {
 /// Bridges the built-in memory store with external [MemoryProvider]s:
 /// reads merge local and external hits (external failures degrade
 /// retrieval instead of crashing turns); writes stay local.
-class _FanoutMemoryStore implements MemoryStore {
+class _FanoutMemoryStore implements MemoryStore, OwnerScopedMemoryStore {
   _FanoutMemoryStore(this._inner, this._external);
 
   final MemoryStore _inner;
@@ -898,6 +902,52 @@ class _FanoutMemoryStore implements MemoryStore {
     // id ties (dedup keeps the first occurrence).
     return _reciprocalRankFuse([
       localHits,
+      externalHits,
+    ], k: k);
+  }
+
+  @override
+  Future<List<MemoryHit>> searchForOwner(
+    String query, {
+    required String ownerKey,
+    int k = 8,
+  }) async {
+    if (ownerKey.trim().isEmpty || k < 1) return const [];
+    final local = _inner is OwnerScopedMemoryStore
+        ? await (_inner as OwnerScopedMemoryStore).searchForOwner(
+            query,
+            ownerKey: ownerKey,
+            k: k,
+          )
+        : const <MemoryHit>[];
+    final scopedLocal = local
+        .where((hit) => hit.ownerKey == ownerKey)
+        .toList();
+    final externalHits = <MemoryHit>[];
+    for (final provider in _external) {
+      try {
+        for (final record in await provider.search(
+          query,
+          k: k,
+          ownerKey: ownerKey,
+        )) {
+          if (record.ownerKey != ownerKey) continue;
+          externalHits.add(MemoryHit(
+            id: record.id,
+            text: record.text,
+            score: record.score,
+            provenance: Provenance.memory,
+            ownerKey: record.ownerKey,
+            createdAt: record.createdAt,
+          ));
+        }
+      } catch (e) {
+        stderr.writeln('memory: owner search provider eksternal gagal: $e');
+      }
+    }
+    if (externalHits.isEmpty) return scopedLocal.take(k).toList();
+    return _reciprocalRankFuse([
+      scopedLocal,
       externalHits,
     ], k: k);
   }

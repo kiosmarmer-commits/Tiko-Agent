@@ -15,6 +15,9 @@ void main() {
   late String? lastDeletedId;
   late String? lastReviewedId;
   late bool? lastReviewApproved;
+  late String? lastEditedId;
+  late String? lastEditedText;
+  late String? lastEditedOwner;
 
   setUp(() async {
     lastCuratedPatch = {};
@@ -23,6 +26,9 @@ void main() {
     lastDeletedId = null;
     lastReviewedId = null;
     lastReviewApproved = null;
+    lastEditedId = null;
+    lastEditedText = null;
+    lastEditedOwner = null;
     server = HttpApiServer(
       onMessage: (_) async => 'ok',
       authToken: 'manager-token-0123456789abcdef',
@@ -81,6 +87,13 @@ void main() {
       reviewMemory: (id, {required approve}) async {
         lastReviewedId = id;
         lastReviewApproved = approve;
+        return id == 'm1';
+      },
+      editMemory: (id, {required text, ownerKey}) async {
+        lastEditedId = id;
+        lastEditedText = text;
+        lastEditedOwner = ownerKey;
+        if (text == 'conflict') throw StateError('owner conflict');
         return id == 'm1';
       },
       memoryRagProvider: () async => {
@@ -238,6 +251,42 @@ void main() {
         (await send('POST', '/v1/memories/m1/review', target: bare,
             body: {'approve': true}))['status'],
         501);
+  });
+
+  test('edit memori memvalidasi payload dan owner', () async {
+    final edited = await send(
+      'PATCH',
+      '/v1/memories/m1',
+      body: {'text': '日本', 'owner_key': 'user-1'},
+    );
+    expect(edited['status'], 200);
+    expect(edited['body']['ok'], isTrue);
+    expect(lastEditedId, 'm1');
+    expect(lastEditedText, '日本');
+    expect(lastEditedOwner, 'user-1');
+
+    expect(
+      (await send('PATCH', '/v1/memories/missing', body: {'text': 'x'}))['status'],
+      404,
+    );
+    expect(
+      (await send('PATCH', '/v1/memories/m1', body: {}))['status'],
+      400,
+    );
+    expect(
+      (await send('PATCH', '/v1/memories/m1',
+          body: {'text': 'x', 'owner_key': 1}))['status'],
+      400,
+    );
+    expect(
+      (await send('PATCH', '/v1/memories/m1', body: {'text': 'conflict'}))['status'],
+      409,
+    );
+    expect(
+      (await send('PATCH', '/v1/memories/m1', target: bare,
+          body: {'text': 'x'}))['status'],
+      501,
+    );
   });
 
   test('rag: GET passthrough; bare daemon 501; method salah 404', () async {

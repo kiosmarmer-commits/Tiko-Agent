@@ -124,6 +124,7 @@ class MemoryFact {
     this.state = 'active',
     this.provenance = 'unknown',
     this.confidence = 0.7,
+    this.ownerKey,
   });
 
   final String id;
@@ -132,6 +133,7 @@ class MemoryFact {
   final String state;
   final String provenance;
   final double confidence;
+  final String? ownerKey;
 
   factory MemoryFact.fromMap(Map<String, dynamic> map) => MemoryFact(
         id: '${map['id'] ?? ''}',
@@ -142,6 +144,7 @@ class MemoryFact {
         confidence: map['confidence'] is num
             ? (map['confidence'] as num).toDouble()
             : 0.7,
+        ownerKey: map['owner_key'] as String?,
       );
 }
 

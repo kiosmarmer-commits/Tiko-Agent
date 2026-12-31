@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'dart:io';
 
+import 'package:agent_core/agent_core.dart';
+
 /// Advanced memory system: layered memory with importance scoring,
 /// Ebbinghaus-style decay, and episodic → semantic consolidation.
 ///
@@ -225,12 +227,12 @@ class LayeredMemory {
     var index = 0;
     for (final entry in _entries.values) {
       if (layers != null && !layers.contains(entry.layer)) continue;
-      if (ownerKey != null &&
-          entry.ownerKey != null &&
-          entry.ownerKey != ownerKey) {
+      if (ownerKey != null && entry.ownerKey != ownerKey) continue;
+      final overlap = _overlap(queryTokens, entry.text);
+      if (overlap <= 0) {
+        index++;
         continue;
       }
-      final overlap = _overlap(queryTokens, entry.text);
       final score =
           overlap * entry.effectiveScore(at, halfLifeDays: halfLifeDays);
       scored.add((score, index++, entry));
@@ -355,11 +357,8 @@ class LayeredMemory {
     }
   }
 
-  static Set<String> _tokens(String text) => text
-      .toLowerCase()
-      .split(RegExp(r'[^a-z0-9]+'))
-      .where((t) => t.isNotEmpty)
-      .toSet();
+  static Set<String> _tokens(String text) =>
+      unicodeTokenSet(text, cjkBigrams: true);
 
   static double _overlap(Set<String> queryTokens, String text) {
     if (queryTokens.isEmpty) return 0;

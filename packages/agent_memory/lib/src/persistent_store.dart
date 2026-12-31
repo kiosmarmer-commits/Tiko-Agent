@@ -16,7 +16,8 @@ class PersistentMemoryStore
         MemoryStore,
         OwnerScopedMemoryStore,
         MemoryFactDeleter,
-        MemoryFactReview {
+        MemoryFactReview,
+        MemoryFactEditor {
   PersistentMemoryStore({
     required this.dataDir,
     this.vectorIndex,
@@ -469,10 +470,66 @@ class PersistentMemoryStore
   }
 
   @override
+  Future<bool> editFact(
+    String id, {
+    required String text,
+    String? ownerKey,
+    String? kind,
+    double? importance,
+  }) async {
+    await _ready;
+    final existing = facts[id];
+    if (existing == null) return false;
+    validateMemoryFactText(text);
+    final currentOwner = existing.ownerKey?.trim();
+    final requestedOwner = ownerKey?.trim();
+    if (currentOwner == null || currentOwner.isEmpty) {
+      if (requestedOwner == null || requestedOwner.isEmpty) return false;
+    } else if (requestedOwner != null && requestedOwner != currentOwner) {
+      return false;
+    }
+    final updated = Fact(
+      id: existing.id,
+      text: text,
+      kind: kind ?? existing.kind,
+      importance: importance ?? existing.importance,
+      sourceSession: existing.sourceSession,
+      ownerKey: currentOwner == null || currentOwner.isEmpty
+          ? requestedOwner
+          : currentOwner,
+      createdAt: existing.createdAt,
+      provenance: Provenance.agent,
+      confidence: existing.confidence.clamp(0.0, 0.3).toDouble(),
+      ttlDays: existing.ttlDays,
+      state: 'pending',
+      validFrom: existing.validFrom,
+      validUntil: existing.validUntil,
+    );
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) {
+      await (index as VectorIndexRemover).remove(id);
+    }
+    _vectors.remove(id);
+    facts[id] = updated;
+    fts.upsert(id, updated.text);
+    await fts.save();
+    await _saveFacts();
+    if (index != null && embedder != null) {
+      await _maybeEmbed(id, updated.text);
+    }
+    return true;
+  }
+
+  @override
   Future<bool> deleteFact(String id) async {
     await _ready;
     if (facts.remove(id) == null) return false;
     fts.remove(id);
+    _vectors.remove(id);
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) {
+      await (index as VectorIndexRemover).remove(id);
+    }
     await fts.save();
     await _saveFacts();
     return true;
@@ -551,12 +608,12 @@ class PersistentMemoryStore
     return Provenance.unknown;
   }
 
-  Set<String> _tokens(String s) => s
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^\w\s]'), ' ')
-      .split(RegExp(r'\s+'))
-      .where((t) => t.length > 1)
-      .toSet();
+  Set<String> _tokens(String s) => unicodeTokenSet(
+        s,
+        cjkBigrams: true,
+        minLength: 2,
+        preserveUnderscore: true,
+      );
 
   double _jaccard(String a, String b) {
     final ta = _tokens(a);

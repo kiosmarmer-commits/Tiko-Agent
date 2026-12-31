@@ -26,6 +26,7 @@ class MemoryExplorerPage extends StatefulWidget {
     this.onRefresh,
     this.onDelete,
     this.onReview,
+    this.onEdit,
     this.onSaveCurated,
     this.onAddLayer,
     this.onDeleteLayer,
@@ -41,6 +42,12 @@ class MemoryExplorerPage extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final Future<void> Function(String id)? onDelete;
   final Future<String?> Function(String id, bool approve)? onReview;
+  final Future<String?> Function(
+    String id, {
+    required String text,
+    String? ownerKey,
+  })?
+      onEdit;
   final Future<String?> Function(String file, String text)? onSaveCurated;
   final Future<String?> Function(Map<String, dynamic> body)? onAddLayer;
   final Future<String?> Function(String id)? onDeleteLayer;
@@ -312,6 +319,68 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
     _toast(locOf(context).memoryReviewSuccess);
   }
 
+  Future<void> _editMemory(MemoryFact memory) async {
+    final edit = widget.onEdit;
+    if (edit == null) return;
+    final loc = locOf(context);
+    final textController = TextEditingController(text: memory.text);
+    final ownerController = TextEditingController(text: memory.ownerKey ?? '');
+    final legacy =
+        memory.ownerKey == null || memory.ownerKey!.trim().isEmpty;
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(loc.editMemoryTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: textController,
+                maxLines: 4,
+                decoration: InputDecoration(labelText: loc.editMemoryText),
+              ),
+              if (legacy)
+                TextField(
+                  controller: ownerController,
+                  decoration: InputDecoration(labelText: loc.memoryOwnerLabel),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(loc.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, {
+              'text': textController.text,
+              'owner_key': ownerController.text,
+            }),
+            child: Text(loc.save),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    ownerController.dispose();
+    if (result == null) return;
+    final text = result['text']?.trim() ?? '';
+    final owner = legacy ? result['owner_key']?.trim() : null;
+    if (text.isEmpty || (legacy && (owner == null || owner.isEmpty))) {
+      _toast(loc.memoryEditInvalid, error: true);
+      return;
+    }
+    final error = await edit(memory.id, text: text, ownerKey: owner);
+    if (!mounted) return;
+    if (error != null) {
+      _toast(error, error: true);
+      return;
+    }
+    _toast(loc.memoryEditSuccess);
+  }
+
   Future<void> _deleteMemory(String id) async {
     final remove = widget.onDelete;
     if (remove == null) return;
@@ -354,6 +423,13 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
             ? ''
             : ' · ${memory.provenance}';
         final actions = <Widget>[
+          if (widget.onEdit != null)
+            IconButton(
+              key: Key('btn-edit-memory-${memory.id}'),
+              tooltip: loc.editMemoryTooltip,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _editMemory(memory),
+            ),
           if (memory.state == 'pending' && widget.onReview != null) ...[
             IconButton(
               key: Key('btn-approve-memory-${memory.id}'),
@@ -388,7 +464,7 @@ class _MemoryExplorerPageState extends State<MemoryExplorerPage> {
           ),
           trailing: actions.isEmpty
               ? null
-              : Row(mainAxisSize: MainAxisSize.min, children: actions),
+              : Wrap(children: actions),
         );
       },
     );

@@ -30,6 +30,7 @@ export 'src/undo_ledger.dart';
 export 'src/script_runner.dart';
 export 'src/ssrf.dart';
 export 'src/web_search.dart';
+export 'src/text_decoding.dart';
 export 'src/mcp/transport.dart';
 export 'src/mcp/stdio_client.dart';
 export 'src/mcp/registry_mcp.dart';

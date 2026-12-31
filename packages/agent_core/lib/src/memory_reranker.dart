@@ -1,5 +1,6 @@
 import 'models.dart';
 import 'provenance_trust.dart';
+import 'unicode_text.dart';
 
 /// Re-ranks memory retrieval hits (PRD 9.1) by blending the original
 /// retrieval score with lexical query overlap, stored confidence and
@@ -25,11 +26,8 @@ class MemoryReranker {
 
   /// T2: tokenizer unicode (konsisten dengan FTS agent_memory) — teks
   /// beraksara/CJK tidak lagi menghasilkan lexical overlap 0 diam-diam.
-  static Set<String> tokenize(String text) => text
-      .toLowerCase()
-      .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-      .where((token) => token.isNotEmpty)
-      .toSet();
+  static Set<String> tokenize(String text) =>
+      unicodeTokenSet(text, cjkBigrams: true);
 
   /// Fraction of query tokens that also appear in [text]; zero when
   /// either side has no usable tokens.

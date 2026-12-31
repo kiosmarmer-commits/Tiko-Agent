@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Retrieval Unicode/CJK dan kurasi edit memori**: tokenizer bersama mendukung teks Japanese, Chinese, Korean, dan aksara non-Latin pada store, layered memory, pager, RAG, dan reranker; fallback SQLite kini juga berjalan saat FTS5 kosong. Tool HTTP menangani UTF-8 serta label Latin-1/ASCII yang salah, sementara charset legacy lain tetap tidak diklaim. Memory Explorer dapat mengedit fakta melalui API dengan sanitasi, status `pending`, pembaruan FTS/vektor, dan penegakan owner untuk fakta legacy.
+
 - **Kontrak tool calling provider diperbaiki menyeluruh** — adapter OpenAI-compatible sekarang mengirim `tools`/`tool_choice` dan mempertahankan `tool_call_id`/`name` pada tool result melalui serializer bersama, termasuk OpenRouter, Mistral, MiniMax, dan adapter clone. `tool_search` memuat schema yang ditemukan ke request berikutnya dengan menghormati tool filter, parallel tool calls dikembalikan sebagai satu batch yang berkorelasi, provider non-tool tidak menerima schema maupun riwayat tool, dan kegagalan simpan memori eksplisit kini tercatat di log daemon.
 
 - **Tools selalu tersedia untuk model di setiap turn chat** — sebelumnya ketika router memutuskan `needTools = false`, daftar tools dikirim **kosong** ke model sehingga AI sama sekali tidak bisa menggunakan tool (calc, memory_add, web_search, dsb.) dan hanya bisa menjawab teks. Kini tools selalu disertakan (subset relevansi tetap membatasi jumlahnya), dan tool inti (`tool_search`, `calc`, `memory_add`, `memory_search`, `web_search`) selalu ikut dalam subset. Termasuk test regresi.

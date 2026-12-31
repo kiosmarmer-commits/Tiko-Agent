@@ -155,8 +155,9 @@ void main() {
     final layered = LayeredMemory()
       ..add(
         MemoryLayerType.semantic,
-        'Preferensi user: jawaban selalu dalam Bahasa Indonesia',
+        'Preferensi user: jawaban selalu dalam Bahasa Indonesia untuk cuti tahunan',
         importance: 0.9,
+        ownerKey: 'tester',
       );
     final ctx = await RuntimeContext(
       buildRegistry(),
