@@ -3508,7 +3508,11 @@ class HttpApiServer {
           // setiap frame chat.delta direlay sebagai chat.completion.chunk;
           // tanpa handler progress, satu potong (perilaku lama).
           final res = req.response;
-          res.headers.contentType = ContentType.parse('text/event-stream');
+          res.headers.contentType = ContentType(
+            'text',
+            'event-stream',
+            charset: 'utf-8',
+          );
           res.headers.set('Cache-Control', 'no-cache');
           res.headers.set('Connection', 'keep-alive');
           Future<void> writeChain = Future.value();
