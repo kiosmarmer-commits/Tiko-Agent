@@ -96,12 +96,12 @@ class BedrockProvider implements LlmProvider {
           .timeout(requestTimeout ?? const Duration(hours: 1));
       if (response.statusCode >= 400) {
         yield LlmError(
-          'HTTP ${response.statusCode}: ${response.body}',
+          'HTTP ${response.statusCode}: ${decodeHttpResponseText(response.bodyBytes, response.headers)}',
           code: '${response.statusCode}',
         );
         return;
       }
-      yield* _parseConverse(jsonDecode(response.body) as Map<String, dynamic>);
+      yield* _parseConverse(jsonDecode(decodeHttpResponseText(response.bodyBytes, response.headers)) as Map<String, dynamic>);
     } catch (e) {
       yield LlmError(e.toString());
     } finally {

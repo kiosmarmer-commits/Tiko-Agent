@@ -40,4 +40,31 @@ void main() {
       }
     },
   );
+
+  test('JSON responses keep UTF-8 text when the header declares Latin-1',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final subscription = server.listen((request) async {
+      request.response.headers.contentType =
+          ContentType('application', 'json', charset: 'iso-8859-1');
+      request.response.add(utf8.encode(jsonEncode({
+        'message': 'Nama resmi: Republik Rakyat Tiongkok (中国)',
+      })));
+      await request.response.close();
+    });
+    final client = AgentApiClient(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      token: 'test-token',
+    );
+
+    try {
+      final result = await client.status();
+      expect(result['message'], contains('Republik Rakyat Tiongkok (中国)'));
+      expect(result['message'], isNot(contains('å')));
+    } finally {
+      client.close();
+      await subscription.cancel();
+      await server.close(force: true);
+    }
+  });
 }

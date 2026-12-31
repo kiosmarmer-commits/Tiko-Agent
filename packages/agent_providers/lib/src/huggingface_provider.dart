@@ -75,14 +75,14 @@ class HuggingFaceProvider implements LlmProvider, ModelDiscovery {
 
       if (res.statusCode >= 400) {
         yield LlmError(
-          'HuggingFace HTTP ${res.statusCode}: ${res.body}',
+          'HuggingFace HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
       }
 
       final toolBuf = <int, _ToolCallBuffer>{};
-      final lines = res.body.split('\n');
+      final lines = decodeHttpResponseText(res.bodyBytes, res.headers).split('\n');
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
         if (!line.startsWith('data: ')) continue;
@@ -177,7 +177,7 @@ class HuggingFaceProvider implements LlmProvider, ModelDiscovery {
       if (res.statusCode >= 400) {
         throw StateError('HuggingFace models API error: ${res.statusCode}');
       }
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>? ?? [];
       return data
           .map((m) => (m as Map<String, dynamic>)['id'] as String? ?? '')

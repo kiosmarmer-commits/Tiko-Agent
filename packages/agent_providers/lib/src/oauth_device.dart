@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
 /// Generic OAuth2 Device Authorization Grant (RFC 8628) for providers whose
@@ -152,7 +153,7 @@ class OAuthDeviceFlow {
           'device authorization gagal: HTTP ${deviceRes.statusCode}',
         );
       }
-      final device = jsonDecode(deviceRes.body) as Map<String, dynamic>;
+      final device = jsonDecode(decodeHttpResponseText(deviceRes.bodyBytes, deviceRes.headers)) as Map<String, dynamic>;
       final deviceCode = device['device_code'] as String?;
       if (deviceCode == null || deviceCode.isEmpty) {
         throw OAuthDeviceException('device_code tidak ada di respons server');
@@ -207,7 +208,7 @@ class OAuthDeviceFlow {
           'token request gagal: HTTP ${res.statusCode}',
         );
       }
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final error = json['error'] as String?;
       if (error != null) {
         if (error == 'authorization_pending') throw OAuthPendingException();

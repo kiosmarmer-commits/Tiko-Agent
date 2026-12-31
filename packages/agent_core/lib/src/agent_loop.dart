@@ -1338,7 +1338,7 @@ class AgentLoop {
         stderr.writeln('agent_loop: gagal menyimpan riwayat sesi: $error');
       }
     }
-    final explicitMemory = _explicitMemoryRequest(m.text);
+    final explicitMemory = explicitMemoryAssertion(m.text);
     if (explicitMemory != null) {
       try {
         await memory.upsertFact(Fact(
@@ -1355,6 +1355,33 @@ class AgentLoop {
         ));
       } catch (error) {
         stderr.writeln('agent_loop: gagal menyimpan memori eksplisit: $error');
+      }
+    } else if (requestsMemoryResult(m.text)) {
+      final hasMemoryCandidate = _lastToolTraces.any(
+        (trace) =>
+            trace.name == 'memory_add' &&
+            !trace.isError &&
+            !isMemoryCommandLike(trace.args['text'] as String? ?? ''),
+      );
+      final candidate = answer == null ? null : memoryCandidateFromAnswer(answer);
+      if (!hasMemoryCandidate && candidate != null) {
+        try {
+          await memory.upsertFact(Fact(
+            id: '',
+            text: candidate,
+            kind: 'fact',
+            importance: 0.5,
+            sourceSession: session.id,
+            ownerKey: session.userKey,
+            createdAt: DateTime.now().toUtc(),
+            provenance: Provenance.agent,
+            confidence: 0.3,
+            ttlDays: 14,
+            state: 'pending',
+          ));
+        } catch (error) {
+          stderr.writeln('agent_loop: gagal menyimpan kandidat hasil memori: $error');
+        }
       }
     }
     await memory.afterTurn(session);
@@ -1572,20 +1599,6 @@ class AgentLoop {
 
   String? _modelFor(RouteDecision route, LlmProvider llm) {
     return route.model ?? (llm.id == route.providerId ? null : llm.id);
-  }
-
-  String? _explicitMemoryRequest(String raw) {
-    final text = raw.trim();
-    if (text.isEmpty || text.length > 300) return null;
-    final lower = text.toLowerCase();
-    final explicit = RegExp(
-      r'^(?:tolong\s+)?(?:ingat(?:kan)?|simpan|catat|remember|please\s+remember)\b',
-    ).hasMatch(lower);
-    final identityOrPreference = RegExp(
-      r'\b(?:nama saya|saya (?:lebih )?suka|saya tidak suka|preferensi saya)\b',
-    ).hasMatch(lower);
-    if (!explicit && !identityOrPreference) return null;
-    return text;
   }
 
   /// Catat satu jawaban kosong ke guard: bukti usage (nol output) atau

@@ -247,12 +247,12 @@ class OpenAiResponsesProvider extends OpenAiCompatProvider {
     captureRateLimit(response.headers);
     if (response.statusCode >= 400) {
       yield LlmError(
-        'HTTP ${response.statusCode}: ${response.body}',
+        'HTTP ${response.statusCode}: ${decodeHttpResponseText(response.bodyBytes, response.headers)}',
         code: '${response.statusCode}',
       );
       return;
     }
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponseText(response.bodyBytes, response.headers)) as Map<String, dynamic>;
     final output = json['output'] as List<dynamic>? ?? const [];
 
     for (final raw in output) {

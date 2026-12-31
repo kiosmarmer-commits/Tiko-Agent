@@ -79,8 +79,40 @@ void main() {
     expect(memory.facts, isEmpty);
     await send('Tolong ingat saya lebih suka jawaban bahasa Indonesia.');
     expect(memory.facts, hasLength(1));
+    expect(memory.facts.single.text, 'Saya lebih suka jawaban bahasa Indonesia.');
     expect(memory.facts.single.provenance, Provenance.user);
     expect(memory.facts.single.state, 'active');
+  });
+
+  test('save result requests store the final answer as a pending agent candidate',
+      () async {
+    final memory = _RecordingMemory();
+    final mock = MockLlmProvider(scenario: MockScenario.plain);
+    final loop = AgentLoop(
+      router: Router(providers: {'mock': mock}, defaultProviderId: 'mock'),
+      contextBuilder: ContextBuilder(),
+      compactor: Compactor(),
+      gate: AllowAllGate(),
+      executor: MockToolExecutor(),
+      memory: memory,
+      reply: (m, text) async => replies.add(text),
+    );
+
+    await loop.handle(
+      const InboundMessage(
+        channel: 'cli',
+        userKey: 'user1',
+        sessionKey: 'cli:user1',
+        text: 'Tolong cari informasi tentang Jepang dan simpan hasilnya.',
+      ),
+      session,
+    );
+
+    expect(memory.facts, hasLength(1));
+    expect(memory.facts.single.text, replies.single);
+    expect(memory.facts.single.text, isNot(contains('dicari dan disimpan')));
+    expect(memory.facts.single.provenance, Provenance.agent);
+    expect(memory.facts.single.state, 'pending');
   });
 
   test('loop exposes real tool telemetry for the learning loop', () async {

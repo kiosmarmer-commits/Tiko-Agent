@@ -210,12 +210,12 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
       _captureRateLimit(res.headers);
       if (res.statusCode >= 400) {
         yield LlmError(
-          'Gemini HTTP ${res.statusCode}: ${res.body}',
+          'Gemini HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
       }
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       yield* _parseCandidates(json);
       yield* _parseUsageMetadata(json);
       yield const LlmDone();
@@ -343,7 +343,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
         }),
       );
       if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final embedding = json['embedding'] as Map<String, dynamic>?;
       final values = embedding?['values'] as List<dynamic>?;
       return values?.map((e) => (e as num).toDouble()).toList() ?? const [];
@@ -373,7 +373,7 @@ class GeminiProvider implements LlmProvider, ModelDiscovery {
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final models = json['models'] as List<dynamic>?;
       return [
         for (final e in models ?? const [])

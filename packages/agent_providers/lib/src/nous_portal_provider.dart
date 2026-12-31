@@ -71,7 +71,7 @@ class NousPortalProvider implements LlmProvider, ModelDiscovery {
 
       if (res.statusCode >= 400) {
         yield LlmError(
-          'Nous Portal HTTP ${res.statusCode}: ${res.body}',
+          'Nous Portal HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
@@ -79,7 +79,7 @@ class NousPortalProvider implements LlmProvider, ModelDiscovery {
 
       // Parse streaming response
       final toolBuf = <int, _ToolCallBuffer>{};
-      final lines = res.body.split('\n');
+      final lines = decodeHttpResponseText(res.bodyBytes, res.headers).split('\n');
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
         if (line.startsWith('data: ')) {
@@ -182,7 +182,7 @@ class NousPortalProvider implements LlmProvider, ModelDiscovery {
         throw Exception('Nous Portal models API error: ${res.statusCode}');
       }
 
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>? ?? [];
       return data
           .map((m) => (m as Map<String, dynamic>)['id'] as String)

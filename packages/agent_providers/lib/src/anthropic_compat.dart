@@ -224,12 +224,12 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
       _captureRateLimit(res.headers);
       if (res.statusCode >= 400) {
         yield LlmError(
-          'Anthropic HTTP ${res.statusCode}: ${res.body}',
+          'Anthropic HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
       }
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       yield* _parseContentBlocks(json['content'] as List<dynamic>? ?? const []);
       final usage = json['usage'] as Map<String, dynamic>?;
       if (usage != null) {
@@ -421,7 +421,7 @@ class AnthropicProvider implements LlmProvider, ModelDiscovery {
             )
             .timeout(const Duration(seconds: 15));
         if (res.statusCode >= 400) return const [];
-        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
         final data = json['data'] as List<dynamic>?;
         models.addAll([
           for (final e in data ?? const [])

@@ -22,7 +22,11 @@ menyimpulkan backend, dataDir, atau versi binary yang digunakan daemon.
   kata biasa seperti “password” tanpa penugasan kredensial tetap dapat disimpan.
 - `memory_add` membuat ID kandidat, menulis sebagai `pending` dengan provenance
   `agent`, lalu membaca ID tersebut kembali. Store tanpa kontrak lookup atau
-  tulisan yang tidak terverifikasi tidak lagi dilaporkan berhasil.
+  tulisan yang tidak terverifikasi tidak lagi dilaporkan berhasil. Teks yang
+  jelas berupa perintah/rencana user ditolak, bukan disimpan sebagai fakta.
+- Permintaan cari informasi lalu simpan hasil menggunakan jawaban final sebagai
+  kandidat `pending/agent`; prompt user tidak disalin ke fakta. Pernyataan
+  faktual/preferensi eksplisit diekstrak tanpa prefix perintah.
 - Store mendukung review eksplisit. Persetujuan pengguna mengatur state `active`
   dan provenance `user`; penolakan mengatur state `rejected` tanpa menghapus
   riwayat atau metadata fakta.

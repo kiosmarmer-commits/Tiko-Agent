@@ -74,7 +74,7 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
 
       if (res.statusCode >= 400) {
         yield LlmError(
-          'MiniMax HTTP ${res.statusCode}: ${res.body}',
+          'MiniMax HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
@@ -82,7 +82,7 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
 
       // Parse streaming response
       final toolBuf = <int, _ToolCallBuffer>{};
-      final lines = res.body.split('\n');
+      final lines = decodeHttpResponseText(res.bodyBytes, res.headers).split('\n');
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
         if (line.startsWith('data: ')) {
@@ -171,7 +171,7 @@ class MiniMaxProvider implements LlmProvider, ModelDiscovery {
         throw Exception('MiniMax models API error: ${res.statusCode}');
       }
 
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>? ?? [];
       return data
           .map((m) => (m as Map<String, dynamic>)['id'] as String)

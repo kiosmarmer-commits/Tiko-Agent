@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
 import 'provider_presets.dart';
@@ -208,7 +209,7 @@ abstract final class OnboardingProbe {
       }
       var models = const <String>[];
       try {
-        final json = res.body.isEmpty ? null : jsonDecode(res.body);
+        final json = decodeHttpResponseText(res.bodyBytes, res.headers).isEmpty ? null : jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers));
         models = parseModelList(json);
       } catch (_) {
         models = const [];

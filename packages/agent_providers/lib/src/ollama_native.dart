@@ -45,7 +45,7 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
           .get(Uri.parse('$base/api/tags'))
           .timeout(const Duration(seconds: 30));
       if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final models = json['models'] as List<dynamic>?;
       if (models == null) return const [];
       return [
@@ -126,10 +126,10 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
             )
             .timeout(const Duration(seconds: 180));
         if (res.statusCode >= 400) {
-          yield LlmError('Ollama ${res.statusCode}: ${res.body}');
+          yield LlmError('Ollama ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}');
           return;
         }
-        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
         yield* _emitMessage(json);
         yield const LlmDone();
         return;
@@ -213,7 +213,7 @@ class OllamaNativeProvider implements LlmProvider, ModelDiscovery {
           )
           .timeout(const Duration(seconds: 60));
       if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       return (json['embedding'] as List<dynamic>? ?? [])
           .map((e) => (e as num).toDouble())
           .toList();
