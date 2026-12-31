@@ -124,6 +124,7 @@ class SqliteVecIndex implements VectorIndex, VectorIndexRemover {
 
   /// Removes one embedding row; mirrors [BruteForceVectorIndex.remove] so
   /// hosts can swap indexes without special-casing removal.
+  @override
   Future<void> remove(String id) async {
     db.execute('DELETE FROM embeddings WHERE id = ?', [id]);
   }

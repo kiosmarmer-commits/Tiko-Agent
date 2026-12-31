@@ -608,8 +608,12 @@ class PersistentMemoryStore
     return Provenance.unknown;
   }
 
-  Set<String> _tokens(String s) =>
-      unicodeTokenSet(s, cjkBigrams: true, minLength: 2);
+  Set<String> _tokens(String s) => unicodeTokenSet(
+        s,
+        cjkBigrams: true,
+        minLength: 2,
+        preserveUnderscore: true,
+      );
 
   double _jaccard(String a, String b) {
     final ta = _tokens(a);

@@ -3,6 +3,11 @@ final RegExp _unicodeTokenSeparator = RegExp(
   unicode: true,
 );
 
+final RegExp _unicodeTokenSeparatorPreservingUnderscore = RegExp(
+  r'[^\p{L}\p{N}_]+',
+  unicode: true,
+);
+
 final RegExp _cjkRun = RegExp(
   '[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+',
 );
@@ -33,11 +38,15 @@ List<String> unicodeTokenList(
   String text, {
   bool cjkBigrams = false,
   int minLength = 1,
+  bool preserveUnderscore = false,
 }) {
   final tokens = <String>[];
+  final separator = preserveUnderscore
+      ? _unicodeTokenSeparatorPreservingUnderscore
+      : _unicodeTokenSeparator;
   for (final token in text
       .toLowerCase()
-      .split(_unicodeTokenSeparator)
+      .split(separator)
       .where((token) => token.isNotEmpty)) {
     if (cjkBigrams) {
       tokens.addAll(_expandCjkToken(token));
@@ -55,9 +64,11 @@ Set<String> unicodeTokenSet(
   String text, {
   bool cjkBigrams = false,
   int minLength = 1,
+  bool preserveUnderscore = false,
 }) =>
     unicodeTokenList(
       text,
       cjkBigrams: cjkBigrams,
       minLength: minLength,
+      preserveUnderscore: preserveUnderscore,
     ).toSet();

@@ -38,6 +38,7 @@ class BruteForceVectorIndex implements VectorIndex, VectorIndexRemover {
     return scored.take(k).toList();
   }
 
+  @override
   Future<void> remove(String id) async => _data.remove(id);
 
   Future<void> clear() async => _data.clear();

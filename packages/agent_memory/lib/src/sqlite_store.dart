@@ -10,7 +10,6 @@ import 'drift_schema.dart';
 import 'memory_validation.dart';
 import 'sqlite_loader.dart';
 import 'sqlite_vec_index.dart';
-import 'vector_index.dart';
 
 /// SQLite + FTS5 MemoryStore (AGD-04). Falls back if native lib missing.
 ///
@@ -309,6 +308,7 @@ class SqliteMemoryStore
 
     // Ranked list #1 — FTS5 BM25 (rank 1 = best; lower bm25 is better).
     final ftsRanked = <MemoryHit>[];
+    var ftsFailed = false;
     try {
       final rows = db.select(
         '''
@@ -349,9 +349,37 @@ class SqliteMemoryStore
         );
       }
     } catch (_) {
-      ftsRanked.clear();
+      ftsFailed = true;
+      final likePattern = '%${_escapeLike(query)}%';
+      final rows = db.select(
+        '''SELECT id, text, importance, provenance, confidence, ttl_days, state, owner_key, created_at, valid_from, valid_until
+           FROM facts WHERE text LIKE ? ESCAPE '\\' AND (? IS NULL OR owner_key = ?)
+           AND (ttl_days IS NULL OR datetime(created_at, '+' || ttl_days || ' days') > datetime(?))
+           AND (valid_from IS NULL OR datetime(valid_from) <= datetime(?))
+           AND (valid_until IS NULL OR datetime(valid_until) > datetime(?))
+           ORDER BY importance DESC, created_at DESC
+           LIMIT ?''',
+        [likePattern, ownerKey, ownerKey, asOfParam, asOfParam, asOfParam, k],
+      );
+      for (final r in rows) {
+        ftsRanked.add(
+          MemoryHit(
+            id: r['id'] as String,
+            text: r['text'] as String,
+            score: 0.5 * ((r['importance'] as num?)?.toDouble() ?? 0.5),
+            provenance: Fact.provenanceFromName(r['provenance']),
+            confidence: (r['confidence'] as num?)?.toDouble() ?? 0.7,
+            state: r['state'] as String? ?? 'active',
+            ttlDays: r['ttl_days'] as int?,
+            ownerKey: r['owner_key'] as String?,
+            createdAt: DateTime.tryParse(
+              r['created_at'] as String? ?? '',
+            )?.toUtc(),
+          ),
+        );
+      }
     }
-    if (ftsRanked.isEmpty) {
+    if (!ftsFailed && ftsRanked.isEmpty) {
       ftsRanked.addAll(
         _fallbackTextSearch(
           query,
@@ -771,4 +799,6 @@ class SqliteMemoryStore
 
   void close() => db.dispose();
 
+  static String _escapeLike(String s) =>
+      s.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
 }

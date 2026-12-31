@@ -361,11 +361,19 @@ class InMemoryStore
     return a;
   }
 
-  List<String> _tokenList(String s) =>
-      unicodeTokenList(s, cjkBigrams: true, minLength: 2);
+  List<String> _tokenList(String s) => unicodeTokenList(
+        s,
+        cjkBigrams: true,
+        minLength: 2,
+        preserveUnderscore: true,
+      );
 
-  Set<String> _tokens(String s) =>
-      unicodeTokenSet(s, cjkBigrams: true, minLength: 2);
+  Set<String> _tokens(String s) => unicodeTokenSet(
+        s,
+        cjkBigrams: true,
+        minLength: 2,
+        preserveUnderscore: true,
+      );
 
   /// R3 — satu lompatan: entitas = token langka korpus (df ≤ 3, len ≥ 4);
   /// fakta terhubung yang belum jadi hit diberi skor 0.3 × (entitas
