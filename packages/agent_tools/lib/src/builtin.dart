@@ -18,6 +18,7 @@ import 'archive_tool.dart';
 import 'verify_tool.dart';
 import 'sandbox.dart';
 import 'readability.dart';
+import 'text_decoding.dart';
 import 'browser_tool.dart';
 import 'skill_bundle.dart';
 import 'skill_loader.dart';
@@ -889,7 +890,7 @@ class WebFetchTool implements Tool {
       }
 
       final contentType = response.headers['content-type'] ?? '';
-      var text = response.body;
+      var text = decodeHttpResponse(response);
       // Strip crude HTML tags for readability.
       if (contentType.contains('html')) {
         text = _stripHtml(text);

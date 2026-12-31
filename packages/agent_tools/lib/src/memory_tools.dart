@@ -207,24 +207,105 @@ class MemoryUpdateTool implements Tool {
         isError: true,
       );
     }
-    await store.upsertFact(
-      Fact(
-        id: id,
-        text: text,
-        kind: (args['kind'] as String?) ?? 'fact',
-        importance: (args['importance'] as num?)?.toDouble() ?? 0.5,
-        sourceSession: ctx.session.id,
-        ownerKey: ctx.session.userKey,
-        createdAt: DateTime.now().toUtc(),
-        provenance: Provenance.agent,
-        confidence: 0.3,
-        ttlDays: 14,
-        state: 'pending',
-      ),
-    );
-    final effective = store is MemoryFactDeleter
-        ? await (store as MemoryFactDeleter).factById(id)
-        : null;
+    final ownerKey = ctx.session.userKey.trim();
+    final deleter = store is MemoryFactDeleter ? store : null;
+    if (deleter == null || ownerKey.isEmpty) {
+      return const ToolResult(
+        callId: '',
+        content: 'store memori tidak mendukung edit terverifikasi',
+        isError: true,
+      );
+    }
+    final Fact existing;
+    try {
+      final found = await deleter.factById(id);
+      if (found == null) {
+        return const ToolResult(
+          callId: '',
+          content: 'fakta tidak ditemukan; ambil ulang id dari memory_search',
+          isError: true,
+        );
+      }
+      existing = found;
+    } catch (e) {
+      return ToolResult(
+        callId: '',
+        content: 'lookup gagal: $e',
+        isError: true,
+      );
+    }
+    final currentOwner = existing.ownerKey?.trim() ?? '';
+    if (currentOwner.isEmpty || currentOwner != ownerKey) {
+      return const ToolResult(
+        callId: '',
+        content: 'fakta bukan milik sesi ini atau memerlukan owner eksplisit',
+        isError: true,
+      );
+    }
+    final editor = store is MemoryFactEditor ? store : null;
+    if (editor != null) {
+      try {
+        final edited = await editor.editFact(
+          id,
+          text: text,
+          ownerKey: currentOwner,
+          kind: args['kind'] as String?,
+          importance: (args['importance'] as num?)?.toDouble(),
+        );
+        final saved = edited ? await deleter.factById(id) : null;
+        if (saved == null || saved.state != 'pending') {
+          return ToolResult(
+            callId: '',
+            content: 'Edit tidak terverifikasi; fakta $id belum berubah.',
+            isError: true,
+          );
+        }
+        final changedFromPrevious =
+            saved.text.trim() != existing.text.trim();
+        final differsFromInput = saved.text.trim() != text.trim();
+        if (!changedFromPrevious && differsFromInput) {
+          return ToolResult(
+            callId: '',
+            content: 'Edit tidak terverifikasi; fakta $id belum berubah.',
+            isError: true,
+          );
+        }
+        return ToolResult(
+          callId: '',
+          content: 'Fakta $id diperbarui sebagai kandidat untuk ditinjau.',
+        );
+      } catch (e) {
+        return ToolResult(
+          callId: '',
+          content: 'edit gagal: $e',
+          isError: true,
+        );
+      }
+    }
+    try {
+      await store.upsertFact(
+        Fact(
+          id: id,
+          text: text,
+          kind: (args['kind'] as String?) ?? 'fact',
+          importance: (args['importance'] as num?)?.toDouble() ?? 0.5,
+          sourceSession: ctx.session.id,
+          ownerKey: currentOwner,
+          createdAt: DateTime.now().toUtc(),
+          provenance: Provenance.agent,
+          confidence: 0.3,
+          ttlDays: 14,
+          state: 'pending',
+        ),
+      );
+    } catch (e) {
+      return ToolResult(
+        callId: '',
+        content: 'edit gagal: $e',
+        isError: true,
+      );
+    }
+    final effective = await deleter.factById(id);
     final retargeted = effective == null ||
         effective.text.trim() != text.trim();
     return ToolResult(

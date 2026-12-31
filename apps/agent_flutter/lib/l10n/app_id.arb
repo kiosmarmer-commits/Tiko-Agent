@@ -1405,6 +1405,13 @@
     }
   },
   "memoryReviewNotFound": "Memori tidak ditemukan atau sudah berubah.",
+  "editMemoryTooltip": "Edit memori",
+  "editMemoryTitle": "Edit fakta memori",
+  "editMemoryText": "Teks fakta",
+  "memoryOwnerLabel": "Owner (wajib untuk fakta legacy)",
+  "memoryEditSuccess": "Perubahan tersimpan sebagai kandidat; tinjau sebelum dipakai.",
+  "memoryEditInvalid": "Teks tidak boleh kosong; owner wajib untuk fakta legacy.",
+  "memoryEditNotFound": "Memori tidak ditemukan atau owner tidak cocok.",
   "memoryPendingStatus": "Menunggu tinjau",
   "memoryRejectedStatus": "Ditolak",
   "noSnapshot": "Belum ada snapshot — tekan refresh.",

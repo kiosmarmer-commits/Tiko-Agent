@@ -1742,6 +1742,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryReviewNotFound => 'Memory not found or already changed.';
 
   @override
+  String get editMemoryTooltip => 'Edit memory';
+
+  @override
+  String get editMemoryTitle => 'Edit memory fact';
+
+  @override
+  String get editMemoryText => 'Fact text';
+
+  @override
+  String get memoryOwnerLabel => 'Owner (required for legacy facts)';
+
+  @override
+  String get memoryEditSuccess =>
+      'Changes saved as a candidate; review before use.';
+
+  @override
+  String get memoryEditInvalid =>
+      'Text must not be empty; owner is required for legacy facts.';
+
+  @override
+  String get memoryEditNotFound => 'Memory not found or owner mismatch.';
+
+  @override
   String get memoryPendingStatus => 'Pending review';
 
   @override

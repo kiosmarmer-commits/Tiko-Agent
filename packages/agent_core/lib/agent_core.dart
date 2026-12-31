@@ -3,6 +3,8 @@ library;
 
 export 'src/interfaces.dart';
 export 'src/models.dart';
+export 'src/unicode_text.dart';
+export 'src/http_text_decoding.dart';
 export 'src/egress_policy.dart';
 export 'src/error_classifier.dart';
 export 'src/empty_response_guard.dart';

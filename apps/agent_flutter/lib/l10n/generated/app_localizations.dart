@@ -2965,6 +2965,48 @@ abstract class AppLocalizations {
   /// **'Memori tidak ditemukan atau sudah berubah.'**
   String get memoryReviewNotFound;
 
+  /// No description provided for @editMemoryTooltip.
+  ///
+  /// In id, this message translates to:
+  /// **'Edit memori'**
+  String get editMemoryTooltip;
+
+  /// No description provided for @editMemoryTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Edit fakta memori'**
+  String get editMemoryTitle;
+
+  /// No description provided for @editMemoryText.
+  ///
+  /// In id, this message translates to:
+  /// **'Teks fakta'**
+  String get editMemoryText;
+
+  /// No description provided for @memoryOwnerLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Owner (wajib untuk fakta legacy)'**
+  String get memoryOwnerLabel;
+
+  /// No description provided for @memoryEditSuccess.
+  ///
+  /// In id, this message translates to:
+  /// **'Perubahan tersimpan sebagai kandidat; tinjau sebelum dipakai.'**
+  String get memoryEditSuccess;
+
+  /// No description provided for @memoryEditInvalid.
+  ///
+  /// In id, this message translates to:
+  /// **'Teks tidak boleh kosong; owner wajib untuk fakta legacy.'**
+  String get memoryEditInvalid;
+
+  /// No description provided for @memoryEditNotFound.
+  ///
+  /// In id, this message translates to:
+  /// **'Memori tidak ditemukan atau owner tidak cocok.'**
+  String get memoryEditNotFound;
+
   /// No description provided for @memoryPendingStatus.
   ///
   /// In id, this message translates to:

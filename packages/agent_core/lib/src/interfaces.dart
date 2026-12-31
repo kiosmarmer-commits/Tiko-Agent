@@ -286,10 +286,21 @@ abstract interface class MemoryFactReview {
   });
 }
 
+abstract interface class MemoryFactEditor {
+  Future<bool> editFact(
+    String id, {
+    required String text,
+    String? ownerKey,
+    String? kind,
+    double? importance,
+  });
+}
+
 /// Vector index (brute-force first, sqlite-vec later).
 abstract class VectorIndex {
   Future<void> upsert(String id, List<double> v, Map<String, Object?> meta);
   Future<List<VectorHit>> topK(List<double> q, int k);
+  Future<void> remove(String id) async {}
 }
 
 /// Gateway for inbound/outbound messages.

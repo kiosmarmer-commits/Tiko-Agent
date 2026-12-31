@@ -4329,6 +4329,7 @@ class TikoRuntime {
       'confidence': fact.confidence,
       'ttl_days': fact.ttlDays,
       'state': fact.state,
+      'owner_key': fact.ownerKey,
     }).toList(growable: false);
   }
 
@@ -4611,18 +4612,94 @@ class TikoRuntime {
     return false;
   }
 
-  Future<bool> reviewMemory(String id, String decision) async {
+  Future<bool> reviewMemory(
+    String id,
+    String decision, {
+    String? ownerKey,
+  }) async {
     if (id.isEmpty || id.length > 128 || id.contains('\u0000')) return false;
     if (decision != 'approve' && decision != 'reject') {
       throw ArgumentError.value(decision, 'decision', 'decision must be approve or reject');
     }
+    final requestedOwner = ownerKey?.trim();
+    if (ownerKey != null && (requestedOwner == null || requestedOwner.isEmpty)) {
+      throw ArgumentError.value(ownerKey, 'ownerKey', 'owner must not be empty');
+    }
     final base = _baseMemory;
     final store = base is SafeMemoryStore ? base.inner : base;
     if (store is! MemoryFactReview) return false;
+    final deleter = store is MemoryFactDeleter ? store : null;
+    if (deleter != null) {
+      final existing = await deleter.factById(id);
+      if (existing == null) return false;
+      final currentOwner = existing.ownerKey?.trim();
+      if (currentOwner != null &&
+          currentOwner.isNotEmpty &&
+          requestedOwner != null &&
+          requestedOwner != currentOwner) {
+        throw StateError('owner fakta tidak cocok');
+      }
+      if ((currentOwner == null || currentOwner.isEmpty) &&
+          decision == 'approve') {
+        if (requestedOwner == null || requestedOwner.isEmpty) {
+          throw StateError(
+            'fakta legacy memerlukan owner eksplisit sebelum disetujui',
+          );
+        }
+        final editor = base is MemoryFactEditor
+            ? base
+            : store is MemoryFactEditor
+                ? store
+                : null;
+        if (editor == null ||
+            !await editor.editFact(
+              id,
+              text: existing.text,
+              ownerKey: requestedOwner,
+            )) {
+          return false;
+        }
+      }
+    }
     return (store as MemoryFactReview).reviewFact(
       id,
       state: decision == 'approve' ? 'active' : 'rejected',
       provenance: decision == 'approve' ? Provenance.user : null,
+    );
+  }
+
+  Future<bool> editMemory(
+    String id, {
+    required String text,
+    String? ownerKey,
+  }) async {
+    if (id.isEmpty || id.length > 128 || id.contains('\u0000')) return false;
+    validateMemoryFactText(text);
+    final requestedOwner = ownerKey?.trim();
+    if (ownerKey != null && (requestedOwner == null || requestedOwner.isEmpty)) {
+      throw ArgumentError.value(ownerKey, 'ownerKey', 'owner must not be empty');
+    }
+    final base = _baseMemory;
+    final deleter = base is MemoryFactDeleter ? base : null;
+    final editor = base is MemoryFactEditor ? base : null;
+    if (deleter == null || editor == null) return false;
+    final existing = await deleter.factById(id);
+    if (existing == null) return false;
+    final currentOwner = existing.ownerKey?.trim();
+    if (currentOwner == null || currentOwner.isEmpty) {
+      if (requestedOwner == null || requestedOwner.isEmpty) {
+        throw StateError('owner eksplisit diperlukan untuk fakta legacy');
+      }
+    } else if (requestedOwner != null && requestedOwner != currentOwner) {
+      throw StateError('owner fakta tidak cocok');
+    }
+    final effectiveOwner = currentOwner == null || currentOwner.isEmpty
+        ? requestedOwner
+        : currentOwner;
+    return editor.editFact(
+      id,
+      text: text,
+      ownerKey: effectiveOwner,
     );
   }
 

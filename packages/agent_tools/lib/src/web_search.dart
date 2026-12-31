@@ -9,6 +9,7 @@ import 'package:http/io_client.dart' as io;
 import 'egress.dart';
 import 'specter_lite.dart';
 import 'ssrf.dart';
+import 'text_decoding.dart';
 
 /// web_search via multiple providers with fallback chain (AGD-04 §7).
 /// Supports: SearXNG, Tavily, DDGS (DuckDuckGo Instant Answer), DDG HTML
@@ -551,7 +552,9 @@ class WebSearchTool implements Tool {
               pageBlocks.add('[${c['n']}] HTTP ${page.statusCode}');
               continue;
             }
-            final text = _extractMainText(page.body);
+            final text = _extractMainText(
+              decodeHttpResponse(page, html: true),
+            );
             final snippet = text.length > fetchMaxChars
                 ? '${text.substring(0, fetchMaxChars)}…'
                 : text;
@@ -860,7 +863,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    return _hitsFromBrightData(jsonDecode(res.body));
+    return _hitsFromBrightData(jsonDecode(decodeHttpResponse(res)));
   }
 
   /// Parser BrightData SERP — dipisah agar testable tanpa HTTP.
@@ -926,7 +929,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    return _hitsFromApify(jsonDecode(res.body));
+    return _hitsFromApify(jsonDecode(decodeHttpResponse(res)));
   }
 
   /// Parser dataset Apify — dipisah agar testable tanpa HTTP. Mendukung
@@ -996,7 +999,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -1049,7 +1052,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -1088,7 +1091,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFromDDGS(json);
   }
 
@@ -1131,7 +1134,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    return _hitsFromDdgHtml(res.body);
+    return _hitsFromDdgHtml(decodeHttpResponse(res));
   }
 
   /// Parser DDG HTML — dipisah agar testable tanpa HTTP.
@@ -1212,7 +1215,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    return _hitsFromDdgLite(res.body);
+    return _hitsFromDdgLite(decodeHttpResponse(res));
   }
 
   /// Parser DDG Lite — dipisah agar testable tanpa HTTP. Struktur: tabel
@@ -1299,10 +1302,10 @@ class WebSearchTool implements Tool {
       );
     }
     try {
-      final hits = _hitsFromDdgJsJson(jsonDecode(res.body));
-      return hits.isNotEmpty ? hits : _hitsFromDdgHtml(res.body);
+      final hits = _hitsFromDdgJsJson(jsonDecode(decodeHttpResponse(res)));
+      return hits.isNotEmpty ? hits : _hitsFromDdgHtml(decodeHttpResponse(res));
     } on FormatException {
-      return _hitsFromDdgHtml(res.body);
+      return _hitsFromDdgHtml(decodeHttpResponse(res));
     }
   }
 
@@ -1381,7 +1384,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     final queryMap = json['query'];
     final search = queryMap is Map ? queryMap['search'] : null;
     if (search is! List) return const [];
@@ -1435,7 +1438,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     final raw =
         json['results'] ?? json['result'] ?? json['docs'] ?? json['data'];
     if (raw is! List) return const [];
@@ -1518,7 +1521,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     final search =
         ((json['query'] as Map<String, dynamic>?)?['search'] as List?)
             ?.cast<Map<String, dynamic>>() ??
@@ -1577,7 +1580,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     final results =
         (json['results'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final hits = <({String title, String url, String content})>[];
@@ -1653,7 +1656,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    return _hitsFromArxiv(res.body);
+    return _hitsFromArxiv(decodeHttpResponse(res));
   }
 
   /// Parser Atom arXiv — dipisah agar testable tanpa HTTP.
@@ -1718,7 +1721,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -1764,7 +1767,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -1810,7 +1813,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -1859,7 +1862,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     final rawResults = json['results'] ?? json['data'];
     if (rawResults is! List<dynamic>) return const [];
     return [
@@ -1925,7 +1928,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -1971,7 +1974,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -2017,7 +2020,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -2063,7 +2066,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 
@@ -2109,7 +2112,7 @@ class WebSearchTool implements Tool {
         statusCode: res.statusCode,
       );
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponse(res)) as Map<String, dynamic>;
     return _hitsFrom(json);
   }
 

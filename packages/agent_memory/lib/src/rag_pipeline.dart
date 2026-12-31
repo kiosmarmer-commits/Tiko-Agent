@@ -163,13 +163,14 @@ class QueryExpander {
   List<String> expand(String query) {
     final variants = <String>[query.trim()];
     final words =
-        query
-            .toLowerCase()
-            .split(RegExp(r'[^a-z0-9]+'))
-            .where((w) => w.length > 2 && !_stopwords.contains(w))
+        unicodeTokenList(query, cjkBigrams: true, minLength: 3)
+            .where((w) => !_stopwords.contains(w))
             .toSet()
             .toList()
-          ..sort((a, b) => b.length.compareTo(a.length));
+          ..sort((a, b) {
+            final byLength = b.length.compareTo(a.length);
+            return byLength != 0 ? byLength : a.compareTo(b);
+          });
     final keywordVariant = words.join(' ');
     if (keywordVariant.isNotEmpty &&
         !variants.contains(keywordVariant) &&
@@ -674,17 +675,9 @@ class RagPipeline {
   }
 
   static double _lexicalOverlap(String query, String text) {
-    final q = query
-        .toLowerCase()
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((t) => t.isNotEmpty)
-        .toSet();
+    final q = unicodeTokenSet(query, cjkBigrams: true);
     if (q.isEmpty) return 0;
-    final t = text
-        .toLowerCase()
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((t) => t.isNotEmpty)
-        .toSet();
+    final t = unicodeTokenSet(text, cjkBigrams: true);
     if (t.isEmpty) return 0;
     return q.where((w) => t.contains(w)).length / q.length;
   }

@@ -1747,6 +1747,30 @@ class AppLocalizationsId extends AppLocalizations {
       'Memori tidak ditemukan atau sudah berubah.';
 
   @override
+  String get editMemoryTooltip => 'Edit memori';
+
+  @override
+  String get editMemoryTitle => 'Edit fakta memori';
+
+  @override
+  String get editMemoryText => 'Teks fakta';
+
+  @override
+  String get memoryOwnerLabel => 'Owner (wajib untuk fakta legacy)';
+
+  @override
+  String get memoryEditSuccess =>
+      'Perubahan tersimpan sebagai kandidat; tinjau sebelum dipakai.';
+
+  @override
+  String get memoryEditInvalid =>
+      'Teks tidak boleh kosong; owner wajib untuk fakta legacy.';
+
+  @override
+  String get memoryEditNotFound =>
+      'Memori tidak ditemukan atau owner tidak cocok.';
+
+  @override
   String get memoryPendingStatus => 'Menunggu tinjau';
 
   @override

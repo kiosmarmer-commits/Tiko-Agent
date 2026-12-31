@@ -13,7 +13,8 @@ class InMemoryStore
         MemoryStore,
         OwnerScopedMemoryStore,
         MemoryFactDeleter,
-        MemoryFactReview {
+        MemoryFactReview,
+        MemoryFactEditor {
   InMemoryStore({
     this.vectorIndex,
     this.embedder,
@@ -227,8 +228,59 @@ class InMemoryStore
   }
 
   @override
+  Future<bool> editFact(
+    String id, {
+    required String text,
+    String? ownerKey,
+    String? kind,
+    double? importance,
+  }) async {
+    final existing = facts[id];
+    if (existing == null) return false;
+    validateMemoryFactText(text);
+    final currentOwner = existing.ownerKey?.trim();
+    final requestedOwner = ownerKey?.trim();
+    if (currentOwner == null || currentOwner.isEmpty) {
+      if (requestedOwner == null || requestedOwner.isEmpty) return false;
+    } else if (requestedOwner != null && requestedOwner != currentOwner) {
+      return false;
+    }
+    final updated = Fact(
+      id: existing.id,
+      text: text,
+      kind: kind ?? existing.kind,
+      importance: importance ?? existing.importance,
+      sourceSession: existing.sourceSession,
+      ownerKey: currentOwner == null || currentOwner.isEmpty
+          ? requestedOwner
+          : currentOwner,
+      createdAt: existing.createdAt,
+      provenance: Provenance.agent,
+      confidence: existing.confidence.clamp(0.0, 0.3).toDouble(),
+      ttlDays: existing.ttlDays,
+      state: 'pending',
+      validFrom: existing.validFrom,
+      validUntil: existing.validUntil,
+    );
+    facts[id] = updated;
+    final index = vectorIndex;
+    if (index != null) await index.remove(id);
+    if (index != null && embedder != null) {
+      final vector = await embedder!(updated.text);
+      if (vector.isNotEmpty) {
+        await index.upsert(id, vector, {
+          'text': updated.text,
+          'owner_key': updated.ownerKey,
+        });
+      }
+    }
+    return true;
+  }
+
+  @override
   Future<void> deleteFact(String id) async {
     facts.remove(id);
+    await vectorIndex?.remove(id);
   }
 
   List<MemoryHit> _rrf(
@@ -304,14 +356,11 @@ class InMemoryStore
     return a;
   }
 
-  List<String> _tokenList(String s) => s
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^\w\s]', unicode: true), ' ')
-      .split(RegExp(r'\s+'))
-      .where((t) => t.length > 1)
-      .toList();
+  List<String> _tokenList(String s) =>
+      unicodeTokenList(s, cjkBigrams: true, minLength: 2);
 
-  Set<String> _tokens(String s) => _tokenList(s).toSet();
+  Set<String> _tokens(String s) =>
+      unicodeTokenSet(s, cjkBigrams: true, minLength: 2);
 
   /// R3 — satu lompatan: entitas = token langka korpus (df ≤ 3, len ≥ 4);
   /// fakta terhubung yang belum jadi hit diberi skor 0.3 × (entitas

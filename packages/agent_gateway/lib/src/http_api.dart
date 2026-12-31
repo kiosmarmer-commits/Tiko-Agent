@@ -82,6 +82,7 @@ class HttpApiServer {
     this.listMemories,
     this.deleteMemory,
     this.reviewMemory,
+    this.editMemory,
     this.webRoot,
     this.listSessions,
     this.sessionSearch,
@@ -396,6 +397,12 @@ class HttpApiServer {
   final Future<List<Map<String, dynamic>>> Function()? listMemories;
   final Future<bool> Function(String id)? deleteMemory;
   final Future<bool> Function(String id, {required bool approve})? reviewMemory;
+  final Future<bool> Function(
+    String id, {
+    required String text,
+    String? ownerKey,
+  })?
+      editMemory;
   final String? webRoot;
   final Future<List<Map<String, dynamic>>> Function()? listSessions;
 
@@ -3773,12 +3780,69 @@ class HttpApiServer {
           return;
         }
         final approve = decoded['approve'] as bool;
-        final ok = await reviewMemory!(id, approve: approve);
+        final bool ok;
+        try {
+          ok = await reviewMemory!(id, approve: approve);
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+          return;
+        }
         if (!ok) {
           _error(req, 404, 'not_found', 'memory not found');
           return;
         }
         _json(req, {'ok': true, 'id': id, 'approved': approve});
+      } else if (path.startsWith('/v1/memories/') && req.method == 'PATCH') {
+        final editor = editMemory;
+        if (editor == null) {
+          _error(req, 501, 'not_implemented', 'memory edit not configured');
+          return;
+        }
+        final id = path.substring('/v1/memories/'.length);
+        if (id.isEmpty || id.contains('/')) {
+          _error(req, 400, 'invalid_request', 'invalid memory id');
+          return;
+        }
+        Object? decoded;
+        try {
+          decoded = jsonDecode(
+            await utf8.decoder.bind(boundedRequestBody(req)).join(),
+          );
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        }
+        if (decoded is! Map || decoded['text'] is! String) {
+          _error(req, 400, 'invalid_request', 'body wajib {text: string}');
+          return;
+        }
+        final rawOwner = decoded['owner_key'];
+        if (rawOwner != null && rawOwner is! String) {
+          _error(req, 400, 'invalid_request', 'owner_key harus string');
+          return;
+        }
+        final bool ok;
+        try {
+          ok = await editor(
+            id,
+            text: decoded['text'] as String,
+            ownerKey: rawOwner as String?,
+          );
+        } on ArgumentError catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        } on StateError catch (e) {
+          _error(req, 409, 'conflict', '$e');
+          return;
+        }
+        if (!ok) {
+          _error(req, 404, 'not_found', 'memory not found');
+          return;
+        }
+        _json(req, {'ok': true, 'id': id});
       } else if (path.startsWith('/v1/memories/') && req.method == 'DELETE') {
         final id = path.substring('/v1/memories/'.length);
         final ok = await (deleteMemory?.call(id) ?? Future.value(false));

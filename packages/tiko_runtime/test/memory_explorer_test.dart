@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:agent_core/agent_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:tiko_runtime/tiko_runtime.dart';
@@ -111,6 +112,43 @@ mcp:
       () => rt.memoryExplorer.memoryLayerAdd(layer: 'semantic', text: '   '),
       throwsA(isA<ArgumentError>()),
     );
+  });
+
+  test('edit legacy menetapkan owner sebelum approval dan retrieval', () async {
+    await rt.memory.upsertFact(
+      const Fact(
+        id: 'legacy-fact',
+        text: 'fakta legacy Jepang',
+        ownerKey: null,
+        provenance: Provenance.agent,
+        state: 'pending',
+      ),
+    );
+
+    await expectLater(
+      rt.reviewMemory('legacy-fact', 'approve'),
+      throwsStateError,
+    );
+    expect(
+      await rt.editMemory(
+        'legacy-fact',
+        text: 'fakta legacy Jepang diperbarui',
+        ownerKey: 'user-1',
+      ),
+      isTrue,
+    );
+    expect(await rt.reviewMemory('legacy-fact', 'approve'), isTrue);
+
+    final listed = await rt.listMemories();
+    final fact = listed.singleWhere((item) => item['id'] == 'legacy-fact');
+    expect(fact['owner_key'], 'user-1');
+    expect(fact['state'], 'active');
+    final scoped = rt.memory as OwnerScopedMemoryStore;
+    final hits = await scoped.searchForOwner(
+      'Jepang',
+      ownerKey: 'user-1',
+    );
+    expect(hits.map((hit) => hit.id), contains('legacy-fact'));
   });
 
   test('rag: sumber kosong, ingest → dikelompokkan per dokumen', () async {

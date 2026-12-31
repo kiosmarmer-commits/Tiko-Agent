@@ -1501,6 +1501,8 @@ Future<void> main(List<String> args) async {
         deleteMemory: (id) => rt.deleteMemory(id),
         reviewMemory: (id, {required approve}) =>
             rt.reviewMemory(id, approve ? 'approve' : 'reject'),
+        editMemory: (id, {required text, ownerKey}) =>
+            rt.editMemory(id, text: text, ownerKey: ownerKey),
         doctorProvider: () async {
           final ownLock = await lock.read();
           final checks = await rt.doctor(

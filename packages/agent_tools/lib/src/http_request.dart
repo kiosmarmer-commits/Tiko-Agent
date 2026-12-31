@@ -6,6 +6,7 @@ import 'package:http/io_client.dart';
 
 import 'egress.dart';
 import 'ssrf.dart';
+import 'text_decoding.dart';
 
 /// http_request — high risk, domain allowlist + SSRF (AGD-03).
 class HttpRequestTool implements Tool {
@@ -222,7 +223,7 @@ class HttpRequestTool implements Tool {
           isError: true,
         );
       }
-      var content = response.body;
+      var content = decodeHttpResponse(response);
       if (content.length > 40000) content = '${content.substring(0, 40000)}…';
       // Taint is applied by host when wrapping; mark clearly
       return ToolResult(

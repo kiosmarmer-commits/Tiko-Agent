@@ -2486,6 +2486,20 @@ class _AgentAppState extends State<AgentApp> {
               return loc.memoryReviewFailed('$error');
             }
           },
+          onEdit: (id, {required text, ownerKey}) async {
+            try {
+              final edited = await repo.editMemory(
+                id,
+                text: text,
+                ownerKey: ownerKey,
+              );
+              if (!edited) return _locOf(context).memoryEditNotFound;
+              await refreshAdmin(force: true);
+              return null;
+            } catch (error) {
+              return _describeApiError(error);
+            }
+          },
           onSaveCurated: _saveCurated,
           onAddLayer: _addLayerEntry,
           onDeleteLayer: _deleteLayerEntry,
