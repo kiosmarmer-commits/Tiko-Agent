@@ -170,4 +170,44 @@ void main() {
       await split.stop();
     }
   });
+
+  test('stream=true mempertahankan Unicode CJK pada SSE', () async {
+    const answer = '日本 中国 한국어';
+    final unicode = HttpApiServer(
+      onMessage: (msg) async => answer,
+      onMessageWithProgress: (msg, progress) async {
+        progress({'type': 'chat.delta', 'text': answer});
+        return answer;
+      },
+      authToken: 'manager-token-0123456789abcdef',
+      port: 0,
+    );
+    await unicode.start();
+    try {
+      final client = HttpClient();
+      final req = await client.openUrl(
+        'POST',
+        Uri.parse(
+          'http://127.0.0.1:${unicode.boundPort}/v1/chat/completions',
+        ),
+      );
+      req.headers
+          .set('authorization', 'Bearer manager-token-0123456789abcdef');
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.add(utf8.encode(jsonEncode({
+        'messages': [
+          {'role': 'user', 'content': 'sapa'},
+        ],
+        'stream': true,
+      })));
+      final res = await req.close();
+      expect(res.headers.contentType?.charset, 'utf-8');
+      final raw = await res.transform(utf8.decoder).join();
+      expect(raw, contains(answer));
+      expect(raw, contains('[DONE]'));
+      client.close(force: true);
+    } finally {
+      await unicode.stop();
+    }
+  });
 }
