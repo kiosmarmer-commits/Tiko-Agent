@@ -278,6 +278,14 @@ abstract interface class MemoryFactDeleter {
   Future<void> deleteFact(String id);
 }
 
+abstract interface class MemoryFactReview {
+  Future<bool> reviewFact(
+    String id, {
+    required String state,
+    Provenance? provenance,
+  });
+}
+
 /// Vector index (brute-force first, sqlite-vec later).
 abstract class VectorIndex {
   Future<void> upsert(String id, List<double> v, Map<String, Object?> meta);

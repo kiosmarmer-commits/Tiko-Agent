@@ -13,12 +13,16 @@ void main() {
   late Map<String, dynamic> lastLayersFilter;
   late Map<String, dynamic> lastLayerAdd;
   late String? lastDeletedId;
+  late String? lastReviewedId;
+  late bool? lastReviewApproved;
 
   setUp(() async {
     lastCuratedPatch = {};
     lastLayersFilter = {};
     lastLayerAdd = {};
     lastDeletedId = null;
+    lastReviewedId = null;
+    lastReviewApproved = null;
     server = HttpApiServer(
       onMessage: (_) async => 'ok',
       authToken: 'manager-token-0123456789abcdef',
@@ -72,6 +76,11 @@ void main() {
       },
       memoryLayerDeleteProvider: (id) async {
         lastDeletedId = id;
+        return id == 'm1';
+      },
+      reviewMemory: (id, {required approve}) async {
+        lastReviewedId = id;
+        lastReviewApproved = approve;
         return id == 'm1';
       },
       memoryRagProvider: () async => {
@@ -202,6 +211,33 @@ void main() {
     expect(del['status'], 200);
     expect(lastDeletedId, 'm1');
     expect((await send('DELETE', '/v1/memory/layers/m-nope'))['status'], 404);
+  });
+
+  test('review memori: approve/reject, validasi body, dan daemon lama', () async {
+    final approved = await send('POST', '/v1/memories/m1/review',
+        body: {'approve': true});
+    expect(approved['status'], 200);
+    expect(approved['body']['approved'], isTrue);
+    expect(lastReviewedId, 'm1');
+    expect(lastReviewApproved, isTrue);
+
+    final rejected = await send('POST', '/v1/memories/m1/review',
+        body: {'approve': false});
+    expect(rejected['status'], 200);
+    expect(lastReviewApproved, isFalse);
+
+    expect(
+        (await send('POST', '/v1/memories/m1/review',
+            body: {'approve': 'yes'}))['status'],
+        400);
+    expect(
+        (await send('POST', '/v1/memories/missing/review',
+            body: {'approve': true}))['status'],
+        404);
+    expect(
+        (await send('POST', '/v1/memories/m1/review', target: bare,
+            body: {'approve': true}))['status'],
+        501);
   });
 
   test('rag: GET passthrough; bare daemon 501; method salah 404', () async {

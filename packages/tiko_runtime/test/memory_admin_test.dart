@@ -29,6 +29,29 @@ void main() {
         (await runtime.listMemories()).map((row) => row['id']),
         isNot(contains('admin-fact')),
       );
+
+      await runtime.memory.upsertFact(const Fact(
+        id: 'candidate-fact',
+        text: 'Candidate fact awaiting user review',
+        provenance: Provenance.agent,
+        state: 'pending',
+      ));
+      expect(await runtime.reviewMemory('candidate-fact', 'approve'), isTrue);
+      final approved = (await runtime.listMemories()).singleWhere(
+        (row) => row['id'] == 'candidate-fact',
+      );
+      expect(approved['state'], 'active');
+      expect(approved['provenance'], 'user');
+      expect(await runtime.reviewMemory('candidate-fact', 'reject'), isTrue);
+      final rejected = (await runtime.listMemories()).singleWhere(
+        (row) => row['id'] == 'candidate-fact',
+      );
+      expect(rejected['state'], 'rejected');
+      expect(await runtime.reviewMemory('missing-fact', 'approve'), isFalse);
+      await expectLater(
+        runtime.reviewMemory('candidate-fact', 'invalid'),
+        throwsArgumentError,
+      );
     } finally {
       await runtime.close();
       await temp.delete(recursive: true);

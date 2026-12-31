@@ -4611,6 +4611,21 @@ class TikoRuntime {
     return false;
   }
 
+  Future<bool> reviewMemory(String id, String decision) async {
+    if (id.isEmpty || id.length > 128 || id.contains('\u0000')) return false;
+    if (decision != 'approve' && decision != 'reject') {
+      throw ArgumentError.value(decision, 'decision', 'decision must be approve or reject');
+    }
+    final base = _baseMemory;
+    final store = base is SafeMemoryStore ? base.inner : base;
+    if (store is! MemoryFactReview) return false;
+    return store.reviewFact(
+      id,
+      state: decision == 'approve' ? 'active' : 'rejected',
+      provenance: decision == 'approve' ? Provenance.user : null,
+    );
+  }
+
   Future<DirectResult> direct(
     String command,
     List<String> args, {

@@ -81,6 +81,7 @@ class HttpApiServer {
     this.statusProvider,
     this.listMemories,
     this.deleteMemory,
+    this.reviewMemory,
     this.webRoot,
     this.listSessions,
     this.sessionSearch,
@@ -394,6 +395,7 @@ class HttpApiServer {
   final Map<String, Object?> Function()? statusProvider;
   final Future<List<Map<String, dynamic>>> Function()? listMemories;
   final Future<bool> Function(String id)? deleteMemory;
+  final Future<bool> Function(String id, {required bool approve})? reviewMemory;
   final String? webRoot;
   final Future<List<Map<String, dynamic>>> Function()? listSessions;
 
@@ -3742,6 +3744,41 @@ class HttpApiServer {
             await (listMemories?.call() ??
                 Future.value(<Map<String, dynamic>>[]));
         _json(req, {'memories': mems});
+      } else if (path.startsWith('/v1/memories/') &&
+          path.endsWith('/review') &&
+          req.method == 'POST') {
+        if (reviewMemory == null) {
+          _error(req, 501, 'not_implemented', 'memory review not configured');
+          return;
+        }
+        final id = path.substring(
+          '/v1/memories/'.length,
+          path.length - '/review'.length,
+        );
+        if (id.isEmpty || id.contains('/')) {
+          _error(req, 400, 'invalid_request', 'invalid memory id');
+          return;
+        }
+        Object? decoded;
+        try {
+          decoded = jsonDecode(
+            await utf8.decoder.bind(boundedRequestBody(req)).join(),
+          );
+        } on FormatException catch (e) {
+          _error(req, 400, 'invalid_request', '$e');
+          return;
+        }
+        if (decoded is! Map || decoded['approve'] is! bool) {
+          _error(req, 400, 'invalid_request', 'body wajib {approve: boolean}');
+          return;
+        }
+        final approve = decoded['approve'] as bool;
+        final ok = await reviewMemory!(id, approve: approve);
+        if (!ok) {
+          _error(req, 404, 'not_found', 'memory not found');
+          return;
+        }
+        _json(req, {'ok': true, 'id': id, 'approved': approve});
       } else if (path.startsWith('/v1/memories/') && req.method == 'DELETE') {
         final id = path.substring('/v1/memories/'.length);
         final ok = await (deleteMemory?.call(id) ?? Future.value(false));

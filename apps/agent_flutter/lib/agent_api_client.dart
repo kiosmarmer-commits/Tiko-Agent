@@ -1956,6 +1956,18 @@ class AgentApiClient {
     return json['deleted'] == true;
   }
 
+  Future<bool> reviewMemory(String id, {required bool approve}) async {
+    final safeId = Uri.encodeComponent(id);
+    final res = await _http.post(
+      _u('/v1/memories/$safeId/review'),
+      headers: _headers,
+      body: jsonEncode({'approve': approve}),
+    ).timeout(const Duration(seconds: 10));
+    if (res.statusCode >= 400) return false;
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    return json['ok'] == true;
+  }
+
   /// Memory Explorer (GUI-P1-12): isi kurasi MEMORY.md/USER.md + budget.
   Future<Map<String, dynamic>> memoryCurated() async {
     final res = await _http

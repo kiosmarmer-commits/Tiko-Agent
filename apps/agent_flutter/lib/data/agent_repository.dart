@@ -304,6 +304,7 @@ abstract class AgentRepository {
   Future<bool> unbindBot(String botId, String sessionId);
   Future<List<MemoryFact>> memories();
   Future<bool> deleteMemory(String id);
+  Future<bool> reviewMemory(String id, {required bool approve});
   Future<List<Map<String, dynamic>>> surfaces({String? sessionKey});
   Future<Map<String, dynamic>?> surface(String surfaceId);
   Future<bool> deleteSurface(String surfaceId);
@@ -1206,6 +1207,10 @@ class HttpAgentRepository implements AgentRepository {
 
   @override
   Future<bool> deleteMemory(String id) => _guard(() => _client.deleteMemory(id));
+
+  @override
+  Future<bool> reviewMemory(String id, {required bool approve}) =>
+      _guard(() => _client.reviewMemory(id, approve: approve));
 
   @override
   Future<List<Map<String, dynamic>>> surfaces({String? sessionKey}) =>

@@ -146,6 +146,7 @@ Source code dan test adalah bukti utama. Nama dokumen bernomor menjelaskan topik
 | 135 | [134-RUNBOOK-TROUBLESHOOTING-2026-12.md](134-RUNBOOK-TROUBLESHOOTING-2026-12.md) | RUNBOOK TROUBLESHOOTING |
 | 136 | [135-PROVIDER-ERROR-UX-2026-12.md](135-PROVIDER-ERROR-UX-2026-12.md) | PROVIDER ERROR UX |
 | 137 | [136-TOOL-CALLING-CONTRACT-2026-12-31.md](136-TOOL-CALLING-CONTRACT-2026-12-31.md) | TOOL CALLING CONTRACT |
+| 138 | [137-MEMORY-REVIEW-2026-12-31.md](137-MEMORY-REVIEW-2026-12-31.md) | MEMORY REVIEW |
 
 Dokumen pendukung tambahan: [audit/README.md](audit/README.md), [SDK OpenAPI](sdk/openapi.yaml), [INSTALL.md](../INSTALL.md), dan [arsip analisis paritas Hermes](HERMES-TOOLS-GAP-ANALYSIS-2026-11-20.md).
 
@@ -172,6 +173,7 @@ Status berikut hanya mencakup perubahan yang memiliki source dan/atau test pada 
 
 | Area | Status | Bukti dan batas |
 |---|---|---|
+| Kurasi kandidat memori dan verifikasi tulis | Implemented (source); CI/host validation required | `memory_add` memverifikasi ID kandidat, store menolak tulis invalid dengan error, dan endpoint/UI review menambah aksi Setujui/Tolak (docs/137). Kandidat lama yang sudah hilang tidak dipulihkan otomatis. |
 | A2UI host create/update, ownership, snapshot restart-safe | Implemented (Dart) | `apps/agentd/bin/agentd.dart`, `packages/tiko_runtime/lib/src/a2ui_bridge.dart`, `packages/agent_gateway/lib/src/http_api.dart`; test bridge dan HTTP surface. RPC arbitrer dua arah di luar kontrak A2UI yang didukung tetap tidak diimplementasikan. |
 | Kanban REST dan kontrol Flutter | Implemented (API/Dart); Flutter test lulus; QA perangkat host-only | Endpoint add/claim/complete/fail/delete, repository client, dan dialog `tasks_view.dart`; test mutasi REST dan full Flutter test lulus dengan Flutter 3.47.5. |
 | STT multi-provider dan inbound WhatsApp/Discord | Implemented | `SttClient.fromEnvironment`, injeksi transcriber host, unduhan media bounded, dan test provider/inbound. Native wake-word dan capture/playback host tetap terpisah. |

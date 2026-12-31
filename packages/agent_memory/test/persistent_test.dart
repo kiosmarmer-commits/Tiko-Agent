@@ -118,4 +118,41 @@ void main() {
     expect(await reloaded.loadMessages('team_alice'), isEmpty);
   });
 
+  test('review persists state and provenance without losing fact data', () async {
+    await store.upsertFact(const Fact(
+      id: 'review-me',
+      text: 'Candidate fact with valid-from metadata',
+      provenance: Provenance.agent,
+      state: 'pending',
+      ttlDays: 14,
+    ));
+
+    expect(await store.reviewFact(
+      'review-me',
+      state: 'active',
+      provenance: Provenance.user,
+    ), isTrue);
+    final reloaded = PersistentMemoryStore(dataDir: tmp.path);
+    final reviewed = await reloaded.factById('review-me');
+    expect(reviewed?.state, 'active');
+    expect(reviewed?.provenance, Provenance.user);
+    expect(reviewed?.ttlDays, 14);
+    expect(reviewed?.text, contains('valid-from'));
+  });
+
+  test('JSON backend accepts ordinary password mention but rejects credentials', () async {
+    await store.upsertFact(const Fact(
+      id: 'wifi-note',
+      text: 'saya lupa password wifi rumah',
+    ));
+    expect((await store.factById('wifi-note'))?.text, contains('password'));
+    await expectLater(
+      store.upsertFact(const Fact(
+        id: 'credential-note',
+        text: 'password: hunter2',
+      )),
+      throwsArgumentError,
+    );
+  });
+
 }

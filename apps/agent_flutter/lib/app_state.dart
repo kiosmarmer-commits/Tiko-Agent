@@ -2475,6 +2475,17 @@ class _AgentAppState extends State<AgentApp> {
               }
             }
           },
+          onReview: (id, approve) async {
+            final loc = _locOf(context);
+            try {
+              final reviewed = await repo.reviewMemory(id, approve: approve);
+              if (!reviewed) return loc.memoryReviewNotFound;
+              await refreshAdmin(force: true);
+              return null;
+            } catch (error) {
+              return loc.memoryReviewFailed('$error');
+            }
+          },
           onSaveCurated: _saveCurated,
           onAddLayer: _addLayerEntry,
           onDeleteLayer: _deleteLayerEntry,

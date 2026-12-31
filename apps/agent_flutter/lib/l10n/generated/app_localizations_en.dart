@@ -1728,6 +1728,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'This fact will be removed from Tiko\'s storage.';
 
   @override
+  String get rejectMemory => 'Reject';
+
+  @override
+  String get memoryReviewSuccess => 'Memory review decision saved.';
+
+  @override
+  String memoryReviewFailed(String error) {
+    return 'Failed to review memory: $error';
+  }
+
+  @override
+  String get memoryReviewNotFound => 'Memory not found or already changed.';
+
+  @override
+  String get memoryPendingStatus => 'Pending review';
+
+  @override
+  String get memoryRejectedStatus => 'Rejected';
+
+  @override
   String get noSnapshot => 'No snapshot yet — press refresh.';
 
   @override
