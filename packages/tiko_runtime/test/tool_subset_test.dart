@@ -100,6 +100,30 @@ void main() {
     expect(ctx.tools, hasLength(21));
   });
 
+  test('needTools false tetap mengirim tools & tool inti', () async {
+    final registry = ToolRegistry()
+      ..registerAll([
+        for (var i = 0; i < 30; i++)
+          _FakeTool('tool_${i.toString().padLeft(2, '0')}'),
+        _FakeTool('tool_search'),
+        _FakeTool('calc'),
+        _FakeTool('memory_add'),
+      ]);
+    final ctx = await RuntimeContext(registry, memory: InMemoryStore()).build(
+      session,
+      const InboundMessage(
+        channel: 'cli',
+        userKey: 'tester',
+        sessionKey: 'subset-test',
+        text: 'halo',
+      ),
+      RouteDecision(llm: MockLlmProvider(), needTools: false),
+    );
+
+    // route.needTools=false TIDAK boleh meniadakan tools; tool inti selalu ada.
+    expect(ctx.tools.map((t) => t.name), containsAll(['calc', 'memory_add', 'tool_search']));
+  });
+
   test('toolFilter di bawah threshold tidak mengaktifkan subset', () async {
     final ctx = await RuntimeContext(
       bigRegistry,

@@ -494,25 +494,28 @@ class RuntimeContext extends ContextBuilder {
     final ctx = await super.build(session, m, route);
     final filter = toolFilter;
     final extraSpecs = extraTools.map((t) => t.spec).toList();
-    final allSpecs = !route.needTools
-        ? const <ToolSpec>[]
-        : () {
-            final base = filter == null
-                ? registry.specs.toList()
-                : registry.specs
-                    .where((s) => filter.contains(s.name))
-                    .toList();
-            // Tool extra host selalu ikut (injeksi eksplisit, bypass filter);
-            // tanpa duplikat bila kebetulan bernama sama dengan registry.
-            base.addAll(extraSpecs
-                .where((s) => !base.any((r) => r.name == s.name)));
-            // Batch D (docs/54): kompresi deskripsi deterministik (opt-in,
-            // `agent.tool_desc_max_chars`) — nama, schema, dan risk utuh.
-            final cap = toolDescMaxChars;
-            return cap > 0
-                ? [for (final s in base) s.shortened(maxChars: cap)]
-                : base;
-          }();
+    // Tools SELALU tersedia untuk model. route.needTools TIDAK boleh
+    // meniadakan daftar tool: bila false, model menerima tools kosong dan
+    // tidak pernah bisa memanggil tool apa pun (calc, memory_add, dsb.).
+    // route.needTools tetap dipakai untuk routing/tier provider, bukan untuk
+    // menentukan ketersediaan tool.
+    final allSpecs = () {
+      final base = filter == null
+          ? registry.specs.toList()
+          : registry.specs
+              .where((s) => filter.contains(s.name))
+              .toList();
+      // Tool extra host selalu ikut (injeksi eksplisit, bypass filter);
+      // tanpa duplikat bila kebetulan bernama sama dengan registry.
+      base.addAll(extraSpecs
+          .where((s) => !base.any((r) => r.name == s.name)));
+      // Batch D (docs/54): kompresi deskripsi deterministik (opt-in,
+      // `agent.tool_desc_max_chars`) — nama, schema, dan risk utuh.
+      final cap = toolDescMaxChars;
+      return cap > 0
+          ? [for (final s in base) s.shortened(maxChars: cap)]
+          : base;
+    }();
     final (specs, subsetActive) = _applySubset(allSpecs, m.text);
     onToolSubsetTelemetry?.call(subsetActive, specs.length, allSpecs.length);
     final persona = personaPrompt;
@@ -619,10 +622,19 @@ class RuntimeContext extends ContextBuilder {
     final k = toolSubsetK.clamp(1, specs.length).toInt();
     var ranked = rankToolSpecs(specs, text, k: k);
     if (ranked.isEmpty) ranked = specs.take(k).toList();
-    final search = specs.where((s) => s.name == 'tool_search').toList();
+    // Tool inti selalu disertakan agar fungsi penting tetap callable walau
+    // peranking subset tidak memilihnya untuk permintaan tertentu.
+    const coreNames = {
+      'tool_search',
+      'calc',
+      'memory_add',
+      'memory_search',
+      'web_search',
+    };
+    final core = specs.where((s) => coreNames.contains(s.name)).toList();
     final out = <ToolSpec>[];
     final seen = <String>{};
-    for (final s in [...search, ...ranked]) {
+    for (final s in [...core, ...ranked]) {
       if (seen.add(s.name)) out.add(s);
     }
     return (out, true);

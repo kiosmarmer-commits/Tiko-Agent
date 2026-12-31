@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Tools selalu tersedia untuk model di setiap turn chat** — sebelumnya ketika router memutuskan `needTools = false`, daftar tools dikirim **kosong** ke model sehingga AI sama sekali tidak bisa menggunakan tool (calc, memory_add, web_search, dsb.) dan hanya bisa menjawab teks. Kini tools selalu disertakan (subset relevansi tetap membatasi jumlahnya), dan tool inti (`tool_search`, `calc`, `memory_add`, `memory_search`, `web_search`) selalu ikut dalam subset. Termasuk test regresi.
+
 - **System prompt kini menginstruksikan penggunaan tool memori** — model tetap mengklaim tidak bisa menyimpan memori meski tool terdaftar; system prompt kini secara eksplisit memerintahkan `memory_add` saat user meminta mengingat/menyimpan informasi, sehingga perilaku model tidak lagi bergantung pada interpretasi deskripsi tool semata.
 
 - **Deskripsi tool memori diperjelas** — `memory_add` kini secara eksplisit mewajibkan pemanggilan saat user meminta mengingat/menyimpan informasi. Fungsi memori (`memory_search`, `memory_add`, `memory_update`) memang sudah terdaftar dan aktif di runtime; perubahan ini memastikan model benar-benar menggunakannya daripada mengklaim tidak bisa menyimpan memori.
