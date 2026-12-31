@@ -506,7 +506,7 @@ class PersistentMemoryStore
       validUntil: existing.validUntil,
     );
     final index = vectorIndex;
-    if (index != null) await index.remove(id);
+    if (index is VectorIndexRemover) await index.remove(id);
     _vectors.remove(id);
     facts[id] = updated;
     fts.upsert(id, updated.text);
@@ -524,7 +524,8 @@ class PersistentMemoryStore
     if (facts.remove(id) == null) return false;
     fts.remove(id);
     _vectors.remove(id);
-    await vectorIndex?.remove(id);
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) await index.remove(id);
     await fts.save();
     await _saveFacts();
     return true;

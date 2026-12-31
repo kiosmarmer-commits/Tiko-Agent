@@ -6,7 +6,7 @@ import 'native_blas.dart';
 
 /// Brute-force cosine VectorIndex (DEC-05, TASK-04-03).
 /// Suitable for ≤ ~50k vectors on typical devices.
-class BruteForceVectorIndex implements VectorIndex {
+class BruteForceVectorIndex implements VectorIndex, VectorIndexRemover {
   final Map<String, _Entry> _data = {};
 
   int get length => _data.length;

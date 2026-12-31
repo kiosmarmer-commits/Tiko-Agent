@@ -2487,17 +2487,18 @@ class _AgentAppState extends State<AgentApp> {
             }
           },
           onEdit: (id, {required text, ownerKey}) async {
+            final loc = _locOf(context);
             try {
               final edited = await repo.editMemory(
                 id,
                 text: text,
                 ownerKey: ownerKey,
               );
-              if (!edited) return _locOf(context).memoryEditNotFound;
+              if (!edited) return loc.memoryEditNotFound;
               await refreshAdmin(force: true);
               return null;
             } catch (error) {
-              return _describeApiError(error);
+              return describeApiError(loc, error);
             }
           },
           onSaveCurated: _saveCurated,

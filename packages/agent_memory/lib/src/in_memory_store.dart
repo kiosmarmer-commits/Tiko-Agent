@@ -264,7 +264,7 @@ class InMemoryStore
     );
     facts[id] = updated;
     final index = vectorIndex;
-    if (index != null) await index.remove(id);
+    if (index is VectorIndexRemover) await index.remove(id);
     if (index != null && embedder != null) {
       final vector = await embedder!(updated.text);
       if (vector.isNotEmpty) {
@@ -280,7 +280,8 @@ class InMemoryStore
   @override
   Future<void> deleteFact(String id) async {
     facts.remove(id);
-    await vectorIndex?.remove(id);
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) await index.remove(id);
   }
 
   List<MemoryHit> _rrf(

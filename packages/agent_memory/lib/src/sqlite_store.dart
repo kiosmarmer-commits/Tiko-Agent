@@ -681,7 +681,8 @@ class SqliteMemoryStore
         // best-effort: facts remains authoritative when FTS5 is unavailable.
       }
     }
-    if (vectorIndex != null) await vectorIndex!.remove(id);
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) await index.remove(id);
     try {
       db.execute('DELETE FROM embeddings WHERE id = ?', [id]);
     } catch (_) {
@@ -732,7 +733,8 @@ class SqliteMemoryStore
     } catch (_) {
       // best-effort: tabel embeddings mungkin belum ada di db lama
     }
-    await vectorIndex?.remove(id);
+    final index = vectorIndex;
+    if (index is VectorIndexRemover) await index.remove(id);
     return true;
   }
 

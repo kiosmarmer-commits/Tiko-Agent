@@ -7,7 +7,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Vector index backed by embeddings table; tries sqlite-vec extension.
-class SqliteVecIndex implements VectorIndex {
+class SqliteVecIndex implements VectorIndex, VectorIndexRemover {
   SqliteVecIndex(this.db, {this.extensionPath});
 
   final Database db;

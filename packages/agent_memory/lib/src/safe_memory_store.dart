@@ -163,8 +163,12 @@ class SafeMemoryStore
     String? kind,
     double? importance,
   }) {
-    final MemoryFactEditor? editable =
-        inner is MemoryFactEditor ? inner : null;
+    final MemoryFactEditor? editable;
+    if (inner is MemoryFactEditor) {
+      editable = inner;
+    } else {
+      editable = null;
+    }
     if (editable == null) return Future.value(false);
     final redacted = _redactor.redact(text);
     final safeText = sanitizer.toolResult(

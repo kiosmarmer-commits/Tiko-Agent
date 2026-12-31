@@ -300,7 +300,10 @@ abstract interface class MemoryFactEditor {
 abstract class VectorIndex {
   Future<void> upsert(String id, List<double> v, Map<String, Object?> meta);
   Future<List<VectorHit>> topK(List<double> q, int k);
-  Future<void> remove(String id) async {}
+}
+
+abstract interface class VectorIndexRemover {
+  Future<void> remove(String id);
 }
 
 /// Gateway for inbound/outbound messages.

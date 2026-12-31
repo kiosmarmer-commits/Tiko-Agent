@@ -208,8 +208,12 @@ class MemoryUpdateTool implements Tool {
       );
     }
     final ownerKey = ctx.session.userKey.trim();
-    final MemoryFactDeleter? deleter =
-        store is MemoryFactDeleter ? store : null;
+    final MemoryFactDeleter? deleter;
+    if (store is MemoryFactDeleter) {
+      deleter = store;
+    } else {
+      deleter = null;
+    }
     if (deleter == null || ownerKey.isEmpty) {
       return const ToolResult(
         callId: '',
@@ -243,8 +247,12 @@ class MemoryUpdateTool implements Tool {
         isError: true,
       );
     }
-    final MemoryFactEditor? editor =
-        store is MemoryFactEditor ? store : null;
+    final MemoryFactEditor? editor;
+    if (store is MemoryFactEditor) {
+      editor = store;
+    } else {
+      editor = null;
+    }
     if (editor != null) {
       try {
         final edited = await editor.editFact(
