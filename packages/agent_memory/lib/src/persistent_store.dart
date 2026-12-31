@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import 'fts_index.dart';
+import 'memory_validation.dart';
 
 int _tmpSeq = 0;
 

@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart' hide Session;
 import 'package:uuid/uuid.dart';
 
 import 'drift_schema.dart';
+import 'memory_validation.dart';
 import 'sqlite_loader.dart';
 import 'sqlite_vec_index.dart';
 import 'vector_index.dart';

@@ -147,7 +147,7 @@ class SafeMemoryStore
   }) {
     final reviewable = inner;
     if (reviewable is! MemoryFactReview) return Future.value(false);
-    return reviewable.reviewFact(
+    return (reviewable as MemoryFactReview).reviewFact(
       id,
       state: state,
       provenance: provenance,

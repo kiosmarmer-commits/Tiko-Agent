@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:agent_core/agent_core.dart';
 import 'package:uuid/uuid.dart';
 
+import 'memory_validation.dart';
+
 /// In-memory MemoryStore with simple token FTS + optional embeddings (M2 foundation).
 ///
 /// Production path will swap to drift + SQLite FTS5 (see schema.sql).

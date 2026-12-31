@@ -4619,7 +4619,7 @@ class TikoRuntime {
     final base = _baseMemory;
     final store = base is SafeMemoryStore ? base.inner : base;
     if (store is! MemoryFactReview) return false;
-    return store.reviewFact(
+    return (store as MemoryFactReview).reviewFact(
       id,
       state: decision == 'approve' ? 'active' : 'rejected',
       provenance: decision == 'approve' ? Provenance.user : null,
