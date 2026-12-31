@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Deskripsi tool memori diperjelas** — `memory_add` kini secara eksplisit mewajibkan pemanggilan saat user meminta mengingat/menyimpan informasi. Fungsi memori (`memory_search`, `memory_add`, `memory_update`) memang sudah terdaftar dan aktif di runtime; perubahan ini memastikan model benar-benar menggunakannya daripada mengklaim tidak bisa menyimpan memori.
+
 - **Banner error provider lebih ringkas dan selalu bisa ditutup** — error JSON mentah yang sangat panjang kini diringkas (ekstrak `error.message` + potong panjang), area teks dibatasi tinggi dengan scroll internal, dan tombol tutup ditambahkan di pojok banner agar selalu terlihat dan bisa di-scroll/ditutup.
 
 - **Tool `calc` kini diwajibkan untuk SEMUA aritmetika** — deskripsi tool sebelumnya hanya mewajibkan pemakaian untuk aritmetika non-trivial, sehingga model wajar menjawab `1+1` langsung tanpa tool. Deskripsi kini melarang jawaban hitungan mental untuk semua perhitungan, termasuk yang terlihat sederhana.

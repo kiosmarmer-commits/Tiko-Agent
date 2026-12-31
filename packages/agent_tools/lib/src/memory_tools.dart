@@ -83,7 +83,7 @@ class MemoryAddTool implements Tool {
   ToolSpec get spec => const ToolSpec(
     name: 'memory_add',
     description:
-        'Simpan catatan kandidat (maks 300 karakter, tanpa rahasia). Hanya fakta yang benar-benar berasal dari pesan user dan dikonfirmasi eksplisit yang dapat menjadi memori tepercaya.',
+        'Simpan catatan ke memori jangka panjang (maks 300 karakter, tanpa rahasia). WAJIB dipanggil saat user meminta mengingat atau menyimpan informasi — simpan ringkasan fakta/preferensi dari pesan user. Hanya fakta yang benar-benar berasal dari pesan user dan dikonfirmasi eksplisit yang dapat menjadi memori tepercaya.',
     inputSchema: {
       'type': 'object',
       'properties': {
