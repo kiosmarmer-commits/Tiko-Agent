@@ -24,7 +24,7 @@ final RegExp _memoryAcknowledgementStart = RegExp(
   caseSensitive: false,
 );
 final RegExp _memoryAcknowledgementVerb = RegExp(
-  r'\b(?:mencatat|menyimpan|mengingat|dicatat|disimpan|tersimpan)\b',
+  r'\b(?:mencatat|menyimpan|mengingat|simpan|catat|ingat|dicatat|disimpan|tersimpan)\b',
   caseSensitive: false,
 );
 
