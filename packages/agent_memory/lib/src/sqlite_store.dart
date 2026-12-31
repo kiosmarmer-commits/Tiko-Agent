@@ -682,7 +682,9 @@ class SqliteMemoryStore
       }
     }
     final index = vectorIndex;
-    if (index is VectorIndexRemover) await index.remove(id);
+    if (index is VectorIndexRemover) {
+      await (index as VectorIndexRemover).remove(id);
+    }
     try {
       db.execute('DELETE FROM embeddings WHERE id = ?', [id]);
     } catch (_) {
@@ -734,7 +736,9 @@ class SqliteMemoryStore
       // best-effort: tabel embeddings mungkin belum ada di db lama
     }
     final index = vectorIndex;
-    if (index is VectorIndexRemover) await index.remove(id);
+    if (index is VectorIndexRemover) {
+      await (index as VectorIndexRemover).remove(id);
+    }
     return true;
   }
 

@@ -165,7 +165,7 @@ class SafeMemoryStore
   }) {
     final MemoryFactEditor? editable;
     if (inner is MemoryFactEditor) {
-      editable = inner;
+      editable = inner as MemoryFactEditor;
     } else {
       editable = null;
     }

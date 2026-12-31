@@ -4630,7 +4630,7 @@ class TikoRuntime {
     if (store is! MemoryFactReview) return false;
     final MemoryFactDeleter? deleter;
     if (store is MemoryFactDeleter) {
-      deleter = store;
+      deleter = store as MemoryFactDeleter;
     } else {
       deleter = null;
     }
@@ -4653,9 +4653,9 @@ class TikoRuntime {
         }
         final MemoryFactEditor? editor;
         if (base is MemoryFactEditor) {
-          editor = base;
+          editor = base as MemoryFactEditor;
         } else if (store is MemoryFactEditor) {
-          editor = store;
+          editor = store as MemoryFactEditor;
         } else {
           editor = null;
         }
@@ -4690,13 +4690,13 @@ class TikoRuntime {
     final base = _baseMemory;
     final MemoryFactDeleter? deleter;
     if (base is MemoryFactDeleter) {
-      deleter = base;
+      deleter = base as MemoryFactDeleter;
     } else {
       deleter = null;
     }
     final MemoryFactEditor? editor;
     if (base is MemoryFactEditor) {
-      editor = base;
+      editor = base as MemoryFactEditor;
     } else {
       editor = null;
     }

@@ -210,7 +210,7 @@ class MemoryUpdateTool implements Tool {
     final ownerKey = ctx.session.userKey.trim();
     final MemoryFactDeleter? deleter;
     if (store is MemoryFactDeleter) {
-      deleter = store;
+      deleter = store as MemoryFactDeleter;
     } else {
       deleter = null;
     }
@@ -249,7 +249,7 @@ class MemoryUpdateTool implements Tool {
     }
     final MemoryFactEditor? editor;
     if (store is MemoryFactEditor) {
-      editor = store;
+      editor = store as MemoryFactEditor;
     } else {
       editor = null;
     }
