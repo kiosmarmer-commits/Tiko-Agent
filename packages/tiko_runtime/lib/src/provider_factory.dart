@@ -726,13 +726,14 @@ class _ConfiguredProvider implements LlmProvider {
 
 class _ConfiguredModelDiscoveryProvider extends _ConfiguredProvider
     implements ModelDiscovery {
-  _ConfiguredModelDiscoveryProvider(LlmProvider inner, Capabilities capabilities)
-      : super(inner, capabilities);
+  _ConfiguredModelDiscoveryProvider(super.inner, super.capabilities);
 
   @override
   Future<List<String>> discoverModels() {
     final discovery = inner;
-    if (discovery is ModelDiscovery) return discovery.discoverModels();
+    if (discovery is ModelDiscovery) {
+      return (discovery as ModelDiscovery).discoverModels();
+    }
     return Future.value(const <String>[]);
   }
 }

@@ -1,7 +1,8 @@
 import 'package:agent_core/agent_core.dart';
+import 'package:agent_providers/agent_providers.dart';
 import 'package:test/test.dart';
 
-class _ParallelProvider implements LlmProvider {
+class _ParallelProvider extends LlmProvider {
   @override
   String get id => 'parallel';
   @override
@@ -33,7 +34,7 @@ class _Executor implements ToolExecutor {
       ToolResult(callId: call.id, content: 'ok-${call.name}');
 }
 
-class _LoopBatchProvider implements LlmProvider {
+class _LoopBatchProvider extends LlmProvider {
   @override
   String get id => 'loop-batch';
   @override

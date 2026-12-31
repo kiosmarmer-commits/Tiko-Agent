@@ -60,13 +60,16 @@ void main() {
     late Directory logs;
     setUp(() {
       logs = Directory('${tmp.path}/logs')..createSync();
+      final now = DateTime.now().toUtc();
+      String at(int daysAgo) =>
+          now.subtract(Duration(days: daysAgo)).toIso8601String();
       File('${logs.path}/app.log').writeAsStringSync(
-        '2026-12-01T10:00:00Z INFO mulai\n'
-        '2026-12-01T10:01:00Z ERROR gagal koneksi\n'
-        '2026-12-01T10:02:00Z WARN lambat\n'
-        '2026-12-01T10:03:00Z DEBUG detail\n'
+        '${at(1)} INFO mulai\n'
+        '${at(1)} ERROR gagal koneksi\n'
+        '${at(1)} WARN lambat\n'
+        '${at(1)} DEBUG detail\n'
         '  continuation tanpa timestamp\n'
-        '2001-01-01T00:00:00Z ERROR lama sekali\n',
+        '${at(60)} ERROR lama sekali\n',
       );
     });
 

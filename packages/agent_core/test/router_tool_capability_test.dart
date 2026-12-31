@@ -1,7 +1,7 @@
 import 'package:agent_core/agent_core.dart';
 import 'package:test/test.dart';
 
-class _Provider implements LlmProvider {
+class _Provider extends LlmProvider {
   _Provider(this.id, this.toolCalling);
   @override
   final String id;

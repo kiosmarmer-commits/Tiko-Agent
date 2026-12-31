@@ -2,7 +2,7 @@ import 'package:agent_core/agent_core.dart';
 import 'package:agent_providers/agent_providers.dart';
 import 'package:test/test.dart';
 
-class _NonToolProvider implements LlmProvider {
+class _NonToolProvider extends LlmProvider {
   @override
   String get id => 'plain';
   @override
