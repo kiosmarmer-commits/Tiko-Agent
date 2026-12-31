@@ -13,6 +13,8 @@ wajib.
 
 ### Fixed
 
+- **Mojibake Unicode pada respons provider/Flutter dan isi memori**: respons HTTP kini didecode dari byte dengan header charset yang salah tetap mempertahankan UTF-8 pada provider dan klien Flutter. Permintaan simpan hasil tidak lagi menyimpan perintah user mentah; jawaban final menjadi kandidat `pending/agent` untuk review, sedangkan pernyataan faktual/preferensi diekstrak tanpa prefix perintah.
+
 - **Retrieval Unicode/CJK dan kurasi edit memori**: tokenizer bersama mendukung teks Japanese, Chinese, Korean, dan aksara non-Latin pada store, layered memory, pager, RAG, dan reranker; fallback SQLite kini juga berjalan saat FTS5 kosong. Tool HTTP menangani UTF-8 serta label Latin-1/ASCII yang salah, sementara charset legacy lain tetap tidak diklaim. Memory Explorer dapat mengedit fakta melalui API dengan sanitasi, status `pending`, pembaruan FTS/vektor, dan penegakan owner untuk fakta legacy.
 
 - **Kontrak tool calling provider diperbaiki menyeluruh** — adapter OpenAI-compatible sekarang mengirim `tools`/`tool_choice` dan mempertahankan `tool_call_id`/`name` pada tool result melalui serializer bersama, termasuk OpenRouter, Mistral, MiniMax, dan adapter clone. `tool_search` memuat schema yang ditemukan ke request berikutnya dengan menghormati tool filter, parallel tool calls dikembalikan sebagai satu batch yang berkorelasi, provider non-tool tidak menerima schema maupun riwayat tool, dan kegagalan simpan memori eksplisit kini tercatat di log daemon.

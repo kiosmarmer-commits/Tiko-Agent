@@ -413,12 +413,12 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
     captureRateLimit(response.headers);
     if (response.statusCode >= 400) {
       yield LlmError(
-        'HTTP ${response.statusCode}: ${response.body}',
+        'HTTP ${response.statusCode}: ${decodeHttpResponseText(response.bodyBytes, response.headers)}',
         code: '${response.statusCode}',
       );
       return;
     }
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final json = jsonDecode(decodeHttpResponseText(response.bodyBytes, response.headers)) as Map<String, dynamic>;
     final choices = json['choices'] as List<dynamic>?;
     if (choices == null || choices.isEmpty) {
       yield const LlmDone();
@@ -484,7 +484,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
           .get(Uri.parse('$base/models'), headers: await headersFor(key))
           .timeout(requestTimeout ?? const Duration(seconds: 30));
       if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>?;
       if (data == null) return const [];
       return [
@@ -513,7 +513,7 @@ class OpenAiCompatProvider implements LlmProvider, ModelDiscovery {
         body: jsonEncode({'model': model, 'input': text}),
       );
       if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>?;
       if (data == null || data.isEmpty) return const [];
       final emb = (data.first as Map)['embedding'] as List<dynamic>?;

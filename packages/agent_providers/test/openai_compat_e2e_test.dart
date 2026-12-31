@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:agent_core/agent_core.dart';
 import 'package:agent_providers/agent_providers.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 /// E2E test of [OpenAiCompatProvider] against a mock OpenAI-compatible
@@ -119,6 +121,41 @@ void main() {
     final usage = events.whereType<LlmUsage>().toList();
     expect(usage, hasLength(1));
     expect(usage.single.usage.total, 8);
+  });
+
+  test('non-streaming UTF-8 text survives an incorrect Latin-1 header', () async {
+    final client = MockClient((request) async => http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'role': 'assistant',
+                  'content': 'Nama resmi: Republik Rakyat Tiongkok (中国)',
+                },
+                'finish_reason': 'stop',
+              },
+            ],
+          })),
+          200,
+          headers: {'content-type': 'application/json; charset=ISO-8859-1'},
+        ));
+    final provider = OpenAiCompatProvider(
+      id: 'mock-openai',
+      baseUrl: 'http://127.0.0.1/v1',
+      model: 'mock-model',
+      httpClient: client,
+    );
+
+    final events = await provider
+        .chat(const ChatRequest(
+          messages: [ChatMessage(role: 'user', content: 'ping')],
+          stream: false,
+        ))
+        .toList();
+
+    final text = events.whereType<LlmTextDelta>().map((e) => e.delta).join();
+    expect(text, contains('Republik Rakyat Tiongkok (中国)'));
+    expect(text, isNot(contains('å')));
   });
 
   test('streaming completion accumulates deltas, usage and done', () async {

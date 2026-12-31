@@ -43,6 +43,18 @@ void main() {
     expect(result.content, contains('Gagal menyimpan kandidat memori'));
   });
 
+  test('memory_add rejects a user command instead of storing it as a fact',
+      () async {
+    final store = _MemoryStore();
+    final result = await MemoryAddTool(store).run(
+      {'text': 'Informasi tentang Jepang akan dicari dan disimpan.'},
+      context,
+    );
+
+    expect(result.isError, isTrue);
+    expect(store.fact, isNull);
+  });
+
   test('memory_search wraps and neutralizes untrusted stored text', () async {
     final store = _MemoryStore()
       ..hits = const [

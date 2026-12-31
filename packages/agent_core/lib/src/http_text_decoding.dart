@@ -1,5 +1,14 @@
 import 'dart:convert';
 
+String decodeHttpResponseText(
+  List<int> bytes,
+  Map<String, String> headers,
+) =>
+    decodeHttpText(
+      bytes,
+      contentType: headers['content-type'] ?? headers['Content-Type'],
+    );
+
 String decodeHttpText(
   List<int> bytes, {
   String? contentType,

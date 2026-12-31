@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:agent_core/agent_core.dart';
 import 'package:http/http.dart' as http;
 
 /// Ollama embeddings helper for memory vectors.
@@ -25,7 +26,7 @@ class OllamaEmbedder {
           )
           .timeout(const Duration(seconds: 30));
       if (res.statusCode >= 400) return const [];
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final emb = json['embedding'] as List<dynamic>?;
       if (emb == null) return const [];
       return emb.map((e) => (e as num).toDouble()).toList();

@@ -99,14 +99,14 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
 
       if (res.statusCode >= 400) {
         yield LlmError(
-          'OpenRouter HTTP ${res.statusCode}: ${res.body}',
+          'OpenRouter HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
       }
 
       // Parse streaming response (Server-Sent Events)
-      final lines = res.body.split('\n');
+      final lines = decodeHttpResponseText(res.bodyBytes, res.headers).split('\n');
       // Tool call streaming datang terfragmen antar chunk (id/name di chunk
       // pertama, arguments terpotong di chunk berikutnya); dikumpulkan per
       // index lalu di-emit utuh sebelum LlmDone.
@@ -212,7 +212,7 @@ class OpenRouterProvider implements LlmProvider, ModelDiscovery {
         throw Exception('OpenRouter models API error: ${res.statusCode}');
       }
 
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>? ?? [];
       return data
           .map((m) => (m as Map<String, dynamic>)['id'] as String)

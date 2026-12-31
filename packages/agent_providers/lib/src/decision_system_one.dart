@@ -57,9 +57,9 @@ class SystemOneDecisionProvider implements DecisionProvider {
           .timeout(const Duration(seconds: 30));
 
       if (res.statusCode >= 400) {
-        throw StateError('SystemOne HTTP ${res.statusCode}: ${res.body}');
+        throw StateError('SystemOne HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}');
       }
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       return DecisionResult.fromJson(json);
     } finally {
       if (httpClient == null) client.close();

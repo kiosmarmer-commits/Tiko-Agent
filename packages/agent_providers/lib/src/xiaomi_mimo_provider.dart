@@ -69,7 +69,7 @@ class XiaomiMimoProvider implements LlmProvider {
 
       if (res.statusCode >= 400) {
         yield LlmError(
-          'Xiaomi MiMo HTTP ${res.statusCode}: ${res.body}',
+          'Xiaomi MiMo HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
@@ -77,7 +77,7 @@ class XiaomiMimoProvider implements LlmProvider {
 
       // Parse streaming response
       final toolBuf = <int, _ToolCallBuffer>{};
-      final lines = res.body.split('\n');
+      final lines = decodeHttpResponseText(res.bodyBytes, res.headers).split('\n');
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
         if (line.startsWith('data: ')) {

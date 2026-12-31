@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:agent_core/agent_core.dart' as core;
 import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -56,19 +57,19 @@ class AgentApiClient {
   Future<Map<String, dynamic>> status() async {
     final res = await _http.get(_u('/v1/status'), headers: _headers);
     _throwIf(res, 'status');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> capabilities() async {
     final res = await _http.get(_u('/v1/capabilities'), headers: _headers);
     _throwIf(res, 'capabilities');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<List<Map<String, dynamic>>> doctor() async {
     final res = await _http.get(_u('/v1/doctor'), headers: _headers);
     _throwIf(res, 'doctor');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['checks'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -76,7 +77,7 @@ class AgentApiClient {
   Future<List<Map<String, dynamic>>> listSessions() async {
     final res = await _http.get(_u('/v1/sessions'), headers: _headers);
     _throwIf(res, 'sessions');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['sessions'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -91,7 +92,7 @@ class AgentApiClient {
         .get(_u('/v1/sessions/search?q=$q&limit=$limit'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'session search');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['hits'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -109,7 +110,7 @@ class AgentApiClient {
             headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'session messages');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['messages'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -120,7 +121,7 @@ class AgentApiClient {
         .delete(_u('/v1/sessions/$safeId'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['deleted'] == true;
   }
 
@@ -131,7 +132,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'title': title}))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -153,7 +154,7 @@ class AgentApiClient {
             }))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -166,7 +167,7 @@ class AgentApiClient {
                 {'ids': [for (final id in sessionIds) id]}))
         .timeout(const Duration(seconds: 20));
     _throwIf(res, 'bulk delete sessions');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return (json['deleted'] as num?)?.toInt() ?? 0;
   }
 
@@ -177,7 +178,7 @@ class AgentApiClient {
         .post(_u('/v1/sessions/$safeId/duplicate'), headers: _headers)
         .timeout(const Duration(seconds: 20));
     if (res.statusCode >= 400) return null;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final s = json['session'];
     if (s is! Map) return null;
     return SessionSummary.fromMap(Map<String, dynamic>.from(s));
@@ -190,7 +191,7 @@ class AgentApiClient {
         .get(_u('/v1/sessions/$safeId/export?format=$format'), headers: _headers)
         .timeout(const Duration(seconds: 20));
     _throwIf(res, 'export session');
-    return res.body;
+    return core.decodeHttpResponseText(res.bodyBytes, res.headers);
   }
 
   /// GUI-P4: kompaksi manual sesi (paritas `/compact` TUI).
@@ -200,14 +201,14 @@ class AgentApiClient {
         .post(_u('/v1/sessions/$safeId/compact'), headers: _headers)
         .timeout(const Duration(seconds: 60));
     _throwIf(res, 'compact session');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// GUI-P4: status ESTOP runtime.
   Future<Map<String, dynamic>> fetchEstop() async {
     final res = await _http.get(_u('/v1/estop'), headers: _headers);
     _throwIf(res, 'estop');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// GUI-P4: engage (engaged=true, reason wajib) atau release ESTOP.
@@ -225,7 +226,7 @@ class AgentApiClient {
             }))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'estop set');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// GUI-P4: laporan insight pemakaian (paritas `/insights [days]` TUI).
@@ -234,7 +235,7 @@ class AgentApiClient {
         .get(_u('/v1/insights?days=$days'), headers: _headers)
         .timeout(const Duration(seconds: 20));
     _throwIf(res, 'insights');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// docs/77 — daftar lesson refleksi (`GET /v1/lessons`, paritas
@@ -243,7 +244,7 @@ class AgentApiClient {
   Future<List<Map<String, dynamic>>> listLessons() async {
     final res = await _http.get(_u('/v1/lessons'), headers: _headers);
     _throwIf(res, 'lessons');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['lessons'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -261,14 +262,14 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'lessons distill');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Riset otomatis (Fase D): daftar run.
   Future<List<Map<String, dynamic>>> fetchResearchRuns() async {
     final res = await _http.get(_u('/v1/research/runs'), headers: _headers);
     _throwIf(res, 'research runs');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['runs'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -281,7 +282,7 @@ class AgentApiClient {
         .timeout(const Duration(seconds: 20));
     if (res.statusCode == 404) return null;
     _throwIf(res, 'research run');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Riset otomatis: mulai run baru ({question, max_concurrency?}).
@@ -291,14 +292,14 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'research start');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Tim bot (Fase C): daftar tim.
   Future<List<Map<String, dynamic>>> fetchTeams() async {
     final res = await _http.get(_u('/v1/teams'), headers: _headers);
     _throwIf(res, 'teams');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['teams'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -309,7 +310,7 @@ class AgentApiClient {
         .post(_u('/v1/teams'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     if (res.statusCode >= 400) return null;
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Tim bot: perbarui tim; null bila tidak ditemukan.
@@ -322,7 +323,7 @@ class AgentApiClient {
         .put(_u('/v1/teams/$safeId'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     if (res.statusCode >= 400) return null;
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Tim bot: hapus tim; false bila tidak ditemukan.
@@ -332,7 +333,7 @@ class AgentApiClient {
         .delete(_u('/v1/teams/$safeId'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['deleted'] == true;
   }
 
@@ -342,7 +343,7 @@ class AgentApiClient {
         .post(_u('/v1/teams/run'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'team run');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// A2UI (F14): katalog komponen UI yang diizinkan runtime.
@@ -350,13 +351,13 @@ class AgentApiClient {
     final res =
         await _http.get(_u('/v1/surfaces/catalogs'), headers: _headers);
     _throwIf(res, 'surface catalogs');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<List<Map<String, dynamic>>> listApprovals() async {
     final res = await _http.get(_u('/v1/approvals'), headers: _headers);
     _throwIf(res, 'approvals');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['approvals'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -369,14 +370,14 @@ class AgentApiClient {
       body: jsonEncode({'approve': approve, 'actor': 'flutter'}),
     );
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
   Future<List<Map<String, dynamic>>> listEvents() async {
     final res = await _http.get(_u('/v1/events'), headers: _headers);
     _throwIf(res, 'events');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['events'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -385,7 +386,7 @@ class AgentApiClient {
   Future<List<Map<String, dynamic>>> listTasks() async {
     final res = await _http.get(_u('/v1/tasks'), headers: _headers);
     _throwIf(res, 'tasks');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['tasks'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -397,7 +398,7 @@ class AgentApiClient {
       body: jsonEncode({'title': title, 'created_by': 'flutter'}),
     );
     _throwIf(res, 'add task');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return Map<String, dynamic>.from(json['task'] as Map);
   }
 
@@ -419,7 +420,7 @@ class AgentApiClient {
       }),
     );
     _throwIf(res, 'task $action');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return Map<String, dynamic>.from(json['task'] as Map);
   }
 
@@ -429,7 +430,7 @@ class AgentApiClient {
       headers: _headers,
     );
     _throwIf(res, 'delete task');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -437,7 +438,7 @@ class AgentApiClient {
   Future<List<Map<String, dynamic>>> listLogs() async {
     final res = await _http.get(_u('/v1/logs'), headers: _headers);
     _throwIf(res, 'logs');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['logs'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -449,7 +450,7 @@ class AgentApiClient {
         .get(_u('/v1/logs/$safeName'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'log content');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Skills listing (GUI-P1-03). Backend mengembalikan `{'error': ...}`
@@ -458,7 +459,7 @@ class AgentApiClient {
   Future<List<Map<String, dynamic>>> listSkills() async {
     final res = await _http.get(_u('/v1/skills'), headers: _headers);
     _throwIf(res, 'skills');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'skills');
     final list = json['skills'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -476,7 +477,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'positive': positive}))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'session feedback');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'session feedback');
     return json;
   }
@@ -488,7 +489,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'positive': positive}))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'skill feedback');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'skill feedback');
     return json;
   }
@@ -499,7 +500,7 @@ class AgentApiClient {
         .post(_u('/v1/skills/$safeSlug/evaluate'), headers: _headers)
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'skill evaluate');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'skill evaluate');
     return json;
   }
@@ -510,7 +511,7 @@ class AgentApiClient {
         .post(_u('/v1/skills/$safeSlug/approve'), headers: _headers)
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'skill approve');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'skill approve');
     return json;
   }
@@ -521,7 +522,7 @@ class AgentApiClient {
         .post(_u('/v1/skills/$safeSlug/rollback'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'skill rollback');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'skill rollback');
     return json;
   }
@@ -537,7 +538,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'tools': tools}))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'skill tools');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'skill tools');
     return json;
   }
@@ -553,7 +554,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'listing draft');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'listing draft');
     return json;
   }
@@ -564,7 +565,7 @@ class AgentApiClient {
         .get(_u('/v1/skills/$safeSlug/history'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'skill history');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     _throwPayloadError(json, 'skill history');
     final list = json['history'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -586,7 +587,7 @@ class AgentApiClient {
         .get(_u('/v1/providers'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'providers');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Live model discovery (Hermes-parity) untuk satu provider terkonfigurasi.
@@ -596,7 +597,7 @@ class AgentApiClient {
             headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'models');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Katalog model SEMUA provider terkonfigurasi sekaligus (GUI).
@@ -605,7 +606,7 @@ class AgentApiClient {
         .get(_u('/v1/providers/models'), headers: _headers)
         .timeout(const Duration(seconds: 20));
     _throwIf(res, 'all provider models');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> pullProviderModel(
@@ -620,7 +621,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(minutes: 11));
     _throwIf(res, 'pull provider model');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// [providerArg] adalah id provider atau `default` (lepas override);
@@ -641,7 +642,7 @@ class AgentApiClient {
             }))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -654,7 +655,7 @@ class AgentApiClient {
         .get(_u('/v1/providers/config'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'provider config');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> upsertProviderConfig(
@@ -665,7 +666,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'upsert provider');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> setDefaultProvider(String id) async {
@@ -674,7 +675,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'id': id}))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'set default provider');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<List<Map<String, dynamic>>> fetchProviderRevisions() async {
@@ -682,7 +683,7 @@ class AgentApiClient {
         .get(_u('/v1/providers/config/revisions'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'provider revisions');
-    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    final decoded = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return [
       for (final e in (decoded['revisions'] as List? ?? const []))
         if (e is Map) Map<String, dynamic>.from(e),
@@ -695,7 +696,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'revision': revision}))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'rollback provider config');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> deleteProviderConfig(String id) async {
@@ -704,7 +705,7 @@ class AgentApiClient {
             headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'delete provider');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> testProviderConnection(
@@ -715,7 +716,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 20));
     _throwIf(res, 'test provider');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> fetchProviderPresets() async {
@@ -723,7 +724,7 @@ class AgentApiClient {
         .get(_u('/v1/providers/presets'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'provider presets');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Hot-reload provider config (GUI-P3): rebuild provider + router tanpa
@@ -733,7 +734,7 @@ class AgentApiClient {
         .post(_u('/v1/providers/config/reload'), headers: _headers)
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'reload providers');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// MCP config wizard (GUI-P1): snapshot config `mcp.servers`, upsert/
@@ -743,7 +744,7 @@ class AgentApiClient {
         .get(_u('/v1/mcp/config'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'mcp config');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Health server MCP (docs/115, read-only): status loader per server.
@@ -752,7 +753,7 @@ class AgentApiClient {
         .get(_u('/v1/mcp/health'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'mcp health');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> upsertMcpServer(Map<String, dynamic> body) async {
@@ -760,7 +761,7 @@ class AgentApiClient {
         .post(_u('/v1/mcp/config'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'upsert mcp server');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> deleteMcpServer(String id) async {
@@ -769,7 +770,7 @@ class AgentApiClient {
             headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'delete mcp server');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> setMcpServerEnabled(String id, bool enabled) async {
@@ -779,7 +780,7 @@ class AgentApiClient {
             body: jsonEncode({'enabled': enabled}))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'toggle mcp server');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Papan swarm (Mission Control lintas proses): snapshot run orkestra
@@ -790,7 +791,7 @@ class AgentApiClient {
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 404) return null;
     _throwIf(res, 'swarm snapshot');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// MCP marketplace: cari server di registry resmi (read-only).
@@ -809,7 +810,7 @@ class AgentApiClient {
             '${Uri(queryParameters: qp).query}'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'mcp registry search');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// MCP marketplace: preview snippet config untuk satu server registry.
@@ -820,7 +821,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'mcp registry preview');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> setToolEnabled(String tool, bool enabled) async {
@@ -830,7 +831,7 @@ class AgentApiClient {
             body: jsonEncode({'tool': tool, 'enabled': enabled}))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'toggle tool');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Smart-home (F6, docs/15 §7): daftar provider terkonfigurasi.
@@ -840,7 +841,7 @@ class AgentApiClient {
         .get(_u('/v1/smart-home'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'smart-home');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Daftar perangkat ternormalisasi; [provider] opsional untuk filter.
@@ -854,7 +855,7 @@ class AgentApiClient {
         .get(uri, headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'smart-home devices');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Eksekusi perintah perangkat (endpoint mutasi ber-token; approval gate
@@ -876,7 +877,7 @@ class AgentApiClient {
         // sebelum pengguna sempat menyetujui dari Approval Center.
         .timeout(const Duration(seconds: 130));
     _throwIf(res, 'smart-home execute');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> fetchSmartHomeAutomations() async {
@@ -884,7 +885,7 @@ class AgentApiClient {
         .get(_u('/v1/smart-home/automations'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'smart-home automations');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> createSmartHomeAutomation(
@@ -898,7 +899,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'create smart-home automation');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>?> updateSmartHomeAutomation(
@@ -914,7 +915,7 @@ class AgentApiClient {
         .timeout(const Duration(seconds: 15));
     if (res.statusCode == 404) return null;
     _throwIf(res, 'update smart-home automation');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<bool> deleteSmartHomeAutomation(String id) async {
@@ -925,7 +926,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'delete smart-home automation');
-    return jsonDecode(res.body)['deleted'] == true;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers))['deleted'] == true;
   }
 
   Future<bool> runSmartHomeAutomation(String id) async {
@@ -937,7 +938,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 130));
     _throwIf(res, 'run smart-home automation');
-    return jsonDecode(res.body)['ok'] == true;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers))['ok'] == true;
   }
 
   Future<Map<String, dynamic>> fetchSmartHomeAutomationRuns() async {
@@ -945,7 +946,7 @@ class AgentApiClient {
         .get(_u('/v1/smart-home/automations/runs'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'smart-home automation runs');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> fetchChannels() async {
@@ -953,7 +954,7 @@ class AgentApiClient {
         .get(_u('/v1/channels'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'channels');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Form kredensial channel (GUI-P2): simpan env var channel ke
@@ -968,7 +969,7 @@ class AgentApiClient {
             body: jsonEncode(values))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'set channel env');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Backup/export settings (GUI-P2): snapshot config tanpa nilai secret.
@@ -977,7 +978,7 @@ class AgentApiClient {
         .post(_u('/v1/backup/export'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'backup export');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Daftar backup config + data tersedia (GUI-P4 lanjutan):
@@ -987,7 +988,7 @@ class AgentApiClient {
         .get(_u('/v1/backup/list'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'backup list');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Restore/import backup config (GUI-P4 lanjutan): validasi fail-closed
@@ -1007,7 +1008,7 @@ class AgentApiClient {
             }))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'backup restore');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Backup data pengguna (GUI-P4 lanjutan): snapshot sesi + memori + jobs.
@@ -1016,7 +1017,7 @@ class AgentApiClient {
         .post(_u('/v1/backup/export-data'), headers: _headers)
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'backup data export');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Isi snapshot backup untuk unduhan (GUI-P4 lanjutan): base64 payload.
@@ -1026,7 +1027,7 @@ class AgentApiClient {
         .get(_u('/v1/backup/download/$safeName'), headers: _headers)
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'backup download');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Restore data pengguna dari snapshot data-*.json.
@@ -1037,7 +1038,7 @@ class AgentApiClient {
             body: jsonEncode({'name': name}))
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'backup data restore');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Plugin & tools manager (GUI-P1-06): snapshot plugin + consent,
@@ -1047,7 +1048,7 @@ class AgentApiClient {
         .get(_u('/v1/plugins'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'plugins');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// [action] adalah `grant` atau `revoke`; melempar [ApiError] bila plugin
@@ -1060,7 +1061,7 @@ class AgentApiClient {
             body: jsonEncode({'plugin': plugin, 'action': action}))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'plugin consent');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Hooks manager (SETTINGS-HOOKS): snapshot aturan aktif + statistik
@@ -1072,7 +1073,7 @@ class AgentApiClient {
         .get(_u('/v1/config/agent'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'agent config');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> patchAgentConfig(
@@ -1086,7 +1087,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'patch agent config');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> fetchHooks() async {
@@ -1094,7 +1095,7 @@ class AgentApiClient {
         .get(_u('/v1/hooks'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'hooks');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> addHook(Map<String, dynamic> body) async {
@@ -1102,7 +1103,7 @@ class AgentApiClient {
         .post(_u('/v1/hooks'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'add hook');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> updateHook(
@@ -1113,7 +1114,7 @@ class AgentApiClient {
         .patch(_u('/v1/hooks/$index'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'update hook');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> deleteHook(int index) async {
@@ -1121,7 +1122,7 @@ class AgentApiClient {
         .delete(_u('/v1/hooks/$index'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'delete hook');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> testHook(int index) async {
@@ -1131,7 +1132,7 @@ class AgentApiClient {
             body: jsonEncode({'index': index}))
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'test hook');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Tool hooks (GUI-PH, docs/26 §4): CRUD aturan pre/post tool di atas
@@ -1141,7 +1142,7 @@ class AgentApiClient {
         .get(_u('/v1/tool-hooks'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'tool hooks');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> addToolHook(Map<String, dynamic> body) async {
@@ -1149,7 +1150,7 @@ class AgentApiClient {
         .post(_u('/v1/tool-hooks'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'add tool hook');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> updateToolHook(
@@ -1161,7 +1162,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'update tool hook');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> deleteToolHook(int index) async {
@@ -1169,7 +1170,7 @@ class AgentApiClient {
         .delete(_u('/v1/tool-hooks/$index'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'delete tool hook');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Status integrasi (GUI-P0): webhook inbound + webhook GitHub + feeds.
@@ -1178,7 +1179,7 @@ class AgentApiClient {
         .get(_u('/v1/integrations'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'integrations');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Watchlist feed (GUI-P0): list + add + delete + check-now.
@@ -1187,7 +1188,7 @@ class AgentApiClient {
         .get(_u('/v1/feeds'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'feeds');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> addFeed(String url) async {
@@ -1196,7 +1197,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'url': url}))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'add feed');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<void> deleteFeed(String id) async {
@@ -1211,7 +1212,7 @@ class AgentApiClient {
         .post(_u('/v1/feeds/$id/check'), headers: _headers)
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'check feed');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Digest harian deterministik (F5) untuk card dashboard.
@@ -1220,7 +1221,7 @@ class AgentApiClient {
         .get(_u('/v1/digest'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'digest');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Training pipeline AI lokal (T0–T5, docs/21): status consent + config,
@@ -1230,7 +1231,7 @@ class AgentApiClient {
         .get(_u('/v1/training'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'training status');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> setTrainingConsent(
@@ -1248,7 +1249,7 @@ class AgentApiClient {
             }))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'training consent');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> buildTrainingDataset(
@@ -1258,7 +1259,7 @@ class AgentApiClient {
         .post(_u('/v1/training/build'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 120));
     _throwIf(res, 'training build');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> induceWorkflows(
@@ -1268,7 +1269,7 @@ class AgentApiClient {
         .post(_u('/v1/training/induce'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 120));
     _throwIf(res, 'training induce');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> unlearnTraining(
@@ -1278,7 +1279,7 @@ class AgentApiClient {
         .post(_u('/v1/training/unlearn'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'training unlearn');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Bot manager (GUI-P1-04). Backend memakai error model typed
@@ -1288,7 +1289,7 @@ class AgentApiClient {
         .get(_u('/v1/bots'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'bots');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['bots'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -1298,7 +1299,7 @@ class AgentApiClient {
         .post(_u('/v1/bots'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'create bot');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> updateBot(
@@ -1310,7 +1311,7 @@ class AgentApiClient {
         .patch(_u('/v1/bots/$safeId'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'update bot');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<bool> deleteBot(String id) async {
@@ -1319,7 +1320,7 @@ class AgentApiClient {
         .delete(_u('/v1/bots/$safeId'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['deleted'] == true;
   }
 
@@ -1328,7 +1329,7 @@ class AgentApiClient {
         .get(_u('/v1/bots/bindings'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'bot bindings');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final raw = json['bindings'] as Map? ?? const {};
     return <String, String>{
       for (final e in raw.entries) e.key: '${e.value}',
@@ -1342,7 +1343,7 @@ class AgentApiClient {
         .get(_u('/v1/security'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'security');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// AI governance draft controls yang sudah disediakan daemon.
@@ -1351,7 +1352,7 @@ class AgentApiClient {
         .get(_u('/v1/governance'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'governance');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> initializeGovernance() async {
@@ -1359,7 +1360,7 @@ class AgentApiClient {
         .post(_u('/v1/governance/init'), headers: _headers)
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'governance init');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> createGovernanceIncident(
@@ -1373,7 +1374,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'governance incident');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> resolveGovernanceIncident(
@@ -1388,7 +1389,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'governance incident resolve');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> recordGovernanceEvaluation(
@@ -1402,7 +1403,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'governance evaluation');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// docs/83 — status TLS dashboard; null bila daemon belum mengaktifkan
@@ -1414,7 +1415,7 @@ class AgentApiClient {
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 501 || res.statusCode == 404) return null;
       _throwIf(res, 'tls status');
-      return jsonDecode(res.body) as Map<String, dynamic>;
+      return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     } on ApiError {
       return null;
     }
@@ -1432,7 +1433,7 @@ class AgentApiClient {
         .post(_u('/v1/tls/install-trust'), headers: _headers)
         .timeout(const Duration(seconds: 120));
     _throwIf(res, 'tls install-trust');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<List<Map<String, dynamic>>> fetchTtsProviders() async {
@@ -1440,7 +1441,7 @@ class AgentApiClient {
         .get(_u('/v1/voice/tts/providers'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'voice tts providers');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return [
       for (final item in json['providers'] as List? ?? const [])
         Map<String, dynamic>.from(item as Map),
@@ -1468,7 +1469,7 @@ class AgentApiClient {
           .timeout(const Duration(seconds: 30));
       if (res.statusCode == 501 || res.statusCode == 404) return null;
       _throwIf(res, 'voice tts');
-      return jsonDecode(res.body) as Map<String, dynamic>;
+      return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     } on ApiError {
       return null;
     }
@@ -1483,7 +1484,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'device challenge');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> authenticateDevice(
@@ -1503,7 +1504,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 30));
     _throwIf(res, 'device auth');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// docs/83 — terbitkan sertifikat klien + PKCS#12 untuk [deviceId].
@@ -1522,7 +1523,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 60));
     _throwIf(res, 'tls clients');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<String> fetchClientMobileConfig(
@@ -1549,10 +1550,10 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 60));
     _throwIf(res, 'tls client mobileconfig');
-    if (res.body.isEmpty) {
+    if (core.decodeHttpResponseText(res.bodyBytes, res.headers).isEmpty) {
       throw StateError('empty TLS client mobileconfig response');
     }
-    return res.body;
+    return core.decodeHttpResponseText(res.bodyBytes, res.headers);
   }
 
   /// Audit query browser (GUI-P1-11): GET /v1/audit dengan filter via
@@ -1563,7 +1564,7 @@ class AgentApiClient {
             headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'audit');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Artifacts browser (GUI-P2-04, read-only): list/read/diff workspace.
@@ -1574,7 +1575,7 @@ class AgentApiClient {
         .get(_u(path), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'artifacts');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> uploadAsset(
@@ -1595,7 +1596,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 120));
     _throwIf(res, 'asset upload');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> readArtifact(String path) async {
@@ -1604,7 +1605,7 @@ class AgentApiClient {
             headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'artifacts read');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> diffArtifact(String path) async {
@@ -1613,7 +1614,7 @@ class AgentApiClient {
             headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'artifacts diff');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Hermes S7: publish/share artifact — snapshot read-only di
@@ -1630,7 +1631,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'artifacts publish');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Hermes S7: unduh byte mentah file workspace (termasuk biner).
@@ -1653,7 +1654,7 @@ class AgentApiClient {
         .get(_u('/v1/runs'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'runs');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> listAgentRuns() async {
@@ -1661,7 +1662,7 @@ class AgentApiClient {
         .get(_u('/v1/agentic/runs'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'agentic runs');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> resumeAgentRun(String id) async {
@@ -1672,7 +1673,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 130));
     _throwIf(res, 'agentic run resume');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> replayAgentRun(String id) async {
@@ -1683,7 +1684,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 130));
     _throwIf(res, 'agentic run replay');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// A2UI surfaces (Fase E3): daftar snapshot surface per sesi.
@@ -1695,7 +1696,7 @@ class AgentApiClient {
         .get(_u('/v1/surfaces$q'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'surfaces');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['surfaces'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -1706,7 +1707,7 @@ class AgentApiClient {
         .get(_u('/v1/teams/runs'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'team runs');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['runs'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -1718,7 +1719,7 @@ class AgentApiClient {
         .get(_u('/v1/teams/runs/live'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'team live runs');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['runs'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -1735,7 +1736,7 @@ class AgentApiClient {
         .get(_u('/v1/mission/autopilot'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'mission autopilot');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Papan misi (F21): jeda/lanjutkan loop autopilot; false bila 501.
@@ -1755,7 +1756,7 @@ class AgentApiClient {
         .post(_u('/v1/mission/scan'), headers: _headers)
         .timeout(const Duration(seconds: 120));
     _throwIf(res, 'mission scan');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Papan misi (F21): klaim + kerjakan satu kartu misi; false bila 501.
@@ -1780,7 +1781,7 @@ class AgentApiClient {
         .get(_u('/v1/mission/retention'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'mission retention');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Papan misi (F21): reset kebijakan retensi (satu kunci atau semua).
@@ -1820,7 +1821,7 @@ class AgentApiClient {
         .timeout(const Duration(seconds: 10));
     if (res.statusCode == 404) return null;
     _throwIf(res, 'surface $surfaceId');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Hapus surface; false bila 404 / gagal HTTP >= 400.
@@ -1830,7 +1831,7 @@ class AgentApiClient {
         .delete(_u('/v1/surfaces/$safeId'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -1841,7 +1842,7 @@ class AgentApiClient {
         .get(_u('/v1/jobs'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'jobs');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['jobs'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -1851,7 +1852,7 @@ class AgentApiClient {
         .get(_u('/v1/jobs/dead-letters'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'dead letters');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['dead_letters'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -1881,7 +1882,7 @@ class AgentApiClient {
         .post(_u('/v1/jobs'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'create job');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> updateJob(
@@ -1893,7 +1894,7 @@ class AgentApiClient {
         .patch(_u('/v1/jobs/$safeId'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 10));
     _throwIf(res, 'update job');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<bool> deleteJob(String id) async {
@@ -1902,7 +1903,7 @@ class AgentApiClient {
         .delete(_u('/v1/jobs/$safeId'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['deleted'] == true;
   }
 
@@ -1914,7 +1915,7 @@ class AgentApiClient {
         .post(_u('/v1/jobs/$safeId/run'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return null;
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<bool> bindBot(String botId, String sessionId) async {
@@ -1924,7 +1925,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'session_id': sessionId}))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -1935,14 +1936,14 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'session_id': sessionId}))
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
   Future<List<Map<String, dynamic>>> listMemories() async {
     final res = await _http.get(_u('/v1/memories'), headers: _headers);
     _throwIf(res, 'memories');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     final list = json['memories'] as List<dynamic>? ?? [];
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -1952,7 +1953,7 @@ class AgentApiClient {
     final res = await _http.delete(_u('/v1/memories/$safeId'), headers: _headers)
         .timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['deleted'] == true;
   }
 
@@ -1964,7 +1965,7 @@ class AgentApiClient {
       body: jsonEncode({'approve': approve}),
     ).timeout(const Duration(seconds: 10));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -1983,7 +1984,7 @@ class AgentApiClient {
       }),
     ).timeout(const Duration(seconds: 10));
     _throwIf(res, 'edit memory');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -1993,7 +1994,7 @@ class AgentApiClient {
         .get(_u('/v1/memory/curated'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'memory curated');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Ganti penuh satu file kurasi ('memory'/'user'); backend menolak bila
@@ -2007,7 +2008,7 @@ class AgentApiClient {
             headers: _headers, body: jsonEncode({'file': file, 'text': text}))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'update memory curated');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   /// Entri memori berlapis; [query] non-empty memakai retrieval, [limit]
@@ -2024,7 +2025,7 @@ class AgentApiClient {
         .get(_u(path), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'memory layers');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> addLayerEntry(Map<String, dynamic> body) async {
@@ -2032,7 +2033,7 @@ class AgentApiClient {
         .post(_u('/v1/memory/layers'), headers: _headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'add layer entry');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<bool> deleteLayerEntry(String id) async {
@@ -2041,7 +2042,7 @@ class AgentApiClient {
         .delete(_u('/v1/memory/layers/$safeId'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     if (res.statusCode >= 400) return false;
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['ok'] == true;
   }
 
@@ -2051,7 +2052,7 @@ class AgentApiClient {
         .get(_u('/v1/memory/rag'), headers: _headers)
         .timeout(const Duration(seconds: 15));
     _throwIf(res, 'memory rag');
-    return jsonDecode(res.body) as Map<String, dynamic>;
+    return jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
   }
 
   Future<String> sendMessage(
@@ -2073,7 +2074,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 180));
     _throwIf(res, 'messages');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['text'] as String? ?? '';
   }
 
@@ -2099,7 +2100,7 @@ class AgentApiClient {
         )
         .timeout(const Duration(seconds: 180));
     _throwIf(res, 'ui actions');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return json['text'] as String? ?? '';
   }
 
@@ -2116,7 +2117,7 @@ class AgentApiClient {
         : '?session_id=${Uri.encodeQueryComponent(sessionId)}';
     final res = await _http.get(_u('/v1/plans$q'), headers: _headers);
     _throwIf(res, 'plans');
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
     return [
       for (final item in (json['plans'] as List<dynamic>? ?? const []))
         Map<String, dynamic>.from(item as Map),
@@ -2136,7 +2137,7 @@ class AgentApiClient {
         .timeout(const Duration(seconds: 30));
     if (res.statusCode == 404) return null;
     _throwIf(res, 'plan decision');
-    return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
+    return Map<String, dynamic>.from(jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map);
   }
 
   /// Live push event runtime (WebSocket `/v1/stream`): hanya frame
@@ -2279,7 +2280,7 @@ class AgentApiClient {
 
   void _throwIf(http.Response res, String what) {
     if (res.statusCode >= 400) {
-      throw ApiError.fromResponse(res.statusCode, res.body);
+      throw ApiError.fromResponse(res.statusCode, core.decodeHttpResponseText(res.bodyBytes, res.headers));
     }
   }
 
@@ -2291,7 +2292,7 @@ class AgentApiClient {
           .post(Uri.parse('$base/v1/auth/ticket'), headers: _headers)
           .timeout(const Duration(seconds: 10));
       if (res.statusCode >= 400) return null;
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(core.decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       return json['ticket'] as String?;
     } catch (_) {
       return null;

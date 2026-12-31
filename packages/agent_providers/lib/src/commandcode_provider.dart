@@ -68,14 +68,14 @@ class CommandCodeProvider implements LlmProvider {
 
       if (res.statusCode >= 400) {
         yield LlmError(
-          'CommandCode HTTP ${res.statusCode}: ${res.body}',
+          'CommandCode HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
       }
 
       final toolBuf = <int, _ToolCallBuffer>{};
-      final lines = res.body.split('\n');
+      final lines = decodeHttpResponseText(res.bodyBytes, res.headers).split('\n');
       for (final line in lines) {
         if (line.trim().isEmpty) continue;
         if (line.startsWith('data: ')) {

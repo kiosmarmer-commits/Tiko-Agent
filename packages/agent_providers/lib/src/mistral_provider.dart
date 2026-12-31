@@ -72,7 +72,7 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
 
       if (res.statusCode >= 400) {
         yield LlmError(
-          'Mistral HTTP ${res.statusCode}: ${res.body}',
+          'Mistral HTTP ${res.statusCode}: ${decodeHttpResponseText(res.bodyBytes, res.headers)}',
           code: '${res.statusCode}',
         );
         return;
@@ -80,7 +80,7 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
 
       // Parse streaming response
       final toolBuf = <int, _ToolCallBuffer>{};
-      final lines = res.body.split('\n');
+      final lines = decodeHttpResponseText(res.bodyBytes, res.headers).split('\n');
       var promptTokens = 0;
       var completionTokens = 0;
       var totalTokens = 0;
@@ -209,7 +209,7 @@ class MistralProvider implements LlmProvider, ModelDiscovery {
         throw Exception('Mistral models API error: ${res.statusCode}');
       }
 
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(decodeHttpResponseText(res.bodyBytes, res.headers)) as Map<String, dynamic>;
       final data = json['data'] as List<dynamic>? ?? [];
       return data
           .map((m) => (m as Map<String, dynamic>)['id'] as String)
